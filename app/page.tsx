@@ -105,7 +105,7 @@ export default function Home() {
       </main>
 
       <footer className="foot wrap">
-        <img src="/brand/logo.svg" alt="Catch the Error" width={124} height={90} className="foot-logo" />
+        <img src="/brand/mascot.png" alt="Catch the Error" width={180} height={158} className="foot-logo" />
         <ul className="foot-links">
           {SITE.channels.map((c) => (
             <li key={c.name}>
