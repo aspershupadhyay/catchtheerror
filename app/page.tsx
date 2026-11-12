@@ -116,6 +116,12 @@ export default function Home() {
             </li>
           ))}
         </ul>
+        <ul className="foot-links legal-links">
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/terms">Terms</a></li>
+          <li><a href="/data-deletion">Delete your data</a></li>
+          <li><a href="mailto:hello@catchtheerror.com">hello@catchtheerror.com</a></li>
+        </ul>
         <p className="fine">© {new Date().getFullYear()} Catch the Error · catchtheerror.com</p>
       </footer>
       <DrawOnView />
