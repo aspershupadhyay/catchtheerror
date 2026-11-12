@@ -24,6 +24,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
 export function LegalFoot() {
   return (
     <footer className="foot wrap">
+      <img src="/brand/mascot.png" alt="Catch the Error" width={140} height={123} className="foot-logo" style={{ width: 140 }} />
       <ul className="foot-links legal-links">
         <li><a href="/privacy">Privacy</a></li>
         <li><a href="/terms">Terms</a></li>

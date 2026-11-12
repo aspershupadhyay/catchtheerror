@@ -33,7 +33,7 @@ accent, the red pen `#D8463A`. No gradients, no purple, no pure black or white.
 | `public/brand/mascot.png` | The mascot (transparent): a round ink character peeking over a fact-check card, the fallen **e** circled in red pen. The face of the channel: home hero, profile pictures. |
 | `public/brand/mascot-avatar.png`, `app/icon.png`, `app/apple-icon.png`, `public/brand/app-icon-1024.png` | The mascot on red, from 96 px to 1024 px: header, favicon, home-screen icon, the Meta app and the Instagram profile picture. |
 | `public/og.png` | The link preview card (1200×630): the mascot and the line. |
-| `lib/ident.ts` | The animated logo, ported from the video ident (`promo/brand/cte.js`). The home hero now shows the mascot; the lockup (`logo.svg`) stays the official logo in the footer, the videos and anything formal. |
+| `lib/ident.ts` | The animated logo, ported from the video ident (`promo/brand/cte.js`). The site now shows the mascot everywhere (header, hero, footer); the lockup (`logo.svg`) stays for the videos and anything formal. |
 
 ## Run it
 
