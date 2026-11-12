@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     siteName: SITE.name,
     title: `${SITE.name}: what's the catch?`,
     description: SITE.description,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Catch the Error: the red pen circles the e that fell below the line" }],
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Catch the Error: the mascot holds up a fact-check card, the fallen e circled in red pen" }],
   },
   twitter: { card: "summary_large_image", images: ["/og.png"] },
 };

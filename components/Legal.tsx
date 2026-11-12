@@ -9,7 +9,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
   return (
     <>
       <header className="wrap legal-head">
-        <a href="/" aria-label="Catch the Error, home"><img src="/brand/mark.svg" alt="" width={72} height={44} /></a>
+        <a href="/" aria-label="Catch the Error, home"><img src="/brand/mascot-avatar.png" alt="" width={44} height={44} className="brand-avatar" /></a>
       </header>
       <main className="wrap legal">
         <p className="kicker" style={{ textAlign: "left", marginBottom: 12 }}>Last updated {UPDATED}</p>

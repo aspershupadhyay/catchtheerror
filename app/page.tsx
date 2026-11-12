@@ -1,4 +1,3 @@
-import Ident from "@/components/Ident";
 import { DrawOnView, Marked, PenMark, type Gesture } from "@/components/Pen";
 import { SITE } from "@/lib/site";
 
@@ -46,7 +45,7 @@ export default function Home() {
     <>
       <header className="top wrap">
         <a href="/" className="brand" aria-label="Catch the Error, home">
-          <img src="/brand/mark.svg" alt="" width={62} height={38} />
+          <img src="/brand/mascot-avatar.png" alt="" width={40} height={40} className="brand-avatar" />
           <span>Catch the Error</span>
         </a>
         <nav aria-label="Channels">
@@ -60,7 +59,7 @@ export default function Home() {
 
       <main>
         <section className="hero wrap">
-          <Ident />
+          <img className="mascot" src="/brand/mascot.png" alt="The Catch the Error mascot peeks over a fact-check card, the fallen e circled in red pen" width={400} height={350} />
           <h1 data-draw>
             Every big claim
             <br />
