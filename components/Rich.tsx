@@ -24,7 +24,7 @@ export function linkify(text: string): ReactNode[] {
     if (m.index > last) out.push(text.slice(last, m.index));
     if (href) {
       out.push(
-        <a key={m.index} href={href} target="_blank" rel="noopener noreferrer nofollow" className="ext">
+        <a key={m.index} href={href} target="_blank" rel="noopener noreferrer nofollow" className="link break-words">
           {whole}
         </a>,
       );
@@ -48,7 +48,7 @@ export function Block({ text, className }: { text: string; className?: string })
     return (
       <>
         {lead.length ? <p className={className}>{linkify(lead.join(" "))}</p> : null}
-        <List className={`rich-list${ordered ? " is-ordered" : ""}`}>
+        <List className={`flex flex-col gap-1.5 pl-5 ${ordered ? "list-decimal marker:font-mono marker:text-[0.85em] marker:text-muted" : "list-['+__'] marker:font-mono marker:text-faint"}`}>
           {items.map((l, i) => (
             <li key={i}>{linkify(l.replace(ITEM, ""))}</li>
           ))}

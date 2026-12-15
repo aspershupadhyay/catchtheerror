@@ -7,121 +7,140 @@ import { Icon } from "@/components/Icon";
 import { Mark, Wordmark } from "@/components/Logo";
 import { CHANNELS, NAV, SITE } from "@/lib/site";
 
-// The header is a HUD. It turns dark when a dark section passes under it ([data-surface="dark"]), and on long pages
-// it names the section you're reading ([data-hud]), the way an editor shows where your cursor is.
-export default function Header() {
+// A quiet header: the name, three places to go, and the newest catch. It gains a hairline once you scroll.
+export default function Header({ fresh }: { fresh: { slug: string; claim: string } }) {
   const pathname = usePathname();
-  const [dark, setDark] = useState(false);
-  const [hud, setHud] = useState("");
   const [scrolled, setScrolled] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const darks = Array.from(document.querySelectorAll<HTMLElement>('[data-surface="dark"]'));
-    const huds = Array.from(document.querySelectorAll<HTMLElement>("[data-hud]"));
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const y = 34; // the header's middle line
-      setDark(darks.some((el) => {
-        const r = el.getBoundingClientRect();
-        return r.top <= y && r.bottom >= y;
-      }));
-      const mid = window.innerHeight * 0.4;
-      let label = "";
-      for (const el of huds) {
-        const r = el.getBoundingClientRect();
-        if (r.top <= mid && r.bottom >= mid) label = el.dataset.hud ?? "";
-      }
-      setHud(label);
-      setScrolled(window.scrollY > 8);
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      cancelAnimationFrame(raf);
-    };
-  }, [pathname]);
+    const on = () => setScrolled(window.scrollY > 4);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
 
-  // close the menu on navigation
   useEffect(() => {
     dialog.current?.close();
   }, [pathname]);
 
-  const open = () => dialog.current?.showModal();
   const close = () => dialog.current?.close();
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
   return (
-    <header className={`site-header${dark ? " is-dark" : ""}${scrolled ? " is-scrolled" : ""}`}>
-      <div className="container site-header-inner">
-        <Link href="/" className="brand" aria-label={`${SITE.name}, home`}>
-          <Mark />
-          <Wordmark />
+    <header
+      className={`fixed inset-x-0 top-0 z-50 h-header border-b bg-desk/85 backdrop-blur-md backdrop-saturate-150 transition-colors duration-300 ${
+        scrolled ? "border-line" : "border-transparent"
+      }`}
+    >
+      <div className="wrap flex h-full items-center gap-6">
+        <Link href="/" className="group inline-flex flex-none items-center gap-2.5 no-underline" aria-label={`${SITE.name}, home`}>
+          <Mark className="h-7 w-auto" />
+          <Wordmark className="mt-0.5 h-[19px] w-auto" />
         </Link>
 
-        <p className="hud mono" aria-hidden="true">
-          <span key={hud} className="hud-text">{hud ? `// ${hud}` : ""}</span>
-        </p>
-
-        <nav className="nav" aria-label="Main">
-          <ul>
-            {NAV.map((n) => (
-              <li key={n.href}>
-                <Link href={n.href} aria-current={isActive(n.href) ? "page" : undefined}>
-                  {n.label}
-                </Link>
-              </li>
-            ))}
+        <nav aria-label="Main" className="hidden md:block">
+          <ul className="flex items-center gap-0.5">
+            {NAV.map((n) => {
+              const on = isActive(n.href);
+              return (
+                <li key={n.href}>
+                  <Link
+                    href={n.href}
+                    aria-current={on ? "page" : undefined}
+                    className={`inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-[540] tracking-snug no-underline transition-colors hover:bg-ink/[0.06] ${
+                      on ? "squiggle" : "text-ink-2"
+                    }`}
+                  >
+                    {n.label}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
-          <a className="btn btn-sm btn-accent" href={SITE.youtube.subscribe} target="_blank" rel="noopener noreferrer">
-            Subscribe
-          </a>
         </nav>
 
-        <button ref={toggle} type="button" className="menu-toggle" onClick={open} aria-haspopup="dialog">
-          <Icon name="menu" size={22} />
-          <span className="sr-only">Open menu</span>
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <Link
+            href={`/watch/${fresh.slug}`}
+            title={fresh.claim}
+            className="group hidden h-9 max-w-[330px] items-center gap-2 rounded-full bg-sheet pl-2.5 pr-3 text-[13px] no-underline shadow-paper ring-1 ring-line transition-shadow hover:ring-line-2 xl:inline-flex"
+          >
+            <span className="size-1.5 flex-none animate-pulse-dot rounded-full bg-red" aria-hidden="true" />
+            <span className="label flex-none text-pen!">New</span>
+            <span className="truncate text-ink-2">{fresh.claim}</span>
+            <Icon name="arrow" size={14} className="flex-none text-muted transition-transform group-hover:translate-x-0.5" />
+          </Link>
+          <a className="btn btn-sm btn-ink hidden sm:inline-flex" href={SITE.youtube.subscribe} target="_blank" rel="noopener noreferrer">
+            Subscribe
+          </a>
+          <button
+            ref={toggle}
+            type="button"
+            onClick={() => dialog.current?.showModal()}
+            aria-haspopup="dialog"
+            className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-ink/[0.06] md:hidden"
+          >
+            <Icon name="menu" size={20} />
+            <span className="sr-only">Open menu</span>
+          </button>
+        </div>
       </div>
 
-      <dialog ref={dialog} className="menu surface-ink" aria-label="Menu" onClose={() => toggle.current?.focus()}>
-        <div className="menu-top container">
-          <Link href="/" className="brand" onClick={close} aria-label={`${SITE.name}, home`}>
-            <Mark />
-            <Wordmark />
+      <dialog
+        ref={dialog}
+        aria-label="Menu"
+        onClose={() => toggle.current?.focus()}
+        className="m-0 h-dvh max-h-none w-full max-w-none bg-desk p-0 text-ink backdrop:bg-ink/30 open:flex open:flex-col"
+      >
+        <div className="wrap flex h-header flex-none items-center justify-between">
+          <Link href="/" onClick={close} className="group inline-flex items-center gap-2.5 no-underline" aria-label={`${SITE.name}, home`}>
+            <Mark className="h-7 w-auto" />
+            <Wordmark className="mt-0.5 h-[19px] w-auto" />
           </Link>
-          <button type="button" className="menu-toggle" onClick={close} autoFocus>
-            <Icon name="close" size={22} />
+          <button type="button" onClick={close} autoFocus className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-ink/[0.06]">
+            <Icon name="close" size={20} />
             <span className="sr-only">Close menu</span>
           </button>
         </div>
-        <nav className="menu-nav container" aria-label="Main">
-          <ol>
+        <nav aria-label="Main" className="wrap mt-4">
+          <ol className="border-t border-line">
             {NAV.map((n, i) => (
-              <li key={n.href}>
-                <Link href={n.href} onClick={close} aria-current={isActive(n.href) ? "page" : undefined}>
-                  <span className="mono menu-n">0{i + 1}</span>
-                  <span className="menu-label">{n.label}</span>
-                  <span className="menu-hint">{n.hint}</span>
+              <li key={n.href} className="border-b border-line">
+                <Link
+                  href={n.href}
+                  onClick={close}
+                  aria-current={isActive(n.href) ? "page" : undefined}
+                  className="grid grid-cols-[2.5rem_1fr] items-baseline gap-y-1 py-5 no-underline"
+                >
+                  <span className="label">0{i + 1}</span>
+                  <span className="head text-[40px] leading-none">{n.label}</span>
+                  <span className="col-start-2 font-serif text-lg italic text-muted">{n.hint}</span>
                 </Link>
               </li>
             ))}
           </ol>
         </nav>
-        <div className="menu-foot container">
-          {CHANNELS.map((c) => (
-            <a key={c.name} href={c.href} target="_blank" rel="noopener noreferrer">
-              <Icon name={c.name === "YouTube" ? "youtube" : "instagram"} /> {c.handle}
-            </a>
-          ))}
+        <div className="wrap mt-auto flex flex-col gap-5 pb-8 pt-6">
+          <Link
+            href={`/watch/${fresh.slug}`}
+            onClick={close}
+            className="flex items-start gap-3 rounded-md bg-sheet p-4 no-underline shadow-paper ring-1 ring-line"
+          >
+            <span className="mt-2 size-1.5 flex-none animate-pulse-dot rounded-full bg-red" aria-hidden="true" />
+            <span>
+              <span className="label block text-pen!">New catch</span>
+              <span className="mt-1 block text-[15px] font-medium leading-snug">{fresh.claim}</span>
+            </span>
+          </Link>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
+            {CHANNELS.map((c) => (
+              <a key={c.name} href={c.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 no-underline hover:text-ink">
+                <Icon name={c.name === "YouTube" ? "youtube" : "instagram"} size={18} /> {c.handle}
+              </a>
+            ))}
+          </div>
         </div>
       </dialog>
     </header>

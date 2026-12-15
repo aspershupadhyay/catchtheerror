@@ -5,10 +5,8 @@ import JsonLd from "@/components/JsonLd";
 import { mono, sans, serif } from "@/app/fonts";
 import { graph, organization, website } from "@/lib/seo";
 import { SITE } from "@/lib/site";
-import "@/styles/tokens.css";
-import "@/styles/base.css";
-import "@/styles/components.css";
-import "@/styles/pages.css";
+import { VIDEOS } from "@/lib/videos";
+import "@/styles/globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -32,8 +30,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f1ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#141416" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f3ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#111113" },
   ],
   colorScheme: "light dark",
   width: "device-width",
@@ -44,11 +42,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
       <body>
-        <a className="skip" href="#main">
+        <a
+          href="#main"
+          className="fixed left-4 top-3 z-[100] -translate-y-[200%] rounded-sm bg-ink px-4 py-2 font-semibold text-desk transition-transform focus-visible:translate-y-0"
+        >
           Skip to content
         </a>
-        <Header />
-        <main id="main" tabIndex={-1}>
+        <Header fresh={{ slug: VIDEOS[0].slug, claim: VIDEOS[0].claim }} />
+        <main id="main" tabIndex={-1} className="pt-header outline-none">
           {children}
         </main>
         <Footer />

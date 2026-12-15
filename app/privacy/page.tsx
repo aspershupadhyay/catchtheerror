@@ -9,15 +9,15 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <section className="page-head surface-paper legal" data-hud="privacy">
-      <div className="container">
-        <p className="eyebrow mono">privacy / the short version</p>
-        <h1 className="page-title">
+    <section className="wrap pb-8 pt-12 md:pt-20">
+      <div className="mx-auto max-w-[760px]">
+        <p className="label">privacy · the short version</p>
+        <h1 className="head mt-8 text-display">
           No cookies.
           <br />
-          <em>No trackers.</em>
+          <span className="pen-note tracking-normal">No trackers.</span>
         </h1>
-        <div className="prose legal-body">
+        <div className="prose mt-10 rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-10 [&>h2:first-of-type]:mt-10">
           <p>
             This site is a set of static pages. It doesn't set cookies, doesn't run analytics, doesn't use ad pixels,
             and doesn't load fonts, scripts or images from anyone else.

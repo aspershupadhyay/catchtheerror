@@ -9,7 +9,7 @@ import localFont from "next/font/local";
 export const sans = localFont({
   src: "./fonts/schibsted-grotesk.woff2",
   weight: "400 900",
-  variable: "--font-sans",
+  variable: "--font-grotesk",
   display: "swap",
   fallback: ["ui-sans-serif", "system-ui", "Helvetica Neue", "Arial", "sans-serif"],
 });
@@ -19,7 +19,7 @@ export const serif = localFont({
     { path: "./fonts/newsreader.woff2", weight: "200 800", style: "normal" },
     { path: "./fonts/newsreader-italic.woff2", weight: "200 800", style: "italic" },
   ],
-  variable: "--font-serif",
+  variable: "--font-newsreader",
   display: "swap",
   fallback: ["ui-serif", "Georgia", "Times New Roman", "serif"],
 });
@@ -27,7 +27,7 @@ export const serif = localFont({
 export const mono = localFont({
   src: "./fonts/jetbrains-mono.woff2",
   weight: "100 800",
-  variable: "--font-mono",
+  variable: "--font-jetbrains",
   display: "swap",
   preload: false,
   fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],

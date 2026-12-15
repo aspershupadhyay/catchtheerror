@@ -25,12 +25,16 @@ export default function Toc({ target }: { target: string }) {
 
   if (!items.length) return null;
   return (
-    <nav className="toc" aria-label="On this page">
-      <p className="toc-h mono">on this page</p>
-      <ol>
+    <nav aria-label="On this page" className="text-[13px]">
+      <p className="label mb-3">on this page</p>
+      <ol className="flex flex-col border-l border-line">
         {items.map((it) => (
           <li key={it.id}>
-            <a href={`#${it.id}`} aria-current={active === it.id ? "location" : undefined}>
+            <a
+              href={`#${it.id}`}
+              aria-current={active === it.id ? "location" : undefined}
+              className="-ml-px block border-l-2 border-transparent py-1.5 pl-3.5 leading-snug text-muted no-underline transition-colors hover:text-ink aria-[current]:border-red aria-[current]:text-ink"
+            >
               {it.text}
             </a>
           </li>

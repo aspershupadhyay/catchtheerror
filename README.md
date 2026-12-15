@@ -21,16 +21,25 @@ level deeper, and the site is where the receipts live.
 brackets cupping a red **e** that's tipping over, an error caught mid-fall. The wordmark sets *catch the error* in
 lowercase with the spell-checker's red squiggle under **error**, a signal every reader already understands: look again.
 
-**Colour is semantic,** borrowed from the editors and terminals the audience lives in:
+**The design is a proof desk.** Pages are sheets of paper on a quiet desk, and one instrument carries the brand: the
+editor's red pen. It strikes a wrong word and writes the right one above it, circles the catch and leaves margin notes,
+and it's used sparingly so it always means "this is the catch". Real objects sit on the desk: a thermal receipt for
+the sources, a sticky note with the question, a phone with the short, and a notebook for each lesson (drawn in SVG,
+`components/Cover.tsx`).
+
+**Colour is semantic,** borrowed from editors and proofreaders:
 
 | Token | Hex | Means |
 | --- | --- | --- |
-| Ink | `#111113` | The ground at night, text on paper |
-| Paper | `#F3F1EC` | The reading surface. Warmer and calmer than white |
-| Signal red | `#EE3524` (text `#C8281C`) | The error, the catch. Used rarely, so it always means something |
-| Info blue | `#2440E6` | Learning: calm and trust |
-| Highlighter | `#FFD84D` | The line worth remembering, your call |
-| Receipt green | `#16794A` | A passing check, sources verified |
+| Desk | `#F4F3EF` | The ground. Warm, quiet, never pure white |
+| Ink | `#1C1B19` | Text, buttons, the brackets of the mark |
+| Pen red | `#E5372A` (text `#C0291D`) | The error, the catch. Used rarely, so it always means something |
+| Highlighter | `#F6E6B0` | The line worth keeping |
+| Blue | `#2A4BDB` | Learning, information, focus |
+| Green | `#157347` | A passing check, sources verified |
+
+Lesson covers use muted pastels (sky, butter, rose, sage, lilac, clay) so a shelf of them reads as a set. Every text
+pairing meets WCAG AA in light and dark.
 
 **Type has three voices:** Schibsted Grotesk (the house voice for headlines and UI), Newsreader (long reading, with
 an italic that raises an eyebrow) and JetBrains Mono (code, diagnostics, metadata). All three are self-hosted and
@@ -53,8 +62,8 @@ variable, under the SIL OFL.
 | Output | Static export (`out/`) | Nothing to run or patch on a server; the fastest and cheapest a site can be |
 | Hosting | Cloudflare Workers static assets (`wrangler.jsonc`) | Edge-served, free at this size, on the domain's own account |
 | Content | `content/videos.json` (from the channel feed) and `content/lessons/*.mdx` | Content lives in git, reviewable like code |
-| Styling | Plain CSS in cascade layers (`styles/`): reset, tokens, base, layout, components, pages, utilities | Tokens are the brand. No runtime CSS and no framework lock-in |
-| Motion | CSS scroll-driven animations, plus two small client components (linter, method) | Works without JS and respects `prefers-reduced-motion` |
+| Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours, paper textures and proof marks |
+| Motion | CSS only: scroll-driven reveals, the pen drawing its circle, hover lifts. One client component animates (the linter) | Works without JS and respects `prefers-reduced-motion` |
 | Social cards | `next/og` at build time, per video and per lesson | Every link previews with its own claim and catch |
 
 ### Videos

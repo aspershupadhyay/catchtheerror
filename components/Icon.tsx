@@ -32,13 +32,23 @@ const ICONS = {
   prev: <path d="M15 6l-6 6 6 6" {...P} />,
   next: <path d="M9 6l6 6-6 6" {...P} />,
   download: <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" {...P} />,
+  book: <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" {...P} />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8" {...P} />
+      <path d="M12 8v4.5l3 1.8" {...P} />
+    </>
+  ),
+  plus: <path d="M12 6v12M6 12h12" {...P} />,
+  chevron: <path d="m7 10 5 5 5-5" {...P} />,
+  pen: <path d="m14.5 5.5 4 4M4 20l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19z" {...P} />,
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
 export function Icon({ name, size = 20, className = "" }: { name: IconName; size?: number; className?: string }) {
   return (
-    <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <svg className={`inline-block shrink-0 align-[-0.18em] ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       {ICONS[name]}
     </svg>
   );

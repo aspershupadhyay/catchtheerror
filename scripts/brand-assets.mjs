@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const INK = "#111113", PAPER = "#F3F1EC", RED = "#EE3524";
+const INK = "#1C1B19", PAPER = "#F4F3EF", RED = "#E5372A";
 
 const svg = await readFile(join(ROOT, "public/brand/mark.svg"), "utf8");
 const [, vb] = svg.match(/viewBox="([^"]+)"/);

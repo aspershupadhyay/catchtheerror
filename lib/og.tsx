@@ -7,7 +7,7 @@ import { MARK, WORDMARK } from "@/lib/brand-paths";
 // Social cards, drawn at build time. Satori (inside next/og) needs .woff/.ttf, so these are static cuts of the brand
 // fonts in assets/og/, used only here.
 export const OG_SIZE = { width: 1200, height: 630 };
-export const C = { ink: "#111113", ink2: "#1b1b1f", paper: "#f3f1ec", red: "#ee3524", redBright: "#ff5a47", blue: "#2440e6", yellow: "#ffd84d", muted: "#a3a09a" };
+export const C = { ink: "#1c1b19", ink2: "#252421", paper: "#f4f3ef", red: "#e5372a", redBright: "#ff5a47", blue: "#2a4bdb", yellow: "#ffd94f", muted: "#a3a09a" };
 
 async function fonts() {
   const f = (n: string) => readFile(join(process.cwd(), "assets/og", n));

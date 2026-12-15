@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import { Icon } from "@/components/Icon";
 
 // One question to check yourself. A real radio group (arrow keys work), feedback announced to screen readers.
+// Styled as a sheet: options are rows with a lettered key; after checking, the right row gets a green tick and a
+// wrong pick gets the red pen.
 export default function Quiz({
   question,
   options,
@@ -22,48 +24,72 @@ export default function Quiz({
 
   return (
     <form
-      className={`quiz${checked ? (right ? " is-right" : " is-wrong") : ""}`}
+      className="quiz overflow-hidden rounded-lg bg-sheet shadow-paper ring-1 ring-line"
       onSubmit={(e) => {
         e.preventDefault();
         if (picked !== null) setChecked(true);
       }}
     >
-      <fieldset>
-        <legend>
-          <span className="quiz-label mono">check yourself</span>
-          <span className="quiz-q">{question}</span>
+      <fieldset className="min-w-0 px-5 pt-5 sm:px-6 sm:pt-6">
+        <legend className="contents">
+          <span className="label flex items-center gap-2">
+            <span className="size-1.5 rounded-full bg-blue" aria-hidden="true" /> check yourself
+          </span>
+          <span className="mt-2.5 block font-serif text-[1.25em] leading-snug text-ink">{question}</span>
         </legend>
-        <div className="quiz-options">
-          {options.map((o, i) => (
-            <label
-              key={o}
-              className={`quiz-option${checked && i === answer ? " is-answer" : ""}${checked && i === picked && i !== answer ? " is-miss" : ""}`}
-            >
-              <input
-                type="radio"
-                name={id}
-                value={i}
-                checked={picked === i}
-                onChange={() => {
-                  setPicked(i);
-                  setChecked(false);
-                }}
-              />
-              <span className="quiz-key mono">{String.fromCharCode(65 + i)}</span>
-              <span>{o}</span>
-            </label>
-          ))}
+        <div className="mt-4 flex flex-col gap-2">
+          {options.map((o, i) => {
+            const isAnswer = checked && i === answer;
+            const isMiss = checked && i === picked && i !== answer;
+            return (
+              <label
+                key={o}
+                className={`group relative flex cursor-pointer items-start gap-3 rounded-md px-3.5 py-3 text-[0.94em] leading-snug ring-1 transition-[background-color,box-shadow] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${
+                  isAnswer
+                    ? "bg-green-wash ring-green/40"
+                    : isMiss
+                      ? "bg-red-wash ring-red/40"
+                      : "ring-line hover:bg-sheet-2/60 has-[:checked]:bg-blue-wash has-[:checked]:ring-blue/40"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={id}
+                  value={i}
+                  checked={picked === i}
+                  onChange={() => {
+                    setPicked(i);
+                    setChecked(false);
+                  }}
+                  className="sr-only"
+                />
+                <span
+                  className={`grid size-6 flex-none place-items-center rounded-[6px] font-mono text-[11px] font-semibold ring-1 ${
+                    isAnswer
+                      ? "bg-green text-sheet ring-green"
+                      : isMiss
+                        ? "bg-red text-white ring-red"
+                        : "bg-sheet text-muted ring-line-2 group-has-[:checked]:bg-ink group-has-[:checked]:text-desk group-has-[:checked]:ring-ink"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {isAnswer ? <Icon name="check" size={13} /> : isMiss ? <Icon name="cross" size={13} /> : String.fromCharCode(65 + i)}
+                </span>
+                <span className={`pt-0.5 text-ink ${isMiss ? "line-through decoration-red decoration-2" : ""}`}>{o}</span>
+              </label>
+            );
+          })}
         </div>
       </fieldset>
-      <div className="quiz-foot">
-        <button type="submit" className="btn btn-sm btn-ink" disabled={picked === null}>
-          Check
+      <div className="mt-5 flex flex-col gap-3 border-t border-line bg-sheet-2/50 px-5 py-4 sm:flex-row sm:items-start sm:px-6">
+        <button type="submit" className="btn btn-sm btn-ink flex-none" disabled={picked === null}>
+          Check answer
         </button>
-        <p className="quiz-result" aria-live="polite">
+        <p className="text-[0.9em] leading-relaxed text-ink-2 empty:hidden sm:pt-1.5" aria-live="polite">
           {checked ? (
             <>
-              <Icon name={right ? "check" : "cross"} size={18} />
-              <strong>{right ? "Caught it." : "Not quite."}</strong> {explain}
+              <strong className={right ? "text-green" : "text-pen"}>{right ? "Caught it. " : "Not quite. "}</strong>
+              {explain}
             </>
           ) : null}
         </p>

@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { highlight } from "sugar-high";
+import Copy from "@/components/mdx/Copy";
 
 // Code blocks are highlighted at build time (no highlighter shipped to the browser). sugar-high escapes the source
 // before it wraps tokens in spans, so the HTML it returns is safe to inject.
@@ -16,7 +17,17 @@ export function Pre({ children, ...rest }: ComponentProps<"pre">) {
   const src = text(code?.props?.children).replace(/\n$/, "");
   return (
     <figure className="code">
-      {lang ? <figcaption className="code-lang mono">{lang}</figcaption> : null}
+      <figcaption className="flex h-10 items-center justify-between border-b border-line bg-sheet-2/60 pl-4 pr-1.5">
+        <span className="label inline-flex items-center gap-2">
+          <span className="flex gap-1" aria-hidden="true">
+            <i className="size-2 rounded-full bg-line-2" />
+            <i className="size-2 rounded-full bg-line-2" />
+            <i className="size-2 rounded-full bg-line-2" />
+          </span>
+          {lang || "code"}
+        </span>
+        <Copy />
+      </figcaption>
       <pre {...rest}>
         <code dangerouslySetInnerHTML={{ __html: highlight(src) }} />
       </pre>

@@ -10,15 +10,16 @@ export const metadata: Metadata = { title: "Page not found", robots: { index: fa
 // you typed, because a static 404 page doesn't know which URL it's answering.
 export default function NotFound() {
   return (
-    <section className="nf surface-ink" data-surface="dark">
-      <div className="container nf-inner">
-        <p className="nf-code mono" aria-hidden="true">
-          <span className="nf-sev">error[404]</span>: route not found
+    <section className="wrap grid min-h-[70svh] grid-cols-[minmax(0,1fr)] place-items-center py-20">
+      <div className="w-full max-w-[760px]">
+        <p className="font-mono text-sm" aria-hidden="true">
+          <span className="font-semibold text-pen">error[404]</span>
+          <span className="text-ink-2">: route not found</span>
         </p>
-        <h1 className="nf-title">
-          We caught an <em className="squiggle">error</em>.
+        <h1 className="head mt-6 text-display">
+          We caught an <span className="squiggle">error</span>.
         </h1>
-        <pre className="nf-trace mono" aria-hidden="true">
+        <pre className="mt-8 overflow-x-auto rounded-lg bg-sheet p-5 font-mono text-[13px] leading-relaxed whitespace-pre text-ink-2 shadow-paper ring-1 ring-line [&_a]:text-blue [&_a]:underline" aria-hidden="true">
 {`  --> catchtheerror.com`}
           <Suggest part="path" />
 {`
@@ -26,15 +27,15 @@ export default function NotFound() {
    = note: this page doesn't exist (or it moved)`}
           <Suggest part="help" routes={ROUTES} />
         </pre>
-        <p className="nf-lede">The rest of the site is fine. Try one of these:</p>
-        <div className="nf-actions">
-          <Link className="btn btn-accent" href="/">
-            Home <Icon name="arrow" size={18} />
+        <p className="mt-8 text-lede text-ink-2">The rest of the site is fine. Try one of these:</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link className="btn btn-ink" href="/">
+            Home <Icon name="arrow" size={16} />
           </Link>
-          <Link className="btn btn-ghost" href="/watch">
+          <Link className="btn btn-line" href="/watch">
             Watch
           </Link>
-          <Link className="btn btn-ghost" href="/learn">
+          <Link className="btn btn-line" href="/learn">
             Learn
           </Link>
         </div>

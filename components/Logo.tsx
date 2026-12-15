@@ -12,7 +12,11 @@ export function Mark({ className = "", title }: { className?: string; title?: st
       aria-label={title}
     >
       <path className="mark-parens" d={MARK.parens} fill="currentColor" />
-      <path className="mark-e" d={MARK.e} fill="var(--red)" />
+      <path
+        className="mark-e origin-center transition-transform duration-700 ease-spring [transform-box:fill-box] group-hover:-translate-y-[6%] group-hover:-rotate-[14deg]"
+        d={MARK.e}
+        fill="var(--color-red)"
+      />
     </svg>
   );
 }
@@ -32,7 +36,7 @@ export function Wordmark({ className = "", title }: { className?: string; title?
         className="wordmark-squiggle"
         d={WORDMARK.squiggle}
         fill="none"
-        stroke="var(--red)"
+        stroke="var(--color-red)"
         strokeWidth={WORDMARK.sw}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -44,7 +48,7 @@ export function Wordmark({ className = "", title }: { className?: string; title?
 
 export function Lockup({ className = "" }: { className?: string }) {
   return (
-    <span className={`lockup ${className}`}>
+    <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <Mark />
       <Wordmark />
     </span>
