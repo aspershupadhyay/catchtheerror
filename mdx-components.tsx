@@ -1,0 +1,75 @@
+import type { MDXComponents } from "mdx/types";
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
+import { CompoundingCalc, TokenCost } from "@/components/mdx/Calculators";
+import { Figure, Fix, Key, Mistake, Note, Sources, Watch } from "@/components/mdx/Callouts";
+import { Pre } from "@/components/mdx/Code";
+import Quiz from "@/components/mdx/Quiz";
+
+function plain(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(plain).join("");
+  if (node && typeof node === "object" && "props" in node) return plain((node as { props: { children?: ReactNode } }).props.children);
+  return "";
+}
+const slug = (node: ReactNode) =>
+  plain(node)
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+// Headings get ids, so every section can be linked to (and the contents list can find them).
+function H2({ children }: { children?: ReactNode }) {
+  const id = slug(children);
+  return (
+    <h2 id={id}>
+      <a href={`#${id}`} className="anchor">
+        {children}
+      </a>
+    </h2>
+  );
+}
+function H3({ children }: { children?: ReactNode }) {
+  return <h3 id={slug(children)}>{children}</h3>;
+}
+
+// Internal links use the router; external ones open in a new tab without handing over window.opener or a referrer.
+function A({ href = "", children, ...rest }: ComponentProps<"a">) {
+  if (href.startsWith("/") || href.startsWith("#")) return <Link href={href} {...rest}>{children}</Link>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
+      {children}
+    </a>
+  );
+}
+
+function Table(props: ComponentProps<"table">) {
+  return (
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="Table">
+      <table {...props} />
+    </div>
+  );
+}
+
+const components: MDXComponents = {
+  h2: H2,
+  h3: H3,
+  a: A,
+  pre: Pre,
+  table: Table,
+  Mistake,
+  Fix,
+  Note,
+  Key,
+  Figure,
+  Watch,
+  Sources,
+  Quiz,
+  CompoundingCalc,
+  TokenCost,
+};
+
+export function useMDXComponents(): MDXComponents {
+  return components;
+}
