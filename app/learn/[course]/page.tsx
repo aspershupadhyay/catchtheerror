@@ -4,6 +4,7 @@ import { toneVars } from "@/lib/color";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
+import Cover from "@/components/Cover";
 import CourseContents, { type TocPart } from "@/components/learn/CourseContents";
 import Facts from "@/components/learn/Facts";
 import { CourseCover } from "@/components/Tiles";
@@ -47,7 +48,15 @@ export default async function CoursePage({ params }: Props) {
     blurb: m.blurb,
     rows: m.entries.map((e) =>
       e.kind === "lesson"
-        ? { key: e.lesson.slug, code: e.lesson.code, title: e.lesson.title, question: e.lesson.question, minutes: e.lesson.minutes, href: e.lesson.href }
+        ? {
+            key: e.lesson.slug,
+            code: e.lesson.code,
+            title: e.lesson.title,
+            question: e.lesson.question,
+            minutes: e.lesson.minutes,
+            href: e.lesson.href,
+            cover: <Cover slug={e.lesson.slug} className="w-full -rotate-2" />,
+          }
         : { key: e.planned.code, code: e.planned.code, title: e.planned.title, question: e.planned.question },
     ),
   }));
@@ -63,18 +72,6 @@ export default async function CoursePage({ params }: Props) {
         </nav>
         <h1 className="head mx-auto mt-4 max-w-[22ch] text-h1">{c.title}.</h1>
         <p className="mx-auto mt-4 max-w-[46ch] text-lede text-ink-2">{c.tagline}</p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          {first ? (
-            <Link href={first.href} className="btn btn-ink">
-              Start {first.code}
-              <span className="rounded-full bg-current/15 px-2 py-0.5 font-mono text-2xs uppercase">{first.minutes} min</span>
-            </Link>
-          ) : (
-            <a href={SITE.youtube.subscribe} className="btn btn-ink" target="_blank" rel="noopener noreferrer">
-              Get told when it opens <Icon name="external" size={15} />
-            </a>
-          )}
-        </div>
       </section>
 
       {/* the contents, hanging from the book */}
@@ -107,22 +104,6 @@ export default async function CoursePage({ params }: Props) {
           End of contents · {c.total} lessons in {c.modules.length} parts
           <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
         </p>
-        <ul className="mt-6 flex flex-wrap justify-center gap-x-7 gap-y-2.5 text-code text-ink-2" aria-label="Key">
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-2.5 rounded-[2.5px] bg-tone-deep dark:bg-tone-cover" />
-            Written, open now
-          </li>
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-2.5 rounded-[2.5px] border-[1.5px] border-dashed border-faint" />
-            Planned: point at it for the question it will answer
-          </li>
-          {live ? (
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="h-0.5 w-5 bg-red" />
-              Your path from the book
-            </li>
-          ) : null}
-        </ul>
       </section>
 
       {/* the brief: who it's for, what you need, what you'll be able to do */}

@@ -63,19 +63,20 @@ test("keyboard: the skip link is the first stop and jumps to the content", async
   await expect(skip).toBeFocused();
 });
 
-test("course contents: the path starts at lesson one, Questions swaps every row, Map shows the cards", async ({ page }) => {
+test("course contents: a plain list, and a map of cards with each lesson's book and its question", async ({ page }) => {
   await page.goto("/learn/web");
   const first = page.getByRole("link", { name: /^01\.01/ });
   await expect(first).toContainText("What happens when you open a web page");
-  await expect(page.getByText(/^Answers/)).toBeVisible();
-  await page.getByRole("button", { name: "Questions" }).click();
-  await expect(page.getByRole("button", { name: "Questions" })).toHaveAttribute("aria-pressed", "true");
+  // the list keeps to titles: no question boxes
+  await expect(page.getByText(/^Answers/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Map" }).click();
+  await expect(page).toHaveURL(/#map$/);
+  await expect(first.locator('img[src^="/covers/lesson-"]')).toHaveCount(1);
   await expect(first).toContainText("You type an address and press Enter");
   const planned = page.getByRole("button", { name: /^01\.02/ });
   await planned.click();
   await expect(planned).toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("button", { name: "Map" }).click();
-  await expect(page).toHaveURL(/#map$/);
+  await expect(planned).toContainText("How does a name like example.com");
   await page.reload();
   await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
 });

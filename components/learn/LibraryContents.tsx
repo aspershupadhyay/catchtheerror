@@ -8,13 +8,11 @@ import type { TocRow } from "@/components/learn/CourseContents";
 
 // The whole library as one table of contents: every course, part and lesson, in reading order, flowing through
 // columns like the contents page of a book. It scales by getting longer, never by changing shape: 47 lessons or 470,
-// the columns just fill further down. Two switches change what you see, not how it's sorted: Titles or Questions,
-// and All, Written or Planned.
+// the columns just fill further down. One switch changes what you see, not how it's sorted: All, Written or Planned.
 
 export type LibPart = { n: number; title: string; rows: TocRow[] };
 export type LibCourse = { n: number; slug: string; title: string; href: string; style: CSSProperties; written: number; total: number; parts: LibPart[] };
 
-type Lens = "titles" | "questions";
 type Filter = "all" | "written" | "planned";
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -28,10 +26,7 @@ export default function LibraryContents({
   /** the library's facts; "Showing" is added here, since it follows the filter */
   facts: [string, string][];
 }) {
-  const [lens, setLens] = useState<Lens>("titles");
   const [filter, setFilter] = useState<Filter>("all");
-  const [hover, setHover] = useState<string | null>(null);
-  const qs = lens === "questions";
   const total = courses.reduce((s, c) => s + c.total, 0);
 
   const shown = courses
@@ -48,8 +43,6 @@ export default function LibraryContents({
   return (
     <>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 font-mono text-xs">
-        <Switch label="Show lessons by" options={[["titles", "Titles"], ["questions", "Questions"]] as const} value={lens} onChange={setLens} />
-        <span aria-hidden="true" className="hidden h-3.5 w-px bg-line-2 sm:block" />
         <Switch label="Filter lessons" options={[["all", "All"], ["written", "Written"], ["planned", "Planned"]] as const} value={filter} onChange={setFilter} />
       </div>
 
@@ -59,7 +52,7 @@ export default function LibraryContents({
 
       {shelf}
 
-      <section aria-label="Every lesson" aria-live="polite" onMouseLeave={() => setHover(null)} className="mt-9 columns-1 gap-14 md:columns-2 lg:columns-3">
+      <section aria-label="Every lesson" aria-live="polite" className="mt-9 columns-1 gap-14 md:columns-2 lg:columns-3">
         {shown.map((c) =>
           c.parts.map((p, pi) => (
             <div key={`${c.slug}-${p.n}`} id={pi === 0 ? `course-${c.slug}` : undefined} className="break-inside-avoid scroll-mt-24 pb-5" style={c.style}>
@@ -73,7 +66,7 @@ export default function LibraryContents({
                     </span>
                   </p>
                   <h2 className="head mt-1.5 text-xl">
-                    <Link href={c.href} className="no-underline hover:text-pen">
+                    <Link href={c.href} className="no-underline hover:text-tone-deep dark:hover:text-tone-cover">
                       {c.title}
                     </Link>
                   </h2>
@@ -85,41 +78,30 @@ export default function LibraryContents({
               </h3>
               <ol className="mt-1">
                 {p.rows.map((r) => {
-                  const key = `${c.slug}/${r.key}`;
-                  const active = hover === key;
-                  const enter = () => setHover(key);
                   const meta = r.minutes ? `${r.minutes} min` : "Planned";
                   const line = (
                     <span className="flex items-end gap-2">
-                      <span className={`min-w-0 text-sm leading-[21px] transition-colors group-hover:text-pen ${r.href ? "font-medium text-ink" : "text-ink-2"}`}>
+                      <span className={`min-w-0 text-sm leading-[21px] transition-colors group-hover:text-tone-deep dark:group-hover:text-tone-cover ${r.href ? "font-medium text-ink" : "text-ink-2"}`}>
                         <span className="mr-[7px] font-mono text-2xs font-normal text-muted">{r.code}</span>
-                        {qs ? r.question : r.title}
+                        {r.title}
                       </span>
                       <span aria-hidden="true" className={`mb-1.5 min-w-4 flex-1 border-b-[1.5px] border-dotted ${r.href ? "border-muted/60" : "border-faint"}`} />
                       <span className={`flex-none font-mono text-2xs uppercase leading-[21px] tracking-[0.04em] ${r.href ? "text-ink" : "text-muted"}`}>{meta}</span>
                     </span>
                   );
                   return (
-                    <li key={r.key} className="group relative py-1 pl-5" onMouseEnter={enter}>
+                    <li key={r.key} className="group relative py-1 pl-5">
                       <span
                         aria-hidden="true"
                         className={`absolute left-0 top-[11px] size-2.5 rounded-[2.5px] ${r.href ? "bg-tone-deep dark:bg-tone-cover" : "border-[1.5px] border-dashed border-faint"}`}
                       />
                       {r.href ? (
-                        <Link href={r.href} onFocus={enter} className="block no-underline">
+                        <Link href={r.href} className="block no-underline">
                           {line}
                         </Link>
                       ) : (
-                        <button type="button" aria-expanded={active} onFocus={enter} onClick={() => setHover(active ? null : key)} className="block w-full cursor-pointer text-left">
-                          {line}
-                        </button>
+                        line
                       )}
-                      {active ? (
-                        <p className="mb-0.5 mt-1 rounded-md bg-tone-card px-2.5 py-1.5 text-code leading-[18px] text-tone-ink">
-                          <span className="mr-1.5 font-mono text-2xs uppercase tracking-label">{qs ? "Lesson" : r.href ? "Answers" : "Will answer"}</span>
-                          {qs ? r.title : r.question}
-                        </p>
-                      ) : null}
                     </li>
                   );
                 })}
