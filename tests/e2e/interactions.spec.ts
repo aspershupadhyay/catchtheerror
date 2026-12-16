@@ -46,8 +46,8 @@ test("lesson: Mark done saves progress in this browser and ticks the rail", asyn
   expect(stored).toContain("http-basics");
 });
 
-test("labs: the URL tool takes an address apart and flags a bad one", async ({ page }) => {
-  await page.goto("/labs/url-anatomy");
+test("lesson tool: the URL anatomy takes an address apart and flags a bad one", async ({ page }) => {
+  await page.goto("/learn/web/url-to-page");
   const input = page.getByLabel("An address");
   await input.fill("https://example.com:8443/a?b=1#c");
   await expect(page.getByText("8443").first()).toBeVisible();

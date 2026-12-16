@@ -16,7 +16,6 @@ export type LibPart = { n: number; title: string; rows: TocRow[] };
 export type LibCourse = { n: number; slug: string; title: string; href: string; style: CSSProperties; written: number; total: number; parts: LibPart[] };
 
 type View = "list" | "map";
-const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function LibraryContents({
   courses,
@@ -55,23 +54,20 @@ export default function LibraryContents({
           c.parts.map((p, pi) => (
             <div key={`${c.slug}-${p.n}`} id={pi === 0 ? `course-${c.slug}` : undefined} className="break-inside-avoid scroll-mt-24 pb-5" style={c.style}>
               {pi === 0 ? (
-                <div className="pb-3 pt-1.5">
-                  <p className="flex items-center gap-2.5 font-mono text-2xs uppercase tracking-label text-muted">
-                    <span aria-hidden="true" className="size-3.5 rounded-[4px] bg-tone-cover ring-[1.5px] ring-tone-edge ring-inset" />
-                    Course {pad(c.n)}
-                    <span className="ml-auto tracking-[0.04em]">
-                      {c.written} / {c.total} written
-                    </span>
-                  </p>
-                  <h2 className="head mt-1.5 text-xl">
+                <div className="flex items-center gap-2.5 pb-3 pt-1.5">
+                  <span aria-hidden="true" className="size-3.5 flex-none rounded-[4px] bg-tone-cover ring-[1.5px] ring-tone-edge ring-inset" />
+                  <h2 className="head min-w-0 text-xl">
                     <Link href={c.href} className="no-underline hover:text-tone-deep dark:hover:text-tone-cover">
                       {c.title}
                     </Link>
                   </h2>
+                  <span className="ml-auto flex-none whitespace-nowrap font-mono text-2xs uppercase tracking-[0.04em] text-muted">
+                    {c.written} / {c.total} written
+                  </span>
                 </div>
               ) : null}
-              <h3 className="flex items-center gap-2 font-mono text-2xs font-medium uppercase leading-[18px] tracking-label text-ink-2">
-                <span aria-hidden="true" className="size-[7px] rounded-[2px] bg-tone-edge" />
+              <h3 className="flex items-center gap-2.5 font-mono text-2xs font-medium uppercase leading-[18px] tracking-label text-ink-2">
+                <span aria-hidden="true" className="size-2.5 flex-none rounded-[2.5px] bg-tone-vivid" />
                 {p.n} · {p.title}
               </h3>
               <ol className={cards ? "mt-2.5 grid gap-2.5" : "mt-1"}>
@@ -103,7 +99,7 @@ export default function LibraryContents({
                     <li key={r.key} className="group relative py-1 pl-5">
                       <span
                         aria-hidden="true"
-                        className={`absolute left-0 top-[11px] size-2.5 rounded-[2.5px] ${r.href ? "bg-tone-deep dark:bg-tone-cover" : "border-[1.5px] border-dashed border-faint"}`}
+                        className="absolute left-[1.5px] top-[11px] size-[7px] rounded-[2px] border-[1.5px] border-faint"
                       />
                       {r.href ? (
                         <Link href={r.href} className="block no-underline">

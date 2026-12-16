@@ -1,6 +1,5 @@
 import { COURSES, LESSONS } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
-import { LABS } from "@/lib/labs";
 import type { SearchEntry } from "@/lib/search-core";
 
 // The search index: every page worth finding, flattened to plain text at build time and served as /search.json.
@@ -9,7 +8,6 @@ import type { SearchEntry } from "@/lib/search-core";
 
 const PAGES: SearchEntry[] = [
   { kind: "page", title: "All courses", hint: "Every course and where to start", href: "/learn" },
-  { kind: "page", title: "Labs", hint: "Tools to poke at", href: "/labs" },
   { kind: "page", title: "Glossary", hint: "The words, in plain language", href: "/glossary" },
   { kind: "page", title: "About and house rules", hint: "How every lesson is made", href: "/about", keys: "rules corrections method" },
   { kind: "page", title: "Privacy", hint: "No cookies, no trackers", href: "/privacy" },
@@ -25,7 +23,6 @@ export function buildSearchIndex(): SearchEntry[] {
       keys: `${l.short} ${l.question} ${l.description}`,
     })),
     ...COURSES.map((c) => ({ kind: "course" as const, title: c.title, hint: c.tagline, href: c.href, keys: c.modules.map((m) => m.title).join(" ") })),
-    ...LABS.map((l) => ({ kind: "lab" as const, title: l.title, hint: l.ask, href: `/labs/${l.slug}`, keys: l.description })),
     ...TERMS.map((t) => ({ kind: "term" as const, title: t.term, hint: t.def, href: `/glossary#${t.id}`, keys: t.also })),
     ...COURSES.flatMap((c) =>
       c.modules.flatMap((m) =>

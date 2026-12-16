@@ -1,7 +1,7 @@
 # catchtheerror.com
 
 **Catch the Error** is a small tech media house. Short videos live on YouTube and Instagram; this site is the free
-library: short courses on how technology works, interactive labs, and a plain-language glossary. Every lesson answers
+library: short courses on how technology works, with hands-on tools inside the lessons, and a plain-language glossary. Every lesson answers
 one question in under ten minutes, lets you try the idea, and lists where every number came from.
 
 | Route | What |
@@ -10,7 +10,6 @@ one question in under ten minutes, lets you try the idea, and lists where every 
 | `/learn` | Contents: a shelf of the five books, then every course, part and lesson in columns, as a List or a Map of cards |
 | `/learn/[course]` | A course's contents hanging from its book, as a List or a Map of cards (written and planned lessons), then the other courses |
 | `/learn/[course]/[lesson]` | The lesson workspace: curriculum sidebar with progress tiles, the question it answers, MDX body, contents, lesson bar |
-| `/labs`, `/labs/[lab]` | The interactive tools from the lessons, each on its own page, with how it works and the lesson behind it |
 | `/glossary` | Terms A to Z with a filter, each linked to the lesson that teaches it (DefinedTermSet JSON-LD) |
 | `/about` | What we are, how we teach (`LEARN.md` in full), corrections |
 | `/brand` | Brand kit: the idea behind the mark, downloads, palette, type, voice |
@@ -72,19 +71,18 @@ idea, paper grain, one red element, transparent around the book. Both are explai
 | Framework | Next.js 16 (App Router, TypeScript, Turbopack) | Static today. Grows into forms, APIs and server rendering without a rewrite |
 | Output | Static export (`out/`) | Nothing to run or patch on a server; the fastest and cheapest a site can be |
 | Hosting | Cloudflare Workers static assets (`wrangler.jsonc`), plus a 10-line Worker (`worker/index.js`) for paths with a `$` | Edge-served, free at this size, on the domain's own account |
-| Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts`, labs in `lib/labs.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
+| Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
 | Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
 | Motion | CSS only: the red tile clicking into place, stacking cards, hover lifts | Works without JS and respects `prefers-reduced-motion` |
 | Social cards | `next/og` at build time, per course and per lesson, in the course's colour | Every link previews with its own title and question |
 
-### Lessons, courses and labs
+### Lessons and courses
 
 1. Write `content/lessons/<slug>.mdx`. It exports a `meta`: title, description, the question it answers, the common
    belief it corrects (`myth`), minutes, level and published date.
 2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title", q: "The
    question it will answer" }`; it shows as a dashed tile until it's written. A course with no written lessons is
    marked "soon" and kept out of search. How courses are shaped and ordered is in [CURRICULUM.md](CURRICULUM.md).
-3. To give a tool its own page, add it to `lib/labs.ts` and `components/LabTool.tsx`.
 
 Components available in MDX: `Mistake`, `Fix`, `Note`, `Key`, `Figure`, `Sources`, `Quiz`, `CompoundingCalc`,
 `TokenCost`, `LeadCheck` and `UrlAnatomy`. Code is highlighted at build time; ```` ```text ```` blocks stay plain.
@@ -97,7 +95,7 @@ Components available in MDX: `Mistake`, `Fix`, `Note`, `Key`, `Figure`, `Sources
 - **Headers** (`public/_headers`): `frame-ancestors 'none'`, HSTS, `nosniff`, `X-Frame-Options`, a strict
   `Permissions-Policy`, COOP, and long immutable caching for hashed assets. The deploy smoke test fails if they're
   missing.
-- **No third parties:** fonts, images and scripts are all first-party. Labs run entirely in the page and send nothing.
+- **No third parties:** fonts, images and scripts are all first-party. The tools in lessons run entirely in the page and send nothing.
 - **Escaping:** JSON-LD escapes `<`, U+2028 and U+2029; plain code blocks are HTML-escaped. External links use
   `rel="noopener noreferrer"`.
 - **CI:** read-only `GITHUB_TOKEN` and no persisted git credentials. Dependabot handles npm and Actions updates.
@@ -112,7 +110,7 @@ npm run build      # static site in out/, with per-page CSP
 npm run preview    # build + wrangler dev (applies _headers like production)
 npm run deploy     # build + wrangler deploy (needs CLOUDFLARE_API_TOKEN, or `npx wrangler login`)
 npm test           # unit tests: content rules, lab maths, search (Vitest)
-npm run test:e2e   # browser tests against out/: every page, alignment, search, theme, labs (Playwright)
+npm run test:e2e   # browser tests against out/: every page, alignment, search, theme, lesson tools (Playwright)
 npm run verify     # all of the above, in order: what CI runs before anything ships
 ```
 

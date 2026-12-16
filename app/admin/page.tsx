@@ -32,7 +32,6 @@ export default function Studio() {
     ["planned", totals.planned],
     ["words published", totals.words],
     ["sources cited", totals.sources],
-    ["labs", totals.labs],
     ["glossary terms", totals.terms],
   ] as const;
 

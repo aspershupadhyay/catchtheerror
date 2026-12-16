@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COURSES, LESSONS } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
-import { LABS } from "@/lib/labs";
 
 // The studio's numbers, worked out at build time from the same files that build the site. Read-only: nothing here
 // writes. When editing arrives (docs/admin.md), it will commit to the same files, and this view stays the source of
@@ -99,7 +98,6 @@ export function studio() {
       planned: planned.length,
       words: lessons.reduce((s, l) => s + l.words, 0),
       sources: lessons.reduce((s, l) => s + l.sources, 0),
-      labs: LABS.length,
       terms: TERMS.length,
       passing: lessons.filter((l) => l.checks.every((c) => c.ok)).length,
     },

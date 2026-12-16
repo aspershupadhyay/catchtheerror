@@ -4,7 +4,6 @@ import { EMAIL } from "@/components/Legal";
 import { Mark, Wordmark } from "@/components/Logo";
 import { TileRow } from "@/components/Tiles";
 import { COURSES } from "@/lib/courses";
-import { LABS } from "@/lib/labs";
 import { CHANNELS, SITE } from "@/lib/site";
 
 const col = "flex flex-col gap-2.5 text-sm";
@@ -59,23 +58,22 @@ export default function Footer() {
               ))}
             </ul>
           </nav>
-          <nav aria-labelledby="f-labs">
-            <h2 id="f-labs" className="label mb-4 text-chalk/60!">
-              Labs
+          <nav aria-labelledby="f-library">
+            <h2 id="f-library" className="label mb-4 text-chalk/60!">
+              Library
             </h2>
             <ul className={col}>
-              {LABS.map((l) => (
-                <li key={l.slug}>
-                  <Link href={`/labs/${l.slug}`} className={`${a} text-chalk/75! hover:text-chalk!`}>
-                    {l.title}
+              {[
+                ["/learn", "All courses"],
+                ["/learn#map", "The map"],
+                ["/glossary", "Glossary"],
+              ].map(([href, text]) => (
+                <li key={href}>
+                  <Link href={href} className={`${a} text-chalk/75! hover:text-chalk!`}>
+                    {text}
                   </Link>
                 </li>
               ))}
-              <li>
-                <Link href="/glossary" className={`${a} text-chalk/75! hover:text-chalk!`}>
-                  Glossary
-                </Link>
-              </li>
             </ul>
           </nav>
           <nav aria-labelledby="f-house">

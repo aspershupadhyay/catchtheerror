@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COURSES, LESSONS } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
-import { LABS } from "@/lib/labs";
 
 // The library's rules (CURRICULUM.md and the house rules), checked on every build. If a lesson or a plan breaks one,
 // this fails before anything ships.
@@ -58,14 +57,9 @@ describe("lessons", () => {
   });
 });
 
-describe("glossary and labs", () => {
+describe("glossary", () => {
   it("terms have unique ids and link only to real lessons", () => {
     expect(new Set(TERMS.map((t) => t.id)).size).toBe(TERMS.length);
     for (const t of TERMS) if (t.lesson) expect(LESSONS.some((l) => l.slug === t.lesson), t.term).toBe(true);
-  });
-
-  it("labs have unique slugs and link only to real lessons", () => {
-    expect(new Set(LABS.map((l) => l.slug)).size).toBe(LABS.length);
-    for (const l of LABS) if (l.lesson) expect(LESSONS.some((x) => x.slug === l.lesson), l.slug).toBe(true);
   });
 });

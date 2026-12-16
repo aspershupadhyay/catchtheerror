@@ -15,20 +15,20 @@ export default function CourseCard({ course: c, n, headingLevel = 3, priority = 
     <Link
       href={c.href}
       style={toneVars(c.tone)}
-      className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-tone-card p-5 text-tone-ink no-underline ring-1 ring-black/[0.04] transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-lift sm:p-6 dark:ring-white/[0.06]"
+      className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-tone-card p-3.5 text-tone-ink no-underline ring-1 ring-black/[0.04] transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-lift sm:p-6 dark:ring-white/[0.06]"
     >
       <span className="flex items-start justify-between font-mono text-2xs uppercase tracking-label opacity-75">
         <span>course {String(n).padStart(2, "0")}</span>
-        <span>{c.minutes ? `${c.minutes} min so far` : "being written"}</span>
+        <span className="hidden sm:inline">{c.minutes ? `${c.minutes} min so far` : "being written"}</span>
       </span>
-      <span className="mt-4 block w-[58%] max-w-[230px]">
+      <span className="mt-3 block w-[74%] max-w-[230px] sm:mt-4 sm:w-[58%]">
         <CourseCover
           course={c}
           priority={priority}
           className="w-full drop-shadow-[0_16px_18px_rgb(30_24_16/0.26)] transition-transform duration-500 ease-spring group-hover:-translate-y-1.5 group-hover:-rotate-2"
         />
       </span>
-      <span className="mt-6 flex items-center gap-2">
+      <span className="mt-4 flex items-center gap-2 sm:mt-6">
         <span
           className={`inline-flex h-5 items-center rounded-[5px] px-1.5 font-mono text-2xs uppercase tracking-label ${
             live ? "bg-tone-ink text-tone-card" : "ring-1 ring-current/30"
@@ -37,14 +37,18 @@ export default function CourseCard({ course: c, n, headingLevel = 3, priority = 
           {live ? "open" : "soon"}
         </span>
       </span>
-      <H className="mt-2.5 text-xl font-medium leading-tight tracking-snug">{c.title}</H>
-      <p className="mt-5 w-fit rounded-full bg-black/[0.07] px-2.5 py-1 font-mono text-2xs uppercase tracking-label dark:bg-white/[0.08]">
-        {c.modules.length} modules · {c.total} lessons ·{" "}
-        <b className="font-medium">{live ? `${c.lessons.length} open` : "plan ready"}</b>
+      <H className="mt-2 text-base font-medium leading-tight tracking-snug sm:mt-2.5 sm:text-xl">{c.title}</H>
+      <p className="mt-3 w-fit rounded-full bg-black/[0.07] px-2 py-1 font-mono text-2xs uppercase tracking-[0.04em] sm:mt-5 sm:px-2.5 sm:tracking-label dark:bg-white/[0.08]">
+        <span className="hidden sm:inline">{c.modules.length} modules · </span>
+        {c.total} lessons
+        <span className="hidden sm:inline">
+          {" "}
+          · <b className="font-medium">{live ? `${c.lessons.length} open` : "plan ready"}</b>
+        </span>
       </p>
-      <span className="mt-auto block pt-6">
-        <span className="flex items-center justify-between border-t border-current/10 pt-4 text-ui font-medium">
-          {live ? "Start the course" : "See the plan"}
+      <span className="mt-auto block pt-4 sm:pt-6">
+        <span className="flex items-center justify-between border-t border-current/10 pt-3 text-sm font-medium sm:pt-4 sm:text-ui">
+          {live ? <>Start<span className="hidden sm:inline">&nbsp;the course</span></> : <>See the plan</>}
           <Icon name="arrow" size={16} className="transition-transform group-hover:translate-x-1" />
         </span>
       </span>
