@@ -145,9 +145,14 @@ art function to `ARTS` in `lib/covers.ts`; the studio flags any lesson without o
 Courses and the library are laid out like the contents page of a book, not as a grid of cards. Order is the only
 structure: parts in reading order, lessons in reading order. Nothing is grouped by level or type.
 
-- **A row:** code in mono, the title, a dotted leader, then minutes or PLANNED. A long title wraps, and the leader
-  and meta stay on its last line. The bullet is a tile: solid in the course's deep shade when written, dashed when
-  planned, tilted in the course's vivid shade for the lesson on the path.
+- **A row:** the title, a dotted leader that fills the rest of the title's last line, then minutes or PLANNED at the
+  right edge. No lesson numbers, and every row has the same size and weight, written or planned. Titles are never
+  cut: they step down a size as the columns narrow (`toc-title-sm`, `toc-title-ui`), and a title that still doesn't
+  fit wraps into balanced lines with the leader on the last one (`components/learn/TocLine.tsx`).
+- **Peek (mouse only):** pointing at a row washes the rest of the page out, keeps the row sharp with its title
+  underlined in the course's vivid shade, and pops the lesson's picture up beside it: the lesson's art (or the
+  course's book while the lesson is planned) with its title and code inside the picture. Moving to another row fades
+  the picture out and pops the next one in. Touch and keyboard readers get the plain list.
 - **The course page:** a line drops from the bottom of the book. On wide screens (1024px and up) it splits across
   the parts, which sit side by side; below that it turns down a single rail on the left. The lit line, in the
   course's vivid shade (never red), is the reader's path: from the book to the first lesson, or to whichever lesson

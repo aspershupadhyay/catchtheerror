@@ -76,6 +76,7 @@ export default async function CoursePage({ params }: Props) {
         <CourseContents
           parts={parts}
           start={first?.slug}
+          courseBook={<CourseCover course={c} className="w-full" />}
           book={<CourseCover course={c} priority className="w-[132px] translate-x-[4%] drop-shadow-[0_16px_18px_rgb(30_24_16/0.18)] sm:w-[150px]" />}
           factsA={
             <Facts
