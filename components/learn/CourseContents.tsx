@@ -3,18 +3,18 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Switch from "@/components/learn/Switch";
+import TocCard from "@/components/learn/TocCard";
 
 // A course's contents, hanging from its book. A line drops from the bottom of the cover, splits across the parts on
 // wide screens (or turns down a single rail on narrow ones), and every lesson is a row on that rail: number, title,
 // dotted leader, minutes. The lit line, in the course's own colour, is the reader's path: from the book to the lesson
 // to start with, or to whichever lesson they point at. List shows the rows; Map shows the same tree as cards, each
-// with its lesson's book, and the card you point at opens the question it answers.
+// with its lesson's book, and the card you point at takes the course's colour.
 
 export type TocRow = {
   key: string;
   code: string;
   title: string;
-  question: string;
   minutes?: number;
   href?: string;
   /** the lesson's book, drawn on the server; planned lessons have none yet */
@@ -163,42 +163,8 @@ export default function CourseContents({
                           <span className={`flex-none font-mono text-2xs uppercase leading-[22px] tracking-[0.04em] ${r.href ? "text-ink" : "text-muted"}`}>{meta}</span>
                         </span>
                       );
-                      // the map: each row as a card with its lesson's book; the card you point at takes the course's
-                      // colour and opens the question it answers
                       const body = cards ? (
-                        <span
-                          className={`flex gap-3.5 rounded-xl p-3 transition-colors duration-200 ${
-                            isActive
-                              ? "bg-tone-card ring-1 ring-tone-edge"
-                              : r.href
-                                ? "bg-sheet shadow-paper ring-1 ring-line"
-                                : "border-[1.5px] border-dashed border-line-2"
-                          }`}
-                        >
-                          <span className="w-12 flex-none sm:w-14">
-                            {r.cover ?? <span aria-hidden="true" className="block aspect-[300/380] w-[92%] rounded-md border-[1.5px] border-dashed border-faint" />}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-2 font-mono text-2xs uppercase leading-[18px] tracking-[0.04em]">
-                              <span className="text-muted">{r.code}</span>
-                              <span aria-hidden="true" className={`min-w-4 flex-1 border-b-[1.5px] border-dotted ${r.href ? "border-muted/60" : "border-faint"}`} />
-                              <span className={r.href ? "text-ink" : "text-muted"}>{meta}</span>
-                            </span>
-                            <span
-                              className={`mt-1 block text-ui leading-[21px] transition-colors group-hover:text-tone-deep dark:group-hover:text-tone-cover ${
-                                r.href ? "font-medium text-ink" : "text-ink-2"
-                              }`}
-                            >
-                              {r.title}
-                            </span>
-                            {isActive ? (
-                              <span className="mt-1.5 block text-code leading-[18px] text-tone-ink">
-                                <span className="mr-1.5 font-mono text-2xs uppercase tracking-label">{r.href ? "Answers" : "Will answer"}</span>
-                                {r.question}
-                              </span>
-                            ) : null}
-                          </span>
-                        </span>
+                        <TocCard r={r} active={isActive} />
                       ) : (
                         line
                       );
@@ -222,17 +188,6 @@ export default function CourseContents({
                             <Link href={r.href} onFocus={enter} className="block no-underline motion-safe:animate-settle" style={delay}>
                               {body}
                             </Link>
-                          ) : cards ? (
-                            <button
-                              type="button"
-                              aria-expanded={isActive}
-                              onFocus={enter}
-                              onClick={enter}
-                              className="block w-full cursor-pointer text-left motion-safe:animate-settle"
-                              style={delay}
-                            >
-                              {body}
-                            </button>
                           ) : (
                             <div className="motion-safe:animate-settle" style={delay}>
                               {body}

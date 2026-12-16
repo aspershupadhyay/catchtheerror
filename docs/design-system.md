@@ -152,11 +152,14 @@ structure: parts in reading order, lessons in reading order. Nothing is grouped 
   the parts, which sit side by side; below that it turns down a single rail on the left. The lit line, in the
   course's vivid shade (never red), is the reader's path: from the book to the first lesson, or to whichever lesson
   they point at or focus. **List · Map** switches the view; `#map` links to the map.
-  - **List:** titles only, no question boxes.
+  - **List:** titles only.
   - **Map:** every row is a card with its lesson's book (a dashed outline while the lesson is planned). The card you
-    point at, focus or tap takes the course's card colour and opens the question it answers.
-- **The library:** every course, part and lesson flows through 1, 2 or 3 columns (from 768px and 1024px), filtered
-  by **All · Written · Planned**. A part never splits across columns, and a course's title always stays with its
+    point at or focus takes the course's card colour. Titles only here too: no question opens.
+- **No brief:** course pages have no "who it's for", "before you start" or "by the end you can" boxes, and lessons
+  have no outcomes list. Readers know what they came for.
+- **The library:** every course, part and lesson flows through 1, 2 or 3 columns (from 768px and 1024px), with the
+  same **List · Map** switch as a course page (`#map` links to the map; cards come from
+  `components/learn/TocCard.tsx`). A part never splits across columns, and a course's title always stays with its
   first part. It grows by getting longer, never by changing shape. A shelf of the books above it jumps to each
   course; on phones it scrolls sideways.
 - **Hover colour:** a row's title turns the course's deep shade (its cover shade in dark mode), so it matches the book.

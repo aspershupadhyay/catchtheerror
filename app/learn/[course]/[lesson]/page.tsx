@@ -143,32 +143,15 @@ export default async function LessonPage({ params }: Props) {
           </div>
         </header>
 
-        {/* the brief: the question, the belief it corrects, and what you'll be able to do */}
-        <div className="mt-3 grid gap-3 md:grid-cols-[1.1fr_1fr]">
-          <div className="rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
-            <p className="label inline-flex items-center gap-2">
-              <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> the question
-            </p>
-            <p className="mt-3 font-normal tracking-snug text-lg text-ink">{l.question}</p>
-            <p className="mt-4 border-t border-line pt-3 text-sm text-muted">
-              Most people start out believing: <span className="text-ink-2">&ldquo;{l.myth}&rdquo;</span>
-            </p>
-          </div>
-          <div className="rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
-            <p className="label inline-flex items-center gap-1.5 text-green!">
-              <Icon name="check" size={13} /> by the end you can
-            </p>
-            <ul className="mt-3 flex flex-col gap-2.5 text-sm leading-snug text-ink-2">
-              {l.outcomes.map((o) => (
-                <li key={o} className="flex gap-2.5">
-                  <span className="mt-0.5 font-mono text-faint" aria-hidden="true">
-                    +
-                  </span>
-                  {o}
-                </li>
-              ))}
-            </ul>
-          </div>
+        {/* the brief: the question, and the belief it corrects */}
+        <div className="mt-3 rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
+          <p className="label inline-flex items-center gap-2">
+            <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> the question
+          </p>
+          <p className="mt-3 max-w-[60ch] font-normal tracking-snug text-lg text-ink">{l.question}</p>
+          <p className="mt-4 border-t border-line pt-3 text-sm text-muted">
+            Most people start out believing: <span className="text-ink-2">&ldquo;{l.myth}&rdquo;</span>
+          </p>
         </div>
 
         <div className="mt-14 gap-14 xl:grid xl:grid-cols-[minmax(0,700px)_200px] xl:justify-between">
@@ -250,7 +233,6 @@ export default async function LessonPage({ params }: Props) {
             learningResourceType: "Lesson",
             educationalLevel: l.level === "Starter" ? "Beginner" : "Intermediate",
             timeRequired: `PT${l.minutes}M`,
-            teaches: l.outcomes,
             isAccessibleForFree: true,
             isPartOf: { "@id": absolute(`${c.href}#course`) },
           },
