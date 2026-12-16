@@ -7,9 +7,9 @@ one question in under ten minutes, lets you try the idea, and lists where every 
 | Route | What |
 | --- | --- |
 | `/` | The promise, the whole library as a board of tiles, pick-a-path course covers, how a lesson works (stacking cards), a live lab, `LEARN.md`, FAQ |
-| `/learn` | Every course as a cover with its modules, a "start here" path across courses, labs and glossary |
-| `/learn/[course]` | A course: colour-field hero, who it's for, course map, then the full curriculum by module (written and planned lessons) |
-| `/learn/[course]/[lesson]` | The lesson workspace: curriculum sidebar with progress tiles, the question and outcomes, MDX body, contents, lesson bar |
+| `/learn` | Contents: a shelf of the five books, then every course, part and lesson in columns, as a List or a Map of cards |
+| `/learn/[course]` | A course's contents hanging from its book, as a List or a Map of cards (written and planned lessons), then the other courses |
+| `/learn/[course]/[lesson]` | The lesson workspace: curriculum sidebar with progress tiles, the question it answers, MDX body, contents, lesson bar |
 | `/labs`, `/labs/[lab]` | The interactive tools from the lessons, each on its own page, with how it works and the lesson behind it |
 | `/glossary` | Terms A to Z with a filter, each linked to the lesson that teaches it (DefinedTermSet JSON-LD) |
 | `/about` | What we are, how we teach (`LEARN.md` in full), corrections |
@@ -80,7 +80,7 @@ idea, paper grain, one red element, transparent around the book. Both are explai
 ### Lessons, courses and labs
 
 1. Write `content/lessons/<slug>.mdx`. It exports a `meta`: title, description, the question it answers, the common
-   belief it corrects (`myth`), minutes, level, published date and outcomes.
+   belief it corrects (`myth`), minutes, level and published date.
 2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title", q: "The
    question it will answer" }`; it shows as a dashed tile until it's written. A course with no written lessons is
    marked "soon" and kept out of search. How courses are shaped and ordered is in [CURRICULUM.md](CURRICULUM.md).

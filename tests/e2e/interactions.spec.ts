@@ -63,34 +63,36 @@ test("keyboard: the skip link is the first stop and jumps to the content", async
   await expect(skip).toBeFocused();
 });
 
-test("course contents: a plain list, and a map of cards with each lesson's book and its question", async ({ page }) => {
+test("course contents: a plain list, and a map of cards with each lesson's book", async ({ page }) => {
   await page.goto("/learn/web");
   const first = page.getByRole("link", { name: /^01\.01/ });
   await expect(first).toContainText("What happens when you open a web page");
-  // the list keeps to titles: no question boxes
-  await expect(page.getByText(/^Answers/)).toHaveCount(0);
+  await expect(first.locator("img")).toHaveCount(0);
   await page.getByRole("button", { name: "Map" }).click();
   await expect(page).toHaveURL(/#map$/);
   await expect(first.locator('img[src^="/covers/lesson-"]')).toHaveCount(1);
-  await expect(first).toContainText("You type an address and press Enter");
-  const planned = page.getByRole("button", { name: /^01\.02/ });
-  await planned.click();
-  await expect(planned).toHaveAttribute("aria-expanded", "true");
-  await expect(planned).toContainText("How does a name like example.com");
+  // the map shows titles only: no question opens on hover
+  await page.getByText("TLS: the padlock, explained").hover();
+  await expect(page.getByText(/^(Answers|Will answer)/)).toHaveCount(0);
+  await expect(page.getByText(/who it.s for|before you start|by the end you can/i)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("library contents: every planned and written lesson is listed, and the filter narrows it", async ({ page }) => {
+test("library contents: every lesson listed, with the same List and Map switch", async ({ page }) => {
   await page.goto("/learn");
   const rows = page.locator('section[aria-label="Every lesson"] li');
   const all = await rows.count();
   expect(all).toBeGreaterThan(40);
-  await page.getByRole("button", { name: "Written" }).click();
-  await expect(rows).toHaveCount(6);
-  await expect(page.getByRole("heading", { name: "Git without fear" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Planned" }).click();
-  await expect(rows).toHaveCount(all - 6);
+  await expect(page.getByRole("button", { name: /^(All|Written|Planned)$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Map" }).click();
+  await expect(page).toHaveURL(/#map$/);
+  await expect(rows).toHaveCount(all);
+  await expect(page.locator('section[aria-label="Every lesson"] img[src^="/covers/lesson-"]')).toHaveCount(6);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "List" }).click();
+  await expect(page.locator('section[aria-label="Every lesson"] img')).toHaveCount(0);
   await page.getByRole("link", { name: /How the web works.*written/i }).first().click();
   await expect(page).toHaveURL(/#course-web$/);
 });

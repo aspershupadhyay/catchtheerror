@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Cover from "@/components/Cover";
 import JsonLd from "@/components/JsonLd";
 import LibraryContents, { type LibCourse } from "@/components/learn/LibraryContents";
 import { CourseCover } from "@/components/Tiles";
@@ -35,8 +36,15 @@ export default function Learn() {
       title: m.title,
       rows: m.entries.map((e) =>
         e.kind === "lesson"
-          ? { key: e.lesson.slug, code: e.lesson.code, title: e.lesson.title, question: e.lesson.question, minutes: e.lesson.minutes, href: e.lesson.href }
-          : { key: e.planned.code, code: e.planned.code, title: e.planned.title, question: e.planned.question },
+          ? {
+              key: e.lesson.slug,
+              code: e.lesson.code,
+              title: e.lesson.title,
+              minutes: e.lesson.minutes,
+              href: e.lesson.href,
+              cover: <Cover slug={e.lesson.slug} className="w-full -rotate-2" />,
+            }
+          : { key: `${c.slug}-${e.planned.code}`, code: e.planned.code, title: e.planned.title },
       ),
     })),
   }));
@@ -76,7 +84,6 @@ export default function Learn() {
             ["Courses", String(COURSES.length)],
             ["Reading time so far", `${minutes} min`],
             ["Lessons written", `${LESSONS.length} / ${total}`],
-            ["Questions set", `${total} / ${total}`],
             ["Last updated", updated ? DATE.format(new Date(updated)) : "Not yet"],
           ]}
         />

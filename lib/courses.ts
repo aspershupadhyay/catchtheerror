@@ -22,8 +22,6 @@ export type LessonMeta = {
   level: "Starter" | "Intermediate";
   published: string;
   updated?: string;
-  /** what you can do after reading */
-  outcomes: string[];
 };
 
 export type Tone = "sky" | "butter" | "rose" | "sage" | "lilac" | "clay";
@@ -48,14 +46,6 @@ type CourseDef = {
   tagline: string;
   description: string;
   tone: Tone;
-  /** who it's for */
-  audience: string;
-  /** what you need before starting, in plain words */
-  before: string;
-  /** a course worth taking first, if any */
-  after?: string;
-  /** what you can do once you've finished the course */
-  outcomes: string[];
   modules: ModuleDef[];
 };
 
@@ -71,13 +61,6 @@ const DEFS: CourseDef[] = [
     description:
       "A free course on how the web works: URLs, DNS, HTTP, browsers and APIs, explained step by step with tools you can try.",
     tone: "butter",
-    audience: "New developers, and anyone who works next to them.",
-    before: "Nothing. If you can open a web page, you can start.",
-    outcomes: [
-      "Trace what happens between pressing Enter and seeing a page",
-      "Read a request and a response, and tell which side failed",
-      "Explain why a page is slow, and which fix would help",
-    ],
     modules: [
       {
         title: "From address to page",
@@ -116,13 +99,6 @@ const DEFS: CourseDef[] = [
     description:
       "A free course on how AI language models work: tokens, benchmarks, agents and security, with interactive labs and sources for every number.",
     tone: "sky",
-    audience: "Anyone who uses AI tools and wants to know what's going on underneath. No maths background needed.",
-    before: "Nothing. Some lessons show a little code, and explain every line.",
-    outcomes: [
-      "Explain what a model sees, and estimate what a prompt costs",
-      "Read a benchmark or a demo and spot what it leaves out",
-      "Design an AI feature that fails small instead of failing silently",
-    ],
     modules: [
       {
         title: "How models read",
@@ -162,13 +138,6 @@ const DEFS: CourseDef[] = [
     tagline: "The mental model first, the commands second. Know what every command does before you run it.",
     description: "A planned free course on Git: commits, branches, merges and undoing mistakes, built on a clear mental model.",
     tone: "sage",
-    audience: "Anyone who has copied a Git command from the internet and hoped.",
-    before: "A terminal you can type into. No Git knowledge needed.",
-    outcomes: [
-      "Picture what a commit, a branch and a merge really are",
-      "Undo almost any mistake without losing work",
-      "Work on a shared project and resolve a conflict calmly",
-    ],
     modules: [
       {
         title: "What Git stores",
@@ -205,14 +174,6 @@ const DEFS: CourseDef[] = [
     tagline: "The handful of ideas that prevent most breaches, for people who ship things.",
     description: "A planned free course on practical security: passwords, encryption, access control and the common ways apps get broken.",
     tone: "rose",
-    audience: "Developers and founders who don't have a security team.",
-    before: "How the web works, modules 1 and 2, or the same ideas from somewhere else.",
-    after: "web",
-    outcomes: [
-      "Store passwords and keys the way the experts do",
-      "Spot the common holes in a feature before it ships",
-      "Decide what to protect first with a ten-minute threat model",
-    ],
     modules: [
       {
         title: "Secrets",
@@ -250,14 +211,6 @@ const DEFS: CourseDef[] = [
     description:
       "A planned free course on system design: servers, databases, caches, queues and failure, explained with diagrams instead of buzzwords.",
     tone: "lilac",
-    audience: "Developers who build features and want to understand the machine around them.",
-    before: "How the web works, or a year of building web apps.",
-    after: "web",
-    outcomes: [
-      "Sketch how a request flows through a real system",
-      "Reason about speed with a few latency numbers",
-      "Choose between a cache, a queue and a bigger database, and say why",
-    ],
     modules: [
       {
         title: "One machine",

@@ -38,16 +38,6 @@ export default function CourseCard({ course: c, n, headingLevel = 3, priority = 
         </span>
       </span>
       <H className="mt-2.5 text-xl font-medium leading-tight tracking-snug">{c.title}</H>
-      <ul className="mt-3 grid gap-1.5 text-sm">
-        {c.outcomes.map((o) => (
-          <li key={o} className="flex gap-2.5 opacity-90">
-            <span className="font-mono opacity-70" aria-hidden="true">
-              +
-            </span>
-            {o}
-          </li>
-        ))}
-      </ul>
       <p className="mt-5 w-fit rounded-full bg-black/[0.07] px-2.5 py-1 font-mono text-2xs uppercase tracking-label dark:bg-white/[0.08]">
         {c.modules.length} modules · {c.total} lessons ·{" "}
         <b className="font-medium">{live ? `${c.lessons.length} open` : "plan ready"}</b>

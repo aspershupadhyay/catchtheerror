@@ -15,8 +15,8 @@ are the house rules in [`lib/principles.ts`](lib/principles.ts), shown on [/abou
 - **Under ten minutes per lesson.** If it runs longer, it's two lessons.
 - **Concrete before abstract.** Each module opens with something you've seen happen (a page loading, a bill, a
   conflict) and only then names the parts.
-- **Every course says three things up front:** who it's for, what you need before starting, and three things you
-  can do by the end. Those three outcomes are the test: every lesson has to serve at least one of them.
+- **No brief up front.** Readers know what they came to learn, so a course page goes straight to its contents: no
+  "who it's for", "before you start" or "by the end you can" boxes.
 - **Each lesson has a lab or a diagram you can touch,** and ends with one check question and its sources.
 
 ## The order
@@ -32,9 +32,7 @@ AI from the ground up        Git without fear
 - **How the web works** comes first for most people: nearly everything else (security, system design, and much of
   building with AI) happens over the web.
 - **AI from the ground up** and **Git without fear** stand alone. They can be taken in any order.
-- **Security** and **System design** build on the web course and say so on their pages.
-
-The suggested first path on [/learn](https://catchtheerror.com/learn) is six lessons across the two open courses.
+- **Security** and **System design** build on the web course; their lessons link back to it where it matters.
 
 ## Courses
 
@@ -55,7 +53,7 @@ The suggested first path on [/learn](https://catchtheerror.com/learn) is six les
 
 ## Adding a lesson
 
-1. Write `content/lessons/<slug>.mdx` with its `meta` (title, description, question, myth, outcomes, minutes, level,
+1. Write `content/lessons/<slug>.mdx` with its `meta` (title, description, question, myth, minutes, level,
    published).
 2. Import it in `lib/courses.ts` and add it to `WRITTEN`.
 3. Replace the planned slot (`{ soon, q }`) in its module with the slug. The planned question becomes the lesson's

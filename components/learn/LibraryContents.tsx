@@ -1,19 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Facts from "@/components/learn/Facts";
 import Switch from "@/components/learn/Switch";
+import TocCard from "@/components/learn/TocCard";
 import type { TocRow } from "@/components/learn/CourseContents";
 
 // The whole library as one table of contents: every course, part and lesson, in reading order, flowing through
 // columns like the contents page of a book. It scales by getting longer, never by changing shape: 47 lessons or 470,
-// the columns just fill further down. One switch changes what you see, not how it's sorted: All, Written or Planned.
+// the columns just fill further down. List shows the rows; Map shows every lesson as a card with its book, the same
+// switch as on a course page.
 
 export type LibPart = { n: number; title: string; rows: TocRow[] };
 export type LibCourse = { n: number; slug: string; title: string; href: string; style: CSSProperties; written: number; total: number; parts: LibPart[] };
 
-type Filter = "all" | "written" | "planned";
+type View = "list" | "map";
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function LibraryContents({
@@ -23,37 +25,33 @@ export default function LibraryContents({
 }: {
   courses: LibCourse[];
   shelf: ReactNode;
-  /** the library's facts; "Showing" is added here, since it follows the filter */
   facts: [string, string][];
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const total = courses.reduce((s, c) => s + c.total, 0);
-
-  const shown = courses
-    .map((c) => ({
-      ...c,
-      parts: c.parts
-        .map((p) => ({ ...p, rows: p.rows.filter((r) => filter === "all" || (filter === "written") === !!r.href) }))
-        .filter((p) => p.rows.length),
-    }))
-    .filter((c) => c.parts.length);
-  const count = shown.reduce((s, c) => s + c.parts.reduce((t, p) => t + p.rows.length, 0), 0);
-  const rows: [string, string][] = [...facts.slice(0, 4), ["Showing", `${count} / ${total}`], ...facts.slice(4)];
+  const [view, setView] = useState<View>("list");
+  // #map opens the map, so it can be linked to
+  useEffect(() => {
+    if (window.location.hash === "#map") setView("map");
+  }, []);
+  const pickView = (v: View) => {
+    setView(v);
+    history.replaceState(null, "", v === "map" ? "#map" : window.location.pathname);
+  };
+  const cards = view === "map";
 
   return (
     <>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 font-mono text-xs">
-        <Switch label="Filter lessons" options={[["all", "All"], ["written", "Written"], ["planned", "Planned"]] as const} value={filter} onChange={setFilter} />
+        <Switch label="View" options={[["list", "List"], ["map", "Map"]] as const} value={view} onChange={pickView} />
       </div>
 
       <section aria-label="The library in numbers" className="mx-auto mt-8 max-w-[640px]">
-        <Facts rows={rows} className="grid gap-x-14 sm:grid-cols-2" />
+        <Facts rows={facts} className="grid gap-x-14 sm:grid-cols-2" />
       </section>
 
       {shelf}
 
-      <section aria-label="Every lesson" aria-live="polite" className="mt-9 columns-1 gap-14 md:columns-2 lg:columns-3">
-        {shown.map((c) =>
+      <section aria-label="Every lesson" className="mt-9 columns-1 gap-14 md:columns-2 lg:columns-3">
+        {courses.map((c) =>
           c.parts.map((p, pi) => (
             <div key={`${c.slug}-${p.n}`} id={pi === 0 ? `course-${c.slug}` : undefined} className="break-inside-avoid scroll-mt-24 pb-5" style={c.style}>
               {pi === 0 ? (
@@ -76,7 +74,7 @@ export default function LibraryContents({
                 <span aria-hidden="true" className="size-[7px] rounded-[2px] bg-tone-edge" />
                 {p.n} · {p.title}
               </h3>
-              <ol className="mt-1">
+              <ol className={cards ? "mt-2.5 grid gap-2.5" : "mt-1"}>
                 {p.rows.map((r) => {
                   const meta = r.minutes ? `${r.minutes} min` : "Planned";
                   const line = (
@@ -89,6 +87,18 @@ export default function LibraryContents({
                       <span className={`flex-none font-mono text-2xs uppercase leading-[21px] tracking-[0.04em] ${r.href ? "text-ink" : "text-muted"}`}>{meta}</span>
                     </span>
                   );
+                  if (cards)
+                    return (
+                      <li key={r.key} className="group">
+                        {r.href ? (
+                          <Link href={r.href} className="block no-underline">
+                            <TocCard r={r} small />
+                          </Link>
+                        ) : (
+                          <TocCard r={r} small />
+                        )}
+                      </li>
+                    );
                   return (
                     <li key={r.key} className="group relative py-1 pl-5">
                       <span

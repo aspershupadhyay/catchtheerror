@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { toneVars } from "@/lib/color";
 import { notFound } from "next/navigation";
-import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
 import Cover from "@/components/Cover";
 import CourseContents, { type TocPart } from "@/components/learn/CourseContents";
@@ -39,7 +38,6 @@ export default async function CoursePage({ params }: Props) {
   const n = COURSES.indexOf(c) + 1;
   const first = c.lessons[0];
   const live = c.status === "live";
-  const prior = c.after ? courseBySlug(c.after) : undefined;
   const levels = [...new Set(c.lessons.map((l) => l.level))].join(" · ");
   const updated = c.lessons.map((l) => l.updated ?? l.published).sort().at(-1);
   const parts: TocPart[] = c.modules.map((m) => ({
@@ -52,12 +50,11 @@ export default async function CoursePage({ params }: Props) {
             key: e.lesson.slug,
             code: e.lesson.code,
             title: e.lesson.title,
-            question: e.lesson.question,
             minutes: e.lesson.minutes,
             href: e.lesson.href,
             cover: <Cover slug={e.lesson.slug} className="w-full -rotate-2" />,
           }
-        : { key: e.planned.code, code: e.planned.code, title: e.planned.title, question: e.planned.question },
+        : { key: e.planned.code, code: e.planned.code, title: e.planned.title },
     ),
   }));
 
@@ -93,7 +90,6 @@ export default async function CoursePage({ params }: Props) {
             <Facts
               rows={[
                 ["Reading time so far", live ? `${c.minutes} min` : "None yet"],
-                ["Questions set", `${c.total} / ${c.total}`],
                 ["Last updated", updated ? DATE.format(new Date(updated)) : "Not yet"],
               ]}
             />
@@ -104,36 +100,6 @@ export default async function CoursePage({ params }: Props) {
           End of contents · {c.total} lessons in {c.modules.length} parts
           <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
         </p>
-      </section>
-
-      {/* the brief: who it's for, what you need, what you'll be able to do */}
-      <section className="wrap mt-section grid gap-3 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr]" aria-label="About this course">
-        <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
-          <p className="label">who it&apos;s for</p>
-          <p className="mt-3 font-normal tracking-snug text-xl leading-snug text-ink">{c.audience}</p>
-        </div>
-        <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
-          <p className="label">before you start</p>
-          <p className="mt-3 font-normal tracking-snug text-xl leading-snug text-ink">{c.before}</p>
-          {prior ? (
-            <Link href={prior.href} className="link mt-4 inline-block text-sm text-ink-2">
-              Take {prior.title} →
-            </Link>
-          ) : null}
-        </div>
-        <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7 md:col-span-2 lg:col-span-1">
-          <p className="label inline-flex items-center gap-1.5 text-green!">
-            <Icon name="check" size={13} /> by the end you can
-          </p>
-          <ul className="mt-3 flex flex-col gap-2.5 text-ui leading-snug text-ink-2">
-            {c.outcomes.map((o) => (
-              <li key={o} className="flex gap-2.5">
-                <span className="mt-[7px] size-1.5 flex-none rotate-[14deg] rounded-[2px] bg-ink" aria-hidden="true" />
-                {o}
-              </li>
-            ))}
-          </ul>
-        </div>
       </section>
 
       {/* the other shelves */}
@@ -167,8 +133,6 @@ export default async function CoursePage({ params }: Props) {
             isAccessibleForFree: true,
             offers: { "@type": "Offer", price: 0, priceCurrency: "USD", category: "Free" },
             hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", courseWorkload: `PT${Math.max(c.minutes, 1)}M` },
-            teaches: c.outcomes,
-            coursePrerequisites: c.before,
             hasPart: c.lessons.map((l) => ({ "@type": "LearningResource", name: l.title, url: absolute(l.href) })),
           },
           breadcrumbs([

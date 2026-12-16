@@ -45,9 +45,9 @@ What the studio edits. Today the course routes live in `lib/courses.ts`; phase 2
 
 | Type | Stored as | Fields |
 | ---- | --------- | ------ |
-| Course | `content/courses/<slug>.json` | title, short, tagline, description, tone, audience, before, after, outcomes (3), modules |
+| Course | `content/courses/<slug>.json` | title, short, tagline, description, tone, modules |
 | Module | inside its course | title, blurb, slots (a lesson slug, or a planned title with its question) |
-| Lesson | `content/lessons/<slug>.mdx` | meta: title, description (≤ 160), question, myth, outcomes, minutes, level, published, updated; body in MDX |
+| Lesson | `content/lessons/<slug>.mdx` | meta: title, description (≤ 160), question, myth, minutes, level, published, updated; body in MDX |
 | Post | `content/posts/<slug>.mdx` (new) | title, description, published, tags, body. For news, explainers and notes that aren't part of a course |
 | Lab | `lib/labs.ts` | title, ask, description, how, lesson, area, tone. The tool itself stays code |
 | Term | `content/glossary.json` | term, also, definition, area, lesson |

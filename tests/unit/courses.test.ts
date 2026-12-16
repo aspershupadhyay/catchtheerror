@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COURSES, LESSONS, courseBySlug } from "@/lib/courses";
+import { COURSES, LESSONS } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
 import { LABS } from "@/lib/labs";
 
@@ -7,12 +7,9 @@ import { LABS } from "@/lib/labs";
 // this fails before anything ships.
 
 describe("courses", () => {
-  it("have unique slugs and the three-part brief", () => {
+  it("have unique slugs and a short description", () => {
     expect(new Set(COURSES.map((c) => c.slug)).size).toBe(COURSES.length);
     for (const c of COURSES) {
-      expect(c.audience.length, c.slug).toBeGreaterThan(10);
-      expect(c.before.length, c.slug).toBeGreaterThan(5);
-      expect(c.outcomes, c.slug).toHaveLength(3);
       expect(c.description.length, c.slug).toBeLessThanOrEqual(160);
     }
   });
@@ -26,10 +23,6 @@ describe("courses", () => {
         expect(m.entries.length, `${c.slug} / ${m.title}`).toBeLessThanOrEqual(4);
       }
     }
-  });
-
-  it("only point to prerequisite courses that exist", () => {
-    for (const c of COURSES) if (c.after) expect(courseBySlug(c.after), c.slug).toBeDefined();
   });
 
   it("give every planned lesson a question", () => {
@@ -58,7 +51,6 @@ describe("lessons", () => {
     expect(l.question).toMatch(/\?$/);
     expect(l.myth.length).toBeGreaterThan(5);
     expect(l.minutes, "under ten minutes, give or take").toBeLessThanOrEqual(12);
-    expect(l.outcomes.length).toBeGreaterThanOrEqual(2);
     expect(l.published).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     if (l.updated) expect(l.updated >= l.published).toBe(true);
     expect(l.href).toBe(`/learn/${l.course.slug}/${l.slug}`);
