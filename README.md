@@ -72,8 +72,9 @@ the SIL OFL.
 
 1. Write `content/lessons/<slug>.mdx`. It exports a `meta`: title, description, the question it answers, the common
    belief it corrects (`myth`), minutes, level, published date and outcomes.
-2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title" }`; it shows
-   as a dashed tile until it's written. A course with no written lessons is marked "soon" and kept out of search.
+2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title", q: "The
+   question it will answer" }`; it shows as a dashed tile until it's written. A course with no written lessons is
+   marked "soon" and kept out of search. How courses are shaped and ordered is in [CURRICULUM.md](CURRICULUM.md).
 3. To give a tool its own page, add it to `lib/labs.ts` and `components/LabTool.tsx`.
 
 Components available in MDX: `Mistake`, `Fix`, `Note`, `Key`, `Figure`, `Sources`, `Quiz`, `CompoundingCalc`,

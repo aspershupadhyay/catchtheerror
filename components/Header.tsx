@@ -27,6 +27,8 @@ export default function Header({ start }: { start: string }) {
 
   const close = () => dialog.current?.close();
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  // lesson pages are a full-width workspace: the header lines up with its rail and its column
+  const app = /^\/learn\/[^/]+\/[^/]+$/.test(pathname);
 
   return (
     <header
@@ -34,47 +36,53 @@ export default function Header({ start }: { start: string }) {
         scrolled ? "border-line" : "border-transparent"
       }`}
     >
-      <div className="wrap flex h-full items-center gap-6">
-        <Link href="/" className="group inline-flex flex-none items-center gap-2.5 no-underline" aria-label={`${SITE.name}, home`}>
+      <div className={`flex h-full items-center ${app ? "wrap-app app-grid lg:grid" : "wrap gap-6"}`}>
+        <Link
+          href="/"
+          className="group inline-flex flex-none items-center gap-2.5 justify-self-start no-underline"
+          aria-label={`${SITE.name}, home`}
+        >
           <Mark className="h-7 w-auto" />
           <Wordmark className="h-[18px] w-auto" />
         </Link>
 
-        <nav aria-label="Main" className="hidden md:block">
-          <ul className="flex items-center gap-0.5">
-            {NAV.map((n) => {
-              const on = isActive(n.href);
-              return (
-                <li key={n.href}>
-                  <Link
-                    href={n.href}
-                    aria-current={on ? "page" : undefined}
-                    className={`inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-[540] tracking-snug no-underline transition-colors hover:bg-ink/[0.06] ${
-                      on ? "squiggle" : "text-ink-2"
-                    }`}
-                  >
-                    {n.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <div className="flex min-w-0 flex-1 items-center gap-6">
+          <nav aria-label="Main" className="hidden md:block">
+            <ul className={`flex items-center gap-0.5 ${app ? "lg:-ml-3.5" : ""}`}>
+              {NAV.map((n) => {
+                const on = isActive(n.href);
+                return (
+                  <li key={n.href}>
+                    <Link
+                      href={n.href}
+                      aria-current={on ? "page" : undefined}
+                      className={`inline-flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-[540] tracking-snug no-underline transition-colors hover:bg-ink/[0.06] ${
+                        on ? "squiggle" : "text-ink-2"
+                      }`}
+                    >
+                      {n.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-        <div className="ml-auto flex items-center gap-2">
-          <Link href={start} className="btn btn-sm btn-ink hidden sm:inline-flex">
-            Start learning
-          </Link>
-          <button
-            ref={toggle}
-            type="button"
-            onClick={() => dialog.current?.showModal()}
-            aria-haspopup="dialog"
-            className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-ink/[0.06] md:hidden"
-          >
-            <Icon name="menu" size={20} />
-            <span className="sr-only">Open menu</span>
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <Link href={start} className="btn btn-sm btn-ink hidden sm:inline-flex">
+              Start learning
+            </Link>
+            <button
+              ref={toggle}
+              type="button"
+              onClick={() => dialog.current?.showModal()}
+              aria-haspopup="dialog"
+              className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-ink/[0.06] md:hidden"
+            >
+              <Icon name="menu" size={20} />
+              <span className="sr-only">Open menu</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -89,7 +97,12 @@ export default function Header({ start }: { start: string }) {
             <Mark className="h-7 w-auto" />
             <Wordmark className="h-[18px] w-auto" />
           </Link>
-          <button type="button" onClick={close} autoFocus className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-ink/[0.06]">
+          <button
+            type="button"
+            onClick={close}
+            autoFocus
+            className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-ink/[0.06]"
+          >
             <Icon name="close" size={20} />
             <span className="sr-only">Close menu</span>
           </button>
@@ -118,7 +131,13 @@ export default function Header({ start }: { start: string }) {
           </Link>
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
             {CHANNELS.map((c) => (
-              <a key={c.name} href={c.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 no-underline hover:text-ink">
+              <a
+                key={c.name}
+                href={c.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 no-underline hover:text-ink"
+              >
                 <Icon name={c.name === "YouTube" ? "youtube" : "instagram"} size={18} /> {c.handle}
               </a>
             ))}

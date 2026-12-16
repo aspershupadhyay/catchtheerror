@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import CourseArt from "@/components/CourseArt";
 import type { Course, Tone } from "@/lib/courses";
 
 // The tile is the site's unit. One tile is one lesson: outlined while it's open, solid once it's done, dashed while
@@ -36,7 +37,7 @@ export const TONES: Record<Tone, string> = {
 };
 export const tone = (t: Tone) => ({ "--tone": TONES[t] }) as CSSProperties;
 
-// A course cover: a folder in the course's colour, with one tile per lesson on it. Sized by its container, so the same
+// A course cover: a folder in the course's colour, with a drawing of the course's core idea and one tile per lesson. Sized by its container, so the same
 // cover works as a 140px thumbnail and a 480px hero.
 export function CourseCover({ course, n, className = "" }: { course: Course; n: number; className?: string }) {
   const states: TileState[] = course.modules.flatMap((m) => m.entries.map((e) => (e.kind === "lesson" ? "open" : "soon")));
@@ -49,9 +50,10 @@ export function CourseCover({ course, n, className = "" }: { course: Course; n: 
       <div className="tone-field absolute inset-x-0 bottom-0 top-[9%] flex flex-col justify-between overflow-hidden rounded-[4cqw] rounded-tl-none p-[7cqw] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.06)]">
         <div>
           <p className="font-mono text-[max(9px,3.6cqw)] uppercase tracking-[0.1em] opacity-70">course {String(n).padStart(2, "0")}</p>
-          <p className="mt-[2.5cqw] text-[15cqw] font-[620] leading-[0.9] tracking-[-0.05em]">{course.short}</p>
+          <p className="mt-[2.5cqw] text-[13cqw] font-[620] leading-[0.9] tracking-[-0.05em]">{course.short}</p>
         </div>
-        <TileRow states={states} className="text-[max(8px,6.2cqw)] text-[var(--tone-deep)]" tile="w-[1em]" />
+        <CourseArt slug={course.slug} className="absolute bottom-[5cqw] right-[5cqw] w-[54cqw] text-[var(--tone-deep)]" />
+        <TileRow states={states} className="relative max-w-[36cqw] text-[max(6px,4.2cqw)] text-[var(--tone-deep)]" tile="w-[1em]" />
       </div>
     </div>
   );
