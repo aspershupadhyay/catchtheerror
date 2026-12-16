@@ -78,11 +78,19 @@ idea, paper grain, one red element, transparent around the book. Both are explai
 
 ### Lessons and courses
 
-1. Write `content/lessons/<slug>.mdx`. It exports a `meta`: title, description, the question it answers, the common
-   belief it corrects (`myth`), minutes, level and published date.
-2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title", q: "The
-   question it will answer" }`; it shows as a dashed tile until it's written. A course with no written lessons is
-   marked "soon" and kept out of search. How courses are shaped and ordered is in [CURRICULUM.md](CURRICULUM.md).
+All content is data, so the studio and the MCP server can add it by writing files:
+
+- `content/library.json` lists the courses in order.
+- `content/courses/<slug>.json` is a course: title, short name, tagline, description, colour (`tone`), cover drawing
+  (`cover.art`, one of the drawings in `lib/content-schema.ts`) and its parts. A part's lessons are written lesson slugs
+  or planned ones (`{ "planned": "Working title", "question": "The question it will answer" }`).
+- `content/lessons/<slug>.mdx` is a written lesson. Its `meta` holds the title, short title, description (under 160),
+  question, common belief (`myth`), minutes, level, dates and cover.
+- `content/site.json` is the site's own text: menu, footer, channels and the start lesson.
+
+`scripts/content-index.mjs` builds the import list (`content/generated.ts`) before every dev, build, typecheck and
+test run, and the build stops on any file that breaks the rules in `lib/content-schema.ts`. How courses are shaped and
+ordered is in [CURRICULUM.md](CURRICULUM.md).
 
 Components available in MDX: `Mistake`, `Fix`, `Note`, `Key`, `Figure`, `Sources`, `Quiz`, `CompoundingCalc`,
 `TokenCost`, `LeadCheck` and `UrlAnatomy`. Code is highlighted at build time; ```` ```text ```` blocks stay plain.
