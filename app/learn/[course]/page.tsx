@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { toneVars } from "@/lib/color";
 import { notFound } from "next/navigation";
 import Cover from "@/components/Cover";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
 import LessonTile from "@/components/learn/LessonTile";
-import { CourseCover, Tile, tone } from "@/components/Tiles";
+import { CourseCover, Tile } from "@/components/Tiles";
 import { COURSES, courseBySlug, written } from "@/lib/courses";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
@@ -39,10 +40,10 @@ export default async function CoursePage({ params }: Props) {
   return (
     <>
       {/* the course's colour field */}
-      <section className="tone-field" style={tone(c.tone)}>
+      <section className="bg-tone-card text-tone-ink" style={toneVars(c.tone)}>
         <div className="wrap grid items-center gap-12 pb-16 pt-10 md:pt-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:pb-20">
           <div>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-paper-ink/70">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-current/70">
               <Link href="/learn" className="no-underline hover:underline">
                 Courses
               </Link>
@@ -54,26 +55,24 @@ export default async function CoursePage({ params }: Props) {
               course {String(n).padStart(2, "0")} · {live ? "open now · free" : "being written"}
             </p>
             <h1 className="head mt-5 text-h1">{c.title}</h1>
-            <p className="mt-6 max-w-[48ch] text-lede text-paper-ink/80">{c.tagline}</p>
+            <p className="mt-6 max-w-[48ch] text-lede text-current/80">{c.tagline}</p>
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
               {first ? (
-                <Link href={first.href} className="btn btn-ink bg-paper-ink! text-paper!">
+                <Link href={first.href} className="btn btn-ink">
                   Start lesson {first.code} <Icon name="arrow" size={16} />
                 </Link>
               ) : (
-                <a href={SITE.youtube.subscribe} className="btn btn-ink bg-paper-ink! text-paper!" target="_blank" rel="noopener noreferrer">
+                <a href={SITE.youtube.subscribe} className="btn btn-ink" target="_blank" rel="noopener noreferrer">
                   Get told when it opens <Icon name="external" size={15} />
                 </a>
               )}
-              <p className="font-mono text-2xs uppercase tracking-label text-paper-ink/75">
+              <p className="font-mono text-2xs uppercase tracking-label text-current/75">
                 {c.modules.length} modules · {c.lessons.length} of {c.total} lessons written{live ? ` · ${c.minutes} min` : ""}
               </p>
             </div>
           </div>
-          <div className="mx-auto w-full max-w-[400px] rotate-[3deg] drop-shadow-[0_30px_30px_rgb(48_36_22/0.22)]">
-            <div className="rounded-[22px] bg-paper p-4 shadow-float">
-              <CourseCover course={c} n={n} />
-            </div>
+          <div className="mx-auto w-[min(64%,300px)] lg:w-full lg:max-w-[300px]">
+            <CourseCover course={c} priority className="rotate-[3deg] drop-shadow-[0_28px_30px_rgb(30_24_16/0.3)]" />
           </div>
         </div>
       </section>
@@ -186,7 +185,7 @@ export default async function CoursePage({ params }: Props) {
           {COURSES.filter((x) => x.slug !== c.slug).map((x) => (
             <li key={x.slug}>
               <Link href={x.href} className="group block no-underline">
-                <CourseCover course={x} n={COURSES.indexOf(x) + 1} className="transition-transform duration-500 ease-spring group-hover:-translate-y-1.5 group-hover:-rotate-1" />
+                <CourseCover course={x} className="w-[min(100%,150px)] drop-shadow-[0_14px_16px_rgb(30_24_16/0.22)] transition-transform duration-500 ease-spring group-hover:-translate-y-1.5 group-hover:-rotate-2" />
                 <span className="mt-3 block text-ui font-medium leading-tight text-ink">{x.title}</span>
                 <span className="font-mono text-2xs uppercase tracking-label text-muted">{x.status === "live" ? `${x.lessons.length} lessons` : "being written"}</span>
               </Link>

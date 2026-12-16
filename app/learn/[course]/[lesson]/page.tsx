@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { toneVars } from "@/lib/color";
 import { notFound } from "next/navigation";
 import Cover from "@/components/Cover";
 import { Icon } from "@/components/Icon";
@@ -7,7 +8,6 @@ import JsonLd from "@/components/JsonLd";
 import Curriculum, { type CurriculumModule } from "@/components/learn/Curriculum";
 import LessonBar from "@/components/learn/LessonBar";
 import Toc from "@/components/Toc";
-import { tone } from "@/components/Tiles";
 import { COURSES, courseBySlug, LESSONS, type Lesson } from "@/lib/courses";
 import { day, isoDay } from "@/lib/format";
 import { LABS } from "@/lib/labs";
@@ -101,11 +101,11 @@ export default async function LessonPage({ params }: Props) {
 
         {/* the lesson's title sheet, on the course's colour */}
         <header
-          className="tone-field relative grid gap-8 overflow-hidden rounded-xl p-6 sm:px-9 sm:py-8 md:grid-cols-[minmax(0,1fr)_170px] md:items-center lg:grid-cols-[minmax(0,1fr)_184px]"
-          style={tone(c.tone)}
+          className="relative grid bg-tone-card text-tone-ink gap-8 overflow-hidden rounded-xl p-6 sm:px-9 sm:py-8 md:grid-cols-[minmax(0,1fr)_170px] md:items-center lg:grid-cols-[minmax(0,1fr)_184px]"
+          style={toneVars(c.tone)}
         >
           <div className="min-w-0">
-            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 text-xs text-paper-ink/70">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 text-xs text-current/70">
               <Link href="/learn" className="no-underline hover:underline">
                 Courses
               </Link>
@@ -114,13 +114,13 @@ export default async function LessonPage({ params }: Props) {
                 {c.title}
               </Link>
             </nav>
-            <p className="mt-5 font-mono text-2xs uppercase tracking-label text-paper-ink/70">
+            <p className="mt-5 font-mono text-2xs uppercase tracking-label text-current/70">
               module {String(l.module.n).padStart(2, "0")} · {l.module.title} · lesson {l.code}
             </p>
             <h1 id="lesson-title" className="head mt-3 max-w-[20ch] text-h1">
               {l.title}
             </h1>
-            <p className="mt-4 max-w-[56ch] text-lede text-paper-ink/80">{l.description}</p>
+            <p className="mt-4 max-w-[56ch] text-lede text-current/80">{l.description}</p>
             <p className="mt-6 flex flex-wrap gap-1.5 font-mono text-2xs">
               {[
                 <>
@@ -132,14 +132,14 @@ export default async function LessonPage({ params }: Props) {
                   {day(l.updated ?? l.published)}
                 </time>,
               ].map((x, k) => (
-                <span key={k} className="inline-flex h-6 items-center gap-1.5 rounded-[6px] bg-white/45 px-2.5 text-paper-ink">
+                <span key={k} className="inline-flex h-6 items-center gap-1.5 rounded-[6px] bg-current/[0.08] px-2.5">
                   {x}
                 </span>
               ))}
             </p>
           </div>
           <div className="hidden justify-self-center md:block">
-            <Cover slug={l.slug} className="w-[170px] rotate-[3deg] drop-shadow-[0_22px_26px_rgb(48_36_22/0.25)] lg:w-[184px]" />
+            <Cover slug={l.slug} priority className="w-[170px] rotate-[3deg] drop-shadow-[0_22px_26px_rgb(48_36_22/0.25)] lg:w-[184px]" />
           </div>
         </header>
 

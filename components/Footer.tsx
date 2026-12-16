@@ -19,7 +19,7 @@ export default function Footer() {
         <div className="grid gap-10 border-b border-white/10 py-16 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:items-end">
           <div>
             <p className="head max-w-[22ch] text-display">
-              Learn one thing today. <span className="text-chalk/45">Most lessons take under ten minutes.</span>
+              Learn one thing today. <span className="text-chalk/60">Most lessons take under ten minutes.</span>
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/learn" className="btn bg-chalk text-night shadow-key hover:bg-white">
@@ -32,7 +32,7 @@ export default function Footer() {
           </div>
           <div className="text-chalk/80 md:justify-self-end" aria-hidden="true">
             <TileRow states={["done", "done", "done", "done", "here", "open", "open", "soon"]} className="text-xl text-chalk" tile="w-[1em]" />
-            <p className="mt-3 font-mono text-2xs uppercase tracking-label text-chalk/45">one tile per lesson</p>
+            <p className="mt-3 font-mono text-2xs uppercase tracking-label text-chalk/60">one tile per lesson</p>
           </div>
         </div>
 
@@ -45,7 +45,7 @@ export default function Footer() {
             <p className="mt-4 text-sm text-chalk/60">{SITE.description}</p>
           </div>
           <nav aria-labelledby="f-courses">
-            <h2 id="f-courses" className="label mb-4 text-chalk/50!">
+            <h2 id="f-courses" className="label mb-4 text-chalk/60!">
               Courses
             </h2>
             <ul className={col}>
@@ -53,14 +53,14 @@ export default function Footer() {
                 <li key={c.slug}>
                   <Link href={c.href} className={`${a} text-chalk/75! hover:text-chalk!`}>
                     {c.title}
-                    {c.status === "soon" ? <span className="ml-1.5 font-mono text-2xs uppercase text-chalk/40">soon</span> : null}
+                    {c.status === "soon" ? <span className="ml-1.5 font-mono text-2xs uppercase text-chalk/60">soon</span> : null}
                   </Link>
                 </li>
               ))}
             </ul>
           </nav>
           <nav aria-labelledby="f-labs">
-            <h2 id="f-labs" className="label mb-4 text-chalk/50!">
+            <h2 id="f-labs" className="label mb-4 text-chalk/60!">
               Labs
             </h2>
             <ul className={col}>
@@ -79,7 +79,7 @@ export default function Footer() {
             </ul>
           </nav>
           <nav aria-labelledby="f-house">
-            <h2 id="f-house" className="label mb-4 text-chalk/50!">
+            <h2 id="f-house" className="label mb-4 text-chalk/60!">
               The house
             </h2>
             <ul className={col}>
@@ -103,7 +103,7 @@ export default function Footer() {
             </ul>
           </nav>
           <nav aria-labelledby="f-follow">
-            <h2 id="f-follow" className="label mb-4 text-chalk/50!">
+            <h2 id="f-follow" className="label mb-4 text-chalk/60!">
               Follow
             </h2>
             <ul className={col}>
@@ -123,7 +123,7 @@ export default function Footer() {
           </nav>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 py-6 text-xs text-chalk/50">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 py-6 text-xs text-chalk/60">
           <p>
             © {year} {SITE.name}
           </p>

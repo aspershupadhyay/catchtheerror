@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import CourseCard, { MapCard } from "@/components/CourseCard";
 import Cover from "@/components/Cover";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
 import LessonTile from "@/components/learn/LessonTile";
-import { CourseCover, tone } from "@/components/Tiles";
+import { tone } from "@/components/Tiles";
 import { COURSES, LESSONS, lessonBySlug } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
 import { LABS } from "@/lib/labs";
@@ -41,74 +42,17 @@ export default function Learn() {
         </div>
       </section>
 
-      {/* the shelves */}
+      {/* the shelves: every course in its own colour, open ones first */}
       <section className="wrap" aria-label="Courses">
-        <ul className="grid gap-4 md:grid-cols-2">
-          {COURSES.filter((c) => c.status === "live").map((c) => {
-            const i = COURSES.indexOf(c);
-            return (
-              <li key={c.slug}>
-                <Link
-                  href={c.href}
-                  className="group grid h-full gap-6 rounded-xl bg-sheet p-5 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:p-6"
-                >
-                  <CourseCover course={c} n={i + 1} className="transition-transform duration-500 ease-spring group-hover:-translate-y-1 group-hover:-rotate-1" />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="flex items-center gap-2">
-                      <span
-                        className="inline-flex h-6 items-center rounded-[6px] bg-green-wash px-2 font-mono text-2xs uppercase tracking-label text-green"
-                      >
-                        open
-                      </span>
-                      <span className="font-mono text-2xs text-muted">
-                        {c.lessons.length} of {c.total} lessons open · {c.minutes} min
-                      </span>
-                    </span>
-                    <span className="mt-3 text-xl font-medium leading-tight tracking-snug text-ink">{c.title}</span>
-                    <span className="mt-2 text-sm leading-snug text-ink-2">{c.tagline}</span>
-                    <span className="mt-4 flex flex-col gap-1.5 text-code text-ink-2">
-                      {c.modules.map((m) => (
-                        <span key={m.n} className="flex gap-2.5">
-                          <span className="font-mono text-faint" aria-hidden="true">
-                            +
-                          </span>
-                          {m.title}
-                        </span>
-                      ))}
-                    </span>
-                    <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-medium text-ink">
-                      Open the course
-                      <Icon name="arrow" size={15} className="transition-transform group-hover:translate-x-1" />
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {/* the planned shelves: smaller, with their route */}
-      <section className="wrap mt-16" aria-labelledby="soon-h">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id="soon-h" className="text-xl font-medium tracking-snug text-ink">
-            Being written
-          </h2>
-          <p className="text-sm text-muted">Every planned lesson already has its question. Open a course to see the route.</p>
-        </div>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {COURSES.filter((c) => c.status !== "live").map((c) => (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {COURSES.map((c, i) => (
             <li key={c.slug}>
-              <Link href={c.href} className="group flex h-full flex-col no-underline">
-                <CourseCover course={c} n={COURSES.indexOf(c) + 1} className="transition-transform duration-500 ease-spring group-hover:-translate-y-1 group-hover:-rotate-1" />
-                <span className="mt-4 font-mono text-2xs text-muted">
-                  soon · {c.modules.length} modules · {c.total} lessons
-                </span>
-                <span className="mt-1.5 text-lg font-medium leading-tight tracking-snug text-ink">{c.title}</span>
-                <span className="mt-1.5 text-sm text-ink-2">{c.tagline}</span>
-              </Link>
+              <CourseCard course={c} n={i + 1} headingLevel={2} priority={i === 0} />
             </li>
           ))}
+          <li>
+            <MapCard />
+          </li>
         </ul>
       </section>
 
@@ -170,7 +114,7 @@ export default function Learn() {
           </Link>
           <Link href="/glossary" className="group rounded-xl bg-butter p-6 text-paper-ink no-underline sm:p-7">
             <span className="flex items-center justify-between">
-              <span className="font-mono text-2xs uppercase tracking-label opacity-60">{TERMS.length} terms</span>
+              <span className="font-mono text-2xs uppercase tracking-label opacity-75">{TERMS.length} terms</span>
               <Icon name="type" size={22} className="opacity-70" />
             </span>
             <span className="head mt-8 block text-2xl leading-none">Glossary</span>

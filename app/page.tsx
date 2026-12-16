@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { NeuralNet, Notebook, RequestTrace, TileTray } from "@/components/home/Artifacts";
+import { Book } from "@/components/Cover";
+import Subject from "@/components/home/Subject";
+import CourseCard, { MapCard } from "@/components/CourseCard";
 import LessonAnatomy from "@/components/home/LessonAnatomy";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
 import LibraryBoard from "@/components/LibraryBoard";
 import { CompoundingCalc } from "@/components/mdx/Calculators";
-import { CourseCover } from "@/components/Tiles";
 import { COURSES, LESSONS, lessonBySlug } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
 import { LABS } from "@/lib/labs";
@@ -58,7 +59,7 @@ const MORE = [
     bg: "bg-butter text-paper-ink",
     visual: (
       <span className="block font-normal tracking-snug">
-        <span className="text-2xl font-medium leading-none">token</span> <i className="text-sm opacity-60">noun</i>
+        <span className="text-2xl font-medium leading-none">token</span> <i className="text-sm opacity-75">noun</i>
         <span className="mt-2 block text-sm leading-snug opacity-80">A chunk of text from a model&apos;s fixed vocabulary: a word, part of a word, or punctuation.</span>
       </span>
     ),
@@ -72,7 +73,7 @@ const MORE = [
     bg: "bg-clay text-paper-ink",
     visual: (
       <span className="block rounded-lg bg-paper-ink p-4 font-mono text-2xs leading-[1.8] text-paper/80">
-        <span className="block text-paper/45"># LEARN.md</span>
+        <span className="block text-paper/60"># LEARN.md</span>
         <span className="block">
           <b className="text-[#ff8a7f]">###</b> one question per lesson
         </span>
@@ -95,7 +96,7 @@ const MORE = [
     visual: (
       <span className="block font-normal tracking-snug text-ui leading-snug">
         <span className="mb-2 block font-mono text-2xs uppercase tracking-label text-muted">how a fix looks</span>
-        <s className="decoration-red decoration-2 opacity-60">Tokens are whole words.</s>
+        <s className="decoration-red decoration-2 opacity-75">Tokens are whole words.</s>
         <span className="mt-1 block -rotate-[1.5deg] font-medium italic text-pen">Often parts of words. Fixed, with a note.</span>
       </span>
     ),
@@ -112,20 +113,20 @@ export default function Home() {
           aria-hidden="true"
         />
         <div className="relative mx-auto flex min-h-[min(860px,calc(100svh-var(--spacing-header)))] max-w-[1480px] flex-col items-center justify-center px-gutter py-20 text-center">
-          {/* the desk, on screens wide enough to keep it clear of the headline: four different objects, one for each
-              kind of thing the library teaches. They sit below the menu bar and drift a little. */}
+          {/* the desk, on screens wide enough to keep it clear of the headline: books from the shelf, lying where
+              someone left them. Transparent around the edges, so they sit on the page and cast their own shadow. */}
           <div className="pointer-events-none absolute inset-0 hidden select-none min-[1400px]:block" aria-hidden="true">
-            <div className="absolute left-[4%] top-[16%] animate-bob">
-              <NeuralNet className="-rotate-3" />
+            <div className="absolute left-[5%] top-[14%] w-[210px] animate-bob">
+              <Book coverKey="course-ai" priority className="-rotate-[8deg] drop-shadow-[0_24px_26px_rgb(30_24_16/0.28)]" />
             </div>
-            <div className="absolute right-[4%] top-[14%] animate-bob [animation-delay:-3s]">
-              <RequestTrace className="rotate-3" />
+            <div className="absolute right-[5%] top-[12%] w-[210px] animate-bob [animation-delay:-3s]">
+              <Book coverKey="course-web" priority className="rotate-[7deg] drop-shadow-[0_24px_26px_rgb(30_24_16/0.28)]" />
             </div>
-            <div className="absolute bottom-[5%] left-[14%] animate-bob [animation-delay:-5s]">
-              <Notebook slug="compounding-errors" tilt={-7} />
+            <div className="absolute bottom-[5%] left-[14%] w-[176px] animate-bob [animation-delay:-5s]">
+              <Book coverKey="lesson-compounding-errors" className="rotate-[6deg] drop-shadow-[0_22px_24px_rgb(30_24_16/0.26)]" />
             </div>
-            <div className="absolute bottom-[7%] right-[13%] animate-bob [animation-delay:-2s]">
-              <TileTray />
+            <div className="absolute bottom-[6%] right-[13%] w-[176px] animate-bob [animation-delay:-2s]">
+              <Book coverKey="course-security" className="-rotate-[5deg] drop-shadow-[0_22px_24px_rgb(30_24_16/0.26)]" />
             </div>
           </div>
 
@@ -133,15 +134,15 @@ export default function Home() {
             href={START.href}
             className="relative inline-flex items-center gap-2.5 rounded-full bg-sheet py-1 pl-1 pr-3.5 text-code text-ink-2 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift"
           >
-            <span className="rounded-full bg-red px-2 py-0.5 font-mono text-2xs uppercase tracking-label text-white">new</span>
+            <span className="rounded-full bg-pen px-2 py-0.5 font-mono text-2xs uppercase tracking-label text-white dark:text-night">new</span>
             <span>
               <b className="font-medium text-ink">{NEWEST.title}</b> is open
             </span>
             <Icon name="arrow" size={14} className="text-muted" />
           </Link>
 
-          <h1 id="hero-h" className="head relative mt-9 max-w-[12ch] text-hero">
-            Tech, explained until it <span className="font-pixel font-normal tracking-[-0.02em]">clicks</span>
+          <h1 id="hero-h" className="head relative mt-9 max-w-[13ch] text-hero">
+            Understand <Subject /> until it <span className="font-pixel font-normal tracking-[-0.02em]">clicks</span>
             <span className="ml-[0.06em] inline-block size-[0.36em] animate-click rounded-[0.08em] bg-red align-baseline" aria-hidden="true" />
           </h1>
           <p className="relative mt-7 max-w-[46ch] text-lede text-ink-2">
@@ -149,25 +150,23 @@ export default function Home() {
           </p>
           <div className="relative mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <Link href={START.href} className="btn btn-ink">
-              Start learning free <Icon name="arrow" size={16} />
+              Start lesson 01
+              <span className="rounded-[5px] bg-current/15 px-1.5 py-0.5 font-mono text-2xs font-normal uppercase tracking-label">{START.minutes} min</span>
+              <Icon name="arrow" size={16} />
             </Link>
             <Link href="#map" className="inline-flex items-center gap-2 text-ui font-medium text-ink-2 no-underline hover:text-ink">
-              <Icon name="tiles" size={16} /> See the whole map
+              <Icon name="tiles" size={16} /> Explore the map
             </Link>
           </div>
           <p className="label relative mt-10">
             {COURSES.length} courses · {LESSONS.length} lessons open · {LABS.length} labs · {TERMS.length} terms · no sign-up
           </p>
 
-          {/* on narrower screens the same pieces sit in a row you can swipe */}
-          <div
-            className="relative -mx-gutter mt-14 flex w-[calc(100%+2*var(--spacing-gutter))] snap-x snap-mandatory items-center gap-4 overflow-x-auto px-gutter pb-6 text-left [scrollbar-width:none] min-[1400px]:hidden"
-            aria-hidden="true"
-          >
-            <NeuralNet className="flex-none snap-center" />
-            <RequestTrace className="flex-none snap-center" />
-            <Notebook slug="compounding-errors" tilt={-4} className="flex-none snap-center px-2" />
-            <TileTray className="flex-none snap-center" />
+          {/* on narrower screens, three of them fanned out under the buttons */}
+          <div className="relative mt-12 flex justify-center min-[1400px]:hidden" aria-hidden="true">
+            <Book coverKey="course-ai" className="w-[clamp(104px,28vw,168px)] translate-x-[18%] translate-y-[8%] -rotate-[11deg] drop-shadow-[0_18px_20px_rgb(30_24_16/0.26)]" />
+            <Book coverKey="course-web" priority className="relative z-10 w-[clamp(116px,31vw,186px)] drop-shadow-[0_22px_24px_rgb(30_24_16/0.3)]" />
+            <Book coverKey="lesson-compounding-errors" className="w-[clamp(104px,28vw,168px)] -translate-x-[18%] translate-y-[8%] rotate-[11deg] drop-shadow-[0_18px_20px_rgb(30_24_16/0.26)]" />
           </div>
         </div>
       </section>
@@ -185,33 +184,15 @@ export default function Home() {
             All courses →
           </Link>
         </div>
-        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-5">
-          {COURSES.map((c, i) => {
-            const live = c.status === "live";
-            return (
-              <li key={c.slug}>
-                <Link href={c.href} className="group flex h-full flex-col no-underline">
-                  <CourseCover
-                    course={c}
-                    n={i + 1}
-                    className={`transition-transform duration-500 ease-spring group-hover:-translate-y-1 ${live ? "" : "opacity-80 saturate-[0.7]"}`}
-                  />
-                  <span className="mt-4 flex items-center gap-2">
-                    <span
-                      className={`inline-flex h-5 items-center rounded-[5px] px-1.5 font-mono text-2xs uppercase tracking-label ${
-                        live ? "bg-green-wash text-green" : "bg-sheet-2 text-muted ring-1 ring-line"
-                      }`}
-                    >
-                      {live ? "open" : "soon"}
-                    </span>
-                    <span className="font-mono text-2xs text-muted">{live ? `${c.lessons.length} of ${c.total} lessons` : `${c.total} lessons planned`}</span>
-                  </span>
-                  <span className="mt-2 block text-ui font-medium leading-snug text-ink">{c.title}</span>
-                  <span className="mt-1 line-clamp-2 block text-sm text-muted">{c.tagline}</span>
-                </Link>
-              </li>
-            );
-          })}
+        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {COURSES.map((c, i) => (
+            <li key={c.slug}>
+              <CourseCard course={c} n={i + 1} />
+            </li>
+          ))}
+          <li>
+            <MapCard href="#map" />
+          </li>
         </ul>
       </section>
 
@@ -279,7 +260,7 @@ export default function Home() {
           {MORE.map((x) => (
             <li key={x.n}>
               <Link href={x.href} className={`group flex h-full min-h-[300px] flex-col rounded-lg p-5 no-underline ${x.bg}`}>
-                <span className="flex items-start justify-between font-mono text-2xs uppercase tracking-label opacity-60">
+                <span className="flex items-start justify-between font-mono text-2xs uppercase tracking-label opacity-75">
                   <span>{x.kicker}</span>
                   <span>{x.n}</span>
                 </span>

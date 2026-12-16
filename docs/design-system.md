@@ -79,3 +79,63 @@ Cards hold information; they shouldn't compete with the page title.
   (hover) or floats over something.
 - **Colour fills** (the course tones) are for covers and one highlight per section, not every card.
 - **Size:** a card is as tall as its content. No fixed tall heights to make a grid look full.
+
+## Colour
+
+Every colour is written in **OKLCH**: lightness (0–1), chroma (how much colour) and hue (an angle on the colour
+wheel). OKLCH is perceptual: the same change in lightness looks like the same change to the eye, whatever the hue.
+That's what lets one formula give every course the same visual weight, which hex values or HSL can't.
+
+**Neutrals** share one warm hue (85) with almost no chroma (0.003–0.012), in light and dark mode, so the page reads
+as paper and the dark mode as warm charcoal, never blue-grey. Text steps: ink L 0.22, body L 0.35, muted L 0.52.
+
+**Course colours.** Each course owns one hue, chosen for what it should feel like:
+
+| Course | Hue | Why |
+| --- | --- | --- |
+| How the web works | 90, yellow | optimism and beginnings: where everyone starts |
+| AI from the ground up | 248, blue | calm, trust, thinking |
+| Git without fear | 150, green | safety and growth: nothing is lost |
+| Security for builders | 32, coral | caution, from the brand red's own family |
+| System design | 298, violet | depth and structure |
+| Labs | 58, orange | energy, hands-on |
+
+**The shade formula.** Every shade of a hue is `oklch(L + dL·w, C·k, H + shift)`:
+
+| Role | L | C | Use |
+| --- | --- | --- | --- |
+| `wash` | 0.965 | 0.020 | a tint behind a section |
+| `card` | 0.920 | 0.042 | a card or hero in the course colour (dark mode: L 0.30, C 0.045) |
+| `cover` | 0.830 | 0.085 | the book, a colour field: the course's own colour |
+| `edge` | 0.750 | 0.090 | spine, tab, a rule on the colour |
+| `vivid` | 0.620 | 0.150 | graphics that have to pop |
+| `deep` | 0.335 | 0.080 | ink on the colour (hue shifted −6°, as pigment darkens) |
+
+`dL` and `k` correct for the eye. Yellow is naturally light, so its shades sit higher (dL +0.055) and carry more
+chroma (k 1.35); blue and green look loud early, so they get less (k 0.72–0.78). Without this, yellow turns khaki and
+blue turns neon at the same numbers.
+
+**Where it lives.** `lib/color.ts` holds the numbers (and converts to hex for the SVG covers). `styles/globals.css`
+holds the same formula in CSS: set `--h`, `--dl` and `--k` on an element with `toneVars()` and use `bg-tone-card`,
+`bg-tone-cover`, `text-tone-deep`, `text-tone-ink` and friends; the surfaces flip for dark mode, the colour itself
+doesn't. `/brand` shows the whole ladder.
+
+**Rules**
+
+1. **Big surfaces that hold a book use `card`; small fields and chips use `cover`.** A book on its own colour
+   disappears; on the lighter card shade it stands out (the tests check the gap).
+2. **One red thing.** Brand red (`#e5372a`, hue 29) marks the one thing to look at: the error, the answer, the step
+   where it breaks. Every cover has exactly one red element.
+3. **Text on colour:** ink on `card` and chalk on dark `card` are always 4.5:1 or better; `deep` on `cover` is 7:1 or
+   better (tested for every hue). Small text on a coloured surface never drops below 75% opacity; on the dark
+   surfaces, chalk text never drops below 55%.
+4. **Saturation is earned.** Surfaces are low-chroma; only `vivid` and red graphics are loud, and only small.
+
+## Book covers
+
+Every course and written lesson has a book, generated at build time by `lib/covers.ts` into `/covers/<key>.svg`:
+a notebook with a cloth spine, page block, index tab and elastic band, transparent around the edges. The art is a
+diagram of the subject's one idea, printed as **halftone** (dots that grow where the ink is heavy, like a risograph)
+in the course's `deep` shade, under a layer of paper grain, with one red element. The title is set in HTML on top
+(`components/Cover.tsx`), in Geist Pixel, multiplied into the cover like ink. A new lesson gets its book by adding an
+art function to `ARTS` in `lib/covers.ts`; the studio flags any lesson without one.

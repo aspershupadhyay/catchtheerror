@@ -7,13 +7,12 @@ import localFont from "next/font/local";
 //   Geist Pixel (Square): the accent. Its letters are built from square pixels, the same unit as our tiles, so it's
 //   kept for one or two words a page.
 // next/font generates size-adjusted fallbacks, so the swap from system font to web font doesn't shift the layout.
-// Licence: SIL OFL 1.1, in GEIST-LICENSE.txt.
+// The files are subsets: only the characters the site uses (scripts/subset-fonts.sh), about 35% smaller.
+// Licence: SIL OFL 1.1, in GEIST-LICENSE.txt. It names no Reserved Font Name, so subsets may keep the name.
 
 export const sans = localFont({
-  src: [
-    { path: "./fonts/geist.woff2", weight: "100 900", style: "normal" },
-    { path: "./fonts/geist-italic.woff2", weight: "100 900", style: "italic" },
-  ],
+  // no italic file: Geist's italic is a slant, which the browser draws from the upright, saving 44KB a page
+  src: [{ path: "./fonts/geist.woff2", weight: "100 900", style: "normal" }],
   variable: "--font-geist",
   display: "swap",
   fallback: ["ui-sans-serif", "system-ui", "Helvetica Neue", "Arial", "sans-serif"],
