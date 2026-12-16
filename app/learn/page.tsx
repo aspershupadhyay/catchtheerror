@@ -85,16 +85,6 @@ export default function Learn() {
           End of contents
           <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
         </p>
-        <ul className="mt-5 flex flex-wrap justify-center gap-x-7 gap-y-2.5 text-code text-ink-2" aria-label="Key">
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-2.5 rounded-[2.5px] bg-ink" />
-            Written, open now
-          </li>
-          <li className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-2.5 rounded-[2.5px] border-[1.5px] border-dashed border-faint" />
-            Planned: point at it for the question it will answer
-          </li>
-        </ul>
       </section>
 
       <JsonLd
