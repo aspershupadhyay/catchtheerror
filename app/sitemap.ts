@@ -18,5 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: absolute("/about"), changeFrequency: "yearly", priority: 0.5 },
     { url: absolute("/brand"), changeFrequency: "yearly", priority: 0.3 },
     { url: absolute("/privacy"), changeFrequency: "yearly", priority: 0.2 },
+    { url: absolute("/terms"), changeFrequency: "yearly", priority: 0.2 },
+    { url: absolute("/data-deletion"), changeFrequency: "yearly", priority: 0.2 },
   ];
 }
