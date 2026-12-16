@@ -2,16 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { toneVars } from "@/lib/color";
 import { notFound } from "next/navigation";
-import Cover from "@/components/Cover";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
-import LessonTile from "@/components/learn/LessonTile";
-import { CourseCover, Tile } from "@/components/Tiles";
-import { COURSES, courseBySlug, written } from "@/lib/courses";
+import CourseContents, { type TocPart } from "@/components/learn/CourseContents";
+import Facts from "@/components/learn/Facts";
+import { CourseCover } from "@/components/Tiles";
+import { COURSES, courseBySlug } from "@/lib/courses";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
 
 type Props = { params: Promise<{ course: string }> };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export const dynamicParams = false;
 export const generateStaticParams = () => COURSES.map((c) => ({ course: c.slug }));
@@ -36,49 +39,94 @@ export default async function CoursePage({ params }: Props) {
   const first = c.lessons[0];
   const live = c.status === "live";
   const prior = c.after ? courseBySlug(c.after) : undefined;
+  const levels = [...new Set(c.lessons.map((l) => l.level))].join(" · ");
+  const updated = c.lessons.map((l) => l.updated ?? l.published).sort().at(-1);
+  const parts: TocPart[] = c.modules.map((m) => ({
+    n: m.n,
+    title: m.title,
+    blurb: m.blurb,
+    rows: m.entries.map((e) =>
+      e.kind === "lesson"
+        ? { key: e.lesson.slug, code: e.lesson.code, title: e.lesson.title, question: e.lesson.question, minutes: e.lesson.minutes, href: e.lesson.href }
+        : { key: e.planned.code, code: e.planned.code, title: e.planned.title, question: e.planned.question },
+    ),
+  }));
 
   return (
     <>
-      {/* the course's colour field */}
-      <section className="bg-tone-card text-tone-ink" style={toneVars(c.tone)}>
-        <div className="wrap grid items-center gap-12 pb-16 pt-10 md:pt-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:pb-20">
-          <div>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-current/70">
-              <Link href="/learn" className="no-underline hover:underline">
-                Courses
-              </Link>
-              <span aria-hidden="true">/</span>
-              <span>{c.title}</span>
-            </nav>
-            <p className="mt-10 inline-flex items-center gap-2 font-mono text-2xs uppercase tracking-label">
-              <span className={`size-2 rounded-[2px] ${live ? "rotate-[14deg] bg-red" : "border border-dashed border-current"}`} aria-hidden="true" />
-              course {String(n).padStart(2, "0")} · {live ? "open now · free" : "being written"}
-            </p>
-            <h1 className="head mt-5 text-h1">{c.title}</h1>
-            <p className="mt-6 max-w-[48ch] text-lede text-current/80">{c.tagline}</p>
-            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
-              {first ? (
-                <Link href={first.href} className="btn btn-ink">
-                  Start lesson {first.code} <Icon name="arrow" size={16} />
-                </Link>
-              ) : (
-                <a href={SITE.youtube.subscribe} className="btn btn-ink" target="_blank" rel="noopener noreferrer">
-                  Get told when it opens <Icon name="external" size={15} />
-                </a>
-              )}
-              <p className="font-mono text-2xs uppercase tracking-label text-current/75">
-                {c.modules.length} modules · {c.lessons.length} of {c.total} lessons written{live ? ` · ${c.minutes} min` : ""}
-              </p>
-            </div>
-          </div>
-          <div className="mx-auto w-[min(64%,300px)] lg:w-full lg:max-w-[300px]">
-            <CourseCover course={c} priority className="rotate-[3deg] drop-shadow-[0_28px_30px_rgb(30_24_16/0.3)]" />
-          </div>
+      <section className="wrap pt-10 text-center md:pt-14">
+        <nav aria-label="Breadcrumb" className="font-mono text-xs uppercase tracking-[0.04em] text-muted">
+          <Link href="/learn" className="no-underline hover:text-ink hover:underline">
+            Courses
+          </Link>{" "}
+          <span aria-hidden="true">/</span> Course {pad(n)}
+        </nav>
+        <h1 className="head mx-auto mt-4 max-w-[22ch] text-h1">{c.title}.</h1>
+        <p className="mx-auto mt-4 max-w-[46ch] text-lede text-ink-2">{c.tagline}</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          {first ? (
+            <Link href={first.href} className="btn btn-ink">
+              Start {first.code}
+              <span className="rounded-full bg-current/15 px-2 py-0.5 font-mono text-2xs uppercase">{first.minutes} min</span>
+            </Link>
+          ) : (
+            <a href={SITE.youtube.subscribe} className="btn btn-ink" target="_blank" rel="noopener noreferrer">
+              Get told when it opens <Icon name="external" size={15} />
+            </a>
+          )}
         </div>
       </section>
 
+      {/* the contents, hanging from the book */}
+      <section className="wrap" aria-label="Contents" style={toneVars(c.tone)}>
+        <CourseContents
+          parts={parts}
+          start={first?.slug}
+          book={<CourseCover course={c} priority className="w-[132px] translate-x-[4%] drop-shadow-[0_16px_18px_rgb(30_24_16/0.18)] sm:w-[150px]" />}
+          factsA={
+            <Facts
+              rows={[
+                ["Written", `${c.lessons.length} / ${c.total}`],
+                ["Parts", String(c.modules.length)],
+                ["Level", levels || "Planned"],
+              ]}
+            />
+          }
+          factsB={
+            <Facts
+              rows={[
+                ["Reading time so far", live ? `${c.minutes} min` : "None yet"],
+                ["Questions set", `${c.total} / ${c.total}`],
+                ["Last updated", updated ? DATE.format(new Date(updated)) : "Not yet"],
+              ]}
+            />
+          }
+        />
+        <p className="mt-12 flex items-center justify-center gap-3 text-balance text-center font-mono text-2xs uppercase tracking-[0.12em] text-muted">
+          <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
+          End of contents · {c.total} lessons in {c.modules.length} parts
+          <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
+        </p>
+        <ul className="mt-6 flex flex-wrap justify-center gap-x-7 gap-y-2.5 text-code text-ink-2" aria-label="Key">
+          <li className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-2.5 rounded-[2.5px] bg-tone-deep dark:bg-tone-cover" />
+            Written, open now
+          </li>
+          <li className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-2.5 rounded-[2.5px] border-[1.5px] border-dashed border-faint" />
+            Planned: point at it for the question it will answer
+          </li>
+          {live ? (
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="h-0.5 w-5 bg-red" />
+              Your path from the book
+            </li>
+          ) : null}
+        </ul>
+      </section>
+
       {/* the brief: who it's for, what you need, what you'll be able to do */}
-      <section className="wrap mt-12 grid gap-3 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr]" aria-label="About this course">
+      <section className="wrap mt-section grid gap-3 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr]" aria-label="About this course">
         <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
           <p className="label">who it&apos;s for</p>
           <p className="mt-3 font-normal tracking-snug text-xl leading-snug text-ink">{c.audience}</p>
@@ -104,75 +152,6 @@ export default async function CoursePage({ params }: Props) {
               </li>
             ))}
           </ul>
-        </div>
-      </section>
-
-      {/* the full curriculum */}
-      <section className="wrap mt-section" aria-labelledby="curriculum-h">
-        <h2 id="curriculum-h" className="head text-display">
-          The full curriculum
-        </h2>
-        <div className="mt-10 flex flex-col gap-14">
-          {c.modules.map((m) => (
-            <section key={m.n} id={`module-${m.n}`} aria-labelledby={`module-${m.n}-h`} className="grid gap-6 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,2fr)]">
-              <header className="lg:sticky lg:top-[calc(var(--spacing-header)+24px)] lg:self-start">
-                <p className="font-mono text-2xs uppercase tracking-label text-muted">module {String(m.n).padStart(2, "0")}</p>
-                <h3 id={`module-${m.n}-h`} className="head mt-2 text-h2">
-                  {m.title}
-                </h3>
-                <p className="mt-2 max-w-[36ch] text-ink-2">{m.blurb}</p>
-              </header>
-              <div className="flex flex-col gap-3">
-                {written(m).length ? (
-                  <ol className={`grid gap-3 ${written(m).length > 1 ? "sm:grid-cols-2" : ""}`}>
-                    {written(m).map((l) => (
-                      <li key={l.slug}>
-                        <Link
-                          href={l.href}
-                          className="group flex h-full gap-4 rounded-lg bg-sheet p-4 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift"
-                        >
-                          <Cover slug={l.slug} className="w-[74px] flex-none -rotate-2 transition-transform duration-500 ease-spring group-hover:rotate-0" />
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-2xs text-muted">{l.code}</span>
-                              <LessonTile slug={l.slug} className="w-3 text-ink" />
-                            </span>
-                            <span className="mt-1 text-base font-medium leading-tight tracking-snug text-ink">{l.title}</span>
-                            <span className="mt-1.5 line-clamp-3 text-code leading-snug text-ink-2">{l.description}</span>
-                            <span className="mt-auto flex flex-wrap gap-1.5 pt-3">
-                              <span className="chip">
-                                <Icon name="clock" size={11} /> {l.minutes} min
-                              </span>
-                              <span className="chip">{l.level}</span>
-                              <span className="chip bg-green-wash! text-green! shadow-none!">Free</span>
-                            </span>
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ol>
-                ) : null}
-                {m.entries.some((e) => e.kind === "soon") ? (
-                  <ol className="divide-y divide-dashed divide-line-2 rounded-lg border-[1.5px] border-dashed border-line-2">
-                    {m.entries.flatMap((e) =>
-                      e.kind === "soon"
-                        ? [
-                            <li key={e.planned.code} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 px-4 py-3.5 sm:grid-cols-[auto_minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-baseline">
-                              <span className="flex items-center gap-2.5 font-mono text-2xs text-muted">
-                                <Tile state="soon" className="w-3 text-muted" />
-                                {e.planned.code}
-                              </span>
-                              <span className="text-ui font-medium leading-snug text-ink">{e.planned.title}</span>
-                              <span className="col-start-2 font-normal tracking-snug text-ui leading-snug text-muted sm:col-start-3">{e.planned.question}</span>
-                            </li>,
-                          ]
-                        : [],
-                    )}
-                  </ol>
-                ) : null}
-              </div>
-            </section>
-          ))}
         </div>
       </section>
 

@@ -62,3 +62,34 @@ test("keyboard: the skip link is the first stop and jumps to the content", async
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
 });
+
+test("course contents: the path starts at lesson one, Questions swaps every row, Map shows the cards", async ({ page }) => {
+  await page.goto("/learn/web");
+  const first = page.getByRole("link", { name: /^01\.01/ });
+  await expect(first).toContainText("What happens when you open a web page");
+  await expect(page.getByText(/^Answers/)).toBeVisible();
+  await page.getByRole("button", { name: "Questions" }).click();
+  await expect(page.getByRole("button", { name: "Questions" })).toHaveAttribute("aria-pressed", "true");
+  await expect(first).toContainText("You type an address and press Enter");
+  const planned = page.getByRole("button", { name: /^01\.02/ });
+  await planned.click();
+  await expect(planned).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Map" }).click();
+  await expect(page).toHaveURL(/#map$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("library contents: every planned and written lesson is listed, and the filter narrows it", async ({ page }) => {
+  await page.goto("/learn");
+  const rows = page.locator('section[aria-label="Every lesson"] li');
+  const all = await rows.count();
+  expect(all).toBeGreaterThan(40);
+  await page.getByRole("button", { name: "Written" }).click();
+  await expect(rows).toHaveCount(6);
+  await expect(page.getByRole("heading", { name: "Git without fear" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Planned" }).click();
+  await expect(rows).toHaveCount(all - 6);
+  await page.getByRole("link", { name: /How the web works.*written/i }).first().click();
+  await expect(page).toHaveURL(/#course-web$/);
+});
