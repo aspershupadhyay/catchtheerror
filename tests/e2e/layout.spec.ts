@@ -19,10 +19,10 @@ test.describe("on desktop", () => {
     });
   }
 
-  test("lesson: menu starts where the lesson starts, logo over the course rail", async ({ page }) => {
+  test("lesson: where-you-are starts where the lesson starts, logo over the course rail", async ({ page }) => {
     await page.goto("/learn/web/url-to-page");
     const article = await left(page, "main article");
-    const nav = await left(page, 'header nav[aria-label="Main"] ul');
+    const nav = await left(page, 'header nav[aria-label="Where you are"]');
     const logo = await left(page, 'header a[aria-label$="home"]');
     const rail = await left(page, "main aside");
     expect(Math.abs(nav - article)).toBeLessThanOrEqual(1);

@@ -50,6 +50,12 @@ What the studio edits. Today the course routes live in `lib/courses.ts`; phase 2
 | Lesson | `content/lessons/<slug>.mdx` | meta: title, description (≤ 160), question, myth, minutes, level, published, updated; body in MDX |
 | Post | `content/posts/<slug>.mdx` (new) | title, description, published, tags, body. For news, explainers and notes that aren't part of a course |
 | Term | `content/glossary.json` | term, also, definition, area, lesson |
+| Site | `lib/site.ts`, later `content/site.json` | the menu (`NAV`), the footer (`FOOTER`: sign-off, columns, legal links, promise), channels, the start lesson (`START_LESSON`) |
+
+Nothing in the menu, footer or reading page is typed into a component. Every count (courses, lessons, written,
+glossary terms) is worked out from the library at build time by `libraryNav()` in `lib/nav.ts`, so adding a lesson
+or a term updates the menu, the courses panel, the footer and the lesson bar on its own. Copy and links come from
+`lib/site.ts`, which is the single file the studio will edit for site-wide text.
 
 Every type gets a schema, checked in three places: in the studio's form as you type, in the unit tests, and in the
 build. Today's tests in `tests/unit/courses.test.ts` are the start of that.

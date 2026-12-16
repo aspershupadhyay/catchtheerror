@@ -23,25 +23,32 @@ test("search: Escape closes it and nothing is found for nonsense", async ({ page
   await expect(box).toBeHidden();
 });
 
-test("theme: the choice survives a reload and applies before paint", async ({ page }) => {
+test("theme: the choice survives a reload and applies before paint", async ({ page, isMobile }) => {
   await page.goto("/about");
-  const sw = page.getByRole("button", { name: /^Theme/ });
-  await sw.click(); // system -> light
-  await sw.click(); // light -> dark
+  // wide screens cycle with one button in the bar; phones pick a word in the menu
+  const pick = async (word: "Dark" | "Auto", clicks: number) => {
+    if (isMobile) {
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: word }).click();
+      await page.getByRole("button", { name: "Close menu" }).click();
+    } else for (let i = 0; i < clicks; i++) await page.getByRole("button", { name: /^Theme/ }).click();
+  };
+  await pick("Dark", 2); // system -> light -> dark
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   // set by the inline script in <head>, before React runs
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(bg).toMatch(/^oklch\(0\.18 /); // the dark desk
-  await sw.click(); // dark -> system
+  await pick("Auto", 1); // dark -> system
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
 });
 
 test("lesson: Mark done saves progress in this browser and ticks the rail", async ({ page }) => {
   await page.goto("/learn/web/http-basics");
-  await page.getByRole("button", { name: "Mark done" }).click();
-  await expect(page.getByRole("button", { name: "Done" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Mark as read" }).click();
+  await expect(page.getByRole("button", { name: "Read", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('nav[aria-label="Lesson"]')).toContainText("1 / 2 read");
   const stored = await page.evaluate(() => Object.values(localStorage).join(" "));
   expect(stored).toContain("http-basics");
 });
@@ -95,4 +102,49 @@ test("library contents: every lesson listed, with the same List and Map switch",
   await expect(page.locator('section[aria-label="Every lesson"] img')).toHaveCount(0);
   await page.getByRole("link", { name: /How the web works.*written/i }).first().click();
   await expect(page).toHaveURL(/#course-web$/);
+});
+
+test("menu: Courses opens the library's contents, from the keyboard too", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the panel is on wide screens; phones have the menu page");
+  await page.goto("/glossary");
+  const toggle = page.getByRole("button", { name: "Show every course" });
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const panel = page.locator("#courses-panel");
+  await expect(panel.getByRole("link", { name: /written|planned/ })).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});
+
+test("menu: on a lesson, the bar says where you are and the line fills as you read", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the path is on wide screens; phones show it above the lesson");
+  await page.goto("/learn/web/url-to-page");
+  const where = page.getByRole("navigation", { name: "Where you are" });
+  await expect(where).toContainText("How the web works");
+  await expect(where).toContainText("01.01");
+  const read = () => page.locator("body > header").evaluate((el) => Number(getComputedStyle(el).getPropertyValue("--read") || 0));
+  expect(await read()).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2));
+  await expect.poll(read).toBeGreaterThan(0.2);
+});
+
+test("phone menu: a page of contents with every course", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phones only");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu.getByRole("link", { name: /How the web works/ })).toBeVisible();
+  await expect(menu.getByRole("link", { name: /System design/ })).toBeVisible();
+  await expect(menu.getByRole("group", { name: "Theme" })).toBeVisible();
+});
+
+test("footer: counts come from the library, and the channels open in a new tab", async ({ page }) => {
+  await page.goto("/about");
+  const footer = page.locator("footer").last();
+  await expect(footer.getByRole("link", { name: /All contents.*45 lessons/ })).toBeVisible();
+  await expect(footer.getByRole("link", { name: /Glossary.*\d+ terms/ })).toBeVisible();
+  const yt = footer.getByRole("link", { name: /YouTube/ });
+  await expect(yt).toHaveAttribute("target", "_blank");
+  await expect(yt).toHaveAttribute("rel", /noopener/);
 });
