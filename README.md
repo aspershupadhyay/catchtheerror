@@ -62,7 +62,7 @@ the SIL OFL.
 | --- | --- | --- |
 | Framework | Next.js 16 (App Router, TypeScript, Turbopack) | Static today. Grows into forms, APIs and server rendering without a rewrite |
 | Output | Static export (`out/`) | Nothing to run or patch on a server; the fastest and cheapest a site can be |
-| Hosting | Cloudflare Workers static assets (`wrangler.jsonc`) | Edge-served, free at this size, on the domain's own account |
+| Hosting | Cloudflare Workers static assets (`wrangler.jsonc`), plus a 10-line Worker (`worker/index.js`) for paths with a `$` | Edge-served, free at this size, on the domain's own account |
 | Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts`, labs in `lib/labs.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
 | Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
 | Motion | CSS only: the red tile clicking into place, stacking cards, hover lifts | Works without JS and respects `prefers-reduced-motion` |
@@ -109,6 +109,6 @@ secret). Pull requests are type-checked and built (`check.yml`).
 ## Next
 
 - [ ] Write the planned lessons (the dashed tiles in `lib/courses.ts`)
-- [ ] A newsletter for new lessons (the first server code: switch to `@opennextjs/cloudflare`; the CSP and headers
+- [ ] A newsletter for new lessons (the first real server code: switch to `@opennextjs/cloudflare`; the CSP and headers
       move into the Worker)
 - [ ] Privacy-friendly, cookieless analytics (Cloudflare Web Analytics), announced on `/privacy` first
