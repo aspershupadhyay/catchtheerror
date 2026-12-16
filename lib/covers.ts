@@ -1,6 +1,7 @@
 import { MARK } from "@/lib/brand-paths";
 import { toneHex } from "@/lib/color";
-import { COURSES, type Tone } from "@/lib/courses";
+import { COURSES, LESSONS, type Tone } from "@/lib/courses";
+import type { CoverArt } from "@/lib/content-schema";
 
 // Book covers, generated. Each course and each written lesson gets a notebook: a cloth spine, a page block, an index
 // tab and an elastic band, with a printed drawing of its one idea on the front. The drawing is halftone, the way a
@@ -96,7 +97,7 @@ type Art = (p: Palette) => string;
 
 const ARTS: Record<string, Art> = {
   // the web: a request arcing over a shaded globe
-  "course-web": (p) => {
+  globe: (p) => {
     const [gx, gy, R] = [138, 262, 76];
     const globe = halftone((x, y) => {
       const nx = (x - gx) / R;
@@ -116,7 +117,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // AI: a network, one route lit up to the answer
-  "course-ai": (p) => {
+  network: (p) => {
     const L = [
       [192, 234, 276, 318],
       [176, 214, 252, 290, 328],
@@ -141,7 +142,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // Git: a branch that leaves and comes back
-  "course-git": (p) => {
+  branch: (p) => {
     const main: [number, number][] = [
       [92, 150],
       [92, 352],
@@ -162,7 +163,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // security: rings of defence around one keyhole
-  "course-security": (p) => {
+  rings: (p) => {
     const [cx, cy] = [132, 262];
     const rings = halftone((x, y) => {
       const d = Math.hypot(x - cx, y - cy);
@@ -172,7 +173,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // systems: a stack of servers, one light red
-  "course-systems": (p) => {
+  stack: (p) => {
     const [cx, hw, hd, th] = [128, 76, 38, 24];
     const tops = [190, 240, 290];
     const faces = tops.flatMap((y) => {
@@ -212,7 +213,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // tokens: a sentence cut into pieces, one piece picked out
-  "lesson-tokens": (p) => {
+  pieces: (p) => {
     const rows = [
       [44, 30, 58],
       [64, 26, 46],
@@ -236,7 +237,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // benchmarks: bars with their noise; the top two overlap
-  "lesson-read-a-benchmark": (p) => {
+  bars: (p) => {
     const hs = [96, 150, 142, 84, 116];
     const err = [12, 16, 18, 10, 14];
     const bars = hs.map((h, i) => ({ x: 42 + i * 38, w: 26, top: 338 - h }));
@@ -252,7 +253,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // compounding errors: 0.95 to the n, step by step
-  "lesson-compounding-errors": (p) => {
+  decay: (p) => {
     const n = 24;
     const bw = 6.2;
     const gap = 2.2;
@@ -269,7 +270,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // prompt injection: a page of text with one line that gives orders
-  "lesson-prompt-injection": (p) => {
+  page: (p) => {
     const lens = [150, 170, 128, 176, 160, 112, 166];
     const sheet = halftone((x, y) => (x > 36 && x < 224 && y > 162 && y < 344 ? 0.13 : 0), p.deep, { step: 5 });
     const lines = lens
@@ -279,7 +280,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // URL to page: four stops, the last is the page
-  "lesson-url-to-page": (p) => {
+  route: (p) => {
     const stops: [number, number][] = [
       [62, 186],
       [190, 216],
@@ -295,7 +296,7 @@ const ARTS: Record<string, Art> = {
   },
 
   // HTTP: ask, then answer
-  "lesson-http-basics": (p) => {
+  exchange: (p) => {
     const field = halftone((x, y) => {
       if (x > 38 && x < 98 && y > 186 && y < 326) return 0.42;
       if (x > 164 && x < 226 && y > 186 && y < 326) return 0.82;
@@ -339,16 +340,10 @@ ${mark}
 }
 
 // ------------------------------------------------------------------------------------------------ the catalogue
-export type CoverMeta = { key: string; tone: Tone; title: string; kicker: string; deep: string; src: string };
-
-const LESSON_COVERS: Record<string, { tone: Tone; title: string; kicker: string }> = {
-  tokens: { tone: "sky", title: "Tokens", kicker: "how models read" },
-  "read-a-benchmark": { tone: "butter", title: "Bench­marks", kicker: "read the chart" },
-  "compounding-errors": { tone: "rose", title: "0.95ⁿ", kicker: "compounding errors" },
-  "prompt-injection": { tone: "sage", title: "Injection", kicker: "who gives the orders" },
-  "url-to-page": { tone: "clay", title: "URL → page", kicker: "one second, four steps" },
-  "http-basics": { tone: "lilac", title: "HTTP", kicker: "ask, then answer" },
-};
+// Every course and written lesson gets a cover. Which drawing and which colour is data: a course's `cover.art` and
+// `tone` in content/courses/<slug>.json, a lesson's `cover` in its meta. So the studio and the MCP server can set a
+// cover by picking from the library above, without touching this file.
+export type CoverMeta = { key: string; tone: Tone; title: string; kicker: string; deep: string; src: string; art: CoverArt };
 
 function metaFor(key: string): CoverMeta | null {
   const [kind, ...rest] = key.split("-");
@@ -357,21 +352,22 @@ function metaFor(key: string): CoverMeta | null {
     const i = COURSES.findIndex((c) => c.slug === slug);
     if (i < 0) return null;
     const c = COURSES[i];
-    return { key, tone: c.tone, title: c.short, kicker: `course ${String(i + 1).padStart(2, "0")}`, deep: toneHex(c.tone, "deep"), src: `/covers/${key}.svg` };
+    return { key, tone: c.tone, title: c.short, kicker: `course ${String(i + 1).padStart(2, "0")}`, deep: toneHex(c.tone, "deep"), src: `/covers/${key}.svg`, art: c.cover.art };
   }
   if (kind === "lesson") {
-    const l = LESSON_COVERS[slug] ?? { tone: "lilac" as Tone, title: "Lesson", kicker: "coming soon" };
-    return { key, ...l, deep: toneHex(l.tone, "deep"), src: `/covers/${key}.svg` };
+    const l = LESSONS.find((x) => x.slug === slug);
+    if (!l?.cover) return null;
+    return { key, ...l.cover, deep: toneHex(l.cover.tone, "deep"), src: `/covers/${key}.svg` };
   }
   return null;
 }
 
-export const COVER_KEYS = [...COURSES.map((c) => `course-${c.slug}`), ...Object.keys(LESSON_COVERS).map((s) => `lesson-${s}`)];
+export const COVER_KEYS = [...COURSES.map((c) => `course-${c.slug}`), ...LESSONS.filter((l) => l.cover).map((l) => `lesson-${l.slug}`)];
 export const coverMeta = metaFor;
-export const hasLessonArt = (slug: string) => `lesson-${slug}` in ARTS;
+export const hasLessonArt = (slug: string) => !!LESSONS.find((l) => l.slug === slug)?.cover;
 
 export function coverSvg(key: string) {
   const m = metaFor(key);
   if (!m) return null;
-  return book(key, m.tone, ARTS[key]);
+  return book(key, m.tone, m.art === "plain" ? undefined : ARTS[m.art]);
 }
