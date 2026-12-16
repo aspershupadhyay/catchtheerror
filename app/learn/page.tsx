@@ -44,8 +44,8 @@ export default function Learn() {
       {/* the shelves */}
       <section className="wrap" aria-label="Courses">
         <ul className="grid gap-4 md:grid-cols-2">
-          {COURSES.map((c, i) => {
-            const live = c.status === "live";
+          {COURSES.filter((c) => c.status === "live").map((c) => {
+            const i = COURSES.indexOf(c);
             return (
               <li key={c.slug}>
                 <Link
@@ -56,14 +56,12 @@ export default function Learn() {
                   <span className="flex min-w-0 flex-col">
                     <span className="flex items-center gap-2">
                       <span
-                        className={`inline-flex h-6 items-center rounded-[6px] px-2 font-mono text-2xs uppercase tracking-label ${
-                          live ? "bg-green-wash text-green" : "bg-sheet-2 text-muted ring-1 ring-line"
-                        }`}
+                        className="inline-flex h-6 items-center rounded-[6px] bg-green-wash px-2 font-mono text-2xs uppercase tracking-label text-green"
                       >
-                        {live ? "open" : "soon"}
+                        open
                       </span>
                       <span className="font-mono text-2xs text-muted">
-                        {c.lessons.length}/{c.total} lessons{live ? ` · ${c.minutes} min` : ""}
+                        {c.lessons.length} of {c.total} lessons open · {c.minutes} min
                       </span>
                     </span>
                     <span className="mt-3 text-[26px] font-[560] leading-[1.05] tracking-tight text-ink">{c.title}</span>
@@ -79,7 +77,7 @@ export default function Learn() {
                       ))}
                     </span>
                     <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-ink">
-                      {live ? "Open the course" : "See what's planned"}
+                      Open the course
                       <Icon name="arrow" size={15} className="transition-transform group-hover:translate-x-1" />
                     </span>
                   </span>
@@ -87,6 +85,30 @@ export default function Learn() {
               </li>
             );
           })}
+        </ul>
+      </section>
+
+      {/* the planned shelves: smaller, with their route */}
+      <section className="wrap mt-16" aria-labelledby="soon-h">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="soon-h" className="text-[22px] font-semibold tracking-snug text-ink">
+            Being written
+          </h2>
+          <p className="text-sm text-muted">Every planned lesson already has its question. Open a course to see the route.</p>
+        </div>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {COURSES.filter((c) => c.status !== "live").map((c) => (
+            <li key={c.slug}>
+              <Link href={c.href} className="group flex h-full flex-col no-underline">
+                <CourseCover course={c} n={COURSES.indexOf(c) + 1} className="transition-transform duration-500 ease-spring group-hover:-translate-y-1 group-hover:-rotate-1" />
+                <span className="mt-4 font-mono text-2xs text-muted">
+                  soon · {c.modules.length} modules · {c.total} lessons
+                </span>
+                <span className="mt-1.5 text-[19px] font-semibold leading-tight tracking-snug text-ink">{c.title}</span>
+                <span className="mt-1.5 text-sm text-ink-2">{c.tagline}</span>
+              </Link>
+            </li>
+          ))}
         </ul>
       </section>
 

@@ -30,7 +30,7 @@ export default function About() {
 
       <section className="wrap" aria-label="What we are">
         <div className="grid gap-10 rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-16">
-          <div className="flex flex-col gap-5 font-serif text-[19px] leading-[1.65] text-ink-2">
+          <div className="flex flex-col gap-5 font-[480] tracking-snug text-[19px] leading-[1.65] text-ink-2">
             <p>
               <strong className="font-sans text-[0.92em] text-ink">Catch the Error</strong> is a small tech media house. On YouTube and Instagram we
               make short videos about AI and software. Here, we keep the part that lasts: a free library of courses, labs and a glossary on how the

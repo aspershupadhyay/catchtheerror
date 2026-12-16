@@ -42,9 +42,9 @@ know which shelf you're on. The rest of the palette is semantic:
 
 Every text pairing meets WCAG AA in light and dark.
 
-**Type has three voices:** Schibsted Grotesk (the house voice for headlines and UI), Newsreader (reading, and the
-questions lessons answer) and JetBrains Mono (code, labels, metadata). All three are self-hosted and variable, under
-the SIL OFL.
+**Type is one family, Geist, in three voices:** Geist (headlines, interface and lessons), Geist Mono (code, labels,
+metadata) and Geist Pixel Square (a rare accent whose letters are built from square pixels, like our tiles). All are
+self-hosted and variable, under the SIL OFL.
 
 | File | What |
 | --- | --- |
@@ -72,8 +72,9 @@ the SIL OFL.
 
 1. Write `content/lessons/<slug>.mdx`. It exports a `meta`: title, description, the question it answers, the common
    belief it corrects (`myth`), minutes, level, published date and outcomes.
-2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title" }`; it shows
-   as a dashed tile until it's written. A course with no written lessons is marked "soon" and kept out of search.
+2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title", q: "The
+   question it will answer" }`; it shows as a dashed tile until it's written. A course with no written lessons is
+   marked "soon" and kept out of search. How courses are shaped and ordered is in [CURRICULUM.md](CURRICULUM.md).
 3. To give a tool its own page, add it to `lib/labs.ts` and `components/LabTool.tsx`.
 
 Components available in MDX: `Mistake`, `Fix`, `Note`, `Key`, `Figure`, `Sources`, `Quiz`, `CompoundingCalc`,
@@ -101,10 +102,15 @@ npm run brand      # rebuild the PNG icons and banner from the SVG logo
 npm run build      # static site in out/, with per-page CSP
 npm run preview    # build + wrangler dev (applies _headers like production)
 npm run deploy     # build + wrangler deploy (needs CLOUDFLARE_API_TOKEN, or `npx wrangler login`)
+npm test           # unit tests: content rules, lab maths, search (Vitest)
+npm run test:e2e   # browser tests against out/: every page, alignment, search, theme, labs (Playwright)
+npm run verify     # all of the above, in order: what CI runs before anything ships
 ```
 
 Pushing to `main` deploys (`.github/workflows/deploy.yml`, which needs the `CLOUDFLARE_API_TOKEN` repository
-secret). Pull requests are type-checked and built (`check.yml`).
+secret), but only after the type check, unit tests, build and browser tests pass. Pull requests run the same checks
+(`check.yml`). The read-only studio at `/admin` shows the library's health; the plan for editing is in
+[docs/admin.md](docs/admin.md).
 
 ## Next
 

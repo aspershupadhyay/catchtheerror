@@ -13,11 +13,12 @@ export const C = { ink: "#1c1b19", ink2: "#252421", paper: "#f4f3ef", red: "#e53
 
 async function fonts() {
   const f = (n: string) => readFile(join(process.cwd(), "assets/og", n));
-  const [sans800, sans500, serif, mono] = await Promise.all([f("sans-800.woff"), f("sans-500.woff"), f("serif-italic.woff"), f("mono-500.woff")]);
+  const [sans700, sans500, italic, mono] = await Promise.all([f("sans-700.woff"), f("sans-500.woff"), f("sans-italic.woff"), f("mono-500.woff")]);
   return [
-    { name: "Sans", data: sans800, weight: 800 as const, style: "normal" as const },
+    { name: "Sans", data: sans700, weight: 800 as const, style: "normal" as const },
     { name: "Sans", data: sans500, weight: 500 as const, style: "normal" as const },
-    { name: "Serif", data: serif, weight: 400 as const, style: "italic" as const },
+    // the old serif slot now holds Geist's italic, so cards that set an italic line keep working
+    { name: "Serif", data: italic, weight: 400 as const, style: "italic" as const },
     { name: "Mono", data: mono, weight: 500 as const, style: "normal" as const },
   ];
 }

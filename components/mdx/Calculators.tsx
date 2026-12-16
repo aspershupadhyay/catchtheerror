@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type CSSProperties } from "react";
+import { cleanRun, cleanRunVerdict, leadCheck, scoreError, urlParts } from "@/lib/stats";
 
 // Labs: small instruments inside a lesson. Each is a sheet with a header strip, controls, a readout and a verdict,
 // so the number is felt before it's memorised.
@@ -31,9 +32,9 @@ export function CompoundingCalc() {
   const [p, setP] = useState(95);
   const [n, setN] = useState(20);
   const per = p / 100;
-  const total = Math.pow(per, n);
-  const bars = Array.from({ length: n }, (_, k) => Math.pow(per, k + 1));
-  const verdict = total >= 0.9 ? "ship it" : total >= 0.5 ? "a coin flip, roughly" : total >= 0.1 ? "mostly fails" : "almost never finishes";
+  const total = cleanRun(per, n);
+  const bars = Array.from({ length: n }, (_, k) => cleanRun(per, k + 1));
+  const verdict = cleanRunVerdict(total);
   const tone = total >= 0.9 ? "text-green" : total >= 0.5 ? "text-ink" : "text-pen";
 
   return (
@@ -135,27 +136,15 @@ const PARTS = [
   ["query", "bg-lilac", "extra details"],
   ["fragment", "bg-clay", "stays in the browser"],
 ] as const;
-const DEFAULT_PORT: Record<string, string> = { "https:": "443", "http:": "80", "ftp:": "21", "ws:": "80", "wss:": "443" };
 
 export function UrlAnatomy() {
   const id = useId();
   const [value, setValue] = useState("https://example.com/guides/start?lang=en&page=2#install");
-  let u: URL | null = null;
-  try {
-    u = new URL(value.trim());
-  } catch {
-    u = null;
-  }
-  const params = u ? [...u.searchParams.entries()] : [];
-  const got: Record<string, string> = u
-    ? {
-        scheme: u.protocol.replace(/:$/, ""),
-        host: u.hostname,
-        port: u.port || (DEFAULT_PORT[u.protocol] ? `${DEFAULT_PORT[u.protocol]} (default)` : ""),
-        path: u.pathname,
-        query: u.search.replace(/^\?/, ""),
-        fragment: u.hash.replace(/^#/, ""),
-      }
+  const parts = urlParts(value);
+  const u = parts;
+  const params = parts?.params ?? [];
+  const got: Record<string, string> = parts
+    ? { scheme: parts.scheme, host: parts.host, port: parts.port, path: parts.path, query: parts.query, fragment: parts.fragment }
     : {};
   return (
     <Lab id={id} title="url anatomy">
@@ -223,12 +212,7 @@ export function LeadCheck() {
   const [b, setB] = useState(79);
   const pa = Math.min(100, Math.max(0, a)) / 100;
   const pb = Math.min(100, Math.max(0, b)) / 100;
-  const size = Math.max(1, Math.round(n));
-  const adj = (p: number) => (p * size + 1) / (size + 2);
-  const se = (p: number) => Math.sqrt((adj(p) * (1 - adj(p))) / (size + 2));
-  const gap = Math.abs(pa - pb) * 100;
-  const noise = 1.96 * Math.sqrt(se(pa) ** 2 + se(pb) ** 2) * 100;
-  const real = Math.abs(adj(pa) - adj(pb)) * 100 > noise;
+  const { gap, noise, real } = leadCheck(a, b, n);
   const field = (label: string, value: number, set: (v: number) => void, key: string, max: number, suffix = "") => (
     <label className="flex flex-col gap-1.5" htmlFor={`${id}-${key}`}>
       <span className="text-sm text-ink-2">{label}</span>
@@ -248,7 +232,7 @@ export function LeadCheck() {
     </label>
   );
   const bar = (name: string, p: number, tone: string) => {
-    const m = 1.96 * se(p) * 100;
+    const m = 1.96 * scoreError(p, n) * 100;
     const lo = Math.max(0, p * 100 - m);
     const hi = Math.min(100, p * 100 + m);
     return (

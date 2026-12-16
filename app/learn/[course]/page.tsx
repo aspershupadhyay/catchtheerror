@@ -5,7 +5,7 @@ import Cover from "@/components/Cover";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
 import LessonTile from "@/components/learn/LessonTile";
-import { CourseCover, Tile, TileRow, tone } from "@/components/Tiles";
+import { CourseCover, Tile, tone } from "@/components/Tiles";
 import { COURSES, courseBySlug, written } from "@/lib/courses";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
@@ -34,6 +34,7 @@ export default async function CoursePage({ params }: Props) {
   const n = COURSES.indexOf(c) + 1;
   const first = c.lessons[0];
   const live = c.status === "live";
+  const prior = c.after ? courseBySlug(c.after) : undefined;
 
   return (
     <>
@@ -77,37 +78,33 @@ export default async function CoursePage({ params }: Props) {
         </div>
       </section>
 
-      {/* who it's for, and the map: the modules before the lessons */}
-      <section className="wrap mt-12 grid gap-3 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,2fr)]" aria-labelledby="map-h">
+      {/* the brief: who it's for, what you need, what you'll be able to do */}
+      <section className="wrap mt-12 grid gap-3 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr]" aria-label="About this course">
         <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
           <p className="label">who it&apos;s for</p>
-          <p className="mt-3 font-serif text-[21px] leading-snug text-ink">{c.audience}</p>
-          <p className="mt-5 border-t border-line pt-4 text-sm text-ink-2">
-            Free, no account. Your progress is saved in this browser: each finished lesson turns its tile solid.
-          </p>
-          <TileRow states={["done", "done", "here", "open", "soon"]} className="mt-3 text-[13px] text-ink" tile="w-[1em]" />
+          <p className="mt-3 font-[480] tracking-snug text-[20px] leading-snug text-ink">{c.audience}</p>
         </div>
         <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
-          <h2 id="map-h" className="label">
-            course map
-          </h2>
-          <ol className="mt-5 grid gap-3 md:grid-cols-3">
-            {c.modules.map((m) => (
-              <li key={m.n}>
-                <a href={`#module-${m.n}`} className="flex h-full flex-col rounded-md bg-desk p-4 no-underline ring-1 ring-line transition-shadow hover:ring-line-2">
-                  <span className="font-mono text-2xs text-muted">{String(m.n).padStart(2, "0")}</span>
-                  <span className="mt-1 text-[17px] font-semibold leading-tight tracking-snug text-ink">{m.title}</span>
-                  <span className="mt-2 text-sm leading-snug text-ink-2">{m.blurb}</span>
-                  <span className="mt-auto flex items-center justify-between gap-3 pt-4">
-                    <TileRow states={m.entries.map((e) => (e.kind === "lesson" ? "open" : "soon"))} className="text-[11px] text-ink" tile="w-[1em]" />
-                    <span className="font-mono text-2xs text-muted">
-                      {written(m).length}/{m.entries.length}
-                    </span>
-                  </span>
-                </a>
+          <p className="label">before you start</p>
+          <p className="mt-3 font-[480] tracking-snug text-[20px] leading-snug text-ink">{c.before}</p>
+          {prior ? (
+            <Link href={prior.href} className="link mt-4 inline-block text-sm text-ink-2">
+              Take {prior.title} →
+            </Link>
+          ) : null}
+        </div>
+        <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7 md:col-span-2 lg:col-span-1">
+          <p className="label inline-flex items-center gap-1.5 text-green!">
+            <Icon name="check" size={13} /> by the end you can
+          </p>
+          <ul className="mt-3 flex flex-col gap-2.5 text-[15px] leading-snug text-ink-2">
+            {c.outcomes.map((o) => (
+              <li key={o} className="flex gap-2.5">
+                <span className="mt-[7px] size-1.5 flex-none rotate-[14deg] rounded-[2px] bg-ink" aria-hidden="true" />
+                {o}
               </li>
             ))}
-          </ol>
+          </ul>
         </div>
       </section>
 
@@ -126,44 +123,55 @@ export default async function CoursePage({ params }: Props) {
                 </h3>
                 <p className="mt-2 max-w-[36ch] text-ink-2">{m.blurb}</p>
               </header>
-              <ol className="grid gap-3 sm:grid-cols-2">
-                {m.entries.map((e) =>
-                  e.kind === "lesson" ? (
-                    <li key={e.lesson.slug}>
-                      <Link
-                        href={e.lesson.href}
-                        className="group flex h-full gap-4 rounded-lg bg-sheet p-4 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift"
-                      >
-                        <Cover slug={e.lesson.slug} className="w-[74px] flex-none -rotate-2 transition-transform duration-500 ease-spring group-hover:rotate-0" />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-2xs text-muted">{e.lesson.code}</span>
-                            <LessonTile slug={e.lesson.slug} className="w-3 text-ink" />
-                          </span>
-                          <span className="mt-1 text-[17px] font-semibold leading-tight tracking-snug text-ink">{e.lesson.title}</span>
-                          <span className="mt-1.5 line-clamp-3 text-[13.5px] leading-snug text-ink-2">{e.lesson.description}</span>
-                          <span className="mt-auto flex flex-wrap gap-1.5 pt-3">
-                            <span className="chip">
-                              <Icon name="clock" size={11} /> {e.lesson.minutes} min
+              <div className="flex flex-col gap-3">
+                {written(m).length ? (
+                  <ol className={`grid gap-3 ${written(m).length > 1 ? "sm:grid-cols-2" : ""}`}>
+                    {written(m).map((l) => (
+                      <li key={l.slug}>
+                        <Link
+                          href={l.href}
+                          className="group flex h-full gap-4 rounded-lg bg-sheet p-4 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift"
+                        >
+                          <Cover slug={l.slug} className="w-[74px] flex-none -rotate-2 transition-transform duration-500 ease-spring group-hover:rotate-0" />
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-2xs text-muted">{l.code}</span>
+                              <LessonTile slug={l.slug} className="w-3 text-ink" />
                             </span>
-                            <span className="chip">{e.lesson.level}</span>
-                            <span className="chip bg-green-wash! text-green! shadow-none!">Free</span>
+                            <span className="mt-1 text-[17px] font-semibold leading-tight tracking-snug text-ink">{l.title}</span>
+                            <span className="mt-1.5 line-clamp-3 text-[13.5px] leading-snug text-ink-2">{l.description}</span>
+                            <span className="mt-auto flex flex-wrap gap-1.5 pt-3">
+                              <span className="chip">
+                                <Icon name="clock" size={11} /> {l.minutes} min
+                              </span>
+                              <span className="chip">{l.level}</span>
+                              <span className="chip bg-green-wash! text-green! shadow-none!">Free</span>
+                            </span>
                           </span>
-                        </span>
-                      </Link>
-                    </li>
-                  ) : (
-                    <li key={e.planned.code} className="flex min-h-[124px] flex-col justify-between rounded-lg border-[1.5px] border-dashed border-line-2 p-4">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-2xs text-muted">{e.planned.code}</span>
-                        <Tile state="soon" className="w-3 text-muted" />
-                      </span>
-                      <span className="mt-2 text-[16px] font-medium leading-tight text-ink-2">{e.planned.title}</span>
-                      <span className="mt-3 font-mono text-2xs uppercase tracking-label text-muted">being written</span>
-                    </li>
-                  ),
-                )}
-              </ol>
+                        </Link>
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+                {m.entries.some((e) => e.kind === "soon") ? (
+                  <ol className="divide-y divide-dashed divide-line-2 rounded-lg border-[1.5px] border-dashed border-line-2">
+                    {m.entries.flatMap((e) =>
+                      e.kind === "soon"
+                        ? [
+                            <li key={e.planned.code} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 px-4 py-3.5 sm:grid-cols-[auto_minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-baseline">
+                              <span className="flex items-center gap-2.5 font-mono text-2xs text-muted">
+                                <Tile state="soon" className="w-3 text-muted" />
+                                {e.planned.code}
+                              </span>
+                              <span className="text-[15px] font-medium leading-snug text-ink">{e.planned.title}</span>
+                              <span className="col-start-2 font-[480] tracking-snug text-[15.5px] leading-snug text-muted sm:col-start-3">{e.planned.question}</span>
+                            </li>,
+                          ]
+                        : [],
+                    )}
+                  </ol>
+                ) : null}
+              </div>
             </section>
           ))}
         </div>
@@ -200,6 +208,8 @@ export default async function CoursePage({ params }: Props) {
             isAccessibleForFree: true,
             offers: { "@type": "Offer", price: 0, priceCurrency: "USD", category: "Free" },
             hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online", courseWorkload: `PT${Math.max(c.minutes, 1)}M` },
+            teaches: c.outcomes,
+            coursePrerequisites: c.before,
             hasPart: c.lessons.map((l) => ({ "@type": "LearningResource", name: l.title, url: absolute(l.href) })),
           },
           breadcrumbs([

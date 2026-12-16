@@ -24,8 +24,14 @@ jobs:
       - run: npm ci
       - name: Type check
         run: npm run typecheck
+      - name: Unit tests
+        run: npm test
       - name: Build (static files in out/, with per-page CSP)
         run: npm run build
+      - name: Browser tests (every page, alignment, search, theme, labs)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
       - name: Check the token
         run: '[ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret (see the top of this file)"; exit 1; }'
       - name: Deploy
@@ -38,3 +44,4 @@ jobs:
           echo "/ $a, /no-such-page $b, /privacy $p, /data-deletion $d"
           [ "$a" = 200 ] && [ "$b" = 404 ] && [ "$p" = 200 ] && [ "$d" = 200 ]
           curl -sI https://catchtheerror.com/ | grep -qi '^x-content-type-options: nosniff' || { echo "::error::security headers missing"; exit 1; }
+          s=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/search.json); echo "/search.json $s"; [ "$s" = 200 ]

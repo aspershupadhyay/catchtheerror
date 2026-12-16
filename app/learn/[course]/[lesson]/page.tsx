@@ -59,7 +59,7 @@ export default async function LessonPage({ params }: Props) {
   const { Content } = l;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-gutter pb-28 lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:gap-10 xl:gap-16">
+    <div className="wrap-app app-grid pb-28">
       <aside className="hidden lg:sticky lg:top-header lg:block lg:h-[calc(100dvh-var(--spacing-header)-64px)] lg:self-start lg:overflow-y-auto lg:py-8 lg:pr-1">
         <Curriculum course={courseRef} modules={modules} current={l.slug} />
         <div className="mt-8 border-t border-line pt-5">
@@ -101,7 +101,7 @@ export default async function LessonPage({ params }: Props) {
 
         {/* the lesson's title sheet, on the course's colour */}
         <header
-          className="tone-field relative grid gap-8 overflow-hidden rounded-xl p-6 sm:p-10 md:grid-cols-[minmax(0,1fr)_190px] md:items-center lg:grid-cols-[minmax(0,1fr)_210px]"
+          className="tone-field relative grid gap-8 overflow-hidden rounded-xl p-6 sm:px-9 sm:py-8 md:grid-cols-[minmax(0,1fr)_170px] md:items-center lg:grid-cols-[minmax(0,1fr)_184px]"
           style={tone(c.tone)}
         >
           <div className="min-w-0">
@@ -114,10 +114,10 @@ export default async function LessonPage({ params }: Props) {
                 {c.title}
               </Link>
             </nav>
-            <p className="mt-6 font-mono text-2xs uppercase tracking-label text-paper-ink/70">
+            <p className="mt-5 font-mono text-2xs uppercase tracking-label text-paper-ink/70">
               module {String(l.module.n).padStart(2, "0")} · {l.module.title} · lesson {l.code}
             </p>
-            <h1 id="lesson-title" className="head mt-3 text-[clamp(32px,22px+2.3vw,52px)] leading-[1.04]">
+            <h1 id="lesson-title" className="head mt-3 max-w-[20ch] text-[clamp(32px,22px+2vw,48px)] leading-[1.04]">
               {l.title}
             </h1>
             <p className="mt-4 max-w-[56ch] text-lede text-paper-ink/80">{l.description}</p>
@@ -139,7 +139,7 @@ export default async function LessonPage({ params }: Props) {
             </p>
           </div>
           <div className="hidden justify-self-center md:block">
-            <Cover slug={l.slug} className="w-[190px] rotate-[3deg] drop-shadow-[0_22px_26px_rgb(48_36_22/0.25)] lg:w-[210px]" />
+            <Cover slug={l.slug} className="w-[170px] rotate-[3deg] drop-shadow-[0_22px_26px_rgb(48_36_22/0.25)] lg:w-[184px]" />
           </div>
         </header>
 
@@ -149,7 +149,7 @@ export default async function LessonPage({ params }: Props) {
             <p className="label inline-flex items-center gap-2">
               <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> the question
             </p>
-            <p className="mt-3 font-serif text-[clamp(19px,17px+0.5vw,23px)] leading-snug text-ink">{l.question}</p>
+            <p className="mt-3 font-[480] tracking-snug text-[clamp(19px,17px+0.5vw,23px)] leading-snug text-ink">{l.question}</p>
             <p className="mt-4 border-t border-line pt-3 text-sm text-muted">
               Most people start out believing: <span className="text-ink-2">&ldquo;{l.myth}&rdquo;</span>
             </p>
@@ -203,7 +203,7 @@ export default async function LessonPage({ params }: Props) {
               <Icon name="arrow" className="hidden text-muted transition-transform group-hover:translate-x-1 sm:block" />
             </Link>
           ) : (
-            <p className="mt-4 max-w-[52ch] font-serif text-xl leading-snug">
+            <p className="mt-4 max-w-[52ch] font-[480] tracking-snug text-xl leading-snug">
               More lessons are being written for this course. Meanwhile,{" "}
               {other ? (
                 <>

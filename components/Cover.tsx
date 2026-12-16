@@ -59,7 +59,7 @@ function Body({ slug, a }: { slug: string; a: Art }) {
           {/* the axis that doesn't start at zero */}
           <path d="M34 226v-4l5-3-10-6 10-6-5-3v-4" fill="none" stroke="#e5372a" strokeWidth="2" strokeLinejoin="round" />
           <ellipse cx="187" cy="92" rx="26" ry="16" fill="none" stroke="#e5372a" strokeWidth="2.4" transform="rotate(-8 187 92)" />
-          <text x="166" y="76" fontFamily="var(--font-serif), serif" fontStyle="italic" fontSize="20" fill="#e5372a">
+          <text x="166" y="76" fontFamily="var(--font-sans), sans-serif" fontStyle="italic" fontSize="20" fill="#e5372a">
             ×?
           </text>
         </g>
@@ -73,7 +73,7 @@ function Body({ slug, a }: { slug: string; a: Art }) {
             const h = Math.pow(0.95, k + 1) * 120;
             return <rect key={k} x={34 + k * 9} y={226 - h} width="6" height={h} rx="1.5" fill={a.ink} fillOpacity={0.35 + 0.65 * (1 - k / n)} />;
           })}
-          <text x="34" y="96" fontFamily="var(--font-serif), serif" fontStyle="italic" fontSize="34" fill={a.ink}>
+          <text x="34" y="96" fontFamily="var(--font-sans), sans-serif" fontStyle="italic" fontSize="34" fill={a.ink}>
             0.95
             <tspan fontSize="18" dy="-14">
               n
@@ -157,10 +157,20 @@ function Body({ slug, a }: { slug: string; a: Art }) {
   }
 }
 
-export default function Cover({ slug, className = "", label = true }: { slug: string; className?: string; label?: boolean }) {
+export default function Cover({
+  slug,
+  className = "",
+  label = true,
+  style,
+}: {
+  slug: string;
+  className?: string;
+  label?: boolean;
+  style?: React.CSSProperties;
+}) {
   const a = ARTS[slug] ?? FALLBACK;
   return (
-    <svg className={`block h-auto max-w-full overflow-visible ${className}`} viewBox="0 0 252 300" aria-hidden="true" focusable="false">
+    <svg className={`block h-auto max-w-full overflow-visible ${className}`} style={style} viewBox="0 0 252 300" aria-hidden="true" focusable="false">
       {/* index tab */}
       <rect x="226" y="34" width="22" height="62" rx="6" fill={a.tab} />
       {/* pages peeking out */}

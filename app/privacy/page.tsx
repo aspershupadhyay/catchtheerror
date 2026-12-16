@@ -35,7 +35,7 @@ export default function Page() {
 
       <h2>This website</h2>
       <p>catchtheerror.com is a set of static pages served by Cloudflare. It doesn&rsquo;t set cookies, doesn&rsquo;t run analytics, doesn&rsquo;t use ad pixels, and doesn&rsquo;t load fonts, scripts or images from anyone else. Like any web host, Cloudflare processes your IP address and basic request details to deliver pages and protect the site from attacks; we don&rsquo;t receive or keep logs that identify you.</p>
-      <p>Lesson progress (which lessons you&rsquo;ve marked done) is saved in your own browser&rsquo;s storage and never sent to us. Clearing your browser&rsquo;s site data removes it. Links to YouTube, Instagram and the sources we cite take you to other sites with their own policies.</p>
+      <p>Lesson progress (which lessons you&rsquo;ve marked done) and your light or dark theme choice are saved in your own browser&rsquo;s storage and never sent to us. Search runs in your browser too: what you type isn&rsquo;t sent anywhere. Clearing your browser&rsquo;s site data removes it. Links to YouTube, Instagram and the sources we cite take you to other sites with their own policies.</p>
 
       <h2>Contact</h2>
       <p>

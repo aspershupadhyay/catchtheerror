@@ -35,7 +35,7 @@ export default function Quiz({
           <span className="label flex items-center gap-2">
             <span className="size-1.5 rounded-full bg-blue" aria-hidden="true" /> check yourself
           </span>
-          <span className="mt-2.5 block font-serif text-[1.25em] leading-snug text-ink">{question}</span>
+          <span className="mt-2.5 block font-[480] tracking-snug text-[1.25em] leading-snug text-ink">{question}</span>
         </legend>
         <div className="mt-4 flex flex-col gap-2">
           {options.map((o, i) => {

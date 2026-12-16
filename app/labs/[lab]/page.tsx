@@ -46,7 +46,7 @@ export default async function LabPage({ params }: Props) {
           </nav>
           <p className="mt-10 font-mono text-2xs uppercase tracking-label opacity-70">lab · {l.area}</p>
           <h1 className="head mt-4 text-h1">{l.title}</h1>
-          <p className="mt-4 max-w-[30ch] font-serif text-[clamp(22px,19px+0.9vw,30px)] italic leading-snug">&ldquo;{l.ask}&rdquo;</p>
+          <p className="mt-4 max-w-[30ch] font-[480] tracking-snug text-[clamp(22px,19px+0.9vw,30px)] leading-snug">&ldquo;{l.ask}&rdquo;</p>
         </div>
       </section>
 

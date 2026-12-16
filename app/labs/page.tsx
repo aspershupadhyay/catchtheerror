@@ -44,7 +44,7 @@ export default function Labs() {
                     <span>lab {String(i + 1).padStart(2, "0")}</span>
                     <span>{l.area}</span>
                   </span>
-                  <span className="mt-10 font-serif text-[clamp(24px,20px+1vw,32px)] italic leading-[1.15]">&ldquo;{l.ask}&rdquo;</span>
+                  <span className="mt-10 font-[480] tracking-snug text-[clamp(24px,20px+1vw,32px)] leading-[1.15]">&ldquo;{l.ask}&rdquo;</span>
                   <span className="mt-auto flex items-end justify-between gap-4 pt-8">
                     <span>
                       <span className="block text-xl font-semibold tracking-tight">{l.title}</span>

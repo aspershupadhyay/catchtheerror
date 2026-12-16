@@ -9,7 +9,16 @@ type Ref = { href: string; short: string; code: string } | null;
 
 // The bar that stays with you while you read: where you are in the course, how far through this lesson, and the
 // way forward. Reading progress is a scroll listener on rAF, written to a CSS variable (no re-render per frame).
-export default function LessonBar({ slug, course, code, short, position, total, prev, next }: {
+export default function LessonBar({
+  slug,
+  course,
+  code,
+  short,
+  position,
+  total,
+  prev,
+  next,
+}: {
   slug: string;
   course: string;
   code: string;
@@ -57,79 +66,70 @@ export default function LessonBar({ slug, course, code, short, position, total, 
         className="absolute inset-x-0 -top-px h-0.5 origin-left scale-x-(--read) bg-red transition-transform duration-150 ease-linear"
         aria-hidden="true"
       />
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-gutter">
-        <Link href={course} className="hidden items-center gap-2 no-underline md:flex">
-          <span className="label">course</span>
-          <span className="font-mono text-xs text-ink">
-            {position}/{total}
+      {/* on the workspace grid: the course sits under the rail, the lesson under the lesson, actions on the right */}
+      <div className="wrap-app app-grid flex h-16 items-center max-lg:gap-3 lg:grid">
+        <Link href={course} className="hidden min-w-0 items-center gap-2 text-sm text-ink-2 no-underline hover:text-ink lg:flex">
+          <Icon name="prev" size={14} className="flex-none text-muted" />
+          <span className="truncate">All lessons</span>
+          <span className="ml-auto flex-none font-mono text-2xs text-muted">
+            {position} of {total}
           </span>
         </Link>
 
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5">
-          {prev ? (
-            <Link href={prev.href} className={nav} aria-label={`Previous: ${prev.short}`}>
-              <Icon name="prev" size={16} />
-            </Link>
-          ) : (
-            <span className={`${nav} opacity-35`} aria-hidden="true">
-              <Icon name="prev" size={16} />
-            </span>
-          )}
-          <p className="hidden min-w-0 truncate text-sm text-ink-2 sm:block">
-            <span className="mr-1.5 font-mono text-2xs text-muted">{code}</span>
-            {short}
-          </p>
-          {next ? (
-            <Link href={next.href} className={nav} aria-label={`Next: ${next.short}`}>
-              <Icon name="next" size={16} />
-            </Link>
-          ) : (
-            <span className={`${nav} opacity-35`} aria-hidden="true">
-              <Icon name="next" size={16} />
-            </span>
-          )}
-        </div>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            {prev ? (
+              <Link href={prev.href} className={nav} aria-label={`Previous: ${prev.short}`}>
+                <Icon name="prev" size={16} />
+              </Link>
+            ) : null}
+            <p className="min-w-0 truncate text-sm text-ink-2">
+              <span className="mr-1.5 font-mono text-2xs text-muted">{code}</span>
+              <span className="hidden sm:inline">{short}</span>
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={done}
-            onClick={() => setDone(slug, !done)}
-            className={`inline-flex h-9 items-center gap-2 rounded-[7px] px-3 text-sm font-medium ring-1 transition-colors ${
-              done ? "bg-green-wash text-green ring-green/35" : "text-ink-2 ring-line-2 hover:text-ink hover:ring-ink"
-            }`}
-          >
-            <span
-              className={`grid size-4 place-items-center rounded-[4px] ring-[1.5px] transition-[rotate,background-color] duration-500 ease-spring ${
-                done ? "bg-green text-sheet ring-green" : "rotate-[14deg] ring-line-2"
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={done}
+              onClick={() => setDone(slug, !done)}
+              className={`inline-flex h-9 items-center gap-2 rounded-[7px] px-3 text-sm font-medium ring-1 transition-colors ${
+                done ? "bg-green-wash text-green ring-green/35" : "text-ink-2 ring-line-2 hover:text-ink hover:ring-ink"
               }`}
-              aria-hidden="true"
             >
-              {done ? <Icon name="check" size={11} /> : null}
-            </span>
-            {done ? "Done" : "Mark done"}
-          </button>
-          {next ? (
-            <Link
-              href={next.href}
-              className="btn btn-sm btn-ink"
-              onClick={() => {
-                if (!done) setDone(slug, true);
-              }}
-            >
-              Next <Icon name="arrow" size={14} />
-            </Link>
-          ) : (
-            <Link
-              href={course}
-              className="btn btn-sm btn-ink"
-              onClick={() => {
-                if (!done) setDone(slug, true);
-              }}
-            >
-              Finish <Icon name="check" size={14} />
-            </Link>
-          )}
+              <span
+                className={`grid size-4 place-items-center rounded-[4px] ring-[1.5px] transition-[rotate,background-color] duration-500 ease-spring ${
+                  done ? "bg-green text-sheet ring-green" : "rotate-[14deg] ring-line-2"
+                }`}
+                aria-hidden="true"
+              >
+                {done ? <Icon name="check" size={11} /> : null}
+              </span>
+              {done ? "Done" : "Mark done"}
+            </button>
+            {next ? (
+              <Link
+                href={next.href}
+                className="btn btn-sm btn-ink"
+                onClick={() => {
+                  if (!done) setDone(slug, true);
+                }}
+              >
+                Next <Icon name="arrow" size={14} />
+              </Link>
+            ) : (
+              <Link
+                href={course}
+                className="btn btn-sm btn-ink"
+                onClick={() => {
+                  if (!done) setDone(slug, true);
+                }}
+              >
+                Finish <Icon name="check" size={14} />
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </nav>
