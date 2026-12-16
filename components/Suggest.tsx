@@ -14,7 +14,17 @@ function dist(a: string, b: string) {
 
 export default function Suggest({ part, routes = [] }: { part: "path" | "help"; routes?: string[] }) {
   const [path, setPath] = useState("");
-  useEffect(() => setPath(decodeURIComponent(window.location.pathname).slice(0, 120)), []);
+  useEffect(() => {
+    // a path like /100% or /%FF isn't valid percent-encoding: show it as typed rather than crash the 404
+    const raw = window.location.pathname;
+    let p = raw;
+    try {
+      p = decodeURIComponent(raw);
+    } catch {
+      /* keep raw */
+    }
+    setPath(p.slice(0, 120));
+  }, []);
   if (!path) return null;
   if (part === "path") return <>{path}</>;
   const best = routes.map((r) => [r, dist(path.toLowerCase(), r)] as const).sort((a, b) => a[1] - b[1])[0];

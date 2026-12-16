@@ -213,7 +213,9 @@ export function UrlAnatomy() {
   );
 }
 
-// Is one score really ahead of another? The standard error of a proportion, applied to both scores.
+// Is one score really ahead of another? Each score is a proportion of n questions. To stay honest on small tests and
+// at 0% or 100%, where the plain standard error collapses to zero, it uses the Agresti–Caffo adjustment: add one
+// right and one wrong answer to each score before estimating the noise.
 export function LeadCheck() {
   const id = useId();
   const [n, setN] = useState(500);
@@ -221,11 +223,12 @@ export function LeadCheck() {
   const [b, setB] = useState(79);
   const pa = Math.min(100, Math.max(0, a)) / 100;
   const pb = Math.min(100, Math.max(0, b)) / 100;
-  const size = Math.max(1, n);
-  const se = (p: number) => Math.sqrt((p * (1 - p)) / size);
+  const size = Math.max(1, Math.round(n));
+  const adj = (p: number) => (p * size + 1) / (size + 2);
+  const se = (p: number) => Math.sqrt((adj(p) * (1 - adj(p))) / (size + 2));
   const gap = Math.abs(pa - pb) * 100;
   const noise = 1.96 * Math.sqrt(se(pa) ** 2 + se(pb) ** 2) * 100;
-  const real = gap > noise;
+  const real = Math.abs(adj(pa) - adj(pb)) * 100 > noise;
   const field = (label: string, value: number, set: (v: number) => void, key: string, max: number, suffix = "") => (
     <label className="flex flex-col gap-1.5" htmlFor={`${id}-${key}`}>
       <span className="text-sm text-ink-2">{label}</span>
@@ -280,8 +283,8 @@ export function LeadCheck() {
         </span>
       </p>
       <p className="border-t border-line px-5 py-3 text-xs leading-relaxed text-muted sm:px-6">
-        Uses a 95% level and treats the two scores as separate samples. When both models answer the very same questions, a paired test can
-        detect smaller gaps.
+        Uses a 95% level, adjusted for small tests, and treats the two scores as separate samples. When both models answer the very same
+        questions, a paired test can detect smaller gaps.
       </p>
     </Lab>
   );

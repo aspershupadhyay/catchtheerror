@@ -47,7 +47,8 @@ export const LABS: readonly Lab[] = [
     ask: "Is one benchmark score really ahead of another, or is it noise?",
     description: "Enter two scores and the size of the test. See whether the gap is bigger than the wobble you'd expect from sampling.",
     how: [
-      "A score on n questions has a standard error of √(p(1 − p) / n). The tool applies that to both scores and compares the gap with 1.96 standard errors of the difference.",
+      "A score on n questions has a standard error of about √(p(1 − p) / n). The tool applies that to both scores and compares the gap with 1.96 standard errors of the difference.",
+      "On small tests, or at 0% and 100%, that formula says there's no noise at all, which is wrong. So the tool adds one right and one wrong answer to each score first (the Agresti–Caffo adjustment), which keeps the estimate honest.",
       "It treats the two scores as separate samples. When both models answer exactly the same questions, a paired test is more sensitive.",
     ],
     lesson: "read-a-benchmark",

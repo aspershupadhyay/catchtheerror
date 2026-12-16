@@ -120,7 +120,13 @@ export default function LessonBar({ slug, course, code, short, position, total, 
               Next <Icon name="arrow" size={14} />
             </Link>
           ) : (
-            <Link href={course} className="btn btn-sm btn-ink">
+            <Link
+              href={course}
+              className="btn btn-sm btn-ink"
+              onClick={() => {
+                if (!done) setDone(slug, true);
+              }}
+            >
               Finish <Icon name="check" size={14} />
             </Link>
           )}
