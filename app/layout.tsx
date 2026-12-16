@@ -6,7 +6,7 @@ import { mono, pixel, sans } from "@/app/fonts";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { graph, organization, website } from "@/lib/seo";
 import { SITE } from "@/lib/site";
-import { lessonBySlug } from "@/lib/courses";
+import { libraryNav } from "@/lib/nav";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
@@ -40,6 +40,7 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const nav = libraryNav();
   return (
     // suppressHydrationWarning: the theme script may set data-theme on <html> before React hydrates
     <html lang="en" className={`${sans.variable} ${mono.variable} ${pixel.variable}`} suppressHydrationWarning>
@@ -54,11 +55,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        <Header start={lessonBySlug("url-to-page")?.href ?? "/learn"} />
+        <Header nav={nav} />
         <main id="main" tabIndex={-1} className="pt-header outline-none">
           {children}
         </main>
-        <Footer />
+        <Footer nav={nav} />
         <JsonLd data={graph(organization(), website())} />
       </body>
     </html>

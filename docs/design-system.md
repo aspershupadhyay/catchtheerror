@@ -166,3 +166,22 @@ structure: parts in reading order, lessons in reading order. Nothing is grouped 
 - **Facts:** a few numbers set like a colophon, label, leader, value, in mono (`components/learn/Facts.tsx`).
 
 `components/learn/CourseContents.tsx` and `components/learn/LibraryContents.tsx` hold both views.
+
+## Menu, footer and reading page
+
+They use the same contents language: mono labels, dotted leaders, tiles as bullets, the course's colour for the lit line.
+
+- **Menu bar:** Courses, Glossary and About in mono capitals, each with its live count; the current page is underlined
+  in red. Courses opens a panel listing every course with its colour and how much of it is written (hover with a mouse,
+  or the arrow button by keyboard; Escape closes it). On a lesson the menu turns into a path, Courses / course /
+  lesson, and a line in the course's vivid shade fills along its bottom edge as you read.
+- **Phone menu:** a page of contents: search, the three sections with leaders and counts, every course, a Light · Dark ·
+  Auto switch, then Start lesson and the channels.
+- **Reading page:** the course's contents in miniature on the left (the lit line runs down to the lesson you're on,
+  ticks mark what you've read), then the lesson's facts, the question set as a figure in the course's colour, numbered
+  section headings, "On this page" as a rail, and an end card that leads to the next lesson. The bottom bar is slim:
+  the course's tiles, Mark as read and Next.
+- **Footer:** light, not black. A sign-off with the start lesson as a contents row, YouTube and Instagram as cards
+  drawn with the logo's tiles, three contents columns, the legal line, and the wordmark faded large at the bottom.
+
+All copy and links for these come from `lib/site.ts`; all counts from `lib/nav.ts`.

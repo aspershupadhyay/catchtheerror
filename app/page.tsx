@@ -10,8 +10,9 @@ import { CompoundingCalc } from "@/components/mdx/Calculators";
 import { COURSES, LESSONS, lessonBySlug } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
 import { graph } from "@/lib/seo";
+import { START_LESSON } from "@/lib/site";
 
-const START = lessonBySlug("url-to-page")!;
+const START = lessonBySlug(START_LESSON) ?? LESSONS[0];
 const NEWEST = COURSES.find((c) => c.slug === "web")!;
 
 const FAQ = [
