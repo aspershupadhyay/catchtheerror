@@ -22,7 +22,7 @@ export default function Glossary() {
     <>
       <section className="wrap pb-10 pt-12 md:pt-20">
         <p className="label">glossary · {TERMS.length} terms</p>
-        <h1 className="head mt-8 max-w-[15ch] text-hero">The words, without the fog.</h1>
+        <h1 className="head mt-8 max-w-[20ch] text-h1">The words, without the fog.</h1>
         <p className="mt-8 max-w-[52ch] text-lede text-ink-2">
           One plain sentence for each term, a second when it needs one, and a link to the lesson that explains it properly.
         </p>

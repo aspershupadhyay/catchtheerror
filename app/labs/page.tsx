@@ -22,7 +22,7 @@ export default function Labs() {
         <p className="label inline-flex items-center gap-2">
           <Icon name="flask" size={14} /> labs · runs in your browser
         </p>
-        <h1 className="head mt-8 max-w-[16ch] text-hero">Feel the number before you learn it.</h1>
+        <h1 className="head mt-8 max-w-[20ch] text-h1">Feel the number before you learn it.</h1>
         <p className="mt-8 max-w-[54ch] text-lede text-ink-2">
           Each lab is one idea you can push around: change an input, watch the result move. They&apos;re the same tools that sit inside the lessons,
           on their own page so you can come back to them. Nothing you type leaves this page.
@@ -44,10 +44,10 @@ export default function Labs() {
                     <span>lab {String(i + 1).padStart(2, "0")}</span>
                     <span>{l.area}</span>
                   </span>
-                  <span className="mt-10 font-[480] tracking-snug text-[clamp(24px,20px+1vw,32px)] leading-[1.15]">&ldquo;{l.ask}&rdquo;</span>
+                  <span className="mt-8 font-normal tracking-snug text-xl">&ldquo;{l.ask}&rdquo;</span>
                   <span className="mt-auto flex items-end justify-between gap-4 pt-8">
                     <span>
-                      <span className="block text-xl font-semibold tracking-tight">{l.title}</span>
+                      <span className="block text-xl font-medium tracking-tight">{l.title}</span>
                       {lesson ? <span className="mt-1 block text-sm opacity-75">From the lesson: {lesson.short}</span> : null}
                     </span>
                     <span className="grid size-11 flex-none place-items-center rounded-full bg-paper-ink text-paper transition-transform group-hover:translate-x-1">

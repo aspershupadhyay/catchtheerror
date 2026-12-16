@@ -8,7 +8,7 @@ import { LABS } from "@/lib/labs";
 // writes. When editing arrives (docs/admin.md), it will commit to the same files, and this view stays the source of
 // truth for what's live, what's planned and what needs attention.
 
-const LAB_TAGS = /<(CompoundingCalc|TokenCost|LeadCheck|UrlAnatomy)\b/g;
+const LAB_TAGS = /<(CompoundingCalc|TokenCost|LeadCheck|UrlAnatomy|BlastRadius)\b/g;
 const cover = readFileSync(join(process.cwd(), "components/Cover.tsx"), "utf8");
 
 export type Check = { label: string; ok: boolean };

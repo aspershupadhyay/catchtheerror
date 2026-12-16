@@ -44,7 +44,11 @@ Every text pairing meets WCAG AA in light and dark.
 
 **Type is one family, Geist, in three voices:** Geist (headlines, interface and lessons), Geist Mono (code, labels,
 metadata) and Geist Pixel Square (a rare accent whose letters are built from square pixels, like our tiles). All are
-self-hosted and variable, under the SIL OFL.
+self-hosted and variable, under the SIL OFL. The wordmark is drawn from Geist SemiBold.
+
+**Sizes, weights, spacing and cards follow [`docs/design-system.md`](docs/design-system.md):** a fixed type scale
+(16px body, 17px lesson prose, about 70 characters a line, headings that don't shout), a 4px spacing grid, and quiet
+cards. `tests/unit/design-rules.test.ts` fails on a hardcoded font size or weight, so the rules hold.
 
 | File | What |
 | --- | --- |

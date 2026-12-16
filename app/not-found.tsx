@@ -13,13 +13,13 @@ export default function NotFound() {
     <section className="wrap grid min-h-[70svh] grid-cols-[minmax(0,1fr)] place-items-center py-20">
       <div className="w-full max-w-[760px]">
         <p className="font-mono text-sm" aria-hidden="true">
-          <span className="font-semibold text-pen">error[404]</span>
+          <span className="font-medium text-pen">error[404]</span>
           <span className="text-ink-2">: route not found</span>
         </p>
-        <h1 className="head mt-6 text-display">
+        <h1 className="head mt-6 text-h1">
           This page doesn&apos;t <span className="squiggle">exist</span>.
         </h1>
-        <pre className="mt-8 overflow-x-auto rounded-lg bg-sheet p-5 font-mono text-[13px] leading-relaxed whitespace-pre text-ink-2 shadow-paper ring-1 ring-line [&_a]:text-blue [&_a]:underline" aria-hidden="true">
+        <pre className="mt-8 overflow-x-auto rounded-lg bg-sheet p-5 font-mono text-code leading-relaxed whitespace-pre text-ink-2 shadow-paper ring-1 ring-line [&_a]:text-blue [&_a]:underline" aria-hidden="true">
 {`  --> catchtheerror.com`}
           <Suggest part="path" />
 {`

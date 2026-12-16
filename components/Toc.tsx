@@ -25,7 +25,7 @@ export default function Toc({ target }: { target: string }) {
 
   if (!items.length) return null;
   return (
-    <nav aria-label="On this page" className="text-[13px]">
+    <nav aria-label="On this page" className="text-code">
       <p className="label mb-3">on this page</p>
       <ol className="flex flex-col border-l border-line">
         {items.map((it) => (

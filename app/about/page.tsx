@@ -21,7 +21,7 @@ export default function About() {
     <>
       <section className="wrap pb-16 pt-12 md:pt-20">
         <p className="label">about</p>
-        <h1 className="head mt-8 max-w-[15ch] text-hero">Understanding is a click you can hear.</h1>
+        <h1 className="head mt-8 max-w-[20ch] text-h1">Understanding is a click you can hear.</h1>
         <p className="mt-8 max-w-[56ch] text-lede text-ink-2">
           You read something three times and it doesn&apos;t land. Then one sentence, one diagram or one slider later, it does. We build lessons
           around that moment, and we try to get you there faster.
@@ -30,7 +30,7 @@ export default function About() {
 
       <section className="wrap" aria-label="What we are">
         <div className="grid gap-10 rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-16">
-          <div className="flex flex-col gap-5 font-[480] tracking-snug text-[19px] leading-[1.65] text-ink-2">
+          <div className="flex flex-col gap-5 font-normal tracking-snug text-lg leading-[1.65] text-ink-2">
             <p>
               <strong className="font-sans text-[0.92em] text-ink">Catch the Error</strong> is a small tech media house. On YouTube and Instagram we
               make short videos about AI and software. Here, we keep the part that lasts: a free library of courses, labs and a glossary on how the
@@ -51,7 +51,7 @@ export default function About() {
               {COURSES.map((c) => (
                 <li key={c.slug}>
                   <Link href={c.href} className="tone-field flex items-center justify-between rounded-md px-4 py-3 no-underline" style={tone(c.tone)}>
-                    <span className="font-semibold">{c.title}</span>
+                    <span className="font-medium">{c.title}</span>
                     <span className="font-mono text-2xs uppercase tracking-label opacity-70">{c.status === "live" ? `${c.lessons.length} lessons` : "soon"}</span>
                   </Link>
                 </li>
@@ -115,7 +115,7 @@ export default function About() {
               >
                 <Icon name={c.name === "YouTube" ? "youtube" : "instagram"} size={26} className="text-ink" />
                 <span className="flex-1">
-                  <span className="block font-semibold text-ink">{c.name}</span>
+                  <span className="block font-medium text-ink">{c.name}</span>
                   <span className="font-mono text-xs text-muted">{c.handle}</span>
                 </span>
                 <Icon name="external" size={16} className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

@@ -35,7 +35,7 @@ export default function Quiz({
           <span className="label flex items-center gap-2">
             <span className="size-1.5 rounded-full bg-blue" aria-hidden="true" /> check yourself
           </span>
-          <span className="mt-2.5 block font-[480] tracking-snug text-[1.25em] leading-snug text-ink">{question}</span>
+          <span className="mt-2.5 block font-normal tracking-snug text-[1.25em] leading-snug text-ink">{question}</span>
         </legend>
         <div className="mt-4 flex flex-col gap-2">
           {options.map((o, i) => {
@@ -64,7 +64,7 @@ export default function Quiz({
                   className="sr-only"
                 />
                 <span
-                  className={`grid size-6 flex-none place-items-center rounded-[6px] font-mono text-[11px] font-semibold ring-1 ${
+                  className={`grid size-6 flex-none place-items-center rounded-[6px] font-mono text-2xs font-medium ring-1 ${
                     isAnswer
                       ? "bg-green text-sheet ring-green"
                       : isMiss

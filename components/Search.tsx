@@ -99,9 +99,9 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
           aria-activedescendant={results[active] ? `sr-${active}` : undefined}
           role="combobox"
           aria-expanded={results.length > 0}
-          className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted"
+          className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
         />
-        <kbd className="hidden rounded-[5px] px-1.5 py-0.5 font-mono text-[11px] text-muted ring-1 ring-line sm:block">esc</kbd>
+        <kbd className="hidden rounded-[5px] px-1.5 py-0.5 font-mono text-2xs text-muted ring-1 ring-line sm:block">esc</kbd>
       </div>
       <div className="max-h-[min(440px,60vh)] overflow-y-auto p-2">
         {!index ? (
@@ -121,15 +121,15 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
                   className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 ${i === active ? "bg-ink/[0.06]" : ""}`}
                 >
                   <span
-                    className={`w-[52px] flex-none rounded-[5px] py-0.5 text-center font-mono text-[10px] uppercase tracking-label ${
+                    className={`w-[52px] flex-none rounded-[5px] py-0.5 text-center font-mono text-2xs uppercase tracking-label ${
                       r.kind === "lesson" ? "bg-red-wash text-pen" : "bg-sheet-2 text-muted"
                     }`}
                   >
                     {KIND[r.kind]}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14.5px] font-medium text-ink">{r.title}</span>
-                    <span className="block truncate text-[12.5px] text-muted">{r.hint}</span>
+                    <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
+                    <span className="block truncate text-xs text-muted">{r.hint}</span>
                   </span>
                   {i === active ? <Icon name="enter" size={15} className="flex-none text-muted" /> : null}
                 </li>
@@ -142,7 +142,7 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
           </p>
         )}
       </div>
-      <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 font-mono text-[11px] text-muted">
+      <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 font-mono text-2xs text-muted">
         <span>↑↓ move</span>
         <span>↵ open</span>
         <span className="ml-auto">⌘K anywhere</span>

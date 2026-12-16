@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanRun, cleanRunVerdict, leadCheck, urlParts } from "@/lib/stats";
+import { blastRadius, cleanRun, cleanRunVerdict, leadCheck, urlParts, type Layer } from "@/lib/stats";
 
 describe("cleanRun", () => {
   it("matches the lesson's headline number: 95% per step over 20 steps is about 36%", () => {
@@ -60,5 +60,26 @@ describe("urlParts", () => {
   it("rejects something that isn't a full address", () => {
     expect(urlParts("example.com")).toBeNull();
     expect(urlParts("")).toBeNull();
+  });
+});
+
+describe("blastRadius", () => {
+  const through = (on: Layer[]) => blastRadius(new Set(on)).filter((a) => !a.stopper).map((a) => a.key);
+  it("lets everything through with no defences", () => {
+    expect(through([])).toEqual(["persist", "steal", "send", "wipe"]);
+  });
+  it("stops everything with every defence on", () => {
+    expect(through(["least", "sandbox", "allowlist", "gate", "lock"])).toEqual([]);
+  });
+  it("shows that an approval gate alone is switched off by the injection", () => {
+    const r = blastRadius(new Set<Layer>(["gate"]));
+    expect(r.filter((a) => !a.stopper).map((a) => a.key)).toEqual(["persist", "steal", "send", "wipe"]);
+    expect(r.find((a) => a.key === "send")?.gateBypassed).toBe(true);
+  });
+  it("keeps the gate working once the config is locked", () => {
+    expect(through(["gate", "lock"])).toEqual(["steal"]);
+  });
+  it("names the first defence that stopped each action", () => {
+    expect(blastRadius(new Set<Layer>(["sandbox", "lock"])).map((a) => a.stopper)).toEqual(["lock", "sandbox", null, "sandbox"]);
   });
 });

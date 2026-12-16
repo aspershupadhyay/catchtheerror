@@ -13,7 +13,7 @@ export default function LearnFile({ full = false, className = "" }: { full?: boo
         <span className="font-mono text-xs text-chalk/70">LEARN.md</span>
         <span className="ml-auto font-mono text-2xs text-chalk/35">{PRINCIPLES.length} rules · markdown</span>
       </figcaption>
-      <div className="grid grid-cols-[2.6rem_minmax(0,1fr)] py-5 font-mono text-[13.5px] leading-[1.9] sm:text-[14px]">
+      <div className="grid grid-cols-[2.6rem_minmax(0,1fr)] py-5 font-mono text-code leading-[1.9] sm:text-sm">
         <span className="select-none pr-3 text-right text-chalk/25" aria-hidden="true">
           1
         </span>
@@ -34,7 +34,7 @@ export default function LearnFile({ full = false, className = "" }: { full?: boo
                 <span className="text-[#ff7a6b]">### </span>
                 {i + 1}. {p.title}
               </p>
-              {full ? <p className="pr-5 font-sans text-[15px] leading-relaxed text-chalk/65">{p.body}</p> : null}
+              {full ? <p className="pr-5 font-sans text-ui leading-relaxed text-chalk/65">{p.body}</p> : null}
             </div>
           </div>
         ))}

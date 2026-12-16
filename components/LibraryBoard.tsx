@@ -20,9 +20,9 @@ export default function LibraryBoard({ start, className = "" }: { start: string;
         {COURSES.map((c, ci) => (
           <li key={c.slug} className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[13rem_minmax(0,1fr)] md:items-center md:gap-6" style={tone(c.tone)}>
             <Link href={c.href} className="group flex items-center gap-3 no-underline">
-              <span className="tone-field grid size-9 flex-none place-items-center rounded-[22%] font-mono text-[11px]">{String(ci + 1).padStart(2, "0")}</span>
+              <span className="tone-field grid size-9 flex-none place-items-center rounded-[22%] font-mono text-2xs">{String(ci + 1).padStart(2, "0")}</span>
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-semibold leading-tight text-ink group-hover:underline">{c.title}</span>
+                <span className="block truncate text-ui font-medium leading-tight text-ink group-hover:underline">{c.title}</span>
                 <span className="font-mono text-2xs text-muted">
                   {c.status === "live" ? `${c.lessons.length} of ${c.total} open` : "being written"}
                 </span>
@@ -31,7 +31,7 @@ export default function LibraryBoard({ start, className = "" }: { start: string;
             <span className="flex flex-wrap gap-x-5 gap-y-3">
               {c.modules.map((m) => (
                 <span key={m.n} className="flex flex-col gap-1.5">
-                  <span className="max-w-[11rem] truncate font-mono text-[10px] uppercase tracking-label text-muted">{m.title}</span>
+                  <span className="max-w-[11rem] truncate font-mono text-2xs uppercase tracking-label text-muted">{m.title}</span>
                   <span className="flex gap-1.5">
                     {m.entries.map((e) =>
                       e.kind === "lesson" ? (

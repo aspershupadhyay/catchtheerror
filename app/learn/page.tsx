@@ -29,7 +29,7 @@ export default function Learn() {
         <p className="label inline-flex items-center gap-2">
           <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> the library · free, no sign-up
         </p>
-        <h1 className="head mt-8 max-w-[14ch] text-hero">Pick a shelf. Start anywhere.</h1>
+        <h1 className="head mt-8 max-w-[20ch] text-h1">Pick a shelf. Start anywhere.</h1>
         <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
           <p className="max-w-[52ch] text-lede text-ink-2">
             Every course is a set of short lessons, and every lesson answers one question in under ten minutes. Each one ends with something you
@@ -64,9 +64,9 @@ export default function Learn() {
                         {c.lessons.length} of {c.total} lessons open · {c.minutes} min
                       </span>
                     </span>
-                    <span className="mt-3 text-[26px] font-[560] leading-[1.05] tracking-tight text-ink">{c.title}</span>
-                    <span className="mt-2 text-[14.5px] leading-snug text-ink-2">{c.tagline}</span>
-                    <span className="mt-4 flex flex-col gap-1.5 text-[13.5px] text-ink-2">
+                    <span className="mt-3 text-xl font-medium leading-tight tracking-snug text-ink">{c.title}</span>
+                    <span className="mt-2 text-sm leading-snug text-ink-2">{c.tagline}</span>
+                    <span className="mt-4 flex flex-col gap-1.5 text-code text-ink-2">
                       {c.modules.map((m) => (
                         <span key={m.n} className="flex gap-2.5">
                           <span className="font-mono text-faint" aria-hidden="true">
@@ -76,7 +76,7 @@ export default function Learn() {
                         </span>
                       ))}
                     </span>
-                    <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-ink">
+                    <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-medium text-ink">
                       Open the course
                       <Icon name="arrow" size={15} className="transition-transform group-hover:translate-x-1" />
                     </span>
@@ -91,7 +91,7 @@ export default function Learn() {
       {/* the planned shelves: smaller, with their route */}
       <section className="wrap mt-16" aria-labelledby="soon-h">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id="soon-h" className="text-[22px] font-semibold tracking-snug text-ink">
+          <h2 id="soon-h" className="text-xl font-medium tracking-snug text-ink">
             Being written
           </h2>
           <p className="text-sm text-muted">Every planned lesson already has its question. Open a course to see the route.</p>
@@ -104,7 +104,7 @@ export default function Learn() {
                 <span className="mt-4 font-mono text-2xs text-muted">
                   soon · {c.modules.length} modules · {c.total} lessons
                 </span>
-                <span className="mt-1.5 text-[19px] font-semibold leading-tight tracking-snug text-ink">{c.title}</span>
+                <span className="mt-1.5 text-lg font-medium leading-tight tracking-snug text-ink">{c.title}</span>
                 <span className="mt-1.5 text-sm text-ink-2">{c.tagline}</span>
               </Link>
             </li>
@@ -117,7 +117,7 @@ export default function Learn() {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,2fr)]">
           <div>
             <p className="label">not sure where to begin?</p>
-            <h2 id="path-h" className="head mt-4 text-h1">
+            <h2 id="path-h" className="head mt-4 text-display">
               Start here.
             </h2>
             <p className="mt-4 max-w-[38ch] text-ink-2">
@@ -134,11 +134,11 @@ export default function Learn() {
                   style={tone(l.course.tone)}
                 >
                     <span className="flex items-center justify-between">
-                      <span className="font-mono text-[28px] font-semibold leading-none tracking-tight">{String(k + 1).padStart(2, "0")}</span>
+                      <span className="font-mono text-2xl font-medium leading-none tracking-tight">{String(k + 1).padStart(2, "0")}</span>
                       <LessonTile slug={l.slug} className="w-3.5 text-paper-ink" />
                     </span>
                     <span className="mt-6 font-mono text-2xs uppercase tracking-label opacity-70">{l.course.short}</span>
-                    <span className="mt-1 text-[17px] font-semibold leading-tight tracking-snug">{l.title}</span>
+                    <span className="mt-1 text-base font-medium leading-tight tracking-snug">{l.title}</span>
                     <span className="mt-auto pt-4 font-mono text-2xs opacity-70">{l.minutes} min</span>
                 </Link>
               </li>
@@ -153,12 +153,12 @@ export default function Learn() {
           also in the library
         </h2>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <Link href="/labs" className="group rounded-xl bg-night p-7 text-chalk no-underline sm:p-9">
+          <Link href="/labs" className="group rounded-xl bg-night p-6 text-chalk no-underline sm:p-7">
             <span className="flex items-center justify-between">
               <span className="font-mono text-2xs uppercase tracking-label text-chalk/60">{LABS.length} tools</span>
               <Icon name="flask" size={22} className="text-chalk/70" />
             </span>
-            <span className="head mt-10 block text-[40px] leading-none">Labs</span>
+            <span className="head mt-8 block text-2xl leading-none">Labs</span>
             <span className="mt-3 block max-w-[40ch] text-chalk/75">Small tools you can poke at: drag a slider, paste an address, and watch the idea move.</span>
             <span className="mt-6 flex flex-wrap gap-2">
               {LABS.map((l) => (
@@ -168,12 +168,12 @@ export default function Learn() {
               ))}
             </span>
           </Link>
-          <Link href="/glossary" className="group rounded-xl bg-sticky p-7 text-paper-ink no-underline sm:p-9">
+          <Link href="/glossary" className="group rounded-xl bg-butter p-6 text-paper-ink no-underline sm:p-7">
             <span className="flex items-center justify-between">
               <span className="font-mono text-2xs uppercase tracking-label opacity-60">{TERMS.length} terms</span>
               <Icon name="type" size={22} className="opacity-70" />
             </span>
-            <span className="head mt-10 block text-[40px] leading-none">Glossary</span>
+            <span className="head mt-8 block text-2xl leading-none">Glossary</span>
             <span className="mt-3 block max-w-[40ch] opacity-80">The words that get thrown around, each in one plain sentence, with a link to the lesson that explains it.</span>
             <span className="mt-6 flex flex-wrap gap-2">
               {TERMS.slice(0, 8).map((t) => (
