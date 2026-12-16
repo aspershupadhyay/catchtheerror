@@ -6,7 +6,7 @@ export const SITE = {
   locale: "en",
   tagline: "Tech, explained until it clicks.",
   description:
-    "A free library for learning how technology works. Short courses on AI, the web and software, with interactive labs, a plain-language glossary and a source for every number.",
+    "A free library for learning how technology works. Short courses on AI, the web and software, with hands-on tools, a plain-language glossary and a source for every number.",
   youtube: {
     channelId: "UCPDS5Vb9o3zkFff8Ko-f-ng",
     handle: "@catchtheerrorr",
@@ -23,7 +23,6 @@ export const CHANNELS = [
 
 export const NAV = [
   { href: "/learn", label: "Courses", hint: "start at lesson one" },
-  { href: "/labs", label: "Labs", hint: "tools to play with" },
   { href: "/glossary", label: "Glossary", hint: "the words, in plain language" },
   { href: "/about", label: "About", hint: "how we teach" },
 ] as const;

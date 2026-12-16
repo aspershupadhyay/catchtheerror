@@ -49,7 +49,6 @@ What the studio edits. Today the course routes live in `lib/courses.ts`; phase 2
 | Module | inside its course | title, blurb, slots (a lesson slug, or a planned title with its question) |
 | Lesson | `content/lessons/<slug>.mdx` | meta: title, description (≤ 160), question, myth, minutes, level, published, updated; body in MDX |
 | Post | `content/posts/<slug>.mdx` (new) | title, description, published, tags, body. For news, explainers and notes that aren't part of a course |
-| Lab | `lib/labs.ts` | title, ask, description, how, lesson, area, tone. The tool itself stays code |
 | Term | `content/glossary.json` | term, also, definition, area, lesson |
 
 Every type gets a schema, checked in three places: in the studio's form as you type, in the unit tests, and in the
@@ -83,7 +82,7 @@ What's already in place, so the library can grow from 6 lessons to hundreds:
 - **Search** (`/search.json`, ⌘K) is built from the content, about 150 bytes an entry. Past roughly 1,000 entries,
   split it per course and load the shard you need, or move to Pagefind.
 - **Tests** run on every pull request and before every deploy: content rules (unit), and every page in the sitemap,
-  layout alignment, search, theme, progress and labs (browser).
+  layout alignment, search, theme, progress and lesson tools (browser).
 - **Static pages** cost nothing to serve at any traffic; the Worker only runs for the few paths that need it.
 - **Studio checks** surface a lesson that breaks a house rule before a reader finds it.
 

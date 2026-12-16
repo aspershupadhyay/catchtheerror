@@ -33,7 +33,7 @@ export default function About() {
           <div className="flex flex-col gap-5 font-normal tracking-snug text-lg leading-[1.65] text-ink-2">
             <p>
               <strong className="font-sans text-[0.92em] text-ink">Catch the Error</strong> is a small tech media house. On YouTube and Instagram we
-              make short videos about AI and software. Here, we keep the part that lasts: a free library of courses, labs and a glossary on how the
+              make short videos about AI and software. Here, we keep the part that lasts: a free library of courses and a glossary on how the
               technology actually works.
             </p>
             <p>

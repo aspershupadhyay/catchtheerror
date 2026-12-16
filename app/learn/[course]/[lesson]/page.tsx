@@ -10,7 +10,6 @@ import LessonBar from "@/components/learn/LessonBar";
 import Toc from "@/components/Toc";
 import { COURSES, courseBySlug, LESSONS, type Lesson } from "@/lib/courses";
 import { day, isoDay } from "@/lib/format";
-import { LABS } from "@/lib/labs";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
 
@@ -44,7 +43,6 @@ export default async function LessonPage({ params }: Props) {
   const c = l.course;
   const prev = c.lessons[l.index - 1];
   const next = c.lessons[l.index + 1];
-  const lab = LABS.find((x) => x.lesson === l.slug);
   const modules: CurriculumModule[] = c.modules.map((m) => ({
     n: m.n,
     title: m.title,
@@ -67,7 +65,6 @@ export default async function LessonPage({ params }: Props) {
           <ul className="mt-2 flex flex-col text-code">
             {[
               ["/learn", "book", "All courses"],
-              ["/labs", "flask", "Labs"],
               ["/glossary", "type", "Glossary"],
             ].map(([href, icon, text]) => (
               <li key={href}>
@@ -160,13 +157,6 @@ export default async function LessonPage({ params }: Props) {
           </div>
           <aside className="hidden xl:sticky xl:top-[calc(var(--spacing-header)+32px)] xl:block xl:self-start">
             <Toc target="#lesson-body" />
-            {lab ? (
-              <Link href={`/labs/${lab.slug}`} className="mt-8 block rounded-md bg-sheet p-4 no-underline shadow-paper ring-1 ring-line hover:ring-line-2">
-                <span className="label block">lab</span>
-                <span className="mt-1 block text-code font-medium leading-snug text-ink">{lab.title}</span>
-                <span className="mt-1 block text-xs text-muted">Open the tool on its own page →</span>
-              </Link>
-            ) : null}
           </aside>
         </div>
 
@@ -197,8 +187,8 @@ export default async function LessonPage({ params }: Props) {
                   , or{" "}
                 </>
               ) : null}
-              <Link href="/labs" className="link">
-                play with the labs
+              <Link href="/glossary" className="link">
+                browse the glossary
               </Link>
               .
             </p>

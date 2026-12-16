@@ -9,7 +9,6 @@ import LibraryBoard from "@/components/LibraryBoard";
 import { CompoundingCalc } from "@/components/mdx/Calculators";
 import { COURSES, LESSONS, lessonBySlug } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
-import { LABS } from "@/lib/labs";
 import { graph } from "@/lib/seo";
 
 const START = lessonBySlug("url-to-page")!;
@@ -18,9 +17,9 @@ const NEWEST = COURSES.find((c) => c.slug === "web")!;
 const FAQ = [
   [
     "What is Catch the Error?",
-    "A free library for learning how technology works: short courses on AI, the web and software, interactive labs, and a plain-language glossary. We also make short videos on YouTube and Instagram.",
+    "A free library for learning how technology works: short courses on AI, the web and software with hands-on tools, and a plain-language glossary. We also make short videos on YouTube and Instagram.",
   ],
-  ["Is it really free?", "Yes. No account, no paywall, no ads and no trackers. Every lesson and lab is open to anyone."],
+  ["Is it really free?", "Yes. No account, no paywall, no ads and no trackers. Every lesson is open to anyone."],
   [
     "Do I need to know how to code?",
     "No. The starter lessons assume nothing. A few include optional code you can run, and they explain every line.",
@@ -37,21 +36,6 @@ const FAQ = [
 const MORE = [
   {
     n: "01",
-    href: "/labs",
-    kicker: "tools",
-    title: "Labs",
-    line: `${LABS.length} ideas you can push around`,
-    bg: "bg-night text-chalk",
-    visual: (
-      <span className="flex h-16 items-end gap-1">
-        {[1, 0.95, 0.9, 0.86, 0.81, 0.77, 0.74, 0.7, 0.66, 0.63, 0.6, 0.57, 0.54, 0.51, 0.49, 0.46].map((h, i) => (
-          <i key={i} className={`flex-1 rounded-t-[2px] ${h < 0.5 ? "bg-red" : "bg-chalk/70"}`} style={{ height: `${h * 100}%` }} />
-        ))}
-      </span>
-    ),
-  },
-  {
-    n: "02",
     href: "/glossary",
     kicker: "words",
     title: "Glossary",
@@ -65,7 +49,7 @@ const MORE = [
     ),
   },
   {
-    n: "03",
+    n: "02",
     href: "/about#how",
     kicker: "method",
     title: "House rules",
@@ -87,7 +71,7 @@ const MORE = [
     ),
   },
   {
-    n: "04",
+    n: "03",
     href: "/about#corrections",
     kicker: "honesty",
     title: "Corrections",
@@ -112,7 +96,7 @@ export default function Home() {
           className="grid-paper absolute inset-0 -z-10 opacity-70 [mask-image:radial-gradient(ellipse_60%_55%_at_50%_45%,#000_20%,transparent_75%)]"
           aria-hidden="true"
         />
-        <div className="relative mx-auto flex min-h-[min(860px,calc(100svh-var(--spacing-header)))] max-w-[1480px] flex-col items-center justify-center px-gutter py-20 text-center">
+        <div className="relative mx-auto flex max-w-[1480px] flex-col items-center px-gutter pb-2 pt-5 text-center sm:pb-12 sm:pt-8 min-[1400px]:min-h-[min(860px,calc(100svh-var(--spacing-header)))] min-[1400px]:justify-center min-[1400px]:py-20">
           {/* the desk, on screens wide enough to keep it clear of the headline: books from the shelf, lying where
               someone left them. Transparent around the edges, so they sit on the page and cast their own shadow. */}
           <div className="pointer-events-none absolute inset-0 hidden select-none min-[1400px]:block" aria-hidden="true">
@@ -130,6 +114,13 @@ export default function Home() {
             </div>
           </div>
 
+          {/* on narrower screens, three of them fanned out right under the menu, lying on the page like the wide desk */}
+          <div className="relative mb-9 flex justify-center sm:mb-11 min-[1400px]:hidden" aria-hidden="true">
+            <Book coverKey="course-ai" priority className="w-[clamp(92px,25vw,150px)] translate-x-[18%] translate-y-[7%] -rotate-[11deg] drop-shadow-[0_16px_18px_rgb(30_24_16/0.24)]" />
+            <Book coverKey="course-web" priority className="relative z-10 w-[clamp(104px,28vw,166px)] drop-shadow-[0_20px_22px_rgb(30_24_16/0.28)]" />
+            <Book coverKey="lesson-compounding-errors" className="w-[clamp(92px,25vw,150px)] -translate-x-[18%] translate-y-[7%] rotate-[11deg] drop-shadow-[0_16px_18px_rgb(30_24_16/0.24)]" />
+          </div>
+
           <Link
             href={START.href}
             className="relative inline-flex items-center gap-2.5 rounded-full bg-sheet py-1 pl-1 pr-3.5 text-code text-ink-2 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift"
@@ -141,14 +132,14 @@ export default function Home() {
             <Icon name="arrow" size={14} className="text-muted" />
           </Link>
 
-          <h1 id="hero-h" className="head relative mt-9 max-w-[13ch] text-hero">
+          <h1 id="hero-h" className="head relative mt-7 max-w-[13ch] text-hero sm:mt-9">
             Understand <Subject /> until it <span className="font-pixel font-normal tracking-[-0.02em]">clicks</span>
             <span className="ml-[0.06em] inline-block size-[0.36em] animate-click rounded-[0.08em] bg-red align-baseline" aria-hidden="true" />
           </h1>
-          <p className="relative mt-7 max-w-[46ch] text-lede text-ink-2">
-            Free ten-minute lessons on AI, the web and software. One question each, a lab to poke at, and a source for every fact.
+          <p className="relative mt-5 max-w-[46ch] text-lede text-ink-2 sm:mt-7">
+            Free ten-minute lessons on AI, the web and software. One question each, something to try, and a source for every fact.
           </p>
-          <div className="relative mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+          <div className="relative mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 sm:mt-9">
             <Link href={START.href} className="btn btn-ink">
               Start lesson 01
               <span className="rounded-[5px] bg-current/15 px-1.5 py-0.5 font-mono text-2xs font-normal uppercase tracking-label">{START.minutes} min</span>
@@ -158,16 +149,10 @@ export default function Home() {
               <Icon name="tiles" size={16} /> Explore the map
             </Link>
           </div>
-          <p className="label relative mt-10">
-            {COURSES.length} courses · {LESSONS.length} lessons open · {LABS.length} labs · {TERMS.length} terms · no sign-up
+          <p className="label relative mt-7 text-balance sm:mt-10">
+            {COURSES.length} courses · {LESSONS.length} lessons open · {TERMS.length} terms · no sign-up
           </p>
 
-          {/* on narrower screens, three of them fanned out under the buttons */}
-          <div className="relative mt-12 flex justify-center min-[1400px]:hidden" aria-hidden="true">
-            <Book coverKey="course-ai" className="w-[clamp(104px,28vw,168px)] translate-x-[18%] translate-y-[8%] -rotate-[11deg] drop-shadow-[0_18px_20px_rgb(30_24_16/0.26)]" />
-            <Book coverKey="course-web" priority className="relative z-10 w-[clamp(116px,31vw,186px)] drop-shadow-[0_22px_24px_rgb(30_24_16/0.3)]" />
-            <Book coverKey="lesson-compounding-errors" className="w-[clamp(104px,28vw,168px)] -translate-x-[18%] translate-y-[8%] rotate-[11deg] drop-shadow-[0_18px_20px_rgb(30_24_16/0.26)]" />
-          </div>
         </div>
       </section>
 
@@ -184,13 +169,13 @@ export default function Home() {
             All courses →
           </Link>
         </div>
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-3">
           {COURSES.map((c, i) => (
             <li key={c.slug}>
               <CourseCard course={c} n={i + 1} />
             </li>
           ))}
-          <li>
+          <li className="col-span-2 sm:col-span-1">
             <MapCard href="#map" />
           </li>
         </ul>
@@ -221,13 +206,10 @@ export default function Home() {
           <h2 id="try-h" className="head mt-4 text-display">
             95% sounds great. Until step 20.
           </h2>
-          <p className="mt-5 max-w-[40ch] text-ink-2">Drag the sliders. Every lab is like this: the idea moves when you do.</p>
+          <p className="mt-5 max-w-[40ch] text-ink-2">Drag the sliders. Lessons are like this: the idea moves when you do.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href={lessonBySlug("compounding-errors")!.href} className="btn btn-ink">
               Read the lesson <Icon name="arrow" size={16} />
-            </Link>
-            <Link href="/labs" className="btn btn-line">
-              All {LABS.length} labs
             </Link>
           </div>
         </div>
@@ -256,7 +238,7 @@ export default function Home() {
         <h2 id="more-h" className="head mt-4 text-display">
           Everything else in the library.
         </h2>
-        <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-10 grid gap-3 sm:grid-cols-3">
           {MORE.map((x) => (
             <li key={x.n}>
               <Link href={x.href} className={`group flex h-full min-h-[300px] flex-col rounded-lg p-5 no-underline ${x.bg}`}>

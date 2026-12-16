@@ -1,7 +1,7 @@
 // Search that runs in the browser: types and ranking only, no data, so the client bundle stays small. The index
 // itself is built by lib/search.ts at build time and served as /search.json.
 
-export type SearchKind = "lesson" | "planned" | "course" | "lab" | "term" | "page";
+export type SearchKind = "lesson" | "planned" | "course" | "term" | "page";
 export type SearchEntry = {
   kind: SearchKind;
   title: string;

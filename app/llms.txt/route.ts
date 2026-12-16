@@ -1,6 +1,5 @@
 import { COURSES } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
-import { LABS } from "@/lib/labs";
 import { absolute, SITE } from "@/lib/site";
 
 export const dynamic = "force-static";
@@ -17,10 +16,6 @@ needs no account.
 ${COURSES.filter((c) => c.status === "live")
   .map((c) => `## Course: ${c.title}\n\n${c.tagline}\n\n${c.lessons.map((l) => `- [${l.title}](${absolute(l.href)}): ${l.description}`).join("\n")}`)
   .join("\n\n")}
-
-## Labs
-
-${LABS.map((l) => `- [${l.title}](${absolute(`/labs/${l.slug}`)}): ${l.description}`).join("\n")}
 
 ## Glossary
 
