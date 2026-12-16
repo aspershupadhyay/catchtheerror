@@ -50,6 +50,11 @@ self-hosted and variable, under the SIL OFL. The wordmark is drawn from Geist Se
 (16px body, 17px lesson prose, about 70 characters a line, headings that don't shout), a 4px spacing grid, and quiet
 cards. `tests/unit/design-rules.test.ts` fails on a hardcoded font size or weight, so the rules hold.
 
+**Colour is OKLCH, from one formula.** Each course owns a hue; every shade (card, cover, ink, accent, dark mode) comes
+from `oklch(L + dL·w, C·k, H)` in `lib/color.ts` and the same formula in CSS, so every course carries the same weight.
+**Book covers are generated** at build time by `lib/covers.ts` into `/covers/*.svg`: halftone art of each subject's
+idea, paper grain, one red element, transparent around the book. Both are explained in `docs/design-system.md`.
+
 | File | What |
 | --- | --- |
 | `public/brand/{mark,wordmark,lockup}{,-light}.svg` | Vector logos for light and dark grounds. Letters are outlined paths |

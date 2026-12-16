@@ -32,7 +32,8 @@ export function Pre({ children, ...rest }: ComponentProps<"pre">) {
         </span>
         <Copy />
       </figcaption>
-      <pre {...rest}>
+      {/* focusable, so a keyboard can scroll a long line sideways (WCAG 2.1.1) */}
+      <pre {...rest} tabIndex={0} aria-label={`${lang || "code"} example`}>
         <code dangerouslySetInnerHTML={{ __html: PLAIN.has(lang) ? escape(src) : highlight(src) }} />
       </pre>
     </figure>

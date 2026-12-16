@@ -1,3 +1,4 @@
+import { hasLessonArt } from "@/lib/covers";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COURSES, LESSONS } from "@/lib/courses";
@@ -9,7 +10,6 @@ import { LABS } from "@/lib/labs";
 // truth for what's live, what's planned and what needs attention.
 
 const LAB_TAGS = /<(CompoundingCalc|TokenCost|LeadCheck|UrlAnatomy|BlastRadius)\b/g;
-const cover = readFileSync(join(process.cwd(), "components/Cover.tsx"), "utf8");
 
 export type Check = { label: string; ok: boolean };
 export type LessonHealth = {
@@ -70,7 +70,7 @@ export function lessonHealth(): LessonHealth[] {
         { label: "ends with a check question", ok: quizzes >= 1 },
         { label: "something to touch (a lab, a diagram or a command to run)", ok: labs >= 1 || /<Figure\b|```(text|bash)/.test(b) },
         { label: "stated time matches the text", ok: reading <= l.minutes * 1.25 },
-        { label: "has its own cover", ok: cover.includes(`case "${l.slug}"`) },
+        { label: "has its own cover", ok: hasLessonArt(l.slug) },
       ],
     };
   });

@@ -33,7 +33,7 @@ test("theme: the choice survives a reload and applies before paint", async ({ pa
   // set by the inline script in <head>, before React runs
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe("rgb(17, 17, 19)");
+  expect(bg).toMatch(/^oklch\(0\.18 /); // the dark desk
   await sw.click(); // dark -> system
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
 });

@@ -47,7 +47,7 @@ export default function Studio() {
             </span>
             <div>
               <h1 className="text-xl font-medium leading-none tracking-tight">Studio</h1>
-              <p className="mt-1 font-mono text-2xs text-chalk/45">
+              <p className="mt-1 font-mono text-2xs text-chalk/60">
                 build {process.env.BUILD_COMMIT} · {process.env.BUILD_DATE}
               </p>
             </div>
@@ -61,7 +61,7 @@ export default function Studio() {
         <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/10 sm:grid-cols-3 lg:grid-cols-6">
           {stats.map(([label, n]) => (
             <div key={label} className="bg-night-2 p-5">
-              <dt className="font-mono text-2xs uppercase tracking-label text-chalk/50">{label}</dt>
+              <dt className="font-mono text-2xs uppercase tracking-label text-chalk/60">{label}</dt>
               <dd className="mt-3 font-mono text-3xl font-medium leading-none tabular-nums tracking-tight">{fmt.format(n)}</dd>
             </div>
           ))}
@@ -74,13 +74,13 @@ export default function Studio() {
               <h2 id="health-h" className="text-base font-medium tracking-snug">
                 Lesson health
               </h2>
-              <p className="font-mono text-2xs text-chalk/50">
+              <p className="font-mono text-2xs text-chalk/60">
                 {totals.passing} of {totals.lessons} pass every check
               </p>
             </div>
             <div className="mt-4 overflow-x-auto rounded-xl ring-1 ring-white/10">
               <table className="w-full min-w-[760px] text-left text-code">
-                <thead className="bg-white/[0.03] font-mono text-2xs uppercase tracking-label text-chalk/45">
+                <thead className="bg-white/[0.03] font-mono text-2xs uppercase tracking-label text-chalk/60">
                   <tr>
                     <th className="px-4 py-3 font-normal">lesson</th>
                     <th className="px-3 py-3 text-right font-normal">words</th>
@@ -96,7 +96,7 @@ export default function Studio() {
                       <td className="px-4 py-3">
                         <Link href={l.href} className="flex items-center gap-3 no-underline">
                           <i className="size-3 flex-none rounded-[3px]" style={{ background: TONES[l.tone as Tone] }} />
-                          <span className="whitespace-nowrap font-mono text-2xs text-chalk/45">
+                          <span className="whitespace-nowrap font-mono text-2xs text-chalk/60">
                             {l.course} {l.code}
                           </span>
                           <span className="truncate text-chalk hover:underline">{l.title}</span>
@@ -117,13 +117,13 @@ export default function Studio() {
                           ))}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-chalk/50">{l.updated}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-chalk/60">{l.updated}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-xs text-chalk/45">
+            <p className="mt-3 text-xs text-chalk/60">
               Checks: description fits search results · two or more sources · a check question · something to touch (a lab, a diagram or a command to run) · stated time matches
               the text · its own cover. Hover a square for its name.
             </p>
@@ -137,7 +137,7 @@ export default function Studio() {
             <ol className="mt-4 flex flex-col gap-2">
               {next.map((p, i) => (
                 <li key={`${p.course.slug}-${p.code}`} className="rounded-xl bg-night-2 p-4 ring-1 ring-white/10">
-                  <p className="flex items-center gap-2 font-mono text-2xs uppercase tracking-label text-chalk/50">
+                  <p className="flex items-center gap-2 font-mono text-2xs uppercase tracking-label text-chalk/60">
                     <i className="size-2.5 rounded-[2px]" style={{ background: TONES[p.course.tone] }} />
                     {i + 1} · {p.course.short} {p.code} · {p.module}
                   </p>
@@ -146,7 +146,7 @@ export default function Studio() {
                 </li>
               ))}
             </ol>
-            <p className="mt-3 text-xs text-chalk/45">
+            <p className="mt-3 text-xs text-chalk/60">
               The first planned lesson in each course, open courses first. {planned.length} planned in all; the full routes are on each
               course page.
             </p>
@@ -161,7 +161,7 @@ export default function Studio() {
           <ol className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {ROADMAP.map(([title, text], i) => (
               <li key={title} className="rounded-xl border border-dashed border-white/15 p-5">
-                <span className="font-mono text-2xs text-chalk/45">0{i + 1}</span>
+                <span className="font-mono text-2xs text-chalk/60">0{i + 1}</span>
                 <p className="mt-6 text-base font-medium">{title}</p>
                 <p className="mt-1.5 text-code leading-snug text-chalk/60">{text}</p>
               </li>

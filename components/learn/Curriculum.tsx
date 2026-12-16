@@ -46,7 +46,7 @@ export default function Curriculum({
                     <li key={e.code} className="flex items-center gap-2.5 px-2.5 py-[6px] text-code leading-snug text-muted">
                       <Tile state="soon" className="w-3 flex-none text-faint" />
                       <span className="flex-1">{e.title}</span>
-                      <span className="font-mono text-2xs uppercase tracking-wider text-faint">soon</span>
+                      <span className="font-mono text-2xs uppercase tracking-wider text-muted">soon</span>
                     </li>
                   );
                 const here = e.slug === current;

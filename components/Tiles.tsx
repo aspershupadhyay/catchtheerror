@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import CourseArt from "@/components/CourseArt";
+import { Book } from "@/components/Cover";
+import { toneVars } from "@/lib/color";
 import type { Course, Tone } from "@/lib/courses";
 
 // The tile is the site's unit. One tile is one lesson: outlined while it's open, solid once it's done, dashed while
@@ -35,26 +36,10 @@ export const TONES: Record<Tone, string> = {
   lilac: "var(--color-lilac)",
   clay: "var(--color-clay)",
 };
-export const tone = (t: Tone) => ({ "--tone": TONES[t] }) as CSSProperties;
+// a course's colour on an element: the hue and corrections for the formula, plus --tone (the cover shade) for markup
+export const tone = (t: Tone) => ({ ...toneVars(t), "--tone": "oklch(calc(0.83 + var(--dl)) calc(0.085 * var(--k)) var(--h))" }) as CSSProperties;
 
-// A course cover: a folder in the course's colour, with a drawing of the course's core idea and one tile per lesson. Sized by its container, so the same
-// cover works as a 140px thumbnail and a 480px hero.
-export function CourseCover({ course, n, className = "" }: { course: Course; n: number; className?: string }) {
-  const states: TileState[] = course.modules.flatMap((m) => m.entries.map((e) => (e.kind === "lesson" ? "open" : "soon")));
-  const first = states.indexOf("open");
-  if (first >= 0) states[first] = "here";
-  return (
-    <div className={`relative aspect-[5/4] w-full [container-type:inline-size] ${className}`} style={tone(course.tone)} aria-hidden="true">
-      {/* the folder's tab, a shade deeper than the body */}
-      <div className="tone-field absolute left-0 top-0 h-[16%] w-[44%] rounded-t-[4cqw] brightness-[0.93]" />
-      <div className="tone-field absolute inset-x-0 bottom-0 top-[9%] flex flex-col justify-between overflow-hidden rounded-[4cqw] rounded-tl-none p-[7cqw] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.06)]">
-        <div>
-          <p className="font-mono text-[max(9px,3.6cqw)] uppercase tracking-[0.1em] opacity-70">course {String(n).padStart(2, "0")}</p>
-          <p className="mt-[2.5cqw] text-[11cqw] font-head leading-[0.95] tracking-[-0.04em]">{course.short}</p>
-        </div>
-        <CourseArt slug={course.slug} className="absolute bottom-[5cqw] right-[5cqw] w-[54cqw] text-[var(--tone-deep)]" />
-        <TileRow states={states} className="relative max-w-[36cqw] text-[max(6px,4.2cqw)] text-[var(--tone-deep)]" tile="w-[1em]" />
-      </div>
-    </div>
-  );
+// A course's book: the printed cover from lib/covers.ts. Sized by its container.
+export function CourseCover({ course, className = "", priority = false }: { course: Course; n?: number; className?: string; priority?: boolean }) {
+  return <Book coverKey={`course-${course.slug}`} className={className} priority={priority} />;
 }

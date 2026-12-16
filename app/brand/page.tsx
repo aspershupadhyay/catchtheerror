@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { HUES, toneHex, type Role } from "@/lib/color";
+import type { Tone } from "@/lib/courses";
 import { Icon } from "@/components/Icon";
 import { Mark, Wordmark } from "@/components/Logo";
 import { TileRow } from "@/components/Tiles";
@@ -18,16 +20,7 @@ const COLORS = [
   { name: "Green", hex: "#157347", role: "Done, correct, a finished lesson.", fg: "#FDFCFA", note: "5.6:1 on paper" },
 ];
 
-// one flat colour per course (and per lab), so you always know which shelf you're on
-const COVERS = [
-  ["Sky", "#C3D3E6"],
-  ["Butter", "#F1DE9E"],
-  ["Rose", "#ECC8BF"],
-  ["Sage", "#C9D1BC"],
-  ["Lilac", "#D8CDE7"],
-  ["Clay", "#E7B896"],
-  ["Sticky", "#FFD94F"],
-] as const;
+const LADDER_ROLES: Role[] = ["wash", "card", "cover", "edge", "vivid", "deep", "darkCard"];
 
 const FILES = [
   ["Mark", "/brand/mark.svg", "/brand/mark-light.svg"],
@@ -105,10 +98,10 @@ export default function Brand() {
             <figcaption className={cap}>lockup</figcaption>
           </figure>
           <figure>
-            <div className={`${tile} bg-sticky text-paper-ink`}>
+            <div className={`${tile} bg-butter text-paper-ink`}>
               <Wordmark className="h-[26px] w-auto" />
             </div>
-            <figcaption className={cap}>wordmark on a sticky note</figcaption>
+            <figcaption className={cap}>wordmark on a course colour</figcaption>
           </figure>
         </div>
         <ul className="mt-8 grid gap-3 text-sm text-ink-2 md:grid-cols-3">
@@ -157,16 +150,44 @@ export default function Brand() {
             </li>
           ))}
         </ul>
-        <p className="label mt-10">course colours</p>
-        <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-7">
-          {COVERS.map(([n, hex]) => (
-            <li key={hex}>
-              <span className="block aspect-square rounded-md ring-1 ring-black/5" style={{ background: hex }} />
-              <span className="mt-2 block text-xs font-medium">{n}</span>
-              <span className="block font-mono text-2xs text-muted">{hex}</span>
-            </li>
-          ))}
-        </ul>
+        <p className="label mt-12">course colours: one hue each, one formula for every shade</p>
+        <p className="mt-3 max-w-[62ch] text-sm text-ink-2">
+          Each course owns a hue. Every shade of it comes from the same OKLCH formula, so a blue card and a yellow card carry the same weight:
+          lightness and chroma are fixed per role, with a small correction for hues the eye sees as lighter or louder. The rules are in{" "}
+          <code className="font-mono text-code">docs/design-system.md</code>.
+        </p>
+        <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label="Course colour shades">
+          <table className="w-full min-w-[720px] border-collapse text-left">
+            <thead>
+              <tr className="font-mono text-2xs uppercase tracking-label text-muted">
+                <th className="py-2 pr-4 font-normal">hue</th>
+                {LADDER_ROLES.map((r) => (
+                  <th key={r} className="px-1 py-2 font-normal">
+                    {r}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(Object.keys(HUES) as Tone[]).map((t) => (
+                <tr key={t} className="border-t border-line align-top">
+                  <th scope="row" className="max-w-[220px] py-3 pr-4 font-normal">
+                    <span className="block text-sm font-medium capitalize">
+                      {t} <span className="font-mono text-2xs text-muted">h {HUES[t].h}</span>
+                    </span>
+                    <span className="block text-xs text-muted">{HUES[t].feel}</span>
+                  </th>
+                  {LADDER_ROLES.map((r) => (
+                    <td key={r} className="px-1 py-3">
+                      <span className="block h-12 rounded-md ring-1 ring-black/5" style={{ background: toneHex(t, r) }} />
+                      <span className="mt-1 block font-mono text-2xs text-muted">{toneHex(t, r)}</span>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="wrap mt-section" aria-labelledby="type-h">

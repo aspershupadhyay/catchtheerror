@@ -7,7 +7,7 @@ import type { Tone } from "@/lib/courses";
 function Question() {
   return (
     <div className="rounded-lg bg-paper p-4 shadow-paper">
-      <p className="flex items-center gap-2 font-mono text-2xs uppercase tracking-label opacity-60">
+      <p className="flex items-center gap-2 font-mono text-2xs uppercase tracking-label opacity-75">
         <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" /> the question
       </p>
       <p className="mt-2 text-ui font-medium leading-snug tracking-snug">You press Enter. What happens in the next second?</p>
@@ -28,7 +28,7 @@ function Picture() {
           <span className="opacity-50">↘</span>
         </span>
       ))}
-      <span className="ml-[96px] w-fit rounded-[5px] bg-red px-2.5 py-1 text-white">page</span>
+      <span className="ml-[96px] w-fit rounded-[5px] bg-[#c0291d] px-2.5 py-1 text-white">page</span>
     </div>
   );
 }
@@ -45,7 +45,7 @@ function Touch() {
         <i className="absolute left-[78%] top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-paper ring-2 ring-paper-ink" />
       </div>
       <p className="mt-4 font-mono text-xl font-medium leading-none text-[#c0291d]">
-        36%<span className="ml-2 align-middle text-2xs font-normal text-paper-ink/60">clean runs at step 20</span>
+        36%<span className="ml-2 align-middle text-2xs font-normal text-paper-ink/75">clean runs at step 20</span>
       </p>
     </div>
   );
@@ -54,7 +54,7 @@ function Touch() {
 function Check() {
   return (
     <div className="flex flex-col gap-2 text-code">
-      <p className="flex items-center gap-2.5 rounded-md bg-paper px-3 py-2 opacity-60">
+      <p className="flex items-center gap-2.5 rounded-md bg-paper px-3 py-2 opacity-75">
         <span className="grid size-4 place-items-center rounded-[4px] ring-[1.5px] ring-current text-2xs">✕</span>
         <s>One server sends the page</s>
       </p>
@@ -62,7 +62,7 @@ function Check() {
         <span className="grid size-4 place-items-center rounded-[4px] bg-[#157347] text-2xs text-white">✓</span>
         Four systems hand it over
       </p>
-      <p className="mt-1 flex gap-1.5 font-mono text-2xs uppercase tracking-label opacity-70">
+      <p className="mt-1 flex gap-1.5 font-mono text-2xs uppercase tracking-label opacity-90">
         {["MDN", "HPBN", "WHATWG"].map((s) => (
           <span key={s} className="rounded-[4px] bg-black/[0.07] px-1.5 py-0.5">
             {s}
@@ -85,7 +85,7 @@ export default function LessonAnatomy() {
     <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {PANELS.map(({ n, title, line, tone: t, Visual }) => (
         <li key={n} className="tone-field flex min-h-[300px] flex-col rounded-lg p-5" style={tone(t)}>
-          <span className="font-mono text-2xs uppercase tracking-label opacity-60">step {n}</span>
+          <span className="font-mono text-2xs uppercase tracking-label opacity-75">step {n}</span>
           <div className="my-auto py-6">
             <Visual />
           </div>

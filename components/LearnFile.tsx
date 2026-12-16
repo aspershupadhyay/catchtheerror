@@ -11,22 +11,22 @@ export default function LearnFile({ full = false, className = "" }: { full?: boo
           <i className="size-2.5 rounded-full bg-white/15" />
         </span>
         <span className="font-mono text-xs text-chalk/70">LEARN.md</span>
-        <span className="ml-auto font-mono text-2xs text-chalk/35">{PRINCIPLES.length} rules · markdown</span>
+        <span className="ml-auto font-mono text-2xs text-chalk/60">{PRINCIPLES.length} rules · markdown</span>
       </figcaption>
       <div className="grid grid-cols-[2.6rem_minmax(0,1fr)] py-5 font-mono text-code leading-[1.9] sm:text-sm">
-        <span className="select-none pr-3 text-right text-chalk/25" aria-hidden="true">
+        <span className="select-none pr-3 text-right text-chalk/60" aria-hidden="true">
           1
         </span>
         <p className="text-chalk">
           <span className="text-[#ff7a6b]"># </span>LEARN.md
         </p>
-        <span className="select-none pr-3 text-right text-chalk/25" aria-hidden="true">
+        <span className="select-none pr-3 text-right text-chalk/60" aria-hidden="true">
           2
         </span>
-        <p className="text-chalk/45">How every lesson here gets made.</p>
+        <p className="text-chalk/60">How every lesson here gets made.</p>
         {PRINCIPLES.map((p, i) => (
           <div key={p.title} className="contents">
-            <span className="select-none pr-3 pt-3 text-right text-chalk/25" aria-hidden="true">
+            <span className="select-none pr-3 pt-3 text-right text-chalk/60" aria-hidden="true">
               {i * (full ? 2 : 1) + 3}
             </span>
             <div className="pt-3">
@@ -38,7 +38,7 @@ export default function LearnFile({ full = false, className = "" }: { full?: boo
             </div>
           </div>
         ))}
-        <span className="select-none pr-3 pt-3 text-right text-chalk/25" aria-hidden="true">
+        <span className="select-none pr-3 pt-3 text-right text-chalk/60" aria-hidden="true">
           {PRINCIPLES.length * (full ? 2 : 1) + 3}
         </span>
         <p className="pt-3">
