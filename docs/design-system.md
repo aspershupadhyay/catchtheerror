@@ -139,3 +139,24 @@ diagram of the subject's one idea, printed as **halftone** (dots that grow where
 in the course's `deep` shade, under a layer of paper grain, with one red element. The title is set in HTML on top
 (`components/Cover.tsx`), in Geist Pixel, multiplied into the cover like ink. A new lesson gets its book by adding an
 art function to `ARTS` in `lib/covers.ts`; the studio flags any lesson without one.
+
+## Contents
+
+Courses and the library are laid out like the contents page of a book, not as a grid of cards. Order is the only
+structure: parts in reading order, lessons in reading order. Nothing is grouped by level or type. Readers change what
+they see with switches instead: **Titles · Questions** (each row shows the question its lesson answers), and on the
+library page **All · Written · Planned**.
+
+- **A row:** code in mono, the title, a dotted leader, then minutes or PLANNED. A long title wraps, and the leader
+  and meta stay on its last line. The bullet is a tile: solid in the course's deep shade when written, dashed when
+  planned, red and tilted for the lesson to start with.
+- **The course page:** a line drops from the bottom of the book. On wide screens (1024px and up) it splits across
+  the parts, which sit side by side; below that it turns down a single rail on the left. The red line is the
+  reader's path: from the book to the first lesson, or to whichever lesson they point at or focus, with its question
+  (or title, in Questions) opened underneath. Map shows the same tree with every row as a card. `#map` links to it.
+- **The library:** every course, part and lesson flows through 1, 2 or 3 columns (from 768px and 1024px). A part
+  never splits across columns, and a course's title always stays with its first part. It grows by getting longer,
+  never by changing shape. A shelf of the books above it jumps to each course; on phones it scrolls sideways.
+- **Facts:** a few numbers set like a colophon, label, leader, value, in mono (`components/learn/Facts.tsx`).
+
+`components/learn/CourseContents.tsx` and `components/learn/LibraryContents.tsx` hold both views.
