@@ -31,6 +31,7 @@ export default function Learn() {
     style: toneVars(c.tone),
     written: c.lessons.length,
     total: c.total,
+    book: <CourseCover course={c} className="w-full" />,
     parts: c.modules.map((m) => ({
       n: m.n,
       title: m.title,

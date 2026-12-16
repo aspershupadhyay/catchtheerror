@@ -72,8 +72,9 @@ test("keyboard: the skip link is the first stop and jumps to the content", async
 
 test("course contents: a plain list, and a map of cards with each lesson's book", async ({ page }) => {
   await page.goto("/learn/web");
-  const first = page.getByRole("link", { name: /^01\.01/ });
+  const first = page.locator('[data-row="url-to-page"] a');
   await expect(first).toContainText("What happens when you open a web page");
+  await expect(first).not.toContainText("01.01"); // contents rows carry no lesson numbers
   await expect(first.locator("img")).toHaveCount(0);
   await page.getByRole("button", { name: "Map" }).click();
   await expect(page).toHaveURL(/#map$/);
@@ -84,6 +85,24 @@ test("course contents: a plain list, and a map of cards with each lesson's book"
   await expect(page.getByText(/who it.s for|before you start|by the end you can/i)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("contents hover: the page washes out and the lesson's picture pops up beside the row", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a mouse effect; touch gets the plain list");
+  await page.goto("/learn");
+  const wash = page.locator(".fixed.inset-0.z-\\[60\\]");
+  await expect(wash).toHaveCSS("opacity", "0");
+  const row = page.locator('[data-row="url-to-page"]');
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await expect(wash).toHaveCSS("opacity", "1");
+  const picture = page.locator("figure", { hasText: "Lesson 01.01" });
+  await expect(picture.locator('img[src^="/covers/lesson-url-to-page"]')).toHaveCount(1);
+  const pic = (await picture.boundingBox())!;
+  expect(pic.x).toBeGreaterThan(box.x + 100); // beside the row, to its right
+  await page.mouse.move(5, 5);
+  await expect(wash).toHaveCSS("opacity", "0");
 });
 
 test("library contents: every lesson listed, with the same List and Map switch", async ({ page }) => {

@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Facts from "@/components/learn/Facts";
 import Switch from "@/components/learn/Switch";
 import TocCard from "@/components/learn/TocCard";
+import { PeekLayer, TocLine, usePeek, type Preview } from "@/components/learn/TocLine";
 import type { TocRow } from "@/components/learn/CourseContents";
 
 // The whole library as one table of contents: every course, part and lesson, in reading order, flowing through
@@ -13,7 +14,10 @@ import type { TocRow } from "@/components/learn/CourseContents";
 // switch as on a course page.
 
 export type LibPart = { n: number; title: string; rows: TocRow[] };
-export type LibCourse = { n: number; slug: string; title: string; href: string; style: CSSProperties; written: number; total: number; parts: LibPart[] };
+export type LibCourse = { n: number; slug: string; title: string; href: string; style: CSSProperties; written: number; total: number; parts: LibPart[];
+  /** the course's book, shown in the hover preview for lessons that have no book of their own yet */
+  book: ReactNode;
+};
 
 type View = "list" | "map";
 
@@ -37,6 +41,14 @@ export default function LibraryContents({
   };
   const cards = view === "map";
 
+  // what each row shows when you point at it
+  const previews = new Map<string, Preview>();
+  for (const c of courses)
+    for (const p of c.parts)
+      for (const r of p.rows)
+        previews.set(r.key, { title: r.title, code: `Lesson ${r.code}`, art: r.cover ?? c.book, style: c.style });
+  const { peek, card, show, bind } = usePeek();
+
   return (
     <>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 font-mono text-xs">
@@ -49,7 +61,7 @@ export default function LibraryContents({
 
       {shelf}
 
-      <section aria-label="Every lesson" className="mt-9 columns-1 gap-14 md:columns-2 lg:columns-3">
+      <section aria-label="Every lesson" className="mt-9 columns-1 gap-12 md:columns-2 xl:columns-3" {...(cards ? {} : bind)}>
         {courses.map((c) =>
           c.parts.map((p, pi) => (
             <div key={`${c.slug}-${p.n}`} id={pi === 0 ? `course-${c.slug}` : undefined} className="break-inside-avoid scroll-mt-24 pb-5" style={c.style}>
@@ -72,17 +84,6 @@ export default function LibraryContents({
               </h3>
               <ol className={cards ? "mt-2.5 grid gap-2.5" : "mt-1"}>
                 {p.rows.map((r) => {
-                  const meta = r.minutes ? `${r.minutes} min` : "Planned";
-                  const line = (
-                    <span className="flex items-end gap-2">
-                      <span className={`min-w-0 text-sm leading-[21px] transition-colors group-hover:text-tone-deep dark:group-hover:text-tone-cover ${r.href ? "font-medium text-ink" : "text-ink-2"}`}>
-                        <span className="mr-[7px] font-mono text-2xs font-normal text-muted">{r.code}</span>
-                        {r.title}
-                      </span>
-                      <span aria-hidden="true" className={`mb-1.5 min-w-4 flex-1 border-b-[1.5px] border-dotted ${r.href ? "border-muted/60" : "border-faint"}`} />
-                      <span className={`flex-none font-mono text-2xs uppercase leading-[21px] tracking-[0.04em] ${r.href ? "text-ink" : "text-muted"}`}>{meta}</span>
-                    </span>
-                  );
                   if (cards)
                     return (
                       <li key={r.key} className="group">
@@ -96,17 +97,17 @@ export default function LibraryContents({
                       </li>
                     );
                   return (
-                    <li key={r.key} className="group relative py-1 pl-5">
+                    <li key={r.key} data-row={r.key} className={`group relative py-[5px] pl-5 ${peek === r.key ? "z-[61]" : ""}`}>
                       <span
                         aria-hidden="true"
-                        className="absolute left-[1.5px] top-[11px] size-[7px] rounded-[2px] border-[1.5px] border-faint"
+                        className="absolute left-[1.5px] top-[12px] size-[7px] rounded-[2px] border-[1.5px] border-faint transition-colors group-hover:border-tone-vivid"
                       />
                       {r.href ? (
-                        <Link href={r.href} className="block no-underline">
-                          {line}
+                        <Link href={r.href} className="group block no-underline outline-offset-4">
+                          <TocLine r={r} />
                         </Link>
                       ) : (
-                        line
+                        <TocLine r={r} />
                       )}
                     </li>
                   );
@@ -116,6 +117,7 @@ export default function LibraryContents({
           )),
         )}
       </section>
+      <PeekLayer on={!cards && !!peek} card={card} show={!cards && show} preview={card ? previews.get(card.key) : undefined} />
     </>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Switch from "@/components/learn/Switch";
 import TocCard from "@/components/learn/TocCard";
+import { PeekLayer, TocLine, usePeek, type Preview } from "@/components/learn/TocLine";
 
 // A course's contents, hanging from its book. A line drops from the bottom of the cover, splits across the parts on
 // wide screens (or turns down a single rail on narrow ones), and every lesson is a row on that rail: number, title,
@@ -53,6 +54,7 @@ export default function CourseContents({
   book,
   factsA,
   factsB,
+  courseBook,
 }: {
   parts: TocPart[];
   /** the key of the lesson to start with; none while the course has nothing written */
@@ -60,6 +62,8 @@ export default function CourseContents({
   book: ReactNode;
   factsA: ReactNode;
   factsB: ReactNode;
+  /** a small copy of the course's book, for the hover picture of lessons not yet written */
+  courseBook: ReactNode;
 }) {
   const [view, setView] = useState<View>("list");
   const [hover, setHover] = useState<string | null>(null);
@@ -87,6 +91,10 @@ export default function CourseContents({
   const on = ap >= 0;
   const N = parts.length;
   const cards = view === "map";
+  const previews = new Map<string, Preview>();
+  for (const p of parts) for (const r of p.rows) previews.set(r.key, { title: r.title, code: `Lesson ${r.code}`, art: r.cover ?? courseBook });
+  const { peek, card, show, bind } = usePeek();
+
   const tickY = cards ? 29 : 18; // where a row's tick meets the rail: the first line of a row, or the top of a card
 
   // the bus on wide screens: rail i sits at i × (100% + gap) / N + 11px; the book's line comes down at 50%
@@ -101,7 +109,7 @@ export default function CourseContents({
         <Switch label="View" options={[["list", "List"], ["map", "Map"]] as const} value={view} onChange={pickView} />
       </div>
 
-      <div className="mt-10" onMouseLeave={() => setHover(null)}>
+      <div className="mt-10" onMouseLeave={() => setHover(null)} {...(cards ? {} : bind)}>
         {/* the book, with its facts either side on wide screens and above it on narrow ones */}
         <div className="mx-auto grid max-w-[640px] items-center gap-x-10 gap-y-2 sm:grid-cols-2 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <div className="order-1 w-full lg:max-w-[300px] lg:justify-self-end">{factsA}</div>
@@ -149,27 +157,13 @@ export default function CourseContents({
                           ? "bg-tone-deep dark:bg-tone-cover"
                           : "border-[1.5px] border-dashed border-faint";
                       const enter = () => setHover(r.key);
-                      const line = (
-                        <span className="flex items-end gap-2">
-                          <span
-                            className={`min-w-0 text-ui leading-[22px] transition-colors group-hover:text-tone-deep dark:group-hover:text-tone-cover ${
-                              r.href ? "font-medium text-ink" : "text-ink-2"
-                            }`}
-                          >
-                            <span className="mr-2 font-mono text-2xs font-normal text-muted">{r.code}</span>
-                            {r.title}
-                          </span>
-                          <span aria-hidden="true" className={`mb-1.5 min-w-5 flex-1 border-b-[1.5px] border-dotted ${r.href ? "border-muted/60" : "border-faint"}`} />
-                          <span className={`flex-none font-mono text-2xs uppercase leading-[22px] tracking-[0.04em] ${r.href ? "text-ink" : "text-muted"}`}>{meta}</span>
-                        </span>
-                      );
                       const body = cards ? (
                         <TocCard r={r} active={isActive} />
                       ) : (
-                        line
+                        <TocLine r={r} size="ui" />
                       );
                       return (
-                        <li key={r.key} className={`group relative pl-[38px] ${cards ? "py-2" : "py-1.5"}`} onMouseEnter={enter}>
+                        <li key={r.key} data-row={r.key} className={`group relative pl-[38px] ${cards ? "py-2" : "py-1.5"} ${peek === r.key && !cards ? "z-[61]" : ""}`} onMouseEnter={enter}>
                           <Rail lit={segLit} className="top-0" style={{ height: tickY, ...delay }} />
                           {!last || k < N - 1 ? (
                             <Rail lit={tailLit} className={`bottom-0 ${last ? "lg:hidden" : ""}`} style={{ top: tickY, ...delay }} />
@@ -185,7 +179,7 @@ export default function CourseContents({
                             style={{ top: tickY - 6, ...delay }}
                           />
                           {r.href ? (
-                            <Link href={r.href} onFocus={enter} className="block no-underline motion-safe:animate-settle" style={delay}>
+                            <Link href={r.href} onFocus={enter} className="group block no-underline outline-offset-4 motion-safe:animate-settle" style={delay}>
                               {body}
                             </Link>
                           ) : (
@@ -203,6 +197,7 @@ export default function CourseContents({
           </div>
         </div>
       </div>
+      <PeekLayer on={!cards && !!peek} card={card} show={!cards && show} preview={card ? previews.get(card.key) : undefined} />
     </div>
   );
 }
