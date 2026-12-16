@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Checkpoint, HttpCard, Notebooks, NoteCard, QuizChip, UrlCard } from "@/components/home/Artifacts";
+import { Notebooks } from "@/components/home/Artifacts";
 import LessonAnatomy from "@/components/home/LessonAnatomy";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
@@ -57,7 +57,7 @@ const MORE = [
     line: `${TERMS.length} terms, in plain words`,
     bg: "bg-sticky text-paper-ink",
     visual: (
-      <span className="block font-serif">
+      <span className="block font-[480] tracking-snug">
         <span className="text-[30px] font-semibold leading-none">token</span> <i className="text-[15px] opacity-60">noun</i>
         <span className="mt-2 block text-[15px] leading-snug opacity-80">A chunk of text from a model&apos;s fixed vocabulary: a word, part of a word, or punctuation.</span>
       </span>
@@ -93,7 +93,7 @@ const MORE = [
     line: "what we got wrong, in public",
     bg: "bg-sheet text-ink ring-1 ring-line",
     visual: (
-      <span className="block font-serif text-[18px] leading-snug">
+      <span className="block font-[480] tracking-snug text-[18px] leading-snug">
         <span className="mb-2 block font-mono text-[10px] uppercase tracking-label text-muted">how a fix looks</span>
         <s className="decoration-red decoration-2 opacity-60">Tokens are whole words.</s>
         <span className="mt-1 block -rotate-[1.5deg] font-medium italic text-pen">Often parts of words. Fixed, with a note.</span>
@@ -112,14 +112,13 @@ export default function Home() {
           aria-hidden="true"
         />
         <div className="relative mx-auto flex min-h-[min(860px,calc(100svh-var(--spacing-header)))] max-w-[1480px] flex-col items-center justify-center px-gutter py-20 text-center">
-          {/* the desk, on screens wide enough to keep it clear of the headline: each piece drifts a little, the far ones sit out of focus */}
+          {/* the desk, on screens wide enough to keep it clear of the headline: real lesson notebooks, each with its
+              question on top. They drift a little; the far ones sit out of focus. */}
           <div className="pointer-events-none absolute inset-0 hidden select-none min-[1400px]:block" aria-hidden="true">
-            <Notebooks className="absolute left-[3%] top-[9%] animate-bob" />
-            <NoteCard className="absolute right-[4%] top-[8%] rotate-[3deg] animate-bob [animation-delay:-2s]" />
-            <Checkpoint className="absolute right-[2.5%] top-[42%] -rotate-[2deg] animate-bob [animation-delay:-4s]" />
-            <UrlCard className="absolute bottom-[12%] left-[2%] -rotate-[4deg] animate-bob [animation-delay:-3s]" />
-            <HttpCard className="absolute bottom-[7%] right-[6%] rotate-[5deg] opacity-80 blur-[0.6px] animate-bob [animation-delay:-5s]" />
-            <QuizChip className="absolute bottom-[0%] left-[22%] rotate-[3deg] opacity-60 blur-[1px] animate-bob [animation-delay:-1s] 2xl:opacity-75" />
+            <Notebooks slugs={["url-to-page", "http-basics"]} className="absolute left-[3%] top-[7%] animate-bob" />
+            <Notebooks slugs={["compounding-errors", "read-a-benchmark"]} note="sky" tilt={7} className="absolute right-[3%] top-[6%] animate-bob [animation-delay:-3s]" />
+            <Notebooks slugs={["prompt-injection"]} note="rose" tilt={-5} className="absolute bottom-[3%] left-[13%] scale-[0.82] opacity-90 blur-[0.5px] animate-bob [animation-delay:-5s]" />
+            <Notebooks slugs={["tokens"]} note="sage" tilt={6} className="absolute bottom-[2%] right-[12%] scale-[0.78] opacity-80 blur-[0.8px] animate-bob [animation-delay:-2s]" />
           </div>
 
           <Link
@@ -134,7 +133,7 @@ export default function Home() {
           </Link>
 
           <h1 id="hero-h" className="head relative mt-9 max-w-[12ch] text-hero">
-            Tech, explained until it clicks
+            Tech, explained until it <span className="font-pixel font-normal tracking-[-0.02em]">clicks</span>
             <span className="ml-[0.06em] inline-block size-[0.36em] animate-click rounded-[0.08em] bg-red align-baseline" aria-hidden="true" />
           </h1>
           <p className="relative mt-7 max-w-[46ch] text-lede text-ink-2">
@@ -157,10 +156,10 @@ export default function Home() {
             className="relative -mx-gutter mt-14 flex w-[calc(100%+2*var(--spacing-gutter))] snap-x snap-mandatory items-center gap-4 overflow-x-auto px-gutter pb-6 text-left [scrollbar-width:none] min-[1400px]:hidden"
             aria-hidden="true"
           >
-            <NoteCard className="flex-none snap-center" />
-            <UrlCard className="flex-none snap-center" />
-            <QuizChip className="flex-none snap-center" />
-            <HttpCard className="flex-none snap-center" />
+            <Notebooks slugs={["url-to-page", "http-basics"]} className="relative flex-none snap-center" />
+            <Notebooks slugs={["compounding-errors", "read-a-benchmark"]} note="sky" tilt={7} className="relative flex-none snap-center" />
+            <Notebooks slugs={["prompt-injection"]} note="rose" tilt={-5} className="relative flex-none snap-center" />
+            <Notebooks slugs={["tokens"]} note="sage" tilt={6} className="relative flex-none snap-center" />
           </div>
         </div>
       </section>

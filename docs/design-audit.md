@@ -27,9 +27,18 @@ visitor tell what to do without reading paragraphs. fanout.sh was the reference 
   it for metadata (codes, counts, dates) and let section titles carry the hierarchy.
 - **Footer on lesson pages.** The big "Learn one thing today" band repeats on every lesson, under the lesson's own
   next-lesson card. A slimmer footer there would end the lesson more cleanly.
-- **Search.** Not needed at 6 lessons; worth adding once the library passes about 20.
 - **Analytics beacon.** Cloudflare injects its Web Analytics script and the CSP blocks it. Turn off automatic
   injection in the Cloudflare dashboard, or allow it and say so on /privacy first.
+
+## Second pass
+
+- **Type:** one family, Geist, in three voices (sans, mono, and Geist Pixel Square for one accent word). Body text is
+  16px, reading text 16–17px at 1.7 line height, headings at weight 580 with tight tracking.
+- **Header:** the four sections sit on a recessed track with the current page raised; search (⌘K or /) and a
+  light/dark/system switch sit on the right.
+- **Home desk:** notebook stacks carrying their lessons' real questions replaced the mixed cards.
+- **Tests:** every alignment rule above is now a browser test (`tests/e2e/layout.spec.ts`), so a change that breaks the
+  grid fails before it ships.
 
 ## How to keep it this way
 

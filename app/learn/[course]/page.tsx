@@ -82,11 +82,11 @@ export default async function CoursePage({ params }: Props) {
       <section className="wrap mt-12 grid gap-3 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr]" aria-label="About this course">
         <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
           <p className="label">who it&apos;s for</p>
-          <p className="mt-3 font-serif text-[20px] leading-snug text-ink">{c.audience}</p>
+          <p className="mt-3 font-[480] tracking-snug text-[20px] leading-snug text-ink">{c.audience}</p>
         </div>
         <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
           <p className="label">before you start</p>
-          <p className="mt-3 font-serif text-[20px] leading-snug text-ink">{c.before}</p>
+          <p className="mt-3 font-[480] tracking-snug text-[20px] leading-snug text-ink">{c.before}</p>
           {prior ? (
             <Link href={prior.href} className="link mt-4 inline-block text-sm text-ink-2">
               Take {prior.title} →
@@ -164,7 +164,7 @@ export default async function CoursePage({ params }: Props) {
                                 {e.planned.code}
                               </span>
                               <span className="text-[15px] font-medium leading-snug text-ink">{e.planned.title}</span>
-                              <span className="col-start-2 font-serif text-[15.5px] italic leading-snug text-muted sm:col-start-3">{e.planned.question}</span>
+                              <span className="col-start-2 font-[480] tracking-snug text-[15.5px] leading-snug text-muted sm:col-start-3">{e.planned.question}</span>
                             </li>,
                           ]
                         : [],

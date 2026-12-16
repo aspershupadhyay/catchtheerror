@@ -149,7 +149,7 @@ export default async function LessonPage({ params }: Props) {
             <p className="label inline-flex items-center gap-2">
               <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> the question
             </p>
-            <p className="mt-3 font-serif text-[clamp(19px,17px+0.5vw,23px)] leading-snug text-ink">{l.question}</p>
+            <p className="mt-3 font-[480] tracking-snug text-[clamp(19px,17px+0.5vw,23px)] leading-snug text-ink">{l.question}</p>
             <p className="mt-4 border-t border-line pt-3 text-sm text-muted">
               Most people start out believing: <span className="text-ink-2">&ldquo;{l.myth}&rdquo;</span>
             </p>
@@ -203,7 +203,7 @@ export default async function LessonPage({ params }: Props) {
               <Icon name="arrow" className="hidden text-muted transition-transform group-hover:translate-x-1 sm:block" />
             </Link>
           ) : (
-            <p className="mt-4 max-w-[52ch] font-serif text-xl leading-snug">
+            <p className="mt-4 max-w-[52ch] font-[480] tracking-snug text-xl leading-snug">
               More lessons are being written for this course. Meanwhile,{" "}
               {other ? (
                 <>

@@ -7,7 +7,7 @@ import type { Tone } from "@/lib/courses";
 function Question() {
   return (
     <div className="rotate-[-2deg] rounded-[3px] bg-sticky p-4 pb-5 shadow-[0_14px_20px_-10px_rgb(48_36_22/0.45)]">
-      <p className="font-serif text-[19px] italic leading-tight">You press Enter. What happens in the next second?</p>
+      <p className="font-[480] tracking-snug text-[19px] leading-tight">You press Enter. What happens in the next second?</p>
       <p className="mt-3 text-[12px] opacity-70">
         Most people think: <s className="decoration-red decoration-2">&ldquo;it downloads one page&rdquo;</s>
       </p>

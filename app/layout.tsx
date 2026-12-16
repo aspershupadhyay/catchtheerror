@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import JsonLd from "@/components/JsonLd";
-import { mono, sans, serif } from "@/app/fonts";
+import { mono, pixel, sans } from "@/app/fonts";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { graph, organization, website } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import { lessonBySlug } from "@/lib/courses";
@@ -40,7 +41,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
+    // suppressHydrationWarning: the theme script may set data-theme on <html> before React hydrates
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${pixel.variable}`} suppressHydrationWarning>
+      <head>
+        {/* applies a saved light/dark choice before the first paint; its hash is allowed by the page's CSP */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <a
           href="#main"

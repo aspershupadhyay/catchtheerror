@@ -176,9 +176,9 @@ export default function Brand() {
         </h2>
         <div className="mt-8 grid gap-4 lg:grid-cols-3">
           {[
-            ["Schibsted Grotesk · the house voice", <span key="s" className="head text-[44px] leading-none">Tech, explained until it clicks.</span>, "Drawn for a news media group, so it was built for headlines and interfaces. Set at a medium weight: big type doesn't need to shout."],
-            ["Newsreader · the reading voice", <span key="n" className="font-serif text-[44px] italic leading-none">what happens when you press Enter?</span>, "Designed for long reading on screens. The questions lessons answer, quotes, and headings inside lessons."],
-            ["JetBrains Mono · the machine voice", <span key="m" className="font-mono text-[30px] leading-tight tracking-tight">GET /learn 200 OK</span>, "Code, labels, timestamps, citations. Anything a computer would say."],
+            ["Geist · the house voice", <span key="s" className="head text-[44px] leading-none">Tech, explained until it clicks.</span>, "Drawn for developer tools, so it reads as technical without looking cold. Headlines, interface and lessons, all in one family."],
+            ["Geist Pixel · the accent", <span key="p" className="font-pixel text-[44px] leading-none">clicks.</span>, "Letters built from square pixels, the same unit as our tiles. One or two words a page, never a sentence."],
+            ["Geist Mono · the machine voice", <span key="m" className="font-mono text-[30px] leading-tight tracking-tight">GET /learn 200 OK</span>, "Code, labels, timestamps, citations. Anything a computer would say."],
           ].map(([meta, sample, why]) => (
             <div key={meta as string} className="flex flex-col rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
               <p className="label">{meta}</p>
@@ -199,7 +199,7 @@ export default function Brand() {
             <p className="label inline-flex items-center gap-1.5 text-green!">
               <Icon name="check" size={13} /> we sound like
             </p>
-            <ul className="mt-5 flex flex-col gap-3 font-serif text-[19px] leading-snug">
+            <ul className="mt-5 flex flex-col gap-3 font-[480] text-[19px] leading-snug tracking-snug">
               <li>“A token is a chunk of text, not a word.”</li>
               <li>“4xx: fix the request. 5xx: it&apos;s not you.”</li>
               <li>“We don&apos;t know yet, and here&apos;s why.”</li>
@@ -210,7 +210,7 @@ export default function Brand() {
             <p className="label inline-flex items-center gap-1.5 text-pen!">
               <Icon name="cross" size={13} /> we never say
             </p>
-            <ul className="mt-5 flex flex-col gap-3 font-serif text-[19px] leading-snug text-muted [&_s]:decoration-red [&_s]:decoration-2">
+            <ul className="mt-5 flex flex-col gap-3 font-[480] text-[19px] leading-snug tracking-snug text-muted [&_s]:decoration-red [&_s]:decoration-2">
               <li><s>“This changes EVERYTHING.”</s></li>
               <li><s>“Simply leverage the paradigm.”</s></li>
               <li><s>“It&apos;s easy, obviously.”</s></li>
