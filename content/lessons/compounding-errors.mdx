@@ -1,0 +1,80 @@
+export const meta = {
+  slug: "compounding-errors",
+  title: "Why AI agents fall apart at step 14",
+  description:
+    "An agent that's right 95% of the time per step finishes a 20-step task about a third of the time. The maths of compounding errors, and how good agents fight it.",
+  question: "Why does an agent that's right 95% of the time still fail most long tasks?",
+  myth: "It worked in the demo, so it works.",
+  minutes: 10,
+  level: "Intermediate",
+  published: "2026-12-15",
+  outcomes: [
+    "Work out an agent's end-to-end success from its per-step reliability",
+    "Explain why one good demo says little about reliability",
+    "Design agent workflows that catch errors before they compound",
+  ],
+};
+
+"Works for 24 hours on its own." "Completes multi-step tasks end to end." Agent launches love long horizons. Here's the one piece of maths that tells you how impressive that really is.
+
+## The formula
+
+Say an agent does each step of a task correctly with probability **p**, and the task has **n** steps. If any wrong step ruins the run, the chance the whole thing goes right is:
+
+```text
+P(clean run) = p × p × … × p = pⁿ
+```
+
+That looks harmless until you put numbers in:
+
+| Right per step | 10 steps | 20 steps | 50 steps | 100 steps |
+| --- | --- | --- | --- | --- |
+| 99% | 90.4% | 81.8% | 60.5% | 36.6% |
+| 95% | 59.9% | 35.8% | 7.7% | 0.6% |
+| 90% | 34.9% | 12.2% | 0.5% | ~0% |
+
+An agent that's right 95% of the time per step, which sounds excellent, finishes a 20-step task without a mistake about **one time in three**. Drag the sliders and watch where it falls off:
+
+<CompoundingCalc />
+
+<Key>Reliability multiplies. Long tasks need per-step accuracy that sounds absurdly high.</Key>
+
+## One demo is one sample
+
+<Mistake title="“It worked in the demo, so it works.”">
+If an agent succeeds 36% of the time, roughly one recording in three is a perfect demo. A launch video shows you that it *can* work, never how *often*. The number you need is the success rate over many runs, and launch posts rarely lead with it.
+</Mistake>
+
+Researchers have started measuring this directly. The τ-bench benchmark reports **pass^k**: the chance an agent gets the *same* task right on all k tries. If each try succeeds 60% of the time independently, succeeding 8 times in a row happens under 2% of the time (0.6⁸ ≈ 1.7%). Consistency is a different, harder target than capability.
+
+## Where the formula is too simple
+
+pⁿ assumes every error is fatal and every step is independent. Real agents break both assumptions, in both directions.
+
+**Worse:** errors cascade. One wrong file path, and every later step builds on it. The agent may also become *confident* in its wrong state.
+
+**Better:** errors can be caught. An agent that runs the tests after each change, re-reads its output, or retries a failed command isn't a chain of coin flips. It's a chain with checkpoints. A step that's 90% right but checked with a test that catches most failures can behave like a much more reliable step.
+
+<Key>The whole game in agent design is turning “one wrong step ruins the run” into “one wrong step gets caught and fixed”.</Key>
+
+## How good agents fight it
+
+1. **Short tasks, small steps.** Fewer steps means a smaller exponent. Split long jobs into pieces you can check.
+2. **Verify, don't trust.** Tests, type checks, linters, a second read: anything that catches a bad step before the next one builds on it.
+3. **Stop and ask at the irreversible bits.** Deleting, paying, sending, deploying: put a human approval there. An agent that sometimes pushes past a "stop and ask" rule is the one to watch, so enforce the rule in code, outside the model.
+4. **Sandbox the rest.** Run agents where a mistake is cheap to undo: a container, a VM, a throwaway branch.
+
+<Fix title="Ask this when you see a long-horizon claim">
+“What's the success rate over many runs, and what happens when a step goes wrong?” If the answer is a single impressive run, you've seen the demo, not the product.
+</Fix>
+
+<Quiz
+  question="An agent gets each step right 98% of the time. Roughly how often does it finish a 35-step task with no errors?"
+  options={["About 98%", "About 80%", "About 50%", "About 10%"]}
+  answer={2}
+  explain="0.98³⁵ ≈ 0.49. Even 98% per step only gets you a coin flip over 35 steps, unless the agent can catch and fix its own mistakes."
+/>
+
+<Sources>
+- Yao, Shinn, Razavi & Narasimhan, [“τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains”](https://arxiv.org/abs/2406.12045) (2024): the pass^k reliability metric.
+</Sources>

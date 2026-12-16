@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency: { group: deploy, cancel-in-progress: false }
 jobs:
   deploy:
@@ -16,13 +18,14 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: 057fb7340dca399cea8eaf0071aa5760
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm }
       - run: npm ci
       - name: Type check
-        run: npx tsc --noEmit
-      - name: Build (static files in out/)
-        run: npx next build
+        run: npm run typecheck
+      - name: Build (static files in out/, with per-page CSP)
+        run: npm run build
       - name: Check the token
         run: '[ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret (see the top of this file)"; exit 1; }'
       - name: Deploy
@@ -31,5 +34,7 @@ jobs:
         run: |
           sleep 5
           a=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/); b=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/no-such-page)
-          echo "/ $a, /no-such-page $b"
-          [ "$a" = 200 ] && [ "$b" = 404 ]
+          p=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/privacy); d=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/data-deletion)
+          echo "/ $a, /no-such-page $b, /privacy $p, /data-deletion $d"
+          [ "$a" = 200 ] && [ "$b" = 404 ] && [ "$p" = 200 ] && [ "$d" = 200 ]
+          curl -sI https://catchtheerror.com/ | grep -qi '^x-content-type-options: nosniff' || { echo "::error::security headers missing"; exit 1; }

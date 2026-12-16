@@ -1,34 +1,60 @@
 import type { Metadata, Viewport } from "next";
+import Footer from "@/components/Footer";
+import Header from "@/components/Header";
+import JsonLd from "@/components/JsonLd";
+import { mono, sans, serif } from "@/app/fonts";
+import { graph, organization, website } from "@/lib/seo";
 import { SITE } from "@/lib/site";
-import "./globals.css";
+import { lessonBySlug } from "@/lib/courses";
+import "@/styles/globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: `${SITE.name}: what's the catch?`, template: `%s · ${SITE.name}` },
+  title: { default: `${SITE.name}: tech, explained until it clicks`, template: `%s · ${SITE.name}` },
   description: SITE.description,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    url: SITE.url,
-    siteName: SITE.name,
-    title: `${SITE.name}: what's the catch?`,
-    description: SITE.description,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Catch the Error: the mascot holds up a fact-check card, the fallen e circled in red pen" }],
+  applicationName: SITE.name,
+  authors: [{ name: SITE.name, url: SITE.url }],
+  creator: SITE.name,
+  publisher: SITE.name,
+  keywords: ["learn AI", "how the web works", "tech explained", "free courses", "tutorials", "AI agents", "HTTP", "software"],
+  alternates: {
+    canonical: "/",
+    types: { "application/rss+xml": [{ url: "/feed.xml", title: `${SITE.name}: new lessons` }] },
   },
-  twitter: { card: "summary_large_image", images: ["/og.png"] },
+  openGraph: { type: "website", siteName: SITE.name, locale: "en_GB", url: SITE.url },
+  twitter: { card: "summary_large_image" },
+  robots: { index: true, follow: true, "max-image-preview": "large" },
+  formatDetection: { telephone: false, email: false, address: false },
+  manifest: "/manifest.webmanifest",
 };
 
-export const viewport: Viewport = { themeColor: "#E7E5E1", colorScheme: "light" };
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f3ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#111113" },
+  ],
+  colorScheme: "light dark",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preload" href="/fonts/jost.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" href="/fonts/courier-prime.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" href="/fonts/serif-i.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-      </head>
-      <body>{children}</body>
+    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
+      <body>
+        <a
+          href="#main"
+          className="fixed left-4 top-3 z-[100] -translate-y-[200%] rounded-sm bg-ink px-4 py-2 font-semibold text-desk transition-transform focus-visible:translate-y-0"
+        >
+          Skip to content
+        </a>
+        <Header start={lessonBySlug("url-to-page")?.href ?? "/learn"} />
+        <main id="main" tabIndex={-1} className="pt-header outline-none">
+          {children}
+        </main>
+        <Footer />
+        <JsonLd data={graph(organization(), website())} />
+      </body>
     </html>
   );
 }

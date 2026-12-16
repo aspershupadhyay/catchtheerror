@@ -1,0 +1,43 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+// Lesson progress lives in this browser only (localStorage): no account, no cookie, nothing sent anywhere.
+const KEY = "cte:done";
+const EVENT = "cte:progress";
+
+function read(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 200) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function setDone(slug: string, done: boolean) {
+  const cur = new Set(read());
+  if (done) cur.add(slug);
+  else cur.delete(slug);
+  try {
+    localStorage.setItem(KEY, JSON.stringify([...cur]));
+  } catch {
+    /* storage full or blocked: progress just isn't kept */
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
+export function useDone() {
+  const [done, set] = useState<string[]>([]);
+  useEffect(() => {
+    const sync = () => set(read());
+    sync();
+    window.addEventListener(EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  return done;
+}

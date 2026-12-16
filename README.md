@@ -1,63 +1,114 @@
 # catchtheerror.com
 
-The home of **Catch the Error**: short videos on AI and tech. We show the hype at its best, then ask
-*"what's the catch?"* and answer it with sources.
+**Catch the Error** is a small tech media house. Short videos live on YouTube and Instagram; this site is the free
+library: short courses on how technology works, interactive labs, and a plain-language glossary. Every lesson answers
+one question in under ten minutes, lets you try the idea, and lists where every number came from.
 
-One page for now: the animated logo (the "e" falls below the line, the red pen catches it), what we do, how every
-video works, and links to [YouTube](https://www.youtube.com/@catchtheerrorr) and
-[Instagram](https://www.instagram.com/catchtheerror/).
-
-## Stack, and why
-
-| Piece | Choice | Why |
-| --- | --- | --- |
-| Framework | **Next.js 16** (App Router, TypeScript) | The same stack as the studio (voicebox-gpu `mcp/`). Grows from one static page to pages per video, a blog, forms and APIs without a rewrite. |
-| Output | **Static export** (`output: "export"` → `out/`) | Nothing to run on a server today: the fastest and cheapest a site can be. |
-| Hosting | **Cloudflare Workers, static assets** (`wrangler.jsonc`) | The domain is already on Cloudflare (same account as the studio). Free at this size, served from the edge. |
-| Styling | Plain CSS with brand tokens (`app/globals.css`) | One page doesn't need a CSS framework; the tokens are the brand. |
-| Fonts | Self-hosted woff2 (`public/fonts/`) | Jost, Instrument Serif, Courier Prime: the brand's faces, no third-party requests. |
-
-**When it needs a server** (newsletter sign-up, contact form, an API, server-rendered pages): remove `output: "export"`
-from `next.config.ts`, `npm i @opennextjs/cloudflare`, add `open-next.config.ts`, and point `wrangler.jsonc` at
-`.open-next/worker.js` (exactly how voicebox-gpu `mcp/` runs). Same app, same host, same domain.
+| Route | What |
+| --- | --- |
+| `/` | The promise, the whole library as a board of tiles, pick-a-path course covers, how a lesson works (stacking cards), a live lab, `LEARN.md`, FAQ |
+| `/learn` | Every course as a cover with its modules, a "start here" path across courses, labs and glossary |
+| `/learn/[course]` | A course: colour-field hero, who it's for, course map, then the full curriculum by module (written and planned lessons) |
+| `/learn/[course]/[lesson]` | The lesson workspace: curriculum sidebar with progress tiles, the question and outcomes, MDX body, contents, lesson bar |
+| `/labs`, `/labs/[lab]` | The interactive tools from the lessons, each on its own page, with how it works and the lesson behind it |
+| `/glossary` | Terms A to Z with a filter, each linked to the lesson that teaches it (DefinedTermSet JSON-LD) |
+| `/about` | What we are, how we teach (`LEARN.md` in full), corrections |
+| `/brand` | Brand kit: the idea behind the mark, downloads, palette, type, voice |
+| `/privacy`, `/terms`, `/data-deletion` | The legal pages Meta reviews for the Instagram app. Change a page's date when its wording changes |
+| `/feed.xml`, `/llms.txt`, `/sitemap.xml` | RSS of lessons, a plain-text map for AI agents, and the sitemap |
 
 ## The brand
 
-`docs/BRAND.md` in voicebox-gpu is the source of truth: paper `#E7E5E1`, ink `#1B1A18`, graphite `#A6A49F`, and one
-accent, the red pen `#D8463A`. No gradients, no purple, no pure black or white.
+**The mark is seven tiles and one that hasn't clicked.** Seven ink tiles make a C, for Catch. The tile in its mouth is
+red and tilted: the piece that doesn't fit yet. That's the error, and it's also the thing you're about to understand.
+Hover the logo and the red tile clicks square. The wordmark sets *catch the error* in lowercase, with the same red tile
+standing in for the o of error.
+
+**The site is built on the tile.** One tile is one lesson: outlined while open, solid once you've finished it (progress
+is saved in your browser), dashed while it's being written, and red for the one you're on. Course covers, the
+curriculum sidebar, the home page's library board and the social cards all use it (`components/Tiles.tsx`).
+
+**Each course owns one flat colour** (sky, butter, sage, rose, lilac, clay) for its cover, hero and cards, so you always
+know which shelf you're on. The rest of the palette is semantic:
+
+| Token | Hex | Means |
+| --- | --- | --- |
+| Desk | `#F4F3EF` | The ground. Warm, quiet, never pure white |
+| Ink | `#1C1B19` | Text, buttons, the tiles of the mark |
+| Tile red | `#E5372A` (text `#C0291D`) | You are here; the one thing to look at. Used rarely, so it always means something |
+| Highlighter | `#F6E6B0` | The line worth keeping |
+| Blue | `#2A4BDB` | Information, focus |
+| Green | `#157347` | Done, correct |
+
+Every text pairing meets WCAG AA in light and dark.
+
+**Type has three voices:** Schibsted Grotesk (the house voice for headlines and UI), Newsreader (reading, and the
+questions lessons answer) and JetBrains Mono (code, labels, metadata). All three are self-hosted and variable, under
+the SIL OFL.
 
 | File | What |
 | --- | --- |
-| `public/brand/logo.svg` | The full lockup: **c t** on the baseline, **e** fallen below it, circled in red pen, *CATCH - THE - ERROR* underneath. Letters are outlined paths, so it renders the same everywhere. |
-| `public/brand/mark.svg` | The mark without the tagline (the header). |
-| `public/brand/mascot.png` | The mascot (transparent): a round ink character peeking over a fact-check card, the fallen **e** circled in red pen. The face of the channel: home hero, profile pictures. |
-| `public/brand/mascot-avatar.png`, `app/icon.png`, `app/apple-icon.png`, `public/brand/app-icon-1024.png` | The mascot on red, from 96 px to 1024 px: header, favicon, home-screen icon, the Meta app and the Instagram profile picture. |
-| `public/og.png` | The link preview card (1200×630): the mascot and the line. |
-| `lib/ident.ts` | The animated logo, ported from the video ident (`promo/brand/cte.js`). The site now shows the mascot everywhere (header, hero, footer); the lockup (`logo.svg`) stays for the videos and anything formal. |
+| `public/brand/{mark,wordmark,lockup}{,-light}.svg` | Vector logos for light and dark grounds. Letters are outlined paths |
+| `lib/brand-paths.ts` | The same geometry, used by `components/Logo.tsx`, lesson covers and the OG images |
+| `app/icon.svg`, `app/apple-icon.png`, `public/brand/icon-*.png` | Favicon, touch and PWA icons |
+| `public/brand/avatar.png`, `banner.png` | Channel avatar (1080²) and YouTube banner (2560×1440) |
+| `public/brand/mascot*.png`, `app-icon-1024.png` | The mascot, used as the Instagram (Meta) app icon. Kept so its URLs keep working |
+
+`npm run brand` rebuilds every PNG from the SVGs.
+
+## Architecture
+
+| Piece | Choice | Why |
+| --- | --- | --- |
+| Framework | Next.js 16 (App Router, TypeScript, Turbopack) | Static today. Grows into forms, APIs and server rendering without a rewrite |
+| Output | Static export (`out/`) | Nothing to run or patch on a server; the fastest and cheapest a site can be |
+| Hosting | Cloudflare Workers static assets (`wrangler.jsonc`) | Edge-served, free at this size, on the domain's own account |
+| Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts`, labs in `lib/labs.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
+| Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
+| Motion | CSS only: the red tile clicking into place, stacking cards, hover lifts | Works without JS and respects `prefers-reduced-motion` |
+| Social cards | `next/og` at build time, per course and per lesson, in the course's colour | Every link previews with its own title and question |
+
+### Lessons, courses and labs
+
+1. Write `content/lessons/<slug>.mdx`. It exports a `meta`: title, description, the question it answers, the common
+   belief it corrects (`myth`), minutes, level, published date and outcomes.
+2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title" }`; it shows
+   as a dashed tile until it's written. A course with no written lessons is marked "soon" and kept out of search.
+3. To give a tool its own page, add it to `lib/labs.ts` and `components/LabTool.tsx`.
+
+Components available in MDX: `Mistake`, `Fix`, `Note`, `Key`, `Figure`, `Sources`, `Quiz`, `CompoundingCalc`,
+`TokenCost`, `LeadCheck` and `UrlAnatomy`. Code is highlighted at build time; ```` ```text ```` blocks stay plain.
+
+## Security
+
+- **Content-Security-Policy:** `scripts/csp.mjs` runs after every build. It hashes each page's inline scripts and
+  writes a per-page `<meta>` policy: scripts come only from `'self'` plus those exact hashes, with no
+  `unsafe-inline` or `unsafe-eval`. Frames, objects, workers and foreign forms are blocked.
+- **Headers** (`public/_headers`): `frame-ancestors 'none'`, HSTS, `nosniff`, `X-Frame-Options`, a strict
+  `Permissions-Policy`, COOP, and long immutable caching for hashed assets. The deploy smoke test fails if they're
+  missing.
+- **No third parties:** fonts, images and scripts are all first-party. Labs run entirely in the page and send nothing.
+- **Escaping:** JSON-LD escapes `<`, U+2028 and U+2029; plain code blocks are HTML-escaped. External links use
+  `rel="noopener noreferrer"`.
+- **CI:** read-only `GITHUB_TOKEN` and no persisted git credentials. Dependabot handles npm and Actions updates.
 
 ## Run it
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm run build      # static site in out/
+npm run brand      # rebuild the PNG icons and banner from the SVG logo
+npm run build      # static site in out/, with per-page CSP
+npm run preview    # build + wrangler dev (applies _headers like production)
 npm run deploy     # build + wrangler deploy (needs CLOUDFLARE_API_TOKEN, or `npx wrangler login`)
 ```
 
-Pushing to `main` deploys (`.github/workflows/deploy.yml`, needs the `CLOUDFLARE_API_TOKEN` repository secret).
-Pull requests are type-checked and built (`check.yml`).
+Pushing to `main` deploys (`.github/workflows/deploy.yml`, which needs the `CLOUDFLARE_API_TOKEN` repository
+secret). Pull requests are type-checked and built (`check.yml`).
 
-## Plan
+## Next
 
-**Now (v0, this page)**
-- [x] Logo as vector files (lockup, mark, favicon, social card)
-- [x] One page: animated logo, the promise, how a video works, the question, channel links
-- [x] SEO basics: title, description, Open Graph card, sitemap, robots, a 404 that catches the error
-- [x] Deploy to catchtheerror.com (+ www) on Cloudflare
-
-**Next, when there's a reason**
-- [ ] Latest videos on the page (YouTube feed, fetched at build time)
-- [ ] Email for the channel (`hello@catchtheerror.com` via Cloudflare Email Routing)
-- [ ] Newsletter / "send us a claim to check" form (first thing that needs a server: switch to OpenNext, above)
-- [ ] A page per video with its sources (the receipts), so every catch can be linked and found in search
-- [ ] Privacy-friendly analytics (Cloudflare Web Analytics)
+- [ ] Write the planned lessons (the dashed tiles in `lib/courses.ts`)
+- [ ] A newsletter for new lessons (the first server code: switch to `@opennextjs/cloudflare`; the CSP and headers
+      move into the Worker)
+- [ ] Privacy-friendly, cookieless analytics (Cloudflare Web Analytics), announced on `/privacy` first

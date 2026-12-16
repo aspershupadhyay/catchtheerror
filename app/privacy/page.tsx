@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import { ACCOUNTS, LegalPage } from "@/components/Legal";
+import { ACCOUNTS, EMAIL, LegalPage } from "@/components/Legal";
 
-export const metadata: Metadata = { title: "Privacy Policy", alternates: { canonical: "/privacy" } };
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "What Instagram data our studio touches and why, and what this website does and doesn't do: no cookies, no analytics, no trackers.",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function Page() {
   return (
-    <LegalPage title="Privacy Policy">
-      <p>Catch the Error makes short videos on AI and tech. We also run the Instagram account {ACCOUNTS[1]}. Behind both is a small private studio we built ourselves: it publishes our videos and helps us answer the people who write to us. It isn&rsquo;t a product, and nobody else can sign up to it. This page explains what Instagram data it touches, and why.</p>
+    <LegalPage title="Privacy Policy" updated="December 16, 2026">
+      <p>Catch the Error makes short videos and lessons on AI and tech. We also run the Instagram account {ACCOUNTS[1]}. Behind both is a small private studio we built ourselves: it publishes our videos and helps us answer the people who write to us. It isn&rsquo;t a product, and nobody else can sign up to it. This page explains what Instagram data it touches, and why. The last section covers this website.</p>
 
       <h2>What we receive</h2>
       <p>When you comment on one of our posts, send us a direct message, reply to our story, mention us in your story or open one of our ig.me links, Instagram passes that event to us through its official API. That includes your Instagram username or ID, what you wrote, which post it was on and when. If you message us, Instagram may also share your public name and profile picture.</p>
@@ -29,8 +33,14 @@ export default function Page() {
       <h2>Your choices</h2>
       <p>You can have everything we hold about you deleted at any time: <a href="/data-deletion">here&rsquo;s how</a>. Reply &ldquo;stop&rdquo; to any automatic message and you won&rsquo;t get another. You can also block or restrict the account on Instagram.</p>
 
+      <h2>This website</h2>
+      <p>catchtheerror.com is a set of static pages served by Cloudflare. It doesn&rsquo;t set cookies, doesn&rsquo;t run analytics, doesn&rsquo;t use ad pixels, and doesn&rsquo;t load fonts, scripts or images from anyone else. Like any web host, Cloudflare processes your IP address and basic request details to deliver pages and protect the site from attacks; we don&rsquo;t receive or keep logs that identify you.</p>
+      <p>Lesson progress (which lessons you&rsquo;ve marked done) is saved in your own browser&rsquo;s storage and never sent to us. Clearing your browser&rsquo;s site data removes it. Links to YouTube, Instagram and the sources we cite take you to other sites with their own policies.</p>
+
       <h2>Contact</h2>
-      <p>Write to <a href="mailto:hello@catchtheerror.com">hello@catchtheerror.com</a>, or send a direct message to {ACCOUNTS.join(" or ")} on Instagram.</p>
+      <p>
+        Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>, or send a direct message to {ACCOUNTS.join(" or ")} on Instagram.
+      </p>
     </LegalPage>
   );
 }

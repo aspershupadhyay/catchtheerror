@@ -1,0 +1,127 @@
+export const meta = {
+  slug: "tokens",
+  title: "Tokens: what AI actually reads",
+  description:
+    "Models don't read words or letters. They read tokens. What a token is, how a tokenizer is built, and why it decides your bill, your context window and those odd spelling slips.",
+  question: "What does a language model actually read, and why does that decide what you pay?",
+  myth: "One token is one word.",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-15",
+  outcomes: [
+    "Explain what a token is, and why models see chunks instead of letters",
+    "Build a tiny tokenizer yourself, in 20 lines of Python",
+    "Estimate what a prompt costs before you send it",
+  ],
+};
+
+Every price list, every context window and every "the model can't spell" screenshot comes back to one idea: a language model doesn't see your text the way you do. Before a single calculation happens, your words are cut into **tokens**, and the model only ever sees those.
+
+## What a token is
+
+A token is a chunk of text from a fixed list, called the vocabulary. Common words are usually one token each. Rarer words get split into pieces. Spaces and punctuation are part of tokens too.
+
+So a sentence you see as words, the model sees as a list of numbers, one per chunk, roughly like this:
+
+```text
+"The answer is in the footnotes"
+→ ["The", " answer", " is", " in", " the", " foot", "notes"]
+→ [791, 4320, 374, 304, 279, 4579, 18543]
+```
+
+<Note>
+The split and the numbers above are illustrative. Every model family has its own tokenizer, and the same sentence can come out as a different number of tokens in each.
+</Note>
+
+<Mistake title="“One token is one word.”">
+Close enough for a napkin, wrong for a budget. In English, a token averages about **three quarters of a word** (roughly four characters), so 1,000 words is around 1,300 tokens. Code, numbers, names and most languages other than English usually take more tokens per word.
+</Mistake>
+
+## How a tokenizer is built
+
+Most tokenizers start from a method called **byte-pair encoding** (BPE). The idea fits in one sentence: start with single characters, then repeatedly glue together the pair that appears most often, until the vocabulary is as big as you want.
+
+Here it is in Python, small enough to read in a minute:
+
+```python
+from collections import Counter
+
+def merge(tokens, pair):
+    out, i = [], 0
+    while i < len(tokens):
+        if i < len(tokens) - 1 and (tokens[i], tokens[i + 1]) == pair:
+            out.append(tokens[i] + tokens[i + 1])   # glue the pair into one token
+            i += 2
+        else:
+            out.append(tokens[i])
+            i += 1
+    return out
+
+# Real tokenizers split on spaces first; then they learn merges across all the words.
+words = [list(w) for w in "low lower lowest slow slower".split()]
+for step in range(1, 5):
+    pairs = Counter(p for w in words for p in zip(w, w[1:]))
+    pair = pairs.most_common(1)[0][0]
+    words = [merge(w, pair) for w in words]
+    print(f"merge {step}: {pair[0]!r} + {pair[1]!r} -> {words}")
+```
+
+Run it and you get:
+
+```text
+merge 1: 'l' + 'o' -> [['lo', 'w'], ['lo', 'w', 'e', 'r'], ['lo', 'w', 'e', 's', 't'], ['s', 'lo', 'w'], ['s', 'lo', 'w', 'e', 'r']]
+merge 2: 'lo' + 'w' -> [['low'], ['low', 'e', 'r'], ['low', 'e', 's', 't'], ['s', 'low'], ['s', 'low', 'e', 'r']]
+merge 3: 'low' + 'e' -> [['low'], ['lowe', 'r'], ['lowe', 's', 't'], ['s', 'low'], ['s', 'lowe', 'r']]
+merge 4: 'lowe' + 'r' -> [['low'], ['lower'], ['lowe', 's', 't'], ['s', 'low'], ['s', 'lower']]
+```
+
+After four merges, `lower` is a single token, while `lowest` is still three pieces. Frequent text gets short, cheap encodings. Rare text gets chopped up. Real tokenizers do exactly this over billions of words, and stop at a vocabulary of tens of thousands to a few hundred thousand tokens.
+
+<Key>Tokens are compression. Whatever showed up often in the training data is cheap; everything else is expensive.</Key>
+
+## Why it matters to you
+
+### 1. You pay per token
+
+API prices are quoted per **million tokens**, and output usually costs several times more than input. Take a model listed at $3 per million input tokens and $15 per million output (prices change, so check the provider's current page). At those rates a model that writes long answers costs far more than one that reads long documents.
+
+Try your own numbers:
+
+<TokenCost />
+
+### 2. Context windows are measured in tokens
+
+"A million-token context" sounds like a million words. At about 0.75 words per token, it's closer to 750,000 English words, and fewer in code or in many other languages.
+
+### 3. The model can't see letters
+
+Ask an older model how many r's are in "strawberry" and it might miss one. It isn't being careless: if the word arrives as a couple of chunks, it never saw the individual letters. To answer, it has to have learned how each chunk is spelled. Newer models are much better at this, often because they reason step by step or write code to count, but the underlying view is still tokens.
+
+<Fix>
+When letters matter (counting, spelling, exact formats), ask the model to spell the word out first, or to use a tool such as code that works on characters.
+</Fix>
+
+### 4. Not every language costs the same
+
+Tokenizers are trained mostly on English text, so the same sentence can take noticeably more tokens in other languages. Researchers have measured differences of several times between languages for the same content. That means higher bills and smaller effective context for those users.
+
+<Quiz
+  question="A model keeps miscounting the letters in a long word. What's the most likely reason?"
+  options={[
+    "It wasn't trained on that word",
+    "It reads tokens, chunks of text, not individual letters",
+    "Its context window is too small",
+    "Counting is disabled for safety",
+  ]}
+  answer={1}
+  explain="The word reaches the model as a few chunks. It has to have learned how each chunk is spelled to count its letters. Asking it to spell the word out first helps."
+/>
+
+## The one-line version
+
+When someone quotes a price, a context size or a speed in tokens, translate it back into words for the kind of text you have. That's the number you'll actually live with.
+
+<Sources>
+- Sennrich, Haddow & Birch, [“Neural Machine Translation of Rare Words with Subword Units”](https://arxiv.org/abs/1508.07909) (ACL 2016): byte-pair encoding for language models.
+- Petrov, La Malfa, Torr & Bibi, [“Language Model Tokenizers Introduce Unfairness Between Languages”](https://arxiv.org/abs/2305.15425) (NeurIPS 2023).
+</Sources>

@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { ACCOUNTS, LegalPage } from "@/components/Legal";
 
-export const metadata: Metadata = { title: "Terms of Service", alternates: { canonical: "/terms" } };
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description: "The terms for catchtheerror.com and the messages you get from our Instagram accounts.",
+  alternates: { canonical: "/terms" },
+};
 
 export default function Page() {
   return (
-    <LegalPage title="Terms of Service">
+    <LegalPage title="Terms of Service" updated="November 12, 2026">
       <p>These terms cover catchtheerror.com and the messages you get from {ACCOUNTS.join(" and ")} on Instagram.</p>
 
       <h2>Automatic replies</h2>
