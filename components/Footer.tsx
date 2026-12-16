@@ -18,7 +18,7 @@ export default function Footer() {
         {/* the sign-off: the mark, big, with the tile still out of place */}
         <div className="grid gap-10 border-b border-white/10 py-16 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:items-end">
           <div>
-            <p className="head max-w-[16ch] text-[clamp(34px,24px+2.6vw,64px)] leading-[0.98]">
+            <p className="head max-w-[22ch] text-display">
               Learn one thing today. <span className="text-chalk/45">Most lessons take under ten minutes.</span>
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -31,7 +31,7 @@ export default function Footer() {
             </div>
           </div>
           <div className="text-chalk/80 md:justify-self-end" aria-hidden="true">
-            <TileRow states={["done", "done", "done", "done", "here", "open", "open", "soon"]} className="text-[22px] text-chalk" tile="w-[1em]" />
+            <TileRow states={["done", "done", "done", "done", "here", "open", "open", "soon"]} className="text-xl text-chalk" tile="w-[1em]" />
             <p className="mt-3 font-mono text-2xs uppercase tracking-label text-chalk/45">one tile per lesson</p>
           </div>
         </div>
@@ -53,7 +53,7 @@ export default function Footer() {
                 <li key={c.slug}>
                   <Link href={c.href} className={`${a} text-chalk/75! hover:text-chalk!`}>
                     {c.title}
-                    {c.status === "soon" ? <span className="ml-1.5 font-mono text-[10px] uppercase text-chalk/40">soon</span> : null}
+                    {c.status === "soon" ? <span className="ml-1.5 font-mono text-2xs uppercase text-chalk/40">soon</span> : null}
                   </Link>
                 </li>
               ))}

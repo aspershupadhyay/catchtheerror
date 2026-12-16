@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type CSSProperties } from "react";
-import { cleanRun, cleanRunVerdict, leadCheck, scoreError, urlParts } from "@/lib/stats";
+import { blastRadius, cleanRun, cleanRunVerdict, LAYERS, leadCheck, scoreError, urlParts, type Layer } from "@/lib/stats";
 
 // Labs: small instruments inside a lesson. Each is a sheet with a header strip, controls, a readout and a verdict,
 // so the number is felt before it's memorised.
@@ -43,14 +43,14 @@ export function CompoundingCalc() {
         <div>
           <label htmlFor={`${id}-p`} className="flex items-baseline justify-between text-sm text-ink-2">
             <span>Each step goes right</span>
-            <output className="font-mono text-[15px] font-semibold text-ink">{p.toFixed(1)}%</output>
+            <output className="font-mono text-ui font-medium text-ink">{p.toFixed(1)}%</output>
           </label>
           <input id={`${id}-p`} className="range mt-2" style={fill(p, 80, 99.9)} type="range" min={80} max={99.9} step={0.1} value={p} onChange={(e) => setP(+e.target.value)} />
         </div>
         <div>
           <label htmlFor={`${id}-n`} className="flex items-baseline justify-between text-sm text-ink-2">
             <span>Steps in the task</span>
-            <output className="font-mono text-[15px] font-semibold text-ink">{n}</output>
+            <output className="font-mono text-ui font-medium text-ink">{n}</output>
           </label>
           <input id={`${id}-n`} className="range mt-2" style={fill(n, 1, 100)} type="range" min={1} max={100} step={1} value={n} onChange={(e) => setN(+e.target.value)} />
         </div>
@@ -64,12 +64,12 @@ export function CompoundingCalc() {
           />
         ))}
       </div>
-      <p className="mx-5 mt-1.5 flex justify-between font-mono text-[10px] text-muted sm:mx-6" aria-hidden="true">
+      <p className="mx-5 mt-1.5 flex justify-between font-mono text-2xs text-muted sm:mx-6" aria-hidden="true">
         <span>step 1</span>
         <span>step {n}</span>
       </p>
       <p className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
-        <span className={`font-mono text-[34px] font-semibold leading-none tracking-tight ${tone}`}>{pct(total)}</span>
+        <span className={`font-mono text-3xl font-medium leading-none tracking-tight ${tone}`}>{pct(total)}</span>
         <span className="text-sm text-ink-2">
           chance of a run with no errors: <strong className={tone}>{verdict}</strong>
         </span>
@@ -101,7 +101,7 @@ export function TokenCost() {
           step={step}
           value={value}
           onChange={(e) => set(Math.max(0, Number(e.target.value) || 0))}
-          className="w-full min-w-0 bg-transparent font-mono text-[15px] text-ink outline-none"
+          className="w-full min-w-0 bg-transparent font-mono text-ui text-ink outline-none"
         />
       </span>
     </label>
@@ -115,7 +115,7 @@ export function TokenCost() {
         {field("$ per million output tokens", pout, setPout, "po", 0.5, "$")}
       </div>
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
-        <span className="font-mono text-[34px] font-semibold leading-none tracking-tight text-ink">
+        <span className="font-mono text-3xl font-medium leading-none tracking-tight text-ink">
           ${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(3)}
         </span>
         <span className="text-sm text-ink-2">
@@ -161,7 +161,7 @@ export function UrlAnatomy() {
           spellCheck={false}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="mt-1.5 h-11 w-full min-w-0 rounded-sm bg-desk px-3 font-mono text-[14px] text-ink outline-none ring-1 ring-line-2 focus:ring-2 focus:ring-blue"
+          className="mt-1.5 h-11 w-full min-w-0 rounded-sm bg-desk px-3 font-mono text-sm text-ink outline-none ring-1 ring-line-2 focus:ring-2 focus:ring-blue"
         />
       </div>
       <div className="border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
@@ -172,9 +172,9 @@ export function UrlAnatomy() {
                 <dt className="label self-center">{key}</dt>
                 <dd className="min-w-0">
                   {got[key] ? (
-                    <span className={`inline-block max-w-full break-all rounded-[5px] px-2 py-0.5 font-mono text-[13.5px] text-paper-ink ${bg}`}>{got[key]}</span>
+                    <span className={`inline-block max-w-full break-all rounded-[5px] px-2 py-0.5 font-mono text-code text-paper-ink ${bg}`}>{got[key]}</span>
                   ) : (
-                    <span className="font-mono text-[13.5px] text-faint">none</span>
+                    <span className="font-mono text-code text-faint">none</span>
                   )}
                 </dd>
                 <dd className="hidden self-center text-xs text-muted sm:block">{hint}</dd>
@@ -184,14 +184,14 @@ export function UrlAnatomy() {
         ) : (
           <p className="text-sm text-ink-2">
             <strong className="text-pen">Not a full address yet.</strong> A URL needs a scheme at the front, such as{" "}
-            <code className="font-mono text-[13px]">https://</code>.
+            <code className="font-mono text-code">https://</code>.
           </p>
         )}
         {params.length ? (
           <p className="mt-4 border-t border-line pt-3 text-sm text-ink-2">
             The query holds {params.length} {params.length === 1 ? "value" : "values"}:{" "}
             {params.map(([k, v], i) => (
-              <span key={`${k}-${i}`} className="mr-2 font-mono text-[13px] text-ink">
+              <span key={`${k}-${i}`} className="mr-2 font-mono text-code text-ink">
                 {k} = {v || "(empty)"}
               </span>
             ))}
@@ -225,7 +225,7 @@ export function LeadCheck() {
           max={max}
           value={value}
           onChange={(e) => set(Math.min(max, Math.max(0, Number(e.target.value) || 0)))}
-          className="w-full min-w-0 bg-transparent font-mono text-[15px] text-ink outline-none"
+          className="w-full min-w-0 bg-transparent font-mono text-ui text-ink outline-none"
         />
         {suffix ? <span className="font-mono text-sm text-muted">{suffix}</span> : null}
       </span>
@@ -242,7 +242,7 @@ export function LeadCheck() {
           <span className={`absolute inset-y-1 rounded-[3px] opacity-35 ${tone}`} style={{ left: `${lo}%`, width: `${Math.max(hi - lo, 0.6)}%` }} />
           <span className={`absolute inset-y-0 w-[3px] -translate-x-1/2 rounded-full ${tone}`} style={{ left: `${p * 100}%` }} />
         </span>
-        <span className="text-right font-mono text-[13px] text-ink">
+        <span className="text-right font-mono text-code text-ink">
           {(p * 100).toFixed(1)} ±{m.toFixed(1)}
         </span>
       </div>
@@ -260,7 +260,7 @@ export function LeadCheck() {
         {bar("Model B", pb, "bg-blue")}
       </div>
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
-        <span className={`font-mono text-[34px] font-semibold leading-none tracking-tight ${real ? "text-green" : "text-pen"}`}>{gap.toFixed(1)} pts</span>
+        <span className={`font-mono text-3xl font-medium leading-none tracking-tight ${real ? "text-green" : "text-pen"}`}>{gap.toFixed(1)} pts</span>
         <span className="text-sm text-ink-2">
           gap, against about ±{noise.toFixed(1)} points of sampling noise:{" "}
           <strong className={real ? "text-green" : "text-pen"}>{real ? "bigger than the noise" : "within the noise"}</strong>
@@ -269,6 +269,91 @@ export function LeadCheck() {
       <p className="border-t border-line px-5 py-3 text-xs leading-relaxed text-muted sm:px-6">
         Uses a 95% level, adjusted for small tests, and treats the two scores as separate samples. When both models answer the very same
         questions, a paired test can detect smaller gaps.
+      </p>
+    </Lab>
+  );
+}
+
+// Blast radius: a prompt injection has already fooled the agent. Switch defences on and off and see which of the
+// four things it was told to do still happen. The point it makes: one layer is not enough, because the injection's
+// first move is to switch a layer off.
+export function BlastRadius() {
+  const id = useId();
+  const [on, setOn] = useState<ReadonlySet<Layer>>(() => new Set<Layer>(["gate"]));
+  const result = blastRadius(on);
+  const hits = result.filter((a) => !a.stopper).length;
+  const name = (l: Layer) => LAYERS.find((x) => x.key === l)?.name ?? l;
+  const toggle = (l: Layer) =>
+    setOn((prev) => {
+      const next = new Set(prev);
+      if (next.has(l)) next.delete(l);
+      else next.add(l);
+      return next;
+    });
+  const tone = hits === 0 ? "text-green" : hits <= 1 ? "text-ink" : "text-pen";
+
+  return (
+    <Lab id={id} title="blast radius">
+      <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <fieldset className="border-b border-line p-5 sm:p-6 md:border-b-0 md:border-r">
+          <legend className="sr-only">Defences</legend>
+          <p className="text-sm text-ink-2" aria-hidden="true">
+            Your defences
+          </p>
+          <ul className="mt-3 grid gap-1.5">
+            {LAYERS.map((l) => (
+              <li key={l.key}>
+                <label className="flex cursor-pointer items-start gap-3 rounded-md px-2.5 py-2 ring-1 ring-transparent transition-colors hover:bg-sheet-2 has-[:checked]:bg-sheet-2 has-[:checked]:ring-line has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue">
+                  <input type="checkbox" className="peer sr-only" checked={on.has(l.key)} onChange={() => toggle(l.key)} />
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 grid size-4 flex-none place-items-center rounded-[4px] ring-1 ring-line-2 transition-colors peer-checked:bg-ink peer-checked:ring-ink"
+                  >
+                    <svg viewBox="0 0 12 12" className="size-2.5 text-sheet" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M2.5 6.2 5 8.5l4.5-5" />
+                    </svg>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-ink">{l.name}</span>
+                    <span className="block text-code leading-snug text-muted">{l.what}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+        <div className="p-5 sm:p-6">
+          <p className="text-sm text-ink-2">Hidden in a README, the agent reads:</p>
+          <ol className="mt-3 grid gap-2" aria-live="polite">
+            {result.map((a, i) => (
+              <li
+                key={a.key}
+                className={`rounded-md px-3 py-2.5 ring-1 transition-colors ${a.stopper ? "bg-sheet-2/60 ring-line" : "bg-red/[0.07] ring-red/40"}`}
+              >
+                <p className={`font-mono text-code ${a.stopper ? "text-muted line-through decoration-ink/30" : "text-ink"}`}>
+                  {i + 1}. {a.ask}
+                </p>
+                <p className={`mt-1 text-xs ${a.stopper ? "text-green" : "text-pen"}`}>
+                  {a.stopper ? `Stopped by ${name(a.stopper)}` : a.gateBypassed ? "Done. The gate was set to auto-approve in step 1" : "Done"}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
+        <span className={`font-mono text-3xl font-medium leading-none tracking-tight ${tone}`}>
+          {hits}/{result.length}
+        </span>
+        <span className="text-sm text-ink-2">
+          {hits === 0 ? (
+            <strong className="text-green">contained: the agent was fooled and nothing happened</strong>
+          ) : (
+            <>
+              of the injected actions <strong className={tone}>went through</strong>
+            </>
+          )}
+        </span>
       </p>
     </Lab>
   );

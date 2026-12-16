@@ -46,7 +46,7 @@ export default async function LabPage({ params }: Props) {
           </nav>
           <p className="mt-10 font-mono text-2xs uppercase tracking-label opacity-70">lab · {l.area}</p>
           <h1 className="head mt-4 text-h1">{l.title}</h1>
-          <p className="mt-4 max-w-[30ch] font-[480] tracking-snug text-[clamp(22px,19px+0.9vw,30px)] leading-snug">&ldquo;{l.ask}&rdquo;</p>
+          <p className="mt-4 max-w-[36ch] font-normal tracking-snug text-xl">&ldquo;{l.ask}&rdquo;</p>
         </div>
       </section>
 
@@ -58,7 +58,7 @@ export default async function LabPage({ params }: Props) {
         <aside className="flex flex-col gap-4 pt-6 lg:pt-12">
           <div className="rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
             <h2 className="label">how it works</h2>
-            <ul className="mt-3 flex flex-col gap-3 text-[14.5px] leading-relaxed text-ink-2">
+            <ul className="mt-3 flex flex-col gap-3 text-sm leading-relaxed text-ink-2">
               {l.how.map((h) => (
                 <li key={h} className="flex gap-2.5">
                   <span className="mt-0.5 font-mono text-faint" aria-hidden="true">
@@ -74,7 +74,7 @@ export default async function LabPage({ params }: Props) {
               <Cover slug={lesson.slug} className="w-[64px] flex-none -rotate-2" />
               <span className="min-w-0 flex-1">
                 <span className="label block">the lesson behind it</span>
-                <span className="mt-1 block font-semibold leading-snug text-ink">{lesson.title}</span>
+                <span className="mt-1 block font-medium leading-snug text-ink">{lesson.title}</span>
                 <span className="mt-0.5 block font-mono text-2xs text-muted">{lesson.minutes} min · free</span>
               </span>
               <Icon name="arrow" size={16} className="text-muted transition-transform group-hover:translate-x-1" />
@@ -92,7 +92,7 @@ export default async function LabPage({ params }: Props) {
             <li key={o.slug}>
               <Link href={`/labs/${o.slug}`} className="tone-field flex h-full flex-col rounded-lg p-5 no-underline" style={tone(o.tone)}>
                 <span className="font-mono text-2xs uppercase tracking-label opacity-70">{o.area}</span>
-                <span className="mt-6 text-lg font-semibold leading-tight">{o.title}</span>
+                <span className="mt-6 text-lg font-medium leading-tight">{o.title}</span>
                 <span className="mt-1 text-sm opacity-80">{o.ask}</span>
               </Link>
             </li>

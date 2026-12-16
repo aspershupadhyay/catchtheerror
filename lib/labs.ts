@@ -68,6 +68,20 @@ export const LABS: readonly Lab[] = [
     area: "Web",
     tone: "sage",
   },
+  {
+    slug: "blast-radius",
+    title: "Blast radius",
+    ask: "If an agent gets fooled, what can the attacker actually get done?",
+    description: "An injection has already fooled the agent. Switch defences on and off and see which of the attacker's four steps still happen.",
+    how: [
+      "Each step the injected text asks for can be stopped by certain defences: reading a key by least privilege or a sandbox, sending it out by an allowlist or an approval gate, and so on.",
+      "The first step switches the agent to auto-approve. If nothing locks the config, the approval gate stops nothing after that. That's why one layer is never enough.",
+      "It's a model, not a real agent: real tools differ in what each defence covers. Nothing you click is sent anywhere.",
+    ],
+    lesson: "prompt-injection",
+    area: "AI",
+    tone: "clay",
+  },
 ];
 
 export const labBySlug = (slug: string) => LABS.find((l) => l.slug === slug);

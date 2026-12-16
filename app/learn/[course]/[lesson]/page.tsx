@@ -64,7 +64,7 @@ export default async function LessonPage({ params }: Props) {
         <Curriculum course={courseRef} modules={modules} current={l.slug} />
         <div className="mt-8 border-t border-line pt-5">
           <p className="label px-2.5">library</p>
-          <ul className="mt-2 flex flex-col text-[13.5px]">
+          <ul className="mt-2 flex flex-col text-code">
             {[
               ["/learn", "book", "All courses"],
               ["/labs", "flask", "Labs"],
@@ -117,7 +117,7 @@ export default async function LessonPage({ params }: Props) {
             <p className="mt-5 font-mono text-2xs uppercase tracking-label text-paper-ink/70">
               module {String(l.module.n).padStart(2, "0")} · {l.module.title} · lesson {l.code}
             </p>
-            <h1 id="lesson-title" className="head mt-3 max-w-[20ch] text-[clamp(32px,22px+2vw,48px)] leading-[1.04]">
+            <h1 id="lesson-title" className="head mt-3 max-w-[20ch] text-h1">
               {l.title}
             </h1>
             <p className="mt-4 max-w-[56ch] text-lede text-paper-ink/80">{l.description}</p>
@@ -149,7 +149,7 @@ export default async function LessonPage({ params }: Props) {
             <p className="label inline-flex items-center gap-2">
               <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> the question
             </p>
-            <p className="mt-3 font-[480] tracking-snug text-[clamp(19px,17px+0.5vw,23px)] leading-snug text-ink">{l.question}</p>
+            <p className="mt-3 font-normal tracking-snug text-lg text-ink">{l.question}</p>
             <p className="mt-4 border-t border-line pt-3 text-sm text-muted">
               Most people start out believing: <span className="text-ink-2">&ldquo;{l.myth}&rdquo;</span>
             </p>
@@ -158,7 +158,7 @@ export default async function LessonPage({ params }: Props) {
             <p className="label inline-flex items-center gap-1.5 text-green!">
               <Icon name="check" size={13} /> by the end you can
             </p>
-            <ul className="mt-3 flex flex-col gap-2.5 text-[14.5px] leading-snug text-ink-2">
+            <ul className="mt-3 flex flex-col gap-2.5 text-sm leading-snug text-ink-2">
               {l.outcomes.map((o) => (
                 <li key={o} className="flex gap-2.5">
                   <span className="mt-0.5 font-mono text-faint" aria-hidden="true">
@@ -180,7 +180,7 @@ export default async function LessonPage({ params }: Props) {
             {lab ? (
               <Link href={`/labs/${lab.slug}`} className="mt-8 block rounded-md bg-sheet p-4 no-underline shadow-paper ring-1 ring-line hover:ring-line-2">
                 <span className="label block">lab</span>
-                <span className="mt-1 block text-[13.5px] font-semibold leading-snug text-ink">{lab.title}</span>
+                <span className="mt-1 block text-code font-medium leading-snug text-ink">{lab.title}</span>
                 <span className="mt-1 block text-xs text-muted">Open the tool on its own page →</span>
               </Link>
             ) : null}
@@ -197,13 +197,13 @@ export default async function LessonPage({ params }: Props) {
               <Cover slug={next.slug} className="w-[92px] flex-none -rotate-2 transition-transform duration-500 ease-spring group-hover:rotate-0 sm:w-[110px]" />
               <span className="min-w-0 flex-1">
                 <span className="font-mono text-2xs text-muted">{next.code}</span>
-                <span className="mt-1 block text-xl font-[580] leading-tight tracking-tight text-ink">{next.title}</span>
+                <span className="mt-1 block text-xl font-head leading-tight tracking-tight text-ink">{next.title}</span>
                 <span className="mt-2 line-clamp-2 block text-sm text-ink-2">{next.description}</span>
               </span>
               <Icon name="arrow" className="hidden text-muted transition-transform group-hover:translate-x-1 sm:block" />
             </Link>
           ) : (
-            <p className="mt-4 max-w-[52ch] font-[480] tracking-snug text-xl leading-snug">
+            <p className="mt-4 max-w-[52ch] font-normal tracking-snug text-xl leading-snug">
               More lessons are being written for this course. Meanwhile,{" "}
               {other ? (
                 <>

@@ -6,9 +6,12 @@ import type { Tone } from "@/lib/courses";
 
 function Question() {
   return (
-    <div className="rotate-[-2deg] rounded-[3px] bg-sticky p-4 pb-5 shadow-[0_14px_20px_-10px_rgb(48_36_22/0.45)]">
-      <p className="font-[480] tracking-snug text-[19px] leading-tight">You press Enter. What happens in the next second?</p>
-      <p className="mt-3 text-[12px] opacity-70">
+    <div className="rounded-lg bg-paper p-4 shadow-paper">
+      <p className="flex items-center gap-2 font-mono text-2xs uppercase tracking-label opacity-60">
+        <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" /> the question
+      </p>
+      <p className="mt-2 text-ui font-medium leading-snug tracking-snug">You press Enter. What happens in the next second?</p>
+      <p className="mt-3 border-t border-black/10 pt-2 text-xs opacity-70">
         Most people think: <s className="decoration-red decoration-2">&ldquo;it downloads one page&rdquo;</s>
       </p>
     </div>
@@ -18,7 +21,7 @@ function Question() {
 function Picture() {
   const steps = ["DNS", "TCP", "TLS", "HTTP"];
   return (
-    <div className="flex flex-col gap-1.5 font-mono text-[11px]">
+    <div className="flex flex-col gap-1.5 font-mono text-2xs">
       {steps.map((s, i) => (
         <span key={s} className="flex items-center gap-2" style={{ marginLeft: `${i * 22}px` }}>
           <span className="rounded-[5px] bg-[var(--tone-deep)] px-2.5 py-1 text-paper">{s}</span>
@@ -33,16 +36,16 @@ function Picture() {
 function Touch() {
   return (
     <div className="rounded-lg bg-paper p-4 shadow-paper">
-      <div className="flex justify-between font-mono text-[11px] opacity-70">
+      <div className="flex justify-between font-mono text-2xs opacity-70">
         <span>each step right</span>
-        <b className="font-semibold">95%</b>
+        <b className="font-medium">95%</b>
       </div>
       <div className="relative mt-3 h-1.5 rounded-full bg-black/10">
         <i className="absolute inset-y-0 left-0 w-[78%] rounded-full bg-paper-ink" />
         <i className="absolute left-[78%] top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-paper ring-2 ring-paper-ink" />
       </div>
-      <p className="mt-4 font-mono text-[26px] font-semibold leading-none text-[#c0291d]">
-        36%<span className="ml-2 align-middle text-[11px] font-normal text-paper-ink/60">clean runs at step 20</span>
+      <p className="mt-4 font-mono text-xl font-medium leading-none text-[#c0291d]">
+        36%<span className="ml-2 align-middle text-2xs font-normal text-paper-ink/60">clean runs at step 20</span>
       </p>
     </div>
   );
@@ -50,16 +53,16 @@ function Touch() {
 
 function Check() {
   return (
-    <div className="flex flex-col gap-2 text-[13px]">
+    <div className="flex flex-col gap-2 text-code">
       <p className="flex items-center gap-2.5 rounded-md bg-paper px-3 py-2 opacity-60">
-        <span className="grid size-4 place-items-center rounded-[4px] ring-[1.5px] ring-current text-[10px]">✕</span>
+        <span className="grid size-4 place-items-center rounded-[4px] ring-[1.5px] ring-current text-2xs">✕</span>
         <s>One server sends the page</s>
       </p>
-      <p className="flex items-center gap-2.5 rounded-md bg-paper px-3 py-2 font-semibold shadow-paper">
-        <span className="grid size-4 place-items-center rounded-[4px] bg-[#157347] text-[10px] text-white">✓</span>
+      <p className="flex items-center gap-2.5 rounded-md bg-paper px-3 py-2 font-medium shadow-paper">
+        <span className="grid size-4 place-items-center rounded-[4px] bg-[#157347] text-2xs text-white">✓</span>
         Four systems hand it over
       </p>
-      <p className="mt-1 flex gap-1.5 font-mono text-[10px] uppercase tracking-label opacity-70">
+      <p className="mt-1 flex gap-1.5 font-mono text-2xs uppercase tracking-label opacity-70">
         {["MDN", "HPBN", "WHATWG"].map((s) => (
           <span key={s} className="rounded-[4px] bg-black/[0.07] px-1.5 py-0.5">
             {s}
@@ -81,17 +84,14 @@ export default function LessonAnatomy() {
   return (
     <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {PANELS.map(({ n, title, line, tone: t, Visual }) => (
-        <li key={n} className="tone-field flex min-h-[360px] flex-col rounded-xl p-6" style={tone(t)}>
-          <span className="flex items-start justify-between">
-            <span className="font-mono text-2xs uppercase tracking-label opacity-60">step</span>
-            <span className="text-[44px] font-[620] leading-[0.8] tracking-[-0.04em]">{n}</span>
-          </span>
-          <div className="my-auto py-8">
+        <li key={n} className="tone-field flex min-h-[300px] flex-col rounded-lg p-5" style={tone(t)}>
+          <span className="font-mono text-2xs uppercase tracking-label opacity-60">step {n}</span>
+          <div className="my-auto py-6">
             <Visual />
           </div>
           <span>
-            <span className="block text-[21px] font-[600] leading-tight tracking-snug">{title}</span>
-            <span className="mt-1 block text-[13.5px] opacity-70">{line}</span>
+            <span className="block text-lg font-medium leading-tight tracking-snug">{title}</span>
+            <span className="mt-1 block text-code opacity-70">{line}</span>
           </span>
         </li>
       ))}

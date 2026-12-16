@@ -71,7 +71,7 @@ export default function Header({ start }: { start: string }) {
                     <Link
                       href={n.href}
                       aria-current={on ? "page" : undefined}
-                      className={`inline-flex h-[30px] items-center rounded-[8px] px-3 text-[14px] font-[520] no-underline transition-[color,background-color,box-shadow] duration-200 ${
+                      className={`inline-flex h-[30px] items-center rounded-[8px] px-3 text-sm font-medium no-underline transition-[color,background-color,box-shadow] duration-200 ${
                         on ? "bg-sheet text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--color-line)]" : "text-ink-2 hover:text-ink"
                       }`}
                     >
@@ -87,11 +87,11 @@ export default function Header({ start }: { start: string }) {
             <button
               type="button"
               onClick={openSearch}
-              className="hidden h-9 w-[min(240px,22vw)] items-center gap-2 rounded-[10px] bg-sheet pl-3 pr-1.5 text-left text-[13.5px] text-muted shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-line transition-[box-shadow,color] hover:text-ink-2 hover:ring-line-2 lg:flex"
+              className="hidden h-9 w-[min(240px,22vw)] items-center gap-2 rounded-[10px] bg-sheet pl-3 pr-1.5 text-left text-code text-muted shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-line transition-[box-shadow,color] hover:text-ink-2 hover:ring-line-2 lg:flex"
             >
               <Icon name="search" size={15} />
               <span className="flex-1 truncate">Search the library</span>
-              <kbd className="rounded-[5px] bg-sheet-2 px-1.5 py-px font-mono text-[11px] text-muted ring-1 ring-line">{mod}K</kbd>
+              <kbd className="rounded-[5px] bg-sheet-2 px-1.5 py-px font-mono text-2xs text-muted ring-1 ring-line">{mod}K</kbd>
             </button>
             <button
               type="button"
@@ -153,8 +153,8 @@ export default function Header({ start }: { start: string }) {
                   className="grid grid-cols-[2.5rem_1fr] items-baseline gap-y-1 py-5 no-underline"
                 >
                   <span className="label">0{i + 1}</span>
-                  <span className="head text-[40px] leading-none">{n.label}</span>
-                  <span className="col-start-2 font-[480] tracking-snug text-lg text-muted">{n.hint}</span>
+                  <span className="head text-3xl leading-none">{n.label}</span>
+                  <span className="col-start-2 font-normal tracking-snug text-lg text-muted">{n.hint}</span>
                 </Link>
               </li>
             ))}

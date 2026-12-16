@@ -12,7 +12,7 @@ export function Mistake({ title, children }: { title: string; children: ReactNod
       <p className="label inline-flex items-center gap-1.5 text-pen!">
         <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> common misconception
       </p>
-      <p className="mt-2 font-[480] tracking-snug text-[1.18em] leading-snug text-ink">{title}</p>
+      <p className="mt-2 font-normal tracking-snug text-[1.18em] leading-snug text-ink">{title}</p>
       <div className={body}>{children}</div>
     </aside>
   );
@@ -41,7 +41,7 @@ export function Note({ children }: { children: ReactNode }) {
 // A line to keep, run through the highlighter.
 export function Key({ children }: { children: ReactNode }) {
   return (
-    <p className="key font-[480] tracking-snug text-[1.22em] leading-[1.45] text-ink">
+    <p className="key font-normal tracking-snug text-[1.22em] leading-[1.45] text-ink">
       <mark className="hl">{children}</mark>
     </p>
   );

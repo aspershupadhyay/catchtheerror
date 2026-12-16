@@ -40,7 +40,7 @@ export default function GlossaryList({ terms }: { terms: Row[] }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Filter: token, cache, DNS…"
-            className="w-full min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted"
+            className="w-full min-w-0 bg-transparent text-ui text-ink outline-none placeholder:text-muted"
           />
         </label>
         <div className="flex gap-1.5" role="group" aria-label="Area">
@@ -65,20 +65,20 @@ export default function GlossaryList({ terms }: { terms: Row[] }) {
         <div className="mt-6 flex flex-col">
           {groups.map(([letter, rows]) => (
             <section key={letter} aria-labelledby={`l-${letter}`} className="grid gap-4 border-t border-line py-7 md:grid-cols-[5rem_minmax(0,1fr)]">
-              <h2 id={`l-${letter}`} className="head text-[44px] leading-none text-faint">
+              <h2 id={`l-${letter}`} className="head text-3xl leading-none text-faint">
                 {letter}
               </h2>
               <dl className="flex flex-col gap-6">
                 {rows.map((t) => (
                   <div key={t.id} id={t.id} className="grid gap-x-8 gap-y-1.5 md:grid-cols-[minmax(0,0.55fr)_minmax(0,1fr)]">
                     <dt>
-                      <span className="block text-[19px] font-semibold tracking-snug text-ink">{t.term}</span>
+                      <span className="block text-lg font-medium tracking-snug text-ink">{t.term}</span>
                       {t.also ? <span className="mt-0.5 block text-sm text-muted">{t.also}</span> : null}
-                      <span className="mt-1.5 flex h-5 w-fit items-center rounded-[5px] bg-sheet-2 px-1.5 font-mono text-[10px] uppercase tracking-label text-muted ring-1 ring-line">
+                      <span className="mt-1.5 flex h-5 w-fit items-center rounded-[5px] bg-sheet-2 px-1.5 font-mono text-2xs uppercase tracking-label text-muted ring-1 ring-line">
                         {t.area}
                       </span>
                     </dt>
-                    <dd className="text-[15.5px] leading-relaxed text-ink-2">
+                    <dd className="text-ui leading-relaxed text-ink-2">
                       {t.def}
                       {t.lessonHref ? (
                         <Link href={t.lessonHref} className="link mt-1.5 block w-fit text-sm text-ink">

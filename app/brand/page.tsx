@@ -43,7 +43,7 @@ export default function Brand() {
     <>
       <section className="wrap pb-16 pt-12 md:pt-20">
         <p className="label">brand · kit</p>
-        <h1 className="head mt-8 text-display">
+        <h1 className="head mt-8 text-h1">
           The brand, in one page.
         </h1>
         <p className="mt-7 max-w-[56ch] text-lede text-ink-2">
@@ -71,7 +71,7 @@ export default function Brand() {
               Hover the logo and the red tile clicks square.
             </p>
           </div>
-          <TileRow states={["done", "done", "done", "here", "open", "open", "soon"]} className="mt-6 text-[20px] text-ink" tile="w-[1em]" />
+          <TileRow states={["done", "done", "done", "here", "open", "open", "soon"]} className="mt-6 text-xl text-ink" tile="w-[1em]" />
           <p className="mt-2 font-mono text-2xs text-muted">done · done · done · you are here · open · open · being written</p>
         </div>
         </div>
@@ -125,7 +125,7 @@ export default function Brand() {
         <div className="mt-8 overflow-hidden rounded-lg bg-sheet shadow-paper ring-1 ring-line">
           {[...FILES, ["Social", "/brand/avatar.png", "/brand/banner.png"]].map(([name, a1, a2]) => (
             <p key={name} className="grid gap-2 border-b border-line px-5 py-4 text-sm last:border-0 sm:grid-cols-[140px_1fr_1fr] sm:items-center">
-              <span className="font-semibold">{name}</span>
+              <span className="font-medium">{name}</span>
               <a href={a1} download className="link inline-flex items-center gap-2 font-mono text-xs text-ink-2">
                 <Icon name="download" size={14} /> {name === "Social" ? "avatar, 1080 px png" : "svg, for light grounds"}
               </a>
@@ -150,10 +150,10 @@ export default function Brand() {
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {COLORS.map((c) => (
             <li key={c.hex} className="flex min-h-[190px] flex-col rounded-lg p-5 ring-1 ring-black/5" style={{ background: c.hex, color: c.fg }}>
-              <span className="text-xl font-semibold tracking-tight">{c.name}</span>
+              <span className="text-xl font-medium tracking-tight">{c.name}</span>
               <span className="font-mono text-xs opacity-80">{c.hex}</span>
               <span className="mt-auto pt-6 text-sm leading-snug">{c.role}</span>
-              <span className="mt-2 font-mono text-[10.5px] opacity-70">{c.note}</span>
+              <span className="mt-2 font-mono text-2xs opacity-70">{c.note}</span>
             </li>
           ))}
         </ul>
@@ -163,7 +163,7 @@ export default function Brand() {
             <li key={hex}>
               <span className="block aspect-square rounded-md ring-1 ring-black/5" style={{ background: hex }} />
               <span className="mt-2 block text-xs font-medium">{n}</span>
-              <span className="block font-mono text-[10px] text-muted">{hex}</span>
+              <span className="block font-mono text-2xs text-muted">{hex}</span>
             </li>
           ))}
         </ul>
@@ -176,9 +176,9 @@ export default function Brand() {
         </h2>
         <div className="mt-8 grid gap-4 lg:grid-cols-3">
           {[
-            ["Geist · the house voice", <span key="s" className="head text-[44px] leading-none">Tech, explained until it clicks.</span>, "Drawn for developer tools, so it reads as technical without looking cold. Headlines, interface and lessons, all in one family."],
-            ["Geist Pixel · the accent", <span key="p" className="font-pixel text-[44px] leading-none">clicks.</span>, "Letters built from square pixels, the same unit as our tiles. One or two words a page, never a sentence."],
-            ["Geist Mono · the machine voice", <span key="m" className="font-mono text-[30px] leading-tight tracking-tight">GET /learn 200 OK</span>, "Code, labels, timestamps, citations. Anything a computer would say."],
+            ["Geist · the house voice", <span key="s" className="head text-3xl leading-none">Tech, explained until it clicks.</span>, "Drawn for developer tools, so it reads as technical without looking cold. Headlines, interface and lessons, all in one family."],
+            ["Geist Pixel · the accent", <span key="p" className="font-pixel text-3xl leading-none">clicks.</span>, "Letters built from square pixels, the same unit as our tiles. One or two words a page, never a sentence."],
+            ["Geist Mono · the machine voice", <span key="m" className="font-mono text-3xl leading-tight tracking-tight">GET /learn 200 OK</span>, "Code, labels, timestamps, citations. Anything a computer would say."],
           ].map(([meta, sample, why]) => (
             <div key={meta as string} className="flex flex-col rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
               <p className="label">{meta}</p>
@@ -199,18 +199,18 @@ export default function Brand() {
             <p className="label inline-flex items-center gap-1.5 text-green!">
               <Icon name="check" size={13} /> we sound like
             </p>
-            <ul className="mt-5 flex flex-col gap-3 font-[480] text-[19px] leading-snug tracking-snug">
+            <ul className="mt-5 flex flex-col gap-3 font-normal text-lg leading-snug tracking-snug">
               <li>“A token is a chunk of text, not a word.”</li>
               <li>“4xx: fix the request. 5xx: it&apos;s not you.”</li>
               <li>“We don&apos;t know yet, and here&apos;s why.”</li>
-              <li className="font-sans text-[15px] text-ink-2">Short sentences. Specific numbers. Plain words. Every term defined.</li>
+              <li className="font-sans text-ui text-ink-2">Short sentences. Specific numbers. Plain words. Every term defined.</li>
             </ul>
           </div>
           <div className="rounded-lg bg-red-wash/50 p-6 ring-1 ring-red/20 sm:p-8">
             <p className="label inline-flex items-center gap-1.5 text-pen!">
               <Icon name="cross" size={13} /> we never say
             </p>
-            <ul className="mt-5 flex flex-col gap-3 font-[480] text-[19px] leading-snug tracking-snug text-muted [&_s]:decoration-red [&_s]:decoration-2">
+            <ul className="mt-5 flex flex-col gap-3 font-normal text-lg leading-snug tracking-snug text-muted [&_s]:decoration-red [&_s]:decoration-2">
               <li><s>“This changes EVERYTHING.”</s></li>
               <li><s>“Simply leverage the paradigm.”</s></li>
               <li><s>“It&apos;s easy, obviously.”</s></li>

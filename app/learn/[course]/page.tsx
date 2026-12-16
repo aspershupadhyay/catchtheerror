@@ -53,7 +53,7 @@ export default async function CoursePage({ params }: Props) {
               <span className={`size-2 rounded-[2px] ${live ? "rotate-[14deg] bg-red" : "border border-dashed border-current"}`} aria-hidden="true" />
               course {String(n).padStart(2, "0")} · {live ? "open now · free" : "being written"}
             </p>
-            <h1 className="head mt-5 text-hero leading-[0.95]">{c.title}</h1>
+            <h1 className="head mt-5 text-h1">{c.title}</h1>
             <p className="mt-6 max-w-[48ch] text-lede text-paper-ink/80">{c.tagline}</p>
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
               {first ? (
@@ -82,11 +82,11 @@ export default async function CoursePage({ params }: Props) {
       <section className="wrap mt-12 grid gap-3 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr]" aria-label="About this course">
         <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
           <p className="label">who it&apos;s for</p>
-          <p className="mt-3 font-[480] tracking-snug text-[20px] leading-snug text-ink">{c.audience}</p>
+          <p className="mt-3 font-normal tracking-snug text-xl leading-snug text-ink">{c.audience}</p>
         </div>
         <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-7">
           <p className="label">before you start</p>
-          <p className="mt-3 font-[480] tracking-snug text-[20px] leading-snug text-ink">{c.before}</p>
+          <p className="mt-3 font-normal tracking-snug text-xl leading-snug text-ink">{c.before}</p>
           {prior ? (
             <Link href={prior.href} className="link mt-4 inline-block text-sm text-ink-2">
               Take {prior.title} →
@@ -97,7 +97,7 @@ export default async function CoursePage({ params }: Props) {
           <p className="label inline-flex items-center gap-1.5 text-green!">
             <Icon name="check" size={13} /> by the end you can
           </p>
-          <ul className="mt-3 flex flex-col gap-2.5 text-[15px] leading-snug text-ink-2">
+          <ul className="mt-3 flex flex-col gap-2.5 text-ui leading-snug text-ink-2">
             {c.outcomes.map((o) => (
               <li key={o} className="flex gap-2.5">
                 <span className="mt-[7px] size-1.5 flex-none rotate-[14deg] rounded-[2px] bg-ink" aria-hidden="true" />
@@ -110,7 +110,7 @@ export default async function CoursePage({ params }: Props) {
 
       {/* the full curriculum */}
       <section className="wrap mt-section" aria-labelledby="curriculum-h">
-        <h2 id="curriculum-h" className="head text-h1">
+        <h2 id="curriculum-h" className="head text-display">
           The full curriculum
         </h2>
         <div className="mt-10 flex flex-col gap-14">
@@ -138,8 +138,8 @@ export default async function CoursePage({ params }: Props) {
                               <span className="font-mono text-2xs text-muted">{l.code}</span>
                               <LessonTile slug={l.slug} className="w-3 text-ink" />
                             </span>
-                            <span className="mt-1 text-[17px] font-semibold leading-tight tracking-snug text-ink">{l.title}</span>
-                            <span className="mt-1.5 line-clamp-3 text-[13.5px] leading-snug text-ink-2">{l.description}</span>
+                            <span className="mt-1 text-base font-medium leading-tight tracking-snug text-ink">{l.title}</span>
+                            <span className="mt-1.5 line-clamp-3 text-code leading-snug text-ink-2">{l.description}</span>
                             <span className="mt-auto flex flex-wrap gap-1.5 pt-3">
                               <span className="chip">
                                 <Icon name="clock" size={11} /> {l.minutes} min
@@ -163,8 +163,8 @@ export default async function CoursePage({ params }: Props) {
                                 <Tile state="soon" className="w-3 text-muted" />
                                 {e.planned.code}
                               </span>
-                              <span className="text-[15px] font-medium leading-snug text-ink">{e.planned.title}</span>
-                              <span className="col-start-2 font-[480] tracking-snug text-[15.5px] leading-snug text-muted sm:col-start-3">{e.planned.question}</span>
+                              <span className="text-ui font-medium leading-snug text-ink">{e.planned.title}</span>
+                              <span className="col-start-2 font-normal tracking-snug text-ui leading-snug text-muted sm:col-start-3">{e.planned.question}</span>
                             </li>,
                           ]
                         : [],
@@ -187,7 +187,7 @@ export default async function CoursePage({ params }: Props) {
             <li key={x.slug}>
               <Link href={x.href} className="group block no-underline">
                 <CourseCover course={x} n={COURSES.indexOf(x) + 1} className="transition-transform duration-500 ease-spring group-hover:-translate-y-1.5 group-hover:-rotate-1" />
-                <span className="mt-3 block text-[15px] font-semibold leading-tight text-ink">{x.title}</span>
+                <span className="mt-3 block text-ui font-medium leading-tight text-ink">{x.title}</span>
                 <span className="font-mono text-2xs uppercase tracking-label text-muted">{x.status === "live" ? `${x.lessons.length} lessons` : "being written"}</span>
               </Link>
             </li>
