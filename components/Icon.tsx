@@ -41,6 +41,22 @@ const ICONS = {
   ),
   plus: <path d="M12 6v12M6 12h12" {...P} />,
   chevron: <path d="m7 10 5 5 5-5" {...P} />,
+  flask: <path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 18a1.6 1.6 0 0 0 1.4 2.5h10.8a1.6 1.6 0 0 0 1.4-2.5l-5.3-9.3V3.5M7.6 14h8.8" {...P} />,
+  tiles: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" {...P} />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" {...P} />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" {...P} />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" transform="rotate(14 16.75 16.75)" {...P} />
+    </>
+  ),
+  type: <path d="M5 6.5V5h14v1.5M12 5v14M9.5 19h5" {...P} />,
+  mail: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" {...P} />
+      <path d="m4.5 7 7.5 6 7.5-6" {...P} />
+    </>
+  ),
   pen: <path d="m14.5 5.5 4 4M4 20l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19z" {...P} />,
 } as const;
 

@@ -17,7 +17,7 @@ export default function NotFound() {
           <span className="text-ink-2">: route not found</span>
         </p>
         <h1 className="head mt-6 text-display">
-          We caught an <span className="squiggle">error</span>.
+          This page doesn&apos;t <span className="squiggle">exist</span>.
         </h1>
         <pre className="mt-8 overflow-x-auto rounded-lg bg-sheet p-5 font-mono text-[13px] leading-relaxed whitespace-pre text-ink-2 shadow-paper ring-1 ring-line [&_a]:text-blue [&_a]:underline" aria-hidden="true">
 {`  --> catchtheerror.com`}
@@ -32,11 +32,11 @@ export default function NotFound() {
           <Link className="btn btn-ink" href="/">
             Home <Icon name="arrow" size={16} />
           </Link>
-          <Link className="btn btn-line" href="/watch">
-            Watch
-          </Link>
           <Link className="btn btn-line" href="/learn">
-            Learn
+            Courses
+          </Link>
+          <Link className="btn btn-line" href="/glossary">
+            Glossary
           </Link>
         </div>
       </div>

@@ -2,7 +2,7 @@ import localFont from "next/font/local";
 
 // Three voices, all self-hosted (no third-party font requests), all variable:
 //   Schibsted Grotesk: the voice of the house. Built for a news media group, so it was made for headlines and UI.
-//   Newsreader: the reading voice. Designed for long-form on screens; its italic is our emphasis ("the catch").
+//   Newsreader: the reading voice. Designed for long-form on screens; its italic carries the questions lessons answer.
 //   JetBrains Mono: the machine voice. Code, diagnostics, metadata.
 // next/font generates size-adjusted fallbacks, so the swap from system font to web font doesn't shift the layout.
 

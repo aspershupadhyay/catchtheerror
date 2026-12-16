@@ -1,23 +1,18 @@
-import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/Icon";
-import { thumb, videoBySlug } from "@/lib/videos";
 
-// The lesson toolkit. Every lesson is built around a mistake, so <Mistake> is the star: the wrong belief, struck
-// through in red pen, and what's actually true underneath it.
+// The lesson toolkit: the boxes a lesson can drop into its text. Each has one job, and a lesson uses each sparingly.
 
 const body = "mt-2.5 text-[0.94em] leading-relaxed text-ink-2 [&>*+*]:mt-3";
 
+// A belief most people arrive with, and what's actually true.
 export function Mistake({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <aside className="callout relative rounded-md border-[1.5px] border-dashed border-red/45 bg-red-wash/60 px-5 py-4.5 sm:px-6" aria-label="Common error">
+    <aside className="callout rounded-md bg-red-wash/60 px-5 py-4.5 ring-1 ring-red/20 sm:px-6" aria-label="Common misconception">
       <p className="label inline-flex items-center gap-1.5 text-pen!">
-        <Icon name="cross" size={13} /> common error
+        <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> common misconception
       </p>
-      <p className="mt-2 font-serif text-[1.18em] leading-snug text-ink">
-        <s className="decoration-red decoration-2">{title}</s>
-      </p>
+      <p className="mt-2 font-serif text-[1.18em] leading-snug text-ink">{title}</p>
       <div className={body}>{children}</div>
     </aside>
   );
@@ -62,25 +57,6 @@ export function Figure({ caption, children }: { caption?: ReactNode; children: R
         </figcaption>
       ) : null}
     </figure>
-  );
-}
-
-// A card that points at one of our videos.
-export function Watch({ slug, note }: { slug: string; note?: string }) {
-  const v = videoBySlug(slug);
-  if (!v) return null;
-  return (
-    <Link
-      href={`/watch/${v.slug}`}
-      className="watch-card group flex items-center gap-4 rounded-md bg-sheet p-2.5 pr-5 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift"
-    >
-      <Image src={thumb(v)} alt="" width={90} height={160} className="h-[88px] w-[56px] flex-none rounded-[7px] object-cover" />
-      <span className="min-w-0 flex-1">
-        <span className="label block text-pen!">▶ {note ?? "watch the catch"}</span>
-        <span className="mt-1 block text-[15px] font-[580] leading-snug tracking-tight text-ink">{v.claim}</span>
-      </span>
-      <Icon name="arrow" className="text-muted transition-transform group-hover:translate-x-1" />
-    </Link>
   );
 }
 

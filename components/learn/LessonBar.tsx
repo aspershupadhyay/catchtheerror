@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { setDone, useDone } from "@/components/learn/progress";
 
-type Ref = { slug: string; short: string; code: string } | null;
+type Ref = { href: string; short: string; code: string } | null;
 
 // The bar that stays with you while you read: where you are in the course, how far through this lesson, and the
 // way forward. Reading progress is a scroll listener on rAF, written to a CSS variable (no re-render per frame).
-export default function LessonBar({ slug, code, short, position, total, prev, next }: {
+export default function LessonBar({ slug, course, code, short, position, total, prev, next }: {
   slug: string;
+  course: string;
   code: string;
   short: string;
   position: number;
@@ -57,7 +58,7 @@ export default function LessonBar({ slug, code, short, position, total, prev, ne
         aria-hidden="true"
       />
       <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-gutter">
-        <Link href="/learn" className="hidden items-center gap-2 no-underline md:flex">
+        <Link href={course} className="hidden items-center gap-2 no-underline md:flex">
           <span className="label">course</span>
           <span className="font-mono text-xs text-ink">
             {position}/{total}
@@ -66,7 +67,7 @@ export default function LessonBar({ slug, code, short, position, total, prev, ne
 
         <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5">
           {prev ? (
-            <Link href={`/learn/${prev.slug}`} className={nav} aria-label={`Previous: ${prev.short}`}>
+            <Link href={prev.href} className={nav} aria-label={`Previous: ${prev.short}`}>
               <Icon name="prev" size={16} />
             </Link>
           ) : (
@@ -79,7 +80,7 @@ export default function LessonBar({ slug, code, short, position, total, prev, ne
             {short}
           </p>
           {next ? (
-            <Link href={`/learn/${next.slug}`} className={nav} aria-label={`Next: ${next.short}`}>
+            <Link href={next.href} className={nav} aria-label={`Next: ${next.short}`}>
               <Icon name="next" size={16} />
             </Link>
           ) : (
@@ -99,7 +100,9 @@ export default function LessonBar({ slug, code, short, position, total, prev, ne
             }`}
           >
             <span
-              className={`grid size-4 place-items-center rounded-[4px] ring-1 ${done ? "bg-green text-sheet ring-green" : "ring-line-2"}`}
+              className={`grid size-4 place-items-center rounded-[4px] ring-[1.5px] transition-[rotate,background-color] duration-500 ease-spring ${
+                done ? "bg-green text-sheet ring-green" : "rotate-[14deg] ring-line-2"
+              }`}
               aria-hidden="true"
             >
               {done ? <Icon name="check" size={11} /> : null}
@@ -108,7 +111,7 @@ export default function LessonBar({ slug, code, short, position, total, prev, ne
           </button>
           {next ? (
             <Link
-              href={`/learn/${next.slug}`}
+              href={next.href}
               className="btn btn-sm btn-ink"
               onClick={() => {
                 if (!done) setDone(slug, true);
@@ -117,7 +120,7 @@ export default function LessonBar({ slug, code, short, position, total, prev, ne
               Next <Icon name="arrow" size={14} />
             </Link>
           ) : (
-            <Link href="/learn" className="btn btn-sm btn-ink">
+            <Link href={course} className="btn btn-sm btn-ink">
               Finish <Icon name="check" size={14} />
             </Link>
           )}

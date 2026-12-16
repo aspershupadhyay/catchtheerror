@@ -1,56 +1,58 @@
 # catchtheerror.com
 
-**Catch the Error** is a tech media house for AI and software. Every claim gets shown at its best, then we ask
-*"so, what's the catch?"* and answer with sources you can open. Short videos are the front door. Lessons go one
-level deeper, and the site is where the receipts live.
+**Catch the Error** is a small tech media house. Short videos live on YouTube and Instagram; this site is the free
+library: short courses on how technology works, interactive labs, and a plain-language glossary. Every lesson answers
+one question in under ten minutes, lets you try the idea, and lists where every number came from.
 
 | Route | What |
 | --- | --- |
-| `/` | Hero with a live "claim linter" (real claims, real catches), the latest catches, the three formats, how a catch is made (scrollytelling), lessons, house rules |
-| `/watch` | Every video, grouped by month, with the latest one featured |
-| `/watch/[slug]` | One page per video: the claim, the catch, your call, the receipts (sources), corrections, older/newer |
-| `/learn`, `/learn/[slug]` | Free lessons in MDX. Each one is built around a common mistake and has interactive calculators, quizzes, code and sources |
-| `/about` | The house, the name, the seven house rules, how corrections work |
-| `/brand` | Brand kit: logo downloads, palette with contrast ratios, type, voice |
-| `/privacy` | No cookies, no trackers |
-| `/feed.xml`, `/llms.txt`, `/sitemap.xml` | RSS (videos and lessons), a plain-text map for AI agents, and the sitemap with images |
+| `/` | The promise, the whole library as a board of tiles, pick-a-path course covers, how a lesson works (stacking cards), a live lab, `LEARN.md`, FAQ |
+| `/learn` | Every course as a cover with its modules, a "start here" path across courses, labs and glossary |
+| `/learn/[course]` | A course: colour-field hero, who it's for, course map, then the full curriculum by module (written and planned lessons) |
+| `/learn/[course]/[lesson]` | The lesson workspace: curriculum sidebar with progress tiles, the question and outcomes, MDX body, contents, lesson bar |
+| `/labs`, `/labs/[lab]` | The interactive tools from the lessons, each on its own page, with how it works and the lesson behind it |
+| `/glossary` | Terms A to Z with a filter, each linked to the lesson that teaches it (DefinedTermSet JSON-LD) |
+| `/about` | What we are, how we teach (`LEARN.md` in full), corrections |
+| `/brand` | Brand kit: the idea behind the mark, downloads, palette, type, voice |
+| `/privacy`, `/terms`, `/data-deletion` | The legal pages Meta reviews for the Instagram app. Change a page's date when its wording changes |
+| `/feed.xml`, `/llms.txt`, `/sitemap.xml` | RSS of lessons, a plain-text map for AI agents, and the sitemap |
 
 ## The brand
 
-**The mark is `catch (e)`.** In code, `catch (e)` is where errors get handled. The mark shows that moment: two
-brackets cupping a red **e** that's tipping over, an error caught mid-fall. The wordmark sets *catch the error* in
-lowercase with the spell-checker's red squiggle under **error**, a signal every reader already understands: look again.
+**The mark is seven tiles and one that hasn't clicked.** Seven ink tiles make a C, for Catch. The tile in its mouth is
+red and tilted: the piece that doesn't fit yet. That's the error, and it's also the thing you're about to understand.
+Hover the logo and the red tile clicks square. The wordmark sets *catch the error* in lowercase, with the same red tile
+standing in for the o of error.
 
-**The design is a proof desk.** Pages are sheets of paper on a quiet desk, and one instrument carries the brand: the
-editor's red pen. It strikes a wrong word and writes the right one above it, circles the catch and leaves margin notes,
-and it's used sparingly so it always means "this is the catch". Real objects sit on the desk: a thermal receipt for
-the sources, a sticky note with the question, a phone with the short, and a notebook for each lesson (drawn in SVG,
-`components/Cover.tsx`).
+**The site is built on the tile.** One tile is one lesson: outlined while open, solid once you've finished it (progress
+is saved in your browser), dashed while it's being written, and red for the one you're on. Course covers, the
+curriculum sidebar, the home page's library board and the social cards all use it (`components/Tiles.tsx`).
 
-**Colour is semantic,** borrowed from editors and proofreaders:
+**Each course owns one flat colour** (sky, butter, sage, rose, lilac, clay) for its cover, hero and cards, so you always
+know which shelf you're on. The rest of the palette is semantic:
 
 | Token | Hex | Means |
 | --- | --- | --- |
 | Desk | `#F4F3EF` | The ground. Warm, quiet, never pure white |
-| Ink | `#1C1B19` | Text, buttons, the brackets of the mark |
-| Pen red | `#E5372A` (text `#C0291D`) | The error, the catch. Used rarely, so it always means something |
+| Ink | `#1C1B19` | Text, buttons, the tiles of the mark |
+| Tile red | `#E5372A` (text `#C0291D`) | You are here; the one thing to look at. Used rarely, so it always means something |
 | Highlighter | `#F6E6B0` | The line worth keeping |
-| Blue | `#2A4BDB` | Learning, information, focus |
-| Green | `#157347` | A passing check, sources verified |
+| Blue | `#2A4BDB` | Information, focus |
+| Green | `#157347` | Done, correct |
 
-Lesson covers use muted pastels (sky, butter, rose, sage, lilac, clay) so a shelf of them reads as a set. Every text
-pairing meets WCAG AA in light and dark.
+Every text pairing meets WCAG AA in light and dark.
 
-**Type has three voices:** Schibsted Grotesk (the house voice for headlines and UI), Newsreader (long reading, with
-an italic that raises an eyebrow) and JetBrains Mono (code, diagnostics, metadata). All three are self-hosted and
-variable, under the SIL OFL.
+**Type has three voices:** Schibsted Grotesk (the house voice for headlines and UI), Newsreader (reading, and the
+questions lessons answer) and JetBrains Mono (code, labels, metadata). All three are self-hosted and variable, under
+the SIL OFL.
 
 | File | What |
 | --- | --- |
 | `public/brand/{mark,wordmark,lockup}{,-light}.svg` | Vector logos for light and dark grounds. Letters are outlined paths |
-| `lib/brand-paths.ts` | The same outlines, used by `components/Logo.tsx` and the OG images |
+| `lib/brand-paths.ts` | The same geometry, used by `components/Logo.tsx`, lesson covers and the OG images |
 | `app/icon.svg`, `app/apple-icon.png`, `public/brand/icon-*.png` | Favicon, touch and PWA icons |
 | `public/brand/avatar.png`, `banner.png` | Channel avatar (1080²) and YouTube banner (2560×1440) |
+| `public/brand/mascot*.png`, `app-icon-1024.png` | The mascot, used as the Instagram (Meta) app icon. Kept so its URLs keep working |
 
 `npm run brand` rebuilds every PNG from the SVGs.
 
@@ -61,39 +63,33 @@ variable, under the SIL OFL.
 | Framework | Next.js 16 (App Router, TypeScript, Turbopack) | Static today. Grows into forms, APIs and server rendering without a rewrite |
 | Output | Static export (`out/`) | Nothing to run or patch on a server; the fastest and cheapest a site can be |
 | Hosting | Cloudflare Workers static assets (`wrangler.jsonc`) | Edge-served, free at this size, on the domain's own account |
-| Content | `content/videos.json` (from the channel feed) and `content/lessons/*.mdx` | Content lives in git, reviewable like code |
-| Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours, paper textures and proof marks |
-| Motion | CSS only: scroll-driven reveals, the pen drawing its circle, hover lifts. One client component animates (the linter) | Works without JS and respects `prefers-reduced-motion` |
-| Social cards | `next/og` at build time, per video and per lesson | Every link previews with its own claim and catch |
+| Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts`, labs in `lib/labs.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
+| Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
+| Motion | CSS only: the red tile clicking into place, stacking cards, hover lifts | Works without JS and respects `prefers-reduced-motion` |
+| Social cards | `next/og` at build time, per course and per lesson, in the course's colour | Every link previews with its own title and question |
 
-### Videos
+### Lessons, courses and labs
 
-`npm run videos` (`scripts/fetch-videos.mjs`) reads the channel's public RSS feed and parses each description into
-hook, context, catch, question, sources and tags. It saves self-hosted 540×960 WebP stills to `public/v/` and merges
-everything into `content/videos.json`. Slugs never change once published, and if YouTube is unreachable the snapshot is
-kept as is. The deploy workflow runs it on every deploy and every six hours, so new uploads appear without a push. The
-feed only lists the latest 15, so run it locally and commit now and then to keep older videos in the snapshot.
+1. Write `content/lessons/<slug>.mdx`. It exports a `meta`: title, description, the question it answers, the common
+   belief it corrects (`myth`), minutes, level, published date and outcomes.
+2. Import it in `lib/courses.ts` and put its slug in a module. A planned lesson is `{ soon: "Working title" }`; it shows
+   as a dashed tile until it's written. A course with no written lessons is marked "soon" and kept out of search.
+3. To give a tool its own page, add it to `lib/labs.ts` and `components/LabTool.tsx`.
 
-### Lessons
-
-Add `content/lessons/<slug>.mdx` that exports a `meta` (title, description, the common mistake, minutes, level,
-outcomes, related videos), then register it in `lib/lessons.ts`. These components are available in MDX: `Mistake`,
-`Fix`, `Note`, `Key`, `Figure`, `Watch`, `Sources`, `Quiz`, `CompoundingCalc` and `TokenCost`. Code is highlighted
-at build time.
+Components available in MDX: `Mistake`, `Fix`, `Note`, `Key`, `Figure`, `Sources`, `Quiz`, `CompoundingCalc`,
+`TokenCost`, `LeadCheck` and `UrlAnatomy`. Code is highlighted at build time; ```` ```text ```` blocks stay plain.
 
 ## Security
 
 - **Content-Security-Policy:** `scripts/csp.mjs` runs after every build. It hashes each page's inline scripts and
   writes a per-page `<meta>` policy: scripts come only from `'self'` plus those exact hashes, with no
-  `unsafe-inline` or `unsafe-eval`. Frames are limited to `youtube-nocookie.com`, and objects, workers and foreign
-  forms are blocked.
+  `unsafe-inline` or `unsafe-eval`. Frames, objects, workers and foreign forms are blocked.
 - **Headers** (`public/_headers`): `frame-ancestors 'none'`, HSTS, `nosniff`, `X-Frame-Options`, a strict
   `Permissions-Policy`, COOP, and long immutable caching for hashed assets. The deploy smoke test fails if they're
   missing.
-- **No third parties on load:** fonts, images and scripts are all first-party. The YouTube player is a click-to-load
-  facade on `youtube-nocookie.com`, so nothing reaches Google until you press play.
-- **Untrusted text is never HTML:** video descriptions are rendered as React elements, and links only become anchors
-  for `http(s)` URLs. JSON-LD escapes `<`, U+2028 and U+2029. External links use `rel="noopener noreferrer"`.
+- **No third parties:** fonts, images and scripts are all first-party. Labs run entirely in the page and send nothing.
+- **Escaping:** JSON-LD escapes `<`, U+2028 and U+2029; plain code blocks are HTML-escaped. External links use
+  `rel="noopener noreferrer"`.
 - **CI:** read-only `GITHUB_TOKEN` and no persisted git credentials. Dependabot handles npm and Actions updates.
 
 ## Run it
@@ -101,7 +97,7 @@ at build time.
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm run videos     # refresh content/videos.json + thumbnails from the channel feed
+npm run brand      # rebuild the PNG icons and banner from the SVG logo
 npm run build      # static site in out/, with per-page CSP
 npm run preview    # build + wrangler dev (applies _headers like production)
 npm run deploy     # build + wrangler deploy (needs CLOUDFLARE_API_TOKEN, or `npx wrangler login`)
@@ -112,8 +108,7 @@ secret). Pull requests are type-checked and built (`check.yml`).
 
 ## Next
 
-- [ ] `hello@catchtheerror.com` via Cloudflare Email Routing
-- [ ] "Send us a claim" form and newsletter (the first server code: switch to `@opennextjs/cloudflare`; the CSP and
-      headers move into the Worker)
-- [ ] Corrections log page fed from pinned comments
+- [ ] Write the planned lessons (the dashed tiles in `lib/courses.ts`)
+- [ ] A newsletter for new lessons (the first server code: switch to `@opennextjs/cloudflare`; the CSP and headers
+      move into the Worker)
 - [ ] Privacy-friendly, cookieless analytics (Cloudflare Web Analytics), announced on `/privacy` first

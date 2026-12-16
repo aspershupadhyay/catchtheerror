@@ -19,7 +19,7 @@ const BASE = {
   "img-src": ["'self'", "data:"],
   "font-src": ["'self'"],
   "connect-src": ["'self'"],
-  "frame-src": ["https://www.youtube-nocookie.com"], // the click-to-load player only
+  "frame-src": ["'none'"],
   "media-src": ["'self'"],
   "object-src": ["'none'"],
   "base-uri": ["'self'"],

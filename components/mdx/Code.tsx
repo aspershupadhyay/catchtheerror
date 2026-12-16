@@ -11,6 +11,10 @@ function text(node: ReactNode): string {
   return "";
 }
 
+const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// plain text and diagrams aren't code: highlighting them would colour a "//" as a comment
+const PLAIN = new Set(["text", "txt", "plain"]);
+
 export function Pre({ children, ...rest }: ComponentProps<"pre">) {
   const code = children as ReactElement<{ className?: string; children?: ReactNode }>;
   const lang = code?.props?.className?.replace(/^language-/, "") ?? "";
@@ -29,7 +33,7 @@ export function Pre({ children, ...rest }: ComponentProps<"pre">) {
         <Copy />
       </figcaption>
       <pre {...rest}>
-        <code dangerouslySetInnerHTML={{ __html: highlight(src) }} />
+        <code dangerouslySetInnerHTML={{ __html: PLAIN.has(lang) ? escape(src) : highlight(src) }} />
       </pre>
     </figure>
   );

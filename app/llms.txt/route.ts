@@ -1,6 +1,7 @@
-import { LESSONS } from "@/lib/lessons";
+import { COURSES } from "@/lib/courses";
+import { TERMS } from "@/lib/glossary";
+import { LABS } from "@/lib/labs";
 import { absolute, SITE } from "@/lib/site";
-import { VIDEOS } from "@/lib/videos";
 
 export const dynamic = "force-static";
 
@@ -10,21 +11,25 @@ export function GET() {
 
 > ${SITE.description}
 
-Every video follows one shape: the claim at its best, the catch, and the sources. Each video page on this site lists
-the full receipts. Lessons teach the ideas behind the catches, each built around one common mistake.
+Lessons are short (under ten minutes), each answers one question, and each lists its sources. Everything is free and
+needs no account.
 
-## Lessons
+${COURSES.filter((c) => c.status === "live")
+  .map((c) => `## Course: ${c.title}\n\n${c.tagline}\n\n${c.lessons.map((l) => `- [${l.title}](${absolute(l.href)}): ${l.description}`).join("\n")}`)
+  .join("\n\n")}
 
-${LESSONS.map((l) => `- [${l.title}](${absolute(`/learn/${l.slug}`)}): ${l.description}`).join("\n")}
+## Labs
 
-## Videos
+${LABS.map((l) => `- [${l.title}](${absolute(`/labs/${l.slug}`)}): ${l.description}`).join("\n")}
 
-${VIDEOS.map((v) => `- [${v.claim}](${absolute(`/watch/${v.slug}`)}): ${v.catch ? `The catch: ${v.catch.replace(/\s+/g, " ")}` : v.hook}`).join("\n")}
+## Glossary
+
+${TERMS.map((t) => `- [${t.term}](${absolute(`/glossary#${t.id}`)}): ${t.def}`).join("\n")}
 
 ## About
 
-- [About and house rules](${absolute("/about")})
-- [Corrections policy](${absolute("/about#corrections")})
+- [About and how we teach](${absolute("/about")})
+- [Corrections](${absolute("/about#corrections")})
 - [RSS feed](${absolute("/feed.xml")})
 `;
   return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8" } });

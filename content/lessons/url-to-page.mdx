@@ -1,0 +1,113 @@
+export const meta = {
+  slug: "url-to-page",
+  title: "What happens when you open a web page",
+  description:
+    "You type an address and press Enter. In under a second your computer finds a server, opens a secure connection, asks for a page and builds it. Each step, in order.",
+  question: "You type an address and press Enter. What actually happens in the next second?",
+  myth: "The browser downloads one page from one place.",
+  minutes: 9,
+  level: "Starter",
+  published: "2026-12-15",
+  outcomes: [
+    "Name the parts of a URL and say what each one is for",
+    "Walk through DNS, the connection, the request and the render in order",
+    "Guess where the time went when a page feels slow",
+  ],
+};
+
+Opening a web page feels like one action. It's closer to a relay race: four or five separate systems each do a small job and hand over to the next. Once you can name the runners, most of the web stops being mysterious, including why pages are slow and what the errors mean.
+
+## The address is a set of instructions
+
+A URL isn't a name for a page. It's a short set of instructions: *how* to talk, *who* to talk to, and *what* to ask for.
+
+```text
+https://example.com:443/guides/start?lang=en#install
+└─┬─┘   └────┬────┘ └┬┘└─────┬─────┘ └──┬──┘ └──┬──┘
+scheme     host    port    path       query fragment
+```
+
+Change the address below and watch it come apart:
+
+<UrlAnatomy />
+
+Two details people miss. The **port** is usually invisible because each scheme has a default (443 for `https`, 80 for `http`). And the **fragment**, the part after `#`, never leaves your computer: the browser uses it to scroll to a spot on the page, and the server doesn't see it.
+
+## The four hand-overs
+
+### 1. Find the server (DNS)
+
+Computers find each other by number, not by name. So the first job is turning `example.com` into an IP address such as `203.0.113.10`. That lookup is **DNS**, the Domain Name System.
+
+Your browser asks a resolver (usually run by your internet provider or a public service), which asks the servers responsible for `.com`, which point to the servers responsible for `example.com`. The answer is then remembered for a while, by the resolver, your operating system and your browser, so the next visit skips this step.
+
+### 2. Open a connection (TCP and TLS)
+
+Knowing the number, your computer opens a connection. With classic HTTPS that's two handshakes:
+
+1. **TCP**: three short messages that agree a reliable channel exists in both directions.
+2. **TLS**: the two sides agree on encryption keys, and the server proves who it is with a certificate. This is the "s" in `https` and the padlock in the address bar.
+
+Each handshake costs at least one round trip to the server and back. Newer connections using **HTTP/3** run over a protocol called QUIC, which folds both into a single step.
+
+### 3. Ask, and get an answer (HTTP)
+
+Now the browser can finally say what it wants. It sends an HTTP request, a few lines of text:
+
+```http
+GET /guides/start?lang=en HTTP/1.1
+Host: example.com
+Accept: text/html
+```
+
+The server replies with a status code, some headers, and the body, which here is HTML:
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!doctype html>
+<html>…
+```
+
+### 4. Build the page
+
+<Mistake title="“The browser downloads one page from one place.”">
+The HTML is only the first file. As the browser reads it, it finds links to stylesheets, scripts, fonts and images, and requests each of those too, often from several different servers. A typical page is dozens of requests, not one.
+</Mistake>
+
+The browser turns HTML into a tree of elements (the DOM), applies the CSS to work out what goes where, runs the JavaScript, and paints pixels. It does this progressively, which is why you see text before images, and why a page can jump around while it loads.
+
+<Key>One page view is a name lookup, a connection, and then dozens of requests and answers, most of which you never see.</Key>
+
+## Where the time goes
+
+When a page feels slow, the delay sits in one of those steps:
+
+| What you see | Likely step |
+| --- | --- |
+| Nothing at all for a moment, then everything | Finding the server or opening the connection (far away, or a slow network) |
+| A blank page that stays blank | The server is slow to answer the first request |
+| Text appears, then things keep popping in | Many follow-up files, or large images and scripts |
+| The page is there but won't respond to taps | JavaScript is still running |
+
+<Fix title="See it yourself">
+Open your browser's developer tools (F12, or right-click and choose Inspect), go to the **Network** tab and reload any page. Every row is one request. Click one to see its timing split into the steps above.
+</Fix>
+
+<Quiz
+  question="You visit example.com/docs#setup. Which part of that address does the server never receive?"
+  options={["example.com", "/docs", "#setup", "It receives all of it"]}
+  answer={2}
+  explain="The fragment stays in the browser, which uses it to jump to that part of the page. The server only sees the host and the path (and the query, if there is one)."
+/>
+
+## The one-line version
+
+Name to number, number to connection, connection to request, request to page. When something on the web breaks, ask which of the four it broke in.
+
+<Sources>
+- MDN Web Docs, [“How the web works”](https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works).
+- Ilya Grigorik, [*High Performance Browser Networking*](https://hpbn.co/) (O'Reilly, 2013): free to read online; the chapters on TCP, TLS and HTTP.
+- WHATWG, [URL Standard](https://url.spec.whatwg.org/): the rules every browser follows to parse an address.
+</Sources>

@@ -88,7 +88,7 @@ export default function Quiz({
         <p className="text-[0.9em] leading-relaxed text-ink-2 empty:hidden sm:pt-1.5" aria-live="polite">
           {checked ? (
             <>
-              <strong className={right ? "text-green" : "text-pen"}>{right ? "Caught it. " : "Not quite. "}</strong>
+              <strong className={right ? "text-green" : "text-pen"}>{right ? "Correct. " : "Not quite. "}</strong>
               {explain}
             </>
           ) : null}

@@ -3,14 +3,9 @@
 # (Cloudflare → My Profile → API Tokens → Create Token → the "Edit Cloudflare Workers" template; the same kind of token
 # voicebox-gpu uses).
 name: Deploy
-# It also runs every six hours, so a new upload shows up on the site without anyone pushing. The fetch adds to the
-# committed snapshot (content/videos.json); run `npm run videos` locally and commit now and then to keep older videos
-# once they fall out of YouTube's 15-item feed.
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: "17 */6 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,8 +24,6 @@ jobs:
       - run: npm ci
       - name: Type check
         run: npm run typecheck
-      - name: Pull new videos from the channel feed (keeps the snapshot if YouTube is unreachable)
-        run: npm run videos
       - name: Build (static files in out/, with per-page CSP)
         run: npm run build
       - name: Check the token
@@ -41,6 +34,7 @@ jobs:
         run: |
           sleep 5
           a=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/); b=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/no-such-page)
-          echo "/ $a, /no-such-page $b"
-          [ "$a" = 200 ] && [ "$b" = 404 ]
+          p=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/privacy); d=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/data-deletion)
+          echo "/ $a, /no-such-page $b, /privacy $p, /data-deletion $d"
+          [ "$a" = 200 ] && [ "$b" = 404 ] && [ "$p" = 200 ] && [ "$d" = 200 ]
           curl -sI https://catchtheerror.com/ | grep -qi '^x-content-type-options: nosniff' || { echo "::error::security headers missing"; exit 1; }

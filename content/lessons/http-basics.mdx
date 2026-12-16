@@ -1,0 +1,119 @@
+export const meta = {
+  slug: "http-basics",
+  title: "HTTP: the conversation behind every page",
+  description:
+    "Every page, app and API call is the same short exchange: a request and a response. Methods, status codes and headers, and how to read all three.",
+  question: "What do a browser and a server actually say to each other?",
+  myth: "An error code means the server is broken.",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-15",
+  outcomes: [
+    "Read a raw HTTP request and response line by line",
+    "Pick the right method, and say which ones are safe to repeat",
+    "Tell from a status code whose move it is: yours or the server's",
+  ],
+};
+
+Almost everything you do online, loading a page, sending a message, an app refreshing its feed, is the same small exchange repeated. One side asks. The other answers. The rules for that exchange are **HTTP**, and they're simple enough to read by eye.
+
+## A request has four parts
+
+```http
+POST /api/notes HTTP/1.1
+Host: example.com
+Content-Type: application/json
+Authorization: Bearer <token>
+
+{"title": "Buy milk"}
+```
+
+1. **Method** (`POST`): what kind of action this is.
+2. **Path** (`/api/notes`): what it's about.
+3. **Headers**: extra facts about the request, one per line. Who's asking, what format the body is in, what formats are welcome back.
+4. **Body**: the data being sent, if any. A plain page load has none.
+
+## A response has three
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+Location: /api/notes/42
+
+{"id": 42, "title": "Buy milk"}
+```
+
+A **status code** that sums up what happened, **headers** describing the answer, and a **body** with the thing itself.
+
+## Methods: say what you mean
+
+| Method | Means | Safe to repeat? |
+| --- | --- | --- |
+| `GET` | Read something. Changes nothing. | Yes |
+| `POST` | Create something, or trigger an action | No: twice may create two |
+| `PUT` | Replace this thing with what I'm sending | Yes: same result each time |
+| `PATCH` | Change part of this thing | Depends on the change |
+| `DELETE` | Remove this thing | Yes: it stays deleted |
+
+The last column has a name, **idempotency**, and it matters more than it sounds. Networks drop connections. When a request times out, the client doesn't know whether it arrived. If the method is safe to repeat, it can simply try again. If it isn't, a retry might charge a card twice.
+
+<Fix title="Do this instead">
+Never use `GET` for anything that changes data. Browsers, link previews and crawlers all feel free to fetch a `GET` link whenever they like.
+</Fix>
+
+## Status codes: whose move is it?
+
+The first digit tells you almost everything.
+
+| Range | Means | Examples |
+| --- | --- | --- |
+| `2xx` | It worked | `200 OK`, `201 Created`, `204 No Content` |
+| `3xx` | Look somewhere else | `301 Moved Permanently`, `304 Not Modified` |
+| `4xx` | The request was the problem | `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `429 Too Many Requests` |
+| `5xx` | The server was the problem | `500 Internal Server Error`, `502 Bad Gateway`, `503 Service Unavailable` |
+
+<Mistake title="“An error code means the server is broken.”">
+Only the `5xx` family says that. A `4xx` means the server is working fine and is telling *you* something: the address is wrong (`404`), you're not signed in (`401`), you're signed in but not allowed (`403`), or you're asking too often (`429`). Changing the request fixes a `4xx`. Waiting, or the people who run the server, fix a `5xx`.
+</Mistake>
+
+<Key>4xx: fix the request. 5xx: it's not you.</Key>
+
+## The server doesn't remember you
+
+HTTP is **stateless**: each request stands alone, and the server keeps no memory of the last one. Staying signed in works because your browser sends proof of who you are with *every* request, usually a cookie or a token in a header. That's also why a stolen cookie is as good as a stolen password while it lasts.
+
+## Try it
+
+You can have this conversation by hand. `curl` is on almost every computer, and `-i` prints the response's status line and headers above the body:
+
+```bash
+curl -i https://example.com/
+```
+
+Then ask for a page that doesn't exist and watch the first line change:
+
+```bash
+curl -i https://example.com/nope
+```
+
+<Quiz
+  question="A payment request times out and you don't know if it went through. Which design makes it safe for the app to retry?"
+  options={[
+    "Send it as a GET so it can be repeated",
+    "Send the POST with a unique key, so the server can spot a repeat and not charge twice",
+    "Retry faster, before the first one lands",
+    "Return 200 no matter what happened",
+  ]}
+  answer={1}
+  explain="POST isn't safe to repeat by default. A unique key sent with the request (often called an idempotency key) lets the server recognise a retry and return the first result instead of acting again."
+/>
+
+## The one-line version
+
+Read the method to see what was asked, the first digit of the status to see whose move it is, and the headers for everything else.
+
+<Sources>
+- IETF, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) (2022): the standard itself; sections 9 (methods) and 15 (status codes).
+- MDN Web Docs, [“An overview of HTTP”](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview).
+- MDN Web Docs, [HTTP response status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status).
+</Sources>

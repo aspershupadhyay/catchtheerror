@@ -1,220 +1,197 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Cover from "@/components/Cover";
-import Divider from "@/components/Divider";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
-import { Correct } from "@/components/Proof";
-import { courseMinutes, LESSONS, lessonsIn, MODULES } from "@/lib/lessons";
+import LessonTile from "@/components/learn/LessonTile";
+import { CourseCover, tone } from "@/components/Tiles";
+import { COURSES, LESSONS, lessonBySlug } from "@/lib/courses";
+import { TERMS } from "@/lib/glossary";
+import { LABS } from "@/lib/labs";
 import { breadcrumbs, graph } from "@/lib/seo";
-import { absolute, SITE } from "@/lib/site";
+import { absolute } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Learn AI from its errors: a free course",
+  title: "Courses: learn how technology works, free",
   description:
-    "A free course on AI that starts at the mistake. Tokens, benchmarks, AI agents and prompt injection, each lesson built around the thing most people get wrong.",
+    "Free courses on AI, the web, Git and security. Short lessons that each answer one question, with interactive labs and a source for every number.",
   alternates: { canonical: "/learn" },
 };
 
-const HOW = [
-  ["Start at the mistake", "Each lesson opens on the belief most people hold, struck through, and why it's so easy to hold."],
-  ["Touch the idea", "Calculators and code you can run in the page. You feel the number before you memorise it."],
-  ["Check yourself", "One question at the end. Get it wrong and the explanation tells you exactly where it slipped."],
-];
+// A first path through the library for someone who doesn't know where to start: the web first, then AI on top of it.
+const PATH = ["url-to-page", "http-basics", "tokens", "read-a-benchmark", "compounding-errors", "prompt-injection"];
 
 export default function Learn() {
+  const path = PATH.map(lessonBySlug).filter((l) => l !== undefined);
   return (
     <>
-      {/* the course, as a shelf of notebooks */}
-      <section className="wrap grid items-center gap-12 pb-16 pt-12 md:pt-20 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-8 lg:pb-24">
-        <div>
-          <p className="label inline-flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-green" aria-hidden="true" /> the course · always free
+      <section className="wrap pb-14 pt-12 md:pt-20">
+        <p className="label inline-flex items-center gap-2">
+          <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> the library · free, no sign-up
+        </p>
+        <h1 className="head mt-8 max-w-[14ch] text-hero">Pick a shelf. Start anywhere.</h1>
+        <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
+          <p className="max-w-[52ch] text-lede text-ink-2">
+            Every course is a set of short lessons, and every lesson answers one question in under ten minutes. Each one ends with something you
+            can try and a list of where the facts came from.
           </p>
-          <h1 className="head mt-9 text-display">
-            Learn AI from
-            <br />
-            its <Correct wrong="hype" right="errors" />.
-          </h1>
-          <p className="mt-6 max-w-[50ch] text-lede text-ink-2">
-            The fastest way to understand a technology is to understand how it fails. Each lesson takes one mistake almost
-            everyone makes, shows why it happens, and leaves you with the fix.
+          <p className="label">
+            {COURSES.length} courses · {LESSONS.length} lessons · {LABS.length} labs · {TERMS.length} terms
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <Link href={`/learn/${LESSONS[0].slug}`} className="btn btn-ink">
-              Start with lesson {LESSONS[0].code} <Icon name="arrow" size={16} />
-            </Link>
-            <p className="label">
-              {MODULES.length} modules · {LESSONS.length} lessons · {courseMinutes()} min · no sign-up
-            </p>
-          </div>
         </div>
-        <div className="relative mx-auto h-[300px] w-full max-w-[520px] sm:h-[380px]" aria-hidden="true">
-          {LESSONS.map((l, k) => {
-            const spots = [
-              "left-[0%] top-[16%] -rotate-[8deg] z-10",
-              "left-[21%] top-[3%] -rotate-[2deg] z-20",
-              "left-[43%] top-[9%] rotate-[4deg] z-30",
-              "left-[64%] top-[21%] rotate-[10deg] z-40",
-            ];
+      </section>
+
+      {/* the shelves */}
+      <section className="wrap" aria-label="Courses">
+        <ul className="grid gap-4 md:grid-cols-2">
+          {COURSES.map((c, i) => {
+            const live = c.status === "live";
             return (
-              <Link
-                key={l.slug}
-                href={`/learn/${l.slug}`}
-                tabIndex={-1}
-                className={`absolute w-[36%] transition-transform duration-500 ease-spring hover:-translate-y-3 hover:rotate-0 ${spots[k % spots.length]}`}
-              >
-                <Cover slug={l.slug} className="w-full drop-shadow-[0_24px_24px_rgb(48_36_22/0.2)]" />
-              </Link>
+              <li key={c.slug}>
+                <Link
+                  href={c.href}
+                  className="group grid h-full gap-6 rounded-xl bg-sheet p-5 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:p-6"
+                >
+                  <CourseCover course={c} n={i + 1} className="transition-transform duration-500 ease-spring group-hover:-translate-y-1 group-hover:-rotate-1" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex h-6 items-center rounded-[6px] px-2 font-mono text-2xs uppercase tracking-label ${
+                          live ? "bg-green-wash text-green" : "bg-sheet-2 text-muted ring-1 ring-line"
+                        }`}
+                      >
+                        {live ? "open" : "soon"}
+                      </span>
+                      <span className="font-mono text-2xs text-muted">
+                        {c.lessons.length}/{c.total} lessons{live ? ` · ${c.minutes} min` : ""}
+                      </span>
+                    </span>
+                    <span className="mt-3 text-[26px] font-[560] leading-[1.05] tracking-tight text-ink">{c.title}</span>
+                    <span className="mt-2 text-[14.5px] leading-snug text-ink-2">{c.tagline}</span>
+                    <span className="mt-4 flex flex-col gap-1.5 text-[13.5px] text-ink-2">
+                      {c.modules.map((m) => (
+                        <span key={m.n} className="flex gap-2.5">
+                          <span className="font-mono text-faint" aria-hidden="true">
+                            +
+                          </span>
+                          {m.title}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-ink">
+                      {live ? "Open the course" : "See what's planned"}
+                      <Icon name="arrow" size={15} className="transition-transform group-hover:translate-x-1" />
+                    </span>
+                  </span>
+                </Link>
+              </li>
             );
           })}
-          <p className="pen-note absolute -bottom-2 right-[4%] rotate-[-4deg] text-xl">four notebooks, one habit →</p>
-        </div>
+        </ul>
       </section>
 
-      {/* course structure: the map before the territory */}
-      <section className="wrap" aria-labelledby="structure-h">
-        <div className="rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="structure-h" className="label">
-              course structure
+      {/* a first path */}
+      <section className="wrap mt-section" aria-labelledby="path-h">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,2fr)]">
+          <div>
+            <p className="label">not sure where to begin?</p>
+            <h2 id="path-h" className="head mt-4 text-h1">
+              Start here.
             </h2>
-            <p className="font-mono text-2xs text-muted">
-              {LESSONS.length} lessons · {courseMinutes()} min total
+            <p className="mt-4 max-w-[38ch] text-ink-2">
+              Six lessons, about {path.reduce((s, l) => s + l.minutes, 0)} minutes in all. How the web moves a page to your screen, then how AI reads,
+              gets measured, and gets tricked. Each lesson leans on the one before it.
             </p>
           </div>
-          <ol className="mt-5 grid gap-3 md:grid-cols-3">
-            {MODULES.map((m, k) => (
-              <li key={m.n}>
-                <a
-                  href={`#module-${m.n}`}
-                  className="group flex h-full flex-col rounded-md p-5 no-underline ring-1 ring-ink/5 transition-[translate] duration-300 ease-out hover:-translate-y-0.5"
-                  style={{ background: ["var(--color-sky)", "var(--color-butter)", "var(--color-sage)", "var(--color-rose)"][k % 4] }}
+          <ol className="relative grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {path.map((l, k) => (
+              <li key={l.slug}>
+                <Link
+                  href={l.href}
+                  className="tone-field group flex h-full min-h-[200px] flex-col rounded-lg p-4 no-underline transition-transform duration-300 hover:-translate-y-0.5"
+                  style={tone(l.course.tone)}
                 >
-                  <span className="flex items-center justify-between font-mono text-xs text-paper-ink/70">
-                    <span>module {String(m.n).padStart(2, "0")}</span>
-                    <Icon name="arrow" size={14} className="rotate-90 transition-transform group-hover:translate-y-0.5" />
-                  </span>
-                  <span className="mt-8 text-xl font-semibold leading-tight tracking-tight text-paper-ink">{m.title}</span>
-                  <span className="mt-1.5 text-sm leading-snug text-paper-ink/75">{m.blurb}</span>
-                  <span className="mt-auto pt-5 font-mono text-[10.5px] uppercase tracking-label text-paper-ink/70">
-                    {m.slugs.length} {m.slugs.length === 1 ? "lesson" : "lessons"}
-                  </span>
-                </a>
+                    <span className="flex items-center justify-between">
+                      <span className="font-mono text-[28px] font-semibold leading-none tracking-tight">{String(k + 1).padStart(2, "0")}</span>
+                      <LessonTile slug={l.slug} className="w-3.5 text-paper-ink" />
+                    </span>
+                    <span className="mt-6 font-mono text-2xs uppercase tracking-label opacity-70">{l.course.short}</span>
+                    <span className="mt-1 text-[17px] font-semibold leading-tight tracking-snug">{l.title}</span>
+                    <span className="mt-auto pt-4 font-mono text-2xs opacity-70">{l.minutes} min</span>
+                </Link>
               </li>
             ))}
           </ol>
         </div>
       </section>
 
-      <Divider label="full curriculum" className="mt-section" />
-
-      <div className="wrap mt-14 flex flex-col gap-20">
-        {MODULES.map((m) => {
-          const ls = lessonsIn(m);
-          return (
-            <section key={m.n} id={`module-${m.n}`} aria-labelledby={`m${m.n}-h`} className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-12">
-              <header className="lg:sticky lg:top-[calc(var(--spacing-header)+32px)] lg:self-start">
-                <p className="font-mono text-[56px] font-light leading-none tracking-tighter text-faint">{String(m.n).padStart(2, "0")}</p>
-                <h2 id={`m${m.n}-h`} className="head mt-4 text-h2">
-                  {m.title}
-                </h2>
-                <p className="mt-2.5 max-w-[36ch] text-ink-2">{m.blurb}</p>
-                <p className="mt-4 flex gap-1.5">
-                  <span className="chip">
-                    <Icon name="clock" size={12} /> {ls.reduce((s, x) => s + x.minutes, 0)} min
-                  </span>
-                  <span className="chip bg-green-wash! text-green! shadow-none!">Free</span>
-                </p>
-              </header>
-              <ol className="flex flex-col gap-4">
-                {ls.map((l) => (
-                  <li key={l.slug}>
-                    <Link
-                      href={`/learn/${l.slug}`}
-                      className="group grid overflow-hidden rounded-lg bg-sheet no-underline shadow-paper ring-1 ring-line transition-shadow duration-300 hover:shadow-lift sm:grid-cols-[minmax(0,1fr)_180px]"
-                    >
-                      <span className="flex flex-col p-6 sm:p-7">
-                        <span className="flex items-center justify-between">
-                          <span className="font-mono text-xs text-muted">lesson {l.code}</span>
-                          <span className="flex gap-1.5">
-                            <span className="chip">
-                              <Icon name="clock" size={12} /> {l.minutes} min
-                            </span>
-                            <span className="chip hidden sm:inline-flex">{l.level}</span>
-                          </span>
-                        </span>
-                        <span className="mt-5 text-[23px] font-[560] leading-[1.15] tracking-tight text-ink decoration-line-2 underline-offset-4 group-hover:underline">
-                          {l.title}
-                        </span>
-                        <span className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{l.description}</span>
-                        <span className="mt-5 border-t border-dashed border-line-2 pt-4">
-                          <span className="label text-pen!">the common error</span>
-                          <span className="mt-1.5 block font-serif text-[17px] leading-snug text-muted">
-                            <s className="decoration-red/70 decoration-[1.5px]">{l.mistake}</s>
-                          </span>
-                        </span>
-                        <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-                          Open lesson <Icon name="arrow" size={14} className="transition-transform group-hover:translate-x-1" />
-                        </span>
-                      </span>
-                      <span className="relative hidden items-center justify-center overflow-hidden bg-sheet-2 sm:flex">
-                        <span className="grid-paper absolute inset-0 opacity-60" />
-                        <Cover
-                          slug={l.slug}
-                          className="relative w-[132px] rotate-[4deg] drop-shadow-[0_16px_18px_rgb(48_36_22/0.2)] transition-transform duration-500 ease-spring group-hover:-translate-y-1.5 group-hover:rotate-0"
-                        />
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          );
-        })}
-      </div>
-
-      <section className="wrap mt-section" aria-labelledby="how-h">
-        <div className="grid gap-10 border-t border-line pt-12 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-12">
-          <h2 id="how-h" className="head text-h2">
-            How a lesson works
-          </h2>
-          <ol className="grid gap-8 sm:grid-cols-3">
-            {HOW.map(([t, b], i) => (
-              <li key={t}>
-                <span className="font-mono text-xs text-pen">0{i + 1}</span>
-                <h3 className="mt-2 text-lg font-semibold tracking-tight">{t}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{b}</p>
-              </li>
-            ))}
-          </ol>
+      {/* everything else in the library */}
+      <section className="wrap mt-section" aria-labelledby="else-h">
+        <h2 id="else-h" className="label">
+          also in the library
+        </h2>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <Link href="/labs" className="group rounded-xl bg-night p-7 text-chalk no-underline sm:p-9">
+            <span className="flex items-center justify-between">
+              <span className="font-mono text-2xs uppercase tracking-label text-chalk/60">{LABS.length} tools</span>
+              <Icon name="flask" size={22} className="text-chalk/70" />
+            </span>
+            <span className="head mt-10 block text-[40px] leading-none">Labs</span>
+            <span className="mt-3 block max-w-[40ch] text-chalk/75">Small tools you can poke at: drag a slider, paste an address, and watch the idea move.</span>
+            <span className="mt-6 flex flex-wrap gap-2">
+              {LABS.map((l) => (
+                <span key={l.slug} className="inline-flex h-7 items-center rounded-full bg-chalk/10 px-3 text-xs text-chalk/90">
+                  {l.title}
+                </span>
+              ))}
+            </span>
+          </Link>
+          <Link href="/glossary" className="group rounded-xl bg-sticky p-7 text-paper-ink no-underline sm:p-9">
+            <span className="flex items-center justify-between">
+              <span className="font-mono text-2xs uppercase tracking-label opacity-60">{TERMS.length} terms</span>
+              <Icon name="type" size={22} className="opacity-70" />
+            </span>
+            <span className="head mt-10 block text-[40px] leading-none">Glossary</span>
+            <span className="mt-3 block max-w-[40ch] opacity-80">The words that get thrown around, each in one plain sentence, with a link to the lesson that explains it.</span>
+            <span className="mt-6 flex flex-wrap gap-2">
+              {TERMS.slice(0, 8).map((t) => (
+                <span key={t.id} className="inline-flex h-7 items-center rounded-full bg-black/[0.07] px-3 text-xs">
+                  {t.term}
+                </span>
+              ))}
+              <span className="inline-flex h-7 items-center px-1 text-xs opacity-70">+{TERMS.length - 8} more</span>
+            </span>
+          </Link>
+        </div>
+        <div className="mt-4 flex items-center gap-5 overflow-hidden rounded-xl bg-sheet p-5 shadow-paper ring-1 ring-line sm:p-6">
+          <Cover slug="url-to-page" className="hidden w-[64px] flex-none -rotate-3 sm:block" />
+          <p className="text-ink-2">
+            <strong className="text-ink">The library grows one lesson at a time.</strong> Courses marked &ldquo;soon&rdquo; show their plan, so you can
+            see what&apos;s coming. Spot a mistake in a lesson?{" "}
+            <Link href="/about#corrections" className="link">
+              Tell us
+            </Link>
+            .
+          </p>
         </div>
       </section>
 
       <JsonLd
         data={graph(
-          breadcrumbs([
-            { name: "Home", path: "/" },
-            { name: "Learn", path: "/learn" },
-          ]),
-          {
-            "@type": "Course",
-            "@id": absolute("/learn#course"),
-            name: `${SITE.name}: learn AI from its errors`,
-            description: metadata.description,
-            url: absolute("/learn"),
-            provider: { "@id": absolute("/#org") },
-            isAccessibleForFree: true,
-            inLanguage: SITE.locale,
-            hasCourseInstance: { "@type": "CourseInstance", courseMode: "online", courseWorkload: `PT${courseMinutes()}M` },
-            offers: { "@type": "Offer", price: 0, priceCurrency: "USD", category: "Free" },
-            syllabusSections: MODULES.map((m) => ({ "@type": "Syllabus", name: m.title, description: m.blurb })),
-          },
           {
             "@type": "ItemList",
-            name: `${SITE.name} lessons`,
-            itemListElement: LESSONS.map((l, i) => ({ "@type": "ListItem", position: i + 1, url: absolute(`/learn/${l.slug}`), name: l.title })),
+            name: "Courses",
+            itemListElement: COURSES.filter((c) => c.status === "live").map((c, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              url: absolute(c.href),
+              name: c.title,
+            })),
           },
+          breadcrumbs([
+            { name: "Home", path: "/" },
+            { name: "Courses", path: "/learn" },
+          ]),
         )}
       />
     </>

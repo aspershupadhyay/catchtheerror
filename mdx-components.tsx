@@ -1,8 +1,8 @@
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
-import { CompoundingCalc, TokenCost } from "@/components/mdx/Calculators";
-import { Figure, Fix, Key, Mistake, Note, Sources, Watch } from "@/components/mdx/Callouts";
+import { CompoundingCalc, LeadCheck, TokenCost, UrlAnatomy } from "@/components/mdx/Calculators";
+import { Figure, Fix, Key, Mistake, Note, Sources } from "@/components/mdx/Callouts";
 import { Pre } from "@/components/mdx/Code";
 import Quiz from "@/components/mdx/Quiz";
 
@@ -63,11 +63,12 @@ const components: MDXComponents = {
   Note,
   Key,
   Figure,
-  Watch,
   Sources,
   Quiz,
   CompoundingCalc,
   TokenCost,
+  UrlAnatomy,
+  LeadCheck,
 };
 
 export function useMDXComponents(): MDXComponents {

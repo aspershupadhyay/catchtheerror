@@ -1,51 +1,46 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ACCOUNTS, EMAIL, LegalPage } from "@/components/Legal";
 
 export const metadata: Metadata = {
-  title: "Privacy",
-  description: "No cookies, no analytics, no trackers. What this site does and doesn't do with your data.",
+  title: "Privacy Policy",
+  description: "What Instagram data our studio touches and why, and what this website does and doesn't do: no cookies, no analytics, no trackers.",
   alternates: { canonical: "/privacy" },
 };
 
-export default function Privacy() {
+export default function Page() {
   return (
-    <section className="wrap pb-8 pt-12 md:pt-20">
-      <div className="mx-auto max-w-[760px]">
-        <p className="label">privacy · the short version</p>
-        <h1 className="head mt-8 text-display">
-          No cookies.
-          <br />
-          <span className="pen-note tracking-normal">No trackers.</span>
-        </h1>
-        <div className="prose mt-10 rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-10 [&>h2:first-of-type]:mt-10">
-          <p>
-            This site is a set of static pages. It doesn't set cookies, doesn't run analytics, doesn't use ad pixels,
-            and doesn't load fonts, scripts or images from anyone else.
-          </p>
-          <h2>Videos</h2>
-          <p>
-            Video pages show a still image we host ourselves. Nothing is loaded from YouTube until you press play. When
-            you do, the video plays from <code>youtube-nocookie.com</code>, Google's privacy-enhanced player, and
-            Google's privacy policy applies to that player.
-          </p>
-          <h2>Hosting</h2>
-          <p>
-            The site is served by Cloudflare. Like any web host, Cloudflare processes your IP address and basic request
-            details to deliver pages and protect the site from attacks. We don't receive or keep logs that identify
-            you.
-          </p>
-          <h2>Links out</h2>
-          <p>
-            Links to YouTube, Instagram, and the sources we cite take you to other sites with their own policies. We open them
-            without passing on your browsing context.
-          </p>
-          <h2>If this changes</h2>
-          <p>
-            If we ever add anything that touches your data (a newsletter, say), this page will say exactly what, before it
-            goes live. Questions? Ask us on any of our <Link href="/about">channels</Link>.
-          </p>
-        </div>
-      </div>
-    </section>
+    <LegalPage title="Privacy Policy" updated="December 16, 2026">
+      <p>Catch the Error makes short videos and lessons on AI and tech. We also run the Instagram account {ACCOUNTS[1]}. Behind both is a small private studio we built ourselves: it publishes our videos and helps us answer the people who write to us. It isn&rsquo;t a product, and nobody else can sign up to it. This page explains what Instagram data it touches, and why. The last section covers this website.</p>
+
+      <h2>What we receive</h2>
+      <p>When you comment on one of our posts, send us a direct message, reply to our story, mention us in your story or open one of our ig.me links, Instagram passes that event to us through its official API. That includes your Instagram username or ID, what you wrote, which post it was on and when. If you message us, Instagram may also share your public name and profile picture.</p>
+
+      <h2>What we do with it</h2>
+      <ul>
+        <li>Send you what you asked for, like the link from a video after you comment a keyword.</li>
+        <li>Answer your messages ourselves, with the whole conversation in one place.</li>
+        <li>Count, in total, how many people asked for and opened each link, so we know what&rsquo;s useful.</li>
+        <li>If you send us your email address, send you what you signed up for, and nothing else.</li>
+      </ul>
+      <p>We don&rsquo;t sell your data, don&rsquo;t use it for ads, and don&rsquo;t share it with anyone except the services our studio runs on.</p>
+
+      <h2>Where it lives</h2>
+      <p>On Cloudflare (the studio and its storage) and Neon (its database), under our own accounts. Only the two of us who run these channels can see it.</p>
+
+      <h2>How long we keep it</h2>
+      <p>Conversations and comment history: as long as they help us answer you, and never more than 12 months. Email addresses: until you ask us to remove them.</p>
+
+      <h2>Your choices</h2>
+      <p>You can have everything we hold about you deleted at any time: <a href="/data-deletion">here&rsquo;s how</a>. Reply &ldquo;stop&rdquo; to any automatic message and you won&rsquo;t get another. You can also block or restrict the account on Instagram.</p>
+
+      <h2>This website</h2>
+      <p>catchtheerror.com is a set of static pages served by Cloudflare. It doesn&rsquo;t set cookies, doesn&rsquo;t run analytics, doesn&rsquo;t use ad pixels, and doesn&rsquo;t load fonts, scripts or images from anyone else. Like any web host, Cloudflare processes your IP address and basic request details to deliver pages and protect the site from attacks; we don&rsquo;t receive or keep logs that identify you.</p>
+      <p>Lesson progress (which lessons you&rsquo;ve marked done) is saved in your own browser&rsquo;s storage and never sent to us. Clearing your browser&rsquo;s site data removes it. Links to YouTube, Instagram and the sources we cite take you to other sites with their own policies.</p>
+
+      <h2>Contact</h2>
+      <p>
+        Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>, or send a direct message to {ACCOUNTS.join(" or ")} on Instagram.
+      </p>
+    </LegalPage>
   );
 }

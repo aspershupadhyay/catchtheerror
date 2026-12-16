@@ -1,28 +1,37 @@
 import { MARK, WORDMARK } from "@/lib/brand-paths";
 
-// The mark: catch (e). In code, `catch (e)` is how you catch an error and `e` is its name. Two brackets cup a red e
-// that's tipping over: the error, caught mid-fall. Parens take currentColor so the mark works on any surface.
+// The mark: seven tiles set out as a C, holding the one tile that's out of place. The red tile is the error, and it
+// is also the piece you're about to understand: hover the logo and it clicks square. Ink tiles take currentColor, so
+// the mark works on any surface.
 export function Mark({ className = "", title }: { className?: string; title?: string }) {
+  const { red } = MARK;
   return (
     <svg
       className={`mark ${className}`}
-      viewBox={`0 0 ${MARK.w} ${MARK.h}`}
+      viewBox={`0 0 ${MARK.size} ${MARK.size}`}
       role={title ? "img" : undefined}
       aria-hidden={title ? undefined : true}
       aria-label={title}
     >
-      <path className="mark-parens" d={MARK.parens} fill="currentColor" />
-      <path
-        className="mark-e origin-center transition-transform duration-700 ease-spring [transform-box:fill-box] group-hover:-translate-y-[6%] group-hover:-rotate-[14deg]"
-        d={MARK.e}
+      {MARK.tiles.map(([x, y]) => (
+        <rect key={`${x}-${y}`} x={x} y={y} width={MARK.t} height={MARK.t} rx={MARK.r} fill="currentColor" />
+      ))}
+      <rect
+        className="origin-center rotate-[14deg] transition-transform duration-500 ease-spring [transform-box:fill-box] group-hover:rotate-0 group-hover:-translate-x-[3%]"
+        x={red.x}
+        y={red.y}
+        width={red.t}
+        height={red.t}
+        rx={red.r}
         fill="var(--color-red)"
       />
     </svg>
   );
 }
 
-// The wordmark: lowercase, tight, with the spell-check squiggle under "error".
+// The wordmark: lowercase and tight, with the same red tile standing in for the o of "error".
 export function Wordmark({ className = "", title }: { className?: string; title?: string }) {
+  const { tile } = WORDMARK;
   return (
     <svg
       className={`wordmark ${className}`}
@@ -32,15 +41,14 @@ export function Wordmark({ className = "", title }: { className?: string; title?
       aria-label={title}
     >
       <path d={WORDMARK.text} fill="currentColor" />
-      <path
-        className="wordmark-squiggle"
-        d={WORDMARK.squiggle}
-        fill="none"
-        stroke="var(--color-red)"
-        strokeWidth={WORDMARK.sw}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        pathLength={1}
+      <rect
+        className="origin-center rotate-[14deg] transition-transform duration-500 ease-spring [transform-box:fill-box] group-hover:rotate-0"
+        x={tile.x}
+        y={tile.y}
+        width={tile.t}
+        height={tile.t}
+        rx={tile.r}
+        fill="var(--color-red)"
       />
     </svg>
   );
@@ -48,9 +56,9 @@ export function Wordmark({ className = "", title }: { className?: string; title?
 
 export function Lockup({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <Mark />
-      <Wordmark />
+    <span className={`group inline-flex items-center gap-2.5 ${className}`}>
+      <Mark className="h-7 w-auto" />
+      <Wordmark className="h-[18px] w-auto" />
     </span>
   );
 }

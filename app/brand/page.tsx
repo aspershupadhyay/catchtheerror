@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Icon } from "@/components/Icon";
 import { Mark, Wordmark } from "@/components/Logo";
-import { Circled } from "@/components/Proof";
+import { TileRow } from "@/components/Tiles";
 
 export const metadata: Metadata = {
   title: "Brand kit",
@@ -11,13 +11,14 @@ export const metadata: Metadata = {
 
 const COLORS = [
   { name: "Desk", hex: "#F4F3EF", role: "The ground. Warm, quiet, never pure white.", fg: "#1C1B19", note: "ink on desk 16:1" },
-  { name: "Ink", hex: "#1C1B19", role: "Text, buttons, the brackets of the mark.", fg: "#F4F3EF", note: "desk on ink 16:1" },
-  { name: "Pen red", hex: "#E5372A", role: "The error, the catch. Rare on purpose, so it always means something.", fg: "#1C1B19", note: "text uses #C0291D, 5.3:1" },
+  { name: "Ink", hex: "#1C1B19", role: "Text, buttons, the seven tiles of the mark.", fg: "#F4F3EF", note: "desk on ink 16:1" },
+  { name: "Tile red", hex: "#E5372A", role: "The one tile that hasn't clicked: you are here. Rare on purpose, so it always means something.", fg: "#1C1B19", note: "text uses #C0291D, 5.3:1" },
   { name: "Highlighter", hex: "#F6E6B0", role: "The line worth keeping.", fg: "#1C1B19", note: "ink on it 13:1" },
   { name: "Blue", hex: "#2A4BDB", role: "Learning, information, focus.", fg: "#FDFCFA", note: "6.4:1 on paper" },
-  { name: "Green", hex: "#157347", role: "A passing check. Sources verified.", fg: "#FDFCFA", note: "5.6:1 on paper" },
+  { name: "Green", hex: "#157347", role: "Done, correct, a finished lesson.", fg: "#FDFCFA", note: "5.6:1 on paper" },
 ];
 
+// one flat colour per course (and per lab), so you always know which shelf you're on
 const COVERS = [
   ["Sky", "#C3D3E6"],
   ["Butter", "#F1DE9E"],
@@ -25,7 +26,6 @@ const COVERS = [
   ["Sage", "#C9D1BC"],
   ["Lilac", "#D8CDE7"],
   ["Clay", "#E7B896"],
-  ["Kraft", "#C69460"],
   ["Sticky", "#FFD94F"],
 ] as const;
 
@@ -44,12 +44,37 @@ export default function Brand() {
       <section className="wrap pb-16 pt-12 md:pt-20">
         <p className="label">brand · kit</p>
         <h1 className="head mt-8 text-display">
-          The brand, in one <Circled>page</Circled>.
+          The brand, in one page.
         </h1>
         <p className="mt-7 max-w-[56ch] text-lede text-ink-2">
-          A mark from code, a squiggle from every spell-checker, and an editor&apos;s red pen. Use it freely to talk about us;
-          please don&apos;t change it.
+          Seven tiles and one that hasn&apos;t clicked yet. Use it freely to talk about us; please don&apos;t change it.
         </p>
+      </section>
+
+      {/* the idea behind the mark */}
+      <section className="wrap mb-section" aria-labelledby="idea-h">
+        <div className="grid items-center gap-10 rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="flex items-center justify-center gap-6 py-6">
+          <Mark className="w-40 sm:w-52" />
+        </div>
+        <div>
+          <h2 id="idea-h" className="head text-h2">
+            The idea
+          </h2>
+          <div className="mt-4 flex flex-col gap-3 text-ink-2">
+            <p>
+              The mark is a C, for Catch, set out in tiles. The tile in its mouth is red and tilted: the one piece that doesn&apos;t fit yet. That&apos;s
+              the error, and it&apos;s also the thing you&apos;re about to understand.
+            </p>
+            <p>
+              Across the site every lesson is a tile. It starts outlined, turns solid when you finish it, and the red one is always where you are.
+              Hover the logo and the red tile clicks square.
+            </p>
+          </div>
+          <TileRow states={["done", "done", "done", "here", "open", "open", "soon"]} className="mt-6 text-[20px] text-ink" tile="w-[1em]" />
+          <p className="mt-2 font-mono text-2xs text-muted">done · done · done · you are here · open · open · being written</p>
+        </div>
+        </div>
       </section>
 
       <section className="wrap" aria-labelledby="logo-h">
@@ -62,7 +87,7 @@ export default function Brand() {
             <div className={`${tile} bg-sheet shadow-paper ring-1 ring-line`}>
               <Mark className="w-24" />
             </div>
-            <figcaption className={cap}>mark · catch (e)</figcaption>
+            <figcaption className={cap}>mark</figcaption>
           </figure>
           <figure>
             <div className={`${tile} bg-night text-chalk`}>
@@ -73,29 +98,28 @@ export default function Brand() {
           <figure>
             <div className={`${tile} grid-paper bg-sheet shadow-paper ring-1 ring-line`}>
               <span className="inline-flex items-center gap-3">
-                <Mark className="h-10 w-auto" />
-                <Wordmark className="h-7 w-auto" />
+                <Mark className="h-9 w-auto" />
+                <Wordmark className="h-[22px] w-auto" />
               </span>
             </div>
             <figcaption className={cap}>lockup</figcaption>
           </figure>
           <figure>
             <div className={`${tile} bg-sticky text-paper-ink`}>
-              <Wordmark className="h-8 w-auto" />
+              <Wordmark className="h-[26px] w-auto" />
             </div>
             <figcaption className={cap}>wordmark on a sticky note</figcaption>
           </figure>
         </div>
         <ul className="mt-8 grid gap-3 text-sm text-ink-2 md:grid-cols-3">
           <li className="rounded-md bg-sheet p-4 ring-1 ring-line">
-            <strong className="text-ink">Clear space.</strong> Keep at least the width of one bracket clear on every side.
+            <strong className="text-ink">Clear space.</strong> Keep at least one tile&apos;s width clear on every side.
           </li>
           <li className="rounded-md bg-sheet p-4 ring-1 ring-line">
             <strong className="text-ink">Minimum size.</strong> The mark at 16 px, the lockup at 20 px tall.
           </li>
           <li className="rounded-md bg-sheet p-4 ring-1 ring-line">
-            <strong className="text-ink">The e is always red,</strong> and always tipping. Don&apos;t straighten it, recolour it or remove
-            the squiggle.
+            <strong className="text-ink">One red tile, always tilted.</strong> Don&apos;t straighten it, recolour it, or add a second.
           </li>
         </ul>
         <div className="mt-8 overflow-hidden rounded-lg bg-sheet shadow-paper ring-1 ring-line">
@@ -119,9 +143,9 @@ export default function Brand() {
           <span className="head text-h2">Colour</span>
         </h2>
         <p className="mt-6 max-w-[64ch] text-lede text-ink-2">
-          Colour is semantic, borrowed from editors and proofreaders: <strong className="text-pen">red</strong> is an error,{" "}
-          <mark className="hl">highlighter</mark> is the line worth keeping, <strong className="text-blue">blue</strong> is
-          information, <strong className="text-green">green</strong> is a passing check. Our audience reads these without being taught.
+          Colour is semantic: <strong className="text-pen">red</strong> marks where you are and the one thing to look at,{" "}
+          <mark className="hl">highlighter</mark> is the line worth keeping, <strong className="text-blue">blue</strong> is information,{" "}
+          <strong className="text-green">green</strong> is done or correct. Each course then owns one flat colour.
         </p>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {COLORS.map((c) => (
@@ -133,8 +157,8 @@ export default function Brand() {
             </li>
           ))}
         </ul>
-        <p className="label mt-10">lesson covers and desk objects</p>
-        <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-8">
+        <p className="label mt-10">course colours</p>
+        <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-7">
           {COVERS.map(([n, hex]) => (
             <li key={hex}>
               <span className="block aspect-square rounded-md ring-1 ring-black/5" style={{ background: hex }} />
@@ -152,9 +176,9 @@ export default function Brand() {
         </h2>
         <div className="mt-8 grid gap-4 lg:grid-cols-3">
           {[
-            ["Schibsted Grotesk · the house voice", <span key="s" className="head text-[44px] leading-none">Every big claim has a catch.</span>, "Drawn for a news media group, so it was built for headlines and interfaces. Set at a medium weight: big type doesn't need to shout."],
-            ["Newsreader · the reading voice", <span key="n" className="font-serif text-[44px] italic leading-none">so, what&apos;s the catch?</span>, "Designed for long reading on screens. Notes, video pages and the red pen's handwriting."],
-            ["JetBrains Mono · the machine voice", <span key="m" className="font-mono text-[30px] leading-tight tracking-tight">catch (e) {"{"} receipts() {"}"}</span>, "Code, labels, timestamps, citations. Anything a computer would say."],
+            ["Schibsted Grotesk · the house voice", <span key="s" className="head text-[44px] leading-none">Tech, explained until it clicks.</span>, "Drawn for a news media group, so it was built for headlines and interfaces. Set at a medium weight: big type doesn't need to shout."],
+            ["Newsreader · the reading voice", <span key="n" className="font-serif text-[44px] italic leading-none">what happens when you press Enter?</span>, "Designed for long reading on screens. The questions lessons answer, quotes, and headings inside lessons."],
+            ["JetBrains Mono · the machine voice", <span key="m" className="font-mono text-[30px] leading-tight tracking-tight">GET /learn 200 OK</span>, "Code, labels, timestamps, citations. Anything a computer would say."],
           ].map(([meta, sample, why]) => (
             <div key={meta as string} className="flex flex-col rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
               <p className="label">{meta}</p>
@@ -176,20 +200,20 @@ export default function Brand() {
               <Icon name="check" size={13} /> we sound like
             </p>
             <ul className="mt-5 flex flex-col gap-3 font-serif text-[19px] leading-snug">
-              <li>“It&apos;s quick, and it eats your hours quickly too.”</li>
-              <li>“These are its own tests.”</li>
-              <li>“Would you leave it running? Yes or no?”</li>
-              <li className="font-sans text-[15px] text-ink-2">Short sentences. Specific numbers. Plain words.</li>
+              <li>“A token is a chunk of text, not a word.”</li>
+              <li>“4xx: fix the request. 5xx: it&apos;s not you.”</li>
+              <li>“We don&apos;t know yet, and here&apos;s why.”</li>
+              <li className="font-sans text-[15px] text-ink-2">Short sentences. Specific numbers. Plain words. Every term defined.</li>
             </ul>
           </div>
-          <div className="rounded-lg border-[1.5px] border-dashed border-red/45 bg-red-wash/50 p-6 sm:p-8">
+          <div className="rounded-lg bg-red-wash/50 p-6 ring-1 ring-red/20 sm:p-8">
             <p className="label inline-flex items-center gap-1.5 text-pen!">
               <Icon name="cross" size={13} /> we never say
             </p>
             <ul className="mt-5 flex flex-col gap-3 font-serif text-[19px] leading-snug text-muted [&_s]:decoration-red [&_s]:decoration-2">
               <li><s>“This changes EVERYTHING.”</s></li>
-              <li><s>“You&apos;re falling behind.”</s></li>
-              <li><s>“Game-changer. Revolutionary. Insane.”</s></li>
+              <li><s>“Simply leverage the paradigm.”</s></li>
+              <li><s>“It&apos;s easy, obviously.”</s></li>
               <li><s>Anything we can&apos;t source.</s></li>
             </ul>
           </div>

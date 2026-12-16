@@ -1,24 +1,20 @@
 import type { MetadataRoute } from "next";
-import { LESSONS } from "@/lib/lessons";
+import { COURSES, LESSONS } from "@/lib/courses";
+import { LABS } from "@/lib/labs";
 import { absolute } from "@/lib/site";
-import { thumb, VIDEOS } from "@/lib/videos";
 
 export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const newest = VIDEOS[0]?.published ?? new Date().toISOString();
+  const newest = LESSONS.map((l) => l.updated ?? l.published).sort().at(-1);
   return [
     { url: absolute("/"), lastModified: newest, changeFrequency: "weekly", priority: 1 },
-    { url: absolute("/watch"), lastModified: newest, changeFrequency: "weekly", priority: 0.9 },
-    { url: absolute("/learn"), changeFrequency: "monthly", priority: 0.9 },
-    ...VIDEOS.map((v) => ({
-      url: absolute(`/watch/${v.slug}`),
-      lastModified: v.updated || v.published,
-      changeFrequency: "monthly" as const,
-      priority: 0.8,
-      images: [absolute(thumb(v))],
-    })),
-    ...LESSONS.map((l) => ({ url: absolute(`/learn/${l.slug}`), lastModified: l.updated ?? l.published, changeFrequency: "monthly" as const, priority: 0.8 })),
+    { url: absolute("/learn"), lastModified: newest, changeFrequency: "weekly", priority: 0.9 },
+    ...COURSES.map((c) => ({ url: absolute(c.href), changeFrequency: "weekly" as const, priority: c.status === "live" ? 0.9 : 0.4 })),
+    ...LESSONS.map((l) => ({ url: absolute(l.href), lastModified: l.updated ?? l.published, changeFrequency: "monthly" as const, priority: 0.8 })),
+    { url: absolute("/labs"), changeFrequency: "monthly", priority: 0.7 },
+    ...LABS.map((l) => ({ url: absolute(`/labs/${l.slug}`), changeFrequency: "monthly" as const, priority: 0.7 })),
+    { url: absolute("/glossary"), changeFrequency: "monthly", priority: 0.7 },
     { url: absolute("/about"), changeFrequency: "yearly", priority: 0.5 },
     { url: absolute("/brand"), changeFrequency: "yearly", priority: 0.3 },
     { url: absolute("/privacy"), changeFrequency: "yearly", priority: 0.2 },

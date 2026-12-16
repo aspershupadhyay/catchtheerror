@@ -1,4 +1,4 @@
-// Structured data for search engines. JSON.stringify doesn't escape "<", so a "</script>" inside any string (a video
+// Structured data for search engines. JSON.stringify doesn't escape "<", so a "</script>" inside any string (a lesson
 // title, say) could end the tag early: escape it, plus the two line separators (U+2028, U+2029) JSON allows but
 // older JS didn't.
 const LS = String.fromCharCode(0x2028);

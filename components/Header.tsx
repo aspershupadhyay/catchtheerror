@@ -7,8 +7,8 @@ import { Icon } from "@/components/Icon";
 import { Mark, Wordmark } from "@/components/Logo";
 import { CHANNELS, NAV, SITE } from "@/lib/site";
 
-// A quiet header: the name, three places to go, and the newest catch. It gains a hairline once you scroll.
-export default function Header({ fresh }: { fresh: { slug: string; claim: string } }) {
+// A quiet header: the name, four places to go, and one way in. It gains a hairline once you scroll.
+export default function Header({ start }: { start: string }) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -37,7 +37,7 @@ export default function Header({ fresh }: { fresh: { slug: string; claim: string
       <div className="wrap flex h-full items-center gap-6">
         <Link href="/" className="group inline-flex flex-none items-center gap-2.5 no-underline" aria-label={`${SITE.name}, home`}>
           <Mark className="h-7 w-auto" />
-          <Wordmark className="mt-0.5 h-[19px] w-auto" />
+          <Wordmark className="h-[18px] w-auto" />
         </Link>
 
         <nav aria-label="Main" className="hidden md:block">
@@ -62,19 +62,9 @@ export default function Header({ fresh }: { fresh: { slug: string; claim: string
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <Link
-            href={`/watch/${fresh.slug}`}
-            title={fresh.claim}
-            className="group hidden h-9 max-w-[330px] items-center gap-2 rounded-full bg-sheet pl-2.5 pr-3 text-[13px] no-underline shadow-paper ring-1 ring-line transition-shadow hover:ring-line-2 xl:inline-flex"
-          >
-            <span className="size-1.5 flex-none animate-pulse-dot rounded-full bg-red" aria-hidden="true" />
-            <span className="label flex-none text-pen!">New</span>
-            <span className="truncate text-ink-2">{fresh.claim}</span>
-            <Icon name="arrow" size={14} className="flex-none text-muted transition-transform group-hover:translate-x-0.5" />
+          <Link href={start} className="btn btn-sm btn-ink hidden sm:inline-flex">
+            Start learning
           </Link>
-          <a className="btn btn-sm btn-ink hidden sm:inline-flex" href={SITE.youtube.subscribe} target="_blank" rel="noopener noreferrer">
-            Subscribe
-          </a>
           <button
             ref={toggle}
             type="button"
@@ -97,7 +87,7 @@ export default function Header({ fresh }: { fresh: { slug: string; claim: string
         <div className="wrap flex h-header flex-none items-center justify-between">
           <Link href="/" onClick={close} className="group inline-flex items-center gap-2.5 no-underline" aria-label={`${SITE.name}, home`}>
             <Mark className="h-7 w-auto" />
-            <Wordmark className="mt-0.5 h-[19px] w-auto" />
+            <Wordmark className="h-[18px] w-auto" />
           </Link>
           <button type="button" onClick={close} autoFocus className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-ink/[0.06]">
             <Icon name="close" size={20} />
@@ -123,16 +113,8 @@ export default function Header({ fresh }: { fresh: { slug: string; claim: string
           </ol>
         </nav>
         <div className="wrap mt-auto flex flex-col gap-5 pb-8 pt-6">
-          <Link
-            href={`/watch/${fresh.slug}`}
-            onClick={close}
-            className="flex items-start gap-3 rounded-md bg-sheet p-4 no-underline shadow-paper ring-1 ring-line"
-          >
-            <span className="mt-2 size-1.5 flex-none animate-pulse-dot rounded-full bg-red" aria-hidden="true" />
-            <span>
-              <span className="label block text-pen!">New catch</span>
-              <span className="mt-1 block text-[15px] font-medium leading-snug">{fresh.claim}</span>
-            </span>
+          <Link href={start} onClick={close} className="btn btn-ink w-full">
+            Start learning
           </Link>
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
             {CHANNELS.map((c) => (

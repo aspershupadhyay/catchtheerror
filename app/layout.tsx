@@ -5,25 +5,25 @@ import JsonLd from "@/components/JsonLd";
 import { mono, sans, serif } from "@/app/fonts";
 import { graph, organization, website } from "@/lib/seo";
 import { SITE } from "@/lib/site";
-import { VIDEOS } from "@/lib/videos";
+import { lessonBySlug } from "@/lib/courses";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: `${SITE.name}: every big claim has a catch`, template: `%s · ${SITE.name}` },
+  title: { default: `${SITE.name}: tech, explained until it clicks`, template: `%s · ${SITE.name}` },
   description: SITE.description,
   applicationName: SITE.name,
   authors: [{ name: SITE.name, url: SITE.url }],
   creator: SITE.name,
   publisher: SITE.name,
-  keywords: ["AI", "tech news", "AI explained", "fact check", "AI agents", "benchmarks", "tutorials", "software"],
+  keywords: ["learn AI", "how the web works", "tech explained", "free courses", "tutorials", "AI agents", "HTTP", "software"],
   alternates: {
     canonical: "/",
-    types: { "application/rss+xml": [{ url: "/feed.xml", title: `${SITE.name}: videos and lessons` }] },
+    types: { "application/rss+xml": [{ url: "/feed.xml", title: `${SITE.name}: new lessons` }] },
   },
   openGraph: { type: "website", siteName: SITE.name, locale: "en_GB", url: SITE.url },
   twitter: { card: "summary_large_image" },
-  robots: { index: true, follow: true, "max-image-preview": "large", "max-video-preview": -1 },
+  robots: { index: true, follow: true, "max-image-preview": "large" },
   formatDetection: { telephone: false, email: false, address: false },
   manifest: "/manifest.webmanifest",
 };
@@ -48,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        <Header fresh={{ slug: VIDEOS[0].slug, claim: VIDEOS[0].claim }} />
+        <Header start={lessonBySlug("url-to-page")?.href ?? "/learn"} />
         <main id="main" tabIndex={-1} className="pt-header outline-none">
           {children}
         </main>

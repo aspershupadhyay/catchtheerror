@@ -1,85 +1,93 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "@/components/Icon";
 import { useDone } from "@/components/learn/progress";
+import { Tile, TileRow, type TileState } from "@/components/Tiles";
 
-export type CurriculumModule = {
-  n: number;
-  title: string;
-  lessons: { slug: string; short: string; code: string; minutes: number }[];
-};
+export type CurriculumEntry =
+  | { kind: "lesson"; slug: string; short: string; code: string; minutes: number; href: string }
+  | { kind: "soon"; title: string; code: string };
+export type CurriculumModule = { n: number; title: string; entries: CurriculumEntry[] };
 
-// The course down the side of every lesson: where you are, what's done, what's next.
-export default function Curriculum({ modules, current }: { modules: CurriculumModule[]; current: string }) {
+// The course down the side of every lesson: one tile per lesson. Finished lessons are solid, the one you're reading
+// is the red tile, and lessons still being written are dashed.
+export default function Curriculum({
+  course,
+  modules,
+  current,
+}: {
+  course: { title: string; href: string };
+  modules: CurriculumModule[];
+  current: string;
+}) {
   const done = useDone();
-  const total = modules.reduce((s, m) => s + m.lessons.length, 0);
-  const finished = modules.reduce((s, m) => s + m.lessons.filter((l) => done.includes(l.slug)).length, 0);
+  const lessons = modules.flatMap((m) => m.entries.flatMap((e) => (e.kind === "lesson" ? [e] : [])));
+  const finished = lessons.filter((l) => done.includes(l.slug)).length;
+  const state = (e: CurriculumEntry): TileState =>
+    e.kind === "soon" ? "soon" : e.slug === current ? "here" : done.includes(e.slug) ? "done" : "open";
 
   return (
     <nav aria-label="Course">
-      <p className="label px-2.5">curriculum</p>
-      <ol className="mt-3 flex flex-col gap-4">
-        {modules.map((m) => {
-          const d = m.lessons.filter((l) => done.includes(l.slug)).length;
-          return (
-            <li key={m.n}>
-              <p className="flex items-baseline gap-2 px-2.5 text-[13px] font-semibold text-ink">
-                <span className="font-mono text-2xs font-normal text-muted">{String(m.n).padStart(2, "0")}</span>
-                <span className="flex-1">{m.title}</span>
-                <span className={`font-mono text-2xs font-normal ${d === m.lessons.length ? "text-green" : "text-muted"}`}>
-                  {d}/{m.lessons.length}
-                </span>
-              </p>
-              <ol className="mt-1 flex flex-col">
-                {m.lessons.map((l) => {
-                  const isDone = done.includes(l.slug);
-                  const isHere = l.slug === current;
+      <Link href={course.href} className="block rounded-sm px-2.5 py-1 no-underline hover:bg-ink/[0.045]">
+        <span className="label block">course</span>
+        <span className="mt-0.5 block text-[14px] font-semibold leading-snug text-ink">{course.title}</span>
+      </Link>
+      <ol className="mt-5 flex flex-col gap-5">
+        {modules.map((m) => (
+          <li key={m.n}>
+            <p className="flex items-baseline gap-2 px-2.5 text-[12.5px] font-semibold text-ink">
+              <span className="font-mono text-2xs font-normal text-muted">{String(m.n).padStart(2, "0")}</span>
+              {m.title}
+            </p>
+            <ol className="mt-1.5 flex flex-col">
+              {m.entries.map((e) => {
+                if (e.kind === "soon")
                   return (
-                    <li key={l.slug}>
-                      <Link
-                        href={`/learn/${l.slug}`}
-                        aria-current={isHere ? "page" : undefined}
-                        className={`group flex items-center gap-2.5 rounded-sm px-2.5 py-[7px] text-[13.5px] leading-snug no-underline transition-colors ${
-                          isHere ? "bg-sheet font-medium text-ink shadow-paper ring-1 ring-line" : "text-ink-2 hover:bg-ink/[0.045] hover:text-ink"
-                        }`}
-                      >
-                        <span
-                          className={`grid size-4 flex-none place-items-center rounded-full ring-1 ${
-                            isDone ? "bg-green text-sheet ring-green" : isHere ? "ring-ink" : "ring-line-2"
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {isDone ? <Icon name="check" size={10} /> : isHere ? <span className="size-1.5 rounded-full bg-red" /> : null}
-                        </span>
-                        <span className="flex-1">{l.short}</span>
-                        <span className="font-mono text-[10.5px] text-muted">{l.minutes}′</span>
-                        {isDone ? <span className="sr-only"> (done)</span> : null}
-                      </Link>
+                    <li key={e.code} className="flex items-center gap-2.5 px-2.5 py-[6px] text-[13px] leading-snug text-muted">
+                      <Tile state="soon" className="w-3 flex-none text-faint" />
+                      <span className="flex-1">{e.title}</span>
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-faint">soon</span>
                     </li>
                   );
-                })}
-              </ol>
-            </li>
-          );
-        })}
+                const here = e.slug === current;
+                const isDone = done.includes(e.slug);
+                return (
+                  <li key={e.slug}>
+                    <Link
+                      href={e.href}
+                      aria-current={here ? "page" : undefined}
+                      className={`flex items-center gap-2.5 rounded-sm px-2.5 py-[7px] text-[13.5px] leading-snug no-underline transition-colors ${
+                        here ? "bg-sheet font-medium text-ink shadow-paper ring-1 ring-line" : "text-ink-2 hover:bg-ink/[0.045] hover:text-ink"
+                      }`}
+                    >
+                      <Tile state={state(e)} className="w-3 flex-none text-ink" />
+                      <span className="flex-1">{e.short}</span>
+                      <span className="font-mono text-[10.5px] text-muted">{e.minutes}′</span>
+                      {isDone ? <span className="sr-only"> (done)</span> : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          </li>
+        ))}
       </ol>
       <div className="mt-6 rounded-md bg-sheet-2/70 p-3.5 ring-1 ring-line">
         <p className="flex items-baseline justify-between text-[13px] text-ink-2">
           <span>
             <strong className="text-ink">
-              {finished} of {total}
+              {finished} of {lessons.length}
             </strong>{" "}
             lessons done
           </span>
-          <span className="font-mono text-2xs text-muted">{Math.round((finished / total) * 100)}%</span>
+          <span className="font-mono text-2xs text-muted">{lessons.length ? Math.round((finished / lessons.length) * 100) : 0}%</span>
         </p>
-        <span className="mt-2.5 flex gap-1" aria-hidden="true">
-          {Array.from({ length: total }, (_, k) => (
-            <i key={k} className={`h-1.5 flex-1 rounded-full ${k < finished ? "bg-green" : "bg-line-2"}`} />
-          ))}
-        </span>
-        <p className="mt-2.5 text-[11.5px] leading-snug text-muted">Saved in this browser only. No account needed.</p>
+        <TileRow
+          states={modules.flatMap((m) => m.entries.map(state))}
+          className="mt-3 text-[11px] text-ink"
+          tile="w-[1em]"
+        />
+        <p className="mt-3 text-[11.5px] leading-snug text-muted">Saved in this browser only. No account needed.</p>
       </div>
     </nav>
   );
