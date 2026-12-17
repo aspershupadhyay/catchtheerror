@@ -111,10 +111,23 @@ export async function draft(env: Env, n: number) {
   return p;
 }
 
-/** Whether a draft's checks have passed: every check run on its head finished, and none failed. */
+/**
+ * Whether a draft's checks have passed: every check run on its head finished, and none failed. Check runs are public
+ * on a public repository; if the repository is private, a fine-grained token can't read them (it has no Checks
+ * permission), so this falls back to the Actions runs for the same commit, which need Actions (read).
+ */
 export async function checks(env: Env, sha: string) {
-  const r = await gh<{ check_runs: { name: string; status: string; conclusion: string | null }[] }>(env, `/commits/${sha}/check-runs?per_page=100`);
-  const runs = r.check_runs.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion }));
+  type Run = { name: string; status: string; conclusion: string | null };
+  const runs: Run[] = await gh<{ check_runs: Run[] }>(env, `/commits/${sha}/check-runs?per_page=100`)
+    .then((r) => r.check_runs)
+    .catch(() =>
+      gh<{ workflow_runs: Run[] }>(env, `/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=100`)
+        .then((r) => r.workflow_runs)
+        .catch(() => {
+          throw new GitHubError("Can't read this draft's checks. If the repository is private, give the GitHub token Actions (read).", 502);
+        }),
+    )
+    .then((all) => all.map((c) => ({ name: c.name, status: c.status, conclusion: c.conclusion })));
   const pending = runs.some((c) => c.status !== "completed");
   const failed = runs.some((c) => c.status === "completed" && !["success", "neutral", "skipped"].includes(c.conclusion ?? ""));
   return { runs, state: runs.length === 0 ? "none" : failed ? "failed" : pending ? "running" : "passed" } as const;
