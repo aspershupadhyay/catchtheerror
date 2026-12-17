@@ -74,7 +74,7 @@ export default function LibraryContents({
                     </Link>
                   </h2>
                   <span className="ml-auto flex-none whitespace-nowrap font-mono text-2xs uppercase tracking-[0.04em] text-muted">
-                    {c.written} / {c.total} written
+                    {c.written} {c.written === 1 ? "lesson" : "lessons"}
                   </span>
                 </div>
               ) : null}

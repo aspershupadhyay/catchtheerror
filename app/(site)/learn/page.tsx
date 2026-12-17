@@ -12,14 +12,13 @@ import { absolute } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Courses: learn how technology works, free",
   description:
-    "Free courses on AI, the web, Git, security and system design. Every lesson in reading order, each one answering one question in under ten minutes.",
+    "Free courses on how AI and the web work. Every lesson in reading order, each one answering one question in about ten minutes.",
   alternates: { canonical: "/learn" },
 };
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export default function Learn() {
-  const total = COURSES.reduce((s, c) => s + c.total, 0);
   const minutes = LESSONS.reduce((s, l) => s + l.minutes, 0);
   const updated = LESSONS.map((l) => l.updated ?? l.published).sort().at(-1);
 
@@ -62,7 +61,7 @@ export default function Learn() {
               />
               <span className="mt-2 block text-code font-medium leading-[18px] text-ink">{c.title}</span>
               <span className="mt-0.5 block whitespace-nowrap font-mono text-2xs uppercase tracking-[0.02em] text-muted">
-                {c.lessons.length} / {c.total} written
+                {c.lessons.length} {c.lessons.length === 1 ? "lesson" : "lessons"}
               </span>
             </Link>
           </li>
@@ -83,8 +82,8 @@ export default function Learn() {
           shelf={shelf}
           facts={[
             ["Courses", String(COURSES.length)],
-            ["Reading time so far", `${minutes} min`],
-            ["Lessons written", `${LESSONS.length} / ${total}`],
+            ["Lessons", String(LESSONS.length)],
+            ["Reading time", `${minutes} min`],
             ["Last updated", updated ? DATE.format(new Date(updated)) : "Not yet"],
           ]}
         />
@@ -100,7 +99,7 @@ export default function Learn() {
           {
             "@type": "ItemList",
             name: "Courses",
-            itemListElement: COURSES.filter((c) => c.status === "live").map((c, i) => ({
+            itemListElement: COURSES.map((c, i) => ({
               "@type": "ListItem",
               position: i + 1,
               url: absolute(c.href),

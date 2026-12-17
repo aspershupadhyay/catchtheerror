@@ -7,6 +7,10 @@ import { checkLessonMeta, checkLibrary, type CourseData, type LessonMeta, type T
 // courses in order, content/courses/<slug>.json holds each course's plan, and content/lessons/<slug>.mdx each written
 // lesson. Adding a lesson or a course is adding a file (the studio and the MCP server do exactly that); the rules
 // every file must pass are in lib/content-schema.ts, and the build stops on any that fails.
+//
+// A course's plan can run far ahead of what's written. The public site shows only what's written: a part appears once
+// it has a lesson, a course once it has a part, and lessons are numbered by what's there (01.01, 01.02, 02.01…). The
+// full plan, planned lessons and all, lives in content/courses/*.json and in the studio.
 
 export type { LessonMeta, Tone };
 
@@ -53,25 +57,24 @@ export type Course = Omit<CourseDef, "modules"> & {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export const COURSES: readonly Course[] = DEFS.map((def) => {
-  const course = { ...def, href: `/learn/${def.slug}`, modules: [], lessons: [], total: 0, minutes: 0, status: "soon" } as Course;
-  def.modules.forEach((md, mi) => {
-    const mod: Module = { n: mi + 1, title: md.title, blurb: md.blurb, entries: [] };
-    md.lessons.forEach((slot, li) => {
-      const code = `${pad(mi + 1)}.${pad(li + 1)}`;
-      if (typeof slot !== "string") return void mod.entries.push({ kind: "soon", planned: { title: slot.planned, code, question: slot.question } });
-      const w = WRITTEN[slot];
-      if (!w) throw new Error(`${def.slug}: module ${mi + 1} lists a lesson that doesn't exist: ${slot}`);
-      const lesson: Lesson = { ...w, code, course, module: mod, index: course.lessons.length, href: `/learn/${def.slug}/${w.slug}` };
+  const course = { ...def, href: `/learn/${def.slug}`, modules: [], lessons: [], total: 0, minutes: 0, status: "live" } as Course;
+  def.modules.forEach((md) => {
+    const slugs = md.lessons.filter((slot): slot is string => typeof slot === "string");
+    if (!slugs.length) return;
+    const mod: Module = { n: course.modules.length + 1, title: md.title, blurb: md.blurb, entries: [] };
+    slugs.forEach((slug, li) => {
+      const w = WRITTEN[slug];
+      if (!w) throw new Error(`${def.slug}: part "${md.title}" lists a lesson that doesn't exist: ${slug}`);
+      const lesson: Lesson = { ...w, code: `${pad(mod.n)}.${pad(li + 1)}`, course, module: mod, index: course.lessons.length, href: `/learn/${def.slug}/${w.slug}` };
       course.lessons.push(lesson);
       mod.entries.push({ kind: "lesson", lesson });
     });
     course.modules.push(mod);
   });
-  course.total = course.modules.reduce((s, m) => s + m.entries.length, 0);
+  course.total = course.lessons.length;
   course.minutes = course.lessons.reduce((s, l) => s + l.minutes, 0);
-  course.status = course.lessons.length ? "live" : "soon";
   return course;
-});
+}).filter((c) => c.lessons.length > 0);
 
 export const LESSONS: readonly Lesson[] = COURSES.flatMap((c) => c.lessons);
 export const LIVE = COURSES.filter((c) => c.status === "live");

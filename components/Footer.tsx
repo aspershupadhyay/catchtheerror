@@ -153,7 +153,7 @@ export default function Footer({ nav }: { nav: LibraryNav }) {
                   key={c.slug}
                   href={c.href}
                   label={c.title}
-                  aside={`${c.written} / ${c.total}`}
+                  aside={String(c.written)}
                   swatch={<span aria-hidden="true" style={c.style} className="size-2 flex-none rounded-[2px] bg-tone-cover ring-[1.5px] ring-tone-edge ring-inset" />}
                 />
               ))}

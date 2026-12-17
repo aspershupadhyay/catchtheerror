@@ -9,7 +9,7 @@ import { search, type SearchEntry, type SearchKind } from "@/lib/search-core";
 // fetched once, on first open, from /search.json, so pages don't carry it.
 
 const KIND: Record<SearchKind, string> = { lesson: "Lesson", course: "Course", term: "Term", planned: "Soon", page: "Page" };
-const SUGGEST = ["What happens when you open a web page", "Tokens", "Prompt injection", "Agent reliability", "DNS"];
+const SUGGEST = ["How a page loads", "Tokens", "Prompt injection", "Benchmarks", "HTTP"];
 
 let cache: Promise<SearchEntry[]> | null = null;
 const load = () => (cache ??= fetch("/search.json").then((r) => (r.ok ? r.json() : [])).catch(() => ((cache = null), [])));

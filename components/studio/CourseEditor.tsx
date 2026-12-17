@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toneVars } from "@/lib/color";
 import {
   checkCourse,
+  PLAN_LIMITS,
   type CourseData,
   type CoverArt,
   type ModuleData,
@@ -480,7 +481,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
             id="plan"
             n={3}
             title="Sketch the plan"
-            lede="1 to 6 parts, 1 to 8 lessons each. A planned lesson is a working title and the question it will answer."
+            lede={`1 to ${PLAN_LIMITS.parts} parts, 1 to ${PLAN_LIMITS.lessons} lessons each. A planned lesson is a short working title and the question it will answer.`}
           >
             <ol className="space-y-5">
               {course.modules.map((m, i) => (
@@ -614,7 +615,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                           kind="quiet"
                           size="sm"
                           className="-ml-2.5"
-                          disabled={m.lessons.length >= 8}
+                          disabled={m.lessons.length >= PLAN_LIMITS.lessons}
                           onClick={() =>
                             setModule(i, {
                               ...m,
@@ -637,7 +638,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
               kind="line"
               size="sm"
               className="mt-5"
-              disabled={course.modules.length >= 6}
+              disabled={course.modules.length >= PLAN_LIMITS.parts}
               onClick={() =>
                 set({
                   modules: [

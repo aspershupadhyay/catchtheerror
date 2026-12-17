@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { COURSE_FILES } from "@/content/generated";
 import { COURSES, LESSONS } from "@/lib/courses";
+import { TITLE_MAX, type CourseData } from "@/lib/content-schema";
 import { TERMS } from "@/lib/glossary";
 
 // The library's rules (CURRICULUM.md and the house rules), checked on every build. If a lesson or a plan breaks one,
@@ -13,21 +15,26 @@ describe("courses", () => {
     }
   });
 
-  it("are shaped as 3–4 modules of 2–4 lessons", () => {
+  it("show only what's written: no planned lessons, no empty parts, no empty courses", () => {
     for (const c of COURSES) {
-      expect(c.modules.length, c.slug).toBeGreaterThanOrEqual(3);
-      expect(c.modules.length, c.slug).toBeLessThanOrEqual(4);
+      expect(c.lessons.length, c.slug).toBeGreaterThan(0);
       for (const m of c.modules) {
-        expect(m.entries.length, `${c.slug} / ${m.title}`).toBeGreaterThanOrEqual(2);
-        expect(m.entries.length, `${c.slug} / ${m.title}`).toBeLessThanOrEqual(4);
+        expect(m.entries.length, `${c.slug} / ${m.title}`).toBeGreaterThan(0);
+        for (const e of m.entries) expect(e.kind, `${c.slug} / ${m.title}`).toBe("lesson");
       }
+      expect(c.total, c.slug).toBe(c.lessons.length);
     }
   });
 
-  it("give every planned lesson a question", () => {
-    for (const c of COURSES)
-      for (const m of c.modules)
-        for (const e of m.entries) if (e.kind === "soon") expect(e.planned.question, e.planned.title).toMatch(/\?$/);
+  it("plan every lesson with a short title and a question, written or not", () => {
+    for (const f of Object.values(COURSE_FILES) as CourseData[])
+      for (const m of f.modules)
+        for (const l of m.lessons)
+          if (typeof l !== "string") {
+            expect(l.question, l.planned).toMatch(/\?$/);
+            expect(l.planned.length, l.planned).toBeLessThanOrEqual(TITLE_MAX);
+          }
+    for (const l of LESSONS) expect(l.title.length, l.slug).toBeLessThanOrEqual(TITLE_MAX);
   });
 
   it("number lessons by module and position, uniquely", () => {

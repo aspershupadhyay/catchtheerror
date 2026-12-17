@@ -84,7 +84,7 @@ test.describe("the studio", () => {
   test("contents: pointing at a row washes the rest out and opens its peek", async ({ page, isMobile }) => {
     test.skip(isMobile, "hover is for a mouse");
     await page.goto("/admin");
-    await page.getByRole("link", { name: /DNS: how names become numbers/ }).hover();
+    await page.getByRole("link", { name: /How DNS works/ }).hover();
     const peek = page.locator("aside").filter({ hasText: "Click to open" });
     await expect(peek).toBeVisible();
     await expect(peek).toContainText("Planned");

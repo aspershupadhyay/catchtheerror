@@ -7,17 +7,20 @@ are the house rules in [`lib/principles.ts`](lib/principles.ts), shown on [/abou
 
 ## The shape of a course
 
-- **3 or 4 modules, each a short arc of 2 to 4 lessons.** A module ends somewhere: after it, you can do one new
-  thing. Its one-line blurb says what that thing is.
-- **One question per lesson.** A lesson is planned when its question is written, not its title. If the question
-  doesn't make you curious, the lesson isn't ready to be written. Planned lessons show their question on the course
-  page, so the route is visible before the lessons exist.
-- **Under ten minutes per lesson.** If it runs longer, it's two lessons.
-- **Concrete before abstract.** Each module opens with something you've seen happen (a page loading, a bill, a
-  conflict) and only then names the parts.
-- **No brief up front.** Readers know what they came to learn, so a course page goes straight to its contents: no
-  "who it's for", "before you start" or "by the end you can" boxes.
-- **Each lesson has a lab or a diagram you can touch,** and ends with one check question and its sources.
+- **A path from basic to advanced.** Parts run in the order you'd learn them: each one assumes only the parts before
+  it. Up to 12 parts of up to 16 lessons (`PLAN_LIMITS` in `lib/content-schema.ts`). A part's one-line blurb says
+  what you can do after it.
+- **Short, plain titles.** A lesson's title is its topic, the way you'd say it: "Tokens", "Gradients", "How DNS
+  works". 32 characters at most (`TITLE_MAX`). The question carries the hook, not the title.
+- **One question per lesson.** A lesson is planned when its question is written. If the question doesn't make you
+  curious, the lesson isn't ready to be written.
+- **Only what's written is shown.** A plan can run far ahead of the writing. The public site shows a part once it has
+  a written lesson and a course once it has a part, numbered by what's there; the full plan lives in
+  `content/courses/*.json` and in the studio.
+- **About ten minutes per lesson.** If it runs longer, it's two lessons.
+- **Concrete before abstract.** Each lesson opens with something you've seen happen, and only then names the parts.
+- **Each lesson has something to touch:** a chart, a lab or a worked example, and ends with one check question and
+  its sources.
 
 ## The order
 
@@ -36,20 +39,24 @@ AI from the ground up        Git without fear
 
 ## Courses
 
-| # | Course | Modules | For | Status |
-| - | ------ | ------- | --- | ------ |
-| 01 | How the web works | From address to page · Talking HTTP · Inside the browser | New developers, and anyone who works next to them | open |
-| 02 | AI from the ground up | How models read · Judging what you're shown · Building safely | Anyone who uses AI tools | open |
-| 03 | Git without fear | What Git stores · Working with others · Undoing things | Anyone who has copied a Git command and hoped | planned |
-| 04 | Security for builders | Secrets · Access · Attacks | Developers and founders without a security team | planned |
-| 05 | System design, plainly | One machine · Many machines · When things break | Developers who want to understand the machine around their code | planned |
+| # | Course | Parts | Lessons planned | Public |
+| - | ------ | ----- | --------------- | ------ |
+| 01 | How the web works | From address to page · Talking HTTP · Inside the browser | 9 | 2 written |
+| 02 | AI from the ground up | The maths you need · Core intuitions · Tensors in code · A network from scratch · How models read · Transformers · Training a language model · Fine-tuning · Reinforcement learning · Judging models · Agents and safety · Shipping models | 69 | 4 written |
+| 03 | Git without fear | What Git stores · Working with others · Undoing things | 8 | hidden |
+| 04 | Security for builders | Secrets · Access · Attacks | 8 | hidden |
+| 05 | System design, plainly | One machine · Many machines · When things break | 9 | hidden |
+
+The AI course runs from the maths under every model (functions, derivatives, vectors, gradients) through networks
+written by hand, transformers and a small GPT, to training, fine-tuning, reinforcement learning, evaluation, agents
+and shipping. The four lessons already written sit in their places along that path.
 
 ## Writing order
 
-1. Finish the open courses' first modules, so each has a complete arc (web: DNS, TLS; AI: next-token prediction,
-   context windows).
-2. Open Git with its first module: it needs no other course, so it widens the library fastest.
-3. Then Security module 1 and System design module 1, once the web course's first two modules are complete.
+1. AI, part 1 (The maths you need), from the top: every later part leans on it, and each lesson stands on its own.
+2. Then AI part 2 and the web course's first part (How DNS works, The padlock), so both open courses have a complete
+   first arc.
+3. Git, Security and System design open when their first part is written.
 
 ## Adding a lesson
 

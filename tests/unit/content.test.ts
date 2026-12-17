@@ -47,7 +47,7 @@ describe("schema", () => {
     expect(p).toMatch(/slug/);
     expect(p).toMatch(/tone/);
     expect(p).toMatch(/cover.art/);
-    expect(p).toMatch(/1 to 6 parts/);
+    expect(p).toMatch(/1 to 12 parts/);
   });
 
   it("flags a course that names an unwritten lesson, and a file missing from the library", () => {

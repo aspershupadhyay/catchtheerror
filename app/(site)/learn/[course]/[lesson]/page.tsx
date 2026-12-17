@@ -66,7 +66,7 @@ export default async function LessonPage({ params }: Props) {
     m.entries.map((e) => (e.kind === "lesson" ? { key: e.lesson.slug, slug: e.lesson.slug } : { key: e.planned.code, slug: null })),
   );
   const sources = lessonHealth().find((h) => h.slug === l.slug)?.sources ?? 0;
-  const other = COURSES.find((x) => x.slug !== c.slug && x.status === "live");
+  const other = COURSES.find((x) => x.slug !== c.slug);
   const facts: [string, string][] = [
     ["Lesson", l.code],
     ["Reading time", `${l.minutes} min`],
@@ -162,18 +162,20 @@ export default async function LessonPage({ params }: Props) {
                 </Link>
               ) : (
                 <p className="mx-auto mt-6 max-w-[52ch] text-center text-lg leading-snug text-ink-2">
-                  That&apos;s every lesson written so far in {c.title}.{" "}
+                  That&apos;s every lesson in {c.title} so far.{" "}
                   {other ? (
                     <>
                       Try{" "}
                       <Link href={other.href} className="link">
                         {other.title}
                       </Link>
-                      , or{" "}
+                      , or go back to{" "}
                     </>
-                  ) : null}
+                  ) : (
+                    <>Back to </>
+                  )}
                   <Link href={c.href} className="link">
-                    see what&apos;s planned
+                    the contents
                   </Link>
                   .
                 </p>

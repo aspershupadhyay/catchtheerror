@@ -45,7 +45,7 @@ export default function Curriculum({ course, modules, current }: { course: Curri
         <span className="min-w-0">
           <span className="block text-ui font-medium leading-tight text-ink group-hover:text-tone-deep dark:group-hover:text-tone-cover">{course.title}</span>
           <span className="mt-1 block font-mono text-2xs uppercase tracking-[0.04em] text-muted">
-            {course.written} / {course.total} written · {course.minutes} min
+            {course.written} {course.written === 1 ? "lesson" : "lessons"} · {course.minutes} min
           </span>
         </span>
       </Link>
