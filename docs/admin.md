@@ -102,7 +102,9 @@ These are one-time steps on the Cloudflare account, run from the repository:
 1. **Create your owner account.** Open `/admin`, enter the setup code you were given, your name, email and a
    password, then scan the QR code with an authenticator app and save the recovery codes.
 2. **Let the Studio save.** Create a fine-grained GitHub token for this repository only, with *Contents* and *Pull
-   requests* set to read and write, then run `npx wrangler secret put GITHUB_TOKEN` and paste it.
+   requests* set to read and write, and *Checks* set to read-only (publishing waits for a draft's tests to pass).
+   *Metadata* (read-only) is added by GitHub automatically. Then run `npx wrangler secret put GITHUB_TOKEN` and paste
+   it.
 3. **Let it send email.** Create an API key at [Resend](https://resend.com), verify the `catchtheerror.com` domain
    there, and run `npx wrangler secret put RESEND_API_KEY`. The sender is `MAIL_FROM` in `wrangler.jsonc`.
 
