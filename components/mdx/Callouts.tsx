@@ -38,11 +38,51 @@ export function Note({ children }: { children: ReactNode }) {
   );
 }
 
-// A line to keep, run through the highlighter.
+// The one idea to keep from a section: a dark card, the only one on the page that is, with the red tile.
 export function Key({ children }: { children: ReactNode }) {
   return (
-    <p className="key font-normal tracking-snug text-[1.22em] leading-[1.45] text-ink">
-      <mark className="hl">{children}</mark>
+    <aside className="key rounded-lg bg-ink px-5 py-4.5 text-desk shadow-lift sm:px-6" aria-label="The idea">
+      <p className="flex gap-3 text-[1.04em] leading-relaxed">
+        <span aria-hidden="true" className="mt-[0.55em] size-2.5 flex-none rotate-[14deg] rounded-[2.5px] bg-red" />
+        <span>
+          <strong className="font-medium text-desk">The idea: </strong>
+          {children}
+        </span>
+      </p>
+    </aside>
+  );
+}
+
+// A mistake and its fix, side by side, so the eye goes from one to the other.
+export function Pair({ children }: { children: ReactNode }) {
+  return <div className="kit grid gap-3 sm:grid-cols-2 [&>.callout]:my-0!">{children}</div>;
+}
+
+// Two options on the same rows, so the difference is the only thing that changes. The second is lit in the course colour.
+export function Compare({ children }: { children: ReactNode }) {
+  return <div className="kit grid gap-3 sm:grid-cols-2">{children}</div>;
+}
+
+export function Side({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-lg bg-sheet px-5 py-4 shadow-paper ring-1 ring-line nth-2:bg-tone-wash nth-2:ring-tone-edge">
+      <h4 className="font-medium text-ink">{title}</h4>
+      <div className="mt-2 text-[0.94em] leading-relaxed text-ink-2 [&>*+*]:mt-2 [&_code]:text-ink">{children}</div>
+    </section>
+  );
+}
+
+// Big numbers, only when the number is the point. Each names where it comes from.
+export function Stats({ children }: { children: ReactNode }) {
+  return <div className="kit grid grid-cols-2 gap-x-6 gap-y-5 rounded-lg bg-sheet px-5 py-5 shadow-paper ring-1 ring-line sm:px-6">{children}</div>;
+}
+
+export function Stat({ value, label, source }: { value: ReactNode; label: ReactNode; source?: ReactNode }) {
+  return (
+    <p className="min-w-0">
+      <span className="block text-3xl leading-none tracking-tight text-ink tabular-nums">{value}</span>
+      <span className="mt-2 block text-sm leading-snug text-ink-2">{label}</span>
+      {source ? <span className="mt-1 block font-mono text-2xs uppercase tracking-[0.06em] text-muted">{source}</span> : null}
     </p>
   );
 }

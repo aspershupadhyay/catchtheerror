@@ -252,6 +252,30 @@ const ARTS: Record<string, Art> = {
     return `${field}<path d="M34 338H228" stroke="${p.deep}" stroke-width="1.6"/><g fill="none">${whisk}</g><rect x="${bars[1].x - 4}" y="${bars[1].top - 18}" width="${bars[2].x + bars[2].w - bars[1].x + 8}" height="34" fill="${RED}" fill-opacity=".12"/>`;
   },
 
+  // softmax: four raw scores (one below zero) become one column of shares that adds up to 100%
+  shares: (p) => {
+    const scores = [3.2, 2.1, 1.6, -0.5];
+    const base = 286;
+    const bars = scores.map((v, i) => ({ x: 40 + i * 30, w: 20, top: v >= 0 ? base - v * 30 : base, bot: v >= 0 ? base : base - v * 30 }));
+    const field = halftone((x, y) => (bars.some((b) => x > b.x && x < b.x + b.w && y > b.top && y < b.bot) ? 0.7 : 0), p.deep, { step: 4.6 });
+    const ex = scores.map((v) => Math.exp(v));
+    const sum = ex.reduce((a, b) => a + b, 0);
+    const col = { x: 180, w: 36, top: 176, h: 162 };
+    let y = col.top;
+    const segs = ex.map((e, i) => {
+      const h = (e / sum) * col.h;
+      const s = { y, h, i };
+      y += h;
+      return s;
+    });
+    const big = halftone((x, yy) => (x > col.x && x < col.x + col.w && yy > segs[0].y && yy < segs[0].y + segs[0].h ? 0.85 : 0), p.deep, { step: 4.2 });
+    const outline = segs
+      .slice(1)
+      .map((s) => `<rect x="${col.x}" y="${f1(s.y)}" width="${col.w}" height="${f1(s.h)}" fill="${s.i === 3 ? RED : "none"}" stroke="${p.deep}" stroke-width="1.3"/>`)
+      .join("");
+    return `${field}${big}<path d="M32 ${base}H164" stroke="${p.deep}" stroke-width="1.6"/><path d="M152 236h18m-6-6 6 6-6 6" fill="none" stroke="${p.deep}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="${col.x}" y="${col.top}" width="${col.w}" height="${col.h}" fill="none" stroke="${p.deep}" stroke-width="1.6"/>${outline}`;
+  },
+
   // compounding errors: 0.95 to the n, step by step
   decay: (p) => {
     const n = 24;

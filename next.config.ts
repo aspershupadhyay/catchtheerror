@@ -1,5 +1,6 @@
 import createMDX from "@next/mdx";
 import { execSync } from "node:child_process";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 // The site is fully static: `next build` writes plain files to out/, and Cloudflare serves them from its edge
@@ -30,6 +31,6 @@ const config: NextConfig = {
 };
 
 // Turbopack needs plugins by name, not by import.
-const withMDX = createMDX({ options: { remarkPlugins: ["remark-gfm"] } });
+const withMDX = createMDX({ options: { remarkPlugins: ["remark-gfm"], rehypePlugins: [join(process.cwd(), "lib/mdx/rehype-code-meta.mjs")] } });
 
 export default withMDX(config);

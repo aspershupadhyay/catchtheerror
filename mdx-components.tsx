@@ -2,9 +2,13 @@ import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { BlastRadius, CompoundingCalc, LeadCheck, TokenCost, UrlAnatomy } from "@/components/mdx/Calculators";
-import { Figure, Fix, Key, Mistake, Note, Sources } from "@/components/mdx/Callouts";
-import { Pre } from "@/components/mdx/Code";
+import { Compare, Figure, Fix, Key, Mistake, Note, Pair, Side, Sources, Stat, Stats } from "@/components/mdx/Callouts";
+import { CodeTabs, Pre } from "@/components/mdx/Code";
 import Quiz from "@/components/mdx/Quiz";
+import { Bars, DataTable, LineChart } from "@/components/mdx/kit/Charts";
+import { Formula, M } from "@/components/mdx/kit/Formula";
+import { Checkpoint, Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
+import { Term } from "@/components/mdx/kit/Term";
 
 function plain(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -65,6 +69,23 @@ const components: MDXComponents = {
   Figure,
   Sources,
   Quiz,
+  // the lesson kit: see lib/lesson-rules.ts for what each is for
+  Pair,
+  Compare,
+  Side,
+  Stats,
+  Stat,
+  CodeTabs,
+  LineChart,
+  Bars,
+  DataTable,
+  Formula,
+  M,
+  Steps,
+  Step,
+  Checkpoint,
+  Term,
+  TemperatureDial,
   CompoundingCalc,
   TokenCost,
   UrlAnatomy,

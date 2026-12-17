@@ -110,12 +110,12 @@ test("library contents: every lesson listed, with the same List and Map switch",
   await page.goto("/learn");
   const rows = page.locator('section[aria-label="Every lesson"] li');
   const all = await rows.count();
-  expect(all).toBe(6); // the written lessons, and nothing planned
+  expect(all).toBe(7); // the written lessons, and nothing planned
   await expect(page.getByRole("button", { name: /^(All|Written|Planned)$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Map" }).click();
   await expect(page).toHaveURL(/#map$/);
   await expect(rows).toHaveCount(all);
-  await expect(page.locator('section[aria-label="Every lesson"] img[src^="/covers/lesson-"]')).toHaveCount(6);
+  await expect(page.locator('section[aria-label="Every lesson"] img[src^="/covers/lesson-"]')).toHaveCount(7);
   await page.reload();
   await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "List" }).click();
@@ -163,9 +163,63 @@ test("phone menu: a page of contents with every course", async ({ page, isMobile
 test("footer: counts come from the library, and the channels open in a new tab", async ({ page }) => {
   await page.goto("/about");
   const footer = page.locator("footer").last();
-  await expect(footer.getByRole("link", { name: /All contents.*6 lessons/ })).toBeVisible();
+  await expect(footer.getByRole("link", { name: /All contents.*7 lessons/ })).toBeVisible();
   await expect(footer.getByRole("link", { name: /Glossary.*\d+ terms/ })).toBeVisible();
   const yt = footer.getByRole("link", { name: /YouTube/ });
   await expect(yt).toHaveAttribute("target", "_blank");
   await expect(yt).toHaveAttribute("rel", /noopener/);
+});
+
+test("lesson kit: checkpoints count, steps move, tabs switch, terms explain, the dial recalculates", async ({ page, isMobile }) => {
+  await page.goto("/learn/ai/softmax");
+  const end = page.locator("footer").filter({ hasText: "End of lesson" }).getByText(/of 3 checkpoints/);
+
+  // a checkpoint locks on one tap, explains itself, and the counters move (two checkpoints and the closing quiz)
+  const cp = page.locator("[data-checkpoint]").filter({ hasText: "Add 10 to every score" });
+  await cp.getByRole("button", { name: "Nothing changes" }).click();
+  await expect(cp.getByText("Right.")).toBeVisible();
+  await expect(end).toHaveText(/1 of 3 checkpoints/);
+  // the first tap counts: the other answers lock
+  await expect(cp.getByRole("button", { name: "They even out" })).toHaveAttribute("aria-disabled", "true");
+
+  // step-through
+  const steps = page.getByRole("region", { name: "Softmax, one step at a time" });
+  await expect(steps.getByText("Step 1 of 4")).toBeVisible();
+  await steps.getByRole("button", { name: "Next step" }).click();
+  await expect(steps.getByText("Step 2 of 4")).toBeVisible();
+  await expect(steps.getByRole("heading", { name: "Raise e to each score" })).toBeVisible();
+
+  // code tabs, by mouse and by keyboard
+  const tabs = page.getByRole("tablist", { name: "Versions of this example" });
+  await tabs.getByRole("tab", { name: /by_hand\.py/ }).click();
+  await expect(page.getByRole("tabpanel").filter({ hasText: "shifted" })).toBeVisible();
+  await expect(page.getByText("[0.641 0.213 0.129 0.016]")).toBeVisible();
+  if (!isMobile) {
+    await page.keyboard.press("ArrowLeft");
+    await expect(tabs.getByRole("tab", { name: /softmax\.py/ })).toHaveAttribute("aria-selected", "true");
+  }
+
+  // a glossary word opens in place and closes with Escape
+  const term = page.getByRole("button", { name: "logit", exact: true });
+  await term.click();
+  await expect(page.getByRole("note").filter({ hasText: "raw score for one option" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(term).toHaveAttribute("aria-expanded", "false");
+
+  // the temperature dial: the same maths as the table, at any temperature
+  const dial = page.getByRole("region", { name: "Temperature dial" });
+  await expect(dial.getByText("64.1%")).toBeVisible();
+  await dial.getByLabel("Temperature").fill("0.5");
+  await expect(dial.getByText("86.8%")).toBeVisible();
+  await expect(dial.getByText(/the favourite pulls ahead/)).toBeVisible();
+});
+
+test("lesson kit: formulas are real maths, charts carry their numbers for screen readers", async ({ page }) => {
+  await page.goto("/learn/ai/softmax");
+  await expect(page.locator(".formula math")).toHaveCount(1);
+  await expect(page.locator(".formula annotation")).toContainText("\\frac");
+  const table = page.locator(".kit-figure .sr-only table");
+  await expect(table.first()).toContainText("64.1");
+  // a marked line and line numbers that aren't part of the copied text
+  await expect(page.locator(".code .line.mark").first()).toContainText("torch.softmax");
 });
