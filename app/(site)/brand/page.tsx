@@ -197,9 +197,9 @@ export default function Brand() {
         </h2>
         <div className="mt-8 grid gap-4 lg:grid-cols-3">
           {[
-            ["Geist · the house voice", <span key="s" className="head text-3xl leading-none">Tech, explained until it clicks.</span>, "Drawn for developer tools, so it reads as technical without looking cold. Headlines, interface and lessons, all in one family."],
-            ["Geist Pixel · the accent", <span key="p" className="font-pixel text-3xl leading-none">clicks.</span>, "Letters built from square pixels, the same unit as our tiles. One or two words a page, never a sentence."],
-            ["Geist Mono · the machine voice", <span key="m" className="font-mono text-3xl leading-tight tracking-tight">GET /learn 200 OK</span>, "Code, labels, timestamps, citations. Anything a computer would say."],
+            ["Newsreader · the reading voice", <span key="s" className="head text-3xl leading-none">Tech, explained until it clicks.</span>, "A serif with optical sizes, drawn for long reading on screens. Headlines, interface and lessons."],
+            
+            ["Departure Mono · the machine voice", <span key="m" className="font-mono text-3xl leading-tight tracking-tight">GET /learn 200 OK</span>, "A pixel monospace, built from the same square unit as our tiles. Code, labels, counts, citations: anything a computer would say."],
           ].map(([meta, sample, why]) => (
             <div key={meta as string} className="flex flex-col rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
               <p className="label">{meta}</p>

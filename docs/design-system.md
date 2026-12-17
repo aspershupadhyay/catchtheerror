@@ -5,20 +5,23 @@ build when a page breaks the type rules, so they can't drift.
 
 ## Type
 
-One family, three cuts: **Geist** for everything you read, **Geist Mono** for labels, code and numbers, and
-**Geist Pixel** for one accent word on the home page.
+Two voices, on every page, the pairing the lesson reader set: **Newsreader**, a serif with optical sizes, for
+everything you read (titles, interface, lessons), and **Departure Mono**, a pixel monospace built on the same square
+unit as our tiles, for labels, code, counts and the one accent word on the home page. Newsreader is drawn smaller than
+a sans, so body and lesson text share one size, 17px. Only Newsreader's upright file is preloaded; its italic loads
+only on a page that sets italic text (`app/fonts.ts`).
 
 | Token | Size | Line height | Use |
 | --- | --- | --- | --- |
 | `text-2xs` | 11px | 1.4 | mono labels in caps |
 | `text-xs` | 12px | 1.5 | meta, footnotes |
 | `text-code` | 13px | 1.5 | inline code, chips |
-| `text-sm` | 14px | 1.55 | secondary text, card bodies |
-| `text-ui` | 15px | 1.45 | buttons, menus, list items |
-| `text-base` | 16px | 1.6 | body |
-| `text-read` | 16–17px | 1.7 | lesson prose |
-| `text-lede` | 16–18px | 1.6 | the paragraph under a title |
-| `text-lg` | 18px | 1.4 | card titles, `h3` |
+| `text-sm` | 15px | 1.55 | secondary text, card bodies |
+| `text-ui` | 16px | 1.45 | buttons, menus, list items |
+| `text-base` | 17px | 1.65 | body |
+| `text-read` | 17px | 1.7 | lesson prose (the reader's default) |
+| `text-lede` | 17–19px | 1.6 | the paragraph under a title |
+| `text-lg` | 19px | 1.4 | card titles, `h3` |
 | `text-xl` | 20px | 1.3 | feature card titles |
 | `text-2xl` | 24px | 1.2 | numbers in panels |
 | `text-3xl` | 30px | 1.1 | lab readouts |
@@ -32,9 +35,9 @@ One family, three cuts: **Geist** for everything you read, **Geist Mono** for la
 1. **Only tokens.** No `text-[17px]` and no one-off `clamp()`. If a size is missing, the scale is wrong: change the
    scale, not the page. Drawings (lesson covers, course art, the home desk) are exempt because they scale as pictures.
 2. **One `h1` per page, always `text-h1`.** `text-hero` is only for the home headline.
-3. **Weights: 400 to read, 500 for UI and titles, 540 (`font-head`) for headings, 600 only for `<strong>`.** No
+3. **Weights: 400 to read, 500 for UI and titles, 450 (`font-head`) for headings (a serif leads with less weight), 600 only for `<strong>`.** No
    `font-semibold` or `font-bold` in markup: heavy type everywhere means nothing stands out.
-4. **Line length 50–75 characters.** Prose stops at 640px (about 70 characters of Geist at 17px). Headings get a
+4. **Line length 50–75 characters.** Prose stops at 640px (about 66 characters of Newsreader at 17px). Headings get a
    `max-w-[20ch]`-style limit so they break in sensible places.
 5. **Line height falls as size rises:** 1.6–1.7 for text, 1.25 for subheads, 1.04–1.12 for display.
 6. **Tracking tightens as size rises:** -0.01em for UI text, -0.026em for headings, -0.036em for the hero. Labels in caps
@@ -137,7 +140,7 @@ Every course and written lesson has a book, generated at build time by `lib/cove
 a notebook with a cloth spine, page block, index tab and elastic band, transparent around the edges. The art is a
 diagram of the subject's one idea, printed as **halftone** (dots that grow where the ink is heavy, like a risograph)
 in the course's `deep` shade, under a layer of paper grain, with one red element. The title is set in HTML on top
-(`components/Cover.tsx`), in Geist Pixel, multiplied into the cover like ink. A new lesson gets its book by adding an
+(`components/Cover.tsx`), in Departure Mono, multiplied into the cover like ink. A new lesson gets its book by adding an
 art function to `ARTS` in `lib/covers.ts`; the studio flags any lesson without one.
 
 ## Contents
@@ -217,26 +220,38 @@ the site's menu bar, beside the course rail (`components/learn/Curriculum.tsx`),
 (`app/(reader)/layout.tsx`). It takes the site's desk, paper, ink and workspace grid, and the course's colour as its
 accent, so it reads as one with the rest of the site in both modes.
 
-- **One bar at a time:** at the top of a lesson the site's menu bar is in charge, and the lesson's own controls (where
-  you are, previous and next lesson, Aa) sit inside the top of the card. Once the title has scrolled away the site's bar
-  steps back (`html.rd-in`) and the lesson's reading bar takes its place: the mark, the lesson and the section you're
-  in, and the same controls. There is no reading line in the menu bar.
+- **One bar at a time:** at the top of a lesson the site's menu bar is in charge, and the lesson's own controls sit
+  inside the top of the card: the section arrows first, then where you are (two levels, course / part, never
+  "Courses"), then the settings gear. Once the title has scrolled away the site's bar steps back (`html.rd-in`) and
+  the lesson's reading bar takes its place: the mark, the lesson's title alone, and the same controls. There is no
+  reading line in the menu bar.
+- **Section arrows:** they step between the lesson's `##` sections, not between lessons. Back goes to the start of
+  the section you're in, then the one before, then the top of the page; it's off at the top, and next is off in the
+  last section.
+- **Settings:** the gear opens three tools beside it, as icons with tooltips: reading mode (the glasses), sound, and
+  Ab (default 18px or large 20px). Open, the gear becomes ×; Escape closes it.
 - **The name in the bar** is set in the bar's own mono capitals, beside the mark, on every page.
-- **Course rail:** set like a book's contents page in the reader's serif and mono: the course, how much you've read,
-  then each part's number and name over its lessons, every title running along a dotted line to its minutes. Finished
-  lessons show a tick; the one you're reading is in the course's colour. No italics, no boxes.
-- **Reading type:** 18px by default, with real heading sizes. The Aa panel steps through five sizes (16, 18, 20, 22,
-  24px; titles 36–48px, section headings 21–29px), serif or sans, reading mode and sounds, and goes back to the
-  default. The column stays about 66 characters wide at every size. Phones read at about 17px.
+- **Course rail:** set like a book's contents page, in three steps of size: the course title (Newsreader, 19px) with
+  how much you've read under it, then each part's number and name (Newsreader, 15px), then the lessons (Departure Mono,
+  12px), every title running along a dotted line to its minutes. Finished lessons show a tick; the one you're reading
+  is in the course's colour. No italics, no boxes, and the title stays the course's name while you scroll.
+- **Previews:** resting on a lesson in the rail for 950ms shows its cover beside it and softens the rest of the page.
+  Moving straight on to another lesson (within 300ms) swaps the card at once; after a pause it waits again. Mouse
+  only, 640px and up.
+- **Reading type:** 17px by default, the site's body size, with real heading sizes (titles 38px, section headings
+  22px); Ab gives 19px.
+  The column stays about 66 characters wide at every size. Phones read at about 17px.
 - **Data, not markup:** the rail is the course's parts and written lessons. The path at the top, the meta line
   (word count | part) and the opening figure (the lesson's cover drawing, `/covers/fig-<slug>-light|dark.svg`) all come
   from the library through `lib/reader.ts`. A new lesson needs no change to the reader.
-- **Sections:** the ruler reads the lesson's `##` and `###` headings; the reading bar names the `##` you're in.
+- **Sections:** the ruler reads the lesson's `##` and `###` headings.
 - **Definitions:** `<Term id>` (from the glossary) and `<Def d="…">` (this lesson only) become numbered words with
   their meaning in the margin.
-- **Figures:** `<Figure caption="…">` opens full size over a blurred page, with the caption wiping in.
+- **Figures:** `<Figure caption="…">` opens full size over a blurred page (8px, as in the reference: write only `backdrop-filter`, the build adds the
+  prefix; writing both made the minifier keep only the prefixed one, so Chrome showed no blur), with the caption
+  wiping in.
 - **Layouts:** 1024px and up (course rail | lesson | ruler), 640–1023px (the course in a drawer from either bar), under
   640px (no paper card; once you're reading, a dock at the bottom steps between sections and opens their list).
-- **Saved choices:** text size (`reader-size`), typeface (`reader-face`) and sound (`reader-mute`) are kept in the
+- **Saved choices:** text size (`reader-size`) and sound (`reader-mute`) are kept in the
   browser. Reaching the end of a lesson marks it read.
 - **Fonts:** Newsreader and Departure Mono, self-hosted, loaded on lesson pages only.
