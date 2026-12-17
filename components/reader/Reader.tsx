@@ -1,0 +1,291 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { setDone } from "@/components/learn/progress";
+import Bar from "./Bar";
+import Ruler, { room, type RulerHandle } from "./Ruler";
+import { play, setMuted, store, wakeOnInput } from "./sound";
+import Toc from "./Toc";
+import type { ReaderData } from "./types";
+
+// The chapter reader: every lesson page. The lesson (the <article>) is rendered on the server and passed in; this
+// adds the contents, the bar, the ruler, the margin definitions, the enlarged figures and the sounds around it.
+// Layouts: 1280px and up (contents | lesson | ruler), 640-1279px (contents in a drawer), under 640px (no card, sections
+// in a sheet). styles/reader.css holds every size and colour.
+
+const KEYS = ".rd-bar .rd-btn, .rd .ctl button, .rd-exit";
+
+export default function Reader({ data, children }: { data: ReaderData; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  const ruler = useRef<RulerHandle>(null);
+  const note = useRef<HTMLParagraphElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const cap = useRef<HTMLParagraphElement>(null);
+  const [menu, setMenu] = useState(false);
+  const [secs, setSecs] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const [read, setRead] = useState(false);
+  const [mute, setMute] = useState(false);
+  const [big, setBig] = useState(false);
+  const [tools, setTools] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  const [away, setAway] = useState(false);
+
+  const article = useCallback(() => root.current?.querySelector<HTMLElement>(".rd-article") ?? null, []);
+  const shut = useCallback(() => {
+    setMenu(false);
+    setSecs(false);
+    setPeek(false);
+  }, []);
+
+  /* ---------- margin definitions ---------- */
+  const open = useRef<HTMLElement | null>(null);
+  const hideNote = useCallback(() => {
+    const d = open.current;
+    if (!d) return;
+    d.classList.remove("open");
+    d.removeAttribute("aria-describedby");
+    open.current = null;
+    note.current?.classList.remove("on");
+    note.current?.removeAttribute("role");
+    setAway(false);
+  }, []);
+  const showNote = useCallback(
+    (d: HTMLElement) => {
+      const n = note.current;
+      const a = article();
+      if (!n || !a) return;
+      hideNote();
+      open.current = d;
+      d.classList.add("open");
+      d.setAttribute("aria-describedby", "rd-note");
+      const t = d.dataset.t || d.textContent || "";
+      const b = document.createElement("b");
+      b.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+      n.replaceChildren(b, " - ", d.dataset.d ?? "");
+      const r = d.getClientRects()[0] ?? d.getBoundingClientRect();
+      const c = a.getBoundingClientRect();
+      const gap = innerWidth - c.right;
+      if (gap >= 200) {
+        const w = Math.min(308, gap - 48);
+        n.style.cssText = `left:${c.right + 24}px;width:${w}px;top:0`;
+        n.style.top = `${Math.max(8, Math.min(innerHeight - n.offsetHeight - 8, r.top - 6))}px`;
+        setAway(true);
+      } else {
+        const w = Math.min(290, innerWidth - 32);
+        n.style.cssText = `width:${w}px;left:${Math.max(16, Math.min(innerWidth - w - 16, r.left))}px;top:0`;
+        const below = r.bottom + 10;
+        n.style.top = `${below + n.offsetHeight < innerHeight - 8 ? below : r.top - n.offsetHeight - 10}px`;
+      }
+      n.setAttribute("role", "tooltip");
+      n.classList.add("on");
+    },
+    [article, hideNote],
+  );
+
+  useEffect(() => {
+    const a = article();
+    if (!a) return;
+    const dfns = [...a.querySelectorAll<HTMLElement>("dfn[data-d]")];
+    const undo = dfns.map((d) => {
+      const on = () => showNote(d);
+      for (const k of ["mouseenter", "focus", "click"]) d.addEventListener(k, on);
+      for (const k of ["mouseleave", "blur"]) d.addEventListener(k, hideNote);
+      return () => {
+        for (const k of ["mouseenter", "focus", "click"]) d.removeEventListener(k, on);
+        for (const k of ["mouseleave", "blur"]) d.removeEventListener(k, hideNote);
+      };
+    });
+    return () => undo.forEach((u) => u());
+  }, [article, showNote, hideNote]);
+
+  /* ---------- enlarged figures ---------- */
+  useEffect(() => {
+    const a = article();
+    const box = dialog.current;
+    const s = sheet.current;
+    const c = cap.current;
+    if (!a || !box || !s || !c) return;
+    const figs = () => [...a.querySelectorAll<HTMLElement>("figure.rd-fig")];
+    const openFig = (pic: HTMLElement) => {
+      if (box.open) return;
+      const fig = pic.closest<HTMLElement>("figure.rd-fig");
+      if (!fig) return;
+      const n = figs().indexOf(fig) + 1;
+      s.className = pic.classList.contains("hero") ? "rd-sheet hero" : "rd-sheet";
+      s.replaceChildren(...[...pic.children].map((x) => x.cloneNode(true)));
+      s.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+      const i = document.createElement("i");
+      i.textContent = `fig. ${n}`;
+      c.replaceChildren(i, " - ", fig.dataset.cap ?? "");
+      box.showModal();
+      play("pop");
+    };
+    const pics = [...a.querySelectorAll<HTMLElement>(".rd-fig .pic")];
+    const undo = pics.map((p) => {
+      const click = () => openFig(p);
+      const key = (e: KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openFig(p);
+        }
+      };
+      p.addEventListener("click", click);
+      p.addEventListener("keydown", key);
+      return () => {
+        p.removeEventListener("click", click);
+        p.removeEventListener("keydown", key);
+      };
+    });
+    return () => undo.forEach((u) => u());
+  }, [article]);
+
+  const closeFig = useCallback(() => {
+    const box = dialog.current;
+    if (box?.open) {
+      box.close();
+      play("pop");
+    }
+  }, []);
+
+  /* ---------- sounds, keys and scrolling ---------- */
+  useEffect(() => {
+    const unwake = wakeOnInput();
+    const hit = (e: Event) => (e.target as Element | null)?.closest?.(KEYS);
+    const down = (e: PointerEvent) => hit(e) && play("down");
+    const up = (e: PointerEvent) => hit(e) && play("up");
+    const click = (e: MouseEvent) => {
+      if (!e.detail && hit(e)) play("down");
+    };
+    let last = 0;
+    let done = false;
+    const scroll = () => {
+      setStuck(scrollY > 80);
+      hideNote();
+      const t = performance.now();
+      if (t - last > 350) play("paper");
+      last = t;
+      if (!done && scrollY / room() > 0.98) {
+        done = true;
+        setDone(data.current, true);
+      }
+    };
+    addEventListener("pointerdown", down);
+    addEventListener("pointerup", up);
+    addEventListener("click", click);
+    addEventListener("scroll", scroll, { passive: true });
+    return () => {
+      unwake();
+      removeEventListener("pointerdown", down);
+      removeEventListener("pointerup", up);
+      removeEventListener("click", click);
+      removeEventListener("scroll", scroll);
+    };
+  }, [data.current, hideNote]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setRead(false);
+      shut();
+      hideNote();
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [shut, hideNote]);
+
+  /* ---------- saved choices ---------- */
+  const resize = useCallback((on: boolean) => {
+    const p = scrollY / room();
+    document.documentElement.classList.toggle("rd-big", on);
+    setBig(on);
+    ruler.current?.build();
+    scrollTo(0, p * room());
+  }, []);
+  useEffect(() => {
+    const m = store.get("mute") === "1";
+    setMute(m);
+    setMuted(m);
+    if (store.get("big") === "1") resize(true);
+    return () => document.documentElement.classList.remove("rd-big");
+  }, [resize]);
+
+  const cls = ["rd", menu && "menu", secs && "secs", peek && "peek", read && "read", mute && "mute"].filter(Boolean).join(" ");
+
+  return (
+    <div ref={root} className={cls}>
+      <a href="#rd-article" className="rd-skip">
+        Skip to the lesson
+      </a>
+      <div className="rd-grid">
+        <Toc data={data} onPeek={setPeek} onClose={shut} />
+        <main id="main" className="rd-main">
+          <Bar
+            group={data.group}
+            title={data.title}
+            prev={data.prev}
+            next={data.next}
+            stuck={stuck}
+            tools={tools}
+            read={read}
+            big={big}
+            mute={mute}
+            onMenu={() => {
+              setMenu(true);
+              play("slide");
+            }}
+            onSecs={() => {
+              setSecs(true);
+              requestAnimationFrame(() => ruler.current?.build());
+              play("click");
+            }}
+            onGear={() => setTools((t) => !t)}
+            onRead={() => setRead((r) => !r)}
+            onSound={() => {
+              const on = !mute;
+              setMute(on);
+              setMuted(on);
+              store.set("mute", on ? "1" : "0");
+            }}
+            onSize={() => {
+              const on = !big;
+              resize(on);
+              store.set("big", on ? "1" : "0");
+            }}
+          />
+          {children}
+        </main>
+      </div>
+      <div
+        className="rd-veil"
+        aria-hidden="true"
+        onClick={() => {
+          if (menu) play("slide");
+          shut();
+        }}
+      />
+      <dialog
+        ref={dialog}
+        className="rd-box"
+        aria-label="Enlarged figure"
+        onCancel={(e) => {
+          e.preventDefault();
+          closeFig();
+        }}
+        onClick={(e) => {
+          if (!(e.target as Element).closest(".rd-sheet")) closeFig();
+        }}
+      >
+        <button type="button" className="rd-exit" onClick={closeFig}>
+          Exit
+        </button>
+        <div ref={sheet} className="rd-sheet" />
+        <p ref={cap} className="rd-cap" />
+      </dialog>
+      <Ruler ref={ruler} article={article} away={away} onJump={() => setSecs(false)} />
+      {/* a tooltip only while it holds a definition */}
+      <p ref={note} id="rd-note" className="rd-note" />
+    </div>
+  );
+}

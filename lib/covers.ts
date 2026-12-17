@@ -406,3 +406,24 @@ export function artSvg(key: string) {
   if (!m || !ART_KEYS.includes(key)) return null;
   return book(key, m[2] as Tone, m[1] === "plain" ? undefined : ARTS[m[1]]);
 }
+
+// ------------------------------------------------------------------------------------------------ reader figures
+// A lesson's drawing alone, off the book, in the chapter reader's ink: its opening figure and its preview card.
+// One file per scheme, so the page stays light (the drawings are tens of KB) and browsers cache them.
+const INK = {
+  light: { cover: "#e9e9ea", edge: "#e9e9ea", deep: "#1c1b1a", vivid: "#1d3fe0", card: "#ffffff" },
+  dark: { cover: "#35353a", edge: "#35353a", deep: "#d9d7d2", vivid: "#8ea2ff", card: "#1b1b1d" },
+} as const;
+
+export const FIG_KEYS = LESSONS.filter((l) => l.cover).flatMap((l) => [`fig-${l.slug}-light`, `fig-${l.slug}-dark`]);
+export const FIG_SIZE = { w: 372, h: 210 } as const;
+
+export function figSvg(key: string) {
+  const m = /^fig-([a-z0-9-]+)-(light|dark)$/.exec(key);
+  const meta = m ? metaFor(`lesson-${m[1]}`) : null;
+  if (!m || !meta) return null;
+  const p = INK[m[2] as "light" | "dark"];
+  const art = meta.art === "plain" ? (q: Palette) => halftone((x, y) => smooth(180, 360, y) * 0.6, q.deep) : ARTS[meta.art];
+  const body = art(p).split(PAPER).join(p.card);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-56 146 ${FIG_SIZE.w} ${FIG_SIZE.h}" width="${FIG_SIZE.w}" height="${FIG_SIZE.h}">${body}</svg>\n`;
+}

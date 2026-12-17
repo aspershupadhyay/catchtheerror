@@ -42,7 +42,7 @@ export const BLOCKS = [
   {
     name: "Figure",
     tag: "Figure",
-    use: "A diagram, table or code sample with a caption.",
+    use: "A drawing readers can open full size. The caption wipes in under it in the enlarged view.",
     snippet: '<Figure caption="What the reader is looking at.">\n\n```text\n...\n```\n\n</Figure>\n\n',
   },
   {
@@ -123,8 +123,14 @@ export const BLOCKS = [
   {
     name: "Glossary word",
     tag: "Term",
-    use: 'A glossary word explained in place: <Term id="token">tokens</Term>. The id must be in the glossary.',
+    use: 'A glossary word, numbered and explained in the margin: <Term id="token">tokens</Term>. The id must be in the glossary.',
     snippet: '<Term id="token">tokens</Term>',
+  },
+  {
+    name: "Margin definition",
+    tag: "Def",
+    use: 'A word explained in the margin for this lesson only: <Def d="What it means, in one sentence.">word</Def>.',
+    snippet: '<Def d="What it means, in one sentence.">word</Def>',
   },
   {
     name: "Check question",

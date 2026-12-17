@@ -33,3 +33,26 @@ export const pixel = localFont({
   preload: false,
   fallback: ["ui-monospace", "monospace"],
 });
+
+// The chapter reader's two voices (components/reader), as in its reference design: Newsreader for reading, a serif
+// with optical sizes, and Departure Mono, a pixel monospace, for labels. Self-hosted like the rest.
+// Licences: SIL OFL 1.1, in NEWSREADER-LICENSE.txt and DEPARTURE-MONO-LICENSE.txt (Departure Mono by Helena Zhang).
+export const newsreader = localFont({
+  src: [
+    { path: "./fonts/newsreader.woff2", weight: "400 600", style: "normal" },
+    { path: "./fonts/newsreader-italic.woff2", weight: "400 600", style: "italic" },
+  ],
+  variable: "--font-newsreader",
+  display: "swap",
+  preload: false,
+  fallback: ["EB Garamond", "Georgia", "serif"],
+});
+
+export const departure = localFont({
+  src: "./fonts/departure-mono.woff2",
+  weight: "400",
+  variable: "--font-departure",
+  display: "swap",
+  preload: false,
+  fallback: ["ui-monospace", "Menlo", "monospace"],
+});

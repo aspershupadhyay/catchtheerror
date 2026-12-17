@@ -19,26 +19,6 @@ test.describe("on desktop", () => {
     });
   }
 
-  test("lesson: where-you-are starts where the lesson starts, logo over the course rail", async ({ page }) => {
-    await page.goto("/learn/web/url-to-page");
-    const article = await left(page, "main article");
-    const nav = await left(page, 'header nav[aria-label="Where you are"]');
-    const logo = await left(page, 'header a[aria-label$="home"]');
-    const rail = await left(page, "main aside");
-    expect(Math.abs(nav - article)).toBeLessThanOrEqual(1);
-    expect(Math.abs(logo - rail)).toBeLessThanOrEqual(1);
-  });
-
-  test("lesson: the bottom bar sits on the same grid", async ({ page }) => {
-    await page.goto("/learn/web/url-to-page");
-    const article = await left(page, "main article");
-    const rail = await left(page, "main aside");
-    const back = await left(page, 'nav[aria-label="Lesson"] a');
-    expect(Math.abs(back - rail)).toBeLessThanOrEqual(1);
-    const second = await page.locator('nav[aria-label="Lesson"] > div > div').first().evaluate((el) => el.getBoundingClientRect().left);
-    expect(Math.abs(second - article)).toBeLessThanOrEqual(1);
-  });
-
   test("home: the floating notebooks stay clear of the headline", async ({ page }) => {
     await page.goto("/");
     const h1 = await page.locator("h1").boundingBox();

@@ -8,7 +8,7 @@ import Quiz from "@/components/mdx/Quiz";
 import { Bars, DataTable, LineChart } from "@/components/mdx/kit/Charts";
 import { Formula, M } from "@/components/mdx/kit/Formula";
 import { Checkpoint, Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
-import { Term } from "@/components/mdx/kit/Term";
+import { Def, Term } from "@/components/mdx/kit/Term";
 
 function plain(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -85,6 +85,7 @@ const components: MDXComponents = {
   Step,
   Checkpoint,
   Term,
+  Def,
   TemperatureDial,
   CompoundingCalc,
   TokenCost,

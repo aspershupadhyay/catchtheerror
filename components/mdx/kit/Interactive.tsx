@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Children, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import { num, softmax } from "@/lib/mdx/kit";
 
@@ -65,39 +65,7 @@ export function Steps({ children, label = "Step-through" }: { children: ReactNod
 
 const CP_EVENT = "cte:checkpoint";
 
-/** How many checkpoints this page has, and how many the reader has answered. Counts the page itself, so it never drifts. */
-export function useCheckpoints() {
-  const [n, set] = useState({ done: 0, total: 0 });
-  useEffect(() => {
-    const count = () =>
-      set({
-        done: document.querySelectorAll("[data-checkpoint][data-answered]").length,
-        total: document.querySelectorAll("[data-checkpoint]").length,
-      });
-    count();
-    window.addEventListener(CP_EVENT, count);
-    return () => window.removeEventListener(CP_EVENT, count);
-  }, []);
-  return n;
-}
-
-/** Answered checkpoints as a row of tiles and a count: for the "On this page" rail and the end of the lesson. */
-export function CheckpointCount({ className = "" }: { className?: string }) {
-  const { done, total } = useCheckpoints();
-  if (!total) return null;
-  return (
-    <p className={`flex items-center gap-2.5 font-mono text-2xs text-muted ${className}`} aria-live="polite">
-      <span aria-hidden="true" className="flex gap-1">
-        {Array.from({ length: total }, (_, i) => (
-          <i key={i} className={`size-2.5 rounded-[2.5px] ${i < done ? "bg-tone-vivid" : "ring-[1.5px] ring-line-2 ring-inset"}`} />
-        ))}
-      </span>
-      {done} of {total} checkpoints
-    </p>
-  );
-}
-
-/** Tells the counters a checkpoint was answered. Quiz uses it too. */
+/** Tells anything listening that a checkpoint was answered. Quiz uses it too. */
 export const announceCheckpoint = () => window.dispatchEvent(new Event(CP_EVENT));
 
 /**
@@ -177,93 +145,6 @@ export function Checkpoint({ question, options, answer, explain }: { question: s
         ) : null}
       </div>
     </section>
-  );
-}
-
-/* ------------------------------------------------------------------------------------------- glossary term */
-
-/**
- * A glossary word inside a sentence: dotted underline; hover, focus or tap opens its meaning without leaving the page.
- * Escape or a tap elsewhere closes it. The text comes from the glossary (lib/glossary.ts), via <Term>.
- */
-export function TermPop({ term, def, href, children }: { term: string; def: string; href: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [shift, setShift] = useState(0);
-  const box = useRef<HTMLSpanElement>(null);
-  const pop = useRef<HTMLSpanElement>(null);
-  const hover = useRef<number | undefined>(undefined);
-  const id = useId();
-
-  const place = useCallback(() => {
-    const r = pop.current?.getBoundingClientRect();
-    if (!r) return;
-    const pad = 12;
-    if (r.right > window.innerWidth - pad) setShift((s) => s - (r.right - (window.innerWidth - pad)));
-    else if (r.left < pad) setShift((s) => s + (pad - r.left));
-  }, []);
-  useLayoutEffect(() => {
-    if (open) place();
-    else setShift(0);
-  }, [open, place]);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
-
-  const fine = () => typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  return (
-    <span
-      ref={box}
-      className="relative"
-      onPointerEnter={() => {
-        if (!fine()) return;
-        window.clearTimeout(hover.current);
-        hover.current = window.setTimeout(() => setOpen(true), 120);
-      }}
-      onPointerLeave={() => {
-        if (!fine()) return;
-        window.clearTimeout(hover.current);
-        hover.current = window.setTimeout(() => setOpen(false), 160);
-      }}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((o) => !o)}
-        className="cursor-help text-ink underline decoration-faint decoration-dotted decoration-[1.5px] underline-offset-[0.22em] hover:decoration-tone-vivid aria-expanded:decoration-tone-vivid"
-      >
-        {children}
-      </button>
-      <span
-        ref={pop}
-        id={id}
-        role="note"
-        hidden={!open}
-        style={{ transform: `translateX(calc(-50% + ${shift}px))` }}
-        className="absolute left-1/2 top-full z-30 mt-2 block w-72 max-w-[calc(100vw-24px)] rounded-lg bg-sheet px-4 py-3.5 text-left text-sm leading-relaxed text-ink-2 shadow-float ring-1 ring-line"
-      >
-        <span className="flex items-baseline gap-2">
-          <strong className="font-medium text-ink">{term}</strong>
-          <span className="font-mono text-2xs text-muted">glossary</span>
-        </span>
-        <span className="mt-1.5 block">{def}</span>
-        <Link href={href} className="mt-2.5 inline-flex items-center gap-1 font-mono text-2xs text-muted no-underline hover:text-ink">
-          In the glossary <Icon name="arrow" size={12} />
-        </Link>
-      </span>
-    </span>
   );
 }
 
