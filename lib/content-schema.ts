@@ -70,7 +70,8 @@ type Problems = string[];
 const str = (p: Problems, v: unknown, name: string, min = 1, max = 400) => {
   if (typeof v !== "string") return void p.push(`${name} must be text`);
   const t = v.trim();
-  if (t.length < min) p.push(`${name} is empty`);
+  if (!t.length && min > 0) p.push(`${name} is empty`);
+  else if (t.length < min) p.push(`${name} is too short: at least ${min} characters (${t.length})`);
   if (t.length > max) p.push(`${name} is longer than ${max} characters (${t.length})`);
 };
 const oneOf = <T extends readonly string[]>(p: Problems, v: unknown, name: string, list: T) => {

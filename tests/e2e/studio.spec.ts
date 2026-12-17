@@ -110,7 +110,38 @@ test.describe("the studio", () => {
     await expect(page.getByRole("button", { name: "Save as a draft" })).toBeEnabled();
   });
 
-  for (const path of ["/admin", "/admin/review", "/admin/site", "/admin/team", "/admin/activity", "/admin/account", "/admin/course?slug=web", "/admin/lesson?slug=http-basics"]) {
+  test("the rail lights the screen you're on, and old addresses still land there", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the rail sits in a drawer on phones");
+    const rail = page.getByRole("complementary", { name: "Studio" });
+    for (const [path, url, item] of [
+      ["/admin/new-course", "/admin/new-course", "New course"],
+      ["/admin/course?new=1", "/admin/new-course", "New course"],
+      ["/admin/course?slug=web", "/admin/course?slug=web", "Contents"],
+      ["/admin/claude", "/admin/claude", "Connect Claude"],
+      ["/admin/account#claude", "/admin/claude", "Connect Claude"],
+      ["/admin/account", "/admin/account", "Account"],
+    ]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(new RegExp(url.replace(/[?]/g, "\\?") + "$"));
+      await expect(rail.locator("[aria-current=page]")).toHaveCount(1);
+      await expect(rail.locator("[aria-current=page]")).toContainText(item);
+    }
+  });
+
+  test("new course: three steps, the cover drawn as you type, and what's left to fix", async ({ page, isMobile }) => {
+    await page.goto("/admin/new-course");
+    const cover = page.getByRole("img", { name: /Cover:/ });
+    await page.getByRole("textbox", { name: "Short name", exact: true }).fill("Data");
+    await expect(cover).toHaveAccessibleName("Cover: Data");
+    await expect(page.getByText("/learn/data", { exact: false }).first()).toBeAttached();
+    await page.getByRole("radio", { name: "lilac" }).click();
+    await expect(cover.locator("img")).toHaveAttribute("src", /-lilac\.svg$/);
+    if (!isMobile) await expect(page.getByRole("navigation", { name: "Steps" })).toContainText("Colour and cover");
+    // nothing is red until you try to save; then it says what's left
+    await expect(page.getByText(/to fix ·/)).toBeVisible();
+  });
+
+  for (const path of ["/admin", "/admin/review", "/admin/site", "/admin/team", "/admin/activity", "/admin/account", "/admin/claude", "/admin/new-course", "/admin/course?slug=web", "/admin/lesson?slug=http-basics"]) {
     test(`${path}: no accessibility problems, nothing wider than the screen`, async ({ page }) => {
       await page.goto(path);
       await page.waitForLoadState("networkidle");

@@ -93,14 +93,15 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   const drafts = ov.data?.drafts.length ?? 0;
   const lessons = ov.data ? Object.keys(ov.data.lessons).length : undefined;
-  const isHome = (p: string) => p === "/admin" || p === "/admin/" || p.startsWith("/admin/lesson") || (p.startsWith("/admin/course") && !p.includes("new"));
+  // each item owns its own address, so the path alone says where you are
+  const isHome = (p: string) => p === "/admin" || p === "/admin/" || p.startsWith("/admin/lesson") || p.startsWith("/admin/course");
   const groups: Group[] = [
     {
       title: "Write",
       items: [
         { href: "/admin", label: "Contents", icon: BookOpenText, count: lessons, match: isHome },
         { href: "/admin/review", label: "Review", icon: GitPullRequest, count: drafts || undefined, hot: drafts > 0 },
-        ...(can(user, "editor") ? [{ href: "/admin/course?new=1", label: "New course", icon: PlusSquare, match: () => false }] : []),
+        ...(can(user, "editor") ? [{ href: "/admin/new-course", label: "New course", icon: PlusSquare }] : []),
       ],
     },
     {
@@ -114,8 +115,8 @@ export default function Shell({ children }: { children: ReactNode }) {
     {
       title: "You",
       items: [
-        { href: "/admin/account", label: "Account", icon: ShieldCheck, match: (p) => p.startsWith("/admin/account") },
-        { href: "/admin/account#claude", label: "Connect Claude", icon: PlugsConnected, match: () => false },
+        { href: "/admin/account", label: "Account", icon: ShieldCheck },
+        { href: "/admin/claude", label: "Connect Claude", icon: PlugsConnected },
       ],
     },
   ];
