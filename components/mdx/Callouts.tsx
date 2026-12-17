@@ -87,15 +87,15 @@ export function Stat({ value, label, source }: { value: ReactNode; label: ReactN
   );
 }
 
-export function Figure({ caption, children }: { caption?: ReactNode; children: ReactNode }) {
+// <Figure caption="…">…</Figure>: a drawing the reader can open full size. As in the chapter reader's design, the
+// caption shows in the enlarged view, wiping in under the figure; screen readers get it from the figure's label.
+export function Figure({ caption, children }: { caption: string; children: ReactNode }) {
+  if (!caption?.trim()) throw new Error("<Figure>: needs a caption");
   return (
-    <figure className="figure">
-      <div className="grid-paper overflow-x-auto rounded-md bg-sheet p-5 ring-1 ring-line">{children}</div>
-      {caption ? (
-        <figcaption className="mt-2.5 text-sm text-muted">
-          <span className="label mr-1.5 text-ink!">fig.</span> {caption}
-        </figcaption>
-      ) : null}
+    <figure className="rd-fig" data-cap={caption} aria-label={caption}>
+      <div className="scroll pic" role="button" tabIndex={0} aria-label={`Enlarge figure: ${caption}`}>
+        {children}
+      </div>
     </figure>
   );
 }

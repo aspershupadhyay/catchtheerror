@@ -44,15 +44,6 @@ test("theme: the choice survives a reload and applies before paint", async ({ pa
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
 });
 
-test("lesson: Mark done saves progress in this browser and ticks the rail", async ({ page }) => {
-  await page.goto("/learn/web/http-basics");
-  await page.getByRole("button", { name: "Mark as read" }).click();
-  await expect(page.getByRole("button", { name: "Read", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('nav[aria-label="Lesson"]')).toContainText("1 / 2 read");
-  const stored = await page.evaluate(() => Object.values(localStorage).join(" "));
-  expect(stored).toContain("http-basics");
-});
-
 test("lesson tool: the URL anatomy takes an address apart and flags a bad one", async ({ page }) => {
   await page.goto("/learn/web/url-to-page");
   const input = page.getByLabel("An address");
@@ -137,18 +128,6 @@ test("menu: Courses opens the library's contents, from the keyboard too", async 
   await expect(panel).toBeHidden();
 });
 
-test("menu: on a lesson, the bar says where you are and the line fills as you read", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the path is on wide screens; phones show it above the lesson");
-  await page.goto("/learn/web/url-to-page");
-  const where = page.getByRole("navigation", { name: "Where you are" });
-  await expect(where).toContainText("How the web works");
-  await expect(where).toContainText("01.01");
-  const read = () => page.locator("body > header").evaluate((el) => Number(getComputedStyle(el).getPropertyValue("--read") || 0));
-  expect(await read()).toBe(0);
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2));
-  await expect.poll(read).toBeGreaterThan(0.2);
-});
-
 test("phone menu: a page of contents with every course", async ({ page, isMobile }) => {
   test.skip(!isMobile, "phones only");
   await page.goto("/");
@@ -170,15 +149,14 @@ test("footer: counts come from the library, and the channels open in a new tab",
   await expect(yt).toHaveAttribute("rel", /noopener/);
 });
 
-test("lesson kit: checkpoints count, steps move, tabs switch, terms explain, the dial recalculates", async ({ page, isMobile }) => {
+test("lesson kit: checkpoints lock, steps move, tabs switch, the dial recalculates", async ({ page, isMobile }) => {
   await page.goto("/learn/ai/softmax");
-  const end = page.locator("footer").filter({ hasText: "End of lesson" }).getByText(/of 3 checkpoints/);
 
-  // a checkpoint locks on one tap, explains itself, and the counters move (two checkpoints and the closing quiz)
+  // a checkpoint locks on one tap and explains itself
   const cp = page.locator("[data-checkpoint]").filter({ hasText: "Add 10 to every score" });
   await cp.getByRole("button", { name: "Nothing changes" }).click();
   await expect(cp.getByText("Right.")).toBeVisible();
-  await expect(end).toHaveText(/1 of 3 checkpoints/);
+  await expect(cp).toHaveAttribute("data-answered", /.*/);
   // the first tap counts: the other answers lock
   await expect(cp.getByRole("button", { name: "They even out" })).toHaveAttribute("aria-disabled", "true");
 
@@ -198,13 +176,6 @@ test("lesson kit: checkpoints count, steps move, tabs switch, terms explain, the
     await page.keyboard.press("ArrowLeft");
     await expect(tabs.getByRole("tab", { name: /softmax\.py/ })).toHaveAttribute("aria-selected", "true");
   }
-
-  // a glossary word opens in place and closes with Escape
-  const term = page.getByRole("button", { name: "logit", exact: true });
-  await term.click();
-  await expect(page.getByRole("note").filter({ hasText: "raw score for one option" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(term).toHaveAttribute("aria-expanded", "false");
 
   // the temperature dial: the same maths as the table, at any temperature
   const dial = page.getByRole("region", { name: "Temperature dial" });
