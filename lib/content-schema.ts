@@ -169,3 +169,68 @@ export function metaBlock(m: LessonMeta) {
   ];
   return `export const meta = {\n${lines.join("\n")}\n};\n`;
 }
+
+/**
+ * Splits an .mdx lesson into its meta and its body without running any code: the meta block is read as a plain
+ * object literal (strings, numbers, booleans, nested objects and arrays). Throws on anything else.
+ */
+export function parseLesson(source: string): { meta: LessonMeta; body: string } {
+  const start = source.indexOf("export const meta = {");
+  if (start < 0) throw new Error("no meta block");
+  let i = start + "export const meta = ".length;
+  const s = source;
+  const ws = () => {
+    while (i < s.length && /\s/.test(s[i])) i++;
+  };
+  const value = (): unknown => {
+    ws();
+    const c = s[i];
+    if (c === "{") {
+      i++;
+      const o: Record<string, unknown> = {};
+      for (;;) {
+        ws();
+        if (s[i] === "}") return i++, o;
+        let key: string;
+        if (s[i] === '"') key = value() as string;
+        else {
+          const m = /^[A-Za-z_$][\w$]*/.exec(s.slice(i));
+          if (!m) throw new Error(`bad key at ${i}`);
+          key = m[0];
+          i += key.length;
+        }
+        ws();
+        if (s[i++] !== ":") throw new Error(`expected : at ${i}`);
+        o[key] = value();
+        ws();
+        if (s[i] === ",") i++;
+      }
+    }
+    if (c === "[") {
+      i++;
+      const a: unknown[] = [];
+      for (;;) {
+        ws();
+        if (s[i] === "]") return i++, a;
+        a.push(value());
+        ws();
+        if (s[i] === ",") i++;
+      }
+    }
+    if (c === '"') {
+      let j = i + 1;
+      while (s[j] !== '"') j += s[j] === "\\" ? 2 : 1;
+      const str = JSON.parse(s.slice(i, j + 1));
+      i = j + 1;
+      return str;
+    }
+    const m = /^(-?\d+(?:\.\d+)?|true|false|null)/.exec(s.slice(i));
+    if (!m) throw new Error(`unexpected "${s.slice(i, i + 12)}" in meta`);
+    i += m[0].length;
+    return JSON.parse(m[0]);
+  };
+  const meta = value() as LessonMeta;
+  ws();
+  if (s[i] === ";") i++;
+  return { meta, body: s.slice(i).replace(/^\s*\n/, "") };
+}

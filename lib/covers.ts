@@ -371,3 +371,14 @@ export function coverSvg(key: string) {
   if (!m) return null;
   return book(key, m.tone, m.art === "plain" ? undefined : ARTS[m.art]);
 }
+
+/** Every drawing in every colour, for the studio's cover picker: /covers/art-<art>-<tone>.svg. */
+export const ART_KEYS = Object.keys(ARTS)
+  .concat("plain")
+  .flatMap((a) => (["sky", "butter", "rose", "sage", "lilac", "clay"] as Tone[]).map((t) => `art-${a}-${t}`));
+
+export function artSvg(key: string) {
+  const m = /^art-([a-z]+)-([a-z]+)$/.exec(key);
+  if (!m || !ART_KEYS.includes(key)) return null;
+  return book(key, m[2] as Tone, m[1] === "plain" ? undefined : ARTS[m[1]]);
+}

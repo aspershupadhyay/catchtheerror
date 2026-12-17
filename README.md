@@ -70,7 +70,7 @@ idea, paper grain, one red element, transparent around the book. Both are explai
 | --- | --- | --- |
 | Framework | Next.js 16 (App Router, TypeScript, Turbopack) | Static today. Grows into forms, APIs and server rendering without a rewrite |
 | Output | Static export (`out/`) | Nothing to run or patch on a server; the fastest and cheapest a site can be |
-| Hosting | Cloudflare Workers static assets (`wrangler.jsonc`), plus a 10-line Worker (`worker/index.js`) for paths with a `$` | Edge-served, free at this size, on the domain's own account |
+| Hosting | Cloudflare Workers static assets (`wrangler.jsonc`), plus a Worker (`worker/`) for the Studio API, its MCP server and paths with a `$` | Edge-served, free at this size, on the domain's own account |
 | Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
 | Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
 | Motion | CSS only: the red tile clicking into place, stacking cards, hover lifts | Works without JS and respects `prefers-reduced-motion` |
@@ -124,8 +124,8 @@ npm run verify     # all of the above, in order: what CI runs before anything sh
 
 Pushing to `main` deploys (`.github/workflows/deploy.yml`, which needs the `CLOUDFLARE_API_TOKEN` repository
 secret), but only after the type check, unit tests, build and browser tests pass. Pull requests run the same checks
-(`check.yml`). The read-only studio at `/admin` shows the library's health; the plan for editing is in
-[docs/admin.md](docs/admin.md).
+(`check.yml`). The Studio at `/admin` (sign-in with two-factor, editing through draft pull requests, and an MCP server for
+Claude at `/admin/mcp`) is described in [docs/admin.md](docs/admin.md).
 
 ## Next
 

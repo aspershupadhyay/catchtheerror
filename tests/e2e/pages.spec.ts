@@ -39,12 +39,13 @@ test("an unknown address gets the 404 page", async ({ page }) => {
   await expect(page.locator("h1")).toHaveCount(1);
 });
 
-test("the studio loads, is read-only and stays out of search", async ({ page }) => {
-  const res = await page.goto("/admin");
-  expect(res?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: "Studio" })).toBeVisible();
+test("the studio asks you to sign in, and stays out of search", async ({ page }) => {
+  // the static server has no studio API, so the studio sends you to sign in
+  await page.goto("/admin");
+  await page.waitForURL(/\/admin\/sign-in/);
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-  await expect(page.locator("main").locator("form, input, textarea")).toHaveCount(0);
+  await expect(page.getByLabel("Email")).toBeVisible();
   const robots = await (await page.request.get("/robots.txt")).text();
   expect(robots).toContain("Disallow: /admin");
 });

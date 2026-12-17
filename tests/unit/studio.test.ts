@@ -1,0 +1,240 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { houseRules, lessonStats } from "@/lib/lesson-rules";
+import { parseLesson } from "@/lib/content-schema";
+import * as content from "@/worker/studio/content";
+import { checkPassword, hashPassword, normalizeRecovery, passwordProblem, recoveryCodes, totpAt, verifyTotp } from "@/worker/studio/crypto";
+import { handleMcp } from "@/worker/studio/mcp";
+import snapshot from "@/content/snapshot.json";
+
+// The studio's security and its content operations. The content operations run against a fake GitHub kept in
+// memory, so these tests check exactly which files a change writes and what a person of each role may do.
+
+describe("two-factor codes (RFC 6238)", () => {
+  // RFC 6238 appendix B: the SHA-1 secret "12345678901234567890", in base32
+  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  it("matches the RFC's test vectors (last six digits)", async () => {
+    expect(await totpAt(secret, Math.floor(59 / 30))).toBe("287082");
+    expect(await totpAt(secret, Math.floor(1111111109 / 30))).toBe("081804");
+    expect(await totpAt(secret, Math.floor(1234567890 / 30))).toBe("005924");
+  });
+  it("accepts the current and adjacent step, and never the same step twice", async () => {
+    const now = 1_800_000_000_000;
+    const step = Math.floor(now / 30_000);
+    const code = await totpAt(secret, step);
+    expect(await verifyTotp(secret, code, 0, now)).toBe(step);
+    expect(await verifyTotp(secret, await totpAt(secret, step - 1), 0, now)).toBe(step - 1);
+    expect(await verifyTotp(secret, code, step, now)).toBeNull(); // replay
+    expect(await verifyTotp(secret, await totpAt(secret, step - 3), 0, now)).toBeNull(); // too old
+    expect(await verifyTotp(secret, "12345", 0, now)).toBeNull();
+  });
+});
+
+describe("passwords and recovery codes", () => {
+  it("hashes with a salt and checks in constant shape", async () => {
+    const a = await hashPassword("a long enough passphrase");
+    const b = await hashPassword("a long enough passphrase");
+    expect(a.hash).not.toBe(b.hash);
+    expect(await checkPassword("a long enough passphrase", a)).toBe(true);
+    expect(await checkPassword("a long enough passphrasE", a)).toBe(false);
+  });
+  it("refuses short, common and email-shaped passwords", () => {
+    expect(passwordProblem("short")).toBeTruthy();
+    expect(passwordProblem("password1234")).toBeTruthy();
+    expect(passwordProblem("me@example.com", "me@example.com")).toBeTruthy();
+    expect(passwordProblem("correct horse battery")).toBeNull();
+  });
+  it("makes ten distinct recovery codes that survive retyping", () => {
+    const codes = recoveryCodes();
+    expect(new Set(codes).size).toBe(10);
+    for (const c of codes) expect(c).toMatch(/^[a-z0-9]{5}-[a-z0-9]{5}$/);
+    expect(normalizeRecovery(` ${codes[0].toUpperCase().replace("-", " ")} `)).toBe(codes[0].replace("-", ""));
+  });
+});
+
+describe("house rules", () => {
+  it("passes every live lesson", () => {
+    for (const [slug, h] of Object.entries(snapshot.health)) expect(h.rules.filter((r) => !r.ok).map((r) => `${slug}: ${r.label}`)).toEqual([]);
+  });
+  it("tells a thin lesson what's missing", () => {
+    const rules = houseRules({ description: "x".repeat(200), minutes: 1 }, "Just one paragraph.");
+    const failing = rules.filter((r) => !r.ok).map((r) => r.id);
+    expect(failing).toEqual(expect.arrayContaining(["description", "sections", "belief", "key", "quiz", "sources", "cover"]));
+    expect(lessonStats("## A\n\n## B\n\n<Sources>\n- one [a](https://a.test)\n- two\n</Sources>")).toMatchObject({ sections: 2, sources: 2, links: 1 });
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ a fake GitHub
+type Pr = { number: number; title: string; body: string; head: { ref: string; sha: string }; state: string; mergeable: boolean; merged?: boolean };
+function fakeGitHub(files: Record<string, string>) {
+  const branches: Record<string, Record<string, string>> = { main: { ...files } };
+  const prs: Pr[] = [];
+  let sha = 0;
+  const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status });
+  const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
+    const path = url.replace(/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+/, "");
+    const body = init.body ? JSON.parse(String(init.body)) : {};
+    const method = init.method ?? "GET";
+    let m: RegExpExecArray | null;
+    if ((m = /^\/contents\/(.+)\?ref=(.+)$/.exec(path))) {
+      const ref = decodeURIComponent(m[2]);
+      const tree = branches[ref];
+      const p = decodeURIComponent(m[1]);
+      if (tree && p in tree) return json({ type: "file", content: btoa(unescape(encodeURIComponent(tree[p]))), encoding: "base64" });
+      const kids = tree ? Object.keys(tree).filter((f) => f.startsWith(`${p}/`)) : [];
+      if (kids.length) return json(kids.map((f) => ({ name: f.slice(p.length + 1), type: "file" })));
+      return json({ message: "Not Found" }, 404);
+    }
+    if ((m = /^\/git\/ref\/heads\/(.+)$/.exec(path))) return branches[m[1]] ? json({ object: { sha: `${m[1]}@${sha}` } }) : json({}, 404);
+    if (path === "/git/refs" && method === "POST") {
+      branches[body.ref.replace("refs/heads/", "")] = { ...branches.main };
+      return json({});
+    }
+    if ((m = /^\/git\/commits\/(.+)$/.exec(path))) return json({ tree: { sha: m[1] } });
+    if (path === "/git/trees" && method === "POST") return json({ sha: `tree-${++sha}`, _files: body.tree });
+    if (path === "/git/commits" && method === "POST") return json({ sha: `c-${++sha}` });
+    if ((m = /^\/git\/refs\/heads\/(.+)$/.exec(path)) && method === "PATCH") return json({});
+    if ((m = /^\/git\/refs\/heads\/(.+)$/.exec(path)) && method === "DELETE") return new Response(null, { status: 204 });
+    if (path.startsWith("/pulls?")) {
+      const head = new URLSearchParams(path.split("?")[1]).get("head")?.split(":")[1];
+      return json(prs.filter((p) => p.state === "open" && (!head || p.head.ref === decodeURIComponent(head))).map((p) => ({ ...p, html_url: `pr/${p.number}`, user: { login: "studio" }, updated_at: "2026-12-16" })));
+    }
+    if (false) return json(prs.filter((p) => p.state === "open").map((p) => ({ ...p, html_url: `pr/${p.number}`, user: { login: "studio" }, updated_at: "2026-12-16" })));
+    if (path === "/pulls" && method === "POST") {
+      const pr = { number: prs.length + 1, title: body.title, body: body.body, head: { ref: body.head, sha: `head-${prs.length + 1}` }, state: "open", mergeable: true };
+      prs.push(pr);
+      return json({ ...pr, html_url: `pr/${pr.number}`, user: { login: "studio" }, updated_at: "2026-12-16" });
+    }
+    if ((m = /^\/pulls\/(\d+)$/.exec(path))) {
+      const pr = prs[Number(m[1]) - 1];
+      if (method === "PATCH") pr.state = body.state;
+      return json({ ...pr, html_url: `pr/${pr.number}`, user: { login: "studio" }, updated_at: "2026-12-16" });
+    }
+    if ((m = /^\/pulls\/(\d+)\/merge$/.exec(path))) {
+      prs[Number(m[1]) - 1].merged = true;
+      return json({ merged: true });
+    }
+    if ((m = /^\/commits\/(.+)\/check-runs/.exec(path))) return json({ check_runs: [{ name: "check", status: "completed", conclusion: checks.state }] });
+    if (/^\/issues\/\d+\/comments$/.test(path)) return json({});
+    return json({ message: `unhandled ${method} ${path}` }, 500);
+  });
+  const checks = { state: "success" };
+  return { fetch, branches, prs, checks };
+}
+
+/** Records what the commit step wrote, by watching the tree the fake GitHub was sent. */
+function written(gh: ReturnType<typeof fakeGitHub>) {
+  const trees = gh.fetch.mock.calls.filter(([u, i]) => String(u).endsWith("/git/trees") && i?.method === "POST");
+  return Object.fromEntries(trees.flatMap(([, i]) => (JSON.parse(String(i!.body)).tree as { path: string; content?: string; sha: null | undefined }[]).map((f) => [f.path, f.content ?? null])));
+}
+
+describe("content operations (against a fake GitHub)", () => {
+  const env = { GITHUB_TOKEN: "test", GITHUB_REPO: "o/r" } as never;
+  const owner = { email: "o@x.test", name: "Owner", role: "owner" as const, via: "studio" as const };
+  const writer = { ...owner, name: "Writer", role: "writer" as const };
+  let gh: ReturnType<typeof fakeGitHub>;
+  beforeEach(() => {
+    const files: Record<string, string> = { "content/library.json": JSON.stringify(snapshot.library), "content/site.json": JSON.stringify(snapshot.site) };
+    for (const [slug, c] of Object.entries(snapshot.courses)) files[`content/courses/${slug}.json`] = JSON.stringify(c);
+    for (const slug of Object.keys(snapshot.lessons)) files[`content/lessons/${slug}.mdx`] = "x";
+    gh = fakeGitHub(files);
+    vi.stubGlobal("fetch", gh.fetch);
+  });
+
+  it("creates a course as a draft: its file and the library order, nothing on main", async () => {
+    const r = await content.createCourse(env, owner, {
+      title: "Databases, plainly",
+      short: "Databases",
+      tagline: "Tables, indexes and transactions, from the ground up.",
+      description: "A free course on how databases store, find and protect your data, with diagrams and small experiments to run.",
+      tone: "clay",
+      art: "stack",
+      position: 2,
+    });
+    expect(r.draft).toBe(1);
+    const files = written(gh);
+    expect(JSON.parse(files["content/courses/databases.json"]!)).toMatchObject({ slug: "databases", tone: "clay", cover: { art: "stack" } });
+    expect(JSON.parse(files["content/library.json"]!).courses[1]).toBe("databases");
+    expect(gh.prs[0].body).toContain("Nothing is live until this is published");
+  });
+
+  it("keeps colour and cover decisions to editors", async () => {
+    await expect(content.createCourse(env, writer, { title: "x", short: "x", tagline: "x", description: "x", tone: "sky", art: "plain" })).rejects.toThrow(/editor/);
+    await expect(content.setCover(env, writer, "web", { art: "stack" })).rejects.toThrow(/editor/);
+    await expect(content.updateSite(env, { ...owner, role: "editor" }, { nav: [] })).rejects.toThrow(/owner/);
+  });
+
+  it("refuses a change that would break the library", async () => {
+    await expect(content.moveCourse(env, owner, "nope", 1)).rejects.toThrow(/no course/);
+    const web = structuredClone(snapshot.courses.web);
+    web.modules[0].lessons.push("not-a-lesson");
+    await expect(content.saveCourse(env, owner, "web", web as never)).rejects.toThrow(/breaks the library/);
+  });
+
+  it("writes a lesson in place of its planned slot", async () => {
+    const planned = snapshot.courses.web.modules[0].lessons[1] as { planned: string };
+    const body = "## One\n\nWords. ".repeat(30);
+    await content.writeLesson(env, writer, {
+      course: "web",
+      part: 1,
+      meta: { title: planned.planned, short: "DNS", description: "How a name like example.com becomes an address your computer can reach, and why it is usually instant.", question: "How does a name become an address?", myth: "The browser finds sites by name.", minutes: 8, level: "Starter" },
+      body,
+    });
+    const files = written(gh);
+    const lesson = parseLesson(files["content/lessons/dns.mdx"]!);
+    expect(lesson.meta).toMatchObject({ slug: "dns", short: "DNS" });
+    expect(JSON.parse(files["content/courses/web.json"]!).modules[0].lessons[1]).toBe("dns");
+  });
+
+  it("publishes only once the checks pass", async () => {
+    await content.planLesson(env, writer, { course: "web", part: 1, title: "IP addresses", question: "What is an IP address, really?" });
+    await expect(content.publish(env, writer, 1)).rejects.toThrow(/editor/);
+    gh.checks.state = "failure";
+    await expect(content.publish(env, owner, 1)).rejects.toThrow(/failed its checks/);
+    gh.checks.state = "success";
+    await expect(content.publish(env, owner, 1)).resolves.toMatchObject({ published: true });
+  });
+
+  it("groups edits into one draft when asked", async () => {
+    const a = await content.planLesson(env, writer, { course: "web", part: 1, title: "IP addresses", question: "What is an IP address, really?" });
+    const b = await content.planLesson(env, writer, { course: "web", part: 2, title: "HTTP/2 and 3", question: "Why did HTTP need new versions?", draft: a.draft });
+    expect(b.draft).toBe(a.draft);
+    expect(gh.prs).toHaveLength(1);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ MCP
+describe("MCP server", () => {
+  const people: Record<string, { id: string; email: string; name: string; role: string; totp: boolean; created: number }> = {
+    w: { id: "w", email: "w@x.test", name: "Writer", role: "writer", totp: true, created: 0 },
+    o: { id: "o", email: "o@x.test", name: "Owner", role: "owner", totp: true, created: 0 },
+  };
+  const env = { STUDIO: { idFromName: () => "id", get: () => ({ byId: async (id: string) => people[id] ?? null, log: async () => null }) }, SITE_ORIGIN: "https://x.test" } as never;
+  const rpc = async (userId: string, method: string, params: object = {}) => {
+    const r = await handleMcp(new Request("https://x.test/admin/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), env, { userId });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { status: r.status, body: (await r.json()) as any };
+  };
+
+  it("lists only the tools a person's role allows", async () => {
+    const w = (await rpc("w", "tools/list")).body.result.tools.map((t: { name: string }) => t.name);
+    const o = (await rpc("o", "tools/list")).body.result.tools.map((t: { name: string }) => t.name);
+    expect(w).toContain("write_lesson");
+    expect(w).not.toContain("publish_draft");
+    expect(w).not.toContain("create_course");
+    expect(o).toEqual(expect.arrayContaining(["create_course", "set_course_cover", "publish_draft", "update_site_settings", "invite_person"]));
+  });
+  it("refuses a tool above the role, and a removed person outright", async () => {
+    const r = await rpc("w", "tools/call", { name: "publish_draft", arguments: { number: 1, confirm: true } });
+    expect(r.body.result.isError).toBe(true);
+    expect((await rpc("gone", "tools/list")).status).toBe(401);
+  });
+  it("asks before anything that can't be taken back", async () => {
+    const r = await rpc("o", "tools/call", { name: "delete_course", arguments: { slug: "web" } });
+    expect(r.body.result.content[0].text).toMatch(/confirm/);
+  });
+  it("speaks the protocol", async () => {
+    const r = await rpc("o", "initialize", { protocolVersion: "2025-06-18" });
+    expect(r.body.result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: {} } });
+    expect((await rpc("o", "nope")).body.error.code).toBe(-32601);
+  });
+});

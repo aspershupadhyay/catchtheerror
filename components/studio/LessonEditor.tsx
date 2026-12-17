@@ -1,0 +1,386 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toneVars } from "@/lib/color";
+import { checkLessonMeta, COVER_ARTS, LEVELS, TONES, type CourseData, type CoverArt, type LessonMeta, type Tone } from "@/lib/content-schema";
+import { BLOCKS, houseRules, lessonStats } from "@/lib/lesson-rules";
+import { api, useLocation } from "./client";
+import { BookPreview } from "./BookPreview";
+import { useProblem } from "./Auth";
+import { useStudio } from "./Shell";
+import { Button, Field, Input, Leader, Marker, Notice, Select, Spinner, TextArea } from "./ui";
+
+// A lesson, laid out as the reader meets it: the title, the description, the question and the belief it corrects,
+// then the text, with every building block a click away. The course's contents sit on the left; the house rules are
+// checked on the right as you type. Saving makes (or adds to) a draft.
+
+type Meta = Omit<LessonMeta, "published" | "updated"> & { published?: string; updated?: string };
+const empty = (title = "", question = ""): Meta => ({
+  slug: "",
+  title,
+  short: "",
+  description: "",
+  question,
+  myth: "",
+  minutes: 8,
+  level: "Starter",
+});
+
+export default function LessonEditor() {
+  const loc = useLocation();
+  const { overview: ov, refresh } = useStudio();
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [body, setBody] = useState("");
+  const [where, setWhere] = useState<{ course: CourseData; part: number; slot: number } | null>(null);
+  const [draft, setDraft] = useState<number | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
+  const [readOnly, setReadOnly] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const { fail, clear, show } = useProblem();
+
+  const slug = loc?.query.get("slug") ?? null;
+  const isNew = !slug;
+
+  useEffect(() => {
+    if (!loc || !ov) return;
+    const d = loc.query.get("draft");
+    if (d) setDraft(Number(d));
+    if (slug) {
+      const course = ov.courses.find((c) => c.modules.some((m) => m.lessons.includes(slug)));
+      if (course) {
+        const part = course.modules.findIndex((m) => m.lessons.includes(slug));
+        setWhere({ course, part: part + 1, slot: course.modules[part].lessons.indexOf(slug) + 1 });
+      }
+      const live = ov.lessons[slug];
+      if (live) setMeta(live);
+      if (!ov.connected) setReadOnly(true);
+      api<{ meta: LessonMeta; body: string | null }>(`lesson?slug=${slug}${d ? `&draft=${d}` : ""}`).then((l) => {
+        setMeta(l.meta);
+        setBody(l.body ?? "");
+      }, fail);
+      return;
+    }
+    const course = ov.courses.find((c) => c.slug === loc.query.get("course"));
+    const part = Number(loc.query.get("part") ?? 1);
+    const slot = Number(loc.query.get("slot") ?? 0);
+    const planned = course?.modules[part - 1]?.lessons[slot - 1];
+    if (course) setWhere({ course, part, slot });
+    const p = planned && typeof planned !== "string" ? planned : null;
+    setMeta({ ...empty(p?.planned, p?.question), cover: course ? { art: course.cover.art, tone: course.tone, title: "", kicker: "" } : undefined });
+    setBody(starter);
+  }, [loc, ov, slug, fail]);
+
+  // leaving with unsaved work asks first
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const rules = useMemo(() => (meta ? houseRules(meta, body) : []), [meta, body]);
+  const stats = useMemo(() => lessonStats(body), [body]);
+  // an untitled cover is left off when saving, so it isn't a problem here either
+  const problems = useMemo(
+    () => (meta ? checkLessonMeta({ ...meta, cover: meta.cover?.title ? meta.cover : undefined, slug: meta.slug || "new-lesson", published: meta.published ?? "2026-01-01" }) : []),
+    [meta],
+  );
+  if (!loc || !ov || !meta) return <Spinner />;
+
+  const tone: Tone = where?.course.tone ?? meta.cover?.tone ?? "sky";
+  const set = (p: Partial<Meta>) => {
+    setMeta({ ...meta, ...p });
+    setDirty(true);
+  };
+  const insert = (snippet: string) => {
+    const el = area.current;
+    const at = el ? el.selectionStart : body.length;
+    const before = body.slice(0, at);
+    const pad = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const next = before + pad + snippet + body.slice(at);
+    setBody(next);
+    setDirty(true);
+    requestAnimationFrame(() => {
+      el?.focus();
+      const pos = (before + pad + snippet).length;
+      el?.setSelectionRange(pos, pos);
+    });
+  };
+  const failing = rules.filter((r) => !r.ok);
+  const words = stats.words;
+
+  const save = async () => {
+    setBusy(true);
+    clear();
+    try {
+      const m = { title: meta.title, short: meta.short, description: meta.description, question: meta.question, myth: meta.myth, minutes: Number(meta.minutes), level: meta.level, ...(meta.cover?.title ? { cover: meta.cover } : {}) };
+      const r = isNew
+        ? await api<{ draft: number }>("lesson/write", { course: where?.course.slug, part: where?.part, meta: { ...m, slug: meta.slug || undefined }, body, replace: where?.slot || undefined, draft: draft ?? undefined })
+        : await api<{ draft: number }>("lesson/update", { slug, meta: m, body, draft: draft ?? undefined });
+      setDraft(r.draft);
+      setSaved(r.draft);
+      setDirty(false);
+      await refresh();
+    } catch (e) {
+      fail(e);
+    }
+    setBusy(false);
+  };
+
+  const cover = meta.cover;
+
+  return (
+    <div style={toneVars(tone)}>
+      {/* where you are, and the save state, as the lesson bar does for readers */}
+      <div className="sticky top-header z-40 -mx-gutter border-b border-line bg-desk/90 px-gutter backdrop-blur-md">
+        <div className="flex h-14 items-center gap-3 overflow-hidden">
+          <Link href="/admin" className="label shrink-0 text-ink-2 no-underline hover:text-ink">
+            Studio
+          </Link>
+          {where ? <span className="hidden text-faint sm:inline">/</span> : null}
+          {where ? (
+            <Link href={`/admin/course?slug=${where.course.slug}`} className="label hidden min-w-0 items-center gap-2 truncate text-ink no-underline sm:flex">
+              <i className="size-2.5 shrink-0 rounded-[3px] bg-tone-card ring-[1.5px] ring-tone-edge ring-inset" />
+              {where.course.title}
+            </Link>
+          ) : null}
+          <span className="text-faint">/</span>
+          <span className="label truncate text-ink">{meta.short || meta.title || "New lesson"}</span>
+          <span className="flex-1" />
+          <span className={`label hidden shrink-0 sm:inline ${saved ? "text-green" : dirty ? "text-ink-2" : ""}`}>{saved ? `Saved · draft #${saved}` : dirty ? "Unsaved changes" : draft ? `Draft #${draft}` : isNew ? "New" : "Live"}</span>
+          <Button size="sm" onClick={save} busy={busy} disabled={readOnly || !ov.connected || problems.length > 0 || !dirty} title={problems[0]}>
+            Save draft{failing.length ? <span className="font-mono text-2xs text-desk/70">{failing.length} to fix</span> : null}
+          </Button>
+        </div>
+        <span aria-hidden="true" className="absolute inset-x-0 -bottom-px h-0.5 origin-left bg-tone-vivid transition-transform duration-500" style={{ transform: `scaleX(${rules.length ? (rules.length - failing.length) / rules.length : 0})` }} />
+      </div>
+
+      <div className="grid gap-10 pt-8 xl:grid-cols-[230px_minmax(0,1fr)_270px]">
+        {/* the course in miniature */}
+        <aside aria-label="Course contents" className="hidden xl:block">
+          {where ? (
+            <>
+              <p className="text-ui font-medium">{where.course.title}</p>
+              {where.course.modules.map((m, i) => (
+                <div key={i} className="mt-5">
+                  <p className="label flex items-center gap-2 text-ink">
+                    <span className="grid size-[18px] place-items-center rounded-[5px] bg-ink text-2xs text-desk">{i + 1}</span>
+                    {m.title}
+                  </p>
+                  <ul className="mt-2 border-l-2 border-line pl-2">
+                    {m.lessons.map((l, j) => {
+                      const here = i + 1 === where.part && j + 1 === where.slot;
+                      const title = typeof l === "string" ? (ov.lessons[l]?.title ?? l) : l.planned;
+                      const href = typeof l === "string" ? `/admin/lesson?slug=${l}` : `/admin/lesson?course=${where.course.slug}&part=${i + 1}&slot=${j + 1}`;
+                      return (
+                        <li key={j}>
+                          <Link href={href} aria-current={here ? "page" : undefined} className={`flex items-center gap-2.5 rounded-sm px-2 py-1.5 text-sm leading-snug no-underline ${here ? "bg-tone-card text-ink shadow-[inset_0_0_0_1px_var(--color-tone-edge)]" : typeof l === "string" ? "text-ink hover:bg-sheet" : "text-muted hover:bg-sheet"}`}>
+                            <Marker mark={here ? "flag" : typeof l === "string" ? "live" : "planned"} />
+                            <span className="line-clamp-2">{title}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </>
+          ) : null}
+        </aside>
+
+        {/* the lesson, in the reader's order */}
+        <main className="min-w-0 max-w-[720px] pb-24">
+          {readOnly ? (
+            <div className="mb-6">
+              <Notice kind="note">GitHub isn’t connected, so this is the live lesson, read-only. Connect it to save changes.</Notice>
+            </div>
+          ) : null}
+          <p className="label">{where ? `Part ${where.part} · ${where.course.modules[where.part - 1]?.title}` : "Lesson"}</p>
+          <label className="mt-2 block">
+            <span className="sr-only">Title</span>
+            <textarea
+              rows={1}
+              value={meta.title}
+              onChange={(e) => set({ title: e.target.value })}
+              placeholder="The lesson’s title"
+              className="head field-sizing-content block w-full resize-none bg-transparent text-h1 leading-tight outline-none placeholder:text-faint"
+            />
+          </label>
+          <Field label="Description" count={meta.description.length} max={160} className="mt-5">
+            {(id) => <TextArea id={id} rows={2} value={meta.description} onChange={(e) => set({ description: e.target.value })} className="field-sizing-content text-lede text-ink-2" placeholder="What the reader gets, in one or two sentences. Shown in search results." />}
+          </Field>
+
+          <figure className="tone-field mt-7 rounded-lg p-5">
+            <figcaption className="label flex items-center gap-2 text-[color:var(--tone-deep)]">
+              <i className="size-2 rotate-[14deg] rounded-[2px] bg-tone-vivid" /> The question
+            </figcaption>
+            <textarea
+              aria-label="The question this lesson answers"
+              rows={1}
+              value={meta.question}
+              onChange={(e) => set({ question: e.target.value })}
+              placeholder="What does the reader want to know?"
+              className="field-sizing-content mt-2 block w-full resize-none bg-transparent text-xl leading-snug tracking-snug text-paper-ink outline-none placeholder:text-[color:var(--tone-deep)] placeholder:opacity-50"
+            />
+            <div className="mt-4 flex flex-col gap-1 border-t border-[color:var(--tone-deep)]/25 pt-3 text-sm text-[color:var(--tone-deep)] sm:flex-row sm:items-baseline sm:gap-2">
+              <span className="shrink-0">The common belief:</span>
+              <textarea
+                rows={1}
+                aria-label="The common belief this lesson corrects"
+                value={meta.myth}
+                onChange={(e) => set({ myth: e.target.value })}
+                placeholder="“What most people think.”"
+                className="field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-paper-ink line-through decoration-red decoration-[1.5px] outline-none placeholder:text-[color:var(--tone-deep)] placeholder:no-underline placeholder:opacity-50"
+              />
+            </div>
+          </figure>
+
+          <div className="mt-8 flex items-baseline gap-3">
+            <p className="label text-ink">The lesson</p>
+            <span className="flex-1 border-b-[1.5px] border-dotted border-line-2" />
+            <span className="label">
+              {words.toLocaleString("en")} words · {stats.sections} sections
+            </span>
+          </div>
+          <div role="toolbar" aria-label="Add a block" className="sticky top-[calc(var(--spacing-header)+56px)] z-30 -mx-1 mt-3 flex flex-wrap gap-1.5 bg-desk/90 px-1 py-2 backdrop-blur">
+            {BLOCKS.map((b) => (
+              <button key={b.name} type="button" title={b.use} disabled={readOnly} onClick={() => insert(b.snippet)} className="chip hover:shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-50">
+                + {b.name}
+              </button>
+            ))}
+          </div>
+          <textarea
+            ref={area}
+            aria-label="Lesson text (Markdown with blocks)"
+            value={body}
+            readOnly={readOnly}
+            onChange={(e) => (setBody(e.target.value), setDirty(true))}
+            spellCheck
+            className="field-sizing-content mt-2 block min-h-[60svh] w-full resize-y rounded-md bg-sheet p-5 font-mono text-code leading-[1.75] text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+          />
+          <p className="mt-2 text-sm text-muted">
+            Markdown, plus the blocks above. Saving runs the site’s full build on the draft, so anything that wouldn’t render is caught before it can be published.
+          </p>
+          {show}
+        </main>
+
+        {/* the house rules, the settings, the cover */}
+        <aside aria-label="Checks and settings" className="space-y-8 xl:sticky xl:top-[calc(var(--spacing-header)+72px)] xl:max-h-[calc(100svh-var(--spacing-header)-88px)] xl:self-start xl:overflow-y-auto xl:pb-6">
+          <section>
+            <p className="label text-ink">House rules</p>
+            <ul className="mt-2.5">
+              {rules.map((r) => (
+                <li key={r.id} className="flex items-baseline gap-2.5 py-1 text-sm" title={r.ok ? undefined : r.hint}>
+                  <i className={`size-2 shrink-0 rounded-[2px] ${r.ok ? "bg-green" : "rotate-[14deg] bg-red"}`} />
+                  <span>{r.label}</span>
+                  <span className="min-w-2 flex-1 border-b-[1.5px] border-dotted border-line-2" />
+                  <span className={`label ${r.ok ? "text-green" : "text-pen"}`}>{r.ok ? "Pass" : "Fix"}</span>
+                </li>
+              ))}
+            </ul>
+            {failing[0] ? <p className="mt-2 text-sm text-ink-2">Next: {failing[0].hint}</p> : <p className="mt-2 text-sm text-green">Ready to publish once saved.</p>}
+            {problems.length ? (
+              <div className="mt-3">
+                <Notice problems={problems}>Before it can be saved</Notice>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="space-y-4">
+            <p className="label text-ink">Settings</p>
+            <Field label="Short title" count={meta.short.length} max={32}>
+              {(id) => <Input id={id} value={meta.short} onChange={(e) => set({ short: e.target.value })} placeholder="For menus" />}
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Minutes" hint={`~${Math.max(1, Math.round(words / 200))} by length`}>
+                {(id, d) => <Input id={id} type="number" min={1} max={60} value={meta.minutes} onChange={(e) => set({ minutes: Number(e.target.value) })} aria-describedby={d} />}
+              </Field>
+              <Field label="Level">
+                {(id) => (
+                  <Select id={id} value={meta.level} onChange={(e) => set({ level: e.target.value as Meta["level"] })}>
+                    {LEVELS.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+            {isNew ? (
+              <Field label="Address" hint="Made from the short title if empty.">
+                {(id, d) => <Input id={id} value={meta.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} aria-describedby={d} className="font-mono" placeholder="dns" />}
+              </Field>
+            ) : (
+              <dl className="grid gap-1.5 font-mono text-2xs uppercase tracking-label">
+                <Leader k="Address" v={<span className="normal-case">/learn/{where?.course.slug}/{slug}</span>} />
+                <Leader k="Published" v={meta.published ?? "–"} />
+                <Leader k="Sources" v={stats.sources} />
+              </dl>
+            )}
+          </section>
+
+          <section>
+            <p className="label text-ink">Cover</p>
+            <div className="mt-3 flex gap-4">
+              <BookPreview art={cover?.art ?? "plain"} tone={cover?.tone ?? tone} title={cover?.title || meta.short.split(/[ ,:]/)[0] || "…"} kicker={cover?.kicker || "…"} className="w-24 shrink-0 drop-shadow-[0_10px_14px_rgb(48_36_22/0.28)]" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Select aria-label="Cover drawing" value={cover?.art ?? "plain"} onChange={(e) => set({ cover: { ...(cover ?? { tone, title: "", kicker: "" }), art: e.target.value as CoverArt } })} className="h-9 text-sm">
+                  {Object.keys(COVER_ARTS).map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </Select>
+                <Select aria-label="Cover colour" value={cover?.tone ?? tone} onChange={(e) => set({ cover: { ...(cover ?? { art: "plain", title: "", kicker: "" }), tone: e.target.value as Tone } })} className="h-9 text-sm">
+                  {TONES.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </Select>
+                <Input aria-label="Cover title" placeholder="Title (24)" maxLength={24} value={cover?.title ?? ""} onChange={(e) => set({ cover: { ...(cover ?? { art: "plain", tone }), title: e.target.value, kicker: cover?.kicker ?? "" } as Meta["cover"] })} className="h-9 text-sm" />
+                <Input aria-label="Cover kicker" placeholder="Kicker (40)" maxLength={40} value={cover?.kicker ?? ""} onChange={(e) => set({ cover: { ...(cover ?? { art: "plain", tone, title: "" }), kicker: e.target.value } as Meta["cover"] })} className="h-9 text-sm" />
+              </div>
+            </div>
+          </section>
+          {saved ? (
+            <Notice kind="ok">
+              Saved to draft #{saved}. Its checks run now; publish it from{" "}
+              <Link href="/admin/review" className="link">
+                Review
+              </Link>
+              .
+            </Notice>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+const starter = `## The first idea, as a plain claim
+
+Start with what the reader already knows, then the one thing they don't.
+
+<Key>The one sentence a reader should remember.</Key>
+
+## The second idea
+
+<Mistake title="“The belief, in the reader’s words.”">
+Why it seems right, and what is actually true.
+</Mistake>
+
+<Quiz
+  question="A question that needs the lesson to answer?"
+  options={[
+    "A tempting wrong answer",
+    "The right answer",
+    "Another wrong answer",
+  ]}
+  answer={1}
+  explain="Why the right answer is right."
+/>
+
+<Sources>
+- Author, [Title](https://example.com) (2026): what it supports.
+- Author, [Title](https://example.com) (2026): what it supports.
+</Sources>
+`;

@@ -1,12 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import Footer from "@/components/Footer";
-import Header from "@/components/Header";
-import JsonLd from "@/components/JsonLd";
 import { mono, pixel, sans } from "@/app/fonts";
 import { THEME_SCRIPT } from "@/lib/theme";
-import { graph, organization, website } from "@/lib/seo";
 import { SITE } from "@/lib/site";
-import { libraryNav } from "@/lib/nav";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
@@ -39,8 +34,9 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+// The document only: fonts, theme and styles. The public site's menu bar and footer are in app/(site)/layout.tsx; the
+// studio (app/admin) has its own.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const nav = libraryNav();
   return (
     // suppressHydrationWarning: the theme script may set data-theme on <html> before React hydrates
     <html lang="en" className={`${sans.variable} ${mono.variable} ${pixel.variable}`} suppressHydrationWarning>
@@ -48,20 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* applies a saved light/dark choice before the first paint; its hash is allowed by the page's CSP */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body>
-        <a
-          href="#main"
-          className="fixed left-4 top-3 z-[100] -translate-y-[200%] rounded-sm bg-ink px-4 py-2 font-medium text-desk transition-transform focus-visible:translate-y-0"
-        >
-          Skip to content
-        </a>
-        <Header nav={nav} />
-        <main id="main" tabIndex={-1} className="pt-header outline-none">
-          {children}
-        </main>
-        <Footer nav={nav} />
-        <JsonLd data={graph(organization(), website())} />
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

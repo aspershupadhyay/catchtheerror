@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
+import SiteChrome from "@/components/SiteChrome";
 import Suggest from "@/components/Suggest";
 import { ROUTES } from "@/lib/routes";
 
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Page not found", robots: { index: fa
 // you typed, because a static 404 page doesn't know which URL it's answering.
 export default function NotFound() {
   return (
+    <SiteChrome>
     <section className="wrap grid min-h-[70svh] grid-cols-[minmax(0,1fr)] place-items-center py-20">
       <div className="w-full max-w-[760px]">
         <p className="font-mono text-sm" aria-hidden="true">
@@ -41,5 +43,6 @@ export default function NotFound() {
         </div>
       </div>
     </section>
+    </SiteChrome>
   );
 }
