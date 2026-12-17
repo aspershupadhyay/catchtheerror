@@ -1,8 +1,12 @@
 // Writes content/generated.ts: one import per lesson (.mdx) and per course (.json), so adding content is adding a
 // file. The studio and the MCP server create lessons and courses by committing files; nobody edits an import list.
-// Runs before dev, build, typecheck and tests (package.json "pre" scripts). The output is not committed.
+// Also writes content/snapshot.json: the library, courses, site settings and every lesson's meta as they are at build
+// time. The studio's Worker is built with it, so it can show what's live without asking GitHub.
+// Runs before dev, build, typecheck and tests (package.json "pre" scripts). Neither output is committed.
 import { readdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseLesson } from "../lib/content-schema.ts";
+import { houseRules, lessonStats } from "../lib/lesson-rules.ts";
 
 const root = join(import.meta.dirname, "..", "content");
 const lessons = readdirSync(join(root, "lessons")).filter((f) => f.endsWith(".mdx")).sort();
@@ -22,10 +26,30 @@ export const COURSE_FILES: Record<string, unknown> = {
 ${courses.map((f, i) => `  ${JSON.stringify(id(f))}: ${v("C", i)},`).join("\n")}
 };
 `;
-const target = join(root, "generated.ts");
-let prev = "";
-try {
-  prev = readFileSync(target, "utf8");
-} catch {}
-if (prev !== out) writeFileSync(target, out);
+const read = (p) => readFileSync(join(root, p), "utf8");
+const snapshot = {
+  library: JSON.parse(read("library.json")),
+  courses: Object.fromEntries(courses.map((f) => [id(f), JSON.parse(read(`courses/${f}`))])),
+  site: JSON.parse(read("site.json")),
+  lessons: Object.fromEntries(lessons.map((f) => [id(f), parseLesson(read(`lessons/${f}`)).meta])),
+  // each lesson's text, so the studio can show it even before GitHub is connected
+  bodies: Object.fromEntries(lessons.map((f) => [id(f), parseLesson(read(`lessons/${f}`)).body])),
+  // each live lesson against the house rules, for the studio's "needs attention"
+  health: Object.fromEntries(
+    lessons.map((f) => {
+      const { meta, body } = parseLesson(read(`lessons/${f}`));
+      return [id(f), { stats: lessonStats(body), rules: houseRules(meta, body) }];
+    }),
+  ),
+};
+const write = (name, text) => {
+  const target = join(root, name);
+  let prev = "";
+  try {
+    prev = readFileSync(target, "utf8");
+  } catch {}
+  if (prev !== text) writeFileSync(target, text);
+};
+write("generated.ts", out);
+write("snapshot.json", `${JSON.stringify(snapshot, null, 2)}\n`);
 console.log(`content: ${lessons.length} lessons, ${courses.length} courses`);

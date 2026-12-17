@@ -1,21 +1,40 @@
-// catchtheerror.com on Cloudflare Workers: static files (Next's out/), served from the edge. The only code is
-// worker/index.js, which runs just for paths that contain a "$" (see the note there). `npm run deploy` (or .github/workflows/deploy.yml on main) builds and ships it.
+// catchtheerror.com on Cloudflare Workers: static files (Next's out/), served from the edge, plus the studio.
+// Almost every request is a static file and never runs code; run_worker_first lists the paths that do (worker/index.ts).
+// `npm run deploy` (or .github/workflows/deploy.yml on main) builds and ships it.
+//
+// Secrets are never in this file. Set them once with `npx wrangler secret put NAME` (docs/admin.md, "Setting up"):
+//   GITHUB_TOKEN    fine-grained, this repository only: Contents and Pull requests, read and write
+//   RESEND_API_KEY  for sign-in emails (password resets, invites)
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "catchtheerror",
   "compatibility_date": "2026-10-01",
-  "main": "./worker/index.js",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "./worker/index.ts",
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/*$*"],
+    "run_worker_first": ["/*$*", "/admin/api/*", "/admin/oauth/*", "/admin/mcp", "/admin/mcp/*", "/.well-known/oauth-*"],
     "directory": "./out",
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash"
+  },
+  // the studio's people, sessions and activity log: one SQLite database inside a Durable Object
+  "durable_objects": { "bindings": [{ "name": "STUDIO", "class_name": "StudioStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StudioStore"] }],
+  // OAuth grants and tokens for MCP clients (Claude), managed by @cloudflare/workers-oauth-provider
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "b16729d4c0624cbcadc57d66a53087a0" }],
+  "vars": {
+    "SITE_ORIGIN": "https://catchtheerror.com",
+    "GITHUB_REPO": "aspershupadhyay/catchtheerror",
+    "MAIL_FROM": "Catch the Error Studio <studio@catchtheerror.com>",
+    // SHA-256 of the one-time code that creates the first owner. Useless once an owner exists.
+    "SETUP_CODE_HASH": "d705075935a556fce1bf30e9a9dfdc6a75851714095c656c1158550bb2704514"
   },
   "routes": [
     { "pattern": "catchtheerror.com", "custom_domain": true },
     { "pattern": "www.catchtheerror.com", "custom_domain": true }
   ],
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  "observability": { "enabled": true }
 }

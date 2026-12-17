@@ -1,14 +1,11 @@
-import { hasLessonArt } from "@/lib/covers";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COURSES, LESSONS } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
+import { houseRules, lessonStats } from "@/lib/lesson-rules";
 
-// The studio's numbers, worked out at build time from the same files that build the site. Read-only: nothing here
-// writes. When editing arrives (docs/admin.md), it will commit to the same files, and this view stays the source of
-// truth for what's live, what's planned and what needs attention.
-
-const LAB_TAGS = /<(CompoundingCalc|TokenCost|LeadCheck|UrlAnatomy|BlastRadius)\b/g;
+// Lesson health, worked out at build time from the same files that build the site, using the house rules in
+// lib/lesson-rules.ts (the Studio and its MCP server check lessons with the same rules; docs/admin.md).
 
 export type Check = { label: string; ok: boolean };
 export type LessonHealth = {
@@ -33,23 +30,10 @@ function body(slug: string) {
   return end >= 0 ? raw.slice(end + 3) : raw;
 }
 
-function words(mdx: string) {
-  const text = mdx
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/[#*_`>[\]()]/g, " ");
-  return text.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
-}
-
 export function lessonHealth(): LessonHealth[] {
   return LESSONS.map((l) => {
     const b = body(l.slug);
-    const src = b.match(/<Sources>([\s\S]*?)<\/Sources>/)?.[1] ?? "";
-    const sources = src.split("\n").filter((x) => /^\s*-\s/.test(x)).length;
-    const quizzes = (b.match(/<Quiz\b/g) ?? []).length;
-    const labs = (b.match(LAB_TAGS) ?? []).length;
-    const w = words(b);
-    const reading = w / 200; // minutes at an unhurried reading pace, before labs and the quiz
+    const st = lessonStats(b);
     return {
       slug: l.slug,
       title: l.title,
@@ -58,19 +42,12 @@ export function lessonHealth(): LessonHealth[] {
       code: l.code,
       href: l.href,
       minutes: l.minutes,
-      words: w,
-      sources,
-      quizzes,
-      labs,
+      words: st.words,
+      sources: st.sources,
+      quizzes: st.quizzes,
+      labs: st.labs,
       updated: l.updated ?? l.published,
-      checks: [
-        { label: "description fits search results", ok: l.description.length <= 160 },
-        { label: "at least two sources", ok: sources >= 2 },
-        { label: "ends with a check question", ok: quizzes >= 1 },
-        { label: "something to touch (a lab, a diagram or a command to run)", ok: labs >= 1 || /<Figure\b|```(text|bash)/.test(b) },
-        { label: "stated time matches the text", ok: reading <= l.minutes * 1.25 },
-        { label: "has its own cover", ok: hasLessonArt(l.slug) },
-      ],
+      checks: houseRules(l, b).map((r) => ({ label: r.label, ok: r.ok })),
     };
   });
 }

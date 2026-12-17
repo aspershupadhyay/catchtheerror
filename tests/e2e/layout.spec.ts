@@ -10,7 +10,7 @@ const contentLeft = (page: Page, selector: string) =>
 test.describe("on desktop", () => {
   test.skip(({ isMobile }) => isMobile, "the grid rules are for wide screens");
 
-  for (const path of ["/", "/learn", "/learn/web", "/glossary", "/about", "/admin"]) {
+  for (const path of ["/", "/learn", "/learn/web", "/glossary", "/about"]) {
     test(`${path}: logo lines up with the page content`, async ({ page }) => {
       await page.goto(path);
       const logo = await left(page, 'header a[aria-label$="home"]');

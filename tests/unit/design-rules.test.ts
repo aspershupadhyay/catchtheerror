@@ -26,7 +26,7 @@ describe("design rules", () => {
     expect(offenders(/\bfont-(?:\[\d+\]|semibold|bold|extrabold|black)\b/g)).toEqual([]);
   });
   it("keeps the hero size to the home page", () => {
-    expect(offenders(/\btext-hero\b/g).filter((o) => !o.startsWith("app/page.tsx"))).toEqual([]);
+    expect(offenders(/\btext-hero\b/g).filter((o) => !o.startsWith("app/(site)/page.tsx"))).toEqual([]);
   });
 });
 
