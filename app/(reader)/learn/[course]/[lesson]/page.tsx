@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 import Curriculum from "@/components/learn/Curriculum";
 import Reader from "@/components/reader/Reader";
-import { CourseCover } from "@/components/Tiles";
 import { toneVars } from "@/lib/color";
 import { courseBySlug, LESSONS } from "@/lib/courses";
 import { isoDay } from "@/lib/format";
@@ -57,9 +56,7 @@ export default async function LessonPage({ params }: Props) {
       key={l.slug}
       data={data}
       style={toneVars(c.tone)}
-      sidebar={
-        <Curriculum course={{ ...rail.course, cover: <CourseCover course={c} className="w-full" /> }} modules={rail.modules} current={l.slug} />
-      }
+      sidebar={<Curriculum course={rail.course} modules={rail.modules} current={l.slug} />}
     >
       <article id="rd-article" className="rd-article" aria-labelledby="lesson-title">
         <header>

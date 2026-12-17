@@ -211,21 +211,32 @@ the same list, so a new block shows up in both.
 
 ## The chapter reader
 
-Every lesson page is the chapter reader (`components/reader/`, styled by `styles/reader.css`): the lesson card, the bar
-and its settings, the ruler, the margin notes and the enlarged figures keep their reference design's spacing, sizes,
-motion and sounds. It sits under the site's menu bar (with the lesson path and a reading line), beside the course rail
-(`components/learn/Curriculum.tsx`), with no footer (`app/(reader)/layout.tsx`). It takes the site's desk, paper, ink and
-workspace grid, and the course's colour as its accent, so it reads as one with the rest of the site in both modes.
+Every lesson page is the chapter reader (`components/reader/`, styled by `styles/reader.css`): the lesson card, the
+ruler, the margin notes and the enlarged figures keep their reference design's spacing, motion and sounds. It sits under
+the site's menu bar, beside the course rail (`components/learn/Curriculum.tsx`), with no footer
+(`app/(reader)/layout.tsx`). It takes the site's desk, paper, ink and workspace grid, and the course's colour as its
+accent, so it reads as one with the rest of the site in both modes.
 
-- **Data, not markup:** the rail is the course's parts and written lessons. The bar's crumb, the meta line
+- **One bar at a time:** at the top of a lesson the site's menu bar is in charge, and the lesson's own controls (where
+  you are, previous and next lesson, Aa) sit inside the top of the card. Once the title has scrolled away the site's bar
+  steps back (`html.rd-in`) and the lesson's reading bar takes its place: the mark, the lesson and the section you're
+  in, and the same controls. There is no reading line in the menu bar.
+- **The name in the bar** is set in the bar's own mono capitals, beside the mark, on every page.
+- **Course rail:** set like a book's contents page in the reader's serif and mono: the course, how much you've read,
+  then each part's number and name over its lessons, every title running along a dotted line to its minutes. Finished
+  lessons show a tick; the one you're reading is in the course's colour. No italics, no boxes.
+- **Reading type:** 18px by default, with real heading sizes. The Aa panel steps through five sizes (16, 18, 20, 22,
+  24px; titles 36–48px, section headings 21–29px), serif or sans, reading mode and sounds, and goes back to the
+  default. The column stays about 66 characters wide at every size. Phones read at about 17px.
+- **Data, not markup:** the rail is the course's parts and written lessons. The path at the top, the meta line
   (word count | part) and the opening figure (the lesson's cover drawing, `/covers/fig-<slug>-light|dark.svg`) all come
   from the library through `lib/reader.ts`. A new lesson needs no change to the reader.
-- **Sections:** the ruler reads the lesson's `##` and `###` headings.
+- **Sections:** the ruler reads the lesson's `##` and `###` headings; the reading bar names the `##` you're in.
 - **Definitions:** `<Term id>` (from the glossary) and `<Def d="…">` (this lesson only) become numbered words with
   their meaning in the margin.
 - **Figures:** `<Figure caption="…">` opens full size over a blurred page, with the caption wiping in.
-- **Layouts:** 1024px and up (course rail | lesson | ruler), 640–1023px (the course in a drawer from the bar), under
-  640px (no paper card; the ruler opens as a section list).
-- **Saved choices:** sound (`reader-mute`) and text size (`reader-big`) are kept in the browser. Reaching the end of a
-  lesson marks it read.
+- **Layouts:** 1024px and up (course rail | lesson | ruler), 640–1023px (the course in a drawer from either bar), under
+  640px (no paper card; once you're reading, a dock at the bottom steps between sections and opens their list).
+- **Saved choices:** text size (`reader-size`), typeface (`reader-face`) and sound (`reader-mute`) are kept in the
+  browser. Reaching the end of a lesson marks it read.
 - **Fonts:** Newsreader and Departure Mono, self-hosted, loaded on lesson pages only.
