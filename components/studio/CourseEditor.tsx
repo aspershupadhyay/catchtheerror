@@ -8,6 +8,7 @@ import { api, can, useLocation } from "./client";
 import { ArtPicker, BookPreview, TonePicker } from "./BookPreview";
 import { useProblem } from "./Auth";
 import { PageHead, useStudio } from "./Shell";
+import { useConfirm } from "./Confirm";
 import { Button, Field, Input, Leader, Marker, Notice, Select, Spinner, TextArea } from "./ui";
 
 // A course: its name and wording, its colour and cover, and its plan of parts and lessons. New or existing, saving
@@ -36,9 +37,11 @@ export default function CourseEditor() {
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
   const { fail, clear, show } = useProblem();
+  const { confirm, dialog } = useConfirm();
 
+  // the library refreshes in the background; once you've started editing, that never resets your work
   useEffect(() => {
-    if (!loc || !ov) return;
+    if (!loc || !ov || touched) return;
     if (isNew) {
       setCourse(structuredClone(blank));
       setPosition(ov.library.courses.length + 1);
@@ -51,6 +54,7 @@ export default function CourseEditor() {
     if (live) setCourse(structuredClone(live));
     if (ov.connected) api<CourseData>(`course?slug=${slug}${d ? `&draft=${d}` : ""}`).then((c) => setCourse(c), fail);
     setPosition(ov.library.courses.indexOf(slug!) + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loc, ov, isNew, slug, fail]);
 
   const problems = useMemo(() => (course ? checkCourse({ ...course, slug: course.slug || "new-course" }) : []), [course]);
@@ -104,7 +108,7 @@ export default function CourseEditor() {
   };
 
   const remove = async () => {
-    if (prompt(`This takes "${course.title}" out of the library (as a draft you can still discard). Type the course's slug to confirm: ${slug}`) !== slug) return;
+    if (!(await confirm({ title: `Delete “${course.title}”?`, body: "It comes out of the library as a draft, which you can still discard before it’s published.", confirm: "Delete course", danger: true, type: slug ?? "" }))) return;
     setBusy(true);
     try {
       const r = await api<{ draft: number; url: string }>("course/delete", { slug, draft: draft ?? undefined });
@@ -121,6 +125,7 @@ export default function CourseEditor() {
 
   return (
     <div style={toneVars(course.tone)}>
+      {dialog}
       <PageHead title={isNew ? "New course" : course.title || "Untitled course"} lede={isNew ? "Name it, give it a colour and a cover, and sketch its parts. Lessons are written one at a time afterwards." : undefined}>
         <p className="label mt-4">
           <Link href="/admin" className="link">
@@ -133,7 +138,7 @@ export default function CourseEditor() {
 
       <div className="mt-12 grid gap-12 border-t border-line pt-10 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* the book, as it will print, and the facts */}
-        <aside className="lg:sticky lg:top-[calc(var(--spacing-header)+32px)] lg:self-start">
+        <aside className="lg:sticky lg:top-[calc(var(--studio-top)+32px)] lg:self-start">
           <BookPreview art={course.cover.art} tone={course.tone} title={course.short} kicker={`course ${String(position || 1).padStart(2, "0")}`} className="mx-auto w-48 drop-shadow-[0_18px_22px_rgb(48_36_22/0.28)] lg:w-full" />
           <dl className="mt-8 grid gap-2 font-mono text-2xs uppercase tracking-label">
             <Leader k="Parts" v={course.modules.length} />

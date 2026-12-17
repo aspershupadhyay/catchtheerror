@@ -91,7 +91,7 @@ export function TokenCost() {
   const field = (label: string, value: number, set: (n: number) => void, key: string, step = 1, prefix = "") => (
     <label className="flex flex-col gap-1.5" htmlFor={`${id}-${key}`}>
       <span className="text-sm text-ink-2">{label}</span>
-      <span className="flex h-11 items-center gap-1.5 rounded-sm bg-desk px-3 ring-1 ring-line-2 focus-within:ring-2 focus-within:ring-blue">
+      <span className="field-box flex h-11 items-center gap-1.5 px-3">
         {prefix ? <span className="font-mono text-sm text-muted">{prefix}</span> : null}
         <input
           id={`${id}-${key}`}
@@ -161,7 +161,7 @@ export function UrlAnatomy() {
           spellCheck={false}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="mt-1.5 h-11 w-full min-w-0 rounded-sm bg-desk px-3 font-mono text-sm text-ink outline-none ring-1 ring-line-2 focus:ring-2 focus:ring-blue"
+          className="field mt-1.5 h-11 w-full min-w-0 px-3 font-mono text-sm"
         />
       </div>
       <div className="border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
@@ -216,7 +216,7 @@ export function LeadCheck() {
   const field = (label: string, value: number, set: (v: number) => void, key: string, max: number, suffix = "") => (
     <label className="flex flex-col gap-1.5" htmlFor={`${id}-${key}`}>
       <span className="text-sm text-ink-2">{label}</span>
-      <span className="flex h-11 items-center gap-1.5 rounded-sm bg-desk px-3 ring-1 ring-line-2 focus-within:ring-2 focus-within:ring-blue">
+      <span className="field-box flex h-11 items-center gap-1.5 px-3">
         <input
           id={`${id}-${key}`}
           type="number"

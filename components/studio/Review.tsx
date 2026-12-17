@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ago, api, can, useApi, type DraftCheck } from "./client";
 import { useProblem } from "./Auth";
 import { PageHead, useStudio } from "./Shell";
+import { useConfirm } from "./Confirm";
 import { Button, Leader, Marker, Notice, Quiet, Spinner } from "./ui";
 
 // Drafts waiting to go live. Each is a pull request: the site's full build and tests run on it, and it can be
@@ -24,6 +25,7 @@ export default function Review() {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const { fail, clear, show } = useProblem();
+  const { confirm, dialog } = useConfirm();
   const waiting = data?.drafts.some((d) => d.checks === "running" || d.checks === "none");
 
   // while checks run, look again every 20 seconds
@@ -34,8 +36,12 @@ export default function Review() {
   }, [waiting, reload]);
 
   const act = async (d: DraftCheck, what: "publish" | "discard") => {
-    if (what === "discard" && !confirm(`Discard “${d.title}”? Its changes are thrown away.`)) return;
-    if (what === "publish" && !confirm(`Publish “${d.title}” to the live site?`)) return;
+    const name = d.title.replace(/^Studio: /, "");
+    const ok =
+      what === "discard"
+        ? await confirm({ title: `Discard “${name}”?`, body: "Its changes are thrown away. This can’t be undone.", confirm: "Discard", danger: true })
+        : await confirm({ title: `Publish “${name}”?`, body: "It goes live on catchtheerror.com about five minutes from now.", confirm: "Publish" });
+    if (!ok) return;
     setBusy(d.number);
     clear();
     try {
@@ -50,6 +56,7 @@ export default function Review() {
 
   return (
     <>
+      {dialog}
       <PageHead title="Review" lede="Every change waits here as a draft. The site's full build and tests run on each one; publish it once they pass." />
       <div className="mx-auto mt-12 max-w-[820px] border-t border-line pt-9">
         {done ? (

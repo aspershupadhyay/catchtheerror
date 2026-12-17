@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ago, api, ROLE_NOTE, useApi, type Role, type User } from "./client";
 import { useProblem } from "./Auth";
 import { PageHead, useStudio } from "./Shell";
+import { useConfirm } from "./Confirm";
 import { Button, Field, Input, Leader, Notice, Select, Spinner } from "./ui";
 
 // Team (owners): who's in the studio and with what role, open invites, and inviting someone new.
@@ -19,6 +20,7 @@ export function Team() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ email: string; sent: boolean; link?: string } | null>(null);
   const { fail, clear, show } = useProblem();
+  const { confirm, dialog } = useConfirm();
   if (error) return <Notice>{error.message}</Notice>;
   if (!data) return <Spinner />;
 
@@ -46,7 +48,7 @@ export function Team() {
     }
   };
   const remove = async (u: User) => {
-    if (!confirm(`Remove ${u.name} (${u.email})? They're signed out everywhere and their Claude connections end.`)) return;
+    if (!(await confirm({ title: `Remove ${u.name}?`, body: `${u.email} is signed out everywhere, and every Claude connection they made ends.`, confirm: "Remove", danger: true }))) return;
     clear();
     try {
       await api("team/remove", { id: u.id });
@@ -58,6 +60,7 @@ export function Team() {
 
   return (
     <>
+      {dialog}
       <PageHead title="Team" lede="Who can sign in to the studio, and what they can do. Everyone uses two-factor." />
       <div className="mx-auto mt-12 grid max-w-[1000px] gap-12 border-t border-line pt-9 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section>

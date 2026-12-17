@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, can, useApi } from "./client";
 import { useProblem } from "./Auth";
 import { PageHead, useStudio } from "./Shell";
-import { Button, Input, Leader, Notice, Spinner, TextArea } from "./ui";
+import { Button, Input, Leader, Notice, Select, Spinner, TextArea } from "./ui";
 
 // The site's own text (content/site.json): its name and tagline, the menu, the footer, the channels and the lesson
 // readers start with. The form is drawn from the file itself, so a new setting there shows up here with no code.
@@ -140,13 +140,13 @@ export default function SiteSettings() {
               {k === "startLesson" && typeof v === "string" ? (
                 <label className="grid gap-1.5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-4">
                   <span className="label">The first lesson</span>
-                  <select value={v} disabled={!owner} onChange={(e) => setSite({ ...site, [k]: e.target.value })} className="h-11 rounded-sm bg-sheet px-3 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
+                  <Select value={v} disabled={!owner} onChange={(e) => setSite({ ...site, [k]: e.target.value })}>
                     {Object.values(ov.lessons).map((l) => (
                       <option key={l.slug} value={l.slug}>
                         {l.title}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               ) : (
                 <Node path={k} value={v} readOnly={!owner} onChange={(nv) => setSite({ ...site, [k]: nv })} />
@@ -183,7 +183,7 @@ export default function SiteSettings() {
           {show}
         </div>
 
-        <aside id="setup" className="scroll-mt-24 lg:sticky lg:top-[calc(var(--spacing-header)+32px)] lg:self-start">
+        <aside id="setup" className="scroll-mt-24 lg:sticky lg:top-[calc(var(--studio-top)+32px)] lg:self-start">
           <h2 className="label text-ink">Setting up</h2>
           <dl className="mt-3 grid gap-1.5 font-mono text-2xs uppercase tracking-label">
             <Leader k="GitHub" v={ov.connected ? "Connected" : "Not connected"} tone={ov.connected ? "text-green" : "text-pen"} />

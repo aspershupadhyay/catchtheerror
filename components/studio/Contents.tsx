@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import { toneVars } from "@/lib/color";
 import type { CourseData, Tone } from "@/lib/content-schema";
-import { api, can, type Overview } from "./client";
+import { api, can, prefetch, type Overview } from "./client";
 import { PageHead, useStudio } from "./Shell";
 import { useProblem } from "./Auth";
 import { Button, Input, Leader, Marker, Spinner, Swatch, type Mark } from "./ui";
@@ -95,6 +95,7 @@ export default function Contents() {
   ];
 
   const enter = (e: React.PointerEvent | React.FocusEvent, row: Row, tone: Tone) => {
+    if (row.mark !== "planned") prefetch(`lesson?slug=${row.key}`);
     if ("pointerType" in e && e.pointerType !== "mouse") return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const right = r.right + 316 < window.innerWidth;
