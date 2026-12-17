@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
+import Curriculum from "@/components/learn/Curriculum";
 import Reader from "@/components/reader/Reader";
+import { CourseCover } from "@/components/Tiles";
+import { toneVars } from "@/lib/color";
 import { courseBySlug, LESSONS } from "@/lib/courses";
 import { isoDay } from "@/lib/format";
-import { figureFor, readerData } from "@/lib/reader";
+import { figureFor, railFor, readerData } from "@/lib/reader";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
 import { lessonHealth } from "@/lib/studio";
@@ -44,12 +47,20 @@ export default async function LessonPage({ params }: Props) {
   if (!l) notFound();
   const c = l.course;
   const data = readerData(l);
+  const rail = railFor(l);
   const health = lessonHealth().find((h) => h.slug === l.slug);
   const fig = figureFor(l.slug, l.cover);
   const { Content } = l;
 
   return (
-    <Reader key={l.slug} data={data}>
+    <Reader
+      key={l.slug}
+      data={data}
+      style={toneVars(c.tone)}
+      sidebar={
+        <Curriculum course={{ ...rail.course, cover: <CourseCover course={c} className="w-full" /> }} modules={rail.modules} current={l.slug} />
+      }
+    >
       <article id="rd-article" className="rd-article" aria-labelledby="lesson-title">
         <header>
           <p className="meta">

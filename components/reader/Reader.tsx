@@ -1,21 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { setDone } from "@/components/learn/progress";
 import Bar from "./Bar";
 import Ruler, { room, type RulerHandle } from "./Ruler";
 import { play, setMuted, store, wakeOnInput } from "./sound";
-import Toc from "./Toc";
 import type { ReaderData } from "./types";
 
-// The chapter reader: every lesson page. The lesson (the <article>) is rendered on the server and passed in; this
-// adds the contents, the bar, the ruler, the margin definitions, the enlarged figures and the sounds around it.
-// Layouts: 1280px and up (contents | lesson | ruler), 640-1279px (contents in a drawer), under 640px (no card, sections
-// in a sheet). styles/reader.css holds every size and colour.
+// The chapter reader: every lesson page, under the site's menu bar. The lesson (the <article>) and the course rail are
+// rendered on the server and passed in; this adds the bar and its settings, the ruler, the margin definitions, the
+// enlarged figures and the sounds around them. Layouts: 1024px and up (course rail | lesson | ruler), 640-1023px (the
+// course in a drawer), under 640px (no card, sections in a sheet). styles/reader.css holds every size and colour.
 
 const KEYS = ".rd-bar .rd-btn, .rd .ctl button, .rd-exit";
 
-export default function Reader({ data, children }: { data: ReaderData; children: ReactNode }) {
+type Props = { data: ReaderData; sidebar: ReactNode; style?: CSSProperties; children: ReactNode };
+
+export default function Reader({ data, sidebar, style, children }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const ruler = useRef<RulerHandle>(null);
   const note = useRef<HTMLParagraphElement>(null);
@@ -24,7 +25,6 @@ export default function Reader({ data, children }: { data: ReaderData; children:
   const cap = useRef<HTMLParagraphElement>(null);
   const [menu, setMenu] = useState(false);
   const [secs, setSecs] = useState(false);
-  const [peek, setPeek] = useState(false);
   const [read, setRead] = useState(false);
   const [mute, setMute] = useState(false);
   const [big, setBig] = useState(false);
@@ -36,7 +36,6 @@ export default function Reader({ data, children }: { data: ReaderData; children:
   const shut = useCallback(() => {
     setMenu(false);
     setSecs(false);
-    setPeek(false);
   }, []);
 
   /* ---------- margin definitions ---------- */
@@ -211,15 +210,24 @@ export default function Reader({ data, children }: { data: ReaderData; children:
     return () => document.documentElement.classList.remove("rd-big");
   }, [resize]);
 
-  const cls = ["rd", menu && "menu", secs && "secs", peek && "peek", read && "read", mute && "mute"].filter(Boolean).join(" ");
+  const cls = ["rd", menu && "menu", secs && "secs", read && "read", mute && "mute"].filter(Boolean).join(" ");
 
   return (
-    <div ref={root} className={cls}>
-      <a href="#rd-article" className="rd-skip">
-        Skip to the lesson
-      </a>
+    <div ref={root} className={cls} style={style}>
       <div className="rd-grid">
-        <Toc data={data} onPeek={setPeek} onClose={shut} />
+        {/* the course beside the lesson; a drawer from the bar under 1024px. Choosing a lesson closes the drawer. */}
+        <aside
+          id="rd-toc"
+          className="rd-toc"
+          aria-label="Course"
+          onClick={(e) => {
+            if (!(e.target as Element).closest("a")) return;
+            play("click");
+            shut();
+          }}
+        >
+          {sidebar}
+        </aside>
         <main id="main" className="rd-main">
           <Bar
             group={data.group}
