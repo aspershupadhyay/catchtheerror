@@ -2,17 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { setDone } from "@/components/learn/progress";
-import Bar from "./Bar";
-import Ruler, { room, type RulerHandle } from "./Ruler";
+import Bar, { Top } from "./Bar";
+import Dock from "./Dock";
+import Panel from "./Panel";
+import Ruler, { glide, room, type RulerHandle } from "./Ruler";
 import { play, setMuted, store, wakeOnInput } from "./sound";
-import type { ReaderData } from "./types";
+import { DEFAULT_SIZE, SIZES, type Face, type ReaderData } from "./types";
 
 // The chapter reader: every lesson page, under the site's menu bar. The lesson (the <article>) and the course rail are
-// rendered on the server and passed in; this adds the bar and its settings, the ruler, the margin definitions, the
-// enlarged figures and the sounds around them. Layouts: 1024px and up (course rail | lesson | ruler), 640-1023px (the
-// course in a drawer), under 640px (no card, sections in a sheet). styles/reader.css holds every size and colour.
+// rendered on the server and passed in; this adds the lesson's bars, the Aa panel, the ruler, the margin definitions,
+// the enlarged figures and the sounds around them. Once the lesson's title has scrolled away the site's bar steps back
+// (html.rd-in) and the lesson's reading bar takes its place. Layouts: 1024px and up (course rail | lesson | ruler),
+// 640-1023px (the course in a drawer), under 640px (no card, sections from a dock at the bottom). styles/reader.css
+// holds every size and colour, the five reading sizes included.
 
-const KEYS = ".rd-bar .rd-btn, .rd .ctl button, .rd-exit";
+const KEYS = ".rd-btn, .rd-panel button, .rd-dock button, .rd .ctl button, .rd-exit";
+const HEAD = 60; // the menu bar's height (--spacing-header)
 
 type Props = { data: ReaderData; sidebar: ReactNode; style?: CSSProperties; children: ReactNode };
 
@@ -27,9 +32,11 @@ export default function Reader({ data, sidebar, style, children }: Props) {
   const [secs, setSecs] = useState(false);
   const [read, setRead] = useState(false);
   const [mute, setMute] = useState(false);
-  const [big, setBig] = useState(false);
-  const [tools, setTools] = useState(false);
-  const [stuck, setStuck] = useState(false);
+  const [size, setSize] = useState(DEFAULT_SIZE);
+  const [face, setFace] = useState<Face>("serif");
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  const [inside, setInside] = useState(false); // reading: the lesson's title has scrolled away
+  const [sec, setSec] = useState({ at: -1, total: 0, name: "" });
   const [away, setAway] = useState(false);
 
   const article = useCallback(() => root.current?.querySelector<HTMLElement>(".rd-article") ?? null, []);
@@ -159,8 +166,25 @@ export default function Reader({ data, sidebar, style, children }: Props) {
     };
     let last = 0;
     let done = false;
+    let raf = 0;
+    const where = () => {
+      raf = 0;
+      const a = article();
+      if (!a) return;
+      const head = a.querySelector("header");
+      const on = !!head && head.getBoundingClientRect().bottom < HEAD;
+      setInside(on);
+      document.documentElement.classList.toggle("rd-in", on);
+      const hs = [...a.querySelectorAll<HTMLElement>("h2")];
+      let at = -1;
+      hs.forEach((h, i) => {
+        if (h.getBoundingClientRect().top < HEAD + 96) at = i;
+      });
+      setSec((o) => (o.at === at && o.total === hs.length ? o : { at, total: hs.length, name: at >= 0 ? (hs[at].textContent ?? "") : "" }));
+    };
+    where();
     const scroll = () => {
-      setStuck(scrollY > 80);
+      if (!raf) raf = requestAnimationFrame(where);
       hideNote();
       const t = performance.now();
       if (t - last > 350) play("paper");
@@ -174,19 +198,24 @@ export default function Reader({ data, sidebar, style, children }: Props) {
     addEventListener("pointerup", up);
     addEventListener("click", click);
     addEventListener("scroll", scroll, { passive: true });
+    addEventListener("resize", scroll);
     return () => {
+      cancelAnimationFrame(raf);
+      document.documentElement.classList.remove("rd-in");
+      removeEventListener("resize", scroll);
       unwake();
       removeEventListener("pointerdown", down);
       removeEventListener("pointerup", up);
       removeEventListener("click", click);
       removeEventListener("scroll", scroll);
     };
-  }, [data.current, hideNote]);
+  }, [data.current, hideNote, article]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setRead(false);
+      setPanel(null);
       shut();
       hideNote();
     };
@@ -194,26 +223,75 @@ export default function Reader({ data, sidebar, style, children }: Props) {
     return () => removeEventListener("keydown", key);
   }, [shut, hideNote]);
 
-  /* ---------- saved choices ---------- */
-  const resize = useCallback((on: boolean) => {
+  /* ---------- saved choices: text size, typeface, sound ---------- */
+  // a new size keeps your place: the same fraction of the lesson stays at the top
+  const keep = useCallback((change: () => void) => {
     const p = scrollY / room();
-    document.documentElement.classList.toggle("rd-big", on);
-    setBig(on);
-    ruler.current?.build();
-    scrollTo(0, p * room());
+    change();
+    requestAnimationFrame(() => {
+      ruler.current?.build();
+      scrollTo(0, p * room());
+    });
+  }, []);
+  const pickSize = useCallback(
+    (n: number) => {
+      const v = Math.min(SIZES.length - 1, Math.max(0, n));
+      keep(() => setSize(v));
+      store.set("size", String(v));
+    },
+    [keep],
+  );
+  const pickFace = useCallback(
+    (f: Face) => {
+      keep(() => setFace(f));
+      store.set("face", f);
+    },
+    [keep],
+  );
+  const pickMute = useCallback((on: boolean) => {
+    setMute(on);
+    setMuted(on);
+    store.set("mute", on ? "1" : "0");
   }, []);
   useEffect(() => {
-    const m = store.get("mute") === "1";
-    setMute(m);
-    setMuted(m);
-    if (store.get("big") === "1") resize(true);
-    return () => document.documentElement.classList.remove("rd-big");
-  }, [resize]);
+    pickMute(store.get("mute") === "1");
+    // the reader once had one "bigger" switch: it becomes the Large size
+    const saved = store.get("size") ?? (store.get("big") === "1" ? "2" : null);
+    const n = saved === null ? DEFAULT_SIZE : Number(saved);
+    if (Number.isInteger(n) && n !== DEFAULT_SIZE && n >= 0 && n < SIZES.length) keep(() => setSize(n));
+    if (store.get("face") === "sans") keep(() => setFace("sans"));
+  }, [keep, pickMute]);
+  const closePanel = useCallback(() => setPanel(null), []);
 
-  const cls = ["rd", menu && "menu", secs && "secs", read && "read", mute && "mute"].filter(Boolean).join(" ");
+  const step = useCallback(
+    (by: -1 | 1) => {
+      const hs = [...(article()?.querySelectorAll<HTMLElement>("h2") ?? [])];
+      const to = sec.at + by;
+      play("click");
+      if (to < 0) return glide(0);
+      const h = hs[Math.min(hs.length - 1, to)];
+      if (h) glide(h.getBoundingClientRect().top + scrollY - 72);
+    },
+    [article, sec.at],
+  );
+
+  const controls = {
+    data,
+    menu,
+    panel: !!panel,
+    onMenu: () => {
+      setMenu(true);
+      setPanel(null);
+      play("slide");
+    },
+    onAa: (from: HTMLElement) => setPanel((o) => (o ? null : from)),
+  };
+
+  const cls = ["rd", menu && "menu", secs && "secs", read && "read", mute && "mute", inside && "in"].filter(Boolean).join(" ");
 
   return (
-    <div ref={root} className={cls} style={style}>
+    <div ref={root} className={cls} style={style} data-size={size} data-face={face}>
+      <Top {...controls} shown={inside} section={sec.name} />
       <div className="rd-grid">
         {/* the course beside the lesson; a drawer from the bar under 1024px. Choosing a lesson closes the drawer. */}
         <aside
@@ -229,39 +307,7 @@ export default function Reader({ data, sidebar, style, children }: Props) {
           {sidebar}
         </aside>
         <main id="main" className="rd-main">
-          <Bar
-            group={data.group}
-            title={data.title}
-            prev={data.prev}
-            next={data.next}
-            stuck={stuck}
-            tools={tools}
-            read={read}
-            big={big}
-            mute={mute}
-            onMenu={() => {
-              setMenu(true);
-              play("slide");
-            }}
-            onSecs={() => {
-              setSecs(true);
-              requestAnimationFrame(() => ruler.current?.build());
-              play("click");
-            }}
-            onGear={() => setTools((t) => !t)}
-            onRead={() => setRead((r) => !r)}
-            onSound={() => {
-              const on = !mute;
-              setMute(on);
-              setMuted(on);
-              store.set("mute", on ? "1" : "0");
-            }}
-            onSize={() => {
-              const on = !big;
-              resize(on);
-              store.set("big", on ? "1" : "0");
-            }}
-          />
+          <Bar {...controls} />
           {children}
         </main>
       </div>
@@ -294,6 +340,34 @@ export default function Reader({ data, sidebar, style, children }: Props) {
       <Ruler ref={ruler} article={article} away={away} onJump={() => setSecs(false)} />
       {/* a tooltip only while it holds a definition */}
       <p ref={note} id="rd-note" className="rd-note" />
+      <Panel
+        open={!!panel}
+        from={panel}
+        size={size}
+        face={face}
+        read={read}
+        mute={mute}
+        onSize={pickSize}
+        onFace={pickFace}
+        onRead={() => setRead((r) => !r)}
+        onMute={() => pickMute(!mute)}
+        onReset={() => {
+          pickSize(DEFAULT_SIZE);
+          pickFace("serif");
+        }}
+        onClose={closePanel}
+      />
+      <Dock
+        shown={inside}
+        at={sec.at}
+        total={sec.total}
+        onStep={step}
+        onList={() => {
+          setSecs(true);
+          requestAnimationFrame(() => ruler.current?.build());
+          play("click");
+        }}
+      />
     </div>
   );
 }
