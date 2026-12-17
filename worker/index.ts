@@ -12,7 +12,7 @@ export { StudioStore } from "./studio/store";
 // - /admin/mcp          the MCP server for Claude, behind OAuth (worker/studio/mcp.ts)
 // - /admin/oauth/*      OAuth: authorize (a signed-in person approves), token and client registration
 // - /.well-known/oauth-* discovery documents for MCP clients
-// - paths with a "$"    see worker/site.ts
+// - Next.js data files (__next.*, or any path with a "$")  see worker/site.ts
 
 const site = {
   async fetch(req: Request, env: Env) {
