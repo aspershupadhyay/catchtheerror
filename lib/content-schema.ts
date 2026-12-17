@@ -78,6 +78,12 @@ const oneOf = <T extends readonly string[]>(p: Problems, v: unknown, name: strin
   if (!list.includes(v as string)) p.push(`${name} must be one of: ${list.join(", ")}`);
 };
 
+/** How big a course's plan may be: parts, and lessons in each part. Everything that edits a plan reads these. */
+export const PLAN_LIMITS = { parts: 12, lessons: 16 } as const;
+/** Lesson titles are short and plain: the topic, not a headline ("Tokens", "How HTTP works"). The question carries
+ *  the hook. */
+export const TITLE_MAX = 32;
+
 export function checkCourse(v: unknown): Problems {
   const p: Problems = [];
   const c = v as Partial<CourseData>;
@@ -90,18 +96,18 @@ export function checkCourse(v: unknown): Problems {
   oneOf(p, c.tone, "tone", TONES);
   if (!c.cover || typeof c.cover !== "object") p.push("cover is missing");
   else oneOf(p, c.cover.art, "cover.art", Object.keys(COVER_ARTS) as unknown as readonly string[]);
-  if (!Array.isArray(c.modules) || c.modules.length < 1 || c.modules.length > 6) p.push("a course has 1 to 6 parts");
+  if (!Array.isArray(c.modules) || c.modules.length < 1 || c.modules.length > PLAN_LIMITS.parts) p.push(`a course has 1 to ${PLAN_LIMITS.parts} parts`);
   else
     c.modules.forEach((m, i) => {
       const at = `part ${i + 1}`;
       str(p, m?.title, `${at} title`, 3, 60);
       str(p, m?.blurb, `${at} summary`, 3, 140);
-      if (!Array.isArray(m?.lessons) || m.lessons.length < 1 || m.lessons.length > 8) return void p.push(`${at} has 1 to 8 lessons`);
+      if (!Array.isArray(m?.lessons) || m.lessons.length < 1 || m.lessons.length > PLAN_LIMITS.lessons) return void p.push(`${at} has 1 to ${PLAN_LIMITS.lessons} lessons`);
       m.lessons.forEach((s, j) => {
         if (typeof s === "string") {
           if (!SLUG.test(s)) p.push(`${at}, lesson ${j + 1}: "${s}" is not a lesson slug`);
         } else {
-          str(p, s?.planned, `${at}, lesson ${j + 1} title`, 3, 80);
+          str(p, s?.planned, `${at}, lesson ${j + 1} title`, 3, TITLE_MAX);
           str(p, s?.question, `${at}, lesson ${j + 1} question`, 8, 200);
         }
       });
@@ -114,7 +120,7 @@ export function checkLessonMeta(v: unknown): Problems {
   const m = v as Partial<LessonMeta>;
   if (!m || typeof m !== "object") return ["meta must be an object"];
   if (typeof m.slug !== "string" || !SLUG.test(m.slug) || m.slug.length > 60) p.push("slug must be lower-case words joined by hyphens");
-  str(p, m.title, "title", 3, 90);
+  str(p, m.title, "title", 3, TITLE_MAX);
   str(p, m.short, "short title", 2, 32);
   str(p, m.description, "description", 40, 160);
   str(p, m.question, "question", 8, 200);

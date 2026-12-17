@@ -6,8 +6,8 @@ test("search: the shortcut opens it, typing finds a lesson, Enter opens it", asy
   else await page.keyboard.press("Control+k");
   const box = page.getByRole("combobox", { name: "Search" });
   await expect(box).toBeVisible();
-  await box.fill("open a web page");
-  await expect(page.getByRole("option").first()).toContainText("What happens when you open a web page");
+  await box.fill("url to page");
+  await expect(page.getByRole("option").first()).toContainText("From URL to page");
   await box.press("Enter");
   await expect(page).toHaveURL(/\/learn\/web\/url-to-page$/);
 });
@@ -73,14 +73,15 @@ test("keyboard: the skip link is the first stop and jumps to the content", async
 test("course contents: a plain list, and a map of cards with each lesson's book", async ({ page }) => {
   await page.goto("/learn/web");
   const first = page.locator('[data-row="url-to-page"] a');
-  await expect(first).toContainText("What happens when you open a web page");
+  await expect(first).toContainText("From URL to page");
   await expect(first).not.toContainText("01.01"); // contents rows carry no lesson numbers
   await expect(first.locator("img")).toHaveCount(0);
   await page.getByRole("button", { name: "Map" }).click();
   await expect(page).toHaveURL(/#map$/);
   await expect(first.locator('img[src^="/covers/lesson-"]')).toHaveCount(1);
-  // the map shows titles only: no question opens on hover
-  await page.getByText("TLS: the padlock, explained").hover();
+  // only what's written is listed, and the map shows titles only: no question opens on hover
+  await expect(page.locator("[data-row]")).toHaveCount(2);
+  await page.getByText("How HTTP works").first().hover();
   await expect(page.getByText(/^(Answers|Will answer)/)).toHaveCount(0);
   await expect(page.getByText(/who it.s for|before you start|by the end you can/i)).toHaveCount(0);
   await page.reload();
@@ -109,7 +110,7 @@ test("library contents: every lesson listed, with the same List and Map switch",
   await page.goto("/learn");
   const rows = page.locator('section[aria-label="Every lesson"] li');
   const all = await rows.count();
-  expect(all).toBeGreaterThan(40);
+  expect(all).toBe(6); // the written lessons, and nothing planned
   await expect(page.getByRole("button", { name: /^(All|Written|Planned)$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Map" }).click();
   await expect(page).toHaveURL(/#map$/);
@@ -119,7 +120,7 @@ test("library contents: every lesson listed, with the same List and Map switch",
   await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "List" }).click();
   await expect(page.locator('section[aria-label="Every lesson"] img')).toHaveCount(0);
-  await page.getByRole("link", { name: /How the web works.*written/i }).first().click();
+  await page.getByRole("link", { name: /How the web works.*lessons/i }).first().click();
   await expect(page).toHaveURL(/#course-web$/);
 });
 
@@ -131,7 +132,7 @@ test("menu: Courses opens the library's contents, from the keyboard too", async 
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const panel = page.locator("#courses-panel");
-  await expect(panel.getByRole("link", { name: /written|planned/ })).toHaveCount(5);
+  await expect(panel.getByRole("link", { name: /\d+ lessons?$/ })).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
 });
@@ -154,14 +155,15 @@ test("phone menu: a page of contents with every course", async ({ page, isMobile
   await page.getByRole("button", { name: "Open menu" }).click();
   const menu = page.getByRole("dialog", { name: "Menu" });
   await expect(menu.getByRole("link", { name: /How the web works/ })).toBeVisible();
-  await expect(menu.getByRole("link", { name: /System design/ })).toBeVisible();
+  await expect(menu.getByRole("link", { name: /AI from the ground up/ })).toBeVisible();
+  await expect(menu.getByRole("link", { name: /System design/ })).toHaveCount(0); // nothing written yet, so not shown
   await expect(menu.getByRole("group", { name: "Theme" })).toBeVisible();
 });
 
 test("footer: counts come from the library, and the channels open in a new tab", async ({ page }) => {
   await page.goto("/about");
   const footer = page.locator("footer").last();
-  await expect(footer.getByRole("link", { name: /All contents.*45 lessons/ })).toBeVisible();
+  await expect(footer.getByRole("link", { name: /All contents.*6 lessons/ })).toBeVisible();
   await expect(footer.getByRole("link", { name: /Glossary.*\d+ terms/ })).toBeVisible();
   const yt = footer.getByRole("link", { name: /YouTube/ });
   await expect(yt).toHaveAttribute("target", "_blank");

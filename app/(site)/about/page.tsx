@@ -52,7 +52,7 @@ export default function About() {
                 <li key={c.slug}>
                   <Link href={c.href} className="tone-field flex items-center justify-between rounded-md px-4 py-3 no-underline" style={tone(c.tone)}>
                     <span className="font-medium">{c.title}</span>
-                    <span className="font-mono text-2xs uppercase tracking-label opacity-70">{c.status === "live" ? `${c.lessons.length} lessons` : "soon"}</span>
+                    <span className="font-mono text-2xs uppercase tracking-label opacity-70">{c.lessons.length} {c.lessons.length === 1 ? "lesson" : "lessons"}</span>
                   </Link>
                 </li>
               ))}

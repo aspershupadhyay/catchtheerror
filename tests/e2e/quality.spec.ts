@@ -39,7 +39,7 @@ for (const path of KEY) {
 test("every book cover is served and drawn", async ({ page, request }) => {
   await page.goto("/learn", { waitUntil: "networkidle" });
   const srcs = await page.$$eval('img[src^="/covers/"]', (imgs) => [...new Set(imgs.map((i) => i.getAttribute("src")!))]);
-  expect(srcs.length).toBeGreaterThanOrEqual(5);
+  expect(srcs.length).toBeGreaterThanOrEqual(2);
   for (const src of srcs) {
     const res = await request.get(src);
     expect(res.status(), src).toBe(200);

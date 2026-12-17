@@ -2,18 +2,16 @@ import Link from "next/link";
 import { Tile, tone } from "@/components/Tiles";
 import { COURSES } from "@/lib/courses";
 
-// The whole library as a map: one row per course, a group of tiles per module, one tile per lesson. Open lessons are
-// solid in their course's colour and link to the lesson; planned ones are dashed and say what they'll answer. The red
-// tile is where we suggest you start. It's the roadmap and the table of contents in one picture.
+// The whole library as a map: one row per course, a group of tiles per part, one tile per lesson, solid in its
+// course's colour and linking to the lesson. The red tile is where we suggest you start.
 export default function LibraryBoard({ start, className = "" }: { start: string; className?: string }) {
   const open = COURSES.reduce((s, c) => s + c.lessons.length, 0);
-  const all = COURSES.reduce((s, c) => s + c.total, 0);
   return (
     <div className={`rounded-xl bg-sheet p-5 shadow-paper ring-1 ring-line sm:p-8 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="label">the map · one tile per lesson</p>
         <p className="font-mono text-2xs text-muted">
-          {open} open · {all - open} being written
+          {open} lessons · {COURSES.length} courses
         </p>
       </div>
       <ol className="mt-7 flex flex-col divide-y divide-line">
@@ -24,7 +22,7 @@ export default function LibraryBoard({ start, className = "" }: { start: string;
               <span className="min-w-0">
                 <span className="block truncate text-ui font-medium leading-tight text-ink group-hover:underline">{c.title}</span>
                 <span className="font-mono text-2xs text-muted">
-                  {c.status === "live" ? `${c.lessons.length} of ${c.total} open` : "being written"}
+                  {c.lessons.length} {c.lessons.length === 1 ? "lesson" : "lessons"} · {c.minutes} min
                 </span>
               </span>
             </Link>
@@ -62,9 +60,6 @@ export default function LibraryBoard({ start, className = "" }: { start: string;
       <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4 text-xs text-muted">
         <span className="inline-flex items-center gap-2">
           <i className="size-3 rounded-[3px] bg-butter ring-1 ring-black/10 ring-inset" /> open, free
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <Tile state="soon" className="w-3 text-line-2 opacity-100!" /> being written
         </span>
         <span className="inline-flex items-center gap-2">
           <i className="size-3 rotate-[14deg] rounded-[3px] bg-red" /> start here

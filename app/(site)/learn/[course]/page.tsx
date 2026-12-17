@@ -26,8 +26,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${c.title}: a free course`,
     description: c.description,
     alternates: { canonical: c.href },
-    // a course that's still being written has nothing to read yet, so it stays out of search until it does
-    robots: c.status === "live" ? undefined : { index: false, follow: true },
     openGraph: { title: c.title, description: c.description, url: c.href },
   };
 }
@@ -37,7 +35,6 @@ export default async function CoursePage({ params }: Props) {
   if (!c) notFound();
   const n = COURSES.indexOf(c) + 1;
   const first = c.lessons[0];
-  const live = c.status === "live";
   const levels = [...new Set(c.lessons.map((l) => l.level))].join(" · ");
   const updated = c.lessons.map((l) => l.updated ?? l.published).sort().at(-1);
   const parts: TocPart[] = c.modules.map((m) => ({
@@ -81,16 +78,16 @@ export default async function CoursePage({ params }: Props) {
           factsA={
             <Facts
               rows={[
-                ["Written", `${c.lessons.length} / ${c.total}`],
+                ["Lessons", String(c.lessons.length)],
                 ["Parts", String(c.modules.length)],
-                ["Level", levels || "Planned"],
+                ["Level", levels],
               ]}
             />
           }
           factsB={
             <Facts
               rows={[
-                ["Reading time so far", live ? `${c.minutes} min` : "None yet"],
+                ["Reading time", `${c.minutes} min`],
                 ["Last updated", updated ? DATE.format(new Date(updated)) : "Not yet"],
               ]}
             />
@@ -98,7 +95,7 @@ export default async function CoursePage({ params }: Props) {
         />
         <p className="mt-12 flex items-center justify-center gap-3 text-balance text-center font-mono text-2xs uppercase tracking-[0.12em] text-muted">
           <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
-          End of contents · {c.total} lessons in {c.modules.length} parts
+          End of contents · {c.total} {c.total === 1 ? "lesson" : "lessons"} in {c.modules.length} {c.modules.length === 1 ? "part" : "parts"}
           <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
         </p>
       </section>
@@ -114,7 +111,7 @@ export default async function CoursePage({ params }: Props) {
               <Link href={x.href} className="group block no-underline">
                 <CourseCover course={x} className="w-[min(100%,150px)] drop-shadow-[0_14px_16px_rgb(30_24_16/0.22)] transition-transform duration-500 ease-spring group-hover:-translate-y-1.5 group-hover:-rotate-2" />
                 <span className="mt-3 block text-ui font-medium leading-tight text-ink">{x.title}</span>
-                <span className="font-mono text-2xs uppercase tracking-label text-muted">{x.status === "live" ? `${x.lessons.length} lessons` : "being written"}</span>
+                <span className="font-mono text-2xs uppercase tracking-label text-muted">{x.lessons.length} {x.lessons.length === 1 ? "lesson" : "lessons"}</span>
               </Link>
             </li>
           ))}

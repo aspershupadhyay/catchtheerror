@@ -4,19 +4,14 @@ import { useEffect, useState } from "react";
 import { toneVars } from "@/lib/color";
 import type { Tone } from "@/lib/courses";
 
-// The headline's moving part: a selector that cycles through what the library teaches, each in its course colour.
+// The headline's moving part: a selector that cycles through what the library teaches (its published courses, passed
+// in from the page), each in its course colour.
 // All the words share one grid cell, so the box is always as wide as the longest one: nothing around it moves
 // (no layout shift). Screen readers and search engines get the plain sentence; reduced motion keeps the first word.
-const WORDS: { w: string; tone: Tone | null }[] = [
-  { w: "tech", tone: null },
-  { w: "AI", tone: "sky" },
-  { w: "the web", tone: "butter" },
-  { w: "Git", tone: "sage" },
-  { w: "security", tone: "rose" },
-  { w: "systems", tone: "lilac" },
-];
+export type Word = { w: string; tone: Tone | null };
 
-export default function Subject() {
+export default function Subject({ words }: { words: Word[] }) {
+  const WORDS: Word[] = [{ w: "tech", tone: null }, ...words];
   const [i, setI] = useState(0);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;

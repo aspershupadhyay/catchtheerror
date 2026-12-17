@@ -111,7 +111,7 @@ export default function Home() {
               <Book coverKey="lesson-compounding-errors" className="rotate-[6deg] drop-shadow-[0_22px_24px_rgb(30_24_16/0.26)]" />
             </div>
             <div className="absolute bottom-[6%] right-[13%] w-[176px] animate-bob [animation-delay:-2s]">
-              <Book coverKey="course-security" className="-rotate-[5deg] drop-shadow-[0_22px_24px_rgb(30_24_16/0.26)]" />
+              <Book coverKey="lesson-tokens" className="-rotate-[5deg] drop-shadow-[0_22px_24px_rgb(30_24_16/0.26)]" />
             </div>
           </div>
 
@@ -134,7 +134,7 @@ export default function Home() {
           </Link>
 
           <h1 id="hero-h" className="head relative mt-7 max-w-[13ch] text-hero sm:mt-9">
-            Understand <Subject /> until it <span className="font-pixel font-normal tracking-[-0.02em]">clicks</span>
+            Understand <Subject words={COURSES.map((c) => ({ w: c.short.replace(/^The /, "the "), tone: c.tone }))} /> until it <span className="font-pixel font-normal tracking-[-0.02em]">clicks</span>
             <span className="ml-[0.06em] inline-block size-[0.36em] animate-click rounded-[0.08em] bg-red align-baseline" aria-hidden="true" />
           </h1>
           <p className="relative mt-5 max-w-[46ch] text-lede text-ink-2 sm:mt-7">
@@ -151,13 +151,13 @@ export default function Home() {
             </Link>
           </div>
           <p className="label relative mt-7 text-balance sm:mt-10">
-            {COURSES.length} courses · {LESSONS.length} lessons open · {TERMS.length} terms · no sign-up
+            {COURSES.length} courses · {LESSONS.length} lessons · {TERMS.length} terms · no sign-up
           </p>
 
         </div>
       </section>
 
-      {/* pick a path: open courses lead, planned ones follow */}
+      {/* pick a path */}
       <section className="wrap mt-section" aria-labelledby="paths-h">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -217,17 +217,17 @@ export default function Home() {
         <CompoundingCalc />
       </section>
 
-      {/* the map: every course, module and lesson, written or planned */}
+      {/* the map: every course, part and lesson */}
       <section id="map" className="mt-section bg-sheet-2/60 py-section" aria-labelledby="map-h">
         <div className="wrap">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="label">the map</p>
               <h2 id="map-h" className="head mt-4 text-display">
-                Every lesson, written or planned.
+                Every lesson, at a glance.
               </h2>
             </div>
-            <p className="max-w-[38ch] text-sm text-ink-2">Solid tiles are open. Dashed ones are on the way. Hover one to see what it will answer.</p>
+            <p className="max-w-[38ch] text-sm text-ink-2">One tile per lesson, grouped by part. The red one is where to start.</p>
           </div>
           <LibraryBoard start={START.href} className="mt-10" />
         </div>

@@ -25,7 +25,7 @@ function Leader({ className = "" }: { className?: string }) {
   return <span aria-hidden="true" className={`min-w-4 flex-1 border-b-[1.5px] border-dotted border-faint ${className}`} />;
 }
 
-const written = (c: NavCourse) => (c.written ? `${c.written} / ${c.total} written` : `0 / ${c.total} · planned`);
+const written = (c: NavCourse) => `${c.written} ${c.written === 1 ? "lesson" : "lessons"}`;
 
 export default function Header({ nav }: { nav: LibraryNav }) {
   const pathname = usePathname();
@@ -220,7 +220,7 @@ export default function Header({ nav }: { nav: LibraryNav }) {
                                 The map →
                               </Link>
                               <span className="ml-auto text-muted">
-                                {nav.counts.lessons} lessons · {nav.counts.written} written
+                                {nav.counts.courses} courses · {nav.counts.lessons} lessons
                               </span>
                             </div>
                           </div>
@@ -342,7 +342,7 @@ export default function Header({ nav }: { nav: LibraryNav }) {
                 <Link href={c.href} onClick={close} className={`flex min-h-11 items-center gap-2.5 no-underline ${c.written ? "text-ink" : "text-ink-2"}`}>
                   <Swatch course={c} />
                   {c.title}
-                  <span className="ml-auto font-mono text-2xs text-muted">{c.written ? `${c.written} / ${c.total}` : "planned"}</span>
+                  <span className="ml-auto font-mono text-2xs text-muted">{c.written}</span>
                 </Link>
               </li>
             ))}

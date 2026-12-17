@@ -1,4 +1,4 @@
-import { COVER_ARTS, LEVELS, TONES, checkLessonMeta } from "../../lib/content-schema";
+import { COVER_ARTS, LEVELS, PLAN_LIMITS, TITLE_MAX, TONES, checkLessonMeta } from "../../lib/content-schema";
 import { BLOCKS, LABS, houseRules } from "../../lib/lesson-rules";
 import * as content from "./content";
 import { ContentError, type Actor } from "./content";
@@ -41,8 +41,8 @@ const partSchema = {
     blurb: s("One line on what the part covers, under 140 characters."),
     lessons: {
       type: "array",
-      description: "Planned lessons, in order (1 to 8).",
-      items: { type: "object", properties: { title: s("Working title"), question: s("The one question the lesson will answer") }, required: ["title", "question"] },
+      description: `Planned lessons, in order (1 to ${PLAN_LIMITS.lessons}).`,
+      items: { type: "object", properties: { title: s(`A short working title, the topic in plain words, 3 to ${TITLE_MAX} characters ("Tokens", "How DNS works")`), question: s("The one question the lesson will answer") }, required: ["title", "question"] },
     },
   },
   required: ["title", "blurb"],
@@ -58,7 +58,7 @@ const metaSchema = (all: boolean) => ({
   description: "The lesson's settings.",
   properties: {
     slug: s("Its address under the course, lower-case-with-hyphens. Made from the short title if left out."),
-    title: s("3 to 90 characters"),
+    title: s(`The topic in plain words, 3 to ${TITLE_MAX} characters ("Tokens", "How HTTP works"); the question carries the hook`),
     short: s("A short title for menus, 2 to 32 characters"),
     description: s("For search results and cards, 40 to 160 characters"),
     question: s("The one question the lesson answers"),
@@ -171,7 +171,7 @@ const TOOLS: Tool[] = [
     title: "Plan a lesson",
     description: "Adds a planned lesson (a working title and the question it will answer) to a part of a course. Saved as a draft.",
     role: "writer",
-    input: { course: s("Course slug"), part: n("Part number, from 1"), title: s("Working title"), question: s("The question it will answer"), position: n("Place in the part, from 1; the end if left out"), draft },
+    input: { course: s("Course slug"), part: n("Part number, from 1"), title: s(`A short working title, the topic in plain words, 3 to ${TITLE_MAX} characters ("Tokens", "How DNS works")`), question: s("The question it will answer"), position: n("Place in the part, from 1; the end if left out"), draft },
     required: ["course", "part", "title", "question"],
     run: (env, a, x) => content.planLesson(env, a, { course: str(x.course, "course"), part: need(x.part, "part"), title: str(x.title, "title"), question: str(x.question, "question"), position: num(x.position), draft: num(x.draft) }),
   },
@@ -232,7 +232,7 @@ const TOOLS: Tool[] = [
       tone: s("Colour", { enum: TONES }),
       art: s("Cover drawing", { enum: Object.keys(COVER_ARTS) }),
       slug: s("Its address, /learn/<slug>; made from the short name if left out"),
-      parts: { type: "array", description: "1 to 6 parts", items: partSchema },
+      parts: { type: "array", description: `1 to ${PLAN_LIMITS.parts} parts`, items: partSchema },
       position: n("Place in the library, from 1; the end if left out"),
       draft,
     },
