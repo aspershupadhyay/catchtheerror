@@ -180,7 +180,7 @@ export default function Contents() {
           ))}
           {can(user, "editor") ? (
             <section className="break-inside-avoid pb-6">
-              <Link href="/admin/course?new=1" className="flex items-center gap-2.5 rounded-md border-[1.5px] border-dashed border-line-2 px-4 py-5 text-ink-2 no-underline hover:border-ink hover:text-ink">
+              <Link href="/admin/new-course" className="flex items-center gap-2.5 rounded-md border-[1.5px] border-dashed border-line-2 px-4 py-5 text-ink-2 no-underline hover:border-ink hover:text-ink">
                 <i className="size-3.5 rounded-[4px] border-[1.5px] border-dashed border-current" aria-hidden="true" />
                 <span className="text-xl font-medium tracking-tight">New course</span>
               </Link>

@@ -1,35 +1,71 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ago, api, ROLE_NOTE, useApi, useLocation, type Role, type User } from "./client";
+import {
+  ago,
+  api,
+  ROLE_NOTE,
+  useApi,
+  useLocation,
+  type Role,
+  type User,
+} from "./client";
 import { AuthFrame, PasswordHint, RecoveryCodes, useProblem } from "./Auth";
 import { PageHead } from "./Shell";
 import { Button, CodeInput, Field, Input, Leader, Notice, Spinner } from "./ui";
 
-// Your account: connecting Claude, your password, recovery codes and the devices signed in. And the consent step
-// Claude's connection goes through (Connect).
+// Your account: your password, recovery codes and the devices signed in. Connecting Claude has its own screen
+// (ConnectClaude, /admin/claude), and so does the consent step Claude's connection goes through (Connect).
 
 type Me = {
   user: User;
   session: string;
-  sessions: { id: string; created: number; seen: number; ip: string | null; agent: string | null }[];
+  sessions: {
+    id: string;
+    created: number;
+    seen: number;
+    ip: string | null;
+    agent: string | null;
+  }[];
   recoveryLeft: number;
   connections: { id: string; client: string; created: number }[];
 };
 
 const device = (agent: string | null) => {
   const a = agent ?? "";
-  const browser = /Edg\//.test(a) ? "Edge" : /Chrome\//.test(a) ? "Chrome" : /Firefox\//.test(a) ? "Firefox" : /Safari\//.test(a) ? "Safari" : "A browser";
-  const os = /iPhone|iPad/.test(a) ? "iOS" : /Android/.test(a) ? "Android" : /Mac OS X/.test(a) ? "macOS" : /Windows/.test(a) ? "Windows" : /Linux/.test(a) ? "Linux" : "";
+  const browser = /Edg\//.test(a)
+    ? "Edge"
+    : /Chrome\//.test(a)
+      ? "Chrome"
+      : /Firefox\//.test(a)
+        ? "Firefox"
+        : /Safari\//.test(a)
+          ? "Safari"
+          : "A browser";
+  const os = /iPhone|iPad/.test(a)
+    ? "iOS"
+    : /Android/.test(a)
+      ? "Android"
+      : /Mac OS X/.test(a)
+        ? "macOS"
+        : /Windows/.test(a)
+          ? "Windows"
+          : /Linux/.test(a)
+            ? "Linux"
+            : "";
   return os ? `${browser} on ${os}` : browser;
 };
 
 export default function Account() {
   const { data: me, reload } = useApi<Me>("me");
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  const loc = useLocation();
+  const router = useRouter();
+  // the old address for connecting Claude
+  useEffect(() => {
+    if (loc?.hash === "claude") router.replace("/admin/claude");
+  }, [loc, router]);
   if (!me) return <Spinner />;
-  const mcp = `${origin}/admin/mcp`;
   return (
     <>
       <PageHead title="Account" lede={`${me.user.name} · ${me.user.email}`}>
@@ -37,19 +73,43 @@ export default function Account() {
           {me.user.role} · {ROLE_NOTE[me.user.role as Role]}
         </p>
       </PageHead>
-      <div className="mx-auto mt-12 grid max-w-[1000px] gap-14 border-t border-line pt-9 lg:grid-cols-2">
-        <Claude mcp={mcp} me={me} reload={reload} />
-        <div className="space-y-12">
-          <Password />
-          <Recovery left={me.recoveryLeft} />
-          <Sessions me={me} reload={reload} />
-        </div>
+      <div className="mx-auto mt-12 max-w-[640px] space-y-12 border-t border-line pt-9">
+        <Password />
+        <Recovery left={me.recoveryLeft} />
+        <Sessions me={me} reload={reload} />
       </div>
     </>
   );
 }
 
-function Claude({ mcp, me, reload }: { mcp: string; me: Me; reload: () => Promise<void> }) {
+/** Connecting Claude: the address to add as a connector, the steps, and what's connected now. */
+export function ConnectClaude() {
+  const { data: me, reload } = useApi<Me>("me");
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  if (!me) return <Spinner />;
+  return (
+    <>
+      <PageHead
+        title="Connect Claude"
+        lede="Claude can do anything you can in the studio: plan and write lessons, create courses and set their covers, edit the site’s text, and publish, always as you and within your role."
+      />
+      <div className="mx-auto mt-12 max-w-[640px] border-t border-line pt-9">
+        <Claude mcp={`${origin}/admin/mcp`} me={me} reload={reload} />
+      </div>
+    </>
+  );
+}
+
+function Claude({
+  mcp,
+  me,
+  reload,
+}: {
+  mcp: string;
+  me: Me;
+  reload: () => Promise<void>;
+}) {
   const [copied, setCopied] = useState(false);
   const { fail, show } = useProblem();
   const revoke = async (id: string) => {
@@ -61,11 +121,12 @@ function Claude({ mcp, me, reload }: { mcp: string; me: Me; reload: () => Promis
     }
   };
   return (
-    <section id="claude" className="scroll-mt-24">
-      <h2 className="label text-ink">Connect Claude</h2>
-      <p className="mt-2 text-ui text-ink-2">Claude can do anything you can in the studio: plan and write lessons, create courses and set their covers, edit the site’s text, and publish, always as you and within your role.</p>
-      <div className="mt-5 flex items-center gap-2 rounded-sm bg-sheet p-1.5 pl-3.5 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
-        <code className="min-w-0 flex-1 truncate font-mono text-code">{mcp}</code>
+    <section>
+      <h2 className="label text-ink">The address</h2>
+      <div className="mt-3 flex items-center gap-2 rounded-sm bg-sheet p-1.5 pl-3.5 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
+        <code className="min-w-0 flex-1 truncate font-mono text-code">
+          {mcp}
+        </code>
         <Button
           kind="line"
           size="sm"
@@ -90,15 +151,26 @@ function Claude({ mcp, me, reload }: { mcp: string; me: Me; reload: () => Promis
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-sm text-muted">Every change Claude makes is a draft with your name on it. It asks you before publishing, deleting or changing who has access.</p>
-      <h3 className="label mt-8 text-ink">Connected · {me.connections.length}</h3>
+      <p className="mt-4 text-sm text-muted">
+        Every change Claude makes is a draft with your name on it. It asks you
+        before publishing, deleting or changing who has access.
+      </p>
+      <h3 className="label mt-8 text-ink">
+        Connected · {me.connections.length}
+      </h3>
       {me.connections.length ? (
         <ul className="mt-2 divide-y divide-line">
           {me.connections.map((c) => (
             <li key={c.id} className="flex items-center gap-3 py-2.5">
-              <i className="size-[7px] rounded-[2px] bg-green" aria-hidden="true" />
+              <i
+                className="size-[7px] rounded-[2px] bg-green"
+                aria-hidden="true"
+              />
               <span className="flex-1 text-ui">
-                {c.client} <span className="text-sm text-muted">· since {ago(c.created * 1000)}</span>
+                {c.client}{" "}
+                <span className="text-sm text-muted">
+                  · since {ago(c.created * 1000)}
+                </span>
               </span>
               <Button kind="quiet" size="sm" onClick={() => revoke(c.id)}>
                 Disconnect
@@ -136,13 +208,41 @@ function Password() {
     <section>
       <h2 className="label text-ink">Password</h2>
       <form onSubmit={submit} className="mt-3 space-y-4">
-        <Field label="Current password">{(id) => <Input id={id} type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />}</Field>
+        <Field label="Current password">
+          {(id) => (
+            <Input
+              id={id}
+              type="password"
+              autoComplete="current-password"
+              value={f.current}
+              onChange={(e) => setF({ ...f, current: e.target.value })}
+            />
+          )}
+        </Field>
         <Field label="New password" hint={<PasswordHint value={f.next} />}>
-          {(id, d) => <Input id={id} type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} aria-describedby={d} />}
+          {(id, d) => (
+            <Input
+              id={id}
+              type="password"
+              autoComplete="new-password"
+              value={f.next}
+              onChange={(e) => setF({ ...f, next: e.target.value })}
+              aria-describedby={d}
+            />
+          )}
         </Field>
         {show}
-        {done ? <Notice kind="ok">Changed. Your other devices were signed out.</Notice> : null}
-        <Button type="submit" kind="line" busy={busy} disabled={!f.current || f.next.length < 12}>
+        {done ? (
+          <Notice kind="ok">
+            Changed. Your other devices were signed out.
+          </Notice>
+        ) : null}
+        <Button
+          type="submit"
+          kind="line"
+          busy={busy}
+          disabled={!f.current || f.next.length < 12}
+        >
           Change password
         </Button>
       </form>
@@ -159,7 +259,9 @@ function Recovery({ left }: { left: number }) {
     setBusy(true);
     clear();
     try {
-      setCodes((await api<{ recovery: string[] }>("me/recovery", { code })).recovery);
+      setCodes(
+        (await api<{ recovery: string[] }>("me/recovery", { code })).recovery,
+      );
     } catch (e) {
       fail(e);
     }
@@ -170,20 +272,36 @@ function Recovery({ left }: { left: number }) {
       <h2 className="label text-ink">Two-factor and recovery codes</h2>
       <dl className="mt-3 grid gap-1.5 font-mono text-2xs uppercase tracking-label">
         <Leader k="Authenticator" v="On" tone="text-green" />
-        <Leader k="Recovery codes left" v={`${left} / 10`} tone={left < 4 ? "text-pen" : "text-ink"} />
+        <Leader
+          k="Recovery codes left"
+          v={`${left} / 10`}
+          tone={left < 4 ? "text-pen" : "text-ink"}
+        />
       </dl>
       {codes ? (
         <div className="mt-4">
-          <RecoveryCodes codes={codes} onDone={() => (setCodes(null), setAsking(false))} done="Done" />
+          <RecoveryCodes
+            codes={codes}
+            onDone={() => (setCodes(null), setAsking(false))}
+            done="Done"
+          />
         </div>
       ) : asking ? (
         <div className="mt-4 space-y-3">
-          <p className="text-sm text-ink-2">Enter a code from your authenticator. The old recovery codes stop working.</p>
+          <p className="text-sm text-ink-2">
+            Enter a code from your authenticator. The old recovery codes stop
+            working.
+          </p>
           <CodeInput onComplete={make} disabled={busy} />
           {show}
         </div>
       ) : (
-        <Button kind="line" size="sm" className="mt-4" onClick={() => setAsking(true)}>
+        <Button
+          kind="line"
+          size="sm"
+          className="mt-4"
+          onClick={() => setAsking(true)}
+        >
           Make new recovery codes
         </Button>
       )}
@@ -202,7 +320,11 @@ function Sessions({ me, reload }: { me: Me; reload: () => Promise<void> }) {
         <h2 className="label text-ink">Signed in · {me.sessions.length}</h2>
         <span className="flex-1" />
         {me.sessions.length > 1 ? (
-          <button type="button" className="label link text-pen" onClick={() => end({ all: true })}>
+          <button
+            type="button"
+            className="label link text-pen"
+            onClick={() => end({ all: true })}
+          >
             Sign out everywhere else
           </button>
         ) : null}
@@ -212,7 +334,9 @@ function Sessions({ me, reload }: { me: Me; reload: () => Promise<void> }) {
           <li key={s.id} className="flex items-center gap-3 py-2.5">
             <span className="flex-1">
               <span className="text-ui">{device(s.agent)}</span>
-              {s.id === me.session ? <span className="label ml-2 text-green">this device</span> : null}
+              {s.id === me.session ? (
+                <span className="label ml-2 text-green">this device</span>
+              ) : null}
               <span className="block text-sm text-muted">
                 Active {ago(s.seen)} · signed in {ago(s.created)}
               </span>
@@ -232,7 +356,14 @@ function Sessions({ me, reload }: { me: Me; reload: () => Promise<void> }) {
 // ------------------------------------------------------------------------------------------------ consent
 export function Connect() {
   const loc = useLocation();
-  const [req, setReq] = useState<{ client: string; domain?: string; redirectHost: string; loopback: boolean; role: string; name: string } | null>(null);
+  const [req, setReq] = useState<{
+    client: string;
+    domain?: string;
+    redirectHost: string;
+    loopback: boolean;
+    role: string;
+    name: string;
+  } | null>(null);
   const [handle, setHandle] = useState("");
   const [busy, setBusy] = useState(false);
   const { fail, clear, show } = useProblem();
@@ -241,16 +372,26 @@ export function Connect() {
     const h = loc.hash;
     if (!h || h === "error") return void fail(new Error("x"));
     setHandle(h);
-    api<NonNullable<typeof req>>("oauth/describe", { handle: h }).then(setReq, (e) => {
-      if ((e as { status?: number }).status === 401) window.location.replace(`/admin/sign-in?next=${encodeURIComponent("/admin")}`);
-      else fail(e);
-    });
+    api<NonNullable<typeof req>>("oauth/describe", { handle: h }).then(
+      setReq,
+      (e) => {
+        if ((e as { status?: number }).status === 401)
+          window.location.replace(
+            `/admin/sign-in?next=${encodeURIComponent("/admin")}`,
+          );
+        else fail(e);
+      },
+    );
   }, [loc, fail]);
   const decide = async (allow: boolean, code?: string) => {
     setBusy(true);
     clear();
     try {
-      const r = await api<{ redirect: string }>("oauth/decide", { handle, allow, code });
+      const r = await api<{ redirect: string }>("oauth/decide", {
+        handle,
+        allow,
+        code,
+      });
       window.location.assign(r.redirect);
     } catch (e) {
       fail(e);
@@ -260,29 +401,70 @@ export function Connect() {
   if (!loc) return <Spinner />;
   if (!req)
     return (
-      <AuthFrame step="Connect" title="This request can’t be used" lede="It may have expired (they last ten minutes). Start connecting again from Claude.">
+      <AuthFrame
+        step="Connect"
+        title="This request can’t be used"
+        lede="It may have expired (they last ten minutes). Start connecting again from Claude."
+      >
         {loc.hash && loc.hash !== "error" ? show : null}
       </AuthFrame>
     );
   return (
-    <AuthFrame step="Connect an app" title={`Let ${req.client} use the studio?`} lede={<>It will act as <b className="font-medium text-ink">{req.name}</b>, with your {req.role} role: everything you can do here, nothing more.</>}>
+    <AuthFrame
+      step="Connect an app"
+      title={`Let ${req.client} use the studio?`}
+      lede={
+        <>
+          It will act as <b className="font-medium text-ink">{req.name}</b>,
+          with your {req.role} role: everything you can do here, nothing more.
+        </>
+      }
+    >
       <dl className="grid gap-1.5 font-mono text-2xs uppercase tracking-label">
-        <Leader k="App" v={<span className="normal-case tracking-normal">{req.client}</span>} />
-        {req.domain ? <Leader k="Verified site" v={<span className="normal-case tracking-normal">{req.domain}</span>} /> : null}
-        <Leader k="Sends you back to" v={<span className="normal-case tracking-normal">{req.redirectHost}</span>} tone={req.loopback ? "text-pen" : "text-ink"} />
+        <Leader
+          k="App"
+          v={<span className="normal-case tracking-normal">{req.client}</span>}
+        />
+        {req.domain ? (
+          <Leader
+            k="Verified site"
+            v={
+              <span className="normal-case tracking-normal">{req.domain}</span>
+            }
+          />
+        ) : null}
+        <Leader
+          k="Sends you back to"
+          v={
+            <span className="normal-case tracking-normal">
+              {req.redirectHost}
+            </span>
+          }
+          tone={req.loopback ? "text-pen" : "text-ink"}
+        />
         <Leader k="Changes" v="Always drafts" />
       </dl>
       {req.loopback ? (
         <div className="mt-4">
-          <Notice>This goes to an app on this computer. Only allow it if you started this from an app you trust.</Notice>
+          <Notice>
+            This goes to an app on this computer. Only allow it if you started
+            this from an app you trust.
+          </Notice>
         </div>
       ) : null}
-      <p className="mt-6 text-sm text-ink-2">To allow it, enter a code from your authenticator.</p>
+      <p className="mt-6 text-sm text-ink-2">
+        To allow it, enter a code from your authenticator.
+      </p>
       <div className="mt-3">
         <CodeInput onComplete={(c) => decide(true, c)} disabled={busy} />
       </div>
       <div className="mt-4">{show}</div>
-      <Button kind="line" className="mt-4 w-full" onClick={() => decide(false)} disabled={busy}>
+      <Button
+        kind="line"
+        className="mt-4 w-full"
+        onClick={() => decide(false)}
+        disabled={busy}
+      >
         Don’t allow
       </Button>
     </AuthFrame>

@@ -1,18 +1,37 @@
 "use client";
 
+import { ArrowDown, ArrowUp, Check, Plus, X } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toneVars } from "@/lib/color";
-import { checkCourse, type CourseData, type CoverArt, type ModuleData, type Slot } from "@/lib/content-schema";
+import {
+  checkCourse,
+  type CourseData,
+  type CoverArt,
+  type ModuleData,
+  type Slot,
+} from "@/lib/content-schema";
 import { api, can, useLocation } from "./client";
 import { ArtPicker, BookPreview, TonePicker } from "./BookPreview";
 import { useProblem } from "./Auth";
 import { PageHead, useStudio } from "./Shell";
 import { useConfirm } from "./Confirm";
-import { Button, Field, Input, Leader, Marker, Notice, Select, Spinner, TextArea } from "./ui";
+import {
+  Button,
+  Input,
+  Leader,
+  Marker,
+  Row,
+  Select,
+  Sheet,
+  Spinner,
+  TextArea,
+} from "./ui";
 
-// A course: its name and wording, its colour and cover, and its plan of parts and lessons. New or existing, saving
-// makes (or adds to) a draft; nothing is live until it's published from Review.
+// A course: its name and wording, its colour and cover, and its plan of parts and lessons. New (/admin/new-course) or
+// existing (/admin/course?slug=…), saving makes (or adds to) a draft; nothing is live until it's published from Review.
+// The form is three steps, and the book beside it is drawn from what you type, so you see the cover as it will print.
 
 const blank: CourseData = {
   slug: "",
@@ -25,15 +44,24 @@ const blank: CourseData = {
   modules: [{ title: "", blurb: "", lessons: [{ planned: "", question: "" }] }],
 };
 
-export default function CourseEditor() {
+export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
   const loc = useLocation();
+  const router = useRouter();
   const { overview: ov, user, refresh } = useStudio();
-  const slug = loc?.query.get("slug") ?? null;
+  const slug = fresh ? null : (loc?.query.get("slug") ?? null);
   const isNew = !slug;
+  const [tried, setTried] = useState(false);
+  // the old address for a new course
+  useEffect(() => {
+    if (!fresh && loc && !loc.query.get("slug"))
+      router.replace("/admin/new-course");
+  }, [fresh, loc, router]);
   const [course, setCourse] = useState<CourseData | null>(null);
   const [position, setPosition] = useState<number>(0);
   const [draft, setDraft] = useState<number | null>(null);
-  const [saved, setSaved] = useState<{ draft: number; url: string } | null>(null);
+  const [saved, setSaved] = useState<{ draft: number; url: string } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
   const { fail, clear, show } = useProblem();
@@ -52,12 +80,22 @@ export default function CourseEditor() {
     // the live copy first (instant), then the latest from GitHub if it's connected
     const live = ov.courses.find((c) => c.slug === slug);
     if (live) setCourse(structuredClone(live));
-    if (ov.connected) api<CourseData>(`course?slug=${slug}${d ? `&draft=${d}` : ""}`).then((c) => setCourse(c), fail);
+    if (ov.connected)
+      api<CourseData>(`course?slug=${slug}${d ? `&draft=${d}` : ""}`).then(
+        (c) => setCourse(c),
+        fail,
+      );
     setPosition(ov.library.courses.indexOf(slug!) + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loc, ov, isNew, slug, fail]);
 
-  const problems = useMemo(() => (course ? checkCourse({ ...course, slug: course.slug || "new-course" }) : []), [course]);
+  const problems = useMemo(
+    () =>
+      course
+        ? checkCourse({ ...course, slug: course.slug || "new-course" })
+        : [],
+    [course],
+  );
   if (!loc || !ov || !course) return <Spinner />;
 
   const editor = can(user, "editor");
@@ -79,6 +117,13 @@ export default function CourseEditor() {
   };
 
   const save = async () => {
+    if (problems.length) {
+      setTried(true);
+      document
+        .getElementById(stepOf(problems[0]))
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setBusy(true);
     clear();
     try {
@@ -88,14 +133,28 @@ export default function CourseEditor() {
           ...course,
           slug: course.slug || undefined,
           art: course.cover.art,
-          parts: course.modules.map((m) => ({ title: m.title, blurb: m.blurb, lessons: m.lessons.filter((l): l is { planned: string; question: string } => typeof l !== "string").map((l) => ({ title: l.planned, question: l.question })) })),
+          parts: course.modules.map((m) => ({
+            title: m.title,
+            blurb: m.blurb,
+            lessons: m.lessons
+              .filter(
+                (l): l is { planned: string; question: string } =>
+                  typeof l !== "string",
+              )
+              .map((l) => ({ title: l.planned, question: l.question })),
+          })),
           position,
           draft: draft ?? undefined,
         });
       } else {
-        r = await api("course/save", { slug, course, draft: draft ?? undefined });
+        r = await api("course/save", {
+          slug,
+          course,
+          draft: draft ?? undefined,
+        });
         const was = ov.library.courses.indexOf(slug!) + 1;
-        if (editor && position !== was) r = await api("course/move", { slug, position, draft: r.draft });
+        if (editor && position !== was)
+          r = await api("course/move", { slug, position, draft: r.draft });
       }
       setDraft(r.draft);
       setSaved(r);
@@ -108,10 +167,22 @@ export default function CourseEditor() {
   };
 
   const remove = async () => {
-    if (!(await confirm({ title: `Delete “${course.title}”?`, body: "It comes out of the library as a draft, which you can still discard before it’s published.", confirm: "Delete course", danger: true, type: slug ?? "" }))) return;
+    if (
+      !(await confirm({
+        title: `Delete “${course.title}”?`,
+        body: "It comes out of the library as a draft, which you can still discard before it’s published.",
+        confirm: "Delete course",
+        danger: true,
+        type: slug ?? "",
+      }))
+    )
+      return;
     setBusy(true);
     try {
-      const r = await api<{ draft: number; url: string }>("course/delete", { slug, draft: draft ?? undefined });
+      const r = await api<{ draft: number; url: string }>("course/delete", {
+        slug,
+        draft: draft ?? undefined,
+      });
       setSaved(r);
       await refresh();
     } catch (e) {
@@ -122,11 +193,39 @@ export default function CourseEditor() {
 
   const written = (s: Slot) => typeof s === "string";
   const lessonCount = course.modules.reduce((n, m) => n + m.lessons.length, 0);
+  // each rule the course must pass belongs to one step; a step is done when none of its rules fail
+  const steps = [
+    { id: "name", title: "Name it" },
+    { id: "look", title: "Colour and cover" },
+    { id: "plan", title: "Sketch the plan" },
+  ].map((st) => ({
+    ...st,
+    left: problems.filter((p) => stepOf(p) === st.id).length,
+  }));
+  const editLesson = (
+    i: number,
+    m: ModuleData,
+    j: number,
+    patch: Partial<{ planned: string; question: string }>,
+  ) =>
+    setModule(i, {
+      ...m,
+      lessons: m.lessons.map((x, k) =>
+        k === j && typeof x !== "string" ? { ...x, ...patch } : x,
+      ),
+    });
 
   return (
     <div style={toneVars(course.tone)}>
       {dialog}
-      <PageHead title={isNew ? "New course" : course.title || "Untitled course"} lede={isNew ? "Name it, give it a colour and a cover, and sketch its parts. Lessons are written one at a time afterwards." : undefined}>
+      <PageHead
+        title={isNew ? "New course" : course.title || "Untitled course"}
+        lede={
+          isNew
+            ? "Name it, pick its colour and cover, and sketch its parts. Lessons are written one at a time afterwards."
+            : undefined
+        }
+      >
         <p className="label mt-4">
           <Link href="/admin" className="link">
             Studio
@@ -136,162 +235,483 @@ export default function CourseEditor() {
         </p>
       </PageHead>
 
-      <div className="mt-12 grid gap-12 border-t border-line pt-10 lg:grid-cols-[260px_minmax(0,1fr)]">
-        {/* the book, as it will print, and the facts */}
+      <div className="mt-12 grid gap-12 border-t border-line pt-10 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-14">
+        {/* the book as it will print, the three steps, and the facts */}
         <aside className="lg:sticky lg:top-[calc(var(--studio-top)+32px)] lg:self-start">
-          <BookPreview art={course.cover.art} tone={course.tone} title={course.short} kicker={`course ${String(position || 1).padStart(2, "0")}`} className="mx-auto w-48 drop-shadow-[0_18px_22px_rgb(48_36_22/0.28)] lg:w-full" />
-          <dl className="mt-8 grid gap-2 font-mono text-2xs uppercase tracking-label">
+          <div className="relative grid place-items-center overflow-hidden rounded-lg bg-tone-wash px-8 pb-7 pt-9 shadow-[inset_0_0_0_1px_var(--color-line)] transition-colors duration-300">
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-10 bottom-6 h-6 rounded-[50%] bg-tone-deep/25 blur-xl"
+            />
+            <BookPreview
+              art={course.cover.art}
+              tone={course.tone}
+              title={course.short}
+              kicker={`course ${String(position || 1).padStart(2, "0")}`}
+              className="relative w-32 drop-shadow-[0_14px_18px_rgb(48_36_22/0.25)] sm:w-40 lg:w-[176px]"
+            />
+            <p className="label relative mt-5 text-tone-deep">As it will print</p>
+          </div>
+
+          <nav aria-label="Steps" className="mt-7 hidden lg:block">
+            <ol>
+              {steps.map((st, i) => {
+                const done = st.left === 0;
+                return (
+                  <li key={st.id} className="relative pb-5 pl-10 last:pb-0">
+                    {i < steps.length - 1 ? (
+                      <span
+                        aria-hidden="true"
+                        className={`absolute bottom-0 left-[11px] top-6 w-0.5 ${done ? "bg-tone-vivid" : "bg-line-2"}`}
+                      />
+                    ) : null}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-0 top-0 grid size-6 place-items-center rounded-[6px] font-mono text-2xs leading-none transition-colors ${done ? "bg-tone-vivid text-white" : "bg-ink text-desk"}`}
+                    >
+                      {done ? <Check size={13} weight="bold" /> : i + 1}
+                    </span>
+                    <a
+                      href={`#${st.id}`}
+                      className="block text-ui leading-6 text-ink no-underline hover:underline"
+                    >
+                      {st.title}
+                    </a>
+                    <span
+                      className={`block text-sm ${done ? "text-muted" : "text-ink-2"}`}
+                    >
+                      {done ? "Done" : `${st.left} to fix`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+
+          <dl className="mt-7 hidden gap-2 border-t border-line pt-5 font-mono lg:grid text-2xs uppercase tracking-label">
             <Leader k="Parts" v={course.modules.length} />
-            <Leader k="Lessons" v={`${course.modules.flatMap((m) => m.lessons).filter(written).length} written · ${lessonCount}`} />
-            <Leader k="Address" v={`/learn/${course.slug || "…"}`} />
-            <Leader k="Rules" v={problems.length ? `${problems.length} to fix` : "All pass"} tone={problems.length ? "text-pen" : "text-green"} />
+            <Leader
+              k="Lessons"
+              v={`${course.modules.flatMap((m) => m.lessons).filter(written).length} written · ${lessonCount}`}
+            />
+            <Leader
+              k="Address"
+              v={`/learn/${course.slug || (isNew ? slugOf(course.short) || "…" : "…")}`}
+            />
           </dl>
         </aside>
 
-        <div className="min-w-0 space-y-10">
-          <section className="grid gap-5 sm:grid-cols-2">
-            <Field label="Title" count={course.title.length} max={60} className="sm:col-span-2">
-              {(id) => <Input id={id} value={course.title} onChange={(e) => set({ title: e.target.value })} placeholder="How the web works" className="h-12 text-lg" />}
-            </Field>
-            <Field label="Short name" count={course.short.length} max={16} hint="On the cover and in menus.">
-              {(id, d) => <Input id={id} value={course.short} onChange={(e) => set({ short: e.target.value })} aria-describedby={d} placeholder="Web" />}
-            </Field>
-            {isNew ? (
-              <Field label="Address" hint="Made from the short name if left empty. It can't change later.">
-                {(id, d) => <Input id={id} value={course.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} aria-describedby={d} placeholder={course.short.toLowerCase().replace(/[^a-z0-9]+/g, "-")} className="font-mono" />}
-              </Field>
-            ) : (
-              <Field label="Place in the library" hint={editor ? undefined : "Editors and owners reorder the library."}>
+        <div className="min-w-0 space-y-14">
+          <Step
+            id="name"
+            n={1}
+            title="Name it"
+            lede="How the course reads on its page, on the cover, in menus and in search results."
+          >
+            <Sheet>
+              <Row
+                label="Title"
+                hint="The course page’s heading."
+                count={course.title.length}
+                max={60}
+              >
                 {(id, d) => (
-                  <Select id={id} value={position} onChange={(e) => (setPosition(Number(e.target.value)), setTouched(true))} disabled={!editor} aria-describedby={d}>
-                    {ov.library.courses.map((_, i) => (
-                      <option key={i} value={i + 1}>
-                        {i + 1}
-                      </option>
-                    ))}
+                  <Input
+                    id={id}
+                    value={course.title}
+                    onChange={(e) => set({ title: e.target.value })}
+                    aria-describedby={d}
+                    placeholder="Untitled course"
+                    className="pr-16 text-lg"
+                  />
+                )}
+              </Row>
+              <Row
+                label="Short name"
+                hint="On the cover and in menus."
+                count={course.short.length}
+                max={16}
+              >
+                {(id, d) => (
+                  <Input
+                    id={id}
+                    value={course.short}
+                    onChange={(e) => set({ short: e.target.value })}
+                    aria-describedby={d}
+                    placeholder="One or two words"
+                    className="pr-16"
+                  />
+                )}
+              </Row>
+              {isNew ? (
+                <Row
+                  label="Address"
+                  hint="Made from the short name if left empty. It can’t change later."
+                >
+                  {(id, d) => (
+                    <div className="field-box flex h-11 items-center overflow-hidden pl-3">
+                      <span className="shrink-0 font-mono text-code text-muted">
+                        /learn/
+                      </span>
+                      <input
+                        id={id}
+                        value={course.slug}
+                        onChange={(e) =>
+                          set({
+                            slug: e.target.value
+                              .toLowerCase()
+                              .replace(/[^a-z0-9-]/g, ""),
+                          })
+                        }
+                        aria-describedby={d}
+                        placeholder={slugOf(course.short) || "web"}
+                        className="h-full min-w-0 flex-1 bg-transparent pr-3 font-mono text-code text-ink"
+                      />
+                    </div>
+                  )}
+                </Row>
+              ) : null}
+              <Row
+                label="Tagline"
+                hint="One line under the title on the course page."
+                count={course.tagline.length}
+                max={160}
+              >
+                {(id, d) => (
+                  <Input
+                    id={id}
+                    value={course.tagline}
+                    onChange={(e) => set({ tagline: e.target.value })}
+                    aria-describedby={d}
+                    placeholder="What it gets you, in a line"
+                    className="pr-16"
+                  />
+                )}
+              </Row>
+              <Row
+                label="Description"
+                hint="For search results and link previews. 40 to 160 characters."
+                count={course.description.length}
+                max={160}
+              >
+                {(id, d) => (
+                  <TextArea
+                    id={id}
+                    rows={3}
+                    value={course.description}
+                    onChange={(e) => set({ description: e.target.value })}
+                    aria-describedby={d}
+                    placeholder="Two sentences on what it covers and who it’s for"
+                    className="pr-16"
+                  />
+                )}
+              </Row>
+              <Row
+                label="Place in the library"
+                hint={
+                  editor
+                    ? "Where it sits on the shelf."
+                    : "Editors and owners reorder the library."
+                }
+              >
+                {(id, d) => (
+                  <Select
+                    id={id}
+                    value={position}
+                    onChange={(e) => (
+                      setPosition(Number(e.target.value)),
+                      setTouched(true)
+                    )}
+                    disabled={!editor}
+                    aria-describedby={d}
+                    className="sm:max-w-[220px]"
+                  >
+                    {Array.from(
+                      { length: ov.library.courses.length + (isNew ? 1 : 0) },
+                      (_, i) => (
+                        <option key={i} value={i + 1}>
+                          {i + 1}
+                          {isNew && i === ov.library.courses.length
+                            ? " (last)"
+                            : ""}
+                        </option>
+                      ),
+                    )}
                   </Select>
                 )}
-              </Field>
-            )}
-            <Field label="Tagline" count={course.tagline.length} max={160} className="sm:col-span-2" hint="One line under the title on the course page.">
-              {(id, d) => <Input id={id} value={course.tagline} onChange={(e) => set({ tagline: e.target.value })} aria-describedby={d} />}
-            </Field>
-            <Field label="Description" count={course.description.length} max={160} className="sm:col-span-2" hint="For search results and link previews. 40 to 160 characters.">
-              {(id, d) => <TextArea id={id} rows={2} value={course.description} onChange={(e) => set({ description: e.target.value })} aria-describedby={d} />}
-            </Field>
-            {isNew ? (
-              <Field label="Place in the library">
-                {(id) => (
-                  <Select id={id} value={position} onChange={(e) => setPosition(Number(e.target.value))}>
-                    {Array.from({ length: ov.library.courses.length + 1 }, (_, i) => (
-                      <option key={i} value={i + 1}>
-                        {i + 1}
-                        {i === ov.library.courses.length ? " (last)" : ""}
-                      </option>
-                    ))}
-                  </Select>
+              </Row>
+            </Sheet>
+          </Step>
+
+          <Step
+            id="look"
+            n={2}
+            title="Colour and cover"
+            lede={
+              editor
+                ? "The colour runs through the course’s pages; the drawing goes on its cover."
+                : "Editors and owners choose colours and covers."
+            }
+          >
+            <Sheet>
+              <Row label="Colour" stack>
+                {() => (
+                  <TonePicker
+                    value={course.tone}
+                    onChange={(tone) => set({ tone })}
+                    disabled={!editor}
+                  />
                 )}
-              </Field>
-            ) : null}
-          </section>
+              </Row>
+              <Row label="Cover drawing" stack>
+                {() => (
+                  <ArtPicker
+                    value={course.cover.art}
+                    tone={course.tone}
+                    onChange={(art: CoverArt) => set({ cover: { art } })}
+                    disabled={!editor}
+                  />
+                )}
+              </Row>
+            </Sheet>
+          </Step>
 
-          <section>
-            <h2 className="label text-ink">Colour</h2>
-            <div className="mt-3">
-              <TonePicker value={course.tone} onChange={(tone) => set({ tone })} disabled={!editor} />
-            </div>
-            <h2 className="label mt-8 text-ink">Cover drawing</h2>
-            {!editor ? <p className="mt-1 text-sm text-muted">Editors and owners choose colours and covers.</p> : null}
-            <div className="mt-3">
-              <ArtPicker value={course.cover.art} tone={course.tone} onChange={(art: CoverArt) => set({ cover: { art } })} disabled={!editor} />
-            </div>
-          </section>
-
-          <section>
-            <div className="flex items-baseline gap-3">
-              <h2 className="label text-ink">The plan</h2>
-              <span className="flex-1 border-b-[1.5px] border-dotted border-line-2" />
-              <span className="label">1 to 6 parts · 1 to 8 lessons each</span>
-            </div>
-            <ol className="mt-4 space-y-8">
+          <Step
+            id="plan"
+            n={3}
+            title="Sketch the plan"
+            lede="1 to 6 parts, 1 to 8 lessons each. A planned lesson is a working title and the question it will answer."
+          >
+            <ol className="space-y-5">
               {course.modules.map((m, i) => (
-                <li key={i} className="rounded-md bg-sheet p-4 shadow-[inset_0_0_0_1px_var(--color-line)] sm:p-5">
-                  <div className="flex items-center gap-2.5">
-                    <i className="size-2.5 rounded-[2.5px] bg-tone-vivid" aria-hidden="true" />
-                    <span className="label text-ink">Part {i + 1}</span>
-                    <span className="flex-1" />
-                    <Button kind="quiet" size="sm" disabled={i === 0} onClick={() => set({ modules: move(course.modules, i, -1) })} aria-label={`Move part ${i + 1} up`}>
-                      ↑
-                    </Button>
-                    <Button kind="quiet" size="sm" disabled={i === course.modules.length - 1} onClick={() => set({ modules: move(course.modules, i, 1) })} aria-label={`Move part ${i + 1} down`}>
-                      ↓
-                    </Button>
-                    <Button kind="quiet" size="sm" disabled={course.modules.length < 2 || m.lessons.some(written)} title={m.lessons.some(written) ? "Move its written lessons first" : undefined} onClick={() => setModule(i, null)}>
-                      Remove
-                    </Button>
-                  </div>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-                    <Input aria-label={`Part ${i + 1} title`} placeholder="Part title" value={m.title} onChange={(e) => setModule(i, { ...m, title: e.target.value })} />
-                    <Input aria-label={`Part ${i + 1} summary`} placeholder="One line on what it covers" value={m.blurb} onChange={(e) => setModule(i, { ...m, blurb: e.target.value })} />
-                  </div>
-                  <ol className="mt-4 space-y-2">
-                    {m.lessons.map((l, j) => (
-                      <li key={j} className="flex items-start gap-2.5">
-                        <Marker mark={written(l) ? "live" : "planned"} className="mt-[17px]" />
-                        {typeof l === "string" ? (
-                          <p className="flex min-h-11 flex-1 items-center text-ui">
-                            {ov.lessons[l]?.title ?? l}
-                            <span className="label ml-2">written</span>
-                          </p>
-                        ) : (
-                          <div className="grid flex-1 gap-2 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-                            <Input aria-label="Lesson title" placeholder="Working title" value={l.planned} onChange={(e) => setModule(i, { ...m, lessons: m.lessons.map((x, k) => (k === j ? { ...l, planned: e.target.value } : x)) })} />
-                            <Input aria-label="The question it answers" placeholder="The question it will answer?" value={l.question} onChange={(e) => setModule(i, { ...m, lessons: m.lessons.map((x, k) => (k === j ? { ...l, question: e.target.value } : x)) })} />
+                <li key={i}>
+                  <Sheet>
+                    <div className="flex items-center gap-2 px-5 pb-1 pt-4 sm:px-6">
+                      <i
+                        className="size-2.5 rounded-[2.5px] bg-tone-vivid"
+                        aria-hidden="true"
+                      />
+                      <span className="label text-ink">Part {i + 1}</span>
+                      <span className="flex-1" />
+                      <IconButton
+                        label={`Move part ${i + 1} up`}
+                        disabled={i === 0}
+                        onClick={() =>
+                          set({ modules: move(course.modules, i, -1) })
+                        }
+                      >
+                        <ArrowUp size={15} />
+                      </IconButton>
+                      <IconButton
+                        label={`Move part ${i + 1} down`}
+                        disabled={i === course.modules.length - 1}
+                        onClick={() =>
+                          set({ modules: move(course.modules, i, 1) })
+                        }
+                      >
+                        <ArrowDown size={15} />
+                      </IconButton>
+                      <IconButton
+                        label={
+                          m.lessons.some(written)
+                            ? "Move its written lessons first"
+                            : `Remove part ${i + 1}`
+                        }
+                        disabled={
+                          course.modules.length < 2 || m.lessons.some(written)
+                        }
+                        onClick={() => setModule(i, null)}
+                      >
+                        <X size={15} />
+                      </IconButton>
+                    </div>
+                    <div className="grid gap-3 px-5 pb-4 pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:px-6">
+                      <Input
+                        aria-label={`Part ${i + 1} title`}
+                        placeholder="Part title"
+                        value={m.title}
+                        onChange={(e) =>
+                          setModule(i, { ...m, title: e.target.value })
+                        }
+                      />
+                      <Input
+                        aria-label={`Part ${i + 1} summary`}
+                        placeholder="One line on what it covers"
+                        value={m.blurb}
+                        onChange={(e) =>
+                          setModule(i, { ...m, blurb: e.target.value })
+                        }
+                      />
+                    </div>
+                    <ol className="space-y-2 bg-sheet-2/50 px-5 py-4 sm:px-6">
+                      {m.lessons.map((l, j) => (
+                        <li key={j} className="flex items-start gap-3">
+                          <Marker
+                            mark={written(l) ? "live" : "planned"}
+                            className="mt-[19px]"
+                          />
+                          {typeof l === "string" ? (
+                            <p className="flex min-h-11 flex-1 items-center text-ui">
+                              {ov.lessons[l]?.title ?? l}
+                              <span className="label ml-2">written</span>
+                            </p>
+                          ) : (
+                            <div className="grid flex-1 gap-2 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+                              <Input
+                                aria-label={`Part ${i + 1}, lesson ${j + 1} title`}
+                                placeholder="Working title"
+                                value={l.planned}
+                                onChange={(e) =>
+                                  editLesson(i, m, j, {
+                                    planned: e.target.value,
+                                  })
+                                }
+                              />
+                              <Input
+                                aria-label={`Part ${i + 1}, lesson ${j + 1} question`}
+                                placeholder="The question it will answer?"
+                                value={l.question}
+                                onChange={(e) =>
+                                  editLesson(i, m, j, {
+                                    question: e.target.value,
+                                  })
+                                }
+                              />
+                            </div>
+                          )}
+                          <div className="mt-1 flex shrink-0">
+                            <IconButton
+                              label="Move lesson up"
+                              disabled={j === 0}
+                              onClick={() =>
+                                setModule(i, {
+                                  ...m,
+                                  lessons: move(m.lessons, j, -1),
+                                })
+                              }
+                            >
+                              <ArrowUp size={15} />
+                            </IconButton>
+                            <IconButton
+                              label="Remove lesson"
+                              disabled={
+                                m.lessons.length < 2 || (written(l) && !editor)
+                              }
+                              onClick={() =>
+                                setModule(i, {
+                                  ...m,
+                                  lessons: m.lessons.filter((_, k) => k !== j),
+                                })
+                              }
+                            >
+                              <X size={15} />
+                            </IconButton>
                           </div>
-                        )}
-                        <div className="flex shrink-0">
-                          <Button kind="quiet" size="sm" disabled={j === 0} onClick={() => setModule(i, { ...m, lessons: move(m.lessons, j, -1) })} aria-label="Move lesson up">
-                            ↑
-                          </Button>
-                          <Button kind="quiet" size="sm" disabled={m.lessons.length < 2 || (written(l) && !editor)} onClick={() => setModule(i, { ...m, lessons: m.lessons.filter((_, k) => k !== j) })} aria-label="Remove lesson">
-                            ×
-                          </Button>
-                        </div>
+                        </li>
+                      ))}
+                      <li>
+                        <Button
+                          kind="quiet"
+                          size="sm"
+                          className="-ml-2.5"
+                          disabled={m.lessons.length >= 8}
+                          onClick={() =>
+                            setModule(i, {
+                              ...m,
+                              lessons: [
+                                ...m.lessons,
+                                { planned: "", question: "" },
+                              ],
+                            })
+                          }
+                        >
+                          <Plus size={14} /> Plan a lesson
+                        </Button>
                       </li>
-                    ))}
-                  </ol>
-                  <Button kind="quiet" size="sm" className="mt-2" disabled={m.lessons.length >= 8} onClick={() => setModule(i, { ...m, lessons: [...m.lessons, { planned: "", question: "" }] })}>
-                    + Plan a lesson
-                  </Button>
+                    </ol>
+                  </Sheet>
                 </li>
               ))}
             </ol>
-            <Button kind="line" size="sm" className="mt-4" disabled={course.modules.length >= 6} onClick={() => set({ modules: [...course.modules, { title: "", blurb: "", lessons: [{ planned: "", question: "" }] }] })}>
-              + Add a part
+            <Button
+              kind="line"
+              size="sm"
+              className="mt-5"
+              disabled={course.modules.length >= 6}
+              onClick={() =>
+                set({
+                  modules: [
+                    ...course.modules,
+                    {
+                      title: "",
+                      blurb: "",
+                      lessons: [{ planned: "", question: "" }],
+                    },
+                  ],
+                })
+              }
+            >
+              <Plus size={14} /> Add a part
             </Button>
-          </section>
+          </Step>
 
-          <section className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-md bg-sheet/95 p-3 shadow-[0_0_0_1px_var(--color-line),0_20px_40px_-24px_rgb(48_36_22/0.5)] backdrop-blur">
-            <Button onClick={save} busy={busy} disabled={!ov.connected || problems.length > 0 || (!touched && !isNew)}>
-              {isNew ? "Create as a draft" : draft ? `Save to draft #${draft}` : "Save as a draft"}
+          <section className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-lg bg-sheet/90 p-2.5 pl-4 shadow-[0_0_0_1px_var(--color-line),0_20px_40px_-24px_rgb(48_36_22/0.5)] backdrop-blur-md">
+            {show ? <div className="w-full">{show}</div> : null}
+            <p className="min-w-0 flex-1 text-sm" aria-live="polite">
+              {!ov.connected ? (
+                <span className="text-muted">
+                  Saving needs GitHub connected.
+                </span>
+              ) : saved && !touched ? (
+                <span className="text-ink-2">
+                  Saved to draft #{saved.draft}.{" "}
+                  <Link href="/admin/review" className="link">
+                    Review and publish
+                  </Link>
+                </span>
+              ) : problems.length ? (
+                <span className={tried ? "text-pen" : "text-ink-2"}>
+                  <span className="font-mono text-2xs uppercase tracking-label">
+                    {problems.length} to fix
+                  </span>
+                  <span className={tried ? "" : "text-muted"}> · {cap(problems[0])}</span>
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-ink-2">
+                  <Check size={14} weight="bold" className="text-green" />{" "}
+                  Ready. Nothing goes live until it’s published.
+                </span>
+              )}
+            </p>
+            <Button
+              onClick={save}
+              busy={busy}
+              disabled={!ov.connected || (!touched && !isNew)}
+            >
+              {isNew
+                ? "Create as a draft"
+                : draft
+                  ? `Save to draft #${draft}`
+                  : "Save as a draft"}
             </Button>
-            {problems.length ? <span className="text-sm text-pen">{problems.length} to fix: {problems[0]}</span> : !ov.connected ? <span className="text-sm text-muted">Saving needs GitHub connected.</span> : saved ? (
-              <span className="text-sm text-ink-2">
-                Saved to draft #{saved.draft}.{" "}
-                <Link href="/admin/review" className="link">
-                  Review and publish
-                </Link>
-              </span>
-            ) : <span className="text-sm text-muted">Nothing goes live until it’s published.</span>}
           </section>
-          {show}
-          {problems.length > 1 && touched ? <Notice kind="note" problems={problems}>Still to fix</Notice> : null}
 
           {!isNew && can(user, "owner") ? (
             <section className="border-t border-line pt-8">
               <h2 className="label text-pen">Remove this course</h2>
-              <p className="mt-1.5 text-sm text-ink-2">Takes it out of the library. Its written lessons stay and can go in another course. Saved as a draft, so it can still be discarded.</p>
-              <Button kind="danger" size="sm" className="mt-3" onClick={remove} busy={busy} disabled={!ov.connected}>
+              <p className="mt-1.5 text-sm text-ink-2">
+                Takes it out of the library. Its written lessons stay and can go
+                in another course. Saved as a draft, so it can still be
+                discarded.
+              </p>
+              <Button
+                kind="danger"
+                size="sm"
+                className="mt-3"
+                onClick={remove}
+                busy={busy}
+                disabled={!ov.connected}
+              >
                 Remove course
               </Button>
             </section>
@@ -302,3 +722,69 @@ export default function CourseEditor() {
   );
 }
 
+const slugOf = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Which step a rule from checkCourse belongs to, to scroll there. */
+const stepOf = (problem: string) =>
+  /^(part|a course has)/.test(problem)
+    ? "plan"
+    : /^(tone|cover)/.test(problem)
+      ? "look"
+      : "name";
+
+function Step({
+  id,
+  n,
+  title,
+  lede,
+  children,
+}: {
+  id: string;
+  n: number;
+  title: string;
+  lede?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-h`}
+      className="scroll-mt-[calc(var(--studio-top)+24px)]"
+    >
+      <p className="label">Step {n} of 3</p>
+      <h2 id={`${id}-h`} className="head mt-1.5 text-h2">
+        {title}
+      </h2>
+      {lede ? (
+        <p className="mt-1.5 max-w-[560px] text-sm text-muted">{lede}</p>
+      ) : null}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+function IconButton({
+  label,
+  children,
+  ...rest
+}: {
+  label: string;
+  children: ReactNode;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      {...rest}
+      className="grid size-9 place-items-center rounded-[7px] text-muted transition-colors hover:bg-sheet-2 hover:text-ink disabled:pointer-events-none disabled:opacity-35"
+    >
+      {children}
+    </button>
+  );
+}
