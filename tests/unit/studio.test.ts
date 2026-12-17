@@ -113,11 +113,12 @@ function fakeGitHub(files: Record<string, string>) {
       prs[Number(m[1]) - 1].merged = true;
       return json({ merged: true });
     }
-    if ((m = /^\/commits\/(.+)\/check-runs/.exec(path))) return json({ check_runs: [{ name: "check", status: "completed", conclusion: checks.state }] });
+    if ((m = /^\/commits\/(.+)\/check-runs/.exec(path))) return checks.private ? json({ message: "Resource not accessible by personal access token" }, 403) : json({ check_runs: [{ name: "check", status: "completed", conclusion: checks.state }] });
+    if (path.startsWith("/actions/runs?head_sha=")) return json({ workflow_runs: [{ name: "Check", status: "completed", conclusion: checks.state }] });
     if (/^\/issues\/\d+\/comments$/.test(path)) return json({});
     return json({ message: `unhandled ${method} ${path}` }, 500);
   });
-  const checks = { state: "success" };
+  const checks = { state: "success", private: false };
   return { fetch, branches, prs, checks };
 }
 
@@ -188,6 +189,15 @@ describe("content operations (against a fake GitHub)", () => {
   it("publishes only once the checks pass", async () => {
     await content.planLesson(env, writer, { course: "web", part: 1, title: "IP addresses", question: "What is an IP address, really?" });
     await expect(content.publish(env, writer, 1)).rejects.toThrow(/editor/);
+    gh.checks.state = "failure";
+    await expect(content.publish(env, owner, 1)).rejects.toThrow(/failed its checks/);
+    gh.checks.state = "success";
+    await expect(content.publish(env, owner, 1)).resolves.toMatchObject({ published: true });
+  });
+
+  it("reads a draft's checks from Actions when check runs are closed to the token", async () => {
+    await content.planLesson(env, writer, { course: "web", part: 1, title: "IP addresses", question: "What is an IP address, really?" });
+    gh.checks.private = true;
     gh.checks.state = "failure";
     await expect(content.publish(env, owner, 1)).rejects.toThrow(/failed its checks/);
     gh.checks.state = "success";
