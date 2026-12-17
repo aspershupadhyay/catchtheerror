@@ -31,7 +31,15 @@ export function railFor(l: Lesson): { course: CurriculumCourse; modules: Curricu
       .map((m) => ({
         n: m.n,
         title: m.title,
-        entries: written(m).map((x) => ({ kind: "lesson" as const, slug: x.slug, short: x.short, code: x.code, minutes: x.minutes, href: x.href })),
+        entries: written(m).map((x) => ({
+          kind: "lesson" as const,
+          slug: x.slug,
+          short: x.short,
+          code: x.code,
+          minutes: x.minutes,
+          href: x.href,
+          figure: figureFor(x.slug, x.cover),
+        })),
       }))
       .filter((m) => m.entries.length),
   };

@@ -6,7 +6,7 @@ export type ReaderLink = { href: string; title: string } | null;
 export type ReaderData = {
   /** the lesson on the page */
   current: string;
-  /** its course, for the path at the top of the lesson */
+  /** its course and part, for the path at the top of the lesson */
   course: { title: string; href: string };
   /** its part */
   group: string;
@@ -15,7 +15,6 @@ export type ReaderData = {
   next: ReaderLink;
 };
 
-/** The five reading sizes the Aa panel steps through; the default is the second. The sizes live in styles/reader.css. */
-export const SIZES = ["Small", "Default", "Large", "Larger", "Largest"] as const;
+/** The reading sizes in styles/reader.css. The bar's Ab switches between the default and the large one. */
 export const DEFAULT_SIZE = 1;
-export type Face = "serif" | "sans";
+export const LARGE_SIZE = 2;
