@@ -192,7 +192,7 @@ export default function SiteSettings() {
           </dl>
           <div className="mt-5 space-y-3 text-sm text-ink-2">
             <p>
-              <b className="font-medium text-ink">GitHub</b> lets the studio save drafts. Make a fine-grained token for this repository only, with Contents and Pull requests set to read and write, then run:
+              <b className="font-medium text-ink">GitHub</b> lets the studio save drafts. Make a fine-grained token for this repository only, with Contents and Pull requests set to read and write, and Checks to read-only, then run:
             </p>
             <pre className="overflow-x-auto rounded-sm bg-sheet-2 p-3 font-mono text-2xs">npx wrangler secret put GITHUB_TOKEN</pre>
             <p>
