@@ -1,0 +1,183 @@
+export const meta = {
+  slug: "softmax",
+  title: "Softmax",
+  description:
+    "How a model turns raw scores into chances that add up to 100%, what temperature does to them, and the one-line trick that keeps the maths from overflowing.",
+  question: "How does a model turn a list of raw scores into chances that add up to 100%?",
+  myth: "The biggest score just wins.",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-17",
+  short: "Softmax",
+  cover: { art: "shares", tone: "sky", title: "Softmax", kicker: "scores into chances" },
+};
+
+You type "The cat sat on the" and a language model has to pick the next word. It doesn't pick straight away. First it gives every word it knows a score, called a <Term id="logit">logit</Term>. Scores can be any number, even negative, so on their own they aren't chances. Softmax is the step that turns them into chances, and it does it in two moves.
+
+## From scores to chances
+
+Take four of the model's scores for the next word. The first move raises the number e (about 2.718) to the power of each score. That makes every result positive, and it stretches the gaps: a score one point higher ends up about 2.7 times bigger. The second move adds those results up and divides each one by the total, so they share 100% between them.
+
+<DataTable
+  cols={["Next word", "Score", "e to the score", "Chance"]}
+  rows={[
+    ["mat", "3.2", "24.53", "64.1%"],
+    ["floor", "2.1", "8.17", "21.3%"],
+    ["sofa", "1.6", "4.95", "12.9%"],
+    ["moon", "−0.5", "0.61", "1.6%"],
+  ]}
+  bar={3}
+  mark={0}
+  total={["Total", "", "38.26", "100%"]}
+  caption="Four of the model's scores for the next word. The scores are made up for the example; the maths is exact."
+/>
+
+Written as a formula, that's the whole of softmax. Each word's chance is its own raised score, divided by the sum of everyone's:
+
+<Formula
+  tex="p_i = \frac{\class{k1}{e^{z_i}}}{\class{k2}{\sum_j e^{z_j}}}"
+  keys={[
+    "Top: raise e to this word's score. Every result is positive, and bigger scores grow much faster.",
+    "Bottom: add the same thing up for every word. Dividing by it makes the chances total exactly 1.",
+  ]}
+/>
+
+<Steps label="Softmax, one step at a time">
+<Step title="Start with the scores">
+mat 3.2, floor 2.1, sofa 1.6, moon −0.5. They don't add up to anything in particular, and one is negative.
+</Step>
+<Step title="Raise e to each score">
+24.53, 8.17, 4.95 and 0.61. All positive now, and mat's lead has grown: it was 1.1 points ahead of floor, now it's three times as big.
+</Step>
+<Step title="Add them up">
+24.53 + 8.17 + 4.95 + 0.61 = 38.26. This is the total every word will share.
+</Step>
+<Step title="Divide each by the total">
+24.53 ÷ 38.26 = 64.1% for mat, then 21.3%, 12.9% and 1.6%. They add up to 100%, and the order of the scores is kept.
+</Step>
+</Steps>
+
+<Key>softmax doesn't pick a winner. It keeps every option alive and says how likely each one is. "mat" is the favourite, but "moon" still has a 1.6% chance.</Key>
+
+<Checkpoint
+  question="Add 10 to every score. What happens to the chances?"
+  options={["Nothing changes", "“mat” gets more likely", "They even out"]}
+  answer={0}
+  explain="Adding 10 multiplies every raised score by the same number (e¹⁰), so it cancels when you divide by the total. Only the gaps between scores matter. That fact is what makes the overflow fix later in this lesson safe."
+/>
+
+## Turn the temperature
+
+Many models divide every score by a number before softmax. It's called the <Term id="temperature">temperature</Term>, written T. Below 1, the gaps between scores grow and the favourite takes almost everything. Above 1, the gaps shrink and the chances even out, so the model picks less likely words more often. Drag it:
+
+<TemperatureDial words={["mat", "floor", "sofa", "moon"]} scores={[3.2, 2.1, 1.6, -0.5]} />
+
+The same thing across the whole dial: the favourite's chance falls as the temperature rises, and the outsider's climbs.
+
+<LineChart
+  label="Chance as the temperature changes"
+  series={[
+    { name: "mat (the favourite)", data: [[0.1, 100.0], [0.2, 99.6], [0.3, 97.1], [0.4, 92.4], [0.5, 86.8], [0.6, 81.2], [0.7, 76.1], [0.8, 71.5], [0.9, 67.6], [1, 64.1], [1.1, 61.1], [1.2, 58.5], [1.3, 56.2], [1.4, 54.2], [1.5, 52.4], [1.6, 50.8], [1.7, 49.3], [1.8, 48.0], [1.9, 46.9], [2, 45.8], [2.1, 44.8], [2.2, 43.9], [2.3, 43.1], [2.4, 42.4], [2.5, 41.7], [2.6, 41.0], [2.7, 40.4], [2.8, 39.9], [2.9, 39.4], [3, 38.9]] },
+    { name: "moon (the outsider)", data: [[0.1, 0.0], [0.2, 0.0], [0.3, 0.0], [0.4, 0.0], [0.5, 0.1], [0.6, 0.2], [0.7, 0.4], [0.8, 0.7], [0.9, 1.1], [1, 1.6], [1.1, 2.1], [1.2, 2.7], [1.3, 3.3], [1.4, 3.9], [1.5, 4.4], [1.6, 5.0], [1.7, 5.6], [1.8, 6.1], [1.9, 6.7], [2, 7.2], [2.1, 7.7], [2.2, 8.2], [2.3, 8.6], [2.4, 9.1], [2.5, 9.5], [2.6, 9.9], [2.7, 10.3], [2.8, 10.6], [2.9, 11.0], [3, 11.3]] },
+  ]}
+  x="temperature"
+  y="chance, %"
+  from={0}
+  to={100}
+  note={{ at: 1, text: "T = 1: plain softmax, 64.1%" }}
+  caption="The four scores from the table, worked out at every temperature from 0.1 to 3."
+/>
+
+<Checkpoint
+  question="You want the most predictable answer every time. Temperature up or down?"
+  options={["Down, below 1", "Up, above 1"]}
+  answer={0}
+  explain="A low temperature widens the gaps, so the favourite wins almost every time. Near zero it always wins, which is the same as just taking the top score."
+/>
+
+## Why not just take the top score
+
+If the model only ever needs one word, why bother with chances at all? Because the chances carry information the top score throws away.
+
+<Compare>
+<Side title="Take the top score">
+mat 100%, every other word 0%. Nothing says whether floor was a close second or nowhere near. There's no room for variety, and during training there's no signal for how wrong the other words were.
+</Side>
+<Side title="Softmax">
+mat 64.1%, floor 21.3%, sofa 12.9%, moon 1.6%. You can see how sure the model is, sample a different word now and then, and train it by nudging each chance up or down.
+</Side>
+</Compare>
+
+<Mistake title="“The biggest score just wins.”">
+Only if you choose to read it that way. Softmax gives every option a share, and the model's sampling settings decide what to do with those shares. At a temperature near zero the biggest score does win every time; at higher temperatures the runners-up get picked too.
+</Mistake>
+
+## In code
+
+Two lines in PyTorch. The NumPy version shows the trick every library uses under the hood.
+
+<CodeTabs>
+
+```python file=softmax.py mark=4
+import torch
+
+scores = torch.tensor([3.2, 2.1, 1.6, -0.5])
+probs = torch.softmax(scores, dim=0)
+print(probs)
+```
+
+```output
+tensor([0.6412, 0.2134, 0.1295, 0.0159])
+```
+
+```python file=by_hand.py mark=4
+import numpy as np
+
+scores = np.array([3.2, 2.1, 1.6, -0.5])
+shifted = scores - scores.max()   # the largest score becomes 0
+probs = np.exp(shifted) / np.exp(shifted).sum()
+print(probs.round(3))
+```
+
+```output
+[0.641 0.213 0.129 0.016]
+```
+
+</CodeTabs>
+
+Why subtract the largest score first? Because e grows so fast that big scores break the arithmetic. A normal 64-bit number can't hold anything past about e⁷⁰⁹, so e¹⁰⁰⁰ becomes infinity, and infinity divided by infinity is "not a number":
+
+```console
+$ python -c "import numpy as np; z = np.array([1000.0, 999.0]); print(np.exp(z) / np.exp(z).sum())"
+<string>:1: RuntimeWarning: overflow encountered in exp
+<string>:1: RuntimeWarning: invalid value encountered in divide
+[nan nan]
+```
+
+<Stats>
+<Stat value="1.000" label="What softmax's chances always add up to" source="by definition" />
+<Stat value="e⁷⁰⁹" label="Near the largest power of e a 64-bit float can hold" source="IEEE 754 double" />
+</Stats>
+
+<Pair>
+<Mistake title="“np.exp on the raw scores is fine.”">
+It is, until a score passes about 709. Then e to that score overflows to infinity, and every chance comes out as NaN.
+</Mistake>
+<Fix title="Subtract the largest score first">
+It changes nothing (checkpoint 1 showed why) and keeps every number between 0 and 1. With the fix, the scores above give 73.1% and 26.9%.
+</Fix>
+</Pair>
+
+<Quiz
+  question="A model scores three words 2, 2 and 0. What does softmax give the first word?"
+  options={["50%", "Just under 50%", "100%", "33%"]}
+  answer={1}
+  explain="e² ≈ 7.39 for each of the first two and e⁰ = 1 for the third. 7.39 ÷ (7.39 + 7.39 + 1) ≈ 46.8%: the two tied words split almost everything, and the third still keeps a small share."
+/>
+
+<Sources>
+- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning, section 6.2.2.3: Softmax units](https://www.deeplearningbook.org/contents/mlp.html) (2016): the definition of softmax and why models use it to choose among options.
+- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning, section 4.1: Overflow and underflow](https://www.deeplearningbook.org/contents/numerical.html) (2016): why subtracting the largest score keeps softmax from overflowing.
+- Geoffrey Hinton, Oriol Vinyals and Jeff Dean, [Distilling the Knowledge in a Neural Network](https://arxiv.org/abs/1503.02531) (2015): dividing scores by a temperature to soften the chances.
+- PyTorch, [torch.nn.functional.softmax](https://pytorch.org/docs/stable/generated/torch.nn.functional.softmax.html): the function used in the code above.
+</Sources>

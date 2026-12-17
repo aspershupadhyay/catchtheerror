@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 // the generated covers, and the home page's moving headline. Desktop project only: each test sets its own viewport.
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "sets its own viewport"));
 
-const KEY = ["/", "/learn", "/learn/web", "/learn/ai/tokens", "/learn/ai/prompt-injection", "/glossary", "/about"];
+const KEY = ["/", "/learn", "/learn/web", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/glossary", "/about"];
 const WIDTHS = [320, 375, 414, 768, 1024, 1280, 1440, 1920, 2560];
 
 for (const path of KEY) {

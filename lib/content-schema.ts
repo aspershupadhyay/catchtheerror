@@ -15,6 +15,7 @@ export const COVER_ARTS = {
   pieces: "a sentence cut into pieces",
   bars: "bars with their noise",
   decay: "bars shrinking step by step",
+  shares: "scores turned into shares of one whole",
   page: "a page with one line that gives orders",
   route: "four stops on a route",
   exchange: "a request and its answer",

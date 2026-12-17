@@ -11,6 +11,7 @@ import LessonBar, { type BarTile } from "@/components/learn/LessonBar";
 import { CourseCover } from "@/components/Tiles";
 import { lessonHealth } from "@/lib/studio";
 import Toc from "@/components/Toc";
+import { CheckpointCount } from "@/components/mdx/kit/Interactive";
 import { COURSES, courseBySlug, LESSONS, type Lesson } from "@/lib/courses";
 import { day, isoDay } from "@/lib/format";
 import { breadcrumbs, graph } from "@/lib/seo";
@@ -142,6 +143,7 @@ export default async function LessonPage({ params }: Props) {
                 {sources ? ` · ${sources} sources` : ""}
                 <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
               </p>
+              <CheckpointCount className="mt-3 justify-center" />
               {next ? (
                 <Link
                   href={next.href}
@@ -185,6 +187,7 @@ export default async function LessonPage({ params }: Props) {
 
           <aside className="hidden xl:sticky xl:top-[calc(var(--spacing-header)+40px)] xl:block xl:self-start xl:pt-1">
             <Toc target="#lesson-body" />
+            <CheckpointCount className="mt-6 border-t border-line pt-4" />
           </aside>
         </div>
       </article>

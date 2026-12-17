@@ -190,3 +190,21 @@ They use the same contents language: mono labels, dotted leaders, tiles as bulle
   drawn with the logo's tiles, three contents columns, the legal line, and the wordmark faded large at the bottom.
 
 All copy and links for these come from `lib/site.ts`; all counts from `lib/nav.ts`.
+
+## The lesson kit
+
+Every visual a lesson can use, in `components/mdx/kit/` and `components/mdx/Code.tsx`. The list with snippets, and
+what each is for, is `BLOCKS` in `lib/lesson-rules.ts`: the Studio's editor and Claude (through the MCP server) read
+the same list, so a new block shows up in both.
+
+- **One look:** paper cards (`bg-sheet`, `shadow-paper`, `ring-line`), mono labels led by the tilted tile, the course's
+  colour for the thing that matters, red only for a mistake. One dark card per page at most: the key idea.
+- **Code** is a dark box in both modes. Fences take `file=` and `mark=`; ` ```output ` joins the box above; ` ```diff `
+  and ` ```console ` have their own styles; `<CodeTabs>` shows one version at a time. Highlighting happens at build time.
+- **Charts** (`LineChart`, `Bars`, `DataTable`) are drawn at build time. Lines are SVG stretched to the box, labels are
+  HTML, so text stays at reading size on a phone. Each carries its numbers as a hidden table for screen readers.
+  Placeholder numbers must be marked `example`.
+- **Maths** (`Formula`, `M`) is TeX turned into MathML at build time by Temml. Only `\class{k1|k2|k3}` is trusted.
+- **Checkpoints** are one-tap questions; they and `Quiz` are counted in the "On this page" rail and at the end.
+- **Glossary words** (`<Term id>`) must exist in `lib/glossary.ts`, or the build stops.
+- The maths behind them (scales, softmax, error-bar verdicts) is `lib/mdx/kit.ts`, tested in `tests/unit/kit.test.ts`.
