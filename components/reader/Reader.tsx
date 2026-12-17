@@ -10,8 +10,7 @@ import { DEFAULT_SIZE, LARGE_SIZE, type ReaderData } from "./types";
 
 // The chapter reader: every lesson page, under the site's menu bar. The lesson (the <article>) and the course rail are
 // rendered on the server and passed in; this adds the lesson's bars and their settings, the ruler, the margin
-// definitions, the enlarged figures and the sounds around them. Once the lesson's path has scrolled away the course
-// rail's title turns into it (.far); once the title has, the site's bar steps back (html.rd-in) and the lesson's reading
+// definitions, the enlarged figures and the sounds around them. Once the lesson's title has scrolled away, the site's bar steps back (html.rd-in) and the lesson's reading
 // bar takes its place. Layouts: 1024px and up (course rail | lesson | ruler),
 // 640-1023px (the course in a drawer), under 640px (no card, sections from a dock at the bottom). styles/reader.css
 // holds every size and colour, the five reading sizes included.
@@ -34,7 +33,6 @@ export default function Reader({ data, sidebar, style, children }: Props) {
   const [mute, setMute] = useState(false);
   const [big, setBig] = useState(false);
   const [tools, setTools] = useState(false);
-  const [far, setFar] = useState(false); // the lesson's path has scrolled away
   const [moved, setMoved] = useState(false); // scrolled at all: the first arrow can go back to the top
   const [inside, setInside] = useState(false); // reading: the lesson's title has scrolled away
   const [sec, setSec] = useState({ at: -1, total: 0 });
@@ -174,8 +172,6 @@ export default function Reader({ data, sidebar, style, children }: Props) {
       if (!a) return;
       const head = a.querySelector("header");
       const on = !!head && head.getBoundingClientRect().bottom < HEAD;
-      const bar = root.current?.querySelector(".rd-bar");
-      setFar(!!bar && bar.getBoundingClientRect().bottom < HEAD);
       setMoved(scrollY > 4);
       setInside(on);
       document.documentElement.classList.toggle("rd-in", on);
@@ -287,7 +283,7 @@ export default function Reader({ data, sidebar, style, children }: Props) {
     },
   };
 
-  const cls = ["rd", menu && "menu", secs && "secs", read && "read", mute && "mute", far && "far", inside && "in"].filter(Boolean).join(" ");
+  const cls = ["rd", menu && "menu", secs && "secs", read && "read", mute && "mute", inside && "in"].filter(Boolean).join(" ");
 
   return (
     <div ref={root} className={cls} style={style} data-size={big ? LARGE_SIZE : DEFAULT_SIZE}>

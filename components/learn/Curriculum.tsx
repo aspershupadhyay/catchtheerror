@@ -15,8 +15,7 @@ type Lesson = Extract<CurriculumEntry, { kind: "lesson" }>;
 // The course beside every lesson, set like the contents page at the front of a book, in three steps of size: the
 // course's name, then each part (both in the reader's serif), then the part's lessons in its mono, every title running
 // along a dotted line to its minutes. Lessons you've finished swap their minutes for a tick; the one you're reading is
-// in the course's colour. Once the lesson's own path has scrolled off the page, the name turns into that path (the
-// course / the part), shown by the reader's .far class.
+// in the course's colour.
 //
 // Rest on a lesson for a moment and its preview card comes up, with its drawing; the rest of the rail blurs behind it.
 // Moving straight on to another lesson swaps the card at once; leave the lessons and the next one waits again.
@@ -87,14 +86,6 @@ export default function Curriculum({ course, modules, current }: { course: Curri
             {finished} of {lessons.length} read <i>·</i> {course.minutes} min
           </p>
         </div>
-        {part ? (
-          <p className="path" aria-hidden="true">
-            <Link href={course.href} tabIndex={-1}>
-              {course.title}
-            </Link>{" "}
-            <i>/</i> <span>{part.title}</span>
-          </p>
-        ) : null}
       </div>
 
       <ol className="parts">

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { mono, pixel, sans } from "@/app/fonts";
+import { preload } from "react-dom";
+import { departure } from "@/app/fonts";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SITE } from "@/lib/site";
 import "@/styles/globals.css";
@@ -37,9 +38,11 @@ export const viewport: Viewport = {
 // The document only: fonts, theme and styles. The public site's menu bar and footer are in app/(site)/layout.tsx; the
 // studio (app/admin) has its own.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // the reading face's upright file, on every page; its italic loads only where italic text appears (styles/globals.css)
+  preload("/fonts/newsreader-v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "" });
   return (
     // suppressHydrationWarning: the theme script may set data-theme on <html> before React hydrates
-    <html lang="en" className={`${sans.variable} ${mono.variable} ${pixel.variable}`} suppressHydrationWarning>
+    <html lang="en" className={departure.variable} suppressHydrationWarning>
       <head>
         {/* applies a saved light/dark choice before the first paint; its hash is allowed by the page's CSP */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

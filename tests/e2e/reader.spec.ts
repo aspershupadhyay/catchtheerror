@@ -190,19 +190,6 @@ test("reader: the arrows step through the sections, back to the top", async ({ p
   await expect(prev).toBeDisabled();
 });
 
-test("reader: once the path scrolls away, the rail's title becomes it", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the rail is a drawer on phones");
-  await page.goto(LESSON);
-  const rd = reader(page);
-  const path = page.locator(".rd-course .path");
-  await expect(path).toBeHidden();
-  await page.evaluate(() => scrollTo(0, 600));
-  await expect(rd).toHaveClass(/\bfar\b/);
-  await expect(path).toBeVisible();
-  await expect(path).toHaveText(/AI from the ground up\s*\/\s*Core intuitions/);
-  await expect(page.locator(".rd-course .lede")).toBeHidden();
-});
-
 test("reader: a lesson's preview waits before it shows, then follows you down the rail", async ({ page, isMobile }) => {
   test.skip(isMobile, "previews are for a mouse");
   await page.goto(LESSON);
