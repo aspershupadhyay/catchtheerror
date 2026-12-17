@@ -1,14 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The chapter reader (components/reader): every lesson page. Its three layouts, the ruler, the margin definitions,
-// the enlarged figures, the previews, the saved choices, and no site menu or footer.
+// The chapter reader (components/reader): every lesson page, under the site's menu bar, beside the course rail. Its
+// three layouts, the ruler, the margin definitions, the enlarged figures, the saved choices, and no footer.
 
 const LESSON = "/learn/ai/softmax";
 const reader = (page: Page) => page.locator(".rd");
 
-test("reader: no site menu or footer; the bar says where you are", async ({ page }) => {
+test("reader: the site's menu bar, no footer; the bar says where you are", async ({ page }) => {
   await page.goto(LESSON);
-  await expect(page.locator("body > header, header.fixed")).toHaveCount(0);
+  await expect(page.locator("header.fixed")).toHaveCount(1);
   await expect(page.locator("footer")).toHaveCount(0);
   await expect(page.locator(".rd-crumb")).toContainText("Softmax");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Softmax");
@@ -18,7 +18,7 @@ test("reader: no site menu or footer; the bar says where you are", async ({ page
 test("reader: the three layouts", async ({ page, isMobile }) => {
   test.skip(isMobile, "sizes the window itself");
   const toc = page.locator(".rd-toc");
-  // 1280px and up: contents | lesson | ruler, side by side
+  // 1024px and up: the course rail | lesson | ruler, side by side
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(LESSON);
   await expect(toc).toBeVisible();
@@ -28,7 +28,7 @@ test("reader: the three layouts", async ({ page, isMobile }) => {
   const r = (await page.locator(".rd-ruler").boundingBox())!;
   expect(t.x + t.width).toBeLessThanOrEqual(a.x);
   expect(a.x + a.width).toBeLessThanOrEqual(r.x);
-  // 640-1279px: the contents become a drawer
+  // 640-1023px: the course becomes a drawer
   await page.setViewportSize({ width: 900, height: 900 });
   await expect(toc).toBeHidden();
   await page.locator(".rd-menu").click();
@@ -91,17 +91,40 @@ test("reader: a figure opens full size with its caption, and closes", async ({ p
   await expect(box).toBeHidden();
 });
 
-test("reader: hovering a lesson in the contents shows its cover", async ({ page, isMobile }) => {
-  test.skip(isMobile, "previews need a mouse");
+test("reader: the course rail marks the lesson you're on, and leads to the others", async ({ page, isMobile }) => {
   await page.goto(LESSON);
-  await page.locator('.rd-toc a[data-slug="tokens"]').hover();
-  const card = page.locator(".rd-card");
-  await expect(card).toHaveClass(/\bon\b/);
-  await expect(card.locator("b")).toHaveText("Tokens");
-  await expect(card.locator("p")).toContainText(/Lesson_\d{3}/);
-  await expect(reader(page)).toHaveClass(/\bpeek\b/);
-  await page.mouse.move(720, 600);
-  await expect(card).not.toHaveClass(/\bon\b/);
+  if (isMobile) await page.locator(".rd-menu").click();
+  const rail = page.getByRole("navigation", { name: "Course" });
+  await expect(rail).toBeVisible();
+  await expect(rail.getByRole("link", { name: /AI from the ground up/ })).toHaveAttribute("href", "/learn/ai");
+  await expect(rail.locator('[aria-current="page"]')).toContainText("Softmax");
+  await rail.getByRole("link", { name: /^Tokens/ }).click();
+  await expect(page).toHaveURL(/\/learn\/ai\/tokens$/);
+  await expect(reader(page)).not.toHaveClass(/\bmenu\b/);
+});
+
+test("reader: the menu bar says where you are and its line fills as you read", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the path is on wide screens");
+  await page.goto("/learn/web/url-to-page");
+  const where = page.getByRole("navigation", { name: "Where you are" });
+  await expect(where).toContainText("How the web works");
+  await expect(where).toContainText("01.01");
+  const read = () => page.locator("header.fixed").evaluate((el) => Number(getComputedStyle(el).getPropertyValue("--read") || 0));
+  expect(await read()).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2));
+  await expect.poll(read).toBeGreaterThan(0.2);
+});
+
+test("reader: the menu bar's path starts where the lesson does, the logo over the course rail", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the grid rule is for wide screens");
+  await page.goto(LESSON);
+  const left = (sel: string) =>
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().left);
+  expect(Math.abs((await left('header nav[aria-label="Where you are"]')) - (await left(".rd-article")))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await left('header a[aria-label$="home"]')) - (await left(".rd-toc")))).toBeLessThanOrEqual(1);
 });
 
 test("reader: sound and text size are remembered", async ({ page }) => {

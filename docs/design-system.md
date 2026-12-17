@@ -211,19 +211,21 @@ the same list, so a new block shows up in both.
 
 ## The chapter reader
 
-Every lesson page is the chapter reader (`components/reader/`, styled by `styles/reader.css`), built from its
-reference design with the same spacing, sizes, colours, motion and sounds. It has no site menu or footer
-(`app/(reader)/layout.tsx`).
+Every lesson page is the chapter reader (`components/reader/`, styled by `styles/reader.css`): the lesson card, the bar
+and its settings, the ruler, the margin notes and the enlarged figures keep their reference design's spacing, sizes,
+motion and sounds. It sits under the site's menu bar (with the lesson path and a reading line), beside the course rail
+(`components/learn/Curriculum.tsx`), with no footer (`app/(reader)/layout.tsx`). It takes the site's desk, paper, ink and
+workspace grid, and the course's colour as its accent, so it reads as one with the rest of the site in both modes.
 
-- **Data, not markup:** the contents are the course's parts and written lessons. The bar's crumb, the meta line
+- **Data, not markup:** the rail is the course's parts and written lessons. The bar's crumb, the meta line
   (word count | part) and the opening figure (the lesson's cover drawing, `/covers/fig-<slug>-light|dark.svg`) all come
   from the library through `lib/reader.ts`. A new lesson needs no change to the reader.
 - **Sections:** the ruler reads the lesson's `##` and `###` headings.
 - **Definitions:** `<Term id>` (from the glossary) and `<Def d="…">` (this lesson only) become numbered words with
   their meaning in the margin.
 - **Figures:** `<Figure caption="…">` opens full size over a blurred page, with the caption wiping in.
-- **Layouts:** 1280px and up (contents | lesson | ruler), 640–1279px (contents in a drawer), under 640px (no paper card;
-  the ruler opens as a section list).
+- **Layouts:** 1024px and up (course rail | lesson | ruler), 640–1023px (the course in a drawer from the bar), under
+  640px (no paper card; the ruler opens as a section list).
 - **Saved choices:** sound (`reader-mute`) and text size (`reader-big`) are kept in the browser. Reaching the end of a
   lesson marks it read.
 - **Fonts:** Newsreader and Departure Mono, self-hosted, loaded on lesson pages only.
