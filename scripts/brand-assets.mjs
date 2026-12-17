@@ -27,7 +27,7 @@ function tile(size, markH, { rx = 0 } = {}) {
 }
 
 async function png(svgText, out) {
-  await sharp(Buffer.from(svgText)).png({ compressionLevel: 9 }).toFile(join(ROOT, out));
+  await sharp(Buffer.from(svgText)).png({ palette: true, quality: 90, effort: 10, compressionLevel: 9 }).toFile(join(ROOT, out));
   console.log("wrote", out);
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import BaseSelect, { type SelectProps } from "@/components/Select";
 import { toneVars } from "@/lib/color";
 import type { Tone } from "@/lib/content-schema";
 
@@ -83,8 +84,7 @@ export function Field({
   );
 }
 
-const fieldClass =
-  "w-full rounded-sm bg-sheet px-3 py-2.5 text-base text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] outline-none transition-shadow placeholder:text-faint focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)] disabled:opacity-60";
+const fieldClass = "field w-full px-3 py-2.5 text-base";
 
 export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={`${fieldClass} h-11 ${props.className ?? ""}`} />;
@@ -92,8 +92,9 @@ export function Input(props: ComponentProps<"input">) {
 export function TextArea(props: ComponentProps<"textarea">) {
   return <textarea {...props} className={`${fieldClass} resize-y leading-relaxed ${props.className ?? ""}`} />;
 }
-export function Select(props: ComponentProps<"select">) {
-  return <select {...props} className={`${fieldClass} h-11 ${props.className ?? ""}`} />;
+/** The site's own dropdown (components/Select.tsx); "h-9" in className picks the compact size. */
+export function Select(props: SelectProps) {
+  return <BaseSelect {...props} size={props.size ?? (props.className?.includes("h-9") ? "sm" : "md")} className={(props.className ?? "").replace(/\bh-9\b|\btext-sm\b/g, "").trim()} />;
 }
 
 export function Button({ kind = "ink", size, busy, children, ...rest }: ComponentProps<"button"> & { kind?: "ink" | "line" | "quiet" | "danger"; size?: "sm"; busy?: boolean }) {
@@ -176,10 +177,20 @@ export function Quiet({ children }: { children: ReactNode }) {
   return <p className="py-16 text-center text-sm text-muted">{children}</p>;
 }
 
+/** Where a screen is still arriving: grey shapes where its title and rows will land, never a spinner. */
 export function Spinner() {
   return (
-    <div className="grid place-items-center py-24" role="status" aria-label="Loading">
-      <span className="size-5 animate-spin rounded-full border-2 border-ink border-r-transparent" />
+    <div role="status" aria-label="Loading" className="mx-auto max-w-[760px] pt-16">
+      <span className="sk mx-auto block h-9 w-56 rounded-lg" />
+      <span className="sk mx-auto mt-4 block h-4 w-96 max-w-full" />
+      <div className="mt-12 space-y-3.5 border-t border-line pt-9">
+        {[72, 58, 81, 64, 49, 76, 61, 70].map((w, i) => (
+          <span key={i} className="flex items-center gap-3">
+            <span className="sk size-2.5 shrink-0 rounded-[3px]" />
+            <span className="sk h-3.5" style={{ width: `${w}%` }} />
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

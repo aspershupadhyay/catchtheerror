@@ -112,6 +112,16 @@ These are one-time steps on the Cloudflare account, run from the repository:
 Until step 2, the Studio is read-only and shows "GitHub not connected". Until step 3, forgotten-password and invite
 emails can't be sent.
 
+## Fast by design
+
+- **One shell.** Every signed-in screen sits in `app/admin/(studio)/layout.tsx`, so the rail and the session stay put
+  as you move around; nothing is fetched or drawn twice.
+- **A shared cache** (`components/studio/client.ts`). Each screen opens at once from what the Studio last saw, kept on
+  the device, and refreshes quietly behind it. Two screens asking for the same thing share one request. The cache is
+  dropped on sign-out, when the session ends, and after a week.
+- **Prefetch.** Pointing at a lesson in Contents loads it before you click.
+- **Skeletons, not spinners,** on the rare first visit.
+
 ## Not built yet
 
 - **Posts** (`/posts`, with RSS and search), edited the same way as lessons.

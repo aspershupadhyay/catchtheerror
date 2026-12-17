@@ -39,13 +39,46 @@ async function signedIn(page: Page) {
 test.describe("the studio", () => {
   test.beforeEach(async ({ page }) => signedIn(page));
 
-  test("contents: every course and lesson, with where each stands", async ({ page }) => {
+  test("contents: every course and lesson, with where each stands", async ({ page, isMobile }) => {
     await page.goto("/admin");
     await expect(page.getByRole("heading", { level: 1, name: "Studio." })).toBeVisible();
     for (const c of overview.courses) await expect(page.getByRole("link", { name: c.title, exact: true })).toBeVisible();
     // the lesson in an open draft says so
     await expect(page.locator("li", { hasText: snapshot.lessons["http-basics"].title }).getByText("Draft #7")).toBeVisible();
+    // the rail: on phones it opens from the top bar
+    if (isMobile) await page.getByRole("button", { name: "Open the studio menu" }).click();
     await expect(page.getByRole("link", { name: "Review 1" })).toBeVisible();
+  });
+
+  test("the rail folds to icons, remembers it, and says where you are", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the rail is a drawer on phones");
+    await page.goto("/admin");
+    const rail = page.getByRole("complementary", { name: "Studio" });
+    await expect(rail.getByRole("link", { name: /Contents/ })).toHaveAttribute("aria-current", "page");
+    const wide = (await rail.boundingBox())!.width;
+    await page.keyboard.press("Control+b");
+    await expect.poll(async () => (await rail.boundingBox())!.width).toBeLessThan(wide / 2);
+    await page.reload();
+    await expect.poll(async () => (await rail.boundingBox())!.width).toBeLessThan(wide / 2);
+    // folded, each icon still names itself, with our own tooltip on hover
+    await rail.getByRole("link", { name: "Review" }).hover();
+    await expect(rail.locator("[role=presentation]", { hasText: "Review" })).toBeVisible();
+    await rail.getByRole("button", { name: "Open the menu" }).click();
+    await expect.poll(async () => (await rail.boundingBox())!.width).toBeGreaterThan(200);
+  });
+
+  test("our own dropdown: opens, moves with the keys, picks", async ({ page }) => {
+    await page.goto("/admin/lesson?slug=http-basics");
+    const level = page.getByRole("combobox", { name: "Level" });
+    await level.click();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    await expect(list.getByRole("option", { name: "Starter" })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(list).toBeHidden();
+    await expect(level).not.toHaveText("Starter");
+    await expect(page.locator("select")).toHaveCount(0);
   });
 
   test("contents: pointing at a row washes the rest out and opens its peek", async ({ page, isMobile }) => {

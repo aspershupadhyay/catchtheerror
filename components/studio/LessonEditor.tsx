@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toneVars } from "@/lib/color";
 import { checkLessonMeta, COVER_ARTS, LEVELS, TONES, type CourseData, type CoverArt, type LessonMeta, type Tone } from "@/lib/content-schema";
 import { BLOCKS, houseRules, lessonStats } from "@/lib/lesson-rules";
-import { api, useLocation } from "./client";
+import { api, cached, load, useLocation } from "./client";
 import { BookPreview } from "./BookPreview";
 import { useProblem } from "./Auth";
 import { useStudio } from "./Shell";
@@ -39,13 +39,15 @@ export default function LessonEditor() {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  const touched = useRef(false);
   const { fail, clear, show } = useProblem();
 
   const slug = loc?.query.get("slug") ?? null;
   const isNew = !slug;
 
   useEffect(() => {
-    if (!loc || !ov) return;
+    // the library refreshes in the background; once you've started editing, that never resets your work
+    if (!loc || !ov || touched.current) return;
     const d = loc.query.get("draft");
     if (d) setDraft(Number(d));
     if (slug) {
@@ -57,7 +59,15 @@ export default function LessonEditor() {
       const live = ov.lessons[slug];
       if (live) setMeta(live);
       if (!ov.connected) setReadOnly(true);
-      api<{ meta: LessonMeta; body: string | null }>(`lesson?slug=${slug}${d ? `&draft=${d}` : ""}`).then((l) => {
+      // the lesson opens at once from the cache (warmed when you pointed at it), then refreshes unless you've started typing
+      const path = `lesson?slug=${slug}${d ? `&draft=${d}` : ""}`;
+      const hit = cached<{ meta: LessonMeta; body: string | null }>(path);
+      if (hit) {
+        setMeta(hit.meta);
+        setBody(hit.body ?? "");
+      }
+      load<{ meta: LessonMeta; body: string | null }>(path).then((l) => {
+        if (touched.current) return;
         setMeta(l.meta);
         setBody(l.body ?? "");
       }, fail);
@@ -93,6 +103,7 @@ export default function LessonEditor() {
   const tone: Tone = where?.course.tone ?? meta.cover?.tone ?? "sky";
   const set = (p: Partial<Meta>) => {
     setMeta({ ...meta, ...p });
+    touched.current = true;
     setDirty(true);
   };
   const insert = (snippet: string) => {
@@ -102,6 +113,7 @@ export default function LessonEditor() {
     const pad = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
     const next = before + pad + snippet + body.slice(at);
     setBody(next);
+    touched.current = true;
     setDirty(true);
     requestAnimationFrame(() => {
       el?.focus();
@@ -135,7 +147,7 @@ export default function LessonEditor() {
   return (
     <div style={toneVars(tone)}>
       {/* where you are, and the save state, as the lesson bar does for readers */}
-      <div className="sticky top-header z-40 -mx-gutter border-b border-line bg-desk/90 px-gutter backdrop-blur-md">
+      <div className="sticky top-[var(--studio-top)] z-40 -mx-gutter border-b border-line bg-desk/90 px-gutter backdrop-blur-md">
         <div className="flex h-14 items-center gap-3 overflow-hidden">
           <Link href="/admin" className="label shrink-0 text-ink-2 no-underline hover:text-ink">
             Studio
@@ -245,7 +257,7 @@ export default function LessonEditor() {
               {words.toLocaleString("en")} words · {stats.sections} sections
             </span>
           </div>
-          <div role="toolbar" aria-label="Add a block" className="sticky top-[calc(var(--spacing-header)+56px)] z-30 -mx-1 mt-3 flex flex-wrap gap-1.5 bg-desk/90 px-1 py-2 backdrop-blur">
+          <div role="toolbar" aria-label="Add a block" className="sticky top-[calc(var(--studio-top)+56px)] z-30 -mx-1 mt-3 flex flex-wrap gap-1.5 bg-desk/90 px-1 py-2 backdrop-blur">
             {BLOCKS.map((b) => (
               <button key={b.name} type="button" title={b.use} disabled={readOnly} onClick={() => insert(b.snippet)} className="chip hover:shadow-[inset_0_0_0_1px_var(--color-ink)] disabled:opacity-50">
                 + {b.name}
@@ -257,7 +269,7 @@ export default function LessonEditor() {
             aria-label="Lesson text (Markdown with blocks)"
             value={body}
             readOnly={readOnly}
-            onChange={(e) => (setBody(e.target.value), setDirty(true))}
+            onChange={(e) => (setBody(e.target.value), (touched.current = true), setDirty(true))}
             spellCheck
             className="field-sizing-content mt-2 block min-h-[60svh] w-full resize-y rounded-md bg-sheet p-5 font-mono text-code leading-[1.75] text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
           />
@@ -268,7 +280,7 @@ export default function LessonEditor() {
         </main>
 
         {/* the house rules, the settings, the cover */}
-        <aside aria-label="Checks and settings" className="space-y-8 xl:sticky xl:top-[calc(var(--spacing-header)+72px)] xl:max-h-[calc(100svh-var(--spacing-header)-88px)] xl:self-start xl:overflow-y-auto xl:pb-6">
+        <aside aria-label="Checks and settings" className="space-y-8 xl:sticky xl:top-[calc(var(--studio-top)+72px)] xl:max-h-[calc(100svh-var(--studio-top)-88px)] xl:self-start xl:overflow-y-auto xl:pb-6">
           <section>
             <p className="label text-ink">House rules</p>
             <ul className="mt-2.5">

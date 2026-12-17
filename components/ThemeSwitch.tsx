@@ -45,7 +45,6 @@ export default function ThemeSwitch({ className = "" }: { className?: string }) 
     <button
       type="button"
       onClick={cycle}
-      title={LABEL[theme]}
       aria-label={`${LABEL[theme]}. Change theme`}
       className={`grid size-9 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-ink/[0.06] hover:text-ink ${className}`}
     >

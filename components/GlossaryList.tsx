@@ -29,7 +29,7 @@ export default function GlossaryList({ terms }: { terms: Row[] }) {
   return (
     <div>
       <div className="sticky top-header z-10 -mx-2 flex flex-wrap items-center gap-3 bg-desk/90 px-2 py-3 backdrop-blur-md">
-        <label className="flex h-11 min-w-0 flex-1 basis-60 items-center gap-2 rounded-sm bg-sheet px-3 ring-1 ring-line-2 focus-within:ring-2 focus-within:ring-blue">
+        <label className="field-box flex h-11 min-w-0 flex-1 basis-60 items-center gap-2 px-3">
           <span className="sr-only">Filter terms</span>
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" className="flex-none text-muted">
             <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
