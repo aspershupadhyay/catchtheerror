@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Switch from "@/components/learn/Switch";
 import TocCard from "@/components/learn/TocCard";
@@ -138,9 +138,9 @@ export default function CourseContents({
                     <span aria-hidden="true" className="absolute left-0.5 top-px grid size-5 place-items-center rounded-[5px] bg-ink font-mono text-2xs font-medium leading-none text-desk">
                       {p.n}
                     </span>
-                    <h3 id={`part-${p.n}`} className="font-mono text-xs font-medium uppercase leading-[22px] tracking-label text-ink">
+                    <h2 id={`part-${p.n}`} className="font-mono text-xs font-medium uppercase leading-[22px] tracking-label text-ink">
                       {p.title}
-                    </h3>
+                    </h2>
                     <p className="mt-0.5 text-code leading-[18px] text-muted">{p.blurb}</p>
                   </div>
                   <ol>

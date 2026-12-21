@@ -165,7 +165,7 @@ test("lesson kit: checkpoints lock, steps move, tabs switch, the dial recalculat
   await expect(steps.getByText("Step 1 of 4")).toBeVisible();
   await steps.getByRole("button", { name: "Next step" }).click();
   await expect(steps.getByText("Step 2 of 4")).toBeVisible();
-  await expect(steps.getByRole("heading", { name: "Raise e to each score" })).toBeVisible();
+  await expect(steps.getByText("Raise e to each score", { exact: true })).toBeVisible();
 
   // code tabs, by mouse and by keyboard
   const tabs = page.getByRole("tablist", { name: "Versions of this example" });

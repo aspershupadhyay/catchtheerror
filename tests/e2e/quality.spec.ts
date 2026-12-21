@@ -69,3 +69,26 @@ test("the headline cycles subjects, and holds still for reduced motion", async (
   await page.waitForTimeout(2600);
   expect(await word()).toBe("tech");
 });
+
+test("the home page downloads only what it shows", async ({ page }) => {
+  const seen: string[] = [];
+  page.on("request", (r) => seen.push(r.url()));
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += 500) {
+      scrollTo({ top: y, behavior: "instant" });
+      await new Promise((r) => setTimeout(r, 40));
+    }
+  });
+  await page.waitForLoadState("networkidle");
+  // the italic is 100KB: nothing on the home page may set italic text
+  expect(seen.filter((u) => u.includes("newsreader-italic"))).toEqual([]);
+  // scrolling past a link does not fetch its page (components/SmartLink.tsx); only the menu bar keeps its pages ready
+  expect(seen.filter((u) => /\/(learn\/ai\/[^/]+|privacy|brand)\/.*__next/.test(u))).toEqual([]);
+});
+
+test("raised digits in a lesson are real superscripts", async ({ page }) => {
+  await page.goto("/learn/ai/softmax");
+  await expect(page.locator(".rd-article p", { hasText: "Why subtract the largest" }).locator("sup")).toHaveText(["709", "1000"]);
+  expect(await page.locator(".rd-article").innerText()).not.toMatch(/[⁰⁴-⁹]/);
+});

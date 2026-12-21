@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Tile, tone } from "@/components/Tiles";
 import { COURSES } from "@/lib/courses";
 

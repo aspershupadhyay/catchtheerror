@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Icon } from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
 import LearnFile from "@/components/LearnFile";

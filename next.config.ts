@@ -31,6 +31,6 @@ const config: NextConfig = {
 };
 
 // Turbopack needs plugins by name, not by import.
-const withMDX = createMDX({ options: { remarkPlugins: ["remark-gfm"], rehypePlugins: [join(process.cwd(), "lib/mdx/rehype-code-meta.mjs")] } });
+const withMDX = createMDX({ options: { remarkPlugins: ["remark-gfm"], rehypePlugins: [join(process.cwd(), "lib/mdx/rehype-code-meta.mjs"), join(process.cwd(), "lib/mdx/raised.mjs")] } });
 
 export default withMDX(config);

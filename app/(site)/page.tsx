@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Book } from "@/components/Cover";
 import Subject from "@/components/home/Subject";
 import CourseCard, { MapCard } from "@/components/CourseCard";
@@ -13,7 +13,7 @@ import { graph } from "@/lib/seo";
 import { START_LESSON } from "@/lib/site";
 
 const START = lessonBySlug(START_LESSON) ?? LESSONS[0];
-const NEWEST = COURSES.find((c) => c.slug === "web")!;
+const NEWEST = LESSONS.reduce((a, b) => (b.published > a.published ? b : a));
 
 const FAQ = [
   [
@@ -44,7 +44,7 @@ const MORE = [
     bg: "bg-butter text-paper-ink",
     visual: (
       <span className="block font-normal tracking-snug">
-        <span className="text-2xl font-medium leading-none">token</span> <i className="text-sm opacity-75">noun</i>
+        <span className="text-2xl font-medium leading-none">token</span> <span className="text-sm opacity-75">noun</span>
         <span className="mt-2 block text-sm leading-snug opacity-80">A chunk of text from a model&apos;s fixed vocabulary: a word, part of a word, or punctuation.</span>
       </span>
     ),
@@ -82,7 +82,7 @@ const MORE = [
       <span className="block font-normal tracking-snug text-ui leading-snug">
         <span className="mb-2 block font-mono text-2xs uppercase tracking-label text-muted">how a fix looks</span>
         <s className="decoration-red decoration-2 opacity-75">Tokens are whole words.</s>
-        <span className="mt-1 block -rotate-[1.5deg] font-medium italic text-pen">Often parts of words. Fixed, with a note.</span>
+        <span className="mt-1 block -rotate-[1.5deg] font-medium text-pen">Often parts of words. Fixed, with a note.</span>
       </span>
     ),
   },
@@ -123,12 +123,12 @@ export default function Home() {
           </div>
 
           <Link
-            href={START.href}
+            href={NEWEST.href}
             className="relative inline-flex items-center gap-2.5 rounded-full bg-sheet py-1 pl-1 pr-3.5 text-code text-ink-2 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift"
           >
             <span className="rounded-full bg-pen px-2 py-0.5 font-mono text-2xs uppercase tracking-label text-white dark:text-night">new</span>
             <span>
-              <b className="font-medium text-ink">{NEWEST.title}</b> is open
+              <b className="font-medium text-ink">{NEWEST.title}</b> · {NEWEST.course.short}
             </span>
             <Icon name="arrow" size={14} className="text-muted" />
           </Link>

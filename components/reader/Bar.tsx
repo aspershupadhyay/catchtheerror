@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import type { ReactNode } from "react";
 import { Mark } from "@/components/Logo";
 import { SITE } from "@/lib/site";

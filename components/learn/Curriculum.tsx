@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDone } from "@/components/learn/progress";
 

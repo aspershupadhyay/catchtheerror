@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/Icon";
+import Raised from "@/components/mdx/Raised";
 import { num, softmax } from "@/lib/mdx/kit";
 
 // The parts of the lesson kit that respond to the reader. Each works with a keyboard and a screen reader, and nothing
@@ -41,7 +42,7 @@ export function Steps({ children, label = "Step-through" }: { children: ReactNod
       <p className="mt-4 font-mono text-2xs uppercase tracking-[0.08em] text-muted" aria-live="polite" id={`${id}-n`}>
         Step {at + 1} of {steps.length}
       </p>
-      <h4 className="mt-1.5 text-lg font-medium leading-snug tracking-snug text-ink">{s.props.title}</h4>
+      <p className="mt-1.5 text-lg font-medium leading-snug tracking-snug text-ink">{s.props.title}</p>
       <div className="mt-2 min-h-[4.5em] text-[0.96em] leading-relaxed text-ink-2 [&>*+*]:mt-2.5">{s.props.children}</div>
       <div className="mt-5 flex items-center gap-2">
         <button type="button" className="btn btn-sm btn-line h-10 disabled:opacity-40" disabled={at === 0} onClick={() => setAt(at - 1)}>
@@ -103,7 +104,7 @@ export function Checkpoint({ question, options, answer, explain }: { question: s
         Checkpoint{place ? ` ${place.i} of ${place.of}` : ""}
       </p>
       <p id={`${id}-q`} className="mt-2 text-lg leading-snug tracking-snug text-ink">
-        {question}
+        <Raised>{question}</Raised>
       </p>
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Answers">
         {options.map((o, i) => {
@@ -131,7 +132,9 @@ export function Checkpoint({ question, options, answer, explain }: { question: s
               ) : isMiss ? (
                 <Icon name="cross" size={14} className="flex-none text-pen" />
               ) : null}
-              <span className={isMiss ? "line-through decoration-red decoration-[1.5px]" : ""}>{o}</span>
+              <span className={isMiss ? "line-through decoration-red decoration-[1.5px]" : ""}>
+                <Raised>{o}</Raised>
+              </span>
             </button>
           );
         })}
@@ -140,7 +143,7 @@ export function Checkpoint({ question, options, answer, explain }: { question: s
         {picked !== null ? (
           <p className="mt-4 border-t border-line pt-3.5 text-[0.94em] leading-relaxed text-ink-2">
             <strong className={`font-medium ${right ? "text-green" : "text-pen"}`}>{right ? "Right. " : "Not quite. "}</strong>
-            {explain}
+            <Raised>{explain}</Raised>
           </p>
         ) : null}
       </div>

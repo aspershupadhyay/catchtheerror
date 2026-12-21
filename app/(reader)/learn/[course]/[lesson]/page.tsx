@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 import Curriculum from "@/components/learn/Curriculum";
@@ -73,7 +73,7 @@ export default async function LessonPage({ params }: Props) {
           <figure className="rd-fig" data-cap={l.cover?.kicker ?? l.title}>
             <div className="scroll pic hero" role="button" tabIndex={0} aria-label={`Enlarge figure: ${l.cover?.kicker ?? l.title}`}>
               <img className="ink-light" src={fig.light} alt="" width={372} height={210} fetchPriority="high" />
-              <img className="ink-dark" src={fig.dark} alt="" width={372} height={210} />
+              <img className="ink-dark" src={fig.dark} alt="" loading="lazy" width={372} height={210} />
             </div>
           </figure>
         ) : null}
@@ -83,7 +83,7 @@ export default async function LessonPage({ params }: Props) {
         </p>
         <nav className="rd-end" aria-label="After this lesson">
           <p>
-            End of lesson {l.code}
+            End of {c.short} {l.code}
             {health?.sources ? ` · ${health.sources} sources` : ""}
           </p>
           {data.next ? (

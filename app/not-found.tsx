@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Icon } from "@/components/Icon";
 import SiteChrome from "@/components/SiteChrome";
 import Suggest from "@/components/Suggest";

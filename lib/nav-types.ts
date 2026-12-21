@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 // whole library, so client components can import these without pulling the lessons in.
 
 export type NavCourse = { slug: string; title: string; href: string; style: CSSProperties; written: number; total: number };
-export type NavLesson = { slug: string; href: string; code: string; title: string; short: string; minutes: number; course: string };
+export type NavLesson = { slug: string; href: string; code: string; title: string; short: string; minutes: number; course: string; courseShort: string };
 export type LibraryNav = {
   courses: NavCourse[];
   /** written lessons, for the lesson path in the menu bar */

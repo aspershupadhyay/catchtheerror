@@ -1,3 +1,4 @@
+import { splitRaised } from "@/lib/mdx/raised.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TERMS } from "@/lib/glossary";
@@ -86,5 +87,17 @@ describe("lessons use the kit correctly", () => {
         .map((m) => `${f}: answer ${m[2]}`),
     );
     expect(bad).toEqual([]);
+  });
+});
+
+describe("raised digits", () => {
+  it("splits them out, back in normal digits", () => {
+    expect(splitRaised("0.98³⁵ ≈ 0.49")).toEqual([
+      { text: "0.98", up: false },
+      { text: "35", up: true },
+      { text: " ≈ 0.49", up: false },
+    ]);
+    expect(splitRaised("pⁿ")[1]).toEqual({ text: "n", up: true });
+    expect(splitRaised("no powers")).toEqual([{ text: "no powers", up: false }]);
   });
 });
