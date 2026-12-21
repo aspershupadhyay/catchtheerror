@@ -112,6 +112,31 @@ test("name: a calm field, loaded only when used, that cuts any name the way GPT-
   expect(new Set(lists).size).toBe(1);
 });
 
+test("name: clearing the box before the word list arrives doesn't leave it loading", async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((r) => (arrive = r));
+  await page.route("**/data/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  const box = page.getByLabel(home.name.label);
+  await box.focus();
+  // typed and gone again within a moment
+  await box.evaluate((el: HTMLInputElement) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    for (const v of ["A", ""]) {
+      set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  await page.waitForTimeout(300);
+  arrive();
+  await page.waitForTimeout(300);
+  await expect(page.getByText(home.name.loading)).toHaveCount(0);
+  await expect(page.getByText(home.name.sampleSay)).toBeVisible();
+});
+
 test("hire: both were the same, and testing again keeps score", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: new RegExp(`^${home.hire.names[1]}`) }).click();

@@ -107,7 +107,7 @@ export function CutName() {
       setState("ready");
       return;
     }
-    const slow = window.setTimeout(() => setState("loading"), 120);
+    const slow = window.setTimeout(() => latest.current === v && setState("loading"), 120);
     loadCutter(N.file)
       .then((cut) => {
         if (latest.current !== v) return;
