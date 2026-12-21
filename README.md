@@ -6,7 +6,7 @@ one question in under ten minutes, lets you try the idea, and lists where every 
 
 | Route | What |
 | --- | --- |
-| `/` | The promise, the whole library as a board of tiles, pick-a-path course covers, how a lesson works (stacking cards), a live lab, `LEARN.md`, FAQ |
+| `/` | Three things to get wrong (draw a chart, cut a word, hire an AI), then the AI course as a pile of books. Words in `content/home.json` |
 | `/learn` | Contents: a shelf of the five books, then every course, part and lesson in columns, as a List or a Map of cards |
 | `/learn/[course]` | A course's contents hanging from its book, as a List or a Map of cards (written and planned lessons), then the other courses |
 | `/learn/[course]/[lesson]` | The lesson workspace: curriculum sidebar with progress tiles, the question it answers, MDX body, contents, lesson bar |
@@ -18,14 +18,14 @@ one question in under ten minutes, lets you try the idea, and lists where every 
 
 ## The brand
 
-**The mark is seven tiles and one that hasn't clicked.** Seven ink tiles make a C, for Catch. The tile in its mouth is
-red and tilted: the piece that doesn't fit yet. That's the error, and it's also the thing you're about to understand.
-Hover the logo and the red tile clicks square. The wordmark sets *catch the error* in lowercase, with the same red tile
-standing in for the o of error.
+**The logo has a mistake in it, already caught.** The name is written "Catch the Eror" and the red pen puts the missing
+r back: a caret under the gap, the letter above it. That's what the site does: you get something wrong, you see where,
+and it's fixed in front of you. Where the name is too long to read (tabs, app icons, avatars), an E with the caret
+under it stands in. In plain text the name is always spelled properly.
 
-**The site is built on the tile.** One tile is one lesson: outlined while open, solid once you've finished it (progress
+**Inside a course, one tile is one lesson:** outlined while open, solid once you've finished it (progress
 is saved in your browser), dashed while it's being written, and red for the one you're on. Course covers, the
-curriculum sidebar, the home page's library board and the social cards all use it (`components/Tiles.tsx`).
+curriculum sidebar and the lists of lessons use it (`components/Tiles.tsx`).
 
 **Each course owns one flat colour** (sky, butter, sage, rose, lilac, clay) for its cover, hero and cards, so you always
 know which shelf you're on. The rest of the palette is semantic:
@@ -33,8 +33,8 @@ know which shelf you're on. The rest of the palette is semantic:
 | Token | Hex | Means |
 | --- | --- | --- |
 | Desk | `#F4F3EF` | The ground. Warm, quiet, never pure white |
-| Ink | `#1C1B19` | Text, buttons, the tiles of the mark |
-| Tile red | `#E5372A` (text `#C0291D`) | You are here; the one thing to look at. Used rarely, so it always means something |
+| Ink | `#1C1B19` | Text, buttons, the letters of the name |
+| Pen red | `#E5372A` (text `#C0291D`) | A correction, or where you are; the one thing to look at. Used rarely, so it always means something |
 | Highlighter | `#F6E6B0` | The line worth keeping |
 | Blue | `#2A4BDB` | Information, focus |
 | Green | `#157347` | Done, correct |
@@ -56,7 +56,8 @@ idea, paper grain, one red element, transparent around the book. Both are explai
 
 | File | What |
 | --- | --- |
-| `public/brand/{mark,wordmark,lockup}{,-light}.svg` | Vector logos for light and dark grounds. Letters are outlined paths |
+| `scripts/logo-paths.py` | Draws the logo from the reading face and writes every vector file below (`python3 scripts/logo-paths.py`, needs fontTools) |
+| `public/brand/{mark,wordmark}{,-light}.svg` | Vector logos for light and dark grounds. `lockup*.svg` is the wordmark under its old address |
 | `lib/brand-paths.ts` | The same geometry, used by `components/Logo.tsx`, lesson covers and the OG images |
 | `app/icon.svg`, `app/apple-icon.png`, `public/brand/icon-*.png` | Favicon, touch and PWA icons |
 | `public/brand/avatar.png`, `banner.png` | Channel avatar (1080²) and YouTube banner (2560×1440) |
@@ -73,7 +74,7 @@ idea, paper grain, one red element, transparent around the book. Both are explai
 | Hosting | Cloudflare Workers static assets (`wrangler.jsonc`), plus a Worker (`worker/`) for the Studio API, its MCP server and paths with a `$` | Edge-served, free at this size, on the domain's own account |
 | Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
 | Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
-| Motion | CSS only: the red tile clicking into place, stacking cards, hover lifts | Works without JS and respects `prefers-reduced-motion` |
+| Motion | CSS only: hover lifts, the red pen, the pile of books; the home page's chart is a plain canvas (`components/home/paper.ts`) | Works without JS and respects `prefers-reduced-motion` |
 | Social cards | `next/og` at build time, per course and per lesson, in the course's colour | Every link previews with its own title and question |
 
 ### Lessons and courses
@@ -103,7 +104,8 @@ Components available in MDX: `Mistake`, `Fix`, `Note`, `Key`, `Figure`, `Sources
 - **Headers** (`public/_headers`): `frame-ancestors 'none'`, HSTS, `nosniff`, `X-Frame-Options`, a strict
   `Permissions-Policy`, COOP, and long immutable caching for hashed assets. The deploy smoke test fails if they're
   missing.
-- **No third parties:** fonts, images and scripts are all first-party. The tools in lessons run entirely in the page and send nothing.
+- **No third parties:** fonts, images and scripts are all first-party. `public/data/cutter-v1.json`, the word pieces behind the home page's name box, is
+  OpenAI's `o200k_base` vocabulary (MIT, by way of `gpt-tokenizer`), cut down to what names use; it loads only when someone types a name. The tools in lessons run entirely in the page and send nothing.
 - **Escaping:** JSON-LD escapes `<`, U+2028 and U+2029; plain code blocks are HTML-escaped. External links use
   `rel="noopener noreferrer"`.
 - **CI:** read-only `GITHUB_TOKEN` and no persisted git credentials. Dependabot handles npm and Actions updates.

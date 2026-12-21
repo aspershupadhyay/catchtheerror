@@ -7,7 +7,7 @@ build when a page breaks the type rules, so they can't drift.
 
 Two voices, on every page, the pairing the lesson reader set: **Newsreader**, a serif with optical sizes, for
 everything you read (titles, interface, lessons), and **Departure Mono**, a pixel monospace built on the same square
-unit as our tiles, for labels, code, counts and the one accent word on the home page. Newsreader is drawn smaller than
+unit as our tiles, for labels, code, counts and the spines of the books on the home page. Newsreader is drawn smaller than
 a sans, so body and lesson text share one size, 17px. Only Newsreader's upright file is preloaded; its italic loads
 only on a page that sets italic text (`app/fonts.ts`).
 
@@ -33,7 +33,7 @@ only on a page that sets italic text (`app/fonts.ts`).
 **Rules**
 
 1. **Only tokens.** No `text-[17px]` and no one-off `clamp()`. If a size is missing, the scale is wrong: change the
-   scale, not the page. Drawings (lesson covers, course art, the home desk) are exempt because they scale as pictures.
+   scale, not the page. Drawings (lesson covers, course art, the word you cut on the home page) are exempt because they scale as pictures.
 2. **One `h1` per page, always `text-h1`.** `text-hero` is only for the home headline.
 3. **Weights: 400 to read, 500 for UI and titles, 450 (`font-head`) for headings (a serif leads with less weight), 600 only for `<strong>`.** No
    `font-semibold` or `font-bold` in markup: heavy type everywhere means nothing stands out.
@@ -189,10 +189,25 @@ They use the same contents language: mono labels, dotted leaders, tiles as bulle
   ticks mark what you've read), then the lesson's facts, the question set as a figure in the course's colour, numbered
   section headings, "On this page" as a rail, and an end card that leads to the next lesson. The bottom bar is slim:
   the course's tiles, Mark as read and Next.
-- **Footer:** light, not black. A sign-off with the start lesson as a contents row, YouTube and Instagram as cards
-  drawn with the logo's tiles, three contents columns, the legal line, and the wordmark faded large at the bottom.
+- **Footer:** light, not black. A sign-off, four plain lists (courses, library, house, channels), the legal line, and the
+  name as wide as the page, its mistake corrected in red.
 
 All copy and links for these come from `lib/site.ts`; all counts from `lib/nav.ts`.
+
+## The home page
+
+Its words are `content/home.json`; its look is `styles/home.css`; the parts are in `components/home/`.
+
+- **Do it, then see it.** Each section asks for a guess first (draw a line, cut a word, hire an AI), then shows what
+  really happens. Results are things you watch, not sentences about them: the trip runs step by step until it breaks.
+- **Natural words.** Say what happened, with the detail ("It booked the room for last March"). No mottos.
+- **The red pen** is the only accent: a strike, a correction written above, a cut.
+- **The chart** (`paper.ts`) is a plain canvas that reads the site's colour variables, so it follows the theme. Every
+  number is worked out from the data; the random trips really are random. Reduced motion skips to the result.
+- **The name box** is plainly a field: paper, a hairline edge, a label above, a note below. Focus darkens the edge and
+  shows a red caret. Nothing glows. Its word list (700KB) loads only when the box is used, and names stay in the browser.
+- **The pile of books** is the course plan: the first part at the bottom, a dot per lesson, in colour once there's
+  something to read and in pencil until then.
 
 ## The lesson kit
 

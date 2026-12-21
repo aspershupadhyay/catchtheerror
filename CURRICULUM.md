@@ -8,15 +8,15 @@ are the house rules in [`lib/principles.ts`](lib/principles.ts), shown on [/abou
 ## The shape of a course
 
 - **A path from basic to advanced.** Parts run in the order you'd learn them: each one assumes only the parts before
-  it. Up to 12 parts of up to 16 lessons (`PLAN_LIMITS` in `lib/content-schema.ts`). A part's one-line blurb says
+  it. Up to 16 parts of up to 16 lessons (`PLAN_LIMITS` in `lib/content-schema.ts`). A part's one-line blurb says
   what you can do after it.
 - **Short, plain titles.** A lesson's title is its topic, the way you'd say it: "Tokens", "Gradients", "How DNS
   works". 32 characters at most (`TITLE_MAX`). The question carries the hook, not the title.
 - **One question per lesson.** A lesson is planned when its question is written. If the question doesn't make you
   curious, the lesson isn't ready to be written.
-- **Only what's written is shown.** A plan can run far ahead of the writing. The public site shows a part once it has
-  a written lesson and a course once it has a part, numbered by what's there; the full plan lives in
-  `content/courses/*.json` and in the studio.
+- **What's written is what's offered.** The course pages, search and the menu show a part once it has a written lesson
+  and a course once it has a part. The one place that shows the full plan is the pile of books on the home page, where
+  parts with nothing to read yet are in pencil, unwritten lessons aren't links, and the count of each is stated.
 - **About ten minutes per lesson.** If it runs longer, it's two lessons.
 - **Concrete before abstract.** Each lesson opens with something you've seen happen, and only then names the parts.
 - **Each lesson has something to touch:** a chart, a lab or a worked example, and ends with one check question and
@@ -42,14 +42,15 @@ AI from the ground up        Git without fear
 | # | Course | Parts | Lessons planned | Public |
 | - | ------ | ----- | --------------- | ------ |
 | 01 | How the web works | From address to page · Talking HTTP · Inside the browser | 9 | 2 written |
-| 02 | AI from the ground up | The maths you need · Core intuitions · Tensors in code · A network from scratch · How models read · Transformers · Training a language model · Fine-tuning · Reinforcement learning · Judging models · Agents and safety · Shipping models | 69 | 4 written |
+| 02 | AI from the ground up | The maths you need · Core intuitions · Tensors in code · A network from scratch · Networks that see · More with TensorFlow · How models read · Transformers · Training a language model · Real models, rebuilt · Fine-tuning · Reinforcement learning · Judging models · Agents and safety · From notebook to pipeline · Shipping models | 125 | 5 written |
 | 03 | Git without fear | What Git stores · Working with others · Undoing things | 8 | hidden |
 | 04 | Security for builders | Secrets · Access · Attacks | 8 | hidden |
 | 05 | System design, plainly | One machine · Many machines · When things break | 9 | hidden |
 
 The AI course runs from the maths under every model (functions, derivatives, vectors, gradients) through networks
-written by hand, transformers and a small GPT, to training, fine-tuning, reinforcement learning, evaluation, agents
-and shipping. The four lessons already written sit in their places along that path.
+written by hand, vision, transformers and a small GPT, to rebuilding published models, fine-tuning, reinforcement
+learning, evaluation, agents and running models in production. It covers what paid AI research courses cover, in our
+own order and our own words, and it's free. The five lessons already written sit in their places along that path.
 
 ## Writing order
 

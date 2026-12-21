@@ -25,8 +25,8 @@ describe("design rules", () => {
   it("uses only the weight scale: no ad-hoc weights", () => {
     expect(offenders(/\bfont-(?:\[\d+\]|semibold|bold|extrabold|black)\b/g)).toEqual([]);
   });
-  it("keeps the hero size to the home page", () => {
-    expect(offenders(/\btext-hero\b/g).filter((o) => !o.startsWith("app/(site)/page.tsx"))).toEqual([]);
+  it("keeps the hero size to the home page's first screen", () => {
+    expect(offenders(/\btext-hero\b/g).filter((o) => !o.startsWith("components/home/Draw.tsx"))).toEqual([]);
   });
 });
 

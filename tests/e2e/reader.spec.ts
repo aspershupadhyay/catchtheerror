@@ -128,11 +128,11 @@ test("reader: the site's bar steps back while you read, and the lesson's bar tak
   await expect(top).toBeHidden();
 });
 
-test("reader: the name beside the mark is in the bar's mono capitals, the logo over the course rail", async ({ page, isMobile }) => {
+test("reader: the site's name is in the bar, over the course rail", async ({ page, isMobile }) => {
   await page.goto(LESSON);
   const home = page.locator('header a[aria-label$="home"]').first();
-  await expect(home).toContainText(/catch the error/i);
-  expect(await home.locator("span").evaluate((el) => getComputedStyle(el).textTransform)).toBe("uppercase");
+  await expect(home).toBeVisible();
+  await expect(home.locator("svg")).toHaveCount(1);
   test.skip(isMobile, "the grid rule is for wide screens");
   const left = (sel: string) =>
     page

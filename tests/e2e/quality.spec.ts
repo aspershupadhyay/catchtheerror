@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 // Production checks that go beyond "the page loads": every screen width, accessibility in both colour schemes,
-// the generated covers, and the home page's moving headline. Desktop project only: each test sets its own viewport.
+// the generated covers, and what the home page downloads. Desktop project only: each test sets its own viewport.
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "sets its own viewport"));
 
 const KEY = ["/", "/learn", "/learn/web", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/glossary", "/about"];
@@ -54,22 +54,6 @@ test("every book cover is served and drawn", async ({ page, request }) => {
   expect(broken).toEqual([]);
 });
 
-test("the headline cycles subjects, and holds still for reduced motion", async ({ page }) => {
-  const word = () => page.locator("#hero-h [aria-hidden] > span.opacity-100").first().getAttribute("data-w");
-  await page.goto("/");
-  // the words are drawn by CSS: the heading's text, for search and screen readers, is the plain sentence
-  expect((await page.locator("#hero-h").textContent())?.trim()).toBe("Understand tech until it clicks");
-  await expect(page.getByRole("heading", { level: 1, name: "Understand tech until it clicks" })).toBeVisible();
-  const first = await word();
-  await page.waitForTimeout(2600);
-  expect(await word()).not.toBe(first);
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await page.waitForTimeout(2600);
-  expect(await word()).toBe("tech");
-});
-
 test("the home page downloads only what it shows", async ({ page }) => {
   const seen: string[] = [];
   page.on("request", (r) => seen.push(r.url()));
@@ -81,6 +65,8 @@ test("the home page downloads only what it shows", async ({ page }) => {
     }
   });
   await page.waitForLoadState("networkidle");
+  // the word list behind the name box is 700KB: only for people who use it
+  expect(seen.filter((u) => u.includes("/data/"))).toEqual([]);
   // the italic is 100KB: nothing on the home page may set italic text
   expect(seen.filter((u) => u.includes("newsreader-italic"))).toEqual([]);
   // scrolling past a link does not fetch its page (components/SmartLink.tsx); only the menu bar keeps its pages ready
