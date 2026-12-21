@@ -90,9 +90,9 @@ export default function Brand() {
           </figure>
           <figure>
             <div className={`${tile} grid-paper bg-sheet shadow-paper ring-1 ring-line`}>
-              <span className="inline-flex items-center gap-3">
-                <Mark className="h-9 w-auto" />
-                <Wordmark className="h-[22px] w-auto" />
+              <span className="inline-flex w-full max-w-[230px] items-center gap-[5%]">
+                <Mark className="h-auto w-[15%] flex-none" />
+                <Wordmark className="h-auto w-[80%]" />
               </span>
             </div>
             <figcaption className={cap}>lockup</figcaption>

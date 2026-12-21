@@ -1,5 +1,5 @@
 import type { MDXComponents } from "mdx/types";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import type { ComponentProps, ReactNode } from "react";
 import { BlastRadius, CompoundingCalc, LeadCheck, TokenCost, UrlAnatomy } from "@/components/mdx/Calculators";
 import { Compare, Figure, Fix, Key, Mistake, Note, Pair, Side, Sources, Stat, Stats } from "@/components/mdx/Callouts";

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/Icon";
+import Raised from "@/components/mdx/Raised";
 
 // The lesson toolkit: the boxes a lesson can drop into its text. Each has one job, and a lesson uses each sparingly.
 
@@ -66,7 +67,7 @@ export function Compare({ children }: { children: ReactNode }) {
 export function Side({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="rounded-lg bg-sheet px-5 py-4 shadow-paper ring-1 ring-line nth-2:bg-tone-wash nth-2:ring-tone-edge">
-      <h4 className="font-medium text-ink">{title}</h4>
+      <p className="font-medium text-ink">{title}</p>
       <div className="mt-2 text-[0.94em] leading-relaxed text-ink-2 [&>*+*]:mt-2 [&_code]:text-ink">{children}</div>
     </section>
   );
@@ -80,7 +81,9 @@ export function Stats({ children }: { children: ReactNode }) {
 export function Stat({ value, label, source }: { value: ReactNode; label: ReactNode; source?: ReactNode }) {
   return (
     <p className="min-w-0">
-      <span className="block text-3xl leading-none tracking-tight text-ink tabular-nums">{value}</span>
+      <span className="block text-3xl leading-none tracking-tight text-ink tabular-nums">
+        <Raised>{value}</Raised>
+      </span>
       <span className="mt-2 block text-sm leading-snug text-ink-2">{label}</span>
       {source ? <span className="mt-1 block font-mono text-2xs uppercase tracking-[0.06em] text-muted">{source}</span> : null}
     </p>
@@ -106,7 +109,7 @@ export function Sources({ children }: { children: ReactNode }) {
       className="mt-16! border-t border-line pt-8 text-[0.92em] [&_li]:break-words [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:pl-5"
       aria-labelledby="further-reading"
     >
-      <h2 id="further-reading" className="label mt-0! font-mono! text-2xs! tracking-label!">
+      <h2 id="further-reading" className="label mt-0! mb-3! font-mono! text-2xs! tracking-label!">
         Further reading
       </h2>
       {children}

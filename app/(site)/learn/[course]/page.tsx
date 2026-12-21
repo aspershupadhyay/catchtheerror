@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { toneVars } from "@/lib/color";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
@@ -102,12 +102,12 @@ export default async function CoursePage({ params }: Props) {
 
       {/* the other shelves */}
       <section className="wrap mt-section" aria-labelledby="more-h">
-        <h2 id="more-h" className="label">
+        <h2 id="more-h" className="label text-center">
           more courses
         </h2>
-        <ul className="mt-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+        <ul className="mt-6 flex flex-wrap justify-center gap-x-10 gap-y-8">
           {COURSES.filter((x) => x.slug !== c.slug).map((x) => (
-            <li key={x.slug}>
+            <li key={x.slug} className="w-[132px]">
               <Link href={x.href} className="group block no-underline">
                 <CourseCover course={x} className="w-[min(100%,150px)] drop-shadow-[0_14px_16px_rgb(30_24_16/0.22)] transition-transform duration-500 ease-spring group-hover:-translate-y-1.5 group-hover:-rotate-2" />
                 <span className="mt-3 block text-ui font-medium leading-tight text-ink">{x.title}</span>

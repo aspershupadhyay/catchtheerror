@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Facts from "@/components/learn/Facts";
 import Switch from "@/components/learn/Switch";

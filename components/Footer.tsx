@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import Cover from "@/components/Cover";
 import { Icon } from "@/components/Icon";
 import { EMAIL } from "@/components/Legal";
@@ -104,9 +104,13 @@ export default function Footer({ nav }: { nav: LibraryNav }) {
                 <Cover slug={start.slug} className="w-10 flex-none -rotate-3 sm:w-11" />
                 <span className="min-w-0 flex-1">
                   <span className={`flex items-center gap-2 text-muted ${MONO}`}>
-                    Start here · {start.code}
+                    <span className="whitespace-nowrap">
+                      Start here
+                      <span className="max-[359px]:hidden"> · {start.courseShort}</span>
+                      <span className="hidden sm:inline"> {start.code}</span>
+                    </span>
                     <Leader />
-                    <span className="text-ink">{start.minutes} min</span>
+                    <span className="whitespace-nowrap text-ink">{start.minutes} min</span>
                   </span>
                   <span className="mt-1 block font-medium leading-snug text-ink">{start.title}</span>
                 </span>
@@ -180,7 +184,8 @@ export default function Footer({ nav }: { nav: LibraryNav }) {
 
         <div className={`mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line py-5 text-muted ${MONO}`}>
           <span>
-            © {year} {SITE.name}
+            {/* the pixel font's © falls apart at this size */}
+            <span className="font-sans">©</span> {year} {SITE.name}
           </span>
           <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-1">
             {FOOTER.legal.map((l) => (

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Icon } from "@/components/Icon";
 import { CourseCover, TileRow, type TileState } from "@/components/Tiles";
 import { toneVars } from "@/lib/color";
@@ -36,9 +36,9 @@ export default function CourseCard({ course: c, n, headingLevel = 3, priority = 
       </p>
       <span className="mt-auto block pt-4 sm:pt-6">
         <span className="flex items-center justify-between border-t border-current/10 pt-3 text-sm font-medium sm:pt-4 sm:text-ui">
-          <>
-            Start<span className="hidden sm:inline">&nbsp;the course</span>
-          </>
+          <span>
+            Start<span className="hidden sm:inline"> the course</span>
+          </span>
           <Icon name="arrow" size={16} className="transition-transform group-hover:translate-x-1" />
         </span>
       </span>

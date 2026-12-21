@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import Raised from "@/components/mdx/Raised";
 import { announceCheckpoint } from "@/components/mdx/kit/Interactive";
 
 // One question to check yourself. A real radio group (arrow keys work), feedback announced to screen readers.
@@ -34,7 +35,9 @@ export default function Quiz({ question, options, answer, explain }: { question:
           <span className="label flex items-center gap-2">
             <span className="size-1.5 rounded-full bg-blue" aria-hidden="true" /> check yourself
           </span>
-          <span className="mt-2.5 block font-normal tracking-snug text-[1.25em] leading-snug text-ink">{question}</span>
+          <span className="mt-2.5 block font-normal tracking-snug text-[1.25em] leading-snug text-ink">
+            <Raised>{question}</Raised>
+          </span>
         </legend>
         <div className="mt-4 flex flex-col gap-2">
           {options.map((o, i) => {
@@ -74,7 +77,9 @@ export default function Quiz({ question, options, answer, explain }: { question:
                 >
                   {isAnswer ? <Icon name="check" size={13} /> : isMiss ? <Icon name="cross" size={13} /> : String.fromCharCode(65 + i)}
                 </span>
-                <span className={`pt-0.5 text-ink ${isMiss ? "line-through decoration-red decoration-2" : ""}`}>{o}</span>
+                <span className={`pt-0.5 text-ink ${isMiss ? "line-through decoration-red decoration-2" : ""}`}>
+                  <Raised>{o}</Raised>
+                </span>
               </label>
             );
           })}
@@ -88,7 +93,7 @@ export default function Quiz({ question, options, answer, explain }: { question:
           {checked ? (
             <>
               <strong className={right ? "text-green" : "text-pen"}>{right ? "Correct. " : "Not quite. "}</strong>
-              {explain}
+              <Raised>{explain}</Raised>
             </>
           ) : null}
         </p>

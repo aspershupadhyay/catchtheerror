@@ -255,3 +255,11 @@ accent, so it reads as one with the rest of the site in both modes.
 - **Saved choices:** text size (`reader-size`) and sound (`reader-mute`) are kept in the
   browser. Reaching the end of a lesson marks it read.
 - **Fonts:** Newsreader and Departure Mono, self-hosted, loaded on lesson pages only.
+
+## Links and downloads
+
+- **Links:** import `Link` from `components/SmartLink.tsx`, not `next/link`. It loads a page on hover, focus or touch, not
+  when the link scrolls into view. The menu bar is the one exception, so its pages open at once.
+- **Italics** cost a 100KB font. The home page uses none; a browser test checks it.
+- **Raised digits** (e⁷⁰⁹, pⁿ) are typed as they are and set as superscripts by `lib/mdx/raised.mjs`, because Newsreader
+  only draws ¹ ² ³.

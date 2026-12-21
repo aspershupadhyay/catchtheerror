@@ -18,6 +18,7 @@ export function libraryNav(): LibraryNav {
     short: l.short,
     minutes: l.minutes,
     course: l.course.slug,
+    courseShort: l.course.short,
   });
   const start = lessonBySlug(START_LESSON) ?? LESSONS[0];
   return {
