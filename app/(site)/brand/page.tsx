@@ -3,18 +3,17 @@ import { HUES, toneHex, type Role } from "@/lib/color";
 import type { Tone } from "@/lib/courses";
 import { Icon } from "@/components/Icon";
 import { Mark, Wordmark } from "@/components/Logo";
-import { TileRow } from "@/components/Tiles";
 
 export const metadata: Metadata = {
   title: "Brand kit",
-  description: "The Catch the Error mark, wordmark, colours, type and voice, with files to download.",
+  description: "The Catch the Error name, mark, colours, type and voice, with files to download.",
   alternates: { canonical: "/brand" },
 };
 
 const COLORS = [
   { name: "Desk", hex: "#F4F3EF", role: "The ground. Warm, quiet, never pure white.", fg: "#1C1B19", note: "ink on desk 16:1" },
-  { name: "Ink", hex: "#1C1B19", role: "Text, buttons, the seven tiles of the mark.", fg: "#F4F3EF", note: "desk on ink 16:1" },
-  { name: "Tile red", hex: "#E5372A", role: "The one tile that hasn't clicked: you are here. Rare on purpose, so it always means something.", fg: "#1C1B19", note: "text uses #C0291D, 5.3:1" },
+  { name: "Ink", hex: "#1C1B19", role: "Text, buttons, the letters of the name.", fg: "#F4F3EF", note: "desk on ink 16:1" },
+  { name: "Pen red", hex: "#E5372A", role: "The correction, and the place you've got to. Rare on purpose, so it always means something.", fg: "#1C1B19", note: "text uses #C0291D, 5.3:1" },
   { name: "Highlighter", hex: "#F6E6B0", role: "The line worth keeping.", fg: "#1C1B19", note: "ink on it 13:1" },
   { name: "Blue", hex: "#2A4BDB", role: "Learning, information, focus.", fg: "#FDFCFA", note: "6.4:1 on paper" },
   { name: "Green", hex: "#157347", role: "Done, correct, a finished lesson.", fg: "#FDFCFA", note: "5.6:1 on paper" },
@@ -23,9 +22,8 @@ const COLORS = [
 const LADDER_ROLES: Role[] = ["wash", "card", "cover", "edge", "vivid", "deep", "darkCard"];
 
 const FILES = [
+  ["Name", "/brand/wordmark.svg", "/brand/wordmark-light.svg"],
   ["Mark", "/brand/mark.svg", "/brand/mark-light.svg"],
-  ["Wordmark", "/brand/wordmark.svg", "/brand/wordmark-light.svg"],
-  ["Lockup", "/brand/lockup.svg", "/brand/lockup-light.svg"],
 ];
 
 export default function Brand() {
@@ -40,33 +38,23 @@ export default function Brand() {
           The brand, in one page.
         </h1>
         <p className="mt-7 max-w-[56ch] text-lede text-ink-2">
-          Seven tiles and one that hasn&apos;t clicked yet. Use it freely to talk about us; please don&apos;t change it.
+          A name with a mistake in it, already caught. Use it freely to talk about us; please don&apos;t change it.
         </p>
       </section>
 
-      {/* the idea behind the mark */}
+      {/* the idea behind the name */}
       <section className="wrap mb-section" aria-labelledby="idea-h">
-        <div className="grid items-center gap-10 rounded-xl bg-sheet p-6 shadow-paper ring-1 ring-line sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex items-center justify-center gap-6 py-6">
-          <Mark className="w-40 sm:w-52" />
-        </div>
-        <div>
-          <h2 id="idea-h" className="head text-h2">
-            The idea
-          </h2>
-          <div className="mt-4 flex flex-col gap-3 text-ink-2">
-            <p>
-              The mark is a C, for Catch, set out in tiles. The tile in its mouth is red and tilted: the one piece that doesn&apos;t fit yet. That&apos;s
-              the error, and it&apos;s also the thing you&apos;re about to understand.
-            </p>
-            <p>
-              Across the site every lesson is a tile. It starts outlined, turns solid when you finish it, and the red one is always where you are.
-              Hover the logo and the red tile clicks square.
-            </p>
-          </div>
-          <TileRow states={["done", "done", "done", "here", "open", "open", "soon"]} className="mt-6 text-xl text-ink" tile="w-[1em]" />
-          <p className="mt-2 font-mono text-2xs text-muted">done · done · done · you are here · open · open · being written</p>
-        </div>
+        <Wordmark className="h-auto w-full max-w-[760px]" />
+        <h2 id="idea-h" className="head mt-10 text-h2">
+          The idea
+        </h2>
+        <div className="mt-4 flex max-w-[60ch] flex-col gap-3 text-ink-2">
+          <p>
+            Someone wrote the name in a hurry and dropped an r. The red pen caught it: a caret under the gap, the missing letter above it, the way a
+            teacher or an editor would.
+          </p>
+          <p>That&apos;s the whole site. You get something wrong, you see where, and it&apos;s fixed in front of you.</p>
+          <p>Where the name is too long to read, an E with the caret under it stands in.</p>
         </div>
       </section>
 
@@ -75,44 +63,42 @@ export default function Brand() {
           <span className="font-mono text-xs text-muted">01</span>
           <span className="head text-h2">Logo</span>
         </h2>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <figure>
+            <div className={`${tile} bg-sheet shadow-paper ring-1 ring-line`}>
+              <Wordmark className="h-auto w-full max-w-[300px]" />
+            </div>
+            <figcaption className={cap}>the name</figcaption>
+          </figure>
+          <figure>
+            <div className={`${tile} bg-night text-chalk`}>
+              <Wordmark className="h-auto w-full max-w-[300px]" />
+            </div>
+            <figcaption className={cap}>the name on ink</figcaption>
+          </figure>
           <figure>
             <div className={`${tile} bg-sheet shadow-paper ring-1 ring-line`}>
               <Mark className="w-24" />
             </div>
-            <figcaption className={cap}>mark</figcaption>
+            <figcaption className={cap}>the mark</figcaption>
           </figure>
           <figure>
             <div className={`${tile} bg-night text-chalk`}>
               <Mark className="w-24" />
             </div>
-            <figcaption className={cap}>mark on ink</figcaption>
-          </figure>
-          <figure>
-            <div className={`${tile} grid-paper bg-sheet shadow-paper ring-1 ring-line`}>
-              <span className="inline-flex w-full max-w-[230px] items-center gap-[5%]">
-                <Mark className="h-auto w-[15%] flex-none" />
-                <Wordmark className="h-auto w-[80%]" />
-              </span>
-            </div>
-            <figcaption className={cap}>lockup</figcaption>
-          </figure>
-          <figure>
-            <div className={`${tile} bg-butter text-paper-ink`}>
-              <Wordmark className="h-[26px] w-auto" />
-            </div>
-            <figcaption className={cap}>wordmark on a course colour</figcaption>
+            <figcaption className={cap}>the mark on ink</figcaption>
           </figure>
         </div>
         <ul className="mt-8 grid gap-3 text-sm text-ink-2 md:grid-cols-3">
           <li className="rounded-md bg-sheet p-4 ring-1 ring-line">
-            <strong className="text-ink">Clear space.</strong> Keep at least one tile&apos;s width clear on every side.
+            <strong className="text-ink">Clear space.</strong> Keep the height of the C clear on every side.
           </li>
           <li className="rounded-md bg-sheet p-4 ring-1 ring-line">
-            <strong className="text-ink">Minimum size.</strong> The mark at 16 px, the lockup at 20 px tall.
+            <strong className="text-ink">Minimum size.</strong> The name at 90 px wide, the mark at 16 px. Below 90 px, use the mark.
           </li>
           <li className="rounded-md bg-sheet p-4 ring-1 ring-line">
-            <strong className="text-ink">One red tile, always tilted.</strong> Don&apos;t straighten it, recolour it, or add a second.
+            <strong className="text-ink">Leave the mistake in.</strong> The r and the caret stay, and they stay red. In plain text, spell it properly: Catch
+            the Error.
           </li>
         </ul>
         <div className="mt-8 overflow-hidden rounded-lg bg-sheet shadow-paper ring-1 ring-line">
@@ -136,7 +122,7 @@ export default function Brand() {
           <span className="head text-h2">Colour</span>
         </h2>
         <p className="mt-6 max-w-[64ch] text-lede text-ink-2">
-          Colour is semantic: <strong className="text-pen">red</strong> marks where you are and the one thing to look at,{" "}
+          Colour is semantic: <strong className="text-pen">red</strong> is the pen: a correction, or where you are,{" "}
           <mark className="hl">highlighter</mark> is the line worth keeping, <strong className="text-blue">blue</strong> is information,{" "}
           <strong className="text-green">green</strong> is done or correct. Each course then owns one flat colour.
         </p>
@@ -199,7 +185,7 @@ export default function Brand() {
           {[
             ["Newsreader · the reading voice", <span key="s" className="head text-3xl leading-none">Tech, explained until it clicks.</span>, "A serif with optical sizes, drawn for long reading on screens. Headlines, interface and lessons."],
             
-            ["Departure Mono · the machine voice", <span key="m" className="font-mono text-3xl leading-tight tracking-tight">GET /learn 200 OK</span>, "A pixel monospace, built from the same square unit as our tiles. Code, labels, counts, citations: anything a computer would say."],
+            ["Departure Mono · the machine voice", <span key="m" className="font-mono text-3xl leading-tight tracking-tight">GET /learn 200 OK</span>, "A pixel monospace. Code, labels, counts, citations: anything a computer would say."],
           ].map(([meta, sample, why]) => (
             <div key={meta as string} className="flex flex-col rounded-lg bg-sheet p-6 shadow-paper ring-1 ring-line">
               <p className="label">{meta}</p>

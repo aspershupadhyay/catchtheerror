@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import type { ReactNode } from "react";
-import { MARK, WORDMARK } from "@/lib/brand-paths";
+import { WORDMARK } from "@/lib/brand-paths";
 
 // Social cards, drawn at build time. Satori (inside next/og) needs .woff/.ttf, so these are static cuts of the brand
 // fonts in assets/og/, used only here.
@@ -13,34 +13,21 @@ export const C = { ink: "#1c1b19", ink2: "#252421", paper: "#f4f3ef", red: "#e53
 
 async function fonts() {
   const f = (n: string) => readFile(join(process.cwd(), "assets/og", n));
-  const [sans700, sans500, italic, mono] = await Promise.all([f("sans-700.woff"), f("sans-500.woff"), f("sans-italic.woff"), f("mono-500.woff")]);
+  const [serif, mono] = await Promise.all([f("serif-500.woff"), f("mono-500.woff")]);
   return [
-    { name: "Sans", data: sans700, weight: 800 as const, style: "normal" as const },
-    { name: "Sans", data: sans500, weight: 500 as const, style: "normal" as const },
-    // the old serif slot now holds Geist's italic, so cards that set an italic line keep working
-    { name: "Serif", data: italic, weight: 400 as const, style: "italic" as const },
+    { name: "Serif", data: serif, weight: 500 as const, style: "normal" as const },
     { name: "Mono", data: mono, weight: 500 as const, style: "normal" as const },
   ];
 }
 
-export function OgMark({ height, ink = C.paper }: { height: number; ink?: string }) {
-  const { red } = MARK;
-  return (
-    <svg width={height} height={height} viewBox={`0 0 ${MARK.size} ${MARK.size}`}>
-      {MARK.tiles.map(([x, y]) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width={MARK.t} height={MARK.t} rx={MARK.r} fill={ink} />
-      ))}
-      <rect x={red.x} y={red.y} width={red.t} height={red.t} rx={red.r} fill={C.red} transform={`rotate(${red.rot} ${red.cx} ${red.cy})`} />
-    </svg>
-  );
-}
-
+/** the name with its red r; `height` is the height of the whole drawing, caret and all */
 export function OgWordmark({ height, color = C.paper }: { height: number; color?: string }) {
-  const { tile } = WORDMARK;
+  const { x, y, w, h } = WORDMARK;
   return (
-    <svg width={(height * WORDMARK.w) / WORDMARK.h} height={height} viewBox={`0 ${WORDMARK.top} ${WORDMARK.w} ${WORDMARK.h}`}>
+    <svg width={(height * w) / h} height={height} viewBox={`${x} ${y} ${w} ${h}`}>
       <path d={WORDMARK.text} fill={color} />
-      <rect x={tile.x} y={tile.y} width={tile.t} height={tile.t} rx={tile.r} fill={C.red} transform={`rotate(${tile.rot} ${tile.cx} ${tile.cy})`} />
+      <path d={WORDMARK.r} fill={C.red} />
+      <path d={WORDMARK.caret} fill="none" stroke={C.red} strokeWidth={WORDMARK.stroke} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

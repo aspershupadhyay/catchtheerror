@@ -19,16 +19,15 @@ test.describe("on desktop", () => {
     });
   }
 
-  test("home: the floating notebooks stay clear of the headline", async ({ page }) => {
+  test("home: opening a long part makes room for it instead of running over what follows", async ({ page }) => {
     await page.goto("/");
-    const h1 = await page.locator("h1").boundingBox();
-    const boxes = await page.locator('section[aria-labelledby="hero-h"] [aria-hidden="true"] > div').evaluateAll((els) =>
-      els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0),
-    );
-    expect(boxes.length).toBeGreaterThan(0);
-    for (const b of boxes) {
-      const overlaps = b.left < h1!.x + h1!.width && b.right > h1!.x && b.top < h1!.y + h1!.height && b.bottom > h1!.y;
-      expect(overlaps).toBe(false);
-    }
+    const pile = page.locator(".hm-pile");
+    await pile.getByRole("button", { name: /^Networks that see/ }).click();
+    await page.waitForTimeout(400); // it rises into place
+    const part = (await pile.locator(".hm-part:visible").boundingBox())!;
+    const box = (await pile.boundingBox())!;
+    expect(part.y + part.height).toBeLessThanOrEqual(box.y + box.height + 1);
+    const book = (await pile.getByRole("button", { name: /^Shipping models/ }).boundingBox())!;
+    expect(part.x).toBeGreaterThan(book.x + book.width); // beside the pile, never over it
   });
 });

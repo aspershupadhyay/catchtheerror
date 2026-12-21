@@ -335,8 +335,7 @@ function book(key: string, t: Tone, art: Art | undefined) {
   const p = palette(t);
   const pages = [0, 1, 2, 3].map((i) => `<path d="M${CW + 4 + i * 3.6} 16V${CH + 6 - i}" stroke="#d6cdbd" stroke-width=".7"/>`).join("");
   const bottom = [0, 1, 2].map((i) => `<path d="M30 ${CH + 4 + i * 3.4}H${CW + 6 - i * 2}" stroke="#d6cdbd" stroke-width=".7"/>`).join("");
-  const s = 16 / MARK.size;
-  const mark = `<g transform="translate(212 18) scale(${s})">${MARK.tiles.map(([x, y]) => `<rect x="${x}" y="${y}" width="${MARK.t}" height="${MARK.t}" rx="${MARK.r}" fill="${p.deep}"/>`).join("")}<rect x="${MARK.red.x}" y="${MARK.red.y}" width="${MARK.red.t}" height="${MARK.red.t}" rx="${MARK.red.r}" fill="${RED}" transform="rotate(${MARK.red.rot} ${MARK.red.cx} ${MARK.red.cy})"/></g>`;
+  const mark = `<g transform="translate(210 16) scale(${20 / MARK.size})"><path d="${MARK.text}" fill="${p.deep}"/><path d="${MARK.caret}" fill="none" stroke="${RED}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   const seed = [...key].reduce((a, c) => a + c.charCodeAt(0), 0) % 97;
   const fallback: Art = (q) => halftone((x, y) => smooth(180, 360, y) * 0.6, q.deep);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">

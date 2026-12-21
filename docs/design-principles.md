@@ -19,6 +19,7 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Visuals belong to the subject: a diagram of the actual idea, never stock decoration.
 - Visuals blend into the page: transparent backgrounds, the same palette, never pasted-on boxes.
 - Show the real thing: a preview of the actual content beats a description of it.
+- Let people do something first, then show them what really happened. A result they watch beats a sentence about it.
 
 ## 3. Typography
 
@@ -62,6 +63,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Motion is fast and smooth: when switching, fade the old out and pop the new in, with no lag.
 - Hover effects are for the mouse; touch and keyboard get a clean version that works without them.
 - Respect reduced-motion settings.
+- A text field looks like one before it's touched, and stays calm when it is: the edge darkens, the caret appears, no
+  glowing box around it.
 
 ## 8. Components
 
@@ -72,6 +75,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 ## 9. Content
 
 - Plain language, no filler; a source for every fact.
+- Write the way a person talks, with real details. No mottos, no short clever lines in a row: they read as AI slop.
+- Written for everyone, everywhere: no example that only makes sense in one country.
 - Never present made-up numbers or placeholder text as real.
 - If nobody asked for it and it adds noise, remove it.
 

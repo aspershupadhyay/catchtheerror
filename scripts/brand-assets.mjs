@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Renders every raster brand asset from the vector logo, so they never drift from it: app icons, the maskable PWA
-// icon, the Apple touch icon, and the social avatar and channel banner. Run `npm run brand` after changing the logo.
+// icon, the Apple touch icon, and the social avatar and channel banner. Run `npm run brand` after changing the logo
+// (scripts/logo-paths.py draws that).
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,11 +13,11 @@ const INK = "#1C1B19";
 // an svg file -> its viewBox size and the markup inside it
 async function load(file) {
   const svg = await readFile(join(ROOT, file), "utf8");
-  const [, , , w, h] = svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).map(Number);
-  return { w, h, inner: svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "") };
+  const [, x, y, w, h] = svg.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).map(Number);
+  return { x, y, w, h, inner: svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "") };
 }
 const mark = await load("public/brand/mark-light.svg");
-const lock = await load("public/brand/lockup-light.svg");
+const word = await load("public/brand/wordmark-light.svg");
 
 // the mark, scaled to `markH` and centred in a `size` square of ink, with optional rounded corners
 function tile(size, markH, { rx = 0 } = {}) {
@@ -31,15 +32,15 @@ async function png(svgText, out) {
   console.log("wrote", out);
 }
 
-await png(tile(180, 112), "app/apple-icon.png");
-await png(tile(192, 120), "public/brand/icon-192.png");
-await png(tile(512, 320), "public/brand/icon-512.png");
-await png(tile(512, 250), "public/brand/maskable-512.png"); // the mark inside the 80% safe zone
-await png(tile(1080, 560), "public/brand/avatar.png"); // reads in a circle crop
+await png(tile(180, 124), "app/apple-icon.png");
+await png(tile(192, 132), "public/brand/icon-192.png");
+await png(tile(512, 352), "public/brand/icon-512.png");
+await png(tile(512, 290), "public/brand/maskable-512.png"); // the mark inside the 80% safe zone
+await png(tile(1080, 640), "public/brand/avatar.png"); // reads in a circle crop
 
-// channel banner: YouTube shows the centre 1546 x 423 on every device, so the lockup sits there
-const bw = 2560, bh = 1440, lh = 190, ls = lh / lock.h, lw = lock.w * ls;
+// channel banner: YouTube shows the centre 1546 x 423 on every device, so the name sits there
+const bw = 2560, bh = 1440, lw = 1180, ls = lw / word.w, lh = word.h * ls;
 const banner = `<svg xmlns="http://www.w3.org/2000/svg" width="${bw}" height="${bh}" viewBox="0 0 ${bw} ${bh}">
 <rect width="${bw}" height="${bh}" fill="${INK}"/>
-<g transform="translate(${(bw - lw) / 2} ${(bh - lh) / 2}) scale(${ls})">${lock.inner}</g></svg>`;
+<g transform="translate(${(bw - lw) / 2 - word.x * ls} ${(bh - lh) / 2 - word.y * ls}) scale(${ls})">${word.inner}</g></svg>`;
 await png(banner, "public/brand/banner.png");

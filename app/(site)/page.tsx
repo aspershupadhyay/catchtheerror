@@ -1,302 +1,59 @@
+import "@/styles/home.css";
 import Link from "@/components/SmartLink";
-import { Book } from "@/components/Cover";
-import Subject from "@/components/home/Subject";
-import CourseCard, { MapCard } from "@/components/CourseCard";
-import LessonAnatomy from "@/components/home/LessonAnatomy";
-import { Icon } from "@/components/Icon";
-import JsonLd from "@/components/JsonLd";
-import LibraryBoard from "@/components/LibraryBoard";
-import { CompoundingCalc } from "@/components/mdx/Calculators";
-import { COURSES, LESSONS, lessonBySlug } from "@/lib/courses";
-import { TERMS } from "@/lib/glossary";
-import { graph } from "@/lib/seo";
-import { START_LESSON } from "@/lib/site";
+import Pile from "@/components/home/Pile";
+import Play from "@/components/home/Play";
+import { fill, HOME } from "@/components/home/words";
+import { lessonBySlug } from "@/lib/courses";
+import { planOf } from "@/lib/plan";
 
-const START = lessonBySlug(START_LESSON) ?? LESSONS[0];
-const NEWEST = LESSONS.reduce((a, b) => (b.published > a.published ? b : a));
+// The home page: three things to get wrong, then the course they come from. Its words are in content/home.json, the
+// course's in content/courses/, and every number is worked out from those.
 
-const FAQ = [
-  [
-    "What is Catch the Error?",
-    "A free library for learning how technology works: short courses on AI, the web and software with hands-on tools, and a plain-language glossary. We also make short videos on YouTube and Instagram.",
-  ],
-  ["Is it really free?", "Yes. No account, no paywall, no ads and no trackers. Every lesson is open to anyone."],
-  [
-    "Do I need to know how to code?",
-    "No. The starter lessons assume nothing. A few include optional code you can run, and they explain every line.",
-  ],
-  [
-    "How do I know a lesson is right?",
-    "Every number and claim that isn't common knowledge has a source listed at the end of the lesson. If you spot a mistake, tell us: we fix it, update the date and say what changed.",
-  ],
-  ["Does it save my progress?", "Yes, in your own browser only. Each finished lesson turns its tile solid. Nothing is sent to us, and clearing your browser data clears it."],
-  ["Where should I start?", `With "${START.title}". It takes ${START.minutes} minutes and the rest of the library builds on it.`],
-] as const;
-
-// the rest of the library: four doors, each with a glimpse of what's behind it
-const MORE = [
-  {
-    n: "01",
-    href: "/glossary",
-    kicker: "words",
-    title: "Glossary",
-    line: `${TERMS.length} terms, in plain words`,
-    bg: "bg-butter text-paper-ink",
-    visual: (
-      <span className="block font-normal tracking-snug">
-        <span className="text-2xl font-medium leading-none">token</span> <span className="text-sm opacity-75">noun</span>
-        <span className="mt-2 block text-sm leading-snug opacity-80">A chunk of text from a model&apos;s fixed vocabulary: a word, part of a word, or punctuation.</span>
-      </span>
-    ),
-  },
-  {
-    n: "02",
-    href: "/about#how",
-    kicker: "method",
-    title: "House rules",
-    line: "how every lesson is made",
-    bg: "bg-clay text-paper-ink",
-    visual: (
-      <span className="block rounded-lg bg-paper-ink p-4 font-mono text-2xs leading-[1.8] text-paper/80">
-        <span className="block text-paper/60"># LEARN.md</span>
-        <span className="block">
-          <b className="text-[#ff8a7f]">###</b> one question per lesson
-        </span>
-        <span className="block">
-          <b className="text-[#ff8a7f]">###</b> a source for every number
-        </span>
-        <span className="block">
-          <b className="text-[#ff8a7f]">###</b> fix mistakes in public
-        </span>
-      </span>
-    ),
-  },
-  {
-    n: "03",
-    href: "/about#corrections",
-    kicker: "honesty",
-    title: "Corrections",
-    line: "what we got wrong, in public",
-    bg: "bg-sheet text-ink ring-1 ring-line",
-    visual: (
-      <span className="block font-normal tracking-snug text-ui leading-snug">
-        <span className="mb-2 block font-mono text-2xs uppercase tracking-label text-muted">how a fix looks</span>
-        <s className="decoration-red decoration-2 opacity-75">Tokens are whole words.</s>
-        <span className="mt-1 block -rotate-[1.5deg] font-medium text-pen">Often parts of words. Fixed, with a note.</span>
-      </span>
-    ),
-  },
-];
+const lesson = (slug: string) => {
+  const l = lessonBySlug(slug);
+  if (!l) throw new Error(`content/home.json names a lesson that doesn't exist: ${slug}`);
+  return { href: l.href, title: l.title };
+};
+const plan = planOf(HOME.course.slug);
+/** the part that opens first: the one with the most to read */
+const fullest = plan.parts.reduce((best, p, i) => (p.written > plan.parts[best].written ? i : best), 0);
 
 export default function Home() {
+  const { course: C, close } = HOME;
   return (
     <>
-      {/* hero: one line in the middle of a desk covered in pieces of real lessons */}
-      <section className="relative isolate overflow-hidden" aria-labelledby="hero-h">
-        <div
-          className="grid-paper absolute inset-0 -z-10 opacity-70 [mask-image:radial-gradient(ellipse_60%_55%_at_50%_45%,#000_20%,transparent_75%)]"
-          aria-hidden="true"
-        />
-        <div className="relative mx-auto flex max-w-[1480px] flex-col items-center px-gutter pb-2 pt-5 text-center sm:pb-12 sm:pt-8 min-[1400px]:min-h-[min(860px,calc(100svh-var(--spacing-header)))] min-[1400px]:justify-center min-[1400px]:py-20">
-          {/* the desk, on screens wide enough to keep it clear of the headline: books from the shelf, lying where
-              someone left them. Transparent around the edges, so they sit on the page and cast their own shadow. */}
-          <div className="pointer-events-none absolute inset-0 hidden select-none min-[1400px]:block" aria-hidden="true">
-            <div className="absolute left-[5%] top-[14%] w-[210px] animate-bob">
-              <Book coverKey="course-ai" priority className="-rotate-[8deg] drop-shadow-[0_24px_26px_rgb(30_24_16/0.28)]" />
-            </div>
-            <div className="absolute right-[5%] top-[12%] w-[210px] animate-bob [animation-delay:-3s]">
-              <Book coverKey="course-web" priority className="rotate-[7deg] drop-shadow-[0_24px_26px_rgb(30_24_16/0.28)]" />
-            </div>
-            <div className="absolute bottom-[5%] left-[14%] w-[176px] animate-bob [animation-delay:-5s]">
-              <Book coverKey="lesson-compounding-errors" className="rotate-[6deg] drop-shadow-[0_22px_24px_rgb(30_24_16/0.26)]" />
-            </div>
-            <div className="absolute bottom-[6%] right-[13%] w-[176px] animate-bob [animation-delay:-2s]">
-              <Book coverKey="lesson-tokens" className="-rotate-[5deg] drop-shadow-[0_22px_24px_rgb(30_24_16/0.26)]" />
-            </div>
-          </div>
+      <Play lessons={{ draw: lesson(HOME.draw.lesson), cut: lesson(HOME.cut.lesson), hire: lesson(HOME.hire.lesson) }} />
 
-          {/* on narrower screens, three of them fanned out right under the menu, lying on the page like the wide desk */}
-          <div className="relative mb-9 flex justify-center sm:mb-11 min-[1400px]:hidden" aria-hidden="true">
-            <Book coverKey="course-ai" priority className="w-[clamp(92px,25vw,150px)] translate-x-[18%] translate-y-[7%] -rotate-[11deg] drop-shadow-[0_16px_18px_rgb(30_24_16/0.24)]" />
-            <Book coverKey="course-web" priority className="relative z-10 w-[clamp(104px,28vw,166px)] drop-shadow-[0_20px_22px_rgb(30_24_16/0.28)]" />
-            <Book coverKey="lesson-compounding-errors" className="w-[clamp(92px,25vw,150px)] -translate-x-[18%] translate-y-[7%] rotate-[11deg] drop-shadow-[0_16px_18px_rgb(30_24_16/0.24)]" />
-          </div>
-
-          <Link
-            href={NEWEST.href}
-            className="relative inline-flex items-center gap-2.5 rounded-full bg-sheet py-1 pl-1 pr-3.5 text-code text-ink-2 no-underline shadow-paper ring-1 ring-line transition-shadow hover:shadow-lift"
-          >
-            <span className="rounded-full bg-pen px-2 py-0.5 font-mono text-2xs uppercase tracking-label text-white dark:text-night">new</span>
-            <span>
-              <b className="font-medium text-ink">{NEWEST.title}</b> · {NEWEST.course.short}
-            </span>
-            <Icon name="arrow" size={14} className="text-muted" />
-          </Link>
-
-          <h1 id="hero-h" className="head relative mt-7 max-w-[13ch] text-hero sm:mt-9">
-            Understand <Subject words={COURSES.map((c) => ({ w: c.short.replace(/^The /, "the "), tone: c.tone }))} /> until it <span className="font-pixel font-normal tracking-[-0.02em]">clicks</span>
-            <span className="ml-[0.06em] inline-block size-[0.36em] animate-click rounded-[0.08em] bg-red align-baseline" aria-hidden="true" />
-          </h1>
-          <p className="relative mt-5 max-w-[46ch] text-lede text-ink-2 sm:mt-7">
-            Free ten-minute lessons on AI, the web and software. One question each, something to try, and a source for every fact.
-          </p>
-          <div className="relative mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 sm:mt-9">
-            <Link href={START.href} className="btn btn-ink">
-              Start lesson 01
-              <span className="rounded-[5px] bg-current/15 px-1.5 py-0.5 font-mono text-2xs font-normal uppercase tracking-label">{START.minutes} min</span>
-              <Icon name="arrow" size={16} />
-            </Link>
-            <Link href="#map" className="inline-flex items-center gap-2 text-ui font-medium text-ink-2 no-underline hover:text-ink">
-              <Icon name="tiles" size={16} /> Explore the map
-            </Link>
-          </div>
-          <p className="label relative mt-7 text-balance sm:mt-10">
-            {COURSES.length} courses · {LESSONS.length} lessons · {TERMS.length} terms · no sign-up
-          </p>
-
-        </div>
-      </section>
-
-      {/* pick a path */}
-      <section className="wrap mt-section" aria-labelledby="paths-h">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="label">pick a path</p>
-            <h2 id="paths-h" className="head mt-4 text-display">
-              Choose where to start.
-            </h2>
-          </div>
-          <Link href="/learn" className="link text-sm text-ink-2">
-            All courses →
-          </Link>
-        </div>
-        <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-3">
-          {COURSES.map((c, i) => (
-            <li key={c.slug}>
-              <CourseCard course={c} n={i + 1} />
-            </li>
-          ))}
-          <li className="col-span-2 sm:col-span-1">
-            <MapCard href="#map" />
-          </li>
-        </ul>
-      </section>
-
-      {/* how a lesson works, in four cut-outs */}
-      <section className="wrap mt-section" aria-labelledby="how-h">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="label">how a lesson works</p>
-            <h2 id="how-h" className="head mt-4 text-display">
-              Same four steps. Every lesson.
-            </h2>
-          </div>
-          <Link href={START.href} className="link text-sm text-ink-2">
-            See it in lesson one →
-          </Link>
-        </div>
-        <div className="mt-10">
-          <LessonAnatomy />
-        </div>
-      </section>
-
-      {/* a lab, live, right here */}
-      <section className="wrap mt-section grid items-center gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" aria-labelledby="try-h">
-        <div>
-          <p className="label">try one now</p>
-          <h2 id="try-h" className="head mt-4 text-display">
-            95% sounds great. Until step 20.
-          </h2>
-          <p className="mt-5 max-w-[40ch] text-ink-2">Drag the sliders. Lessons are like this: the idea moves when you do.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={lessonBySlug("compounding-errors")!.href} className="btn btn-ink">
-              Read the lesson <Icon name="arrow" size={16} />
-            </Link>
-          </div>
-        </div>
-        <CompoundingCalc />
-      </section>
-
-      {/* the map: every course, part and lesson */}
-      <section id="map" className="mt-section bg-sheet-2/60 py-section" aria-labelledby="map-h">
-        <div className="wrap">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="label">the map</p>
-              <h2 id="map-h" className="head mt-4 text-display">
-                Every lesson, at a glance.
-              </h2>
-            </div>
-            <p className="max-w-[38ch] text-sm text-ink-2">One tile per lesson, grouped by part. The red one is where to start.</p>
-          </div>
-          <LibraryBoard start={START.href} className="mt-10" />
-        </div>
-      </section>
-
-      {/* beyond the courses */}
-      <section className="wrap mt-section" aria-labelledby="more-h">
-        <p className="label">beyond the courses</p>
-        <h2 id="more-h" className="head mt-4 text-display">
-          Everything else in the library.
+      <section id="course" className="wrap mt-section" aria-labelledby="course-h">
+        <h2 id="course-h" className="head text-h1">
+          {plan.title}
         </h2>
-        <ul className="mt-10 grid gap-3 sm:grid-cols-3">
-          {MORE.map((x) => (
-            <li key={x.n}>
-              <Link href={x.href} className={`group flex h-full min-h-[300px] flex-col rounded-lg p-5 no-underline ${x.bg}`}>
-                <span className="flex items-start justify-between font-mono text-2xs uppercase tracking-label opacity-75">
-                  <span>{x.kicker}</span>
-                  <span>{x.n}</span>
-                </span>
-                <span className="my-auto block py-5" aria-hidden="true">
-                  {x.visual}
-                </span>
-                <span className="flex items-end justify-between gap-3">
-                  <span>
-                    <span className="block text-lg font-medium leading-tight tracking-snug">{x.title}</span>
-                    <span className="mt-1 block text-code opacity-70">{x.line}</span>
-                  </span>
-                  <span className="grid size-8 flex-none place-items-center rounded-full bg-current/10 transition-transform group-hover:translate-x-1">
-                    <Icon name="arrow" size={16} />
-                  </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* questions */}
-      <section className="wrap mt-section grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" aria-labelledby="faq-h">
-        <div>
-          <p className="label">questions</p>
-          <h2 id="faq-h" className="head mt-4 text-display">
-            Before you start.
-          </h2>
-        </div>
-        <div className="border-t border-line">
-          {FAQ.map(([q, a]) => (
-            <details key={q} className="group border-b border-line">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-base font-medium tracking-snug text-ink [&::-webkit-details-marker]:hidden">
-                {q}
-                <span
-                  className="grid size-6 flex-none place-items-center rounded-[22%] text-ink ring-[1.5px] ring-ink transition-[rotate,background-color,color] duration-500 ease-spring group-open:rotate-[14deg] group-open:bg-red group-open:text-white group-open:ring-red"
-                  aria-hidden="true"
-                >
-                  <Icon name="plus" size={14} className="transition-transform duration-500 group-open:rotate-45" />
-                </span>
-              </summary>
-              <p className="max-w-[62ch] pb-6 text-ink-2">{a}</p>
-            </details>
-          ))}
+        <p className="mt-4 max-w-[58ch] text-lede text-ink-2">{C.lead}</p>
+        <Pile parts={plan.parts} first={fullest} />
+        <div className="mt-8 flex flex-wrap items-start justify-between gap-x-12 gap-y-6">
+          <p className="max-w-[58ch] text-ink-2">
+            {C.order} {fill(C.key, { written: plan.written, left: plan.total - plan.written })}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href={plan.href} className="btn btn-ink">
+              {C.open}
+            </Link>
+            <Link href="/learn" className="hm-text">
+              {C.all}
+            </Link>
+          </div>
         </div>
       </section>
 
-      <JsonLd
-        data={graph({
-          "@type": "FAQPage",
-          mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
-        })}
-      />
+      <section className="wrap mt-section">
+        <p className="head max-w-[34ch] text-display">
+          {close.text}{" "}
+          <Link href={close.href} className="link">
+            {close.link}
+          </Link>{" "}
+          {close.end}
+        </p>
+      </section>
     </>
   );
 }

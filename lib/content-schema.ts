@@ -80,7 +80,7 @@ const oneOf = <T extends readonly string[]>(p: Problems, v: unknown, name: strin
 };
 
 /** How big a course's plan may be: parts, and lessons in each part. Everything that edits a plan reads these. */
-export const PLAN_LIMITS = { parts: 12, lessons: 16 } as const;
+export const PLAN_LIMITS = { parts: 16, lessons: 16 } as const;
 /** Lesson titles are short and plain: the topic, not a headline ("Tokens", "How HTTP works"). The question carries
  *  the hook. */
 export const TITLE_MAX = 32;

@@ -4,14 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { Mark } from "@/components/Logo";
+import { Wordmark } from "@/components/Logo";
 import Search, { useSearchShortcut } from "@/components/Search";
 import ThemeSwitch, { ThemeChoices } from "@/components/ThemeSwitch";
 import { countFor, type LibraryNav, type NavCourse } from "@/lib/nav-types";
 import { CHANNELS, NAV, SITE } from "@/lib/site";
 
 // The menu bar, set like the contents pages: the places to go in mono, each with its size beside it, the page you're
-// on underlined in pen, and the name beside the mark in the same mono capitals. Courses opens the library's contents in
+// on underlined in pen, and the name with its mistake corrected. Courses opens the library's contents in
 // a panel. On a lesson it lines up with the course rail and steps back once you're reading: the lesson's own bar
 // (components/reader/Top.tsx) takes its place. Everything it shows comes from `nav`, worked out from the library at
 // build time, and from lib/site.ts.
@@ -95,9 +95,8 @@ export default function Header({ nav }: { nav: LibraryNav }) {
       }`}
     >
       <div className={`site-bar-in flex h-full items-center ${lesson ? "wrap-app app-grid max-lg:gap-5 lg:grid" : "wrap gap-8"}`}>
-        <Link href="/" className="group inline-flex flex-none items-center gap-2.5 justify-self-start no-underline" aria-label={`${SITE.name}, home`}>
-          <Mark className="h-[22px] w-auto" />
-          <span className={`${MONO} font-medium text-ink`}>{SITE.name}</span>
+        <Link href="/" className="inline-flex h-11 flex-none items-center justify-self-start text-ink no-underline" aria-label={`${SITE.name}, home`}>
+          <Wordmark className="h-8 w-auto" />
         </Link>
 
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -246,9 +245,8 @@ export default function Header({ nav }: { nav: LibraryNav }) {
         className="m-0 h-dvh max-h-none w-full max-w-none bg-desk p-0 text-ink backdrop:bg-ink/30 open:flex open:flex-col"
       >
         <div className="wrap flex h-header flex-none items-center justify-between border-b border-line">
-          <Link href="/" onClick={close} className="group inline-flex items-center gap-2.5 no-underline" aria-label={`${SITE.name}, home`}>
-            <Mark className="h-[22px] w-auto" />
-            <span className={`${MONO} font-medium text-ink`}>{SITE.name}</span>
+          <Link href="/" onClick={close} className="inline-flex h-11 items-center text-ink no-underline" aria-label={`${SITE.name}, home`}>
+            <Wordmark className="h-8 w-auto" />
           </Link>
           <button type="button" onClick={close} autoFocus className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-ink/[0.06]">
             <Icon name="close" size={20} />

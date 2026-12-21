@@ -23,6 +23,8 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true, "max-image-preview": "large" },
   formatDetection: { telephone: false, email: false, address: false },
   manifest: "/manifest.webmanifest",
+  // which commit is live: read it with view-source after a deploy
+  other: { build: `${process.env.BUILD_COMMIT} ${process.env.BUILD_DATE}` },
 };
 
 export const viewport: Viewport = {

@@ -45,36 +45,3 @@ export default function CourseCard({ course: c, n, headingLevel = 3, priority = 
     </Link>
   );
 }
-
-/** The sixth shelf slot: the whole library as tiles, one per lesson, with a way to the map. */
-export function MapCard({ href = "/#map" }: { href?: string }) {
-  return (
-    <Link
-      href={href}
-      className="group flex h-full flex-col rounded-xl bg-sheet p-5 text-ink no-underline ring-1 ring-line transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-lift sm:p-6"
-    >
-      <span className="font-mono text-2xs uppercase tracking-label text-muted">the map</span>
-      <span className="mt-6 grid gap-3">
-        {COURSES.map((c) => {
-          const states: TileState[] = c.lessons.map(() => "open");
-          return (
-            <span key={c.slug} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3">
-              <span className="truncate font-mono text-2xs text-muted">{c.short}</span>
-              <TileRow states={states} tile="w-2.5" className="text-ink" />
-            </span>
-          );
-        })}
-      </span>
-      <span className="mt-6 text-xl font-medium leading-tight tracking-snug">Every lesson, at a glance</span>
-      <span className="mt-2 text-sm text-ink-2">
-        {LESSONS.length} lessons across {COURSES.length} courses, one tile each. New ones join as they're written.
-      </span>
-      <span className="mt-auto block pt-6">
-        <span className="flex items-center justify-between border-t border-line pt-4 text-ui font-medium">
-          See the whole map
-          <Icon name="arrow" size={16} className="transition-transform group-hover:translate-x-1" />
-        </span>
-      </span>
-    </Link>
-  );
-}
