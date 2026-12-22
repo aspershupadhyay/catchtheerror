@@ -2,7 +2,7 @@ export const meta = {
   slug: "matrix-multiplication",
   title: "Matrix multiplication",
   description:
-    "Tap a cell to see where it came from, write the three loops yourself, then race them against @. And one pair of brackets that saves nearly all the work.",
+    "Tap a cell to see where it came from, write the three loops yourself, and find out how one pair of brackets can save nearly all the work.",
   seo: "Matrix multiplication explained, by hand and in PyTorch",
   question: "What happens inside a single matrix multiply?",
   answer:
@@ -27,7 +27,7 @@ On a Wednesday, DeepMind announced in the journal *Nature* that an AI had found 
 By Saturday, Manuel Kauers and Jakob Moosbauer at a university in Linz, Austria, had started from the AI’s answer and got it down to 95. They called their note “The FBHHRBNRSSSHK-Algorithm … is still not the end of the story”. The long word is the initials of the 13 people whose record had lasted three days.
 </Story>
 
-Why fight over one multiplication? Because this is the sum that a network does more than any other. You’ve met it in [Matrices](/learn/ai/matrices). Now we’ll take one apart and build it.
+Why fight over one multiplication? Because this is the sum that a network does more than any other. So let’s take one apart and count.
 
 <Guess
   question="Do it the ordinary way, with no tricks. How many multiplications for two five-by-five grids?"
@@ -110,35 +110,45 @@ tensor([[ 5., 10.],
   explain="The answer is (100, 2), so it has 200 cells, and each takes 50. Multiply all three numbers together, counting the one in the middle once: 100 × 50 × 2."
 />
 
-## Now race them
+## The brackets are yours to choose
 
-We’ll make it 200 by 200, which is 8 million multiplications, and give the loops plain Python lists so they get a fair chance.
+[Matrices](/learn/ai/matrices) raced a loop against `@`, and `@` won by thousands. Here’s a race between two ways of writing the same thing. `M` and `N` are 1,000 by 1,000, and `v` is a list of 1,000.
 
-```python file=race.py loose mark=13-14
+```python file=brackets.py loose mark=14-15
 import time
 import torch
 
-def clock(work, times):
+def clock(work, times=20):
     start = time.perf_counter()
     for _ in range(times):
         work()
     return (time.perf_counter() - start) / times * 1000
 
-A, B = torch.rand(200, 200), torch.rand(200, 200)
-a, b, n = A.tolist(), B.tolist(), range(200)
+M, N = torch.rand(1000, 1000), torch.rand(1000, 1000)
+v = torch.rand(1000)
 
-loops = lambda: [[sum(a[i][k] * b[k][j] for k in n)
-                  for j in n] for i in n]
-print(f"three loops: {clock(loops, 1):.0f} ms")
-print(f"@: {clock(lambda: A @ B, 100):.2f} ms")
+print(torch.allclose(M @ N @ v, M @ (N @ v)))
+print(f"M @ N @ v:   {clock(lambda: M @ N @ v):.1f} ms")
+print(f"M @ (N @ v): {clock(lambda: M @ (N @ v)):.1f} ms")
 ```
 
 ```output
-three loops: 1268 ms
-@: 0.33 ms
+True
+M @ N @ v:   59.8 ms
+M @ (N @ v): 1.4 ms
 ```
 
-Your times will be different, but `@` will win by thousands. It’s the same 8 million multiplications. Python picks up two numbers, looks at what they are, multiplies them, puts the answer down and goes back for the next two. `@` hands the job to code that was tuned for your processor. It takes numbers a handful at a time, in an order that keeps the next ones close by.
+<Bars
+  label="Multiplications, in millions"
+  rows={[
+    { label: "M @ N @ v", value: 1001 },
+    { label: "M @ (N @ v)", value: 2 },
+  ]}
+  digits={0}
+  caption="Python goes from left to right. Without brackets it builds a whole new grid of a million cells, at 1,000 multiplications each, and then uses it once. With them, no big grid is ever made."
+/>
+
+The answer is the same, because you’re allowed to move the brackets in a chain of these. You’re not allowed to change the order of the grids: `M @ N` and `N @ M` are different things.
 
 <Key>Every cell is one row of the first against one column of the second. Multiply the pairs, add them up. The two sides that meet have to match, and the two outside are the shape you get.</Key>
 
@@ -148,7 +158,7 @@ It’s a fair guess, because such ways exist. In 1969 Volker Strassen showed how
 
 ## Seven where there should be eight
 
-It’s worth seeing Strassen’s trick once, because it looks impossible. Count the stars in the first seven lines.
+It’s worth seeing Strassen’s trick once, because it looks impossible. Count the multiplications: there’s one on each line that starts with a p.
 
 ```python file=seven.py
 a, b, c, d = 2, 1, 4, 3  # the first grid, row by row
@@ -174,7 +184,9 @@ print(p3 + p4, p1 + p5 - p3 - p7)
 Check it by hand: the top left should be 2 × 5 + 1 × 6. Use the trick on a big grid cut into quarters, then on each quarter, and the savings pile up. For 4 by 4 that gives 49 multiplications instead of 64. In 2025 another AI from Google DeepMind found a way with 48.
 
 <AtWork>
-A model is a chain of these, and nobody tells you that the order you work in is yours to choose. Say `M` and `N` are 1,000 by 1,000 and `v` is a list of 1,000. `M @ N @ v` goes from left to right, so it builds a whole new grid first: a billion multiplications. `M @ (N @ v)` gives the same answer with 2 million. On our machine that was 39 milliseconds against 0.85. If something is slow, look for a missing pair of brackets before you rent a bigger computer.
+People who adapt a big model often store their change as two thin grids, say 4,096 by 8 and 8 by 4,096. Send each example through one and then the other, and it costs about 65,000 multiplications. Multiply the two thin grids together first and it costs 16.8 million, for the same answer.
+
+So when something with a chain of `@` in it is slow, count before you rent a bigger computer. Write the three sizes of each multiply next to it and multiply them. If one number is far bigger than the rest, try the brackets somewhere else, or let `torch.linalg.multi_dot([M, N, v])` find the cheapest order for you.
 </AtWork>
 
 <Quiz

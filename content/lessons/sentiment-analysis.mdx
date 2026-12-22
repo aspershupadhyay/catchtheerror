@@ -1,0 +1,186 @@
+export const meta = {
+  slug: "sentiment-analysis",
+  title: "Sentiment analysis",
+  description:
+    "Teach a network to tell a rave from a complaint on real film reviews: one number for each word, added up. Then watch “not bad” and sarcasm trip it.",
+  seo: "Sentiment analysis in Keras: raves and complaints",
+  question: "How does a network tell a rave from a complaint?",
+  answer:
+    "It learns a number for each word from reviews people have already marked: up for words found in raves, down for words found in complaints. Add up a new review’s words and you’re right almost nine times in ten. Bigger models also read the order.",
+  learn: [
+    "build a review reader in twenty lines of Keras",
+    "open it up and see which words it trusts",
+    "spot the reviews it’s going to get wrong",
+  ],
+  template: "build",
+  myth: "It understands what the words mean.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Sentiment analysis",
+  cover: { art: "bars", tone: "rose", title: "Rave or complaint?", kicker: "a number for every word" },
+};
+
+<Story when="6 April 2017" source="OpenAI" href="https://openai.com/index/unsupervised-sentiment-neuron/">
+OpenAI had spent a month teaching a network one thing: guess the next letter. It’s the game our dinosaur AI plays, only with 82 million Amazon reviews to practise on.
+
+Then the team looked inside. The network kept 4,096 numbers in its head as it read, and one of them did something nobody had asked for. It went up when the writer was pleased and down when they weren’t. Used on its own, that single number could tell good film reviews from bad ones 92.3% of the time.
+</Story>
+
+It makes sense once you’ve seen it. If you’re guessing the next letter of a review, it helps to know whether the person’s happy. You’ll build something smaller that goes straight for the mood, and you can look inside this one too.
+
+<Guess
+  question="There’s a well-known pile of 50,000 film reviews, half of them raves and half complaints. 287 of them contain the words “not bad”. Out of every 100 of those, how many are raves?"
+  min={0}
+  max={100}
+  answer={35}
+  explain="People say “not bad” about a film they were hoping would be better. We counted. It’s a good reason to look at what people really write before deciding what a word means."
+/>
+
+## Give every word a number
+
+Take 10,000 of those reviews. For each one, tick off which of the 5,000 commonest words are in it, and throw away everything else: the order, the commas, how many times. Then let a single [neuron](/learn/ai/single-neuron) learn one weight for each word.
+
+```python file=words.py mark=10-14,17
+import keras
+import numpy as np
+
+SIZE = 5000                         # only the most common words
+imdb = keras.datasets.imdb
+(x, y), (new_x, new_y) = imdb.load_data(num_words=SIZE)
+index = imdb.get_word_index()
+number = {word: i + 3 for word, i in index.items()}
+
+def tick(reviews):
+    page = np.zeros((len(reviews), SIZE), "float32")
+    for row, review in enumerate(reviews):
+        page[row, [i for i in review if i > 3]] = 1
+    return page
+
+keras.utils.set_random_seed(0)
+model = keras.Sequential([keras.layers.Dense(1, "sigmoid")])
+model.compile("adam", "binary_crossentropy", metrics=["accuracy"])
+model.fit(tick(x[:10000]), y[:10000], epochs=6, verbose=0)
+score = model.evaluate(tick(new_x[:5000]), new_y[:5000], verbose=0)
+print(f"right on new reviews: {score[1]:.0%}")
+```
+
+```output
+right on new reviews: 88%
+```
+
+That’s 88% from a network that can’t tell the start of a sentence from the end. Here’s some of what it learned:
+
+<Grid
+  label="What each word is worth"
+  grids={[
+    {
+      top: ["worst", "waste", "awful", "boring", "bad", "save", "not", "the", "good", "great", "7", "excellent", "perfect"],
+      rows: [[-0.83, -0.65, -0.6, -0.53, -0.51, -0.43, -0.12, 0.01, 0.12, 0.43, 0.51, 0.53, 0.58]],
+      as: "heat",
+      digits: 2,
+    },
+  ]}
+  caption="Below zero pulls towards “complaint”, above zero towards “rave”. “The” is in everything, so it’s worth nothing."
+/>
+
+Two of those look odd. “Save” is there because of “save your money”. And 7 is worth as much as “excellent”, because people end their reviews with a mark out of ten. The network found the answer written at the bottom of the page.
+
+“Good” is odder still. It hardly counts. So we went back and looked at all 50,000 reviews:
+
+<DataTable
+  cols={["Reviews with", "How many", "Raves"]}
+  rows={[
+    ["7/10", "403", "96%"],
+    ["not the best", "207", "69%"],
+    ["great", "12,562", "67%"],
+    ["good", "18,950", "49%"],
+    ["not bad", "287", "35%"],
+    ["bad", "11,750", "25%"],
+    ["worst", "4,428", "9%"],
+  ]}
+  bar={2}
+  mark={3}
+  caption="A complaint is as likely to say “good” as a rave is: a good idea, a good cast, a good place for a nap."
+/>
+
+## Then add them up
+
+To read a new review, it adds the numbers for the words that are there, and squashes the total into a chance. This is all it does with “not bad”. Can you set the weights so that it comes out as praise?
+
+<Neuron
+  label="“Not bad”"
+  inputs={[{ name: "not", value: 1, weight: -0.1 }, { name: "bad", value: 1, weight: -0.5 }]}
+  bias={0}
+  most={1}
+  bend="sigmoid"
+  says={["It reads a complaint.", "It reads praise."]}
+  caption="You can do it. But if you made “bad” a good word, every review that calls a film bad is now praise. If you made “not” a very good word, “not good” is glowing."
+/>
+
+There’s no setting that gets all four right: good, bad, not good and not bad. Each word adds the same amount wherever it is, and “not” needs to turn its neighbour round. Try it on the real thing:
+
+```python file=ask.py after=words.py
+def ask(text):
+    ids = [number[word] for word in text.split()]
+    return model.predict(tick([ids]), verbose=0)[0, 0]
+
+for text in ["bad", "not bad", "good", "not good"]:
+    print(f"{text}: {ask(text):.0%} sure it’s praise")
+```
+
+```output
+bad: 38% sure it’s praise
+not bad: 35% sure it’s praise
+good: 54% sure it’s praise
+not good: 51% sure it’s praise
+```
+
+<Key>Give each word a number for the company it keeps, and add them up. It works because most people who hate something use hateful words, and it fails whenever the order matters.</Key>
+
+## What does reading the order buy you?
+
+Less than you’d think, on whole reviews. We gave the same network a number for every *pair* of words as well. “Not worth” became a strong complaint, “well worth” a strong rave, and the score went up from 88% to 89%. A long review has so many plain words in it that they outvote the tricky ones.
+
+On short ones it’s another story. DistilBERT is a model with 67 million numbers that read a great deal of ordinary English first, and was then shown marked film reviews. It’s free to download, so we asked both:
+
+<DataTable
+  cols={["Sure it’s praise", "Adding up", "DistilBERT"]}
+  rows={[
+    ["not bad", "35%", "100%"],
+    ["it was not boring", "34%", "100%"],
+    ["not worth seeing", "51%", "0%"],
+    ["i wanted to love it", "58%", "100%"],
+    ["oh great another sequel", "52%", "100%"],
+  ]}
+  caption="It turns “not” round correctly every time. The last two are complaints, and it’s more certain of the wrong answer than ours is."
+/>
+
+<Mistake title="“It understands what the words mean.”">
+It’s easy to believe when it gives you 88%. But it has never seen a film. All it knows is which reviews a word turned up in, so a 7 is as good as “excellent”, and a film called *The Worst Person in the World* starts off well behind.
+</Mistake>
+
+<AtWork>
+Companies sort support messages, app reviews and survey answers this way, and a model like this one is where to start: it’s quick, it’s cheap, and you can read its mind. Before you trust it, print its twenty strongest words in each direction. If you find a star rating, a product name or somebody’s signature in there, it’s been reading the answers.
+
+If you’re using Hugging Face’s models for the bigger version, you’ll need PyTorch. Their library dropped TensorFlow in version 5.
+</AtWork>
+
+<Quiz
+  question="You train on film reviews and use the model on car reviews. Somebody writes: “the steering is unpredictable”. What’s likely to happen?"
+  options={[
+    "It says it doesn’t know",
+    "It counts that as praise",
+    "It works, because a complaint is a complaint",
+  ]}
+  answer={1}
+  explain="An unpredictable plot is a good thing, so that’s what it learned. Peter Turney used this very example in 2002. A word’s number belongs to the reviews it came from, so when you move to a new subject you need new marked examples."
+/>
+
+<Sources>
+- OpenAI, [Unsupervised sentiment neuron](https://openai.com/index/unsupervised-sentiment-neuron/) (2017), and the paper by Alec Radford, Rafał Józefowicz and Ilya Sutskever, [Learning to Generate Reviews and Discovering Sentiment](https://arxiv.org/abs/1704.01444): the month of training, and 92.3% from one number.
+- Andrew Maas and others, [Large Movie Review Dataset](https://ai.stanford.edu/~amaas/data/sentiment/) (2011): the 50,000 reviews. A rave is 7 out of 10 or more, a complaint is 4 or less, and nothing in between is included. We did the counting.
+- Peter Turney, [Thumbs Up or Thumbs Down?](https://arxiv.org/abs/cs/0212032) (2002): the unpredictable steering.
+- Hugging Face, [DistilBERT fine-tuned on SST-2](https://huggingface.co/distilbert/distilbert-base-uncased-finetuned-sst-2-english): the bigger model we asked.
+- Hugging Face, [Transformers v5](https://huggingface.co/blog/transformers-v5) (2025): TensorFlow support ends.
+</Sources>

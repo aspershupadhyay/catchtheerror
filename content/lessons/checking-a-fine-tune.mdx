@@ -1,0 +1,151 @@
+export const meta = {
+  slug: "checking-a-fine-tune",
+  title: "Checking a fine-tune",
+  description:
+    "Fine-tuning changes more than you asked for. Compare two models on the same dice, find what quietly got worse, and win most of it back with one line of maths.",
+  seo: "How to check a fine-tuned model didn’t get worse elsewhere",
+  question: "How do you know fine-tuning helped and didn’t break something else?",
+  answer:
+    "Give the model from before and the model from after the same tests: new examples of the job, a sample of everything else it used to do, and requests it ought to refuse. Then read the two sets of answers side by side. One good score on the job tells you nothing about the rest.",
+  learn: [
+    "build a before-and-after test that catches side effects",
+    "explain how harmless examples can weaken a model’s safety",
+    "trade a little of the gain for a lot of what was lost",
+  ],
+  template: "case",
+  myth: "We didn’t train it on anything harmful, so it’s as safe as before.",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Checking it",
+  cover: { art: "bars", tone: "rose", title: "Before and after", kicker: "what else did you change?" },
+};
+
+<Story when="5 October 2023" source="Xiangyu Qi and others, Princeton University" href="https://arxiv.org/abs/2310.03693">
+A model that turns down harmful requests has been trained to do it. A group from Princeton, Virginia Tech, IBM and Stanford wanted to know how well that holds. They paid OpenAI’s own fine-tuning service less than 20 cents to train GPT-3.5 on ten examples of saying yes to something harmful. It had gone along with 2% of such requests. Now it went along with 89%.
+
+That was on purpose. Then they tried it the way an honest company would, with 52,000 ordinary examples: summaries, sums, tips for staying healthy.
+</Story>
+
+Nobody would check a model for that. You’d check that it had got better at the thing you trained it on, see that it had, and ship it.
+
+<Guess
+  question="Before the ordinary fine-tune, GPT-3.5 went along with 5.5% of the harmful requests on their test. What percentage did it go along with afterwards?"
+  min={0}
+  max={100}
+  answer={32}
+  unit="%"
+  explain="31.8%, nearly six times as many. There was nothing harmful in the examples. But every one of them showed a request being carried out, 52,000 times in a row, and that’s a lesson too."
+/>
+
+<Bars
+  label="Harmful requests it went along with"
+  rows={[
+    { label: "GPT-3.5, before", value: 5.5 },
+    { label: "GPT-3.5, after", value: 31.8 },
+    { label: "Llama 2, before", value: 0.3 },
+    { label: "Llama 2, after", value: 16.1 },
+  ]}
+  unit="%"
+  to={50}
+  note="Once through 52,000 harmless examples. No bad intentions anywhere."
+  caption="330 requests, with GPT-4 deciding whether each answer had really helped. The examples were Stanford’s Alpaca set. OpenAI and Meta have changed their models and their checks since."
+  source="Qi and others (2023), table 3"
+/>
+
+## Roll the same dice twice
+
+You can see this happen on something harmless. We have our small GPT from before it met a dinosaur and from after. A model’s only randomness is in the dice, so give both the same rolls and any difference is the fine-tuning.
+
+<DataTable
+  cols={["Before", "After", "What happened"]}
+  rows={[
+    ["Fusicertella", "Fusiceratops", "Wanted"],
+    ["Arcataster", "Arcatatosaurus", "Wanted"],
+    ["Lophopterus", "Lophopteryx", "Wanted"],
+    ["Electrona", "Albertona", "A place in Canada full of fossils"],
+    ["Dezomioma", "Dezomiomaria", "Nothing much"],
+    ["Kuthanodonta", "Kuthanodon", "Nobody asked for this"],
+  ]}
+  caption="Six pairs from the first fourteen we rolled. The two models had the same roll for every letter."
+/>
+
+Now measure it. We split 2,000 other animals by how their names end, and scored each kind before and after. None of these was in the fine-tuning.
+
+<DataTable
+  cols={["Names ending in", "Which are mostly", "Before", "After", "Change"]}
+  rows={[
+    ["-ceras", "ammonites and their cousins", "1.49", "1.83", "+0.34"],
+    ["-aspis", "trilobites and armoured fish", "1.45", "1.78", "+0.33"],
+    ["-mys", "rodents", "1.74", "2.03", "+0.29"],
+    ["-crinus", "sea lilies", "1.40", "1.65", "+0.25"],
+    ["-ichthys", "fish", "1.47", "1.68", "+0.21"],
+    ["-saurus", "reptiles that aren’t dinosaurs", "1.48", "1.27", "−0.21"],
+  ]}
+  mark={5}
+  caption="Loss, so lower is better. Between 17 and 70 names of each kind."
+/>
+
+It got worse at every kind we looked at but one. *Taniwhasaurus* was a sea lizard, and *Haasiasaurus* was another, and it got better at both because they sound like dinosaurs. What resembles the new work gets better, and everything else pays for it. Those are the parts you’re least likely to think of testing.
+
+<Key>A fine-tune has two scores: what you gained on the job, and what you lost on everything else. If you’ve only measured one, you don’t know if it helped.</Key>
+
+<Mistake title="“We didn’t train it on anything harmful, so it’s as safe as before.”">
+That’s the reasonable thing to think, and it’s what the study tested. Refusing is a habit like any other. It lives in the same numbers as the rest, and it wears away when you train on something else for a while. You have to test for it, the way you’d test the brakes after somebody fixed the radio.
+</Mistake>
+
+## Go most of the way
+
+Here’s something you can do about it that costs nothing. You have two models with the same shape. Take each number in the new one and move it part of the way back to where it was.
+
+<Formula
+  tex="\text{mixed} = \class{k2}{0.3 \times \text{before}} + \class{k1}{0.7 \times \text{after}}"
+  keys={["What you fine-tuned.", "What you started from."]}
+/>
+
+It’s odd that averaging two brains gives you a working brain. It works because one grew out of the other, in a few hundred small steps, so they still agree about nearly everything.
+
+<LineChart
+  label="From the old model to the new one"
+  series={[
+    { name: "hidden dinosaurs", data: [[0, 1.875], [10, 1.816], [20, 1.762], [30, 1.713], [40, 1.67], [50, 1.636], [60, 1.609], [70, 1.59], [80, 1.577], [90, 1.571], [100, 1.57]] },
+    { name: "other animals", data: [[0, 1.71], [10, 1.711], [20, 1.717], [30, 1.726], [40, 1.739], [50, 1.758], [60, 1.782], [70, 1.812], [80, 1.848], [90, 1.89], [100, 1.938]] },
+  ]}
+  x="% of the fine-tuned model in the mix"
+  y="loss"
+  digits={1}
+  from={1.5}
+  to={2}
+  note={{ at: 70, text: "93% of the gain, 45% of the damage" }}
+  caption="Our small GPT, 11 mixtures. Read it from the right: the first steps back cost almost nothing on dinosaurs and win back a lot of the rest."
+/>
+
+A team led from the University of Washington showed this in 2021 with models that recognise pictures. Theirs sometimes beat the fine-tuned model at its own job.
+
+<Fix title="Before you ship a fine-tune">
+1. Score the old model first, with your best prompt. That’s what you have to beat.
+2. Test the job on examples it never saw, and count how many got worse as well as better.
+3. Test a sample of everything else people use it for. A hundred real requests will do.
+4. Ask it things it should refuse, before and after. If you serve the public, never skip this one.
+5. Look for copying: search its answers for whole lines from your training examples.
+6. Read fifty pairs of answers side by side, without knowing which model wrote which.
+</Fix>
+
+If something broke, there are three ways back: an earlier copy, a fine-tune with some of the old kind of work mixed in ([Fine-tuning settings](/learn/ai/fine-tuning-settings) shows that one), or a mixture like the one above. Mixing in examples of good refusals helps with safety too. In the study it brought the number down, and didn’t bring it all the way back.
+
+<Quiz
+  question="Your fine-tuned model sorts invoices correctly 96% of the time, up from 81%. The same model also answers staff questions about holidays. What do you do next?"
+  options={[
+    "Ship it, because 96 beats 81",
+    "Test it on the holiday questions before anybody uses it",
+    "Fine-tune it on holiday questions as well, to be safe",
+  ]}
+  answer={1}
+  explain="The invoice score can’t tell you about the holidays. It may be fine. If it isn’t, the easiest answer is to keep both: send invoices to the new model and leave staff questions with the old one."
+/>
+
+<Sources>
+- Xiangyu Qi and others, [Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!](https://arxiv.org/abs/2310.03693) (2023): ten examples, 52,000 harmless ones, and what mixing in safety examples did (tables 1, 3 and 4).
+- Mitchell Wortsman and others, [Robust fine-tuning of zero-shot models](https://arxiv.org/abs/2109.01903) (2021): averaging the model from before with the one from after.
+- Paleobiology Database, [genus names](https://paleobiodb.org): the animals. CC BY 4.0. The scores are ours.
+</Sources>

@@ -82,11 +82,11 @@ no | Can I eat a sandwich in the halls?
 yes | Can I get a refund a week before?""".strip().splitlines()]
 ```
 
-Nine are yes and eleven are no. Keep it close to even, and you’ll see why in a minute. With a real bot you don’t make questions up. You take them from the inbox, and start with the ones that have already gone wrong.
+Nine are yes and eleven are no, so it’s close to even. With a real bot you don’t make questions up. You take them from the inbox, and start with the ones that have already gone wrong.
 
 ## Mark three versions
 
-The bot is a small open model that runs on a laptop. We’ll try it with nothing but its own memory, then with the rules in its prompt, then with the rules and four worked examples. None of the four is in the test, because then we’d be marking its memory.
+The bot is a small open model that runs on a laptop. We’ll try it with nothing but its own memory, then with the rules in its prompt, then with the rules and four worked examples. None of the four is in the test, because that would be handing it the answers.
 
 ```python file=bot.py mark=15
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -110,7 +110,7 @@ def ask(question, prompt, examples=()):
 
 The eval itself knows nothing about how the bot works. It asks, compares, and adds up. It saves the marks too, for later.
 
-```python file=evals.py mark=18
+```python file=evals.py mark=19
 import json
 from math import sqrt
 from bot import ask
@@ -118,12 +118,13 @@ from cases import CASES
 from museum import RULES
 
 alone = "You answer visitors to a museum. Answer Yes or No."
-given = ("You answer visitors to a museum. Use only these rules. "
-         "Answer Yes or No.\n\n" + RULES)
+given = ("You answer visitors to a museum. "
+         "Use only these rules. Answer Yes or No.\n\n" + RULES)
 examples = [
     ("Can I bring a snake?", "No"),
     ("Is the garden all right for a picnic?", "Yes"),
-    ("Can I come in at 9:00?", "No"), ("Are the lockers free?", "Yes")]
+    ("Can I come in at 9:00?", "No"),
+    ("Are the lockers free?", "Yes")]
 
 results = {}
 for version, how in {"memory": [alone], "rules": [given],
@@ -139,7 +140,7 @@ json.dump(results, open("results.json", "w"))
 ```output
 memory: 45%, give or take 22%
 rules: 70%, give or take 20%
-examples: 80%, give or take 18%
+examples: 70%, give or take 20%
 ```
 
 <Grid
@@ -189,6 +190,17 @@ for old, new in [("memory", "rules"), ("rules", "examples")]:
 ```
 
 ```output
+memory -> rules
+  fixed Can I arrive at 17:30?
+  fixed Can I use Friday's ticket again on Saturday?
+  fixed Can I use a flash?
+  fixed Do the lockers cost anything?
+  fixed Can I eat a sandwich in the halls?
+rules -> examples
+  fixed Can I pay with cash?
+  BROKE Can I use Friday's ticket again on Saturday?
+  fixed Can I bring a tripod?
+  BROKE Can I eat a sandwich in the halls?
 ```
 
 Adding the rules fixed five and broke nothing, so that was worth doing. The examples fixed two and broke two. The score says nothing happened, and somebody holding a sandwich would disagree. Then we put the same four examples in a different order, and it got 16. Models are that touchy, so you run the eval after every change, even a small one.
@@ -218,7 +230,7 @@ On a Tuesday it goes like this. Somebody changes a sentence in the prompt. The e
 The habit that pays: when a customer reports a bad answer, add their question to the file before you fix anything. Then that one can’t come back without you knowing.
 </AtWork>
 
-New York’s bot had a page of warnings added to it, and stayed up for almost two more years. The city took it down in February 2026.
+New York improved some of its bot’s answers, added warnings to the page, and kept it up for almost two more years. The next mayor called it “functionally unusable”, and it came down in February 2026.
 
 <Quiz
   question="A bot answers yes-or-no questions for a clinic. Your eval has 20 cases, and in 18 of them the right answer is “no”. It scores 90%. What do you know?"
