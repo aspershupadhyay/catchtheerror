@@ -1,0 +1,102 @@
+# Writing a lesson
+
+For whoever writes the next one, person or AI. The kinds of lesson and their parts are in `TEMPLATES`, and every block
+with an example is in `BLOCKS` (both in `lib/lesson-rules.ts`). This is what those can't tell you. Read
+[loss](../content/lessons/loss.mdx), [entropy](../content/lessons/entropy.mdx) and
+[functions](../content/lessons/functions.mdx) first: they're the standard.
+
+## Who's reading
+
+Somebody clever who doesn't know this yet, on a phone, in any country. They came because a friend sent a link or a search
+turned it up, so they may not have read the lesson before. They'll leave the moment it feels like school or like a machine
+wrote it. They should finish and be able to do something they couldn't.
+
+## The voice
+
+- **Talk.** Read it out loud. If you wouldn't say it to a friend across a table, rewrite it. Contractions, short words,
+  short sentences with some longer ones among them.
+- **Concrete beats clever.** “The Y in Tyrannosaurus surprises it most” does more than “low-probability tokens carry more
+  information”. Real names, real numbers, things you can picture.
+- **Say it once.** No summing up of what you just said, no telling them what's coming, no pep talk.
+- **One joke if there is one,** dry and small. Never at the reader's expense.
+- **Explain a word the first time you use it,** in the sentence you're in. Bold it there, and nowhere else.
+- **Never sound like an AI:** no “not just X but Y”, no lists of three for the rhythm, no long dashes, no rhetorical
+  question answered by its own next sentence more than once, no “Here's the thing”, no motto at the end of a paragraph, no
+  section that ends with a one-line zinger, no two neighbouring sentences built the same way for effect.
+- British spelling, curly quotes and apostrophes (’ “ ”), a true minus (−) in text, numbers as people write them (1,280).
+- For everybody, everywhere: no example that needs one country's shops, sports, schools or money.
+
+## The shape
+
+The template gives the order. What each part has to do:
+
+1. **Story.** Something that really happened because of this idea, with a person, a place or a number in it. Two short
+   paragraphs. It ends where the reader wants to know why. Each story is used once in the course.
+2. **A line or two that turns the story into the lesson's question.**
+3. **Guess.** The reader commits before you explain. Make it about the thing itself, and make the wrong answers ones a
+   sensible person would give. A number on a slider is best when there's a surprising number.
+4. **See it.** Two or three visuals, at least one the reader can move. The visual carries the explanation and the text says
+   what to look at. If a paragraph describes something that could be shown, show it.
+5. **The idea to keep** (`Key`). One sentence, two at most, that they could repeat tomorrow.
+6. **The wrong idea** (`Mistake`), in the words people really use, and why it's a reasonable thing to think.
+7. **At work.** Who does this in a job and what they do on a Tuesday. One specific tip that saves somebody an afternoon.
+8. **Quiz.** One question that needs the idea, not the vocabulary. The explanation teaches something too.
+9. **Sources.** At least two, the original one where there is one.
+
+Four to six `##` headings, each a plain claim or a plain question, about 700 to 1,100 words, five to eight minutes. One
+question for each lesson: if you're explaining a second idea, it belongs to another lesson, so link to it.
+
+## The true parts
+
+- **Never invent anything.** No made-up numbers, quotes, people, dates, studies or customers. If you can't find a source,
+  leave it out. A made-up *example* (scores for four words) is fine when the page says it's made up.
+- **Open the source and read the bit you're using.** A search result's summary isn't a source. Link to the page that says
+  it: the paper, the company's own post, the court's own document.
+- **Numbers we can work out, we work out.** Run it, and say what you ran it on.
+- **If people who are good at this disagree, say so.** If something changed lately, say when you mean.
+- **Quote exactly, briefly.**
+
+## Code
+
+- It runs as it is, from the top, on an ordinary computer without a graphics card, in under half a minute. What's under it is
+  what it really printed: `python scripts/run-code.py <slug>` checks.
+- 25 lines or fewer in a block, 66 characters or fewer in a line. Two or three small blocks beat a big one. Print a few
+  short lines, not a wall.
+- Names that read like words. One comment where the reader would stop, none where they wouldn't.
+- Use `mark=` to light the one or two lines the text is about.
+- What can't be run here (a graphics card, a cloud account) says so in the text and has `run=no` on the fence.
+- `seed` everything random. Round what you print so it's the same on another machine.
+
+## The small AI
+
+The AI course is about one small AI that writes dinosaur names, and it gets better from part to part. When a lesson can use
+it, use it: `dinosaurs.txt` has the 1,280 names (one a line, lower case, at `/lessons/dinosaurs.txt`). Every score in the
+course is measured the same way, so they can be compared:
+
+```python
+names = open("dinosaurs.txt").read().split()
+hidden = names[9::10]                                      # 128 names nobody trains on
+seen = [n for i, n in enumerate(names) if i % 10 != 9]     # the other 1,152
+```
+
+27 symbols: `.` for the start and the end, then a to z. The score is the average of −ln(chance given to the right symbol)
+over the hidden names, the final `.` included. Lower is better.
+
+| The AI | Score on hidden names | Where |
+| --- | --- | --- |
+| No idea at all | 3.296 | Loss |
+| Counts letters | 2.833 | Loss |
+| Counts, looks back one letter | 2.253 | Loss |
+| Counts, looks back two (the best counting can do) | 2.020 | Loss |
+| Counts, looks back three | 2.131 | Loss |
+| One layer, trained instead of counted, looks back one | about 2.25 | The training loop |
+| A small network, looks back three, 3,571 numbers | about 1.86 | Neural networks |
+| A tiny transformer, 104,731 numbers | about 1.84 at its best, then it memorises | Build a tiny GPT |
+| The same idea, after reading 88,331 other animals and no dinosaurs | 1.875 | Pretraining |
+| … then fine-tuned on the 1,152 dinosaurs | 1.570 | Fine-tuning |
+
+## Before it goes in
+
+`node --no-warnings scripts/check-lesson.mjs --links <slug>` (the rules, the voice, the links), `python scripts/run-code.py
+<slug>` (the code), `npx vitest run tests/unit/lessons-draw.test.ts` (it draws), then look at it on a phone and on a desktop,
+in light and dark. Then read it once more as somebody who has never heard of any of this.

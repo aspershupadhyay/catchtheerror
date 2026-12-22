@@ -172,8 +172,8 @@ export function LineChart({
                 style={{ left: `${X(hit[0])}%`, top: `${Y(hit[1])}%` }}
               />
               <span
-                className={`absolute top-1 max-w-[46%] rounded-[6px] bg-ink px-2 py-1 text-xs leading-snug text-desk ${right ? "-translate-x-full -ml-2.5" : "ml-2.5"}`}
-                style={{ left: `${X(hit[0])}%` }}
+                className={`absolute top-1 max-w-[60%] rounded-[6px] bg-ink px-2 py-1 text-xs leading-snug text-desk ${right ? "mr-2.5" : "ml-2.5"}`}
+                style={right ? { right: `${100 - X(hit[0])}%` } : { left: `${X(hit[0])}%` }}
               >
                 {note.text}
               </span>
@@ -310,7 +310,7 @@ export function DataTable({
                 <th
                   key={c}
                   scope="col"
-                  className={`border-b border-line px-4 py-2.5 label ${numeric[j] ? "text-right" : "text-left"}`}
+                  className={`border-b border-line px-3 py-2.5 label sm:px-4 ${numeric[j] ? "text-right" : "text-left"}`}
                 >
                   {c}
                 </th>
@@ -325,7 +325,7 @@ export function DataTable({
                   return (
                     <td
                       key={j}
-                      className={`whitespace-nowrap border-b border-line px-4 py-2.5 ${numeric[j] ? "text-right tabular-nums text-ink" : "text-ink"} ${i === mark && j === 0 ? "font-medium" : ""}`}
+                      className={`border-b border-line px-3 py-2.5 sm:px-4 ${numeric[j] || String(v).length < 11 ? "whitespace-nowrap" : ""} ${numeric[j] ? "text-right tabular-nums text-ink" : "text-ink"} ${i === mark && j === 0 ? "font-medium" : ""}`}
                     >
                       {j === bar && Number.isFinite(p) ? (
                         <span className="inline-flex items-center justify-end gap-2.5">
@@ -352,7 +352,7 @@ export function DataTable({
             <tfoot>
               <tr>
                 {total.map((v, j) => (
-                  <td key={j} className={`px-4 py-2.5 font-medium text-ink ${numeric[j] ? "text-right tabular-nums" : ""}`}>
+                  <td key={j} className={`px-3 py-2.5 font-medium text-ink sm:px-4 ${numeric[j] ? "text-right tabular-nums" : ""}`}>
                     {cell(v, j)}
                   </td>
                 ))}
