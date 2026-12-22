@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "sets its own viewport"));
 
 const KEY = ["/", "/learn", "/learn/ai", "/learn/web", "/learn/ai/counting-letters", "/learn/ai/how-far-back", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/glossary", "/about", "/brand", "/privacy", "/no-such-page"];
-const WIDTHS = [320, 375, 414, 768, 1024, 1280, 1440, 1920, 2560];
+const WIDTHS = [320, 375, 414, 768, 820, 1024, 1280, 1440, 1920, 2560];
 
 for (const path of KEY) {
   test(`fits every screen: ${path}`, async ({ page }) => {
