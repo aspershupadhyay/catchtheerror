@@ -139,7 +139,7 @@ export function Parts({ layers }: { layers: Layer[] }) {
   const done = useDone();
   const c = copy.course;
   return (
-    <nav className="parts" aria-labelledby="parts-h">
+    <nav className="layer-list" aria-labelledby="parts-h">
       <h2 id="parts-h">{c.jump}</h2>
       <ol>
         {layers.map((l) => {

@@ -111,6 +111,11 @@ test("reader: the course rail marks the lesson you're on, and leads to the other
   // the part you're in is open, and every other part is one line that leads to its place in the course
   await expect(rail.locator(".here")).toHaveCount(1);
   await expect(rail.locator(".parts > li:not(.here) .part").first()).toHaveAttribute("href", /^\/learn\/ai#layer-\d+$/);
+  // and it reads as a list: every name has room to be a line or two of words
+  for (const box of await rail.locator("a").evaluateAll((all) => all.map((e) => ({ name: e.textContent, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })))) {
+    expect(box.w, `room for "${box.name}"`).toBeGreaterThan(110);
+    expect(box.h, `"${box.name}" on a line or two`).toBeLessThan(80);
+  }
   await rail.getByRole("link", { name: "Loss", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/ai\/loss$/);
   await expect(reader(page)).not.toHaveClass(/\bmenu\b/);

@@ -89,7 +89,7 @@ test("a course that isn't written yet says so on every lesson", async ({ page })
 
 test("the course: the list at the top goes to a part and opens it", async ({ page }) => {
   await page.goto("/learn/ai");
-  const parts = page.locator(".parts a");
+  const parts = page.locator(".layer-list a");
   await expect(parts).toHaveCount(plan.modules.length);
   const k = 8;
   await parts.nth(k).click();
