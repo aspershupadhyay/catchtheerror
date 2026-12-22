@@ -5,6 +5,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { evaluate } from "@mdx-js/mdx";
 import remarkGfm from "remark-gfm";
 import { describe, expect, it, vi } from "vitest";
+import { Pre } from "@/components/mdx/Code";
+import { tex } from "@/components/mdx/kit/Formula";
+import { plainLesson } from "@/lib/markdown";
 import { useMDXComponents } from "@/mdx-components";
 
 // Every lesson, drawn from its first word to its last: a block with a prop missing, a grid that doesn't fit its shape or
@@ -26,5 +29,20 @@ describe("every lesson draws", () => {
     // section addresses are used by the ruler and by links, so each can only be there once
     const ids = [...html.matchAll(/<h[23] id="([^"]*)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("what the page says about a box", () => {
+  it("a root is drawn for the eye, and stays a root for having it read out", () => {
+    const html = tex("\\sqrt{x}", true);
+    expect(html).toMatch(/^<span aria-hidden="true">.*class="root".*<\/span><span class="sr-only">.*<msqrt>/s);
+    expect(tex("x", true)).not.toContain("sr-only");
+  });
+
+  it("code that carries on from an earlier box says which one", () => {
+    const box = renderToStaticMarkup(createElement(Pre, null, createElement("code", { className: "language-python", "data-meta": "file=b.py after=a.py" }, "print(x)\n")));
+    expect(box).toContain("b.py");
+    expect(box).toContain("below a.py");
+    expect(plainLesson("```python file=b.py after=a.py\nprint(x)\n```\n", (x) => x).trim()).toBe("`b.py`, goes below `a.py`:\n\n```python\nprint(x)\n```");
   });
 });

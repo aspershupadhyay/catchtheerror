@@ -1,5 +1,5 @@
 import { counted, type Counted } from "@/lib/dig/counts";
-import { byX, softmax } from "@/lib/mdx/kit";
+import { byX, fenceMeta, softmax } from "@/lib/mdx/kit";
 import { combine, FORMATS, keep, type Format, type Op } from "@/lib/mdx/maths";
 
 // A lesson as plain Markdown, for anything that reads instead of looking: AI assistants, search agents, somebody with
@@ -208,7 +208,10 @@ function say(t: string): string {
     // code is code: nothing in it is a block
     const fence = (i === 0 || t[i - 1] === "\n") && /^(```[\s\S]*?\n```|~~~[\s\S]*?\n~~~)/.exec(t.slice(i));
     if (fence) {
-      out += fence[1].replace(/^(```\w*)[^\n]*/, "$1");
+      // the box's name goes above it: other boxes import it by that name, or carry on from it
+      const meta = fenceMeta(fence[1].slice(0, fence[1].indexOf("\n")));
+      const name = [meta.file && `\`${meta.file}\``, meta.after && `goes below \`${meta.after}\``].filter(Boolean).join(", ");
+      out += (name ? `${name}:\n\n` : "") + fence[1].replace(/^(```\w*)[^\n]*/, "$1");
       i += fence[1].length;
       continue;
     }

@@ -2,6 +2,8 @@ import { Children, isValidElement, type ComponentProps, type ReactElement, type 
 import { highlight, type LanguageName } from "sugar-high";
 import Copy from "@/components/mdx/Copy";
 import CodeTabsClient from "@/components/mdx/kit/CodeTabsClient";
+import copy from "@/content/dig.json";
+import { fill } from "@/lib/dig/words";
 import { fenceMeta, lineSet } from "@/lib/mdx/kit";
 
 // Code blocks are highlighted at build time (no highlighter shipped to the browser). sugar-high escapes the source
@@ -9,6 +11,7 @@ import { fenceMeta, lineSet } from "@/lib/mdx/kit";
 //
 // A fence can carry options after its language (lib/mdx/rehype-code-meta.mjs keeps them):
 //   ```python file=softmax.py mark=4      a file name, and lines to light
+//   ```python file=play.py after=learn.py  carries on from an earlier box, and says so: on its own it wouldn't run
 //   ```output                              the result of the block above, joined to it
 //   ```diff                                + and - lines shown as added and removed
 //   ```console                             $ lines are commands (Copy takes only those), the rest is what came back
@@ -143,17 +146,18 @@ export function Output({ src, label = "Output" }: { src: string; label?: string 
   );
 }
 
-function Bar({ label, lang, copy, children }: { label: string; lang?: string; copy?: string | null; children?: ReactNode }) {
+function Bar({ label, lang, after, copy: text, children }: { label: string; lang?: string; /** the box this one carries on from */ after?: string; copy?: string | null; children?: ReactNode }) {
+  const more = after ? fill(copy.kit.code.below, { file: after }) : lang && lang !== label ? lang : null;
   return (
     <figcaption className="flex h-10 items-center gap-3 border-b border-white/10 pl-4 pr-1.5">
       {children ?? (
         <span className="inline-flex min-w-0 items-center gap-2 font-mono text-2xs text-code-ink">
           <span className="truncate">{label}</span>
-          {lang && lang !== label ? <span className="text-code-faint">· {lang}</span> : null}
+          {more ? <span className="flex-none text-code-faint">· {more}</span> : null}
         </span>
       )}
       <span className="ml-auto flex-none">
-        <Copy text={copy ?? undefined} />
+        <Copy text={text ?? undefined} />
       </span>
     </figcaption>
   );
@@ -166,7 +170,7 @@ export function Pre({ children }: ComponentProps<"pre">) {
   const label = f.lang === "console" || f.lang === "terminal" ? (f.meta.title ?? "Terminal") : codeLabel(f);
   return (
     <figure className="code" data-kind={r.kind}>
-      <Bar label={label} lang={f.meta.file ? NAMES[f.lang] : undefined} copy={r.copy} />
+      <Bar label={label} lang={f.meta.file ? NAMES[f.lang] : undefined} after={f.meta.after} copy={r.copy} />
       <CodeBody f={f} />
     </figure>
   );
@@ -194,7 +198,7 @@ export function CodeTabs({ children }: { children: ReactNode }) {
     <CodeTabsClient
       labels={tabs.map((t) => ({
         label: t.label,
-        sub: t.f.meta.file ? NAMES[t.f.lang] : undefined,
+        sub: t.f.meta.after ? fill(copy.kit.code.below, { file: t.f.meta.after }) : t.f.meta.file ? NAMES[t.f.lang] : undefined,
       }))}
       copies={tabs.map((t) => render(t.f).copy ?? null)}
       panels={tabs.map((t, i) => (

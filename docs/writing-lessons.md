@@ -98,6 +98,10 @@ over the hidden names, the final `.` included. Lower is better.
 
 ## Before it goes in
 
+A code box with a name (`file=score.py`) is a file the reader saves, and later boxes can import it. A box that only runs with an
+earlier one above it says `after=score.py`: the page then shows "below score.py" and the checker runs the two together. Without it, the
+reader gets an error the first time they try.
+
 `node --no-warnings scripts/check-lesson.mjs --links <slug>` (the rules, the voice, the links), `python scripts/run-code.py
 <slug>` (the code), `npx vitest run tests/unit/lessons-draw.test.ts` (it draws), then look at it on a phone and on a desktop,
 in light and dark. Then read it once more as somebody who has never heard of any of this.

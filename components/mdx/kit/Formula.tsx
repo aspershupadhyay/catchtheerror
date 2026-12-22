@@ -17,9 +17,11 @@ export function tex(src: string, display: boolean) {
     throwOnError: true,
     annotate: true,
   });
-  // browsers draw a root with a sign from the font, and ours has none, so it's drawn in CSS (.root in styles/globals.css).
-  // The TeX that goes with every formula still says it's a root.
-  return mathml.replace(/<msqrt>/g, '<mrow class="root">').replace(/<\/msqrt>/g, "</mrow>");
+  if (!mathml.includes("<msqrt>")) return mathml;
+  // browsers draw a root with a sign from the font, and ours has none. So there are two: one to look at, whose root is a
+  // plain box with the sign drawn round it (.root in styles/globals.css), and the untouched one for having it read out
+  const drawn = mathml.replace(/<msqrt>/g, '<mrow class="root">').replace(/<\/msqrt>/g, "</mrow>");
+  return `<span aria-hidden="true">${drawn}</span><span class="sr-only">${mathml}</span>`;
 }
 
 export function Formula({ tex: src, keys = [], caption }: { tex: string; keys?: ReactNode[]; caption?: ReactNode }) {
@@ -27,7 +29,7 @@ export function Formula({ tex: src, keys = [], caption }: { tex: string; keys?: 
     <figure className="formula kit-figure">
       <div tabIndex={0} className="overflow-x-auto py-1 text-center text-ink" dangerouslySetInnerHTML={{ __html: tex(src, true) }} />
       {keys.length ? (
-        <ul className="mt-5 grid gap-3 border-t border-line pt-4 text-sm leading-relaxed text-ink-2 sm:grid-cols-2 sm:gap-6">
+        <ul className="mt-5 grid gap-3 [&>li]:mt-0! border-t border-line pt-4 text-sm leading-relaxed text-ink-2 sm:grid-cols-2 sm:gap-6">
           {keys.map((k, i) => (
             <li key={i} className="flex gap-2.5">
               <span aria-hidden="true" className={`mt-1.5 size-2.5 flex-none rounded-[3px] ${KEY_DOT[i] ?? "bg-line-2"}`} />
