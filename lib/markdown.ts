@@ -113,6 +113,7 @@ function open(t: string, i: number): Open {
     if (t[p] !== "=") attrs[key] = true;
     else if (t[p + 1] === '"') {
       const z = t.indexOf('"', p + 2);
+      if (z < 0) throw new Error(`<${name}>: ${key} never ends`);
       attrs[key] = t.slice(p + 2, z);
       p = z + 1;
     } else {
@@ -123,7 +124,7 @@ function open(t: string, i: number): Open {
         const c = t[p];
         if (c === undefined) throw new Error(`<${name}>: ${key} never ends`);
         if (c === '"' || c === "'" || c === "`") {
-          for (p++; t[p] !== c; p++) if (t[p] === "\\") p++;
+          for (p++; p < t.length && t[p] !== c; p++) if (t[p] === "\\") p++;
         } else if (c === "{") depth++;
         else if (c === "}") depth--;
       }
@@ -142,10 +143,19 @@ function say(t: string): string {
       i += fence[1].length;
       continue;
     }
+    if (t[i] === "\\") {
+      out += t.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
     if (t[i] === "`") {
-      const z = t.indexOf("`", i + 1);
-      out += t.slice(i, z + 1);
-      i = z + 1;
+      // as many backticks close it as opened it, before the paragraph ends. Otherwise they're only backticks
+      const ticks = /^`+/.exec(t.slice(i))![0];
+      const rest = t.slice(i + ticks.length).split(/\n[ \t]*\n/, 1)[0];
+      const close = new RegExp(`(?<!\`)${ticks}(?!\`)`).exec(rest);
+      const z = i + ticks.length + (close ? close.index + ticks.length : 0);
+      out += t.slice(i, z);
+      i = z;
       continue;
     }
     if (t[i] !== "<" || !/[A-Z]/.test(t[i + 1] ?? "")) {

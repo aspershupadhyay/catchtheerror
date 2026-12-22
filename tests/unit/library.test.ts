@@ -107,3 +107,16 @@ describe("what the studio hands a writer", () => {
     for (const h of starter(kind).matchAll(/^## (.+)$/gm)) expect(html).toContain(h[1].replaceAll("'", "&#x27;"));
   });
 });
+
+describe("a lesson as plain text", () => {
+  const plain = (s: string) => plainLesson(s, (p) => p);
+  it("leaves backticks alone, matched or not", () => {
+    for (const s of ["One ` on its own.", "An escaped \\` one.", "It ends in `", "``a ` b`` and `<Key>`.", "```\nnever closed"]) expect(plain(s)).toBe(s);
+  });
+  it("still reads the blocks after a stray backtick", () => {
+    expect(plain("A stray ` here.\n\n<Key>\nHold on to `this`.\n</Key>")).not.toContain("<Key>");
+  });
+  it("says so when a tag never ends, instead of looking for the end for ever", () => {
+    for (const s of ['<Guess question="never', "<Guess options={['never }"]) expect(() => plain(s)).toThrow(/never ends/);
+  });
+});

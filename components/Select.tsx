@@ -160,7 +160,10 @@ export default function Select({ id, value, onChange, children, disabled, classN
                 aria-disabled={o.disabled || undefined}
                 onPointerMove={() => !o.disabled && setActive(i)}
                 onPointerDown={(e) => e.preventDefault()}
-                onClick={() => pick(i)}
+                onClick={(e) => {
+                  e.preventDefault(); // inside a <label>, the click would go on to press the button and open the list again
+                  pick(i);
+                }}
                 className={`flex min-h-9 cursor-default select-none items-center gap-2.5 rounded-[7px] px-2.5 py-1.5 text-sm ${i === active ? "bg-ink/[0.06] dark:bg-chalk/10" : ""} ${o.disabled ? "opacity-45" : "text-ink"}`}
               >
                 <span className="min-w-0 flex-1">{o.label}</span>

@@ -196,6 +196,39 @@ test.describe("the studio", () => {
     expect(sent).not.toHaveProperty("goals"); // only what changed is sent
   });
 
+  test("fields and goals: a new goal can be given its courses, and an emptied list can be filled again", async ({ page }) => {
+    let sent: Record<string, unknown> | null = null;
+    await page.route("**/admin/api/library", async (r) => {
+      sent = r.request().postDataJSON();
+      await r.fulfill({ json: { draft: 9 } });
+    });
+    await page.goto("/admin/library");
+    const { goals } = snapshot.library;
+    const save = page.getByRole("button", { name: /^Save/ });
+    const add = page.getByRole("button", { name: "+ Add" });
+    await add.last().click(); // the goals' own, under all of them
+    const title = page.getByRole("textbox", { name: "Title", exact: true }).last();
+    await page.getByRole("textbox", { name: "Slug", exact: true }).last().fill("keep-a-site-up");
+    await title.fill("Keep a site up");
+    await page.getByRole("textbox", { name: "Text", exact: true }).last().fill("For whoever gets the call when it goes down.");
+    await expect(save).toBeDisabled(); // it hasn't got a course yet
+    const choose = async (slug: "web" | "systems") => {
+      await page.getByRole("combobox", { name: "1", exact: true }).last().click();
+      await page.getByRole("option", { name: snapshot.courses[slug].title }).click();
+      await expect(page.getByRole("listbox")).toBeHidden();
+    };
+    await choose("web");
+    await expect(save).toBeEnabled();
+    // take its only course out, and put another in
+    await page.getByRole("button", { name: "Remove" }).nth(-2).click();
+    await expect(save).toBeDisabled();
+    await add.nth(-2).click();
+    await choose("systems");
+    await save.click();
+    await expect(page.getByText("Saved to draft #9.")).toBeVisible();
+    expect(sent!.goals).toEqual([...goals, { slug: "keep-a-site-up", title: "Keep a site up", text: "For whoever gets the call when it goes down.", courses: ["systems"] }]);
+  });
+
   for (const path of ["/admin", "/admin/review", "/admin/library", "/admin/site", "/admin/team", "/admin/activity", "/admin/account", "/admin/claude", "/admin/new-course", "/admin/course?slug=web", "/admin/lesson?slug=http-basics"]) {
     test(`${path}: no accessibility problems, nothing wider than the screen`, async ({ page }) => {
       await page.goto(path);

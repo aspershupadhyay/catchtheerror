@@ -14,11 +14,12 @@ import { Button, Input, Notice, Select, TextArea } from "./ui";
 export type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
 const human = (k: string) => k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ").replace(/^./, (c) => c.toUpperCase());
 
+/** an empty one of the same shape. A list keeps one empty line, so there's something to fill in and to add more of */
 function blankLike(v: Json): Json {
   if (typeof v === "string") return "";
   if (typeof v === "number") return 0;
   if (typeof v === "boolean") return false;
-  if (Array.isArray(v)) return [];
+  if (Array.isArray(v)) return v.slice(0, 1).map(blankLike);
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, blankLike(x)]));
   return null;
 }
@@ -27,6 +28,8 @@ function blankLike(v: Json): Json {
 export type Choices = (path: string) => { value: string; label: string }[] | "locked" | undefined;
 
 function Node({ path, value, onChange, readOnly, choices, depth = 0 }: { path: string; value: Json; onChange: (v: Json) => void; readOnly: boolean; choices?: Choices; depth?: number }) {
+  // what a new line in this list looks like, remembered so a list that's been emptied can still be added to
+  const [blank] = useState(() => (Array.isArray(value) && value.length ? blankLike(value[0]) : undefined));
   const key = path.split(".").at(-1)!;
   const label = /^\d+$/.test(key) ? `${Number(key) + 1}` : human(key);
   const options = choices?.(path);
@@ -88,8 +91,8 @@ function Node({ path, value, onChange, readOnly, choices, depth = 0 }: { path: s
             </li>
           ))}
         </ol>
-        {!readOnly && value.length ? (
-          <Button kind="quiet" size="sm" onClick={() => onChange([...value, blankLike(value[0])])}>
+        {!readOnly && blank !== undefined ? (
+          <Button kind="quiet" size="sm" onClick={() => onChange([...value, structuredClone(blank)])}>
             + Add
           </Button>
         ) : null}
