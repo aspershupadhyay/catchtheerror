@@ -25,7 +25,7 @@ export function tex(src: string, display: boolean) {
 export function Formula({ tex: src, keys = [], caption }: { tex: string; keys?: ReactNode[]; caption?: ReactNode }) {
   return (
     <figure className="formula kit-figure">
-      <div className="overflow-x-auto py-1 text-center text-ink" dangerouslySetInnerHTML={{ __html: tex(src, true) }} />
+      <div tabIndex={0} className="overflow-x-auto py-1 text-center text-ink" dangerouslySetInnerHTML={{ __html: tex(src, true) }} />
       {keys.length ? (
         <ul className="mt-5 grid gap-3 border-t border-line pt-4 text-sm leading-relaxed text-ink-2 sm:grid-cols-2 sm:gap-6">
           {keys.map((k, i) => (

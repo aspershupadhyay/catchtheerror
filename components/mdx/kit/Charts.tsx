@@ -246,7 +246,7 @@ export function Bars({
           const lead = r.value === top;
           return (
             <div key={r.label} className="contents">
-              <span className={`max-w-[9rem] truncate text-sm ${lead ? "font-medium text-ink" : "text-ink-2"}`}>{r.label}</span>
+              <span className={`max-w-[8.5rem] text-sm leading-tight text-balance ${lead ? "font-medium text-ink" : "text-ink-2"}`}>{r.label}</span>
               <span className="relative h-3 rounded-full bg-sheet-2 ring-1 ring-line ring-inset">
                 <span
                   className={`absolute inset-y-0 left-0 rounded-full ${lead ? "bg-tone-vivid" : "bg-tone-edge"}`}

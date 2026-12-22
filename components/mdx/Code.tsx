@@ -137,7 +137,8 @@ export function Output({ src, label = "Output" }: { src: string; label?: string 
   return (
     <div className="code-out flex gap-4 border-t border-white/10 px-5 py-3 font-mono text-code">
       <span className="flex-none pt-px text-2xs uppercase tracking-[0.08em] text-code-faint">{label}</span>
-      <samp className="min-w-0 overflow-x-auto whitespace-pre text-code-out">{src}</samp>
+      {/* focusable for the same reason as the code: a keyboard can scroll a long line */}
+      <samp tabIndex={0} className="min-w-0 overflow-x-auto whitespace-pre text-code-out">{src}</samp>
     </div>
   );
 }

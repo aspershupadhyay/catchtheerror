@@ -1,0 +1,228 @@
+export const meta = {
+  slug: "machine-translation",
+  title: "Machine translation",
+  description:
+    "Word order is what makes translation hard. Watch a real model look back at the right word, then build a small translator in Keras that reads four languages.",
+  seo: "Machine translation: encoder, decoder and attention",
+  question: "How do you turn a sentence into another language, word order and all?",
+  answer:
+    "One half of the network reads the whole sentence and leaves a note for every piece. The other half writes the translation one piece at a time, and before each one it looks back over the notes for the part it needs, wherever that is.",
+  learn: [
+    "say what the encoder, the decoder and attention each do",
+    "build a translator that reads dates in four languages",
+    "know which mistakes to check a translation for first",
+  ],
+  template: "build",
+  myth: "It swaps each word for the same word in the other language.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Machine translation",
+  cover: { art: "exchange", tone: "sage", title: "Machine translation", kicker: "word order and all" },
+};
+
+<Story when="7 January 1954" source="John Hutchins, a historian of translation by machine" href="https://open.unive.it/hitrade/books/HutchinsFirst.pdf">
+At IBM’s headquarters in New York, an operator who knew no Russian typed Russian sentences into a computer the size of a room. English came out, more than sixty times. The papers called it an electronic brain.
+
+It knew 250 words and six rules. Léon Dostert, the professor behind it, said that in “five, perhaps three, years” machines might well be translating several languages for real. Twelve years later a committee looked at what had been done with the money since, and saw “no immediate or predictable prospect of useful machine translation”.
+</Story>
+
+The very first of the six rules wasn’t about words at all. It was about swapping two of them round, so that Russian’s “general major” came out as “major general”. Finding the words was the easy bit. Languages don’t put them in the same order.
+
+<Guess
+  question="Here’s a Russian sentence, word for word: “This book to‑me gave sister.” You’re writing it in English, one word at a time. Which part of the Russian do you need first?"
+  options={["“This”, at the start", "“Gave”, in the middle", "“Sister”, at the end"]}
+  answer={2}
+  explain="English nearly always starts with who did it, so you go to the far end and work back: my sister gave me this book. And look at “my”. It isn’t in the Russian. You put it there because English wants to know whose sister."
+/>
+
+## Look back at the part you need
+
+That sentence went through a small free model from the University of Helsinki, which knows Russian and English. Tap the English words, and see where it was looking when it wrote each one.
+
+<Attend
+  label="Tap an English word"
+  words={["Эту", "книгу", "мне", "подарила", "сестра", "My", "sister", "gave", "me", "this", "book"]}
+  heads={[{ name: "last layer", rows: [
+    [0.34, 0.37, 0.09, 0.16, 0.04, 0, 0, 0, 0, 0, 0],
+    [0.22, 0.49, 0.09, 0.16, 0.04, 0, 0, 0, 0, 0, 0],
+    [0.08, 0.13, 0.3, 0.44, 0.05, 0, 0, 0, 0, 0, 0],
+    [0.04, 0.06, 0.1, 0.68, 0.12, 0, 0, 0, 0, 0, 0],
+    [0.04, 0.04, 0.05, 0.21, 0.66, 0, 0, 0, 0, 0, 0],
+    [0.27, 0.05, 0.19, 0.15, 0.34, 0, 0, 0, 0, 0, 0],
+    [0.01, 0.09, 0.01, 0.03, 0.86, 0, 0, 0, 0, 0, 0],
+    [0.02, 0.05, 0.04, 0.88, 0.01, 0, 0, 0, 0, 0, 0],
+    [0.22, 0.06, 0.44, 0.23, 0.05, 0, 0, 0, 0, 0, 0],
+    [0.52, 0.16, 0.07, 0.19, 0.06, 0, 0, 0, 0, 0, 0],
+    [0.03, 0.79, 0.01, 0.1, 0.07, 0, 0, 0, 0, 0, 0],
+  ] }]}
+  start={6}
+  caption="“Sister” looks at сестра and “gave” at подарила. “My” looks all over the place, because there’s nothing there to find. The Russian words look at each other, which is how the model reads the sentence before it writes."
+  source="Helsinki-NLP/opus-mt-ru-en, average of its heads, worked out here"
+/>
+
+There are two halves to it. The **encoder** reads the whole sentence and leaves a note for each piece. The **decoder** writes, one piece at a time. Before each piece it looks back over the notes and takes more from some than from others. That looking back is **attention**, and it gets [a lesson of its own](/learn/ai/attention) further down.
+
+<Flow
+  label="Writing the first few words"
+  lanes={["Encoder", "Notes", "Decoder"]}
+  steps={[
+    { from: 0, to: 1, says: "One note for each word" },
+    { from: 2, to: 1, says: "Who did it?" },
+    { from: 1, to: 2, says: "Mostly сестра" },
+    { from: 2, to: 2, says: "Writes “sister”" },
+    { from: 2, to: 1, says: "Did what?" },
+    { from: 1, to: 2, says: "Mostly подарила" },
+    { from: 2, to: 2, says: "Writes “gave”" },
+  ]}
+  caption="The questions are lists of numbers, and nobody wrote them. The network learned what to ask."
+/>
+
+## Build one that reads dates
+
+A real translator needs millions of sentences and a graphics card. Dates give you the whole problem in miniature: different words, a different order, and little words that vanish. We’ll go from how people write them in four languages to how computers do, `2026-12-22`.
+
+```python file=dates.py
+import datetime
+import random
+
+STYLES = {
+    "{m} {d}, {y}": "january february march april may june july "
+        "august september october november december",
+    "{d} de {m} de {y}": "enero febrero marzo abril mayo junio "
+        "julio agosto septiembre octubre noviembre diciembre",
+    "{d} {m} {y}": "janvier février mars avril mai juin juillet "
+        "août septembre octobre novembre décembre",
+    "{d}. {m} {y}": "januar februar märz april mai juni juli "
+        "august september oktober november dezember",
+}
+
+CHARS = "~0123456789 ,.-abcdefghijklmnopqrstuvwxyzäéû"
+def numbers(text, size):
+    return [CHARS.index(c) for c in text.ljust(size, "~")]
+
+def pair():
+    number = random.randrange(711858, 748383)     # 1950 to 2049
+    day = datetime.date.fromordinal(number)
+    style, months = random.choice(list(STYLES.items()))
+    month = months.split()[day.month - 1]
+    text = style.format(d=day.day, m=month, y=day.year)
+    return text, day.isoformat()
+```
+
+Now the network. It works a character at a time, so nobody has to tell it what a month is.
+
+```python file=model.py mark=12-18
+import keras
+import numpy as np
+from dates import numbers, pair
+from keras import layers
+
+keras.utils.set_random_seed(0)
+pairs = [pair() for _ in range(9000)]
+asked = np.array([numbers(a, 26) for a, _ in pairs])
+wanted = np.array([numbers(b, 10) for _, b in pairs])
+so_far = np.pad(wanted, ((0, 0), (1, 0)))[:, :10]
+
+letter = layers.Embedding(44, 24)
+read, said = keras.Input((26,)), keras.Input((10,))
+both_ways = layers.Bidirectional(
+    layers.GRU(48, return_sequences=True))
+notes = both_ways(letter(read))
+state = layers.GRU(96, return_sequences=True)(letter(said))
+found = layers.Attention()([state, notes])
+known = layers.concatenate([state, found])
+model = keras.Model([read, said],
+                    layers.Dense(44, "softmax")(known))
+model.compile(keras.optimizers.Adam(0.01),
+              "sparse_categorical_crossentropy")
+model.fit([asked, so_far], wanted, batch_size=128,
+          epochs=2, verbose=0)
+```
+
+The lit lines are the machine in the drawing: read and leave notes, keep track of what’s been said, look back. A **GRU** is a layer that goes along a row and carries a memory with it. The reader goes both ways, so each note knows what comes before and after.
+
+To translate, it writes one character, adds it to what’s been said, and goes round again:
+
+```python file=translate.py after=model.py mark=8
+from dates import CHARS
+
+def translate(text):
+    read = np.array([numbers(text, 26)])
+    said = np.zeros((1, 11), int)
+    for i in range(10):
+        guess = model.predict([read, said[:, :10]], verbose=0)
+        said[0, i + 1] = guess[0, i].argmax()
+    return "".join(CHARS[c] for c in said[0, 1:])
+
+for text in ["22 de diciembre de 2026", "december 22, 2026",
+             "22 décembre 2026", "22. dezember 2026"]:
+    print(translate(text))
+```
+
+```output
+2026-12-22
+2026-12-22
+2026-12-22
+2026-12-22
+```
+
+We tried it on 600 new dates and it got 598 right. Look at where it was looking:
+
+<Grid
+  label="What each part of the answer looked at, in %"
+  grids={[
+    { name: "Spanish", top: ["22", "de", "diciembre", "de", "2026"], side: ["2026", "12", "22"], rows: [[0, 3, 0, 0, 63], [0, 1, 71, 29, 0], [99, 1, 0, 0, 0]], as: "heat", digits: 0 },
+    { name: "English", top: ["december", "22,", "2026"], side: ["2026", "12", "22"], rows: [[0, 0, 53], [100, 0, 0], [1, 99, 0]], as: "heat", digits: 0 },
+  ]}
+  caption="It starts at the far end for the year, then goes back. Nobody told it about word order. The rest of the year’s share went on the blank space just after the text."
+/>
+
+<Key>A translator reads the whole sentence first. Then it writes one piece at a time, looking back at whichever part it needs.</Key>
+
+## It always has an answer
+
+Give it things it’s never seen:
+
+<DataTable
+  cols={["You type", "It writes", "What happened"]}
+  rows={[
+    ["22 dicembre 2026", "2026-12-22", "Italian, which it was never taught. Close enough to Spanish."],
+    ["31 february 2000", "2000-02-31", "There’s no such day."],
+    ["22 de diciembre", "1964-12-22", "You didn’t say which year, so it picked one."],
+    ["dinosaur", "1162-06-03", "Out by at least 66 million years."],
+  ]}
+  caption="It learned to write dates, so a date is what you get. A network can’t hand back a blank unless somebody taught it to."
+/>
+
+Big translators do this too, only better dressed. “My sister” was one: a sensible guess that was never in the Russian.
+
+<Mistake title="“It swaps each word for the same word in the other language.”">
+That’s how the 1954 machine worked, with six rules to tidy up afterwards, and it’s how most of us do it when we’re learning. But сестра became “my sister”, two “de”s became nothing, and the year moved from the end to the front. The network never lines words up. It writes a new sentence with the old one in view.
+</Mistake>
+
+In September 2016 Google Translate moved Chinese to English over to a much bigger network of this shape, built with TensorFlow, and said it made 55 to 85% fewer mistakes than what came before on several pairs of languages. Today’s translators keep the two halves or drop one, and use [transformers](/learn/ai/transformer-block) in place of GRUs.
+
+<AtWork>
+For dates themselves, use a date library: it’s exact, and it knows February. This network was for learning on.
+
+For real text, people use a translation service or a free model such as the Helsinki one (it runs on PyTorch). If you’re the one checking the result, go to the numbers, the names and every “not” first. A clumsy sentence gets noticed by whoever reads it. A smooth one with the wrong dose in it doesn’t.
+</AtWork>
+
+<Quiz
+  question="A Russian letter mentions “sister” and never says whose. The English translation says “my sister”. What happened?"
+  options={[
+    "The model found “my” in the Russian grammar",
+    "English nearly always says whose, so it wrote the likeliest word",
+    "Attention looked at the wrong word",
+  ]}
+  answer={1}
+  explain="It’s writing English, and English wants a word there. It could have been “his sister”, and you couldn’t tell from the translation that it was a guess. If it matters, somebody has to go back to the letter."
+/>
+
+<Sources>
+- John Hutchins, [The first public demonstration of machine translation](https://open.unive.it/hitrade/books/HutchinsFirst.pdf) (2006): the operator, the 250 words and six rules, Dostert’s forecast, and the 1966 committee’s verdict.
+- Jörg Tiedemann and Santhosh Thottingal, [OPUS-MT: Building open translation services for the World](https://aclanthology.org/2020.eamt-1.61/) (2020), and [the Russian to English model](https://huggingface.co/Helsinki-NLP/opus-mt-ru-en) we ran.
+- Quoc Le and Mike Schuster, [A Neural Network for Machine Translation, at Production Scale](https://research.google/blog/a-neural-network-for-machine-translation-at-production-scale/) (2016): Google Translate’s switch.
+- Keras, [Attention layer](https://keras.io/api/layers/attention_layers/attention/): the line that does the looking back.
+</Sources>

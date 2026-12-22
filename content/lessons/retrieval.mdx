@@ -1,0 +1,259 @@
+export const meta = {
+  slug: "retrieval",
+  title: "Retrieval (RAG)",
+  description:
+    "Build a search that finds the right page by meaning, hand it to a model, and see both ways it goes wrong, glue on pizza included.",
+  seo: "RAG explained: make a model answer from your files",
+  question: "How do you get a model to answer from your files instead of its memory?",
+  answer:
+    "Look first, then ask. Turn each passage into a list of numbers that stands for its meaning, find the few closest to the question, and paste them into the prompt with an instruction to use only those. The answer can then only be as good as what the search found.",
+  learn: [
+    "build a search by meaning in twenty lines",
+    "hand a model the right page and no more",
+    "tell a bad search from a bad answer, and fix the right one",
+  ],
+  template: "build",
+  myth: "It’s reading our documents, so it can’t make things up.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Retrieval",
+  cover: { art: "network", tone: "butter", title: "Look it up", kicker: "then answer" },
+};
+
+<Story when="May 2024" source="The Verge" href="https://www.theverge.com/2024/5/23/24162896/google-ai-overview-hallucinations-glue-in-pizza">
+Google had begun putting an AI’s answer above its search results. Somebody asked it how to stop the cheese sliding off their pizza. “Add some glue,” it said, and explained how much to mix into the sauce.
+
+It hadn’t dreamed that up. It had searched, found a page and passed on what was there. The page looks to have been a comment on Reddit, more than ten years old, from somebody having a laugh.
+</Story>
+
+Looking something up before you answer is still a good idea. It’s called **retrieval-augmented generation**, or RAG, and it’s how most chatbots that know a company’s own files do it. Let’s build one, and find out where the glue gets in.
+
+<Guess
+  question="A visitor asks a museum’s bot: “Can my poodle come in?” The museum’s rules never use the word poodle. Will a search through them find the right line?"
+  options={["No, the words have to match", "Yes, it can go by meaning", "Only if somebody types in a list of dog breeds"]}
+  answer={1}
+  explain="Ours finds “Dogs are welcome on a lead. No other pets.” The question and the rule don’t share a single word. They’re about the same thing, and that can be measured."
+/>
+
+## Look first, then answer
+
+<Flow
+  label="What happens to one question"
+  lanes={["Visitor", "Your code", "Files", "Model"]}
+  steps={[
+    { from: 0, to: 1, says: "“My poodle?”" },
+    { from: 1, to: 2, says: "Anything close?" },
+    { from: 2, to: 1, says: "The dog rule" },
+    { from: 1, to: 3, says: "Question and rule" },
+    { from: 3, to: 0, says: "“Yes, your poodle can come in!”" },
+  ]}
+  caption="The model never sees your files. It gets the few lines that the search picked, and it can’t know what was left behind."
+/>
+
+The clever part is [embeddings](/learn/ai/embeddings). A small model turns a sentence into a list of numbers, and sentences that mean similar things get similar lists. So you do that once for every line in your files and keep the lists. When a question comes in, you do it to the question as well, and take the nearest lines.
+
+Here are the files. It’s the Bone Hall again, the museum we made up for [Writing your own evals](/learn/ai/writing-evals), and this time somebody has scanned in a page of the visitors’ book.
+
+```python file=files.py mark=11
+FILES = """We open at 10:00 and close at 17:00. Closed on Mondays.
+Children under 12 come in free.
+Tickets are paid by card. We do not take cash.
+A ticket lasts one day. You can leave and come back in.
+Photos are fine. No flash and no tripods.
+You may touch the Triceratops leg. Touch nothing else.
+Dogs are welcome on a lead. No other pets.
+Bags bigger than a rucksack go in the lockers, which are free.
+Water is fine in the halls. Food is for the garden only.
+Tickets can be refunded until the day before your visit.
+Visitors' book: eat your sandwich in the T. rex, he won't mind.
+""".strip().split("\n")
+```
+
+And here’s the whole search engine:
+
+```python file=search.py mark=22
+import torch
+from transformers import AutoModel, AutoTokenizer
+from files import FILES
+
+name = "sentence-transformers/all-MiniLM-L6-v2"
+tok = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name)
+
+def meaning(texts):
+    """384 numbers for each text, scaled to length 1"""
+    inputs = tok(texts, padding=True, return_tensors="pt")
+    with torch.no_grad():
+        words = model(**inputs).last_hidden_state
+    real = inputs["attention_mask"].unsqueeze(2)
+    average = (words * real).sum(1) / real.sum(1)
+    return torch.nn.functional.normalize(average)
+
+shelf = meaning(FILES)
+
+def find(question, best=2):
+    """the closest lines, each with how close it is, up to 1"""
+    close = shelf @ meaning([question])[0]
+    top = close.topk(best)
+    return [(s.item(), FILES[i]) for s, i in zip(*top)]
+```
+
+```python file=look.py
+from search import find
+
+for question in ["Can my poodle come in?", "I want my money back.",
+                 "Where can I eat my sandwich?", "Is there a car park?"]:
+    print(question)
+    for score, line in find(question):
+        print(f"  {score:.2f} {line}")
+```
+
+```output
+Can my poodle come in?
+  0.40 Dogs are welcome on a lead. No other pets.
+  0.23 Visitors' book: eat your sandwich in the T. rex, he won't mind.
+I want my money back.
+  0.36 Tickets can be refunded until the day before your visit.
+  0.20 Tickets are paid by card. We do not take cash.
+Where can I eat my sandwich?
+  0.52 Visitors' book: eat your sandwich in the T. rex, he won't mind.
+  0.26 Water is fine in the halls. Food is for the garden only.
+Is there a car park?
+  0.21 A ticket lasts one day. You can leave and come back in.
+  0.20 Tickets are paid by card. We do not take cash.
+```
+
+“I want my money back” finds the line about refunds, and there’s no shared word there either. But look at the other two. The visitors’ book beats the real rule about food, by a lot. And nothing in the files is about parking, so the search hands over its best guess with a low score. It has to give you something: “nearest” always exists.
+
+<Space
+  label="Eleven lines and four questions, by meaning"
+  points={[
+    { name: "opening hours", at: [0.15, -0.62], group: 0 },
+    { name: "under-12s", at: [-0.45, 0.45], group: 0 },
+    { name: "card only", at: [-0.5, -0.14], group: 0 },
+    { name: "one-day ticket", at: [-0.26, -0.26], group: 0 },
+    { name: "photos", at: [0.66, 0.28], group: 0 },
+    { name: "Triceratops leg", at: [0.68, -0.25], group: 0 },
+    { name: "dogs", at: [0.28, 0.59], group: 0 },
+    { name: "lockers", at: [-0.18, 0.63], group: 0 },
+    { name: "water and food", at: [-0.55, 0.17], group: 0 },
+    { name: "refunds", at: [-0.4, -0.35], group: 0 },
+    { name: "visitors’ book", at: [0.39, -0.09], group: 1 },
+    { name: "my poodle?", at: [0.21, 0.37], group: 2 },
+    { name: "my money back?", at: [-0.26, -0.64], group: 2 },
+    { name: "my sandwich?", at: [0.31, -0.29], group: 2 },
+    { name: "a car park?", at: [-0.07, 0.15], group: 2 },
+  ]}
+  groups={["the rules", "the visitors’ book", "questions"]}
+  near={1}
+  caption="Tap a question to see what it lands next to. The car park is out in the middle, near nothing. Each point really has 384 numbers. We squashed them to two, keeping the distances as true as we could, so trust the neighbours and not the exact places."
+  source="all-MiniLM-L6-v2, run here in December 2026"
+/>
+
+## Hand it over
+
+Now paste what it found into the prompt and ask. The answering model is a small open one that runs on a laptop.
+
+```python file=answer.py mark=12-13
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from search import find
+
+name = "Qwen/Qwen2.5-0.5B-Instruct"
+tok = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name)
+job = ("You answer visitors to the Bone Hall, a museum. "
+       "Answer in one short sentence.")
+
+def answer(question, floor=0):
+    lines = [f"- {text}" for s, text in find(question) if s >= floor]
+    if not lines:
+        return "Sorry, I can't find that in our notes."
+    ask = "\n".join(["Our notes say:", *lines, "", "Using only these "
+                     f"notes, answer the visitor: {question}"])
+    chat = tok.apply_chat_template(
+        [{"role": "system", "content": job},
+         {"role": "user", "content": ask}],
+        add_generation_prompt=True, tokenize=False)
+    inputs = tok(chat, return_tensors="pt")
+    out = model.generate(**inputs, do_sample=False, max_new_tokens=30)
+    return tok.decode(out[0, inputs.input_ids.shape[1]:],
+                      skip_special_tokens=True)
+```
+
+```python file=try_it.py mark=9-10,13
+import search
+from answer import answer
+
+questions = ["Can my poodle come in?", "Where can I eat my sandwich?",
+             "Is there a car park?"]
+for q in questions:
+    print(answer(q))
+
+search.FILES.pop()            # take the visitors' book away
+search.shelf = search.shelf[:-1]
+print("---")
+for q in questions:
+    print(answer(q, floor=0.25))   # and ignore weak matches
+```
+
+```output
+Yes, your poodle can come in!
+Eat your sandwich in the T. rex!
+No, there is no car park at the Bone Hall museum.
+---
+Yes, your poodle can come in!
+In the garden.
+Sorry, I can't find that in our notes.
+```
+
+Above the line is Google’s pizza, in miniature. The model did what it was told: it used the notes, and one of the notes was a joke. Below the line we changed nothing about the model. We took the book off the shelf, and we told the code to say sorry when the best match is weak.
+
+<Mistake title="“It’s reading our documents, so it can’t make things up.”">
+Look at the car park. We told it to use only the notes, the notes don’t mention parking, and it said there isn’t any. It may be right. It doesn’t know. A model with a page in front of it makes less up, and when the page doesn’t have the answer it’s back to [writing what’s likely](/learn/ai/why-models-make-things-up).
+</Mistake>
+
+## Mark the two halves apart
+
+When the answer’s wrong, was the right line never found, or was it found and misread? Those need different repairs, so measure them separately. We gave the bot the twenty questions from the evals lesson:
+
+<Bars
+  label="Twenty questions, two scores"
+  rows={[
+    { label: "Right line found", value: 20 },
+    { label: "Right answer given", value: 12 },
+  ]}
+  digits={0}
+  to={20}
+  caption="“Found” means in the top two. The search never missed, so tinkering with it would be a wasted week. This tiny model needs swapping for a better one."
+/>
+
+<Key>The answer can only be as good as the page it was handed. Check the page first.</Key>
+
+One more honest number. With all ten rules pasted into the prompt and no search at all, the same model got 14. If your files fit in the prompt, paste them. Search is for when they don’t, or when you’d be paying to send a thousand pages with every question.
+
+<AtWork>
+Most of the work is deciding what goes on the shelf. Somebody has to say that the 2019 price list comes off, that the forum isn’t a source, and which of three holiday policies is the real one. The search can’t tell. To it they’re all just close.
+
+Print the lines it found under every answer, with a link to where each came from. Readers can check for themselves, and when somebody sends you a wrong answer, you’ll see in ten seconds which half to blame.
+</AtWork>
+
+Google’s fix was on the shelf side too. It said it had limited how much satire and humour gets in, and that it would show fewer AI answers for questions where they weren’t helping.
+
+<Quiz
+  question="Your help bot tells a customer they have 60 days to return something. It’s 30. You look at what the search found, and the top line says: “2021 policy: returns within 60 days.” What do you fix?"
+  options={[
+    "The model, because it gave a wrong answer",
+    "The files, because the old policy is still in them",
+    "The search, because it found the wrong line",
+  ]}
+  answer={1}
+  explain="The search found a line about exactly the right thing, and the model repeated it faithfully. Both did their jobs. The old policy shouldn’t have been there to find, or it should have carried a date the code could check."
+/>
+
+<Sources>
+- Kylie Robison, The Verge, [Google promised a better search experience](https://www.theverge.com/2024/5/23/24162896/google-ai-overview-hallucinations-glue-in-pizza) (2024): the glue, and the comment it seems to have come from.
+- Liz Reid, Google, [AI Overviews: About last week](https://blog.google/products-and-platforms/products/search/ai-overviews-update-may-2024/) (2024): what Google said went wrong, and what it changed.
+- Patrick Lewis and others, [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401) (2020): where the name comes from.
+- Sentence Transformers, [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2): the model that turns lines into numbers. The museum is made up, and the scores and answers are real.
+</Sources>

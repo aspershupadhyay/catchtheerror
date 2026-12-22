@@ -1,0 +1,172 @@
+export const meta = {
+  slug: "grpo-and-gspo",
+  title: "GRPO and GSPO",
+  description:
+    "Ask eight times, mark the answers against each other, and learn from the difference. Follow GRPO and GSPO with a handful of numbers from a real group.",
+  seo: "GRPO and GSPO explained with a handful of numbers",
+  question: "How did DeepSeek and Qwen teach their models to work things out?",
+  answer:
+    "Both have the model answer the same question several times, score the answers, and compare each with the group’s own average. The better ones become likelier and the worse ones less likely. They differ in how they stop the model moving too far: GRPO checks token by token, and GSPO checks the whole answer at once.",
+  learn: [
+    "work out an answer’s advantage inside its group",
+    "say what GRPO left out of PPO, and what that saved",
+    "explain why Qwen stopped judging one token at a time",
+  ],
+  template: "idea",
+  myth: "GRPO is a new kind of learning.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "GRPO and GSPO",
+  cover: { art: "shares", tone: "sage", title: "Best of the group", kicker: "eight tries, marked together" },
+};
+
+<Story when="5 February 2024" source="DeepSeek’s paper on DeepSeekMath" href="https://arxiv.org/abs/2402.03300">
+DeepSeek had a small model, 7 billion numbers, that was good at maths, and wanted to train it with rewards. The usual way was [PPO](/learn/ai/ppo), and PPO needs a second network that guesses how well each answer is going. That one’s about as big as the model. You pay for two and keep one.
+
+So they dropped it. Instead of a network to say what a normal answer would score, they had the model answer each question several times and took the average. On a set of contest problems their model went from 47% to 52%, and the recipe went on to train R1.
+</Story>
+
+They called it **GRPO**, for group relative policy optimization. The middle two words are the whole idea.
+
+<Guess
+  question="A question is so easy that the model answers it eight times and gets it right eight times. How much does GRPO learn from that?"
+  options={["A lot, it’s eight good examples", "A little, eight small nudges", "Nothing"]}
+  answer={2}
+  explain="Every answer scored the same as the group’s average, so none of them was better than the others, and there’s nothing to nudge. It’s the same if all eight are wrong. The model only learns from questions it sometimes gets right."
+/>
+
+## Marked against each other
+
+This is a real group from our small GPT. We asked it eight times for a name starting with PE, and the judge gave 1 point for “saurus”.
+
+<Bars
+  label="Eight answers to one question"
+  rows={[
+    { label: "Penatetrosaurus", value: 1 },
+    { label: "Pewalyantitan", value: 0 },
+    { label: "Peinosaurus", value: 1 },
+    { label: "Pentrosaurus", value: 1 },
+    { label: "Perimisus", value: 0 },
+    { label: "Petrikaraptor", value: 0 },
+    { label: "Perythorrus", value: 0 },
+    { label: "Pegmocanthus", value: 0 },
+  ]}
+  digits={0}
+  note="The average is 0.38. Three beat it and five didn’t."
+/>
+
+An answer’s **advantage** is how far it is from its group’s average, measured in the group’s own spread:
+
+<Formula
+  tex="A = \frac{\class{k1}{\text{its score}} - \class{k2}{\text{the group’s average}}}{\text{the group’s spread}}"
+  keys={["1 or 0 here.", "0.375 here. The spread, the standard deviation, is 0.48."]}
+/>
+
+So each of the three gets (1 − 0.375) ÷ 0.48 = **+1.29**, and each of the five gets −0.375 ÷ 0.48 = **−0.77**. Good answers are pushed up harder because there were fewer of them. If seven of the eight had scored, the seven would get +0.38 each and the one that missed would get −2.65. The odd one out always gets the biggest push.
+
+From there it’s PPO, clip and all. Every token in an answer is given its answer’s advantage. Here’s one whole update, on a model so small you can see all of it. It’s been asked for 1 + 9 + 1 + 0 + 1 + 8 + 2 + 8, and there are four answers it might give:
+
+```python file=group.py mark=12
+import torch
+
+torch.manual_seed(0)
+answers = ["28", "30", "31", "40"]
+right = torch.tensor([0.0, 1.0, 0.0, 0.0])
+scores = torch.tensor([1.0, 0.0, 1.0, 0.0], requires_grad=True)
+before = scores.softmax(0).detach()
+
+# eight tries at one question, marked against each other
+tries = torch.multinomial(before, 8, replacement=True)
+reward = right[tries]
+better = (reward - reward.mean()) / reward.std(correction=0)
+
+ratio = scores.softmax(0)[tries] / before[tries]
+gain = torch.min(ratio * better, ratio.clamp(0.8, 1.2) * better)
+gain.mean().backward()
+after = (scores + scores.grad).softmax(0)
+
+print("tries:", *[answers[i] for i in tries])
+print("better:", *[f"{b:+.2f}" for b in better])
+for a, b, c in zip(answers, before, after):
+    print(f"{a}: {b:.0%} before, {c:.0%} after")
+```
+
+```output
+tries: 40 31 30 40 31 31 28 28
+better: -0.38 -0.38 +2.65 -0.38 -0.38 -0.38 -0.38 -0.38
+28: 37% before, 35% after
+30: 13% before, 20% after
+31: 37% before, 33% after
+40: 13% before, 13% after
+```
+
+One lucky try in eight, and the right answer goes from 13% to 20%. The wrong ones pay for it. Ask again a few dozen times and there’s nothing left but 30.
+
+<Key>GRPO marks each answer against others to the same question. What’s better than the group gets likelier, and there’s no second network to train.</Key>
+
+## Where one token at a time goes wrong
+
+Here’s *Peinosaurus* again, after a few steps of training on that batch. Under each letter is PPO’s ratio: how likely the model finds it now, against when it wrote it.
+
+<Grid
+  label="How much likelier each letter has become"
+  grids={[{ top: ["I", "N", "O", "S", "A", "U", "R", "U", "S", "end"], rows: [[2.28, 4.6, 1.48, 1.53, 1.04, 1.01, 1, 1, 1, 0.99]], as: "heat", digits: 2 }]}
+  caption="Measured on our small GPT. The PE was given, so it isn’t counted. After SAU it was already sure, so there was nowhere to go."
+/>
+
+The judge scored the name, once. But GRPO holds each letter to its own limit. With the usual 1.2, the first four are over it and stop, and the last six carry on being pushed as if they’d earned something separately. And that 4.60 isn’t saying much. It comes from one N, on one roll of the dice.
+
+With ten letters it hardly matters. With an answer thousands of tokens long, that noise piles up at every step. In July 2025 the team behind Alibaba’s Qwen models reported that their large runs with GRPO could suddenly fall apart, and that going back to an earlier copy didn’t always save them.
+
+## Check the whole answer instead
+
+Their fix was to make the check match the score. The score is for the whole answer, so look at the whole answer:
+
+<Formula
+  tex="s = \left(\frac{\class{k1}{p_{\text{now}}(\text{answer})}}{\class{k2}{p_{\text{then}}(\text{answer})}}\right)^{1/\text{length}}"
+  keys={["How likely the whole answer is now.", "How likely it was when it was written."]}
+/>
+
+All ten letters of *Peinosaurus* multiplied together have become 24.6 times likelier. The tenth root of that is 1.38, so that’s how much each letter has moved, on average. One number, over the limit, and the whole name stops at once. If it had been under, the whole name would have carried on. They called it **GSPO**, group sequence policy optimization.
+
+<DataTable
+  cols={["In Qwen’s comparison", "GRPO", "GSPO"]}
+  rows={[
+    ["What gets checked", "each token", "the whole answer"],
+    ["How far it may move", "0.8 to 1.27", "0.9997 to 1.0004"],
+    ["Tokens stopped by the limit", "0.13%", "15%"],
+  ]}
+  caption="An average over thousands of tokens hardly moves, so its limit has to be tiny. GSPO throws out a hundred times more and still learned faster in their test."
+/>
+
+Both papers come from the people who invented the method, so bear that in mind. We tried the two on our small GPT and couldn’t tell them apart: both had every name scoring within ten rounds, and both had wandered as far from real dinosaurs by the end. (Asked for a name starting with TH, one of them offered *Thesaurus*.) The trouble Qwen describes shows up in long answers and in models built from [experts](/learn/ai/mixture-of-experts), where a small change can send a token to a different expert altogether.
+
+<Mistake title="“GRPO is a new kind of learning.”">
+It’s the oldest trick in this part with a better average. Take the score, take off the average, push. That’s [REINFORCE](/learn/ai/policy-gradients), from 1992. GRPO takes the average over one question instead of the whole batch, and adds PPO’s clip and the leash. What was new is that this turned out to be enough, with no second network. And it isn’t finished: in 2025 another team showed that the way it averages over length quietly makes wrong answers longer.
+</Mistake>
+
+<AtWork>
+The questions matter more than the method. Before you train, have the model try each one eight times and count. If it’s always right or always wrong, that question teaches it nothing and costs you eight answers every time round. Keep the ones it gets right between one and seven times.
+
+As it improves, the easy ones go quiet. Count again every so often and swap them for harder ones.
+</AtWork>
+
+<Quiz
+  question="Four answers to one question score 1, 1, 1 and 0. Which one gets the hardest push?"
+  options={[
+    "The three right ones, upwards",
+    "The wrong one, downwards",
+    "All four get the same",
+  ]}
+  answer={1}
+  explain="The average is 0.75 and the spread is 0.43. Each right answer gets +0.58. The wrong one gets −1.73, because it’s three times as far from the average. The pushes in a group always add up to nothing."
+/>
+
+<Sources>
+- Zhihong Shao and others, [DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300) (2024): GRPO, in section 4, and the 46.8% to 51.7% on the MATH set.
+- Chujie Zheng and others, Qwen Team, [Group Sequence Policy Optimization](https://arxiv.org/abs/2507.18071) (2025): what went wrong with one token at a time, and both rows of numbers in the table.
+- DeepSeek, [DeepSeek-R1](https://arxiv.org/abs/2501.12948) (2025): GRPO on a model a hundred times bigger.
+- Zichen Liu and others, [Understanding R1-Zero-Like Training](https://arxiv.org/abs/2503.20783) (2025): the wrong answers that grow longer.
+- Paleobiology Database, [genus names](https://paleobiodb.org): CC BY 4.0. The runs are ours.
+</Sources>

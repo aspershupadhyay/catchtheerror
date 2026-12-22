@@ -1,0 +1,219 @@
+export const meta = {
+  slug: "style-transfer",
+  title: "Style transfer",
+  description:
+    "Repaint a T. rex as The Starry Night with a network that was only ever taught to name things. How it tells a painting’s style from what’s in it.",
+  seo: "Neural style transfer explained, with PyTorch code",
+  question: "How do you repaint a photo like a Van Gogh?",
+  answer:
+    "Show both pictures to a network that recognises things. From the photo, keep what it notices and where. From the painting, keep which things it notices together, and throw away where. Then start from the photo and adjust its pixels until it matches both.",
+  learn: [
+    "separate what a picture shows from how it’s painted",
+    "work out a Gram matrix, and say what it throws away",
+    "repaint a picture of your own on an ordinary computer",
+  ],
+  template: "build",
+  myth: "The network has learned to paint like Van Gogh.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Style transfer",
+  cover: { art: "shares", tone: "butter", title: "After Van Gogh", kicker: "keep what, throw away where" },
+};
+
+<Story when="26 August 2015" source="Gatys, Ecker and Bethge" href="https://arxiv.org/abs/1508.06576">
+Three scientists in Tübingen, in Germany, picked a photo of the old houses along their river. Then they put out a short paper with the same houses painted by Turner, by Van Gogh, by Munch, by Picasso and by Kandinsky.
+
+The painters were all long dead. A network had done it. And nobody had taught that network to paint: it had been trained to look at photos and say what was in them.
+</Story>
+
+It knew the names of things, and that turned out to be enough. The trick is in what you ask it for.
+
+<Guess
+  question="You want the way Van Gogh painted, without the village he was painting. A network has noticed thousands of small things about his picture, and where each one is. What do you throw away?"
+  options={["The colours", "Where each thing is", "The brushstrokes"]}
+  answer={1}
+  explain="The colours and the strokes are the style. What makes it that particular village is the arrangement: a church here, a moon up there. Forget the places and you’re left with how it’s painted."
+/>
+
+<Photos
+  label="Our T. rex, after Van Gogh"
+  items={[
+    { src: "/lessons/style-transfer-after.webp", alt: "The T. rex in blue and ochre, built up from short curved brushstrokes. The moon behind it swirls, with a small yellow star in it, and the palm trees are dark blue", w: 400, h: 400, note: "About five minutes on one core of an ordinary processor" },
+  ]}
+  caption="Every line of the drawing is still where it was. Everything about how it’s painted has changed."
+/>
+
+<Photos
+  label="What went in"
+  items={[
+    { src: "/lessons/deep-dream-before.webp", alt: "A pink cartoon T. rex in front of a pale moon and green palm trees", w: 420, h: 420, note: "What to paint: ours" },
+    { src: "/lessons/style-transfer-starry-night.webp", alt: "The Starry Night: a swirling blue night sky with yellow stars over a village and a dark cypress tree", w: 420, h: 332, note: "How to paint it: Vincent van Gogh, The Starry Night, 1889" },
+  ]}
+/>
+
+## What’s there, and what goes together
+
+As you saw in [the lesson on looking inside](/learn/ai/what-a-network-sees), each layer of a network makes a stack of maps. One map lights up where there’s a curve, another where there’s yellow, and so on. We need two things out of them.
+
+**What to paint** is easy. Take the maps from a layer fairly deep in, as they are. They say what’s where, without fussing over single pixels.
+
+**How to paint it** is the clever part. Multiply every map by every other map, place by place, and add up. If curves and yellow keep turning up in the same places, you get a big number. If they never do, you get zero.
+
+<Combine
+  label="Three things noticed, in four places"
+  a={[[3, 0, 2, 0], [2, 0, 3, 0], [0, 3, 0, 1]]}
+  b={[[3, 2, 0], [0, 0, 3], [2, 3, 0], [0, 0, 1]]}
+  op="dot"
+  names={["maps by places", "the same, on its side", "what goes together"]}
+  caption="Made-up numbers. The rows on the left are curves, yellow and straight lines. Tap the 12: curves and yellow go together. Tap a 0: curves and straight lines never meet."
+/>
+
+That grid is called a **Gram matrix**. Notice what it can’t tell you: *where* the yellow curves were. We gave it four places, and there’s no trace of them in the answer. Check it on the real painting:
+
+```python file=look.py mark=23-24
+import torch
+from PIL import Image
+from torchvision import models
+from torchvision.transforms import functional as F
+
+net = models.vgg19(weights="DEFAULT").features[:29].eval()
+# or each layer writes over what the last one noticed
+for layer in net:
+    layer.inplace = False
+
+def load(name, size):
+    photo = F.to_tensor(Image.open(name).convert("RGB"))
+    return F.resize(photo[None], size)
+
+def look(x):
+    x = F.normalize(x, [.485, .456, .406], [.229, .224, .225])
+    noticed = []
+    for layer in net:
+        x = layer(x)
+        noticed.append(x.flatten(2)[0])  # maps by places
+    return noticed
+
+def style(maps):
+    return maps @ maps.T / maps.numel()
+```
+
+```python file=shuffle.py after=look.py mark=6
+painting = load("style-transfer-starry-night.webp", 128)
+with torch.no_grad():
+    maps = look(painting)[21]
+
+torch.manual_seed(0)
+mixed = maps[:, torch.randperm(maps.shape[1])]
+
+print("maps by places:", tuple(maps.shape))
+print("style:", tuple(style(maps).shape))
+same = torch.allclose(style(maps), style(mixed), atol=1e-4)
+print("same maps after a shuffle?", torch.equal(maps, mixed))
+print("same style after a shuffle?", same)
+```
+
+```output
+maps by places: (512, 320)
+style: (512, 512)
+same maps after a shuffle? False
+same style after a shuffle? True
+```
+
+That layer sees *The Starry Night* as 320 places, and we shuffled them like cards. The village is gone. The style hasn’t moved.
+
+## Now paint
+
+The network’s weights stay as they are. What gets trained is the picture: its pixels are the only numbers allowed to change. Start from the photo, and push it until the deep maps still match the photo and the Gram matrices match the painting.
+
+```python file=paint.py after=look.py mark=13-19
+photo = load("deep-dream-before.webp", 128)
+painting = load("style-transfer-starry-night.webp", 128)
+with torch.no_grad():
+    what = look(photo)[21]
+    seen = look(painting)
+    how = {i: style(seen[i]) for i in (0, 5, 10, 19, 28)}
+
+x = photo.clone().requires_grad_()
+adjust = torch.optim.LBFGS([x], max_iter=60)
+
+def off():
+    seen = look(x)
+    content = ((seen[21] - what) ** 2).mean()
+    manner = 0
+    for i, goal in how.items():
+        miss = (style(seen[i]) - goal) ** 2
+        manner += miss.sum() / (goal ** 2).sum()
+    loss = content + 300 * manner
+    adjust.zero_grad()
+    loss.backward()
+    return loss
+print(f"before: {off().item():.0f}")
+adjust.step(off)
+print(f"after: {off().item():.0f}")
+F.to_pil_image(x.detach()[0].clamp(0, 1)).save("painted.png")
+```
+
+```output loose
+before: 4202
+after: 291
+```
+
+That’s a small painting, 128 pixels across, in under half a minute once you’ve downloaded VGG-19 (548 MB, and yours may land on slightly different numbers). For the big one we did it three times over, at 128, 224 and then 400 pixels, starting each from the last. Download [our T. rex](/lessons/deep-dream-before.webp) and [the painting](/lessons/style-transfer-starry-night.webp), or use your own.
+
+## How much Van Gogh?
+
+The 300 in that code decides who wins an argument. Turn it down and the photo wins. Turn it up and the painting does.
+
+<Photos
+  label="The same picture with three settings"
+  items={[
+    { src: "/lessons/style-transfer-light.webp", alt: "The pink T. rex, still clearly a cartoon, with a grainy surface and duller colours", w: 224, h: 224, note: "20: a cartoon with a texture on it" },
+    { src: "/lessons/style-transfer-middle.webp", alt: "The T. rex in blue and ochre brushstrokes, still easy to make out", w: 224, h: 224, note: "300: both" },
+    { src: "/lessons/style-transfer-heavy.webp", alt: "The T. rex is hard to make out among thick swirls, and several yellow stars have appeared in the moon and the trees", w: 224, h: 224, note: "3,000: stars are turning up everywhere" },
+  ]}
+  caption="In the last one there are stars in the moon. The network knows this painting has yellow blobs in dark swirls, and it has no idea they belong in the sky."
+/>
+
+Change the painting and nothing else, and you get a different hand:
+
+<Photos
+  label="Two more painters"
+  items={[
+    { src: "/lessons/style-transfer-after-wave.webp", alt: "The T. rex on cream paper with a dark blue outline, like a woodblock print. The moon is covered in flecks shaped like sea foam", w: 400, h: 400, note: "After Hokusai’s Great Wave, about 1831" },
+    { src: "/lessons/style-transfer-after-wheat.webp", alt: "The T. rex in thick, soft paint, with a pale blue and lilac moon that looks like a cloudy sky, and dark green palms", w: 400, h: 400, note: "After Van Gogh’s Wheat Field with Cypresses, 1889" },
+  ]}
+  caption="Hokusai printed with a dark blue line, and the dinosaur gets one. The flecks in its moon come from his foam. Both were made with the dial at 1,000."
+/>
+
+<Key>What a picture shows is what goes where. How it’s painted is what goes with what. A network that can recognise things already has both.</Key>
+
+<Mistake title="“The network has learned to paint like Van Gogh.”">
+It learned nothing here. Its weights are exactly what they were when it could only name dogs and teapots. All it does is look and complain, and the pixels move until it stops. That’s also why every picture has to be painted from scratch, and why it copies his strokes with no idea what a star is.
+</Mistake>
+
+The 2015 version took up to an hour for one picture on a big graphics card. The next year, a team at Stanford trained a second network to do the whole job in one go, about 1,000 times faster. If you type “in the style of” into an image generator today, that’s a different machine again: it learned from millions of pictures with words attached, so it knows the painter by name.
+
+<AtWork>
+The painting was the fun part. What people kept was the way of comparing. If you ask whether two photos match pixel by pixel, a picture that’s moved over by one pixel looks completely wrong. Ask whether a network notices the same things in both, and you get an answer much closer to what a person would say. It’s called **perceptual loss**, and it’s used to train models that sharpen, enlarge and compress pictures.
+
+If you do want to restyle pictures for a client, sort out two things first. Check you’re allowed to use the painting: Van Gogh died in 1890, and most of the painters people ask for didn’t. And make the painting about the same size as your photo before you start. Too large, and one brushstroke covers a face.
+</AtWork>
+
+<Quiz
+  question="You cut a painting into small squares, shuffle them, glue them back down, and use that as the style. What happens to the result?"
+  options={[
+    "It comes out as a jumble of squares",
+    "It looks much the same as if you hadn’t",
+    "It fails: the network can’t recognise the painting any more",
+  ]}
+  answer={1}
+  explain="The Gram matrix never knew where anything was, so shuffling hardly changes it. The only difference comes from the cuts themselves, which add a few straight edges that Van Gogh didn’t paint."
+/>
+
+<Sources>
+- Leon Gatys, Alexander Ecker and Matthias Bethge, [A Neural Algorithm of Artistic Style](https://arxiv.org/abs/1508.06576) (2015): the river houses, and content and style as two separate things. The [2016 version](https://openaccess.thecvf.com/content_cvpr_2016/papers/Gatys_Image_Style_Transfer_CVPR_2016_paper.pdf) has the “up to an hour”.
+- Justin Johnson, Alexandre Alahi and Li Fei-Fei, [Perceptual Losses for Real-Time Style Transfer and Super-Resolution](https://arxiv.org/abs/1603.08155) (2016): the fast way, and using what a network notices to enlarge pictures.
+- Vincent van Gogh, [The Starry Night](https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg) (1889): public domain, photographed by the Google Art Project.
+- The Metropolitan Museum of Art, [Under the Wave off Kanagawa](https://www.metmuseum.org/art/collection/search/45434) and [Wheat Field with Cypresses](https://www.metmuseum.org/art/collection/search/436535): both in the public domain, from its Open Access collection. The T. rex and the paintings of it are ours.
+</Sources>

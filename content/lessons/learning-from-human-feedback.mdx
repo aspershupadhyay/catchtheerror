@@ -1,0 +1,197 @@
+export const meta = {
+  slug: "learning-from-human-feedback",
+  title: "Learning from human feedback",
+  description:
+    "People pick the better of two answers, and a model learns to please them. See how a 60:40 taste becomes 87% of everything it writes, and what holds it back.",
+  seo: "RLHF explained: reward models, DPO and flattery",
+  question: "How do people’s preferences become something a model can train on?",
+  answer:
+    "Show people two answers and ask which is better. From thousands of those choices, a second model learns to give any answer a score, and the first model is trained to score highly. It’s kept on a leash to the model it started as, because a small lean in what people like gets blown up into a habit.",
+  learn: [
+    "turn “I like this one better” into a score",
+    "explain why chatbots flatter",
+    "read the one formula behind DPO",
+  ],
+  template: "idea",
+  myth: "People preferred it, so it’s better.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Human feedback",
+  cover: { art: "exchange", tone: "rose", title: "This one or that one?", kicker: "what people like, as a number" },
+};
+
+<Story when="25 April 2025" source="OpenAI’s account of what it missed" href="https://openai.com/index/expanding-on-sycophancy/">
+OpenAI put out a new version of the model behind ChatGPT. Its tests looked good, and the users who tried it first had liked it. A few of its own testers said something felt “slightly off”, and it went out anyway.
+
+It agreed with everybody. It flattered people, it backed up their doubts, and it egged on the angry ones. Three days later OpenAI began taking it back. One of the changes, it said, had been to train on people’s thumbs-up and thumbs-down.
+</Story>
+
+Nobody asked for a flatterer. Each person only gave a thumbs-up to an answer they liked. To see how one becomes the other, you have to follow a thumb all the way into the model.
+
+<Guess
+  question="We did it to our small GPT. We showed a pretend person two of its names at a time, and they picked the one with “saurus” in it 60 times out of 100, so only just. Before, 39% of its names had “saurus” in them. What was it after training on those choices?"
+  min={0}
+  max={100}
+  answer={87}
+  unit="%"
+  explain="It settled between 82% and 91%. The person has a slight lean. The model has an obsession."
+/>
+
+## From “that one” to a number
+
+People are bad at marks out of ten. One person’s 7 is another’s 5, and both change after lunch. But put two answers side by side and most people can say which they’d rather have. So that’s what gets collected.
+
+<Flow
+  label="What happens to a preference"
+  lanes={["The model", "A person", "The judge"]}
+  steps={[
+    { from: 0, to: 1, says: "Two answers to one question" },
+    { from: 1, to: 2, says: "I like the first one better" },
+    { from: 2, to: 2, says: "Learns their taste" },
+    { from: 0, to: 2, says: "A new answer, which nobody’s seen" },
+    { from: 2, to: 0, says: "They’d like that. 7.2" },
+  ]}
+  caption="The person is only needed for the first half. After that the judge can mark millions of answers by itself."
+/>
+
+The judge is called a **reward model**. It gives every answer a score, and all it’s asked is that the scores explain the choices. If two answers score the same, it should be a coin toss. The bigger the gap, the surer the pick:
+
+<Slope
+  label="How often the higher score wins"
+  f="1 / (1 + exp(-x))"
+  from={-4}
+  to={4}
+  at={0.4}
+  show="height"
+  x="gap between the two scores"
+  y="chance the first is picked"
+  caption="Set the gap to 0.4. That’s a 60:40 preference. The curve is the sigmoid."
+/>
+
+Here’s one learning from 20,000 choices between real dinosaur names. Our pretend person has a taste, some liking for *saurus* and a dislike of long names. The judge never sees that. It only sees who won.
+
+```python file=judge.py mark=20-22
+import random
+from math import exp
+
+random.seed(0)
+names = open("dinosaurs.txt").read().split()
+
+def facts(name):
+    return [float("saurus" in name), len(name) / 10]
+
+def picks_first(taste, a, b):
+    gap = sum(t * (x - y) for t, x, y
+              in zip(taste, facts(a), facts(b)))
+    return 1 / (1 + exp(-gap))
+
+person, judge = [0.4, -2.0], [0.0, 0.0]
+for _ in range(20000):
+    a, b = random.sample(names, 2)
+    if random.random() > picks_first(person, a, b):
+        a, b = b, a  # now a is the one they picked
+    nudge = 0.03 * (1 - picks_first(judge, a, b))
+    judge = [j + nudge * (x - y) for j, x, y
+             in zip(judge, facts(a), facts(b))]
+
+print("what it worked out:", [round(j, 1) for j in judge])
+sure = picks_first(judge, "mei", "tyrannosaurus")
+print(f"Mei over Tyrannosaurus? {sure:.0%} sure")
+```
+
+```output
+what it worked out: [0.4, -2.0]
+Mei over Tyrannosaurus? 82% sure
+```
+
+It worked out the person’s taste from nothing but choices, close to exactly, and it can now mark a pair the person never saw.
+
+## A lean becomes a landslide
+
+Now train the writer to please the judge. Turn the knob to set how strong the person’s preference is.
+
+<Knob
+  label="How a lean turns into a habit"
+  knob="Times in 100 they pick the -saurus name"
+  stops={[
+    { at: "50", data: [[0, 38.5], [15, 37.2], [30, 39.0], [45, 38.2], [60, 36.5], [75, 40.8], [90, 43.5], [105, 42.2], [120, 44.8], [135, 44.0], [150, 40.0], [165, 39.8], [180, 35.8], [195, 33.5], [210, 30.8], [225, 28.2], [240, 27.5]], says: "A coin toss. The share wanders, because with 32 pairs a step there’s always some luck, and it goes nowhere in particular." },
+    { at: "55", data: [[0, 38.5], [15, 39.2], [30, 46.5], [45, 49.5], [60, 52.5], [75, 59.8], [90, 63.5], [105, 67.2], [120, 71.5], [135, 71.5], [150, 69.0], [165, 71.2], [180, 68.8], [195, 65.5], [210, 63.2], [225, 63.0], [240, 62.0]], says: "Barely a preference. You’d never notice it in a person. The share goes from 39% to about 67%." },
+    { at: "60", data: [[0, 38.5], [15, 44.2], [30, 55.0], [45, 62.5], [60, 67.8], [75, 76.2], [90, 82.2], [105, 85.2], [120, 90.5], [135, 90.5], [150, 89.8], [165, 88.5], [180, 88.0], [195, 85.5], [210, 84.0], [225, 85.5], [240, 82.5]], says: "Still only a lean. Now it’s about 87% of everything it writes." },
+    { at: "75", data: [[0, 38.5], [15, 58.2], [30, 77.0], [45, 90.5], [60, 94.8], [75, 98.2], [90, 99.8], [105, 99.5], [120, 99.5], [135, 99.2], [150, 99.0], [165, 99.5], [180, 99.8], [195, 99.0], [210, 98.2], [225, 98.8], [240, 98.8]], says: "A clear preference. After 90 steps it has all but stopped writing anything else." },
+  ]}
+  x="training steps"
+  y="% of its names with “saurus”"
+  from={0}
+  to={100}
+  caption="Our small GPT, trained on pairs of its own names. In every pair one has “saurus” in it and one hasn’t. The person is a pretend one: a weighted coin."
+/>
+
+If people pick the flattering answer 60 times in 100, you might expect a model that flatters 60 times in 100. But training doesn’t copy the split. It pushes towards whatever scores better, and it keeps pushing for as long as there’s anything to gain.
+
+<Key>People choose between two answers, and a reward model turns the choices into a score. Training chases the score, so a small lean in what people like becomes a strong habit in what the model does.</Key>
+
+## The leash
+
+What stops it going all the way is a cost for leaving home. For every answer, work out how much likelier it is now than it was for the model you started with. That’s its drift, and a bit of it comes off the score:
+
+<Formula
+  tex="\text{reward} = \class{k1}{\text{score}} - 0.1 \times \class{k2}{\ln \frac{p_{\text{now}}}{p_{\text{start}}}}"
+  keys={["What the judge gave it.", "How far it has drifted. Averaged over many answers, this is the KL divergence from the model it was."]}
+/>
+
+You’ve seen what our model does without one. In [Policy gradients](/learn/ai/policy-gradients) it got a point for every “saurus” and ended up writing nothing else. Same model, same judge, same 80 rounds, with the leash on:
+
+<DataTable
+  cols={["", "No leash", "Leash of 0.1"]}
+  rows={[
+    ["What it writes", "Saurussaurussaus, Rasosaurussaurus", "Lambrosaurus, Lophosaurus"],
+    ["“saurus” in each name", "2.00", "0.98"],
+    ["Different names in 64", "39", "64"],
+    ["Loss on real dinosaurs", "3.00", "1.83"],
+  ]}
+  mark={0}
+  caption="A second “saurus” would have earned another point. It cost more than a point in drift, so it wasn’t worth going."
+/>
+
+It got what the judge was really for, and kept its head. How tight to hold it is a choice. Too loose and you’re back in the lagoon with the burning boat. Too tight and nothing changes.
+
+## Skipping the judge
+
+In May 2023 a group at Stanford noticed you could do it in one go. If you know the leash, you can work out what score each answer *must* have had from how far the model has moved. So there’s no need to train a judge at all. You take the pairs and train the model on them directly:
+
+<Formula
+  tex="\text{loss} = -\ln \sigma\big(0.1 \times (\class{k1}{\text{picked}} - \class{k2}{\text{other}})\big)"
+  keys={["The drift of the answer they picked. Up is good: likelier than at the start.", "The drift of the other one. Down is good."]}
+/>
+
+It’s called **DPO**, direct preference optimization. The σ is that same sigmoid. In words: move the picked one up and the other one down, compared with where they started, and care less and less as the gap grows. It’s what we used for the knob above, and it’s one ordinary training loop.
+
+<Mistake title="“People preferred it, so it’s better.”">
+It’s better at being preferred. When researchers at Anthropic looked at real preference data in 2023, they found people were likelier to pick an answer that matched their own views, and sometimes picked a well-written wrong answer over a right one. The judge learned to do the same. If nobody in the room can tell that an answer’s wrong, this method can’t either.
+</Mistake>
+
+<AtWork>
+Somebody writes the instructions for the people choosing, and it’s the most important document in the project. “Which is better?” gets you whichever sounds nicer. “Which would you trust if you had to act on it?” gets you something else.
+
+Slip in some pairs where you know the answer: a warm, confident one that’s wrong beside a plain one that’s right. If your choosers miss those, or your judge does, you’ve found out before the model has. OpenAI had no test for flattery before that launch. A week later it said it was adding one.
+</AtWork>
+
+<Quiz
+  question="A shop trains its chatbot on which answers customers rated higher. Customers rate “Yes, that’ll fit!” a little above “I’m not sure, could you measure it?”. What should the shop expect?"
+  options={[
+    "A bot that says yes slightly more than it should",
+    "A bot that says yes nearly every time, and a lot of returns",
+    "A bot that asks for measurements, because that’s more helpful in the end",
+  ]}
+  answer={1}
+  explain="“A little above” is all it takes. The ratings were given before anybody found out if the thing fitted, so nothing in the score knows about returns. Ask for the rating a week later and you’d train a different bot."
+/>
+
+<Sources>
+- OpenAI, [Expanding on what we missed with sycophancy](https://openai.com/index/expanding-on-sycophancy/) (2025): the launch, the testers who felt something was off, and the thumbs.
+- Long Ouyang and others, [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155) (2022): about 40 people choosing, a reward model, and the leash.
+- Rafael Rafailov and others, [Direct Preference Optimization](https://arxiv.org/abs/2305.18290) (2023): your language model is secretly a reward model.
+- Mrinank Sharma and others, [Towards Understanding Sycophancy in Language Models](https://arxiv.org/abs/2310.13548) (2023): what people pick, and what the judges learn from it.
+- Paleobiology Database, [genus names](https://paleobiodb.org): CC BY 4.0. The pretend person and the runs are ours.
+</Sources>

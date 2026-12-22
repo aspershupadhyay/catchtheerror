@@ -1,0 +1,173 @@
+export const meta = {
+  slug: "q-learning",
+  title: "Q-learning",
+  description:
+    "Learn what a move is worth before you know how it ends. Watch the news of one dinner spread backwards across a map, then build it in Python.",
+  seo: "Q-learning explained, and built from nothing in Python",
+  question: "How do you learn the value of a move before the game is over?",
+  answer:
+    "Keep a number for every move in every place: how good things tend to be from there on. After each move, nudge that number towards what you were paid plus the best number in the place you landed. Good news travels back one step at a time until even the first move knows what it’s worth.",
+  learn: [
+    "update a move’s value with one line of arithmetic",
+    "build an agent that finds its way with no map",
+    "say when a table like this stops being possible",
+  ],
+  template: "build",
+  myth: "It remembers the way that worked.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Q-learning",
+  cover: { art: "network", tone: "sage", title: "Q", kicker: "what’s this move worth?" },
+};
+
+<Story when="17 December 2019" source="Marc Bellemare and others, in Nature" href="https://www.nature.com/articles/s41586-020-2939-8">
+A company called Loon hung internet equipment under balloons in the stratosphere. A balloon like that has no engine. It can go up, go down or stay, and hope the wind at that height is blowing its way.
+
+For 39 days over the Pacific, some of Loon’s balloons were flown by a program that had learned by trying, in a simulator. A choice could still matter a day later, because sometimes you have to drift away to find the wind that brings you back. Those balloons spent 79% of their time within 50 kilometres of the spot they were meant to watch. The ones flown by Loon’s own careful rules managed 72%.
+</Story>
+
+At every moment that program held three numbers, one for up, one for down, one for stay. Each was its guess at how well things would go from there. It picked the biggest. This lesson is about where numbers like that come from.
+
+<Guess
+  question="A dinosaur wanders about on a map with no idea where dinner is. By pure luck, it finds it. It learns one thing about each step it took. How many of those steps does it now know were good ones?"
+  options={["All of them", "The last one", "None, until it’s done it again"]}
+  answer={1}
+  explain="Only the last step led straight to something nice. The one before it led to a square that wasn’t known to be any good, at the time. That’s about to change, though."
+/>
+
+## Good news travels backwards
+
+This is the best number it has for each square. It starts at the bottom left, dinner is worth 1, and it found dinner for the first time on try 8.
+
+<Grid
+  label="What each square is worth, as far as it knows"
+  grids={[
+    { name: "8 tries", rows: [[0, 0, 0, "tar", "food"], [0, "", 0, 0, 0.5], [0, "", 0, "tar", 0], [0, 0, 0, 0, 0]], as: "heat", digits: 1, range: [0, 1] },
+    { name: "12 tries", rows: [[0, 0, 0, "tar", "food"], [0, "", 0, 0.32, 0.88], [0, "", 0, "tar", 0.21], [0, 0, 0, 0, 0]], as: "heat", digits: 1, range: [0, 1] },
+    { name: "15 tries", rows: [[0, 0, 0, "tar", "food"], [0, "", 0.1, 0.56, 0.98], [0, "", 0, "tar", 0.7], [0, 0, 0, 0, 0.26]], as: "heat", digits: 1, range: [0, 1] },
+    { name: "25 tries", rows: [[0, 0, 0.2, "tar", "food"], [0, "", 0.6, 0.88, 1], [0, "", 0.08, "tar", 0.91], [0.05, 0.28, 0.5, 0.68, 0.81]], as: "heat", digits: 1, range: [0, 1] },
+  ]}
+  caption="From the code further down. The gaps are rock. A square that has only cost it something so far is shown as 0."
+/>
+
+First the square beside dinner lights up. Later, by chance, it wanders into *that* square, and now it’s arrived somewhere it knows is good. So the step that took it there must have been good too. Then the one before that. Nobody ever tells it about the route. Each square only listens to its neighbour.
+
+That’s the whole of **Q-learning**. The Q is the number:
+
+<Formula
+  tex="Q \leftarrow Q + 0.5 \times (\class{k1}{\text{pay} + 0.95 \times \text{best } Q \text{ from where you land}} - \class{k2}{Q})"
+  keys={["What the move turned out to be worth: what you were paid, plus what you can expect from here.", "What you’d thought it was worth."]}
+/>
+
+The bit in brackets is a surprise, and you move halfway towards it. The 0.95 makes dinner tomorrow worth slightly less than dinner today, so of two routes it prefers the short one.
+
+<Steps label="One number, step by step">
+<Step title="It steps into dinner for the first time">
+That move’s Q was 0. It’s paid 1 and the game’s over, so there’s nothing to expect afterwards. The surprise is 1. Halfway there: Q is now **0.5**.
+</Step>
+<Step title="On another try, it steps into the square beside dinner">
+That move’s Q was 0 as well. It costs 0.04, and the best Q from where it landed is 0.5. So it was worth −0.04 + 0.95 × 0.5 = 0.435. Halfway from 0 is **0.22**.
+</Step>
+<Step title="And then into dinner again">
+The last move’s Q was 0.5, and it’s paid 1 again. The surprise is only 0.5 this time. Halfway: **0.75**. The more it knows, the less there is to learn.
+</Step>
+<Step title="By try 50">
+The very first step, seven moves from food, is worth **0.52**. It never waited to the end to find that out. It got it from its neighbour.
+</Step>
+</Steps>
+
+## Build it
+
+First the map. `step` is the world: give it a square and a move, and it says where you end up, what you’re paid and whether it’s over.
+
+```python file=world.py
+import random
+
+random.seed(1)
+MAP = ["...xo", ".#...", ".#.x.", "S...."]
+WAYS = {"^": (-1, 0), ">": (0, 1), "v": (1, 0), "<": (0, -1)}
+
+def step(here, way):
+    r, c = here[0] + WAYS[way][0], here[1] + WAYS[way][1]
+    inside = 0 <= r < 4 and 0 <= c < 5
+    if not inside or MAP[r][c] == "#":
+        return here, -0.04, False  # a bump, and it stays put
+    pay = {"o": 1, "x": -1}.get(MAP[r][c], -0.04)
+    return (r, c), pay, MAP[r][c] in "ox"
+```
+
+Now the learner, which gets to see none of that. It has a number for each of the four ways out of each square, all zero.
+
+```python file=learn.py after=world.py mark=15
+Q = {(r, c): dict.fromkeys(WAYS, 0.0)
+     for r in range(4) for c in range(5)}
+
+def best(here):
+    top = max(Q[here].values())
+    return random.choice([w for w in WAYS if Q[here][w] == top])
+
+def one_try(here=(3, 0), explore=0.2):
+    over = False
+    while not over:
+        curious = random.random() < explore
+        way = random.choice("^>v<") if curious else best(here)
+        there, pay, over = step(here, way)
+        ahead = 0 if over else max(Q[there].values())
+        Q[here][way] += 0.5 * (pay + 0.95 * ahead - Q[here][way])
+        here = there
+    return pay == 1
+
+for tries in (10, 40, 150):
+    wins = sum(one_try() for _ in range(tries))
+    print("dinner", wins, "in", tries)
+for r in range(4):
+    print(*[best((r, c)) if MAP[r][c] in ".S" else MAP[r][c]
+            for c in range(5)])
+```
+
+```output
+dinner 1 in 10
+dinner 38 in 40
+dinner 129 in 150
+> > v x o
+^ # > > ^
+v # ^ x ^
+> > > > ^
+```
+
+After 200 tries, every square it uses has an arrow that leads to dinner. In the last 150 it got there 129 times, and most of the misses are the one move in five it makes at random.
+
+<Key>Q-learning keeps a number for each move in each place, and learns it from the number next door. You don’t have to reach the end to know if you’re getting closer.</Key>
+
+<Mistake title="“It remembers the way that worked.”">
+There’s no route stored anywhere, only a number for each move in each square. That’s why it copes when you put it down somewhere else. Start it in the top left corner, where it has never started before, and the arrows still take it to dinner.
+</Mistake>
+
+## When the table gets too big
+
+Our map has 20 squares and four moves, so 80 numbers is plenty. The board game Go has more positions than the universe has atoms. You can’t visit them all once, never mind often enough to learn.
+
+So people swap the table for a network: show it the situation, and it gives you a number for each move. It’s trained the same way, towards what it was paid plus its own best number for what came next. DeepMind did that with Atari games in 2013, and Loon did it with balloons. It’s touchier than the table, because now every update changes the numbers for places you weren’t even looking at.
+
+You can’t easily do it with a language model, where every step is a choice between tens of thousands of tokens. That’s why the rest of this part goes back to [policy gradients](/learn/ai/policy-gradients), which adjust the choices directly and never ask what each one’s worth.
+
+<AtWork>
+This suits jobs with a few choices, made again and again, that pay off later: when to charge a battery, which lift goes to which floor, when to change the traffic lights.
+
+The setting to think about is the 0.95. At that number, dinner 14 moves away counts half as much as dinner now, and at 60 moves it hardly counts. If the good part of your problem comes later than that, the agent can’t see it. Work out how many moves ahead it needs to care about before you choose, because this is the first thing to check when an agent seems lazy.
+</AtWork>
+
+<Quiz
+  question="It steps into a square whose best number is 0.8. The step cost 0.04, and the old number for that move was 0.3. What’s the new one, if it moves halfway?"
+  options={["0.8", "0.51", "0.72"]}
+  answer={1}
+  explain="The move turned out to be worth −0.04 + 0.95 × 0.8 = 0.72. That’s 0.42 more than it had thought. Half of that is 0.21, so 0.3 becomes 0.51. Next time it’ll get closer still."
+/>
+
+<Sources>
+- Marc Bellemare and others, [Autonomous navigation of stratospheric balloons using reinforcement learning](https://www.nature.com/articles/s41586-020-2939-8) (2020): the 39 days, and 79% against 72%. There’s [a copy to read](https://gwern.net/doc/reinforcement-learning/model-free/2020-bellemare.pdf).
+- Christopher Watkins, [Learning from Delayed Rewards](http://www.cs.rhul.ac.uk/~chrisw/new_thesis.pdf) (1989): the thesis where Q-learning comes from.
+- Volodymyr Mnih and others, [Playing Atari with Deep Reinforcement Learning](https://arxiv.org/abs/1312.5602) (2013): the table replaced by a network.
+- Richard Sutton and Andrew Barto, [Reinforcement Learning: An Introduction](http://incompleteideas.net/book/the-book-2nd.html) (2018): chapter 6.
+</Sources>

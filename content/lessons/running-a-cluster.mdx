@@ -1,0 +1,193 @@
+export const meta = {
+  slug: "running-a-cluster",
+  title: "Running your own cluster",
+  description:
+    "What a Kubernetes cluster is made of, how to set one up on rented machines, what it costs in December 2026, and what we saw when we pulled the plug on ours.",
+  seo: "Run your own Kubernetes cluster: setup, failures and cost",
+  question: "How do you run it on real machines in the cloud?",
+  answer:
+    "Rent a few machines, make one of them the control plane that decides what runs where, and join the others to it as workers. Or pay a cloud company to run the control plane for you. Either way, keep a way in that still works when the control plane doesn’t.",
+  learn: [
+    "turn a few rented machines into a cluster with two commands",
+    "say what keeps working when the control plane is down",
+    "compare what four providers charge before you’ve run anything",
+  ],
+  template: "build",
+  myth: "In the cloud, somebody else looks after it.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Clusters",
+  cover: { art: "globe", tone: "clay", title: "Your cluster", kicker: "real machines, real bills" },
+};
+
+<Story when="11 December 2024" source="OpenAI’s own report" href="https://status.openai.com/incidents/01JMYB483C404VMPCW726E8MET/write-up">
+OpenAI had a new monitoring service. They tried it on a test cluster, and it worked. The next afternoon they sent it to all the others, and at 3.16 ChatGPT started to fail.
+
+By 3.16 the engineers also knew what had caused it. All they had to do was take it off again. It was 7.38 in the evening before everything was back, because to remove it they needed the one part of the system it had knocked over.
+</Story>
+
+That part is called the **control plane**, and once you run your own machines you’ll have one too. It pays to know what it does before the evening you need it.
+
+<Guess
+  question="We ran three copies of our AI on three machines, and pulled the plug on one machine. With Kubernetes’ usual settings, how many minutes until its copy is running on another machine?"
+  min={0}
+  max={20}
+  start={2}
+  answer={6}
+  unit=" minutes"
+  explain="It took 46 seconds to decide that the machine was gone. Then it waits five minutes on purpose, in case the machine comes back. A crashed program is replaced in seconds, and a lost machine isn’t."
+/>
+
+## A few machines that do the work, and one that decides
+
+<Blocks
+  label="What’s in a cluster"
+  parts={[
+    { name: "You", note: "Every kubectl command you type goes to the control plane. You never talk to a worker." },
+    { name: "Control plane", note: "Remembers what you asked for, watches what’s there, and decides which machine runs what. It doesn’t answer any of your users.", key: true },
+    [
+      { name: "Worker 1", note: "Runs copies of your model, and restarts one that crashes, without asking anybody." },
+      { name: "Worker 2", note: "The same. Questions can come in through any worker, and get passed on to one that has a copy." },
+      { name: "Worker 3", note: "The same. This is the one we unplugged." },
+    ],
+  ]}
+  open={1}
+  caption="Small clusters have one machine for the control plane. Serious ones have three, so that losing one doesn’t matter."
+/>
+
+On rented machines, the quickest way there is k3s, which is Kubernetes packed into one program. It’s one command on the first machine and one on each of the others:
+
+```bash title="On the machines"
+# the first machine becomes the control plane
+curl -sfL https://get.k3s.io | sh -
+sudo cat /var/lib/rancher/k3s/server/node-token
+
+# each worker joins it, using that token
+curl -sfL https://get.k3s.io | \
+  K3S_URL=https://FIRST-MACHINE:6443 K3S_TOKEN=TOKEN sh -
+```
+
+We didn’t rent any, so those lines weren’t run. k3s also comes as a [container](/learn/ai/docker-containers), so we ran the same program four times on one computer and called each one a machine. That costs nothing, and you can unplug them.
+
+```console
+$ kubectl get nodes
+NAME       STATUS   ROLES           AGE     VERSION
+server     Ready    control-plane   7m6s    v1.37.4+k3s1
+worker-1   Ready    <none>          6m34s   v1.37.4+k3s1
+worker-2   Ready    <none>          6m25s   v1.37.4+k3s1
+worker-3   Ready    <none>          6m33s   v1.37.4+k3s1
+$ kubectl apply -f names.yaml
+deployment.apps/names created
+```
+
+A **node** is their word for a machine. The second command is the same file as in the [last lesson](/learn/ai/kubernetes), and it doesn’t change whether the machines are containers, rented servers or a warehouse full of them.
+
+## Switch off the control plane and nobody notices
+
+At least, not straight away. We stopped it, and asked our AI for 400 names. We got 400 names. Then, with it still off, we unplugged a worker too.
+
+<Bars
+  label="Questions answered"
+  rows={[
+    { label: "All well", value: 100 },
+    { label: "No control plane", value: 100 },
+    { label: "And a worker gone", value: 66.7 },
+  ]}
+  unit="%"
+  digits={0}
+  to={100}
+  note="One question in three went to the machine that wasn’t there. A minute later it was still happening, and it would have gone on until somebody came."
+  caption="400, 400 and 90 questions, on our own cluster. The workers carry on with the last instructions they had. Nobody’s left to give them new ones."
+/>
+
+So a dead control plane is quiet. Everything looks fine until the next thing goes wrong, and then nothing gets fixed. It’s the same shape as OpenAI’s afternoon:
+
+<Timeline
+  label="11 December 2024, in San Francisco"
+  rows={[
+    { when: "2.51 pm", what: "The new service starts going out to every cluster. On each machine it asks the control plane a lot of heavy questions." },
+    { when: "3.13", what: "The first alarm." },
+    { when: "3.16", what: "Users start to see errors. The engineers have found the cause." },
+    { when: "3.40", what: "The worst of it. The control planes are too busy to let anybody in, so nobody can remove the service.", bad: true },
+    { when: "4.36", what: "The first cluster is back. They’d made clusters smaller, blocked other traffic to the control planes and given them more to work with." },
+    { when: "7.38", what: "The last one is back." },
+  ]}
+  caption="For up to 20 minutes, saved copies of the machines’ address book kept things working. That hid the damage while the change was still going out."
+/>
+
+The test cluster hadn’t shown it because it was small. The load grew with the number of machines, and only the big clusters had enough of them.
+
+## When a machine goes, it waits
+
+Now the control plane is back on, and we unplug one worker. This is the share of questions that got an answer:
+
+<LineChart
+  label="One machine of three disappears"
+  data={[[0, 100], [5, 75], [10, 78], [15, 62], [20, 71], [25, 68], [30, 67], [35, 58], [40, 67], [45, 71], [50, 88], [55, 100], [60, 100], [70, 100], [80, 100], [90, 100], [100, 100]]}
+  x="seconds"
+  y="% answered"
+  from={0}
+  to={105}
+  digits={0}
+  note={{ at: 50, text: "Marked as gone, 46 seconds after" }}
+  caption="Unplugged at 6 seconds. A crash tells you about itself, but a machine that’s lost power says nothing, so all Kubernetes can do is wait for it to miss enough check-ins."
+/>
+
+After that, two copies do the work of three, and Kubernetes leaves it like that for five minutes. Most machines that vanish come back, and moving everything for a short network hiccup would be worse. If five minutes is too long for you, say so in `names.yaml`, next to `containers`:
+
+```yaml
+tolerations:
+  - key: node.kubernetes.io/unreachable
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: 20
+```
+
+We ran it with 20. The replacement was started 66 seconds after we pulled the plug, and was answering 12 seconds later.
+
+<Key>The workers do the work and the control plane does the fixing. Lose the control plane and things keep running, but nothing gets repaired.</Key>
+
+<Mistake title="“In the cloud, somebody else looks after it.”">
+Half of it. If you pay for a managed cluster, they look after the control plane: they keep it running and mend it at night. The workers, the version you’re on, what you run on them and what it all costs are still yours. OpenAI’s outage came from a change of its own, and no provider would have stopped it.
+</Mistake>
+
+## What it costs
+
+<DataTable
+  cols={["Each month", "Control plane", "3 machines"]}
+  rows={[
+    ["Hetzner, with k3s", "yours to run", "€17.97"],
+    ["DigitalOcean", "free", "$36"],
+    ["Google (GKE)", "$73", "extra"],
+    ["Amazon (EKS)", "$73", "extra"],
+  ]}
+  caption="The smallest machines each one lists, from their own price pages on 22 December 2026, without tax. Google and Amazon charge $0.10 an hour for the control plane, and we counted 730 hours. Google gives back up to $74.40 a month, which covers one simple cluster."
+/>
+
+Add an address people can reach, which usually means a **load balancer** in front (from $12 a month at DigitalOcean). If your model needs a graphics card, that’ll cost more than everything else put together: an H100 there is $4.41 an hour.
+
+<AtWork>
+Kubernetes brings out a new version about three times a year, and somebody has to move the cluster up. It’s dull, so it gets put off. On Amazon, a version gets 14 months at $0.10 an hour. After that the same cluster costs $0.60, which is $438 a month where it was $73, and nothing else on the bill has changed.
+
+Put the date your version goes out of support in the team’s calendar on the day you create the cluster. It takes a minute, and it’s an unpleasant thing to find out from the finance team.
+</AtWork>
+
+<Quiz
+  question="Your control plane has been down for an hour. The app is fine and nobody has complained. What’s the best reading?"
+  options={[
+    "It isn’t needed while nothing’s changing, so it can wait till morning",
+    "You’re one lost machine away from an outage that won’t fix itself",
+    "The app must be down too, and people haven’t noticed yet",
+  ]}
+  answer={1}
+  explain="The workers carry on with their last instructions, and they’ll even restart a copy that crashes. But a lost machine won’t be noticed, its copies won’t be moved, and questions will keep being sent to it. You also can’t release a fix."
+/>
+
+<Sources>
+- OpenAI, [API, ChatGPT & Sora facing issues: write-up](https://status.openai.com/incidents/01JMYB483C404VMPCW726E8MET/write-up) (2024): the whole timeline, the cause and what they changed.
+- Kubernetes, [Taints and tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/): the five minutes, and how to change them. [Nodes](https://kubernetes.io/docs/concepts/architecture/nodes/): how a machine is found to be missing.
+- K3s, [Quick start](https://docs.k3s.io/quick-start): the two commands.
+- Prices: [Hetzner](https://www.hetzner.com/cloud/cost-optimized/) (CX23), [DigitalOcean](https://www.digitalocean.com/pricing/kubernetes), [Google](https://cloud.google.com/kubernetes-engine/pricing) and [Amazon](https://aws.amazon.com/eks/pricing/), read on 22 December 2026.
+- The experiments are ours: k3s 1.37, one control plane and three workers, each a container on one computer.
+</Sources>

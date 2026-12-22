@@ -33,7 +33,7 @@ export function Neuron({ label, inputs, bias = 0, bend = "sigmoid", most = 3, sa
           </div>
         ))}
         <div className="neuron-row">
-          <Dial label={t.bias} value={b} min={-most} max={most} step={0.1} say={`+ ${num(b, 1)}`} onChange={setB} />
+          <Dial label={t.bias} value={b} min={-most} max={most} step={0.1} say={`${b < 0 ? "−" : "+"} ${num(Math.abs(b), 1)}`} onChange={setB} />
           <span className="pull" data-under={b < 0 || undefined} style={bar(b)} aria-hidden="true" />
           <span className="made">{n(b)}</span>
         </div>
