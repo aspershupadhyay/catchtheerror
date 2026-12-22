@@ -201,7 +201,8 @@ const winch = (x: number, y: number, h: number) => (g: CanvasRenderingContext2D)
     g.fill();
   }
 };
-const lane = (w: number) => Math.max(20, w * 0.046) + 56;
+/** the column the page is in (styles/globals.css: --column), so that a picture stands with the words and not at the edge of a wide window */
+const column = (w: number, words: Words) => ({ from: words.left, wide: w - 2 * words.left });
 
 const CASTS: Record<SceneName, Cast> = {
   // the whole library on its way somewhere: an animal for every course, however many there are
@@ -235,38 +236,42 @@ const CASTS: Record<SceneName, Cast> = {
     ground: 0.8,
     actors: (W, H, gy, words, dinos) => {
       const big = W > 800;
+      const col = column(W, words);
       const s = dinos.length ? spec(dinos[0]) : dinoOf(readYou());
       const feet = Math.max(gy + 34, words.bottom + 90); // the winch stands clear of the button above it
       const y = gy + (big ? 40 : 30);
       // on a phone it stands under the button, so it's only as tall as the room there is
-      const u = big ? Math.min(W * 0.075, (gy - 60) / 5, (W * 0.5) / wide(s)) : Math.min(W / 8.4, 42, (W - 24) / wide(s), (y - words.bottom - 10) / ((s.tall + 0.15) * s.size * K));
-      return [...(!dinos.length && W >= 1100 ? [winch(lane(W), feet, Math.min(98, feet - words.bottom - 14))] : []), { s, x: W * (big ? 0.72 : 0.56), y, u, flip: true, look: [0, H * 2] }];
+      const u = big ? Math.min((gy - 60) / 5, (col.wide * 0.46) / wide(s)) : Math.min(W / 8.4, 42, (W - 24) / wide(s), (y - words.bottom - 10) / ((s.tall + 0.15) * s.size * K));
+      return [...(!dinos.length && W >= 1100 ? [winch(col.from + 56, feet, Math.min(98, feet - words.bottom - 14))] : []), { s, x: big ? col.from + col.wide * 0.77 : W * 0.56, y, u, flip: true, look: [0, H * 2] }];
     },
   },
   library: {
     sky: "letters",
     ground: 0.8,
-    actors: (W, H, gy, _, dinos) => {
+    actors: (W, H, gy, words, dinos) => {
       const big = W > 800;
-      const u = (k: number) => k * (big ? Math.min(W * 0.05, (gy - 70) / 5.6) : Math.min(W / 14, 30));
+      const col = column(W, words);
+      const at = (share: number, small: number) => (big ? col.from + col.wide * share : W * small);
+      const u = (k: number) => k * (big ? Math.min(col.wide * 0.058, (gy - 70) / 5.6) : Math.min(W / 14, 30));
       const y = gy + (big ? 40 : 26);
       return [
-        { s: spec(dinos[0]), x: W * (big ? 0.54 : 0.26), y, u: u(1.05), look: [W, H * 2] },
-        { s: spec(dinos[1] ?? dinos[0]), x: W * (big ? 0.83 : 0.74), y, u: u(0.9), flip: true, look: [0, H * 2] },
+        { s: spec(dinos[0]), x: at(0.56, 0.26), y, u: u(1.05), look: [W, H * 2] },
+        { s: spec(dinos[1] ?? dinos[0]), x: at(0.86, 0.74), y, u: u(0.9), flip: true, look: [0, H * 2] },
       ];
     },
   },
   about: {
     sky: "end",
     ground: 0.78,
-    actors: (W, H, gy) => {
+    actors: (W, H, gy, words) => {
       const big = W > 800;
+      const col = column(W, words);
       const four = [["qxvwk", 0.12, 0.62], ["htrixo", 0.36, 0.7], ["doruscaus", 0.6, 0.84], ["saurus", 0.85, 1]] as const;
       return four.slice(big ? 0 : 2).map(([add, x, k], i) => ({
         s: spec("maria" + add, { from: 5, who: "maria" }),
-        x: W * (big ? x : [0.24, 0.7][i]),
+        x: big ? col.from + col.wide * x : W * [0.24, 0.7][i],
         y: gy + (big ? 40 : 24),
-        u: k * (big ? Math.min(W * 0.055, H * 0.085) : W / 11.5),
+        u: k * (big ? Math.min(col.wide * 0.062, H * 0.085) : W / 11.5),
         walk: true,
       }));
     },
@@ -274,20 +279,21 @@ const CASTS: Record<SceneName, Cast> = {
   lost: {
     sky: "order",
     ground: 0.76,
-    actors: (W, H, gy) => {
+    actors: (W, H, gy, words) => {
       const big = W > 800;
+      const col = column(W, words);
       // whatever address you typed, as our AI would draw it
       const s = spec(plain(location.pathname).slice(0, 18) || "qxvwk");
-      return [{ s, x: W * (big ? 0.72 : 0.5), y: gy + (big ? 40 : 26), u: big ? Math.min(W * 0.075, (gy - 60) / 5) : Math.min(W / 8.4, 42) }];
+      return [{ s, x: big ? col.from + col.wide * 0.74 : W * 0.5, y: gy + (big ? 40 : 26), u: big ? Math.min(col.wide * 0.09, (gy - 60) / 5) : Math.min(W / 8.4, 42) }];
     },
   },
 };
 
-/** where the title and the line under it (or `which`) end, measured from the picture's own corner */
+/** where the title and the line under it (or `which`) start and end, measured from the picture's own corner */
 function wordsOver(cv: HTMLCanvasElement, which = "h1, p"): Words {
   const from = cv.getBoundingClientRect();
   const ends = [...cv.parentElement!.querySelectorAll(which)].map((e) => e.getBoundingClientRect());
-  return { right: Math.max(0, ...ends.map((r) => r.right - from.left)), bottom: Math.max(0, ...ends.map((r) => r.bottom - from.top)) };
+  return { left: ends.length ? Math.min(...ends.map((r) => r.left - from.left)) : 0, right: Math.max(0, ...ends.map((r) => r.right - from.left)), bottom: Math.max(0, ...ends.map((r) => r.bottom - from.top)) };
 }
 
 /** where somebody who's walking has got to */

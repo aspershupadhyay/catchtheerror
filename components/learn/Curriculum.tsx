@@ -20,7 +20,12 @@ export default function Curriculum({ title, href, layers, current }: Props) {
   useEffect(() => {
     const here = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
     const box = nav.current?.closest<HTMLElement>(".rd-toc");
-    if (here && box) box.scrollTop = here.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight * 0.45;
+    if (!here || !box) return;
+    const at = (el: Element) => el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    const top = at(here) - box.clientHeight * 0.45;
+    // from the top of a whole line, never through the middle of one
+    const line = [...box.querySelectorAll(".parts > li, .parts ol > li")].findLast((li) => at(li) <= top);
+    box.scrollTop = line ? at(line) : 0;
   }, [current]);
   return (
     <nav ref={nav} aria-label="Course" className="rd-course">

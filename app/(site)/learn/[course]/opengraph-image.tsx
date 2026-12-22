@@ -1,4 +1,4 @@
-import { C, og, OgWordmark, OG_SIZE } from "@/lib/og";
+import { C, og, ogTitle, OgWordmark, OG_SIZE } from "@/lib/og";
 import { planOf, PLANS, wayDown } from "@/lib/plan";
 
 export const dynamic = "force-static";
@@ -15,7 +15,7 @@ export default async function Image({ params }: { params: Promise<{ course: stri
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: C.sand, color: C.ink, fontFamily: "Serif" }}>
       <div style={{ display: "flex", flexDirection: "column", padding: "52px 64px 40px", gap: 18 }}>
         <OgWordmark height={62} />
-        <div style={{ display: "flex", fontSize: plan.title.length > 24 ? 84 : 98, lineHeight: 1, letterSpacing: -3, marginTop: 14 }}>{plan.title}</div>
+        <div style={{ ...ogTitle(plan.title, 21), marginTop: 14 }}>{plan.title}</div>
         <div style={{ display: "flex", fontSize: 34, lineHeight: 1.3 }}>{plan.tagline}</div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>

@@ -107,7 +107,7 @@ export function startGame(
     // the last picture needs room for four of you under the words
     if (!wide() && sky === "end") gy = Math.max(gy, Math.round(under() + 74));
     clearTo = under();
-    land = paintLand(sky, W, H, gy, dpr, isDark(), { right: P.getBoundingClientRect().right - root.getBoundingClientRect().left, bottom: clearTo });
+    land = paintLand(sky, W, H, gy, dpr, isDark(), { left: 0, right: P.getBoundingClientRect().right - root.getBoundingClientRect().left, bottom: clearTo });
     place();
     if (nameEl.childElementCount) fit();
     whole = true;
@@ -314,7 +314,7 @@ export function startGame(
   function fit(extra = 0) {
     ruler.font = "600 100px Newsreader, Georgia, serif";
     const w = ruler.measureText(nameEl.textContent + "n".repeat(extra)).width * 0.985 || 1;
-    const max = sky === "order" ? (wide() ? 104 : 56) : wide() ? Math.min(168, H * 0.18) : 96;
+    const max = sky === "order" ? (wide() ? 88 : 56) : wide() ? Math.min(99, H * 0.13) : 72;
     nameEl.style.fontSize = Math.min(max, (deck.clientWidth / w) * 100) + "px";
   }
   function clear() {

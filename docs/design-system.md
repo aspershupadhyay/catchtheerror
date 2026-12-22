@@ -62,29 +62,44 @@ tools; in the Studio they're also its cover.
 
 ## Type
 
-One voice: **Newsreader**, a serif with optical sizes, for everything we say. **Departure Mono** is for code, and nothing
-else. Only Newsreader's upright file is preloaded; its italic loads only on a page that sets italic text.
+Two voices. **Departure Mono**, a pixel monospace, says what something is: page titles, section heads, code.
+**Newsreader**, a serif with optical sizes, says everything else, the smaller heads included. `h1` and `h2` are Departure
+without being asked; an `h3` that names a course takes it in `styles/library.css`. Only Newsreader's upright file is
+preloaded; its italic loads only on a page that sets italic text.
 
-| Token | Size | Use |
-| --- | --- | --- |
-| `text-2xs` | 14px | chart labels. Nothing is smaller |
-| `text-xs`, `text-code` | 15px | notes under figures, code |
-| `text-sm` | 17px | secondary text |
-| `text-ui` | 18px | menus, list items |
-| `text-base` | 19px | body, buttons |
-| `text-read` | 20px | lesson prose |
-| `text-lede` | 18-21px | the paragraph under a title |
-| `text-lg` | 21px | running text on a band of colour |
-| `text-xl`, `text-2xl`, `text-3xl` | 24, 27, 32px | small headings, numbers in tools |
-| `text-slip` | 21-29px | what the AI says |
-| `text-h2` | 25-32px | section heads |
-| `text-display` | 32-50px | a layer's or band's title |
-| `text-h1` | 38-68px (33-42px on phones) | one for each page, a line over a picture |
+| Token | Desktop | Phone | Face | Use |
+| --- | --- | --- | --- | --- |
+| `text-hero` | 55px | 33px | Departure | the home page's one line |
+| `text-h1` | 44px | 27.5px | Departure | one for each page |
+| `text-display` | 33px | 22px | Departure | a band, a course, a layer |
+| `text-h2` | 22px | 22px | Departure | section heads, in lessons too |
+| `text-xl` | 24px | 21px | Newsreader | smaller heads |
+| `text-lede`, `text-lg` | 21px | 19px | Newsreader | under a title; running text on a band of colour |
+| `text-read` | 20px | 19px | Newsreader | lesson prose |
+| `text-base` | 19px | 19px | Newsreader | body, buttons |
+| `text-ui`, `text-sm` | 17px | 17px | Newsreader | menus, lists, secondary text |
+| `text-xs`, `text-code` | 15px | 15px | Newsreader, Departure | notes under figures, code |
+| `text-2xs` | 14px | 14px | Newsreader | chart labels. Nothing is smaller |
+| `text-slip` | 24px | 21px | Newsreader | what the AI says |
 
-1. **Only tokens.** No `text-[17px]` and no one-off `clamp()` in a component.
-2. **One `h1` for each page.** It's big because it shares the first screen with one picture and one button.
-3. **Weights:** 400 to read, 500 inside lesson tools, 600 (`font-head`) for headings, buttons and names.
-4. **50 to 75 characters a line.** Line height falls and tracking tightens as size rises.
+**How a title's size is worked out**
+
+1. Departure is drawn on a grid of 11 dots, so it's sharp at 11, 22, 33, 44 and 55, and soft in between. Titles only use
+   those. A phone's screen has two or three dots to the pixel, so there a half step (27.5) is sharp as well.
+2. Take the biggest step that still gets about 20 letters on a line of the column it's in. A letter is 7 of the 11 dots
+   wide, so `size = column / 20 / (7 / 11)`: a 600px column gives 44, a phone's 350px gives 27.5.
+3. A line is 13 dots tall (14 for section heads), so every line lands on the grid too. No tracking: it would knock
+   letters off it.
+4. Nothing slides with the window. A size changes once, at 800px, where the layout does.
+
+**Rules**
+
+1. **Only tokens.** No `text-[17px]` and no `clamp()` for a font size.
+2. **One `h1` for each page.** It shares the first screen with one picture and one button, and takes no more than a third
+   of the screen's height.
+3. **Weights:** 400 to read, 500 inside lesson tools, 600 (`font-head`) for Newsreader's heads, buttons and names.
+   Departure has one weight; never let a browser fake another.
+4. **50 to 75 characters a line.**
 5. **No small capitals, no labels over headings.** A heading is a sentence that says something.
 
 **Why these numbers**
@@ -99,13 +114,14 @@ else. Only Newsreader's upright file is preloaded; its italic loads only on a pa
   Oversized headings in an interface pull attention away from the task.
   ([Figma type scale](https://www.figma.com/type-scale-generator/), [Design Project](https://designproject.io/md/resources/guides/create-ui-type-scale.md),
   [Harvard design system](https://designsystem.harvardsites.harvard.edu/news/2025/05/typographic-scale))
-- Large headings need tighter line height (1.1–1.2) and negative tracking, or they look loose.
-  ([Hypertype](https://sceboucher.github.io/hypertype/type-systems/))
+- Pixel type has to land on whole screen pixels, or every edge is a grey blur. ([Departure Mono](https://departuremono.com))
 
 ## Space and shape
 
-- Every page runs edge to edge on one gutter (18px on phones, 4.6% of the width above that). The logo, the title, the
-  words on every band and the footer all start on it. Layers of a course start one lane in, beside the rope.
+- Every page is a column 1200px wide in the middle of the window (`--column`), with a gutter of 18 to 64px once the window
+  is narrower than that. Only colour and pictures run past it. The logo, the title, the words on every band and the footer
+  all start on its left edge, and animals stand inside it (`column` in `components/dig/pictures.ts`). Layers of a course
+  start one lane in, beside the rope.
 - A band of colour is as tall as what's in it plus 74 to 110px. Bands meet at a wavy edge (`Edge` in `Rock.tsx`).
 - Corners are 8 to 12px. Paper has an ink line, never a shadow.
 
