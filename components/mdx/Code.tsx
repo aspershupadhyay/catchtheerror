@@ -149,11 +149,12 @@ export function Output({ src, label = "Output" }: { src: string; label?: string 
 function Bar({ label, lang, after, copy: text, children }: { label: string; lang?: string; /** the box this one carries on from */ after?: string; copy?: string | null; children?: ReactNode }) {
   const more = after ? fill(copy.kit.code.below, { file: after }) : lang && lang !== label ? lang : null;
   return (
-    <figcaption className="flex h-10 items-center gap-3 border-b border-white/10 pl-4 pr-1.5">
+    <figcaption className="flex min-h-10 items-center gap-3 border-b border-white/10 py-1 pl-4 pr-1.5">
       {children ?? (
-        <span className="inline-flex min-w-0 items-center gap-2 font-mono text-2xs text-code-ink">
-          <span className="truncate">{label}</span>
-          {more ? <span className="flex-none text-code-faint">· {more}</span> : null}
+        // the file's name comes first: on a phone, what's said about it goes on a line of its own rather than squeeze it
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 font-mono text-2xs text-code-ink">
+          <span className="max-w-full truncate">{label}</span>
+          {more ? <span className="max-w-full truncate text-code-faint">· {more}</span> : null}
         </span>
       )}
       <span className="ml-auto flex-none">
