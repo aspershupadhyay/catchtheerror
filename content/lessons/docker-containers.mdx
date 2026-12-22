@@ -5,7 +5,7 @@ export const meta = {
     "Why code that works on your laptop breaks on the next machine, and how to pack a small AI with everything it needs so it runs the same way anywhere.",
   question: "Why does it work on your laptop and nowhere else?",
   answer:
-    "Because your laptop has things you installed long ago and forgot: a language, libraries, system files. A container image packs your program together with all of those, so any machine that runs Docker gets the same files and the same result.",
+    "Because your laptop has things you installed long ago and forgot: a language, libraries, system files. A container image packs your program together with all of those, so any machine with Docker and the same kind of processor gets the same files and the same result.",
   learn: [
     "pack a model and its code into an image with six lines",
     "order those lines so a rebuild takes two seconds",
@@ -35,7 +35,7 @@ Our AI has the problem that room knew about. It writes dinosaur names on one lap
   start={20}
   answer={216}
   unit=" MB"
-  explain="A small Linux is 88 of that, Python is 48, and NumPy, the one library it uses, is 80. Your laptop has all three already. That’s why it’s so easy to forget you need them."
+  explain="A small Linux is 88 of that, Python is 48, and NumPy, the one library it uses, is 80. Your laptop already has its own version of all three. That’s why it’s so easy to forget you need them."
 />
 
 ## Why it breaks on another machine
@@ -83,7 +83,7 @@ jia
 dadesaurus
 ```
 
-Now the same folder on a machine that has Python and nothing else. You can borrow one from Docker with a single line:
+Now the same folder on a machine that has Python and nothing else. Once you’ve [installed Docker](https://docs.docker.com/get-started/get-docker/), it can lend you one. `python:3.14-slim` is the machine to borrow, `-v .:/app` lets it see your folder, `-w /app` starts it there, and the rest is the command to run:
 
 ```console
 $ docker run -v .:/app -w /app python:3.14-slim python write.py
@@ -97,7 +97,7 @@ The code is the same and the model is the same. What’s missing is something yo
 
 ## Write a Dockerfile and build an image
 
-A **Dockerfile** is that list, as steps a machine can follow. It sits in the folder with your code, next to a `requirements.txt` that holds one line, `numpy==2.5.5`.
+A **Dockerfile** lists everything your program needs, as steps a machine can follow. It sits in the folder with your code, next to a `requirements.txt` that holds one line, `numpy==2.5.5`.
 
 ```dockerfile file=Dockerfile
 FROM python:3.14-slim
@@ -108,7 +108,7 @@ COPY names.npy write.py ./
 ENTRYPOINT ["python", "write.py"]
 ```
 
-`FROM` says what to start with: a small Linux that has Python on it already. The rest adds to it, and the last line says what to run.
+`FROM` says what to start with: a small Linux that has Python on it already. `WORKDIR` picks the folder to work in. `COPY` brings files in from your laptop. `RUN` does something while the image is being built, here installing NumPy. `ENTRYPOINT` says what to start when somebody runs it. In the commands below, `-t names:1` gives the image a name and a version, and `--rm` clears up afterwards.
 
 ```console
 $ docker build -t names:1 .
@@ -121,18 +121,18 @@ dadesaurus
 Same three names, and this time nothing came from the laptop. What you built is an **image**: the box, saved and sealed. A running copy of it is a **container**. You can start a hundred containers from one image, on a hundred machines.
 
 <Blocks
-  label="What’s in the box"
+  label="What’s in the image"
   parts={[
     { name: "Your files, 0.2 MB", note: "The model and write.py. The only part you’ll change this week, so it goes on top.", key: true },
     { name: "NumPy, 80 MB", note: "Put there by the RUN line. The version is pinned to 2.5.5, so you and the server get the same one, next year too." },
     { name: "Python 3.14, 48 MB", note: "Came with the image we started from. It has nothing to do with the Python on the laptop, which happened to be 3.13." },
     { name: "A small Linux, 88 MB", note: "Debian’s basic files and tools, with no kernel in it. The laptop was running Ubuntu, and it made no difference." },
-    { name: "The machine’s own kernel", note: "Not in the box. Every container borrows the kernel of the machine it’s on." },
+    { name: "The machine’s own kernel", note: "The kernel is the part that talks to the hardware. It isn’t in the image: every container borrows the one on the machine it’s running on." },
   ]}
   caption="Each line of the Dockerfile that changes files adds a layer on top of the last. Sizes are from docker history, unpacked."
 />
 
-## Put what changes most at the bottom of the file
+## Order the Dockerfile so a rebuild takes two seconds
 
 Docker keeps every layer it builds. Next time, it goes down the Dockerfile and reuses each one until it meets something that changed. From there on it does everything again.
 
@@ -149,9 +149,9 @@ So the order matters a lot. The tempting shortcut is to copy the whole folder fi
   caption="35.5 seconds against 1.8. Same image at the end. Measured with Docker 29.9 on a busy four-core machine, so yours will differ, but not in who wins."
 />
 
-You’ll rebuild an image dozens of times in a day of work. Libraries go near the top of the file and your own code near the bottom, which makes it the top of the stack.
+You’ll rebuild an image dozens of times in a day of work. Libraries go near the top of the file and your own code near the bottom.
 
-<Key>An image is your program and everything it needs, sealed together. If it runs from the image here, it runs from the image there.</Key>
+<Key>An image is your program and everything it needs, sealed together. It runs the same way on any machine that has Docker and the same kind of processor.</Key>
 
 <Mistake title="“A container is a small computer inside your computer.”">
 It looks like one. It has its own files, its own Python, even its own Linux. But a computer has a **kernel**, the part that talks to the hardware, and a container borrows the one that’s already running. There’s nothing to boot, so ours started, wrote three names and was gone in under two seconds. A virtual machine does bring its own kernel, and takes longer and weighs more because of it.
@@ -173,10 +173,10 @@ Different Linux, same kernel. On a Mac or on Windows there’s no Linux kernel t
 
 ## Keep the image small
 
-Our AI could have used PyTorch. The course’s bigger ones do. But training a model and running it are different jobs, and running this one is a lookup in a table. Here’s what the same box weighs with each:
+Our AI could have used PyTorch. The course’s bigger ones do. But training a model and running it are different jobs, and running this one is a lookup in a table. Here’s what the same image weighs with each:
 
 <Bars
-  label="One small AI, three boxes"
+  label="One small AI, three images"
   rows={[
     { label: "PyTorch", value: 6070 },
     { label: "PyTorch, CPU", value: 1190 },

@@ -1,8 +1,8 @@
 export const meta = {
   slug: "ppo",
-  title: "How PPO improves a model in small, safe steps",
+  title: "How PPO reuses each batch without wrecking the model",
   description:
-    "PPO squeezes several training steps out of each batch without falling off a cliff. Turn the clip off and watch our small AI go from 97% to nothing.",
+    "PPO takes several training steps from one batch of scored attempts, and a limit called the clip stops them going too far. Turn it off and watch our AI collapse.",
   question: "How do you improve a model without wrecking what it already does well?",
   answer:
     "Compare each choice’s chance now with its chance when you collected the scores. While the two are close, let the model learn from it. Once a choice has moved about 20%, stop paying for more, until you’ve collected fresh scores from the model as it is now. That’s the clip in PPO.",
@@ -26,7 +26,7 @@ OG were the world champions at Dota 2, a video game where two teams of five figh
 Afterwards OpenAI let anybody play it for four days. It won 99.4% of 7,257 games. It had been practising against itself for ten months, and the method it learned with was one that fits in a few lines. It’s called **PPO**, for proximal policy optimization. Proximal means “nearby”.
 </Story>
 
-A [policy gradient](/learn/ai/policy-gradients) uses each batch of attempts once and throws it away. That’s wasteful, because making the attempts is the slow part. For Dota it was whole games. For a chatbot it’s writing whole answers. You’d much rather take eight steps on each batch than one.
+A [policy gradient](/learn/ai/policy-gradients) uses each batch of attempts once and throws it away. That’s wasteful, because making the attempts is the slow part. For Dota it was whole games. For a chatbot it’s writing whole answers. You’d much rather take eight steps on each batch than one. PPO lets you do that, by keeping the model near the one that made the batch.
 
 <Guess
   question="So we did that. Our small GPT got a point for each name with “saurus” in it, and took eight steps on every batch of 64 names. By round 6, 97% of its names scored. What was it four rounds later?"
@@ -43,7 +43,7 @@ The judge read 64 names and scored them. Those scores are about the model that w
 
 If a name scored well, every one of the eight steps pushes it up again, however likely it has already become. If a name scored badly, every step pushes it down, and nothing says where to go instead. The model ends up a long way from anything it knows.
 
-What you need is a way to tell when a score has been used up. That’s the **ratio**: how likely this choice is now, against how likely it was when the score was given.
+What you need is a way to tell when a score has been used up. That’s the **ratio**: how likely this choice is now, against how likely it was when the score was given. For our AI a choice is one letter, and every letter in a name gets that name’s score.
 
 <Formula
   tex="r = \frac{\class{k1}{p_{\text{now}}(\text{choice})}}{\class{k2}{p_{\text{then}}(\text{choice})}}"
@@ -71,10 +71,12 @@ For a choice that scored worse than average it’s the mirror image. Pushing it 
 
 <Formula
   tex="\text{gain} = \min\big(\class{k1}{r} \times A,\; \class{k2}{\text{clip}(r, 0.8, 1.2)} \times A\big)"
-  keys={["The ratio. A is how much better than average the choice was, below zero if it was worse.", "The same ratio, held between 0.8 and 1.2."]}
+  keys={["The ratio. A is the advantage: how much better than average the choice was, below zero if it was worse.", "The same ratio, held between 0.8 and 1.2."]}
 />
 
-It takes the smaller of the two on purpose. If the model has gone the wrong way, and made a good choice less likely, the smaller one is the one that still pushes it back. The clip only bites when things look better than they should.
+It takes the smaller of the two on purpose. If the model has gone the wrong way, and made a good choice less likely, the smaller one is the one that still pushes it back. The clip only applies once a choice has already moved far enough in the direction its score asked for.
+
+Here are four choices, two good and two bad. Each had a 40% chance when the batch was made.
 
 ```python file=clip.py mark=8
 import torch
@@ -111,7 +113,7 @@ The model, the judge and the eight steps on each batch are the same every time. 
   label="Names that scored, out of every 100"
   knob="Clip"
   stops={[
-    { at: "none", data: [[0, 27], [1, 73], [2, 95], [3, 95], [4, 92], [5, 92], [6, 97], [7, 16], [8, 3], [9, 5], [10, 0], [11, 2], [12, 0], [13, 3], [14, 2], [15, 3], [16, 6], [17, 12], [18, 19], [19, 22], [20, 53]], says: "It gets there first and falls off by round 7. At round 10 it writes Ltellsau and Ltesosaumosauuuxu." },
+    { at: "none", data: [[0, 27], [1, 73], [2, 95], [3, 95], [4, 92], [5, 92], [6, 97], [7, 16], [8, 3], [9, 5], [10, 0], [11, 2], [12, 0], [13, 3], [14, 2], [15, 3], [16, 6], [17, 12], [18, 19], [19, 22], [20, 53]], says: "It climbs about as fast as the others, then falls off at round 7. At round 10 it writes Ltellsau and Ltesosaumosauuuxu." },
     { at: "0.5", data: [[0, 27], [1, 81], [2, 94], [3, 95], [4, 98], [5, 100], [6, 78], [7, 98], [8, 83], [9, 94], [10, 98], [11, 98], [12, 97], [13, 97], [14, 95], [15, 89], [16, 100], [17, 100], [18, 94], [19, 100], [20, 100]], says: "It holds, mostly. By round 16 it has settled on Coolosaurus and little else: 18 different names in 64." },
     { at: "0.2", data: [[0, 27], [1, 66], [2, 91], [3, 92], [4, 91], [5, 100], [6, 95], [7, 98], [8, 98], [9, 100], [10, 100], [11, 98], [12, 100], [13, 97], [14, 100], [15, 100], [16, 94], [17, 100], [18, 100], [19, 91], [20, 98]], says: "The usual setting. No falls. It writes Tirosaurus, Eimaosaurus and Tosiosaurus, though by the end it’s repeating itself." },
     { at: "0.05", data: [[0, 27], [1, 67], [2, 83], [3, 92], [4, 98], [5, 100], [6, 98], [7, 98], [8, 98], [9, 100], [10, 97], [11, 100], [12, 100], [13, 98], [14, 100], [15, 100], [16, 100], [17, 100], [18, 100], [19, 97], [20, 100]], says: "Slower off the mark, and the steadiest. At round 20, 60 of its 64 names are different." },
@@ -132,12 +134,12 @@ That wasn’t bad luck. We ran the first one again with different dice, and it f
 It limits one round, and the rounds add up. In our run with the clip at 0.2, more than 90% of the names scored from round 2 to the end. But after 20 rounds the loss on real dinosaurs had gone from 1.57 to 3.34, and knowing nothing at all scores 3.30. Twenty safe steps in a bad direction still take you a long way. The clip keeps the training from blowing up, but it can’t tell a good direction from a bad one.
 </Mistake>
 
-For that you need the leash, a cost for drifting from the model you started with, and it’s in [the next lesson](/learn/ai/learning-from-human-feedback). OpenAI trained InstructGPT, a sibling of the first ChatGPT, with both.
+For that you need a **KL penalty**, a cost for drifting from the model you started with, and it’s in [the next lesson](/learn/ai/learning-from-human-feedback). OpenAI trained InstructGPT, a sibling of the first ChatGPT, with both.
 
-There’s one more part in a full PPO. “Better than average” needs an average, and for a game you can’t play the same moment twice to get one. So a second network learns to guess the score in advance, and the choice is judged against that guess. It can be as big as the model itself, which is why people training language models have looked for ways to [do without it](/learn/ai/grpo-and-gspo).
+There’s one more part in a full PPO. “Better than average” needs an average, and for a game you can’t play the same moment twice to get one. So a second network, called the **value network** or **critic**, learns to guess the score in advance, and the choice is judged against that guess. It can be as big as the model itself, which is why people training language models have looked for ways to [do without it](/learn/ai/grpo-and-gspo).
 
 <AtWork>
-Training libraries print two numbers that most people scroll past: the share of choices that hit the clip, and how far the model has moved since the batch was made, usually called approximate KL.
+Training libraries print two numbers that most people scroll past: the share of choices that hit the clip, usually called the clip fraction, and how far the model has moved since the batch was made, usually called approximate KL.
 
 Look at those before you look at the reward. If nearly half the choices are hitting the clip, the learning rate is too high or you’re taking too many steps on each batch. Cut the steps first. It’s the setting that costs least to lower, and you’ll know within a few rounds.
 </AtWork>
@@ -156,6 +158,6 @@ Look at those before you look at the reward. If nearly half the choices are hitt
 <Sources>
 - John Schulman and others, [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347) (2017): the ratio, the clip and the 0.2, in section 3.
 - OpenAI, [Dota 2 with Large Scale Deep Reinforcement Learning](https://arxiv.org/abs/1912.06680) (2019): the match, the ten months and the 7,257 games.
-- Long Ouyang and others, [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155) (2022): PPO on a language model, with a leash.
+- Long Ouyang and others, [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155) (2022): PPO on a language model, with a KL penalty.
 - Paleobiology Database, [genus names](https://paleobiodb.org): CC BY 4.0. The runs are ours, on the small GPT.
 </Sources>

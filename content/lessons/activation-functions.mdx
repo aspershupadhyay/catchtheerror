@@ -26,7 +26,7 @@ Noam Shazeer, one of the inventors of the design behind ChatGPT, put a five-page
 Then he had to say why. His conclusion reads: “We offer no explanation as to why these architectures seem to work; we attribute their success, as all else, to divine benevolence.” Meta used one of them in its Llama models all the same.
 </Story>
 
-The small part is the **activation function**. It’s the bend a neuron’s answer goes through on its way out, such as the `Tanh` in [our network](/learn/ai/layer-of-neurons). It has no weights and learns nothing. So what is it for?
+The small part is the **activation function**. It’s the bend a neuron’s answer goes through on its way out, such as the `Tanh` in [our network](/learn/ai/layer-of-neurons). It has no weights and learns nothing. Because its graph isn’t a straight line, people call it a **non-linear** function. So what is it for?
 
 <Guess
   question="You stack 100 layers of neurons, and leave out the bend between them. What can that network do that a single layer can’t?"
@@ -35,7 +35,7 @@ The small part is the **activation function**. It’s the bend a neuron’s answ
   explain="Every layer turns straight lines into other straight lines. Do that a hundred times and you still have a straight line, and one layer could have drawn it."
 />
 
-## Without a bend, two layers are only one
+## Without an activation function, two layers act as one
 
 You can check it in a few lines. If a layer only multiplies by a grid of weights, two layers multiply by two grids. But you’re free to multiply the two grids together first, and then you have one.
 
@@ -61,13 +61,13 @@ False
 
 `first @ second` is a grid of 3 by 2. All 320 weights did the work of six. Put a bend between them and the trick stops working, which is what we want.
 
-We tried it on our AI too. With the `Tanh` it scored 1.86 on names it had never seen. Without it, the same 3,571 numbers and the same training gave 2.08. That’s worse than counting letters.
+We tried it on our AI too. With the `Tanh` it scored 1.86 on names it had never seen. Without it, the same 3,571 numbers and the same training gave 2.08. That’s worse than the best we got by counting, 2.02.
 
-## Each neuron adds a corner to the line
+## Each ReLU neuron lets the network turn one more corner
 
-The plainest bend is **ReLU**: if the number is below zero, make it zero, and otherwise leave it alone. Drawn as a line, it’s flat and then it goes up. One corner. A layer of them adds up their corners, so the more neurons you have, the more places the line can turn.
+The plainest one is **ReLU**: if the number is below zero, make it zero, and otherwise leave it alone. Drawn as a line, it’s flat and then it goes up, with one corner. Where the corner sits depends on the neuron’s weight and bias. The next layer adds the bent lines together, so the more neurons you have, the more places the line can turn.
 
-This is somebody from our front page. We traced its back from the tip of the tail to the nose, and asked small networks to draw it.
+This is the long-necked dinosaur from our front page. We traced its back from the tip of the tail to the nose, and asked small networks to draw it.
 
 <Photos
   label="The model"
@@ -102,7 +102,7 @@ Only with something between them. `nn.Linear` in PyTorch doesn’t include a ben
 
 ## ReLU, SiLU and SwiGLU compared
 
-Below zero, ReLU is flat. [Backpropagation](/learn/ai/backpropagation) needs a slope to send the gradient through, and a flat line has none. If a neuron ends up below zero for every example, no gradient reaches it, and it never changes again.
+Below zero, ReLU is flat. [Backpropagation](/learn/ai/backpropagation) needs a slope to send the gradient through, and a flat line has none. If a neuron ends up below zero for every example, no gradient reaches it and it stops learning, usually for good. People call that a **dying ReLU**.
 
 So people tried rounder ones. This is **SiLU**, also called Swish: *x* times the sigmoid of *x*.
 
@@ -117,7 +117,7 @@ So people tried rounder ones. This is **SiLU**, also called Swish: *x* times the
   caption="Far to the right it’s nearly a straight line, like ReLU. On the left there’s still a little slope, so a neuron down there can find its way back."
 />
 
-**SwiGLU** goes one step further. It runs the input through two layers side by side. One of them goes through SiLU and becomes a gate, and the gate is [multiplied number by number](/learn/ai/hadamard-product) with the other. So each neuron decides what to say, and separately how much of it to let out.
+**SwiGLU** goes one step further. The name is Swish plus GLU, for gated linear unit. It runs the input through two layers side by side. One of them goes through SiLU and becomes a gate, and the gate is [multiplied number by number](/learn/ai/hadamard-product) with the other. So each neuron decides what to say, and separately how much of it to let out.
 
 ```python file=swiglu.py mark=12
 import torch
@@ -140,7 +140,7 @@ print(SwiGLU(8, 21)(torch.randn(1, 8)).shape)
 torch.Size([1, 8])
 ```
 
-Is it worth it? In Shazeer’s paper the loss of a large model went from 1.677 with ReLU to 1.636 with SwiGLU, for the same number of weights. On a model that costs millions to train, that’s a lot for a two-line change. On ours it did nothing for us:
+Is it worth it? In Shazeer’s paper the loss of a medium-sized model went from 1.677 with ReLU to 1.636 with SwiGLU, for the same number of weights. On a model that costs millions to train, a gain like that would be worth having for a two-line change. On our small network it made no difference:
 
 <DataTable
   cols={["The bend", "Score on hidden names"]}
@@ -152,10 +152,10 @@ Is it worth it? In Shazeer’s paper the loss of a large model went from 1.677 w
     ["SwiGLU", "1.89"],
   ]}
   mark={0}
-  caption="Our network with each bend, about 3,570 numbers every time. Each score is the average of four runs, and the runs differ by up to 0.04, so the last four are a tie. Lower is better."
+  caption="Our network with each activation, about 3,570 numbers every time. Each score is the average of four runs, and the runs differ by up to 0.04, so the last four are a tie. (The 1.86 above was a single run.) Lower is better."
 />
 
-Having a bend matters enormously. Which bend you have matters a little, and only when everything else is big and tuned.
+So having an activation made a clear difference here, and which one didn’t. In Shazeer’s bigger model, the choice made a small one.
 
 <AtWork>
 When a new network won’t learn, look for two things before you touch the learning rate. Is there an activation between every pair of layers? And did one slip in after the *last* layer? A ReLU there turns every negative score into 0, so the model can’t say that anything is unlikely. PyTorch will let you do either.

@@ -12,7 +12,7 @@ const reader = (page: Page) => page.locator(".rd");
 test("reader: the band says which layer you're in, and which bone this is", async ({ page }) => {
   await page.goto(LESSON);
   const band = page.locator(".rd-band");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How softmax turns scores into probabilities");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(lessons.softmax.title);
   const layer = band.getByRole("link");
   await expect(layer).toHaveAttribute("href", /^\/learn\/ai#layer-\d+$/);
   await expect(band).toHaveCSS("background-color", /^rgb/);

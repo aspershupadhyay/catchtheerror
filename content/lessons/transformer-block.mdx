@@ -26,7 +26,7 @@ Eight people put a paper online about translating English into German and French
 On page 3 there’s a drawing of a box with “N×” written beside it: make one of these, then stack it. They stacked six. The smallest GPT-2 has twelve and the biggest has 48. Nearly every language model you’ve heard of is that box, over and over.
 </Story>
 
-That box is called a **transformer block**. You’ve met almost everything inside it by now. What’s left is how the parts fit together, and why the title of the paper isn’t quite true.
+That box is called a **transformer block**, and a model’s own page usually calls it a layer. You’ve met almost everything inside it by now. What’s left is how the parts fit together, and which of them holds most of the numbers.
 
 <Guess
   question="Take one block of GPT-2 and count the numbers it has learned. What share of them is in the attention part?"
@@ -40,17 +40,17 @@ That box is called a **transformer block**. You’ve met almost everything insid
 
 ## The parts of a block, in order
 
-Tap the parts. Everything goes from top to bottom, for every word in the text at once.
+Tap the parts. Everything goes from top to bottom, for every word in the text at once (every token, strictly).
 
 <Blocks
   label="One block of GPT-2"
   open={2}
   parts={[
     { name: "Words in", note: "768 numbers for each word, from the block above. In the first block they come straight from the embedding table and the position table." },
-    { name: "Norm", note: "Keeps the numbers in a sensible range, so that nothing blows up twelve blocks later." },
+    { name: "Layer norm", note: "Keeps the numbers in a sensible range, so that nothing blows up twelve blocks later." },
     { name: "Attention", note: "The words look at each other and take in what they need. It’s the only place in the whole block where one word finds out about another.", key: true },
     { name: "Add", note: "What attention found is added to what came in. Nothing gets thrown away." },
-    { name: "Norm", note: "The same tidying up as before, ahead of the second half." },
+    { name: "Layer norm", note: "The same tidying up as before, ahead of the second half." },
     { name: "Small network", note: "Each word goes through on its own: from 768 numbers up to 3,072, a bend, and back to 768. It’s usually called the MLP, or the feed-forward layer." },
     { name: "Add", note: "Added again, and the block is done." },
     { name: "Words out", note: "768 numbers for each word, the same shape as they went in. That’s why you can stack them." },
@@ -66,7 +66,7 @@ So there are two moves. First the words look at each other. Then each one works 
 
 The lines that go round the sides are the part people forget. They mean that a word’s numbers are a running total. Each block reads the total, works something out and adds it on.
 
-So you can stop anywhere on the way down and ask: if this were the end, what would you say? We gave GPT-2 “The largest animal in the ocean is the blue” and asked it after every block.
+So you can stop anywhere on the way down and ask: if this were the end, what would you say? After its last block, GPT-2 compares the final word’s numbers with every row of the word table, and the closest rows get the highest chance. You can do that early, after any block, and people call it the **logit lens**. We gave GPT-2 “The largest animal in the ocean is the blue” and asked it after every block.
 
 <DataTable
   cols={["After block", "Its best guess", "Chance"]}
@@ -83,18 +83,20 @@ So you can stop anywhere on the way down and ask: if this were the end, what wou
   ]}
   bar={2}
   mark={5}
-  caption="GPT-2 small, run by us. Before any block has touched it, the model can only repeat the last word. Then it thinks of colours (it spells like an American), then of blueberries, and it’s two thirds of the way down before anybody mentions the sea."
+  caption="GPT-2 small, run by us. Before any block has touched it, the model can only repeat the last word. Then it guesses *color*, and then *berry*, for blueberry. *Whale* is in front by block 8."
 />
 
-At block 8 it was close: 48% for whale and 40% for berry. *Largest*, *animal* and *ocean* are all in the sentence, and it takes that many rounds of looking before they win.
+At block 8 it was close: 48% for whale and 40% for berry. *Largest*, *animal* and *ocean* are all in the sentence, and it takes that many rounds of looking before they win. The last block hands some of whale’s chance to other words, so it drops from 98.5% to 59.7%. Use the table to see which word is in front, and don’t read much into how sure it looks.
 
 <Mistake title="“Each layer works out a new answer and passes it on.”">
-That’s a factory line, and it’s how older networks worked. Here nothing is replaced. Each block can only add to the total, and it’s free to add next to nothing. It’s called a **skip connection**, it came from image networks, and it’s what lets people train stacks this deep.
+That’s a factory line, and it’s how older networks worked. Here nothing is replaced. Each block can only add to the total, and it’s free to add next to nothing. The line that carries the total past each part is called a **skip connection**, or residual connection. The idea came from image networks, and it’s what lets people train stacks this deep.
 </Mistake>
 
 <Key>In each block the words look at each other, then each is worked on alone, and both results are added to a running total.</Key>
 
 ## Write a transformer block in PyTorch
+
+In the code, `make` produces the query, key and value for every word, `join` mixes the heads’ answers back together, and `is_causal` stops a word looking at the ones after it. GELU is GPT-2’s [activation](/learn/ai/activation-functions).
 
 ```python file=block.py mark=21-23
 from torch import nn
@@ -145,16 +147,16 @@ norms:         3072
 same as GPT-2: True
 ```
 
-That’s 7.1 million numbers in a block, and two thirds of them are in the half that isn’t in the title.
+That’s 7.1 million numbers in a block, and two thirds of them are in the small network.
 
 ## What newer models have changed
 
-Less than you’d think. In the newest open models the norm is [simpler](/learn/ai/normalization), the bend is [a different shape](/learn/ai/activation-functions), positions are put in by [turning](/learn/ai/positional-encoding), and the small network is sometimes [a crowd of them](/learn/ai/mixture-of-experts) with only a few awake at a time. The two moves and the running total are where they were in 2017.
+Less than you’d think. In the newest open models the norm is [simpler](/learn/ai/normalization), the activation is [a different one](/learn/ai/activation-functions), positions are put in by [turning](/learn/ai/positional-encoding), and the small network is sometimes split into many, with only a few used for each word, which is called a [mixture of experts](/learn/ai/mixture-of-experts). The two moves and the running total are where they were in 2017.
 
 <AtWork>
-You’ll want to know if a model fits on your machine before you spend an hour downloading it. Its page gives you the width (numbers for each word) and the number of layers. For a block like this one, multiply 12 by the width squared, then by the layers. GPT-2 is 12 × 768 × 768 × 12, or 85 million, and the word table adds 39 million more.
+You’ll want to know if a model fits on your machine before you spend an hour downloading it. Its page gives you the width (numbers for each word) and the number of layers. Attention’s grids hold 4 × width² numbers and the small network’s hold 8 × width², so one block is about 12 × width². Multiply that by the layers. GPT-2 is 12 × 768 × 768 × 12, or 85 million, and the word table adds 39 million more.
 
-It holds up on newer ones. Qwen3-8B is 4,096 wide with 36 layers, so 12 × 4,096 × 4,096 × 36 is 7.2 billion. Its word tables bring it to about 8, and that’s the 8 in the name.
+It holds up on newer ones. Qwen3-8B is 4,096 wide with 36 layers, so 12 × 4,096 × 4,096 × 36 is 7.2 billion. Its word tables bring it to about 8, and that’s the 8 in the name. Most are stored at 2 bytes a number, so it needs about 16 GB.
 </AtWork>
 
 <Quiz

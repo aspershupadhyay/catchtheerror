@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import snapshot from "../../content/snapshot.json" with { type: "json" };
 import dig from "../../content/dig.json" with { type: "json" };
 import plan from "../../content/courses/ai.json" with { type: "json" };
 import site from "../../content/site.json" with { type: "json" };
@@ -105,7 +106,7 @@ test("the course: the button at the top goes to the next lesson you haven't done
   await expect(next).toHaveAttribute("href", "/learn/ai/counting-letters");
   await page.evaluate(() => localStorage.setItem("cte:done", JSON.stringify(["counting-letters"])));
   await page.reload();
-  await expect(next).toHaveText(dig.course.next.replace("{title}", "What comes next"));
+  await expect(next).toHaveText(dig.course.next.replace("{title}", snapshot.lessons["what-comes-next"].title));
   await next.click();
   await expect(page).toHaveURL(/\/learn\/ai\/what-comes-next$/);
 });

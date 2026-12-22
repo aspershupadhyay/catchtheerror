@@ -2,7 +2,7 @@ export const meta = {
   slug: "retrieval",
   title: "How RAG lets a model answer from your files",
   description:
-    "Build a search that finds the right page by meaning, hand it to a model, and see both ways it goes wrong, glue on pizza included.",
+    "Build a search that finds the right lines by meaning, give them to a model, and see the two ways it goes wrong: a bad source, and no source at all.",
   question: "How do you get a model to answer from your files instead of its memory?",
   answer:
     "Look first, then ask. Turn each passage into a list of numbers that stands for its meaning, find the few closest to the question, and paste them into the prompt with an instruction to use only those. The answer can then only be as good as what the search found.",
@@ -26,7 +26,7 @@ Google had begun putting an AI’s answer above its search results. Somebody ask
 It hadn’t dreamed that up. It had searched, found a page and passed on what was there. The page looks to have been a comment on Reddit, more than ten years old, from somebody having a laugh.
 </Story>
 
-Looking something up before you answer is still a good idea. It’s called **retrieval-augmented generation**, or RAG, and it’s how most chatbots that know a company’s own files do it. Let’s build one, and find out where the glue gets in.
+Looking something up before you answer is still a good idea. It’s called **retrieval-augmented generation**, or RAG: a program searches your files, then hands what it found to the model along with the question. It’s how most chatbots that know a company’s own files do it. Let’s build one, and see how a bad page gets in.
 
 <Guess
   question="A visitor asks a museum’s bot: “Can my poodle come in?” The museum’s rules never use the word poodle. Will a search through them find the right line?"
@@ -50,7 +50,9 @@ Looking something up before you answer is still a good idea. It’s called **ret
   caption="The model never sees your files. It gets the few lines that the search picked, and it can’t know what was left behind."
 />
 
-The clever part is [embeddings](/learn/ai/embeddings). A small model turns a sentence into a list of numbers, and sentences that mean similar things get similar lists. So you do that once for every line in your files and keep the lists. When a question comes in, you do it to the question as well, and take the nearest lines.
+## Build a search that matches by meaning
+
+The search runs on [embeddings](/learn/ai/embeddings). A small model turns a sentence into a list of numbers, and sentences that mean similar things get similar lists. So you do that once for every line in your files and keep the lists. When a question comes in, you do it to the question as well, and take the nearest lines.
 
 Here are the files. It’s the Bone Hall again, the museum we made up for [Writing your own evals](/learn/ai/writing-evals), and this time somebody has scanned in a page of the visitors’ book.
 
@@ -89,14 +91,16 @@ def meaning(texts):
     average = (words * real).sum(1) / real.sum(1)
     return torch.nn.functional.normalize(average)
 
-shelf = meaning(FILES)
+index = meaning(FILES)
 
 def find(question, best=2):
     """the closest lines, each with how close it is, up to 1"""
-    close = shelf @ meaning([question])[0]
+    close = index @ meaning([question])[0]
     top = close.topk(best)
     return [(s.item(), FILES[i]) for s, i in zip(*top)]
 ```
+
+The small model gives a list for every token, so `meaning` averages them into one for the line, leaving out the padding. The saved lists are called the **index**. At work they usually sit in a vector database, and each passage in it is called a **chunk**. The lit line takes the dot product of the question with every line at once. Every list has length 1, so that’s their [cosine similarity](/learn/ai/dot-products): 1 means they point the same way, and near 0 means they’ve little in common.
 
 ```python file=look.py
 from search import find
@@ -195,7 +199,7 @@ for q in questions:
     print(answer(q))
 
 search.FILES.pop()            # take the visitors' book away
-search.shelf = search.shelf[:-1]
+search.index = search.index[:-1]
 print("---")
 for q in questions:
     print(answer(q, floor=0.25))   # and ignore weak matches
@@ -211,7 +215,7 @@ In the garden.
 Sorry, I can't find that in our notes.
 ```
 
-Above the line is Google’s pizza, in miniature. The model did what it was told: it used the notes, and one of the notes was a joke. Below the line we changed nothing about the model. We took the book off the shelf, and we told the code to say sorry when the best match is weak.
+Above the line is Google’s pizza, in miniature. The model did what it was told: it used the notes, and one of the notes was a joke. Below the line we changed nothing about the model. We took the visitors’ book out of the files, and we told the code to say sorry when the best match is weak.
 
 <Mistake title="“It’s reading our documents, so it can’t make things up.”">
 Look at the car park. We told it to use only the notes, the notes don’t mention parking, and it said there isn’t any. It may be right. It doesn’t know. A model with a page in front of it makes less up, and when the page doesn’t have the answer it’s back to [writing what’s likely](/learn/ai/why-models-make-things-up).
@@ -234,15 +238,15 @@ When the answer’s wrong, was the right line never found, or was it found and m
 
 <Key>The answer can only be as good as the page it was handed. Check the page first.</Key>
 
-One more honest number. With all ten rules pasted into the prompt and no search at all, the same model got 14. If your files fit in the prompt, paste them. Search is for when they don’t, or when you’d be paying to send a thousand pages with every question.
+One more number. With all ten rules pasted into the prompt and no search at all, the same model got 14. Two questions either way could be luck, but it does show that search isn’t always needed. If your files fit in the prompt, try that first. Search is for when they don’t, or when you’d be paying to send a thousand pages with every question.
 
 <AtWork>
-Most of the work is deciding what goes on the shelf. Somebody has to say that the 2019 price list comes off, that the forum isn’t a source, and which of three holiday policies is the real one. The search can’t tell, because all three are about the same thing.
+Most of the work is deciding what goes in the index. Somebody has to say that the 2019 price list comes out, that the forum isn’t a source, and which of three holiday policies is the real one. The search can’t tell, because all three are about the same thing.
 
 Print the lines it found under every answer, with a link to where each came from. Readers can check for themselves, and when somebody sends you a wrong answer, you’ll see in ten seconds which half to blame.
 </AtWork>
 
-Google’s fix was on the shelf side too. It said it had limited how much satire and humour gets in, and that it would show fewer AI answers for questions where they weren’t helping.
+Google changed what could be found as well. It said it had limited how much satire and humour gets in, and that it would show fewer AI answers for questions where they weren’t helping.
 
 <Quiz
   question="Your help bot tells a customer they have 60 days to return something. It’s 30. You look at what the search found, and the top line says: “2021 policy: returns within 60 days.” What do you fix?"

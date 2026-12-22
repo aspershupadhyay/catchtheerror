@@ -82,14 +82,14 @@ The pattern in the grid tells you what kind of step you’re looking at. When ea
 
 ## Send a gradient back through the grid
 
-Say the right word was mat. The loss only looks at mat’s chance, so all the blame (the [gradient](/learn/ai/gradients)) starts there: −1 divided by 0.641 is −1.56. Floor, sofa and moon get none yet. Now push that blame back through the grid. Each score’s blame is the blame on every chance, times how much the score moves that chance, added up.
+Say the right word was mat. The loss only looks at mat’s chance, so the [gradient](/learn/ai/gradients) starts there: −1 divided by 0.641 is −1.56. Floor, sofa and moon get none yet. Now push that gradient back through the grid. The gradient at each score is the one at every chance, times how much the score moves that chance, added up.
 
 <Combine
   label="Blame on the chances, through the grid, to the scores"
   a={[[-1.56, 0, 0, 0]]}
   b={[[23.01, -13.68, -8.3, -1.02], [-13.68, 16.79, -2.76, -0.34], [-8.3, -2.76, 11.27, -0.21], [-1.02, -0.34, -0.21, 1.56]]}
   op="dot"
-  names={["blame on the chances", "the grid", "blame on the scores"]}
+  names={["gradient at the chances", "the Jacobian", "gradient at the scores"]}
   digits={2}
   caption="Tap each answer to see its sum. Mat’s score should go up, and all three others should come down, though the loss never looked at them."
 />
@@ -100,7 +100,7 @@ You’ve seen these numbers before. They’re the chances the AI gave, minus the
 
 Four words make sixteen slopes. GPT-2 chose from 50,257 tokens. The grid for its softmax would have about 2.5 billion squares, some 10 gigabytes, for a single word.
 
-You don’t need it, because every column follows the same pattern. Take each word’s blame, subtract the average blame (weighing each word by its chance), and multiply by the word’s own chance. That gives the same answer without ever filling in the grid.
+You don’t need it, because every column follows the same pattern. Take each word’s gradient, subtract the average gradient (weighing each word by its chance), and multiply by the word’s own chance. That gives the same answer without ever filling in the grid.
 
 ```python file=shortcut.py mark=11-12
 import torch
@@ -110,13 +110,13 @@ def soft(s):
 
 scores = torch.tensor([3.2, 2.1, 1.6, -0.5])
 chances = soft(scores)
-blame = torch.tensor([-1 / chances[0], 0, 0, 0])
+grad = torch.tensor([-1 / chances[0], 0, 0, 0])
 
 grid = torch.autograd.functional.jacobian(soft, scores)
-average = (blame * chances).sum()
-quick = chances * (blame - average)
+average = (grad * chances).sum()
+quick = chances * (grad - average)
 
-print([round(v, 3) for v in (blame @ grid).tolist()])
+print([round(v, 3) for v in (grad @ grid).tolist()])
 print([round(v, 3) for v in quick.tolist()])
 print(f"{50257 ** 2 * 4 / 1e9:.1f} GB for GPT-2")
 ```
@@ -129,7 +129,7 @@ print(f"{50257 ** 2 * 4 / 1e9:.1f} GB for GPT-2")
 
 The first line went through the grid (`@` does the multiplying and adding you tapped through above). The second never built it. Every step in a library like PyTorch comes with a shortcut of its own. The forecasters did the same. Their model has about a billion numbers in it now, so its grid would have a billion rows and a billion columns. Instead they wrote a backwards twin for each piece of the model, and using it costs about as much as two or three runs forwards.
 
-<Key>A Jacobian has a slope for every pair of output and input. You use it by pushing one row of blame through it, and you hardly ever need to write it down.</Key>
+<Key>A Jacobian has a slope for every pair of output and input. You use it by pushing one row of gradients through it, and you hardly ever need to write it down.</Key>
 
 <Mistake title="“Backpropagation multiplies all these grids together.”">
 It’s the way it’s written in textbooks, grid times grid times grid, and the answer would be right. It would also take for ever. Start from the loss and you only ever carry one row of numbers. One row through a grid gives you one row, ready for the next one.
@@ -145,7 +145,7 @@ If you do need the whole thing in PyTorch, count first. More inputs than outputs
   question="A step takes in 1,000 numbers and gives out 10. How many slopes are in its Jacobian?"
   options={["1,010", "1,000", "10,000"]}
   answer={2}
-  explain="Every one of the 10 outputs could depend on every one of the 1,000 inputs, so it’s 10 rows of 1,000. Going backwards through it, you’d send in 10 numbers of blame and get 1,000 back."
+  explain="Every one of the 10 outputs could depend on every one of the 1,000 inputs, so it’s 10 rows of 1,000. Going backwards through it, you’d send in a gradient of 10 numbers and get one of 1,000 back."
 />
 
 <Sources>

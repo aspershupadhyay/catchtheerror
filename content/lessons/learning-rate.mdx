@@ -5,11 +5,11 @@ export const meta = {
     "The one setting to get right before any other. Let a ball roll with steps too small, just right and too big, then see what each does to a real training run.",
   question: "Why can the size of one step make or break training?",
   answer:
-    "The slope only tells you which way to go from where you stand. The learning rate says how far to go before you look again. Too small and you run out of time before the bottom. Too big and each step jumps past it, so the loss bounces or climbs.",
+    "The slope only tells you which way to go from where you stand. The learning rate says how big a step to take for a given slope before you look again. Too small and you run out of time before the bottom. Too big and each step jumps past it, so the loss bounces or climbs.",
   learn: [
-    "find a good rate in four short runs",
+    "find a good rate in a few short runs",
     "tell too small from too big by the shape of a loss curve",
-    "say what warmup and cooldown are for",
+    "say what warmup and decay are for",
   ],
   template: "idea",
   myth: "A smaller step is always safer, it only takes longer.",
@@ -23,7 +23,7 @@ export const meta = {
 <Story when="8 June 2017" source="Goyal and others, Facebook AI Research" href="https://arxiv.org/abs/1706.02677">
 Teaching a network to recognise the 1.28 million photos in ImageNet took 29 hours on a machine with 8 graphics cards. A team at Facebook had 256 cards, and wanted it done in one.
 
-The cards weren’t the hard part. To make use of them, every step of training had to be 32 times bigger than before. When they started with steps that size, the network got more photos wrong. So they started with the old small steps, and let them grow over the first few laps through the photos. It took one hour, and the network was as good as the slow one, near enough.
+The cards weren’t the hard part. With 32 times the cards, each step looks at 32 times as many photos. That leaves 32 times fewer steps, so each one had to be 32 times bigger to get as far. When they started with steps that size, the network got more photos wrong. So they started with the old small steps, and let them grow over the first few laps through the photos. It took one hour, and the network was as good as the slow one, near enough.
 </Story>
 
 A [gradient](/learn/ai/gradients) says which way is down. It says nothing about how far to walk. That’s a number you have to choose, the **learning rate**, and you multiply every slope by it to get the step.
@@ -37,7 +37,7 @@ A [gradient](/learn/ai/gradients) says which way is down. It says nothing about 
 
 ## Steps that are too small, about right and too big
 
-This is the dial from [Derivatives](/learn/ai/derivatives): the score our AI gives an S after a U. Lowest is best. Try a step size of 0.3, then 4, then 11, then all the way up.
+This is the dial from [Derivatives](/learn/ai/derivatives): the score our AI gives an S after a U. Lowest is best. The slider sets the learning rate. Try 0.3, then 4, then 11, then all the way up.
 
 <Descend
   label="Twenty steps to find the bottom"
@@ -57,7 +57,7 @@ The bouncing isn’t bad luck. The slope tells the truth about the spot where th
 
 ## Read the loss curve at five learning rates
 
-Here’s our whole AI, training on 1,152 dinosaur names and marked on the hidden ones. Turn the learning rate and look at the shape of the line, because on a real job the shape is all you get.
+Here’s our whole AI, training on 1,152 dinosaur names and marked on the hidden ones. Turn the learning rate and look at the shape of the line. On a real job you won’t know the best possible score, so the shape is what tells you how it’s going.
 
 <Knob
   label="100 steps at each learning rate"
@@ -114,15 +114,15 @@ for rate in [1, 10, 30, 100, 300]:
 
 Don’t carry that 30 anywhere else. You’ll see 0.1 on one model and 0.0003 on another. The right size depends on the shape of the valley, and every model’s valley is different.
 
-<Key>The slope picks the direction and the learning rate picks the distance. Use the biggest step that still goes down smoothly.</Key>
+<Key>The gradient picks the direction, and the learning rate scales how far you go. Use the biggest one that still goes down smoothly.</Key>
 
 <Mistake title="“A smaller step is always safer, it only takes longer.”">
-How much longer? Our AI gets to 2.27 in 100 steps with a rate of 30. With a rate of 1 it takes 3,000. If your training costs a week, thirty times that isn’t safe, it’s never. And a run that’s crawling looks healthy: a smooth line, going down. Plenty of models get written off as “not good enough” when they were only slow.
+How much longer? Our AI gets to 2.27 in 100 steps with a rate of 30. With a rate of 1 it takes 3,000. If your training costs a week, thirty times that is seven months. And a run that’s crawling looks healthy: a smooth line, going down. Plenty of models get written off as “not good enough” when they were only slow.
 </Mistake>
 
-## Warm up at the start, slow down at the end
+## Learning rate schedules: warm up, then slow down
 
-You don’t have to pick one size for the whole trip. What Facebook’s team did at the start is called **warmup**: small steps while everything’s far from where it should be and the slopes are wild. At the other end, most people shrink the steps again so the model can settle. The biggest Llama 3 warmed up for 8,000 steps, then slowed down over more than a million.
+You don’t have to pick one size for the whole trip. What Facebook’s team did at the start is called **warmup**: small steps while everything’s far from where it should be and the slopes are wild. At the other end, most people shrink the steps again so the model can settle, which is called **decay**. The whole plan is a **learning rate schedule**. The biggest Llama 3 warmed up for 8,000 steps, then slowed down over more than a million.
 
 <LineChart
   label="A learning rate that warms up and cools down"
@@ -150,9 +150,9 @@ We tried it on our AI, showing it 32 letters at a time, so each slope is a rough
 />
 
 <AtWork>
-Before a long run, do four short ones: 0.001, 0.01, 0.1 and 1, a few hundred steps each. Find the one where the loss goes wrong, and take about a third of that. Yoshua Bengio, who has trained a few networks, wrote that if you’ve only got time to tune one setting, it’s this one.
+Before a long run, do a few short ones, each ten times the last: 0.001, 0.01, 0.1, 1, a few hundred steps each. If none of them goes wrong, keep going up. When the loss jumps about or climbs, take about a third of that rate. Ours went wrong at 100, and a third of that is about 30. Yoshua Bengio, who shared the 2018 Turing Award for his work on neural networks, wrote that if you’ve only got time to tune one setting, it’s this one.
 
-Two things to remember later. If you put more examples in each step, you can usually take bigger steps, and that’s how the one-hour ImageNet run worked. And if somebody else’s recipe fails on your model, change this number before you doubt anything else.
+Two things to remember later. If you put more examples in each step, you can usually take bigger steps, and that’s how the one-hour ImageNet run worked. And if somebody else’s recipe works on their model and fails on yours, try this number first.
 </AtWork>
 
 <Quiz
