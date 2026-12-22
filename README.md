@@ -1,20 +1,22 @@
 # catchtheerror.com
 
 **Catch the Error** is a small tech media house. Short videos live on YouTube and Instagram; this site is a free
-course on how AI works. You start with a tiny AI that gets everything wrong and fix it one mistake at a time, plus a
-glossary and a second course on the web. Every lesson answers one question and lists where every number came from.
+library of courses on how AI and tech really work, for people who want the job, a career change or just to understand it.
+Every lesson starts from something that really happened, asks for your guess, shows you what goes on, and lists where
+every number came from.
 
 | Route | What |
 | --- | --- |
-| `/` | What dinosaur are you? A very bad AI finishes your name, then the way down through the course. Words in `content/game.json` and `content/dig.json` |
-| `/learn` | Every public course, each a hole with its layers |
-| `/learn/[course]` | The dig: a layer for each part, with what the AI says there, its skeleton and its lessons, ready or not |
+| `/` | What this is, the courses you can start, the ones coming, goals to aim for, and how a lesson goes. Words in `content/dig.json` |
+| `/learn` | Every course by subject, ready or planned |
+| `/learn/[course]` | What you can do by the end, then a layer for each part with its skeleton and its lessons, ready or not |
 | `/learn/[course]/[lesson]` | A lesson you play (scene, then notes) or a lesson you read (the chapter reader), depending on `play` in its `meta` |
 | `/glossary` | Words: every term with a filter, a dinosaur drawn from its spelling and the lesson that teaches it (DefinedTermSet JSON-LD) |
 | `/about` | What you can hold us to, and how to tell us about a mistake |
 | `/brand` | The logo: why it's spelled wrong, the files, the colours |
 | `/privacy`, `/terms`, `/data-deletion` | The legal pages Meta reviews for the Instagram app. Change a page's date when its wording changes |
-| `/feed.xml`, `/llms.txt`, `/sitemap.xml` | RSS of lessons, a plain-text map for AI agents, and the sitemap |
+| `/feed.xml`, `/sitemap.xml` | RSS of lessons, and the sitemap |
+| `/llms.txt`, `/llms-full.txt`, `/learn/[course]/[lesson].md` | For AI assistants: a map of the library, all of it in one file, and each lesson as Markdown |
 
 ## The brand
 
@@ -58,13 +60,16 @@ the SIL OFL. `tests/unit/design-rules.test.ts` fails on a font size, weight or c
 
 All content is data, so the studio and the MCP server can add it by writing files:
 
-- `content/library.json` lists the courses in order.
-- `content/courses/<slug>.json` is a course: title, short name, tagline, description, colour (`tone`), cover drawing
-  for the Studio (`cover.art`) and its parts. A part is a layer: `title` (what's wrong), `says` (what the AI says, with
-  `{braces}` round the mistake), `dino` (the skeleton in it), `side` (a side tunnel) and its lessons, which are written
+- `content/library.json` holds the fields (subjects), the goals (what people are here for, and which courses get them
+  there) and the order of the courses.
+- `content/courses/<slug>.json` is a course: its `field`, title, short name, tagline, description, `outcomes`, what you
+  need first (`start`), its animal (`dino`), colour (`tone`), cover drawing for the Studio (`cover.art`) and its parts. A
+  part is a layer: `title` (the topic), `fault` and `says` (what goes wrong without it, with `{braces}` round the
+  mistake), `dino` (the skeleton in it), `side` (a side tunnel) and its lessons, which are written
   lesson slugs or planned ones (`{ "planned": "Working title", "question": "The question it will answer" }`).
 - `content/lessons/<slug>.mdx` is a written lesson. Its `meta` holds the title, short title, description (under 160),
-  question, common belief (`myth`), minutes, level, dates and, for a lesson you play, its scene (`play`).
+  question, short `answer`, what you can do afterwards (`learn`), kind (`template`), common belief (`myth`), minutes,
+  level, dates and, for a lesson you play, its scene (`play`).
 - `content/game.json` is every word the game says; `content/dig.json` is the rest of the site's own sentences.
 - `content/site.json` is the site's own text: menu, footer, channels and the start lesson.
 
@@ -72,7 +77,8 @@ All content is data, so the studio and the MCP server can add it by writing file
 test run, and the build stops on any file that breaks the rules in `lib/content-schema.ts`. How courses are shaped and
 ordered is in [CURRICULUM.md](CURRICULUM.md).
 
-Components available in MDX are listed with snippets in `BLOCKS` (`lib/lesson-rules.ts`). Code is highlighted at build
+The kinds of lesson and the order of their parts are `TEMPLATES`, and the components available in MDX are listed with
+snippets in `BLOCKS`, both in `lib/lesson-rules.ts`. Code is highlighted at build
 time; ```` ```text ```` blocks stay plain.
 
 ## Security
@@ -83,7 +89,7 @@ time; ```` ```text ```` blocks stay plain.
 - **Headers** (`public/_headers`): `frame-ancestors 'none'`, HSTS, `nosniff`, `X-Frame-Options`, a strict
   `Permissions-Policy`, COOP, and long immutable caching for hashed assets. The deploy smoke test fails if they're
   missing.
-- **No third parties:** fonts, images and scripts are all first-party. The AI on the home page is a letter model built in
+- **No third parties:** fonts, images and scripts are all first-party. The AI in the first lessons is a letter model built in
   the page from 1,280 dinosaur names (`lib/dig/names.ts`, from the Paleobiology Database, CC BY 4.0). A visitor's name
   is kept in their browser and never sent; a browser test checks that.
 - **Escaping:** JSON-LD escapes `<`, U+2028 and U+2029; plain code blocks are HTML-escaped. External links use
@@ -111,7 +117,7 @@ Claude at `/admin/mcp`) is described in [docs/admin.md](docs/admin.md).
 
 ## Next
 
-- [ ] Layer two of the AI course, then straight down (the order is in [CURRICULUM.md](CURRICULUM.md))
+- [ ] Part two of the AI course, then straight down (the order is in [CURRICULUM.md](CURRICULUM.md))
 - [ ] A newsletter for new lessons (the first real server code: switch to `@opennextjs/cloudflare`; the CSP and headers
       move into the Worker)
 - [ ] Privacy-friendly, cookieless analytics (Cloudflare Web Analytics), announced on `/privacy` first

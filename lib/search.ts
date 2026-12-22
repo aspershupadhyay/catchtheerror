@@ -1,5 +1,8 @@
-import { COURSES, LESSONS } from "@/lib/courses";
+import copy from "@/content/dig.json";
+import { LESSONS } from "@/lib/courses";
+import { fill } from "@/lib/dig/words";
 import { TERMS } from "@/lib/glossary";
+import { PLANS } from "@/lib/plan";
 import type { SearchEntry } from "@/lib/search-core";
 
 // The search index: every page worth finding, flattened to plain text at build time and served as /search.json.
@@ -7,8 +10,8 @@ import type { SearchEntry } from "@/lib/search-core";
 // as the library grows (about 150 bytes an entry).
 
 const PAGES: SearchEntry[] = [
-  { kind: "page", title: "Every course", hint: "Pick a hole and climb in", href: "/learn" },
-  { kind: "page", title: "Words", hint: "What they mean, in plain language", href: "/glossary", keys: "glossary" },
+  { kind: "page", title: copy.library.title, hint: copy.library.meta, href: "/learn" },
+  { kind: "page", title: "Glossary", hint: copy.words.title, href: "/glossary", keys: "words definitions" },
   { kind: "page", title: "About", hint: "What you can hold us to", href: "/about", keys: "rules corrections method" },
   { kind: "page", title: "Privacy", hint: "No cookies, no trackers", href: "/privacy" },
 ];
@@ -20,14 +23,14 @@ export function buildSearchIndex(): SearchEntry[] {
       title: l.title,
       hint: l.question,
       href: l.href,
-      keys: `${l.short} ${l.course.title} ${l.description}`,
+      keys: `${l.short} ${l.seo ?? ""} ${l.course.title} ${l.description}`,
     })),
-    ...COURSES.map((c) => ({ kind: "course" as const, title: c.title, hint: c.tagline, href: c.href, keys: c.modules.map((m) => m.title).join(" ") })),
+    ...PLANS.map((p) => ({ kind: "course" as const, title: p.title, hint: p.tagline, href: p.href, keys: `${p.field.title} ${p.layers.map((l) => l.title).join(" ")}` })),
     ...TERMS.map((t) => ({ kind: "term" as const, title: t.term, hint: t.def, href: `/glossary#${t.id}`, keys: t.also })),
-    ...COURSES.flatMap((c) =>
-      c.modules.flatMap((m) =>
-        m.entries.flatMap((e) =>
-          e.kind === "soon" ? [{ kind: "planned" as const, title: e.planned.title, hint: `Being written · ${c.title}`, href: c.href, keys: e.planned.question }] : [],
+    ...PLANS.flatMap((p) =>
+      p.layers.flatMap((l) =>
+        l.lessons.flatMap((x) =>
+          x.href ? [] : [{ kind: "planned" as const, title: x.title, hint: fill(copy.course.search, { course: p.title }), href: `${p.href}#${l.id}`, keys: `${l.title} ${x.question}` }],
         ),
       ),
     ),

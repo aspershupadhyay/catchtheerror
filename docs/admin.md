@@ -33,7 +33,7 @@ a real person and limited to that person's role.
 | Accounts, sessions, audit | `worker/studio/store.ts` (Durable Object) | One SQLite database, strongly consistent |
 | Sign-in | `worker/studio/crypto.ts`, `worker/studio/api.ts` | See below |
 | Content | `worker/studio/content.ts` | Reads the live library from `content/snapshot.json`, writes through GitHub |
-| MCP | `worker/studio/mcp.ts` | 21 tools, filtered by role |
+| MCP | `worker/studio/mcp.ts` | Filtered by role; the list is below |
 | OAuth for Claude | `@cloudflare/workers-oauth-provider`, KV namespace `OAUTH_KV` | Dynamic client registration, PKCE, 1-hour access tokens, 30-day refresh |
 | Screens | `app/admin/*`, `components/studio/*` | Static pages that talk to `/admin/api/*` |
 | House rules | `lib/lesson-rules.ts` | The same checks in the editor, the API, the MCP server and the unit tests |
@@ -62,7 +62,7 @@ a real person and limited to that person's role.
 | Role | Can |
 | ---- | --- |
 | Writer | Read everything, plan lessons, write and edit lessons and course wording, as drafts |
-| Editor | Everything a writer can, plus create and move courses, set covers, publish and discard drafts |
+| Editor | Everything a writer can, plus create and move courses, set covers, change fields and goals, publish and discard drafts |
 | Owner | Everything, plus site settings (menu, footer, channels), people and roles, deleting a course |
 
 A person's role is read again on every request, so a change or removal takes effect at once, for Claude too. Removing
@@ -72,11 +72,19 @@ someone also cuts off every Claude connection they made.
 
 | Type | Stored as |
 | ---- | --------- |
-| Course | `content/courses/<slug>.json`: title, short, tagline, description, tone, cover art, parts and their lessons |
-| Lesson | `content/lessons/<slug>.mdx`: meta (title, description ≤ 160, question, common belief, minutes, level, dates) and the body |
+| Library | `content/library.json`: fields (subjects), goals (what people are here for, with courses in order) and the order of the courses |
+| Course | `content/courses/<slug>.json`: field, title, short, tagline, description, outcomes, what you need first, its animal, tone, cover art, parts and their lessons |
+| Lesson | `content/lessons/<slug>.mdx`: meta (title, search title, description ≤ 160, question, short answer, what you can do afterwards, kind, common belief, minutes, level, dates) and the body |
 | Site | `content/site.json`: menu, footer, channels, the starting lesson |
 
 The menu, footer and every count on the site are built from these files. Nothing is typed into a component.
+
+**A new subject is only content.** Add a field in "Fields and goals", make a course in it, and the home page, the courses
+page, the sitemap, `/llms.txt`, the search and the structured data all pick it up. No code changes.
+
+**A new lesson starts from its kind.** The editor's "Kind of lesson" fills the page with that kind's parts in order, and
+the house rules beside it say which are missing, out of order, or still have example text in them. The kinds and blocks are
+`TEMPLATES` and `BLOCKS` in `lib/lesson-rules.ts`.
 
 ## The MCP server
 
@@ -88,7 +96,7 @@ under Account → Claude.
 | ----- | ----- | ---- |
 | Read | `library_overview`, `get_course`, `get_lesson`, `writing_guide`, `check_lesson`, `list_drafts`, `activity` | Writer |
 | Write | `plan_lesson`, `write_lesson`, `update_lesson`, `update_course` | Writer |
-| Shape | `create_course`, `set_course_cover`, `move_course` | Editor |
+| Shape | `create_course`, `set_course_cover`, `move_course`, `update_library` | Editor |
 | Publish | `publish_draft`, `discard_draft` | Editor |
 | Run the site | `update_site_settings`, `list_people`, `invite_person`, `set_role`, `delete_course` | Owner |
 

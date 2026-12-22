@@ -8,7 +8,7 @@ import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Words: AI and web terms in plain language",
+  title: "Glossary: AI and tech words in plain English",
   description:
     "Tokens, DNS, idempotent, prompt injection and more: the words that get thrown around in AI and software, each defined in one plain sentence.",
   alternates: { canonical: "/glossary" },
@@ -44,7 +44,7 @@ export default function Words() {
           },
           breadcrumbs([
             { name: "Home", path: "/" },
-            { name: "Words", path: "/glossary" },
+            { name: "Glossary", path: "/glossary" },
           ]),
         )}
       />

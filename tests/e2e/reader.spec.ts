@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { lesson as copy } from "../../content/dig.json" with { type: "json" };
+import { lessons } from "../../content/snapshot.json" with { type: "json" };
 
 // The chapter reader (components/reader): every lesson you read. The band in its layer's colour, the three layouts, the
 // bar that stays while you read, the settings, the section arrows, the course beside it, the ruler, the definitions, the
@@ -19,7 +21,7 @@ test("reader: the band says which layer you're in, and which bone this is", asyn
   const ink = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).color);
   expect(await ink(".site-bar")).toBe(await ink(".rd-band"));
   // every lesson says when it was written or put right
-  await expect(page.locator(".rd-end")).toContainText(/(Written|Corrected) \d+ \w+ 20\d\d\./);
+  await expect(page.locator(".rd-end")).toContainText(/(Written|Updated) \d+ \w+ 20\d\d\./);
   await layer.click();
   await expect(page).toHaveURL(/\/learn\/ai#layer-\d+$/);
 });
@@ -85,6 +87,20 @@ test("reader: a word with a definition, explained on a slip", async ({ page }) =
   await expect(note).not.toHaveClass(/\bon\b/);
 });
 
+test("reader: what you'll be able to do comes first, and the answer is there for anybody who only wants that", async ({ page }) => {
+  await page.goto(LESSON);
+  const l = lessons.softmax;
+  await expect(page.locator(".learn li")).toHaveText(l.learn);
+  const answer = page.locator("#answer");
+  await expect(answer.getByText(l.answer)).toBeHidden();
+  await answer.locator("summary").click();
+  await expect(answer.getByText(l.answer)).toBeVisible();
+  // the same lesson as plain text, for a machine or a notebook
+  const md = await page.request.get((await page.locator(".rd-end").getByRole("link", { name: copy.text }).getAttribute("href"))!);
+  expect(md.status()).toBe(200);
+  expect(await md.text()).toContain(l.answer);
+});
+
 test("reader: the course rail marks the lesson you're on, and leads to the others", async ({ page, isMobile }) => {
   await page.goto(LESSON);
   if (isMobile) await page.locator(".rd-bar .rd-menu").click();
@@ -92,7 +108,7 @@ test("reader: the course rail marks the lesson you're on, and leads to the other
   await expect(rail).toBeVisible();
   await expect(rail.locator(".title")).toHaveAttribute("href", "/learn/ai");
   await expect(rail.locator('[aria-current="page"]')).toContainText("Softmax");
-  await rail.getByRole("link", { name: /^Tokens/ }).click();
+  await rail.getByRole("link", { name: "Tokens", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/ai\/tokens$/);
   await expect(reader(page)).not.toHaveClass(/\bmenu\b/);
 });

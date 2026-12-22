@@ -293,6 +293,7 @@ POST["course/save"] = write("edited a course", (env, a, b) => content.saveCourse
 POST["course/cover"] = write("changed a cover", (env, a, b) => content.setCover(env, a, text(b.slug, "slug", 60), { art: b.art as string | undefined, tone: b.tone as string | undefined, draft: optInt(b.draft) }));
 POST["course/move"] = write("reordered the library", (env, a, b) => content.moveCourse(env, a, text(b.slug, "slug", 60), int(b.position, "position"), optInt(b.draft)));
 POST["course/delete"] = write("removed a course", (env, a, b) => content.deleteCourse(env, a, text(b.slug, "slug", 60), optInt(b.draft)));
+POST["library"] = write("edited fields and goals", (env, a, b) => content.updateLibrary(env, a, { fields: b.fields as never, goals: b.goals as never, draft: optInt(b.draft) }));
 POST["lesson/plan"] = write("planned a lesson", (env, a, b) =>
   content.planLesson(env, a, { course: text(b.course, "course", 60), part: int(b.part, "part"), title: text(b.title, "title", 90), question: text(b.question, "question", 200), position: optInt(b.position), draft: optInt(b.draft) }),
 );

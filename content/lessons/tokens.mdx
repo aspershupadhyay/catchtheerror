@@ -2,43 +2,65 @@ export const meta = {
   slug: "tokens",
   title: "Tokens",
   description:
-    "Models don't read words. They read tokens. What a token is, how a tokenizer is built, and why it decides your bill and how much fits in the context window.",
+    "What a token is, how your text gets cut into them, and why the same paragraph costs four times more in Burmese than in English. With a live cost tool.",
+  seo: "What is a token? How AI models read your text",
   question: "What does a language model actually read, and why does that decide what you pay?",
+  answer:
+    "A token is a piece of text from a fixed list: a common word, or a chunk of a rarer one. Models read, remember and charge by the token. In English one token is about three quarters of a word.",
+  learn: [
+    "estimate what a request to an AI model will cost",
+    "explain why models struggle with spelling",
+    "work out how much text fits in a context window",
+  ],
+  template: "idea",
   myth: "One token is one word.",
-  minutes: 8,
+  minutes: 6,
   level: "Starter",
   published: "2026-12-15",
+  updated: "2026-12-22",
   short: "Tokens",
   cover: { art: "pieces", tone: "sky", title: "Tokens", kicker: "how models read" },
 };
 
-Every price list, every context window and every "the model can't spell" screenshot comes back to one idea: a language model doesn't see your text the way you do. Before a single calculation happens, your words are cut into **tokens**, and the model only ever sees those.
+<Story when="May 2023" source="Petrov and others, NeurIPS 2023" href="https://arxiv.org/abs/2305.15425">
+Four researchers took the same text in many languages and cut it up the way an AI model does before it reads. The words meant the same thing every time. In some languages the text came out up to 15 times longer, and AI companies charge by the length.
+</Story>
 
-## What a token is
+The AI wasn’t reading words. Before a language model sees anything you type, a small program cuts it into pieces called **tokens**, and tokens are all it ever gets. You pay by the token, the model’s memory is measured in tokens, and when it can’t spell, tokens are usually why.
 
-A token is a chunk of text from a fixed list, called the vocabulary. Common words are usually one token each. Rarer words get split into pieces. Spaces and punctuation are part of tokens too.
+<Guess
+  question="One paragraph is 33 tokens in English. How many is it in Burmese?"
+  min={20}
+  max={200}
+  start={40}
+  answer={134}
+  explain="We counted it ourselves: Article 1 of the Universal Declaration of Human Rights, cut up by o200k_base, one of OpenAI’s own tokenizers. It’s the same paragraph and four times the pieces."
+/>
 
-So a sentence you see as words, the model sees as a list of numbers, one per chunk, roughly like this:
+## Watch it cut
 
-```text
-"The answer is in the footnotes"
-→ ["The", " answer", " is", " in", " the", " foot", "notes"]
-→ [791, 4320, 374, 304, 279, 4579, 18543]
-```
+Here’s what that tokenizer does to four bits of text. Look at where the cuts land.
 
-<Note>
-The split and the numbers above are illustrative. Every model family has its own tokenizer, and the same sentence can come out as a different number of tokens in each.
-</Note>
+<Pieces
+  label="What the model gets"
+  rows={[
+    { cut: ["hello"], note: "1 token" },
+    { cut: ["un", "bel", "ievable"], note: "3 tokens" },
+    { cut: ["The", " answer", " is", " in", " the", " foot", "notes"], note: "7 tokens" },
+    { cut: ["P", "ach", "y", "ce", "ph", "alos", "aurus"], note: "7 tokens, one dinosaur" },
+  ]}
+  caption="Cut by o200k_base. A space belongs to the word after it, and a common word stays whole."
+/>
+
+Then every piece is swapped for its number in a list. “The answer is in the footnotes” reaches the model as 976, 6052, 382, 306, 290, 6428, 38705. That’s all it sees.
 
 <Mistake title="“One token is one word.”">
-Close enough for a napkin, wrong for a budget. In English, a token averages about **three quarters of a word** (roughly four characters), so 1,000 words is around 1,300 tokens. Code, numbers, names and most languages other than English usually take more tokens per word.
+Near enough on the back of an envelope, and wrong on a bill. In English a token is about three quarters of a word, so 1,000 words is around 1,300 tokens. Code, long numbers, names and many other languages take more.
 </Mistake>
 
-## How a tokenizer is built
+## Who decides where to cut?
 
-Most tokenizers start from a method called **byte-pair encoding** (BPE). The idea fits in one sentence: start with single characters, then repeatedly glue together the pair that appears most often, until the vocabulary is as big as you want.
-
-Here it is in Python, small enough to read in a minute:
+Nobody. It’s counted, just like the letters in your first model. Start with single characters. Find the pair that turns up together most often and glue it. Do that again and again until the list is as long as you want. It’s called **byte-pair encoding**.
 
 ```python
 from collections import Counter
@@ -72,53 +94,56 @@ merge 3: 'low' + 'e' -> [['low'], ['lowe', 'r'], ['lowe', 's', 't'], ['s', 'low'
 merge 4: 'lowe' + 'r' -> [['low'], ['lower'], ['lowe', 's', 't'], ['s', 'low'], ['s', 'lower']]
 ```
 
-After four merges, `lower` is a single token, while `lowest` is still three pieces. Frequent text gets short, cheap encodings. Rare text gets chopped up. Real tokenizers do exactly this over billions of words, and stop at a vocabulary of tens of thousands to a few hundred thousand tokens.
+Four rounds in, `lower` is one piece and `lowest` is still three. Text that’s common gets short codes, and text that’s rare gets chopped up.
 
-<Key>Tokens are compression. Whatever showed up often in the training data is cheap; everything else is expensive.</Key>
+<Key>If the tokenizer saw it a lot, it’s cheap. Everything else costs more.</Key>
 
-## Why it matters to you
+## Why it can’t spell strawberry
 
-### 1. You pay per token
+Ask an older model how many r’s are in “strawberry” and it might say two. With a space in front, “ strawberry” is a single token: number 101830. There are no r’s in 101830. To get it right, the model has to have learned how that piece is spelled, or stop and write the letters out one by one. Newer models are far better at it, but they’re still reading pieces.
 
-API prices are quoted per **million tokens**, and output usually costs several times more than input. Take a model listed at $3 per million input tokens and $15 per million output (prices change, so check the provider's current page). At those rates a model that writes long answers costs far more than one that reads long documents.
+## The same paragraph, language by language
 
-Try your own numbers:
+<Bars
+  label="Tokens for one paragraph"
+  rows={[
+    { label: "English", value: 33 },
+    { label: "Spanish", value: 38 },
+    { label: "Arabic", value: 44 },
+    { label: "Hindi", value: 54 },
+    { label: "Japanese", value: 72 },
+    { label: "Yoruba", value: 82 },
+    { label: "Khmer", value: 116 },
+    { label: "Burmese", value: 134 },
+  ]}
+  from={0}
+  digits={0}
+  caption="Article 1 of the Universal Declaration of Human Rights in eight languages. We counted it with o200k_base in December 2026. Another tokenizer would give other numbers."
+/>
+
+<AtWork>
+Anyone who pays for an AI model works in tokens. Before you launch something, count the tokens in a typical request, multiply by the price, and do it again in every language your customers write in. “A million tokens of memory” is about 750,000 English words, and a lot less Burmese.
+</AtWork>
+
+Put your own numbers in. Prices change, so check the provider’s page first:
 
 <TokenCost />
 
-### 2. Context windows are measured in tokens
-
-"A million-token context" sounds like a million words. At about 0.75 words per token, it's closer to 750,000 English words, and fewer in code or in many other languages.
-
-### 3. The model can't see letters
-
-Ask an older model how many r's are in "strawberry" and it might miss one. It isn't being careless: if the word arrives as a couple of chunks, it never saw the individual letters. To answer, it has to have learned how each chunk is spelled. Newer models are much better at this, often because they reason step by step or write code to count, but the underlying view is still tokens.
-
-<Fix>
-When letters matter (counting, spelling, exact formats), ask the model to spell the word out first, or to use a tool such as code that works on characters.
-</Fix>
-
-### 4. Not every language costs the same
-
-Tokenizers are trained mostly on English text, so the same sentence can take noticeably more tokens in other languages. Researchers have measured differences of several times between languages for the same content. That means higher bills and smaller effective context for those users.
-
 <Quiz
-  question="You translate a support page from English into another language. Same content, but the model bill goes up. What's the most likely reason?"
+  question="You translate a help page out of English. It says the same thing, but the AI bill goes up. Why?"
   options={[
-    "Providers charge more for languages other than English",
-    "The tokenizer cuts that language into more, smaller tokens",
-    "The translated page has more ideas in it",
-    "The model thinks harder about unfamiliar languages",
+    "Providers charge more for other languages",
+    "The tokenizer cuts that language into more pieces",
+    "The translation has more ideas in it",
+    "The model has to think harder",
   ]}
   answer={1}
-  explain="Tokenizers are trained mostly on English text, so other languages often break into more tokens for the same meaning. You pay per token, so the same content costs more, and fills more of the context window."
+  explain="The price for a token is the same. There are just more of them, because that language turned up less when the tokenizer was being made."
 />
 
-## The one-line version
-
-When someone quotes a price, a context size or a speed in tokens, translate it back into words for the kind of text you have. That's the number you'll actually live with.
-
 <Sources>
-- Sennrich, Haddow & Birch, [“Neural Machine Translation of Rare Words with Subword Units”](https://arxiv.org/abs/1508.07909) (ACL 2016): byte-pair encoding for language models.
-- Petrov, La Malfa, Torr & Bibi, [“Language Model Tokenizers Introduce Unfairness Between Languages”](https://arxiv.org/abs/2305.15425) (NeurIPS 2023).
+- Petrov, La Malfa, Torr and Bibi, [Language Model Tokenizers Introduce Unfairness Between Languages](https://arxiv.org/abs/2305.15425) (NeurIPS 2023): the “up to 15 times”.
+- Sennrich, Haddow and Birch, [Neural Machine Translation of Rare Words with Subword Units](https://arxiv.org/abs/1508.07909) (ACL 2016): byte-pair encoding for language models.
+- OpenAI, [tiktoken](https://github.com/openai/tiktoken): the o200k_base tokenizer we counted with.
+- United Nations, [Universal Declaration of Human Rights](https://www.un.org/en/about-us/universal-declaration-of-human-rights): the paragraph. We took the other languages from the copies [Unicode](https://www.unicode.org/udhr/) keeps.
 </Sources>

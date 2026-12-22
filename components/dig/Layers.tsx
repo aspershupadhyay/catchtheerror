@@ -11,8 +11,7 @@ import copy from "@/content/dig.json";
 import { cap, count, fill } from "@/lib/dig/words";
 import type { Layer, PlanLesson } from "@/lib/plan";
 
-// A course as a hole in the ground. Each layer is one thing that's wrong and holds a skeleton; each of its lessons is
-// a bone. Point at a bone and its lesson lights up, point at a lesson and its bone does; dig them all up and the
+// A course as a hole in the ground. Each layer is a topic and holds a skeleton; each of its lessons is a bone. Point at a bone and its lesson lights up, point at a lesson and its bone does; dig them all up and the
 // animal stands there in colour.
 
 const bonesSaid = (n: number) => `${count(n)} bone${n === 1 ? "" : "s"}`;
@@ -79,8 +78,9 @@ function LayerRow({ layer: l, i, behind }: { layer: Layer; i: number; behind: st
         <div>
           {l.side ? <p className="turn">{c.side}</p> : null}
           <h2>{l.title}</h2>
-          {l.says ? <SlipLine says={l.says} /> : null}
           <p className="why">{l.blurb}</p>
+          {l.fault ? <p className="until">{fill(c.fault, { fault: l.fault.charAt(0).toLowerCase() + l.fault.slice(1) })}</p> : null}
+          {l.says ? <SlipLine says={l.says} /> : null}
           <details ref={box} open={!i}>
             <summary>{fill(c.lessons, { n: count(l.lessons.length) })}</summary>
             <ul>
@@ -108,16 +108,18 @@ function LayerRow({ layer: l, i, behind }: { layer: Layer; i: number; behind: st
   );
 }
 
-export default function Layers({ layers }: { layers: Layer[] }) {
+export default function Layers({ layers, rope }: { layers: Layer[]; /** you go down beside them in a bucket */ rope: boolean }) {
   // the rock a side tunnel is cut into is the layer above it
   const above = layers.map((_, i) => layers.slice(0, i).findLast((x) => !x.side)?.rock.bg ?? "var(--color-desk)");
   return (
     <>
-      <div className="lane" aria-hidden="true">
-        <div>
-          <Bucket />
+      {rope ? (
+        <div className="lane" aria-hidden="true">
+          <div>
+            <Bucket />
+          </div>
         </div>
-      </div>
+      ) : null}
       <ol>
         {layers.map((l, i) => (
           <LayerRow key={l.id} layer={l} i={i} behind={above[i]} />

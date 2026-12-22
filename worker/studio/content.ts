@@ -8,6 +8,8 @@ import {
   parseLesson,
   SLUG,
   type CourseData,
+  type FieldData,
+  type GoalData,
   type LessonMeta,
   type LibraryData,
   type ModuleData,
@@ -139,7 +141,7 @@ async function save(env: Env, actor: Actor, c: Change, state: { library: Library
 
 /** The library, every course file and the lesson slugs, at a ref: the state a change is applied to. */
 async function state(env: Env, ref: string) {
-  const library = (await readJson<LibraryData>(env, "content/library.json", ref)) ?? { courses: [] };
+  const library = (await readJson<LibraryData>(env, "content/library.json", ref)) ?? { fields: [], goals: [], courses: [] };
   const names = await git.listDir(env, "content/courses", ref);
   const courses: Record<string, CourseData> = {};
   await Promise.all(names.filter((n) => n.endsWith(".json")).map(async (n) => (courses[n.slice(0, -5)] = (await readJson<CourseData>(env, `content/courses/${n}`, ref))!)));
@@ -148,22 +150,26 @@ async function state(env: Env, ref: string) {
 }
 
 /** What makes a part a layer of the dig. All optional: a part without them is drawn from its title. */
-type Layer = Pick<ModuleData, "says" | "dino" | "side">;
-const layerOf = (p: Layer): Layer => ({ ...(p.says ? { says: p.says } : {}), ...(p.dino ? { dino: p.dino } : {}), ...(p.side ? { side: true } : {}) });
+type Layer = Pick<ModuleData, "fault" | "says" | "dino" | "side">;
+const layerOf = (p: Layer): Layer => ({ ...(p.fault ? { fault: p.fault } : {}), ...(p.says ? { says: p.says } : {}), ...(p.dino ? { dino: p.dino } : {}), ...(p.side ? { side: true } : {}) });
 
 /** A replanned course keeps each layer's extras: a part that doesn't mention them takes the ones it had, by title. */
 export const keepLayers = (before: ModuleData[], after: ModuleData[]): ModuleData[] =>
   after.map((m) => {
     const old = before.find((o) => o.title === m.title);
-    return { title: m.title, blurb: m.blurb, ...layerOf({ says: m.says ?? old?.says, dino: m.dino ?? old?.dino, side: m.side ?? old?.side }), lessons: m.lessons };
+    return { title: m.title, blurb: m.blurb, ...layerOf({ fault: m.fault ?? old?.fault, says: m.says ?? old?.says, dino: m.dino ?? old?.dino, side: m.side ?? old?.side }), lessons: m.lessons };
   });
 
 export type CourseInput = {
   slug?: string;
+  field: string;
   title: string;
   short: string;
   tagline: string;
   description: string;
+  outcomes: string[];
+  start: string;
+  dino: string;
   tone: CourseData["tone"];
   art: CourseData["cover"]["art"];
   parts?: (Layer & { title: string; blurb: string; lessons?: { title: string; question: string }[] })[];
@@ -182,12 +188,16 @@ export async function createCourse(env: Env, actor: Actor, i: CourseInput) {
   const parts = i.parts?.length ? i.parts : [{ title: "Part one", blurb: "The first ideas, in order.", lessons: [{ title: "The first lesson", question: "What is the one question this lesson answers?" }] }];
   const c: CourseData = {
     slug,
+    field: i.field,
     title: i.title,
     short: i.short,
     tagline: i.tagline,
     description: i.description,
+    outcomes: i.outcomes,
+    start: i.start,
     tone: i.tone,
     cover: { art: i.art },
+    dino: i.dino,
     modules: parts.map((p) => ({ title: p.title, blurb: p.blurb, ...layerOf(p), lessons: (p.lessons?.length ? p.lessons : [{ title: "To be planned", question: "What will this lesson answer?" }]).map((l) => ({ planned: l.title, question: l.question })) })),
   };
   const problems = checkCourse(c);
@@ -218,8 +228,10 @@ export async function saveCourse(env: Env, actor: Actor, slug: string, next: Cou
   const s = await state(env, ref);
   const prev = s.courses[slug];
   if (!prev) throw new ContentError(`There's no course called "${slug}".`, 404);
-  // writers can plan and reword, but colour, cover and removing written lessons are editor decisions
+  // writers can plan and reword, but where a course sits, its colour and cover, and removing written lessons are editor
+  // decisions
   if (!can(actor, "editor")) {
+    if (prev.field !== next.field) need(actor, "editor", "move a course to another field");
     if (prev.tone !== next.tone || prev.cover.art !== next.cover.art) need(actor, "editor", "change a course's colour or cover");
     const written = (c: CourseData) => c.modules.flatMap((m) => m.lessons.filter((l): l is string => typeof l === "string"));
     if (written(prev).some((l) => !written(next).includes(l))) need(actor, "editor", "take a written lesson out of a course");
@@ -234,8 +246,9 @@ export async function saveCourse(env: Env, actor: Actor, slug: string, next: Cou
 
 function describeCourseChange(a: CourseData, b: CourseData) {
   const out: string[] = [];
-  for (const k of ["title", "short", "tagline", "description", "tone"] as const) if (a[k] !== b[k]) out.push(`${k}: "${a[k]}" → "${b[k]}"`);
+  for (const k of ["title", "short", "tagline", "description", "field", "start", "dino", "tone"] as const) if (a[k] !== b[k]) out.push(`${k}: "${a[k]}" → "${b[k]}"`);
   if (a.cover.art !== b.cover.art) out.push(`cover: ${a.cover.art} → ${b.cover.art}`);
+  if (JSON.stringify(a.outcomes) !== JSON.stringify(b.outcomes)) out.push(`what you can do at the end: ${b.outcomes.join("; ")}`);
   const count = (c: CourseData) => `${c.modules.length} parts, ${c.modules.reduce((n, m) => n + m.lessons.length, 0)} lessons`;
   if (JSON.stringify(a.modules) !== JSON.stringify(b.modules)) out.push(`plan: ${count(a)} → ${count(b)}`);
   return out.length ? `Changes ${b.title}:\n${out.map((x) => `- ${x}`).join("\n")}` : `No visible change to ${b.title}.`;
@@ -264,7 +277,9 @@ export async function deleteCourse(env: Env, actor: Actor, slug: string, draft?:
   const s = await state(env, ref);
   const c = s.courses[slug];
   if (!c) throw new ContentError(`There's no course called "${slug}".`, 404);
-  const library = { ...s.library, courses: s.library.courses.filter((x) => x !== slug) };
+  // it leaves the goals it was part of too, and a goal with nothing left goes with it
+  const goals = s.library.goals.map((g) => ({ ...g, courses: g.courses.filter((x) => x !== slug) })).filter((g) => g.courses.length);
+  const library = { ...s.library, goals, courses: s.library.courses.filter((x) => x !== slug) };
   const courses = { ...s.courses };
   delete courses[slug];
   return save(
@@ -273,6 +288,17 @@ export async function deleteCourse(env: Env, actor: Actor, slug: string, draft?:
     { kind: "remove", slug, draft, title: `Remove course: ${c.title}`, summary: `Takes "${c.title}" out of the library. Its written lessons stay in content/lessons and can be moved to another course.`, files: { [`content/courses/${slug}.json`]: null, "content/library.json": json(library) } },
     { ...s, library, courses },
   );
+}
+
+/** Replaces the library's fields, its goals, or both. A field with courses in it can't go until they've moved. */
+export async function updateLibrary(env: Env, actor: Actor, a: { fields?: FieldData[]; goals?: GoalData[]; draft?: number }) {
+  need(actor, "editor", "change the library's fields and goals");
+  if (!a.fields && !a.goals) throw new ContentError("Give the fields, the goals, or both.");
+  const { ref } = await base(env, a.draft);
+  const s = await state(env, ref);
+  const library: LibraryData = { fields: a.fields ?? s.library.fields, goals: a.goals ?? s.library.goals, courses: s.library.courses };
+  const what = [a.fields && `Fields: ${library.fields.map((f) => f.title).join(", ")}.`, a.goals && `Goals: ${library.goals.map((g) => `${g.title} (${g.courses.join(", ")})`).join("; ")}.`].filter(Boolean).join("\n");
+  return save(env, actor, { kind: "library", slug: "shelves", draft: a.draft, title: "Edit fields and goals", summary: what, files: { "content/library.json": json(library) } }, { ...s, library });
 }
 
 /** Adds a planned lesson (a title and the question it will answer) to a part of a course. */
@@ -285,6 +311,12 @@ export async function planLesson(env: Env, actor: Actor, a: { course: string; pa
   m.lessons.splice(at, 0, { planned: a.title, question: a.question });
   return saveCourse(env, actor, a.course, c, a.draft, `Plans "${a.title}" in ${c.title}, part ${a.part} (${m.title}), place ${at + 1}: ${a.question}`);
 }
+
+/** An emptied search title means "use the lesson's own". */
+const tidy = (m: LessonMeta): LessonMeta => {
+  const { seo, ...rest } = m;
+  return seo?.trim() ? { ...rest, seo } : rest;
+};
 
 export type LessonInput = Omit<LessonMeta, "slug" | "published" | "updated"> & { slug?: string };
 
@@ -301,7 +333,7 @@ export async function writeLesson(env: Env, actor: Actor, a: { course: string; p
   if (!m) throw new ContentError(`${c.title} has ${c.modules.length} parts; there's no part ${a.part}.`);
   const slug = a.meta.slug?.trim() || slugify(a.meta.short || a.meta.title);
   if (s.lessons.has(slug)) throw new ContentError(`A lesson called "${slug}" already exists. Use update_lesson to change it.`, 409);
-  const meta: LessonMeta = { ...a.meta, slug, published: today() };
+  const meta = tidy({ ...a.meta, slug, published: today() });
   const problems = checkLessonMeta(meta);
   if (!a.body || a.body.trim().length < 200) problems.push("the lesson body is too short to publish (under 200 characters)");
   if (problems.length) throw new ContentError("The lesson isn't ready yet.", 422, problems);
@@ -332,7 +364,7 @@ export async function updateLesson(env: Env, actor: Actor, slug: string, a: { me
   const src = await git.readFile(env, `content/lessons/${slug}.mdx`, ref);
   if (src === null) throw new ContentError(`There's no lesson called "${slug}".`, 404);
   const cur = parseLesson(src);
-  const meta: LessonMeta = { ...cur.meta, ...(a.meta ?? {}), slug, published: cur.meta.published, updated: today() };
+  const meta = tidy({ ...cur.meta, ...(a.meta ?? {}), slug, published: cur.meta.published, updated: today() });
   const problems = checkLessonMeta(meta);
   if (problems.length) throw new ContentError("That change breaks the lesson's rules.", 422, problems);
   const body = a.body ?? cur.body;

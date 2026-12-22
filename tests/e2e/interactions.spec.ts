@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import dig from "../../content/dig.json" with { type: "json" };
 import plan from "../../content/courses/ai.json" with { type: "json" };
+import site from "../../content/site.json" with { type: "json" };
 
 test("search: the shortcut opens it, typing finds a lesson, Enter opens it", async ({ page, isMobile }) => {
   await page.goto("/");
@@ -108,15 +109,6 @@ test("the course: a bone is its lesson", async ({ page, isMobile }) => {
   await expect(page).toHaveURL(/\/learn\/ai\/(counting-letters|what-comes-next|how-far-back)$/);
 });
 
-test("every course: only the ones with something to read, each a hole to climb into", async ({ page }) => {
-  await page.goto("/learn");
-  await expect(page.locator(".holes > li")).toHaveCount(2);
-  await expect(page.getByText(/System design/)).toHaveCount(0); // nothing written in it yet
-  await page.locator(".holes > li").nth(1).getByRole("link", { name: dig.library.go }).click();
-  await expect(page).toHaveURL(/\/learn\/web$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How the web works");
-});
-
 test("words: typing keeps the ones that match, and an address opens on its word", async ({ page }) => {
   await page.goto("/glossary#token");
   await expect(page.locator("#token")).toBeInViewport();
@@ -133,11 +125,11 @@ test("words: typing keeps the ones that match, and an address opens on its word"
 test("menu: the three places, with the one you're in marked", async ({ page }) => {
   await page.goto("/glossary");
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveText(["Course", "Words", "About"]);
-  await expect(menu.getByRole("link", { name: "Words" })).toHaveAttribute("aria-current", "page");
-  await menu.getByRole("link", { name: "Course" }).click();
-  await expect(page).toHaveURL(/\/learn\/ai$/);
-  await expect(menu.getByRole("link", { name: "Course" })).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("link")).toHaveText(site.nav.map((n) => n.label));
+  await expect(menu.getByRole("link", { name: "Glossary" })).toHaveAttribute("aria-current", "page");
+  await menu.getByRole("link", { name: "Courses" }).click();
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(menu.getByRole("link", { name: "Courses" })).toHaveAttribute("aria-current", "page");
 });
 
 test("footer: where the names come from, and the channels open in a new tab", async ({ page }) => {
@@ -150,23 +142,18 @@ test("footer: where the names come from, and the channels open in a new tab", as
   await expect(yt).toHaveAttribute("rel", /noopener/);
 });
 
-test("lesson kit: checkpoints lock, steps move, tabs switch, the dial recalculates", async ({ page, isMobile }) => {
+test("lesson kit: one question at the end, code tabs switch, the dial recalculates", async ({ page, isMobile }) => {
   await page.goto("/learn/ai/softmax");
 
-  // a checkpoint locks on one tap and explains itself
-  const cp = page.locator("[data-checkpoint]").filter({ hasText: "Add 10 to every score" });
-  await cp.getByRole("button", { name: "Nothing changes" }).click();
-  await expect(cp.getByText("Right.")).toBeVisible();
-  await expect(cp).toHaveAttribute("data-answered", /.*/);
-  // the first tap counts: the other answers lock
-  await expect(cp.getByRole("button", { name: "They even out" })).toHaveAttribute("aria-disabled", "true");
-
-  // step-through
-  const steps = page.getByRole("region", { name: "Softmax, one step at a time" });
-  await expect(steps.getByText("Step 1 of 4")).toBeVisible();
-  await steps.getByRole("button", { name: "Next step" }).click();
-  await expect(steps.getByText("Step 2 of 4")).toBeVisible();
-  await expect(steps.getByText("Raise e to each score", { exact: true })).toBeVisible();
+  // the last question can't be checked until something's picked, then says which was right and why
+  const quiz = page.locator("form.quiz");
+  await expect(quiz.getByRole("button", { name: "Check answer" })).toBeDisabled();
+  await quiz.getByText("100%", { exact: true }).click();
+  await quiz.getByRole("button", { name: "Check answer" }).click();
+  await expect(quiz.getByText("Not quite.")).toBeVisible();
+  await quiz.getByText("Just under 50%").click();
+  await quiz.getByRole("button", { name: "Check answer" }).click();
+  await expect(quiz.getByText("Correct.")).toBeVisible();
 
   // code tabs, by mouse and by keyboard
   const tabs = page.getByRole("tablist", { name: "Versions of this example" });

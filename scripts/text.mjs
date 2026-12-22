@@ -1,0 +1,68 @@
+// After the build: everything we've written, as plain Markdown, for AI assistants and anyone else who'd rather not have
+// the pictures. out/learn/<course>/<lesson>.md sits beside each lesson's page, out/learn/<course>.md beside each course's,
+// and out/llms-full.txt is all of it in one file. The words come from content/snapshot.json, the same files the pages
+// are built from; how each block reads is in lib/markdown.ts.
+//
+// Usage: node scripts/text.mjs [dir=out]
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+// the site's own imports, the way TypeScript reads them: "@/lib/x" and "./x" are .ts files
+const root = join(import.meta.dirname, "..");
+registerHooks({
+  resolve: (name, context, next) =>
+    next(name.startsWith("@/") ? pathToFileURL(join(root, `${name.slice(2)}.ts`)).href : /^\.\.?\/[\w/-]+$/.test(name) ? `${name}.ts` : name, context),
+});
+const { plainLesson } = await import("../lib/markdown.ts");
+
+const dir = process.argv[2] ?? "out";
+const { library, courses, site, lessons, bodies } = JSON.parse(readFileSync(join(root, "content/snapshot.json"), "utf8"));
+const absolute = (path) => new URL(path, site.site.url).toString();
+const save = (path, text) => {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), `${text.trim()}\n`);
+};
+const list = (items) => items.map((x) => `- ${x}`).join("\n");
+
+const lessonText = (slug, course) => {
+  const m = lessons[slug];
+  return `# ${m.title}
+
+> ${m.question} ${m.answer}
+
+- Page: ${absolute(`/learn/${course.slug}/${slug}`)}
+- Course: ${course.title} (${absolute(`/learn/${course.slug}`)})
+- Published ${m.published}${m.updated ? `, updated ${m.updated}` : ""} by ${site.site.name}. Free to read, about ${m.minutes} minutes.
+
+After this lesson you can:
+
+${list(m.learn)}
+
+${plainLesson(bodies[slug], absolute)}`;
+};
+
+const full = [];
+let n = 0;
+for (const c of library.courses.map((slug) => courses[slug])) {
+  const written = c.modules.flatMap((m) => m.lessons.filter((x) => typeof x === "string"));
+  if (!written.length) continue;
+  const parts = c.modules
+    .map((m) => {
+      const rows = m.lessons.map((x) => (typeof x === "string" ? `- [${lessons[x].title}](${absolute(`/learn/${c.slug}/${x}`)}): ${lessons[x].question}` : `- ${x.planned}: ${x.question} (planned)`));
+      return `### ${m.title}\n\n${m.blurb}\n\n${rows.join("\n")}`;
+    })
+    .join("\n\n");
+  const text = `# ${c.title}\n\n> ${c.description}\n\nBy the end, you can:\n\n${list(c.outcomes)}\n\nWhat you need first: ${c.start}\n\n## Lessons\n\n${parts}`;
+  save(`learn/${c.slug}.md`, text);
+  full.push(text);
+  for (const slug of written) {
+    const lesson = lessonText(slug, c);
+    save(`learn/${c.slug}/${slug}.md`, lesson);
+    full.push(lesson);
+    n++;
+  }
+}
+save("llms-full.txt", `# ${site.site.name}\n\n> ${site.site.description}\n\n${full.join("\n\n---\n\n")}`);
+console.log(`text: ${n} lessons as Markdown`);

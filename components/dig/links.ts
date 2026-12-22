@@ -12,5 +12,5 @@ const lesson = (play: Game) => {
 };
 const [letters, order, memory] = (["letters", "order", "memory"] as const).map(lesson);
 
-export const PLAY_LINKS: GameLinks = { letters: letters.href, order: order.href, memory: memory.href, home: "/", course: `${memory.course.href}#layer-2` };
+export const PLAY_LINKS: GameLinks = { letters: letters.href, order: order.href, memory: memory.href, course: `${memory.course.href}#layer-2` };
 export const PLAY_SLUGS: Record<Game, string> = { letters: letters.slug, order: order.slug, memory: memory.slug };

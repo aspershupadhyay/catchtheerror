@@ -7,14 +7,14 @@ The rules every page follows. The tokens live in `styles/globals.css`, the pictu
 
 ## The idea
 
-You get a tiny AI that's terrible at everything, and you fix it one mistake at a time. Everything on the site comes from
-that:
+You learn something by getting it wrong first and seeing why. The words say plainly that this is a place to learn; the
+pictures are what make it ours. Everything on the site comes from that:
 
 - **The AI's mistakes are dinosaurs.** A name turns into an animal by its spelling (`components/dig/dino.ts`). Real name
   parts give real features (`cera` is horns, `stego` is plates); letters that don't belong tangle the legs and eyes. So
   a visitor sees how wrong a name is before anybody explains it.
-- **The course is a hole.** A page starts on the grass and goes down through layers of rock. Each layer is one thing
-  wrong with the AI, and each hides a skeleton with a bone for every lesson.
+- **Every course has an animal,** and a course is a hole: it starts on the grass and goes down through layers of rock.
+  Each layer is one part, and hides a skeleton with a bone for every lesson.
 - **What the AI says is on a slip of paper,** slightly crooked, with a red caret under the part that's wrong. That's the
   logo's caret, used for the same reason. One component draws it everywhere (`components/dig/SlipLine.tsx`).
 
@@ -33,6 +33,11 @@ version.
 
 - Flat colour, one ink outline, halftone dots for shade. No gradients, no soft shadows, no texture photos.
 - Pictures are drawn only while they're on screen, and still ones only once.
+- Animals move for a few seconds, then rest, and set off again when somebody points at them, types or scrolls back
+  (`clock()` in `components/dig/canvas.ts`). Nothing may move by itself for longer than five seconds: it's WCAG 2.2.2, and
+  a page that's only being read should cost a phone nothing. Eyes are open when they stop.
+- A herd is cut out of paper: each animal is drawn on its own sheet, the sheets slide, and one animal is redrawn per
+  frame (`cutOut()` in `components/dig/pictures.ts`). The land behind is painted once per size and scheme.
 - Every picture has words beside it that say the same thing, and `prefers-reduced-motion` goes straight to the result.
 - Names never sit under an animal's horns, and text never depends on what's behind it.
 
@@ -108,19 +113,21 @@ else. Only Newsreader's upright file is preloaded; its italic loads only on a pa
 
 - **One big button on a screen** (`.go`): solid, in the words' own colour, with the ground's colour for its text, so it
   works on every layer. Anything else you can press is an outline or an underlined word.
-- **A field is plain paper.** No label floating inside, no glowing ring: the caret is enough when it's typed in. Keyboard
+- **A field you type in is plain paper.** No label floating inside, no glowing ring: the caret is enough when it's typed in. Keyboard
   focus still shows an outline on everything.
 - **Links in text are underlined** in the text's own colour. A menu item has a red line under it when you're there.
 - Everything you can tap is at least 44px tall.
 
 ## The pages
 
-- **Home** (`app/(site)/page.tsx`): the game's first screen, then the way down with one layer open at a time, then the AI
-  at the bottom, talking. Until a name is typed the AI has had a go at "Maria".
-- **The course** (`app/(site)/learn/[course]/page.tsx`, `components/dig/Layers.tsx`): a scene, a key to the bones, the
-  layers, the bottom. A layer's lessons are in a plain `<details>`; the first is open. Pointing at a bone names its
+- **Home** (`app/(site)/page.tsx`): what this is in one line, over every course's animal walking. Then the courses you can
+  start (a band each), the ones coming (a line each), the goals, how a lesson goes with a real guess to make, and the
+  first AI lesson, which takes your name with you.
+- **Every course** (`/learn`): the same bands and lines, by subject. `components/library/Course.tsx` draws both pages'.
+- **The course** (`app/(site)/learn/[course]/page.tsx`, `components/dig/Layers.tsx`): a scene with its animal, what you can
+  do by the end, what you need first, the layers, then where to go next. A layer's lessons are in a plain `<details>`; the first is open. Pointing at a bone names its
   lesson and the other way round.
-- **A lesson you play** (`components/dig/Stage.tsx`): the scene fills the screen and the menu gives way to "Fix 1 of 3".
+- **A lesson you play** (`components/dig/Stage.tsx`): the scene fills the screen and the menu gives way to "Lesson 1 of 3".
   The notes under it are short, on sand, with the AI's slips beside them. A name typed before the game has loaded is
   kept, and hatches when it arrives.
 - **Words** (`/glossary`), **About**, **Logo** (`/brand`) and the page that doesn't exist each have their own scene.
@@ -138,8 +145,14 @@ Every visual a lesson can use, in `components/mdx/kit/` and `components/mdx/Code
 what each is for, is `BLOCKS` in `lib/lesson-rules.ts`: the Studio's editor and Claude (through the MCP server) read
 the same list, so a new block shows up in both.
 
-- **One look:** paper with an ink line round it (the `inked` utility), a plain sentence for a title, the course's colour
-  in charts and tools, red only for a mistake. The key idea is a yellow block, once or twice a lesson.
+- **One look:** a tool, chart or question is paper: an ink line and square corners (the `inked` utility). A button or a box
+  you type in has round corners, so you can tell what's for pressing. An aside isn't paper: it has a bar down its side
+  (red for the true story, ink for advice). A formula stands on the page by itself. The course's colour is for charts and
+  tools, red only for a mistake. The key idea is a yellow block, once or twice a lesson.
+- **What moves** (`Flow`, `Runs`, `Pieces`, `Guess`) is CSS or a few lines of our own, starts when it's scrolled to, can be
+  played again, and shows its finished state with `prefers-reduced-motion`.
+- **Every block has a plain-text version** (`SAY` in `lib/markdown.ts`), because each lesson is also served as Markdown at
+  its own address plus `.md`. A test fails if a new block doesn't.
 - **A common belief** (`Mistake`) is a slip of paper with "Nope" stamped on it, the same slip the AI's words are on.
 - **Code** is a dark box in both modes. Fences take `file=` and `mark=`; ` ```output ` joins the box above; ` ```diff `
   and ` ```console ` have their own styles; `<CodeTabs>` shows one version at a time. Highlighting happens at build time.
@@ -164,6 +177,15 @@ bone lit. Under it is the reader (`components/reader/`, styled by `styles/reader
 - **Definitions:** `<Term id>` (from the glossary) and `<Def d="…">` (this lesson only) open in the margin.
 - **Figures:** `<Figure caption="…">` opens full size over the page.
 - Reaching the end marks the lesson read, and its bone turns cream on the course page.
+
+## Being found
+
+- **Search engines:** every page has its own title, description, address and sharing picture. The structured data
+  (`lib/seo.ts`) says what each page is: a course with its outcomes, a lesson with its question, answer and dates, a
+  glossary term. It only says what the page shows.
+- **AI assistants:** `/llms.txt` is a map of the library, `/llms-full.txt` is all of it, and every lesson is Markdown at
+  `<its address>.md`, linked from the page. `app/robots.ts` lets them in.
+- **Soon after a change:** a deploy tells the engines that use IndexNow which pages changed (`scripts/indexnow.mjs`).
 
 ## Links and downloads
 

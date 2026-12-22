@@ -32,8 +32,8 @@ function useDrawing<T extends Kept>(start: (cv: HTMLCanvasElement, draw: Drawer)
   return { cv, pic };
 }
 
-export function Scene({ name }: { name: SceneName }) {
-  const { cv } = useDrawing((c, m) => m.scene(c, name));
+export function Scene({ name, dinos = [] }: { name: SceneName; /** who's in it, by name; nobody named means you */ dinos?: string[] }) {
+  const { cv } = useDrawing((c, m) => m.scene(c, name, dinos));
   return <canvas ref={cv} aria-hidden="true" className="land" />;
 }
 
@@ -53,6 +53,13 @@ export function Bucket() {
   return <canvas ref={cv} aria-hidden="true" />;
 }
 
+/** one animal, breathing, wherever a course needs a face */
+export function Animal({ name }: { name: string }) {
+  const { cv } = useDrawing((c, m) => m.animal(c, name));
+  return <canvas ref={cv} aria-hidden="true" className="beast" />;
+}
+
+/** the animal a word makes when our AI reads its spelling */
 export function WordAnimal({ word }: { word: string }) {
   const { cv } = useDrawing((c, m) => m.word(c, word));
   return <canvas ref={cv} aria-hidden="true" />;

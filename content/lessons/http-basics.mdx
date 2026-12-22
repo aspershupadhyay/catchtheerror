@@ -2,114 +2,132 @@ export const meta = {
   slug: "http-basics",
   title: "How HTTP works",
   description:
-    "Every page, app and API call is the same short exchange: a request and a response. Methods, status codes and headers, and how to read all three.",
+    "Every page and app uses the same short conversation. Methods, headers and codes like 404, and why one plain link deleted people’s work in 2005.",
+  seo: "How HTTP works: requests, methods and status codes",
   question: "What do a browser and a server actually say to each other?",
+  answer:
+    "HTTP is a request and a response. The request names a method, such as GET or POST, and a path. The response starts with a status code: 2xx worked, 3xx moved, 4xx means the request was wrong, 5xx means the server was.",
+  learn: [
+    "read a request and a response line by line",
+    "tell from the code whose problem it is",
+    "choose a method that’s safe to retry",
+  ],
+  template: "idea",
   myth: "An error code means the server is broken.",
-  minutes: 8,
+  minutes: 5,
   level: "Starter",
   published: "2026-12-15",
+  updated: "2026-12-22",
   short: "How HTTP works",
   cover: { art: "exchange", tone: "lilac", title: "HTTP", kicker: "ask, then answer" },
 };
 
-Almost everything you do online, loading a page, sending a message, an app refreshing its feed, is the same small exchange repeated. One side asks. The other answers. The rules for that exchange are **HTTP**, and they're simple enough to read by eye.
+<Story when="6 May 2005" source="37signals, who made Backpack" href="https://signalvnoise.com/archives2/google_web_accelerator_hey_not_so_fast_an_alert_for_web_app_designers">
+People who used an app called Backpack said their pages were disappearing. Nobody had deleted anything.
 
-## A request has four parts
+It turned out they’d installed a new Google tool that made browsing faster by opening the links on a page before you clicked them. All the links, including the ones that said “delete this”. The “are you sure?” box didn’t help. The tool ignored it.
+</Story>
+
+<Guess
+  question="How should “delete this” have been built?"
+  options={["With a scarier warning", "As a request that says it changes something", "Hidden in a menu"]}
+  answer={1}
+  explain="A plain link sends a GET, which means “just show me”. Anything may open a GET whenever it likes. A delete should be sent as a DELETE or a POST, and nothing opens those on its own."
+/>
+
+Every page, app and message uses the same short conversation: one side asks, the other answers. The rules are called **HTTP**, and you can read them by eye.
+
+## Ask, then answer
+
+Here’s somebody saving a note. This is the whole request:
 
 ```http
 POST /api/notes HTTP/1.1
 Host: example.com
 Content-Type: application/json
-Authorization: Bearer <token>
 
 {"title": "Buy milk"}
 ```
 
-1. **Method** (`POST`): what kind of action this is.
-2. **Path** (`/api/notes`): what it's about.
-3. **Headers**: extra facts about the request, one per line. Who's asking, what format the body is in, what formats are welcome back.
-4. **Body**: the data being sent, if any. A plain page load has none.
-
-## A response has three
+The first word is the **method**: what you want done. Then the **path**: what you want it done to. Then **headers**, which are facts about the request, and last the **body**, which is the thing you’re sending. The answer looks much the same, with a code at the top instead of a method:
 
 ```http
 HTTP/1.1 201 Created
-Content-Type: application/json
 Location: /api/notes/42
 
 {"id": 42, "title": "Buy milk"}
 ```
 
-A **status code** that sums up what happened, **headers** describing the answer, and a **body** with the thing itself.
+## The method is a promise
 
-## Methods: say what you mean
-
-| Method | Means | Safe to repeat? |
+| Method | Says | Safe to send twice? |
 | --- | --- | --- |
-| `GET` | Read something. Changes nothing. | Yes |
-| `POST` | Create something, or trigger an action | No: twice may create two |
-| `PUT` | Replace this thing with what I'm sending | Yes: same result each time |
-| `PATCH` | Change part of this thing | Depends on the change |
-| `DELETE` | Remove this thing | Yes: it stays deleted |
+| `GET` | Show me this. Change nothing. | Yes |
+| `POST` | Make something, or do something | No. You might get two. |
+| `PUT` | Replace this with what I’m sending | Yes |
+| `PATCH` | Change part of this | It depends on the change |
+| `DELETE` | Get rid of this | Yes. It stays gone. |
 
-The last column has a name, **idempotency**, and it matters more than it sounds. Networks drop connections. When a request times out, the client doesn't know whether it arrived. If the method is safe to repeat, it can simply try again. If it isn't, a retry might charge a card twice.
+The last column is what saves you when the network drops. Watch what happens to a payment when an answer goes missing:
 
-<Fix title="Do this instead">
-Never use `GET` for anything that changes data. Browsers, link previews and crawlers all feel free to fetch a `GET` link whenever they like.
-</Fix>
+<Flow
+  label="Paying twice by accident"
+  lanes={["The app", "The bank"]}
+  steps={[
+    { from: 0, to: 1, says: "POST /pay, 20 dollars" },
+    { from: 1, to: 1, says: "Takes 20 dollars" },
+    { from: 1, to: 0, says: "201 Created, lost on the way", bad: true },
+    { from: 0, to: 1, says: "No answer. POST /pay again" },
+    { from: 1, to: 1, says: "Takes 20 more", bad: true },
+  ]}
+  caption="The app can’t tell “it never arrived” from “it worked and the answer got lost”. So good payment systems send a unique key with each payment, and the bank ignores a key it’s already seen."
+/>
 
-## Status codes: whose move is it?
+## The code says whose move it is
 
-The first digit tells you almost everything.
+The first digit tells you nearly everything.
 
-| Range | Means | Examples |
+| Code | Means | You’ll meet |
 | --- | --- | --- |
-| `2xx` | It worked | `200 OK`, `201 Created`, `204 No Content` |
-| `3xx` | Look somewhere else | `301 Moved Permanently`, `304 Not Modified` |
-| `4xx` | The request was the problem | `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `429 Too Many Requests` |
-| `5xx` | The server was the problem | `500 Internal Server Error`, `502 Bad Gateway`, `503 Service Unavailable` |
+| `2xx` | It worked | `200 OK`, `201 Created` |
+| `3xx` | Look over there | `301 Moved`, `304 Not Modified` |
+| `4xx` | Something’s wrong with what you asked | `401` sign in, `403` not allowed, `404` no such thing, `429` slow down |
+| `5xx` | Something’s wrong at our end | `500` it broke, `503` too busy |
 
-<Mistake title="“An error code means the server is broken.”">
-Only the `5xx` family says that. A `4xx` means the server is working fine and is telling *you* something: the address is wrong (`404`), you're not signed in (`401`), you're signed in but not allowed (`403`), or you're asking too often (`429`). Changing the request fixes a `4xx`. Waiting, or the people who run the server, fix a `5xx`.
+<Mistake title="“A 404 means the website is broken.”">
+The server’s fine. It heard you, looked, and there’s nothing at that address. Only the codes that start with 5 mean the server has a problem.
 </Mistake>
 
-<Key>4xx: fix the request. 5xx: it's not you.</Key>
+<Key>Starts with 4: change what you asked for. Starts with 5: it isn’t you.</Key>
 
-## The server doesn't remember you
+## It forgets you every time
 
-HTTP is **stateless**: each request stands alone, and the server keeps no memory of the last one. Staying signed in works because your browser sends proof of who you are with *every* request, usually a cookie or a token in a header. That's also why a stolen cookie is as good as a stolen password while it lasts.
+The server doesn’t remember the last thing you said. Every request stands on its own. You stay signed in because your browser sends proof of who you are with every single one, usually in a cookie. It’s also why a stolen cookie is as good as a stolen password while it lasts.
 
-## Try it
-
-You can have this conversation by hand. `curl` is on almost every computer, and `-i` prints the response's status line and headers above the body:
-
-```bash
-curl -i https://example.com/
-```
-
-Then ask for a page that doesn't exist and watch the first line change:
+<AtWork>
+Nearly every job that touches software reads these. A support person sees “403” and knows it’s about permissions, before anybody opens the code. A developer decides whether it’s safe to retry. You can have the conversation by hand in a terminal, on almost any computer:
 
 ```bash
 curl -i https://example.com/nope
 ```
 
+The first line that comes back is the code.
+</AtWork>
+
 <Quiz
-  question="A payment request times out and you don't know if it went through. Which design makes it safe for the app to retry?"
+  question="A payment request gets no answer. How can the app safely try again?"
   options={[
-    "Send it as a GET so it can be repeated",
-    "Send the POST with a unique key, so the server can spot a repeat and not charge twice",
-    "Retry faster, before the first one lands",
-    "Return 200 no matter what happened",
+    "Send it as a GET, because those are safe to repeat",
+    "Send the same unique key, so the bank can spot a repeat",
+    "Try again faster",
+    "Wait an hour first",
   ]}
   answer={1}
-  explain="POST isn't safe to repeat by default. A unique key sent with the request (often called an idempotency key) lets the server recognise a retry and return the first result instead of acting again."
+  explain="A POST isn’t safe to send twice on its own. With a key, often called an idempotency key, the bank recognises the second one and sends back the first result."
 />
 
-## The one-line version
-
-Read the method to see what was asked, the first digit of the status to see whose move it is, and the headers for everything else.
-
 <Sources>
+- 37signals, [Google Web Accelerator: Hey, not so fast](https://signalvnoise.com/archives2/google_web_accelerator_hey_not_so_fast_an_alert_for_web_app_designers) (2005): the disappearing pages.
 - IETF, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) (2022): the standard itself; sections 9 (methods) and 15 (status codes).
 - MDN Web Docs, [“An overview of HTTP”](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview).
 - MDN Web Docs, [HTTP response status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status).

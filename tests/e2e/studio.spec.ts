@@ -117,6 +117,7 @@ test.describe("the studio", () => {
       ["/admin/new-course", "/admin/new-course", "New course"],
       ["/admin/course?new=1", "/admin/new-course", "New course"],
       ["/admin/course?slug=web", "/admin/course?slug=web", "Contents"],
+      ["/admin/library", "/admin/library", "Fields and goals"],
       ["/admin/claude", "/admin/claude", "Connect Claude"],
       ["/admin/account#claude", "/admin/claude", "Connect Claude"],
       ["/admin/account", "/admin/account", "Account"],
@@ -128,7 +129,7 @@ test.describe("the studio", () => {
     }
   });
 
-  test("new course: three steps, the cover drawn as you type, and what's left to fix", async ({ page, isMobile }) => {
+  test("new course: four steps, the cover drawn as you type, and what's left to fix", async ({ page, isMobile }) => {
     await page.goto("/admin/new-course");
     const cover = page.getByRole("img", { name: /Cover:/ });
     await page.getByRole("textbox", { name: "Short name", exact: true }).fill("Data");
@@ -136,12 +137,66 @@ test.describe("the studio", () => {
     await expect(page.getByText("/learn/data", { exact: false }).first()).toBeAttached();
     await page.getByRole("radio", { name: "lilac" }).click();
     await expect(cover.locator("img")).toHaveAttribute("src", /-lilac\.svg$/);
-    if (!isMobile) await expect(page.getByRole("navigation", { name: "Steps" })).toContainText("Colour and cover");
+    if (!isMobile) await expect(page.getByRole("navigation", { name: "Steps" })).toContainText(/Colour and cover.*Where it gets you.*Sketch the plan/);
     // nothing is red until you try to save; then it says what's left
     await expect(page.getByText(/to fix ·/)).toBeVisible();
   });
 
-  for (const path of ["/admin", "/admin/review", "/admin/site", "/admin/team", "/admin/activity", "/admin/account", "/admin/claude", "/admin/new-course", "/admin/course?slug=web", "/admin/lesson?slug=http-basics"]) {
+  test("lesson editor: a new lesson starts as an empty one of its kind, and the parts it needs are checked", async ({ page }) => {
+    await page.goto("/admin/lesson?course=web&part=1");
+    const text = page.getByRole("textbox", { name: "Lesson text (Markdown with blocks)" });
+    const kind = page.getByRole("combobox", { name: "Kind of lesson" });
+    await expect(text).toHaveValue(/<Story/);
+    const idea = await text.inputValue();
+    await kind.click();
+    await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(3); // the played kind is written in code
+    await page.getByRole("listbox").getByRole("option").nth(1).click();
+    await expect(text).not.toHaveValue(idea);
+    // once there are words of yours in it, changing the kind leaves them alone
+    await text.fill("Mine.");
+    await kind.click();
+    await page.getByRole("listbox").getByRole("option").first().click();
+    await expect(text).toHaveValue("Mine.");
+    await expect(page.getByRole("textbox", { name: "The short answer" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Afterwards, you can, 2" })).toBeVisible();
+  });
+
+  test("course editor: its field, its animal, and what you can do at the end", async ({ page }) => {
+    await page.goto("/admin/course?slug=web");
+    const web = snapshot.courses.web;
+    await expect(page.getByRole("combobox", { name: "Field" })).toHaveText(snapshot.library.fields.find((f) => f.slug === web.field)!.title);
+    await expect(page.getByRole("textbox", { name: "Its animal" })).toHaveValue(web.dino);
+    await expect(page.getByRole("textbox", { name: "By the end, you can", exact: true })).toHaveValue(web.outcomes[0]);
+    await expect(page.getByRole("textbox", { name: "What you need first" })).toHaveValue(web.start);
+    await page.getByRole("textbox", { name: "By the end, you can", exact: true }).fill("x");
+    await expect(page.getByText(/to fix/).filter({ visible: true }).first()).toBeVisible();
+  });
+
+  test("fields and goals: add one, and it won't save until it's right", async ({ page }) => {
+    let sent: Record<string, unknown> | null = null;
+    await page.route("**/admin/api/library", async (r) => {
+      sent = r.request().postDataJSON();
+      await r.fulfill({ json: { draft: 9 } });
+    });
+    await page.goto("/admin/library");
+    const { fields } = snapshot.library;
+    const save = page.getByRole("button", { name: /^Save/ });
+    await expect(save).toBeDisabled();
+    await page.getByRole("button", { name: "+ Add" }).first().click();
+    await expect(page.getByText("Before it can be saved")).toBeVisible();
+    await expect(save).toBeDisabled();
+    const added = (name: string) => page.getByRole("textbox", { name, exact: true }).nth(fields.length);
+    await added("Slug").fill("design");
+    await added("Title").fill("Design");
+    await added("Blurb").fill("Making things people can use.");
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(page.getByText("Saved to draft #9.")).toBeVisible();
+    expect((sent!.fields as unknown[]).at(-1)).toEqual({ slug: "design", title: "Design", blurb: "Making things people can use." });
+    expect(sent).not.toHaveProperty("goals"); // only what changed is sent
+  });
+
+  for (const path of ["/admin", "/admin/review", "/admin/library", "/admin/site", "/admin/team", "/admin/activity", "/admin/account", "/admin/claude", "/admin/new-course", "/admin/course?slug=web", "/admin/lesson?slug=http-basics"]) {
     test(`${path}: no accessibility problems, nothing wider than the screen`, async ({ page }) => {
       await page.goto(path);
       await page.waitForLoadState("networkidle");

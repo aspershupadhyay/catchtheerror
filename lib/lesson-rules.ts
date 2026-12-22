@@ -1,14 +1,52 @@
-// The house rules for a lesson's text, and the building blocks a lesson can use. Pure functions, no imports: the build
+// The house rules for a lesson's text, the building blocks it can use, and the templates that say which blocks come in
+// which order. Pure functions, no imports: the build
 // (lib/studio.ts), the studio's editor in the browser and the MCP server in the Worker all check a lesson the same way.
 
 /** The interactive tools a lesson can embed. Each is a React component in components/mdx/Calculators.tsx. */
 export const LABS = ["CompoundingCalc", "TokenCost", "LeadCheck", "UrlAnatomy", "BlastRadius", "TemperatureDial"] as const;
 
 /** Visual blocks from the lesson kit (components/mdx/kit): each counts as something to look at or touch. */
-export const VISUALS = ["LineChart", "Bars", "DataTable", "Formula", "Steps", "Compare", "Stats", "CodeTabs"] as const;
+export const VISUALS = ["Flow", "Runs", "Pieces", "LineChart", "Bars", "DataTable", "Formula", "Steps", "Compare", "Stats", "CodeTabs"] as const;
 
 /** Everything a lesson's text can contain beyond plain Markdown, with a snippet to insert. */
 export const BLOCKS = [
+  {
+    name: "True story",
+    tag: "Story",
+    use: "Something real that happened because of this idea, to open the lesson. It needs a date and a source; never invent one.",
+    snippet: '<Story when="4 October 2021" source="Who says so" href="https://example.com">\nWhat happened, in three or four sentences, and why somebody should care.\n</Story>\n\n',
+  },
+  {
+    name: "Guess first",
+    tag: "Guess",
+    use: "The reader commits to an answer before you explain. A number on a slider (min, max, unit, answer), or options with the 0-based answer.",
+    snippet: '<Guess\n  question="Out of 100 tries, how many work?"\n  min={0}\n  max={100}\n  answer={36}\n  explain="Why it\'s that number, in a sentence or two."\n/>\n\n',
+  },
+  {
+    name: "Who talks to whom",
+    tag: "Flow",
+    use: "An animated exchange between two to four parts: requests, lookups, tool calls, handoffs. from and to are 0-based lanes; bad marks the step that goes wrong.",
+    snippet:
+      '<Flow\n  label="What happens, in order"\n  lanes={["You", "The server"]}\n  steps={[\n    { from: 0, to: 1, says: "The first message" },\n    { from: 1, to: 0, says: "What comes back" },\n  ]}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "Run it 100 times",
+    tag: "Runs",
+    use: "A hundred tries at something with a chance of going wrong at each step, animated. each is the % chance a step works.",
+    snippet: '<Runs each={95} steps={20} what="agents" caption="What to notice." />\n\n',
+  },
+  {
+    name: "Cut into pieces",
+    tag: "Pieces",
+    use: "Text that comes apart into its pieces: tokens, the parts of an address, a file path.",
+    snippet: '<Pieces\n  label="What the model gets"\n  rows={[{ cut: ["un", "believ", "able"], note: "3 tokens" }]}\n  caption="How it was cut, and by what."\n/>\n\n',
+  },
+  {
+    name: "At work",
+    tag: "AtWork",
+    use: "Where somebody uses this in a real job, with the thing they'd do. One or two short paragraphs.",
+    snippet: "<AtWork>\nWho runs into this, and what they do about it.\n</AtWork>\n\n",
+  },
   {
     name: "Section",
     tag: "##",
@@ -154,6 +192,47 @@ export const BLOCKS = [
   },
 ] as const;
 
+/**
+ * The kinds of lesson. Each is a fixed order of parts, so every lesson of a kind goes the same way and a new one is
+ * only new words. `any` lists the blocks that count as that part.
+ */
+export type Part = { id: string; label: string; ask: string; any: readonly string[]; snippet: readonly string[] };
+const SEEN = [...VISUALS, ...LABS, "Figure"];
+const PART = {
+  story: { id: "story", label: "Something that really happened", ask: "Open with a true story, dated and sourced.", any: ["Story"], snippet: ["Story"] },
+  guess: { id: "guess", label: "The reader guesses first", ask: "Ask for a guess before you explain anything.", any: ["Guess"], snippet: ["Guess"] },
+  see: { id: "see", label: "Watch it or try it", ask: "Add something that moves, a chart or a tool to try.", any: SEEN, snippet: ["##", "Flow"] },
+  why: { id: "key", label: "The one idea to keep", ask: "Add a Key idea: the sentence to remember.", any: ["Key"], snippet: ["##", "Key", "Mistake"] },
+  code: { id: "code", label: "Code that runs, and what it prints", ask: "Show code the reader can run, with its output.", any: ["```"], snippet: ["##", "```"] },
+  fix: { id: "fix", label: "What to do about it", ask: "Add a Do this instead checklist.", any: ["Fix"], snippet: ["##", "Fix"] },
+  work: { id: "work", label: "Where you'd use it", ask: "Say who uses this in a real job, and for what.", any: ["AtWork"], snippet: ["AtWork"] },
+  quiz: { id: "quiz", label: "Ends with a check question", ask: "Add one Check question near the end.", any: ["Quiz"], snippet: ["Quiz"] },
+  sources: { id: "sources", label: "At least two sources", ask: "List two or more sources in a Sources block, linked where they're online.", any: ["Sources"], snippet: ["Sources"] },
+} satisfies Record<string, Part>;
+export const TEMPLATES = {
+  idea: { name: "Explain an idea", use: "How something works: softmax, DNS, tokens.", parts: [PART.story, PART.guess, PART.see, PART.why, PART.work, PART.quiz, PART.sources] },
+  build: { name: "Make something", use: "The reader writes or runs code and ends up with a thing that works.", parts: [PART.story, PART.guess, PART.code, PART.why, PART.work, PART.quiz, PART.sources] },
+  case: { name: "What went wrong", use: "A real failure, taken apart, and how to stop it happening again.", parts: [PART.story, PART.guess, PART.see, PART.why, PART.fix, PART.quiz, PART.sources] },
+  play: { name: "Play it", use: "A game built in code, with short notes underneath. The game is the guess, so the text only needs sources.", parts: [PART.sources] },
+} as const satisfies Record<string, { name: string; use: string; parts: readonly Part[] }>;
+export type TemplateName = keyof typeof TEMPLATES;
+
+/** where a block first appears in a lesson's text, or -1 */
+const first = (body: string, tag: string) => (tag === "```" ? body.search(/^```(?!output|text|diff)/m) : body.search(new RegExp(`<${tag}\\b`)));
+const where = (body: string, part: Part) => Math.min(...part.any.map((t) => first(body, t)).map((i) => (i < 0 ? Infinity : i)));
+
+/** A new lesson of this kind, with every part in place and nothing written yet. */
+export function starter(kind: TemplateName) {
+  const block = (tag: string) => BLOCKS.find((b) => b.tag === tag)!.snippet;
+  return TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("");
+}
+
+// The example sentences the blocks come with, so one that nobody replaced can be found again
+const EXAMPLES = [
+  "[Title](https://example.com)",
+  ...BLOCKS.flatMap((b) => b.snippet.split(/["\n]|<[^>]*>/)).map((x) => x.trim()).filter((x) => x.length > 18 && /^[A-Z][a-z]* .* /.test(x)),
+];
+
 export type Rule = { id: string; label: string; ok: boolean; hint: string };
 
 export function lessonStats(body: string) {
@@ -177,16 +256,40 @@ export function lessonStats(body: string) {
   };
 }
 
+type Meta = { description?: string; minutes?: number; cover?: unknown; play?: unknown; template?: string };
 /** A lesson's text and settings against the house rules (CURRICULUM.md). Every rule says how to pass it. */
-export function houseRules(meta: { description?: string; minutes?: number; cover?: unknown; play?: unknown }, body: string): Rule[] {
+export function houseRules(meta: Meta, body: string): Rule[] {
   const s = lessonStats(body);
   const reading = s.words / 200; // minutes at an unhurried pace, before the labs and the quiz
-  const all: Rule[] = [
+  const kind: TemplateName = meta.template && meta.template in TEMPLATES ? (meta.template as TemplateName) : "idea";
+  const { parts, name } = TEMPLATES[kind];
+  const at = parts.map((p) => where(body, p));
+  const there = at.filter(Number.isFinite);
+  const example = EXAMPLES.find((x) => body.includes(x));
+  return [
     {
       id: "description",
       label: "Description fits search results",
       ok: (meta.description ?? "").length > 0 && (meta.description ?? "").length <= 160,
       hint: "Keep the description under 160 characters.",
+    },
+    ...parts.map((p, i) => ({
+      id: p.id,
+      label: p.label,
+      ok: p.id === "sources" ? s.sources >= 2 && s.links >= 1 : Number.isFinite(at[i]),
+      hint: p.ask,
+    })),
+    {
+      id: "order",
+      label: `Parts in the order of “${name}”`,
+      ok: there.length > 0 && there.every((v, i) => !i || v > there[i - 1]),
+      hint: `The order is: ${parts.map((p) => p.label.toLowerCase()).join(", ")}.`,
+    },
+    {
+      id: "examples",
+      label: "No example text left in",
+      ok: !example,
+      hint: `Replace “${example}” with your own words.`,
     },
     {
       id: "sections",
@@ -194,49 +297,27 @@ export function houseRules(meta: { description?: string; minutes?: number; cover
       ok: s.sections >= 2 && s.sections <= 9,
       hint: "Use two to nine ## headings, each a plain claim.",
     },
-    {
-      id: "belief",
-      label: "Corrects a common belief",
-      ok: s.mistakes >= 1,
-      hint: "Add a Common belief block for the myth this lesson fixes.",
-    },
-    {
-      id: "key",
-      label: "Has a key idea",
-      ok: s.keys >= 1,
-      hint: "Add a Key idea: the sentence to remember.",
-    },
-    {
-      id: "touch",
-      label: "Something to touch",
-      ok: s.labs + s.visuals >= 1 || /<Figure\b|```(text|bash|http|console)/.test(body),
-      hint: "Add a lab, a figure or a command the reader can run.",
-    },
-    {
-      id: "quiz",
-      label: "Ends with a check question",
-      ok: s.quizzes >= 1,
-      hint: "Add one Check question near the end.",
-    },
-    {
-      id: "sources",
-      label: "At least two sources",
-      ok: s.sources >= 2 && s.links >= 1,
-      hint: "List two or more sources in a Sources block, linked where they're online.",
-    },
+    ...(kind === "play"
+      ? []
+      : [
+          {
+            id: "belief",
+            label: "Corrects a common belief",
+            ok: s.mistakes >= 1,
+            hint: "Add a Common belief block for the myth this lesson fixes.",
+          },
+          {
+            id: "cover",
+            label: "Has its own cover",
+            ok: !!meta.cover,
+            hint: "Pick a drawing, a colour and two short lines for the cover.",
+          },
+        ]),
     {
       id: "time",
       label: "Stated time matches the text",
       ok: !!meta.minutes && reading <= meta.minutes * 1.25,
       hint: `About ${Math.max(1, Math.round(reading))} min of reading: set minutes to match.`,
     },
-    {
-      id: "cover",
-      label: "Has its own cover",
-      ok: !!meta.cover,
-      hint: "Pick a drawing, a colour and two short lines for the cover.",
-    },
   ];
-  // a lesson you play makes you get it wrong with your own hands, so its text needs no belief box, key box or quiz
-  return meta.play ? all.filter((r) => !["belief", "key", "touch", "quiz", "cover"].includes(r.id)) : all;
 }

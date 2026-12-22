@@ -30,9 +30,12 @@ export type PlannedSlot = { planned: string; question: string };
 /** a written lesson's slug, or a planned lesson: its working title and the question it will answer */
 export type Slot = string | PlannedSlot;
 export type ModuleData = {
+  /** the topic, the way you'd look it up: "Transformers" */
   title: string;
   blurb: string;
   lessons: Slot[];
+  /** what's wrong with our AI until you've done this part: "It loses the thread" */
+  fault?: string;
   /** what the AI says at this depth; {braces} mark the part that's wrong */
   says?: string;
   /** the dinosaur buried in this layer: any name the AI could write, drawn from its spelling */
@@ -42,21 +45,37 @@ export type ModuleData = {
 };
 export type CourseData = {
   slug: string;
+  /** the field it belongs to: a slug from library.json's fields */
+  field: string;
   title: string;
   /** one or two words, for the cover and menus */
   short: string;
   tagline: string;
   /** the meta description: under 160 characters */
   description: string;
+  /** what somebody can do at the end, each finishing the sentence "You can…" */
+  outcomes: string[];
+  /** what you need to know before lesson one */
+  start: string;
   tone: Tone;
   cover: { art: CoverArt };
+  /** the animal that stands for the course, drawn from its spelling */
+  dino: string;
   modules: ModuleData[];
 };
-export type LibraryData = { courses: string[] };
+/** a subject, like AI or Security: a shelf that courses go on */
+export type FieldData = { slug: string; title: string; blurb: string };
+/** a reason to be here, and the courses that get you there, in order */
+export type GoalData = { slug: string; title: string; text: string; courses: string[] };
+export type LibraryData = { fields: FieldData[]; goals: GoalData[]; courses: string[] };
 
 /** The lessons you play. Each is a scene in components/dig/game.ts; its notes are the lesson's text. */
 export const GAMES = ["letters", "order", "memory"] as const;
 export type Game = (typeof GAMES)[number];
+
+/** What kind of lesson it is. Each has a fixed order of parts (TEMPLATES in lib/lesson-rules.ts). */
+export const TEMPLATE_NAMES = ["idea", "build", "case", "play"] as const;
+export type Template = (typeof TEMPLATE_NAMES)[number];
 
 export type LessonCover = { art: CoverArt; tone: Tone; title: string; kicker: string };
 export type LessonMeta = {
@@ -64,8 +83,16 @@ export type LessonMeta = {
   title: string;
   /** under 160 characters: the meta description and the card text */
   description: string;
+  /** the title in search results, when the lesson's own is too short to say what it's about */
+  seo?: string;
   /** the question the lesson answers */
   question: string;
+  /** the answer in a sentence or two: one tap from the top of the lesson, and given to search engines and AI assistants */
+  answer: string;
+  /** what you can do afterwards, each finishing the sentence "You can…" */
+  learn: string[];
+  /** what kind of lesson it is, which decides its parts and their order */
+  template: Template;
   /** a common belief the lesson corrects */
   myth: string;
   minutes: number;
@@ -95,11 +122,21 @@ const oneOf = <T extends readonly string[]>(p: Problems, v: unknown, name: strin
   if (!list.includes(v as string)) p.push(`${name} must be one of: ${list.join(", ")}`);
 };
 
+const list = (p: Problems, v: unknown, name: string, [least, most]: readonly [number, number], [min, max]: readonly [number, number]) => {
+  if (!Array.isArray(v) || v.length < least || v.length > most) return void p.push(`${name}: give ${least} to ${most}`);
+  v.forEach((x, i) => str(p, x, `${name} ${i + 1}`, min, max));
+};
+/** one dinosaur's name: any the AI could write */
+const DINO = /^[a-z]{4,20}$/;
+
 /** How big a course's plan may be: parts, and lessons in each part. Everything that edits a plan reads these. */
 export const PLAN_LIMITS = { parts: 16, lessons: 16 } as const;
 /** Lesson titles are short and plain: the topic, not a headline ("Tokens", "How HTTP works"). The question carries
  *  the hook. */
 export const TITLE_MAX = 32;
+/** How many things a course, and a lesson, says you'll be able to do. */
+export const OUTCOMES = [3, 6] as const;
+export const LEARNS = [2, 4] as const;
 
 export function checkCourse(v: unknown): Problems {
   const p: Problems = [];
@@ -110,6 +147,10 @@ export function checkCourse(v: unknown): Problems {
   str(p, c.short, "short", 1, 16);
   str(p, c.tagline, "tagline", 10, 160);
   str(p, c.description, "description", 40, 160);
+  if (typeof c.field !== "string" || !SLUG.test(c.field)) p.push("field must be one of the library's fields");
+  list(p, c.outcomes, "what you can do at the end", OUTCOMES, [8, 90]);
+  str(p, c.start, "what you need first", 8, 160);
+  if (!DINO.test(String(c.dino))) p.push("its dinosaur must be one name in lower-case letters, 4 to 20 of them");
   oneOf(p, c.tone, "tone", TONES);
   if (!c.cover || typeof c.cover !== "object") p.push("cover is missing");
   else oneOf(p, c.cover.art, "cover.art", Object.keys(COVER_ARTS) as unknown as readonly string[]);
@@ -119,8 +160,9 @@ export function checkCourse(v: unknown): Problems {
       const at = `part ${i + 1}`;
       str(p, m?.title, `${at} title`, 3, 60);
       str(p, m?.blurb, `${at} summary`, 3, 140);
+      if (m?.fault !== undefined) str(p, m.fault, `${at}, what's wrong with the AI`, 3, 60);
       if (m?.says !== undefined) str(p, m.says, `${at}, what the AI says`, 3, 90);
-      if (m?.dino !== undefined && !/^[a-z]{4,20}$/.test(String(m.dino))) p.push(`${at}, its dinosaur must be one name in lower-case letters, 4 to 20 of them`);
+      if (m?.dino !== undefined && !DINO.test(String(m.dino))) p.push(`${at}, its dinosaur must be one name in lower-case letters, 4 to 20 of them`);
       if (m?.side !== undefined && typeof m.side !== "boolean") p.push(`${at}, side tunnel must be true or false`);
       if (!Array.isArray(m?.lessons) || m.lessons.length < 1 || m.lessons.length > PLAN_LIMITS.lessons) return void p.push(`${at} has 1 to ${PLAN_LIMITS.lessons} lessons`);
       m.lessons.forEach((s, j) => {
@@ -143,7 +185,12 @@ export function checkLessonMeta(v: unknown): Problems {
   str(p, m.title, "title", 3, TITLE_MAX);
   str(p, m.short, "short title", 2, 32);
   str(p, m.description, "description", 40, 160);
+  if (m.seo !== undefined) str(p, m.seo, "title in search results", 15, 60);
   str(p, m.question, "question", 8, 200);
+  str(p, m.answer, "short answer", 40, 320);
+  list(p, m.learn, "what you can do afterwards", LEARNS, [8, 90]);
+  oneOf(p, m.template, "kind of lesson", TEMPLATE_NAMES);
+  if ((m.template === "play") !== (m.play !== undefined)) p.push("a lesson you play has a game, and only that kind does");
   str(p, m.myth, "common belief", 3, 200);
   if (typeof m.minutes !== "number" || m.minutes < 1 || m.minutes > 60) p.push("minutes must be 1 to 60");
   oneOf(p, m.level, "level", LEVELS);
@@ -159,10 +206,39 @@ export function checkLessonMeta(v: unknown): Problems {
   return p;
 }
 
+/** Checks the fields and goals on their own: the part of the library an owner edits. */
+export function checkShelves(lib: LibraryData): Problems {
+  const p: Problems = [];
+  const unique = (what: string, xs: { slug: string }[]) => {
+    const seen = new Set<string>();
+    for (const x of xs) {
+      if (typeof x?.slug !== "string" || !SLUG.test(x.slug)) p.push(`${what} "${x?.slug}" needs a slug of lower-case words joined by hyphens`);
+      if (seen.has(x?.slug)) p.push(`${what} "${x.slug}" is there twice`);
+      seen.add(x?.slug);
+    }
+  };
+  if (!Array.isArray(lib.fields) || !lib.fields.length) return ["the library needs at least one field"];
+  if (!Array.isArray(lib.goals)) return ["goals must be a list"];
+  unique("field", lib.fields);
+  unique("goal", lib.goals);
+  for (const f of lib.fields) {
+    str(p, f.title, `field "${f.slug}" title`, 2, 32);
+    str(p, f.blurb, `field "${f.slug}" summary`, 8, 140);
+  }
+  for (const g of lib.goals) {
+    str(p, g.title, `goal "${g.slug}" title`, 3, 48);
+    str(p, g.text, `goal "${g.slug}" text`, 10, 200);
+    if (!Array.isArray(g.courses) || !g.courses.length) p.push(`goal "${g.slug}" needs at least one course`);
+    else for (const c of g.courses) if (!lib.courses.includes(c)) p.push(`goal "${g.slug}" names "${c}", which isn't a course`);
+  }
+  return p;
+}
+
 /** Checks the library as a whole: every course listed exists, and every lesson a course names is written. */
 export function checkLibrary(lib: LibraryData, courses: Record<string, unknown>, lessons: Set<string>): Problems {
-  const p: Problems = [];
+  const p: Problems = checkShelves(lib);
   const seen = new Set<string>();
+  const homes = new Map<string, string>();
   for (const slug of lib.courses) {
     if (seen.has(slug)) p.push(`${slug} is listed twice`);
     seen.add(slug);
@@ -173,7 +249,15 @@ export function checkLibrary(lib: LibraryData, courses: Record<string, unknown>,
     }
     if (c.slug !== slug) p.push(`${slug}.json says its slug is ${c.slug}`);
     for (const e of checkCourse(c)) p.push(`${slug}: ${e}`);
-    for (const m of c.modules ?? []) for (const s of m.lessons ?? []) if (typeof s === "string" && !lessons.has(s)) p.push(`${slug}: lesson "${s}" has no file`);
+    if (!lib.fields?.some((f) => f.slug === c.field)) p.push(`${slug}: there's no field called "${c.field}"`);
+    for (const m of c.modules ?? [])
+      for (const s of m.lessons ?? []) {
+        if (typeof s !== "string") continue;
+        if (!lessons.has(s)) p.push(`${slug}: lesson "${s}" has no file`);
+        // a lesson has one address, so it lives in one course
+        if (homes.has(s)) p.push(`${slug}: lesson "${s}" is already in ${homes.get(s)}`);
+        homes.set(s, slug);
+      }
   }
   for (const slug of Object.keys(courses)) if (!seen.has(slug)) p.push(`${slug}.json is not listed in library.json`);
   return p;
@@ -186,7 +270,11 @@ export function metaBlock(m: LessonMeta) {
     `  slug: ${q(m.slug)},`,
     `  title: ${q(m.title)},`,
     `  description:\n    ${q(m.description)},`,
+    ...(m.seo ? [`  seo: ${q(m.seo)},`] : []),
     `  question: ${q(m.question)},`,
+    `  answer:\n    ${q(m.answer)},`,
+    `  learn: [\n${m.learn.map((x) => `    ${q(x)},`).join("\n")}\n  ],`,
+    `  template: ${q(m.template)},`,
     `  myth: ${q(m.myth)},`,
     `  minutes: ${m.minutes},`,
     `  level: ${q(m.level)},`,

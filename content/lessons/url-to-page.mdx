@@ -2,54 +2,77 @@ export const meta = {
   slug: "url-to-page",
   title: "From URL to page",
   description:
-    "In under a second, your computer finds a server, opens a secure connection, asks for a page and builds it. Here is each step, in order.",
+    "You press Enter and a page appears. DNS, the connection, the request and the drawing, step by step, and how one missing step hid Facebook in 2021.",
+  seo: "What happens when you open a website, step by step",
   question: "You type an address and press Enter. What actually happens in the next second?",
+  answer:
+    "Your browser looks up the server’s number with DNS, opens a private connection to it, sends an HTTP request for the page, and draws what comes back, fetching dozens more files as it goes.",
+  learn: [
+    "name the four steps between Enter and a page",
+    "work out which one is broken or slow",
+    "read any web address, part by part",
+  ],
+  template: "idea",
   myth: "The browser downloads one page from one place.",
-  minutes: 9,
+  minutes: 5,
   level: "Starter",
   published: "2026-12-15",
+  updated: "2026-12-22",
   short: "From URL to page",
   cover: { art: "route", tone: "clay", title: "URL → page", kicker: "one second, four steps" },
 };
 
-Opening a web page feels like one action. It's closer to a relay race: four or five separate systems each do a small job and hand over to the next. Once you can name the runners, most of the web stops being mysterious, including why pages are slow and what the errors mean.
+<Story when="4 October 2021" source="Meta’s own report" href="https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/">
+Facebook, Instagram and WhatsApp disappeared for hours. A command meant to check the network had cut Facebook’s data centres off from the rest of the internet.
 
-## The address is a set of instructions
+The machines were still running. Some of the first to go quiet were the ones that answer a very simple question: where is facebook.com?
+</Story>
 
-A URL isn't a name for a page. It's a short set of instructions: *how* to talk, *who* to talk to, and *what* to ask for.
+<Guess
+  question="The servers were on. Why couldn’t anybody’s browser find them?"
+  options={["Too many people tried at once", "Nobody could look up their address", "The pages had been deleted"]}
+  answer={1}
+  explain="Your computer has to turn a name into a number before it can connect to anything. The machines that knew Facebook’s numbers had dropped off the map, so the name led nowhere."
+/>
 
-```text
-https://example.com:443/guides/start?lang=en#install
-└─┬─┘   └────┬────┘ └┬┘└─────┬─────┘ └──┬──┘ └──┬──┘
-scheme     host    port    path       query fragment
-```
+That look-up is the first of four things that happen between pressing Enter and seeing a page. It usually takes less than a second, and you only notice when one of them breaks.
 
-Change the address below and watch it come apart:
+## The whole trip
+
+<Flow
+  label="Opening example.com"
+  lanes={["Your browser", "DNS", "The server"]}
+  steps={[
+    { from: 0, to: 1, says: "Where’s example.com?" },
+    { from: 1, to: 0, says: "At 203.0.113.10" },
+    { from: 0, to: 2, says: "Hello. Can we talk in private?" },
+    { from: 2, to: 0, says: "Yes, and here’s proof I’m me" },
+    { from: 0, to: 2, says: "Can I have /guides, please?" },
+    { from: 2, to: 0, says: "200 OK, here’s the page" },
+    { from: 0, to: 0, says: "Draws it on your screen" },
+  ]}
+  caption="Find it, connect to it, ask, draw. On 4 October 2021 it stopped at the first line."
+/>
+
+<Key>Name to number, number to connection, connection to request, request to page. When a site breaks, ask which of the four it was.</Key>
+
+## The address is a set of directions
+
+An address says how to talk, who to talk to and what to ask for. Change this one and watch it come apart:
 
 <UrlAnatomy />
 
-Two details people miss. The **port** is usually invisible because each scheme has a default (443 for `https`, 80 for `http`). And the **fragment**, the part after `#`, never leaves your computer: the browser uses it to scroll to a spot on the page, and the server doesn't see it.
+Two bits people miss. The **port** is usually hidden, because `https` always means 443 unless you say otherwise. And the **fragment**, the part after `#`, never leaves your computer. The browser uses it to jump to a spot on the page, and the server never sees it.
 
-## The four hand-overs
+## Finding and connecting
 
-### 1. Find the server (DNS)
+**DNS** is the internet’s contact list: names in, numbers out. Your computer keeps the answer for a while, so the next visit skips the question.
 
-Computers find each other by number, not by name. So the first job is turning `example.com` into an IP address such as `203.0.113.10`. That lookup is **DNS**, the Domain Name System.
+Then your browser connects. First the two sides agree they can hear each other. Then they agree on a secret code, and the server proves who it is with a certificate. That’s the “s” in `https`. Each of those means a trip there and back, so a server on the other side of the world feels slower even when it’s just as fast.
 
-Your browser asks a resolver (usually run by your internet provider or a public service), which asks the servers responsible for `.com`, which point to the servers responsible for `example.com`. The answer is then remembered for a while, by the resolver, your operating system and your browser, so the next visit skips this step.
+## Asking and drawing
 
-### 2. Open a connection (TCP and TLS)
-
-Knowing the number, your computer opens a connection. With classic HTTPS that's two handshakes:
-
-1. **TCP**: three short messages that agree a reliable channel exists in both directions.
-2. **TLS**: the two sides agree on encryption keys, and the server proves who it is with a certificate. This is the "s" in `https` and the padlock in the address bar.
-
-Each handshake costs at least one round trip to the server and back. Newer connections using **HTTP/3** run over a protocol called QUIC, which folds both into a single step.
-
-### 3. Ask, and get an answer (HTTP)
-
-Now the browser can finally say what it wants. It sends an HTTP request, a few lines of text:
+Now the browser can ask, in a few lines of plain text:
 
 ```http
 GET /guides/start?lang=en HTTP/1.1
@@ -57,54 +80,37 @@ Host: example.com
 Accept: text/html
 ```
 
-The server replies with a status code, some headers, and the body, which here is HTML:
-
-```http
-HTTP/1.1 200 OK
-Content-Type: text/html; charset=utf-8
-
-<!doctype html>
-<html>…
-```
-
-### 4. Build the page
-
 <Mistake title="“The browser downloads one page from one place.”">
-The HTML is only the first file. As the browser reads it, it finds links to stylesheets, scripts, fonts and images, and requests each of those too, often from several different servers. A typical page is dozens of requests, not one.
+The first file is only a list of what else to fetch. As the browser reads it, it finds pictures, fonts, styles and scripts, and asks for each of those too, often from somewhere else. One page is usually dozens of requests.
 </Mistake>
 
-The browser turns HTML into a tree of elements (the DOM), applies the CSS to work out what goes where, runs the JavaScript, and paints pixels. It does this progressively, which is why you see text before images, and why a page can jump around while it loads.
+It draws as it goes, which is why text turns up before the pictures, and why a page sometimes jumps just as you’re about to tap.
 
-<Key>One page view is a name lookup, a connection, and then dozens of requests and answers, most of which you never see.</Key>
+## Which part is slow?
 
-## Where the time goes
-
-When a page feels slow, the delay sits in one of those steps:
-
-| What you see | Likely step |
+| What you see | Where to look |
 | --- | --- |
-| Nothing at all for a moment, then everything | Finding the server or opening the connection (far away, or a slow network) |
-| A blank page that stays blank | The server is slow to answer the first request |
-| Text appears, then things keep popping in | Many follow-up files, or large images and scripts |
-| The page is there but won't respond to taps | JavaScript is still running |
+| Nothing, then everything at once | Finding the server or connecting to it |
+| A white page that stays white | The server is slow to answer the first request |
+| Text, then things keep popping in | Lots of extra files, or big pictures |
+| It’s all there but taps do nothing | JavaScript is still busy |
 
-<Fix title="See it yourself">
-Open your browser's developer tools (F12, or right-click and choose Inspect), go to the **Network** tab and reload any page. Every row is one request. Click one to see its timing split into the steps above.
-</Fix>
+<AtWork>
+“The site’s down” is a message every web developer gets. Going through the four steps in order is the quickest way to find out what it means. Does the name still turn into a number? Does it connect? What code comes back? People who fix this for a living start at the top too.
+
+You can watch it yourself. Press F12, or right-click and choose Inspect, open the **Network** tab and reload any page. Every row is one request, and clicking it shows where the time went.
+</AtWork>
 
 <Quiz
-  question="You visit example.com/docs#setup. Which part of that address does the server never receive?"
-  options={["example.com", "/docs", "#setup", "It receives all of it"]}
+  question="You open example.com/docs#setup. Which part does the server never see?"
+  options={["example.com", "/docs", "#setup", "It sees all of it"]}
   answer={2}
-  explain="The fragment stays in the browser, which uses it to jump to that part of the page. The server only sees the host and the path (and the query, if there is one)."
+  explain="The fragment stays in your browser, which uses it to jump to the right spot. The server gets the host, the path and the query."
 />
 
-## The one-line version
-
-Name to number, number to connection, connection to request, request to page. When something on the web breaks, ask which of the four it broke in.
-
 <Sources>
-- MDN Web Docs, [“How the web works”](https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works).
-- Ilya Grigorik, [*High Performance Browser Networking*](https://hpbn.co/) (O'Reilly, 2013): free to read online; the chapters on TCP, TLS and HTTP.
-- WHATWG, [URL Standard](https://url.spec.whatwg.org/): the rules every browser follows to parse an address.
+- Meta, [More details about the October 4 outage](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/) (2021): the command, and what happened to DNS.
+- MDN Web Docs, [How the web works](https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works).
+- Ilya Grigorik, [High Performance Browser Networking](https://hpbn.co/) (O’Reilly, 2013): free to read online, with chapters on every step here.
+- WHATWG, [URL Standard](https://url.spec.whatwg.org/): the rules every browser follows to read an address.
 </Sources>

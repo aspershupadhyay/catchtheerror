@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toneVars } from "@/lib/color";
-import { checkLessonMeta, COVER_ARTS, LEVELS, TONES, type CourseData, type CoverArt, type LessonMeta, type Tone } from "@/lib/content-schema";
-import { BLOCKS, houseRules, lessonStats } from "@/lib/lesson-rules";
+import { checkLessonMeta, COVER_ARTS, LEARNS, LEVELS, TEMPLATE_NAMES, TONES, type CourseData, type CoverArt, type LessonMeta, type Template, type Tone } from "@/lib/content-schema";
+import { BLOCKS, houseRules, lessonStats, starter, TEMPLATES } from "@/lib/lesson-rules";
 import { api, cached, load, useLocation } from "./client";
 import { BookPreview } from "./BookPreview";
 import { useProblem } from "./Auth";
@@ -22,8 +22,11 @@ const empty = (title = "", question = ""): Meta => ({
   short: "",
   description: "",
   question,
+  answer: "",
+  learn: ["", ""],
+  template: "idea",
   myth: "",
-  minutes: 8,
+  minutes: 5,
   level: "Starter",
 });
 
@@ -80,7 +83,7 @@ export default function LessonEditor() {
     if (course) setWhere({ course, part, slot });
     const p = planned && typeof planned !== "string" ? planned : null;
     setMeta({ ...empty(p?.planned, p?.question), cover: course ? { art: course.cover.art, tone: course.tone, title: "", kicker: "" } : undefined });
-    setBody(starter);
+    setBody(starter("idea"));
   }, [loc, ov, slug, fail]);
 
   // leaving with unsaved work asks first
@@ -95,7 +98,7 @@ export default function LessonEditor() {
   const stats = useMemo(() => lessonStats(body), [body]);
   // an untitled cover is left off when saving, so it isn't a problem here either
   const problems = useMemo(
-    () => (meta ? checkLessonMeta({ ...meta, cover: meta.cover?.title ? meta.cover : undefined, slug: meta.slug || "new-lesson", published: meta.published ?? "2026-01-01" }) : []),
+    () => (meta ? checkLessonMeta({ ...meta, seo: meta.seo || undefined, cover: meta.cover?.title ? meta.cover : undefined, slug: meta.slug || "new-lesson", published: meta.published ?? "2026-01-01" }) : []),
     [meta],
   );
   if (!loc || !ov || !meta) return <Spinner />;
@@ -121,6 +124,11 @@ export default function LessonEditor() {
       el?.setSelectionRange(pos, pos);
     });
   };
+  // another kind of lesson: an empty one is laid out again, one with words in it is left alone
+  const kind = (template: Template) => {
+    if (body === starter(meta.template)) setBody(starter(template));
+    set({ template });
+  };
   const failing = rules.filter((r) => !r.ok);
   const words = stats.words;
 
@@ -128,7 +136,7 @@ export default function LessonEditor() {
     setBusy(true);
     clear();
     try {
-      const m = { title: meta.title, short: meta.short, description: meta.description, question: meta.question, myth: meta.myth, minutes: Number(meta.minutes), level: meta.level, ...(meta.cover?.title ? { cover: meta.cover } : {}) };
+      const m = { title: meta.title, short: meta.short, description: meta.description, seo: meta.seo ?? "", question: meta.question, answer: meta.answer, learn: meta.learn, template: meta.template, myth: meta.myth, minutes: Number(meta.minutes), level: meta.level, ...(meta.cover?.title ? { cover: meta.cover } : {}) };
       const r = isNew
         ? await api<{ draft: number }>("lesson/write", { course: where?.course.slug, part: where?.part, meta: { ...m, slug: meta.slug || undefined }, body, replace: where?.slot || undefined, draft: draft ?? undefined })
         : await api<{ draft: number }>("lesson/update", { slug, meta: m, body, draft: draft ?? undefined });
@@ -164,7 +172,7 @@ export default function LessonEditor() {
           <span className="flex-1" />
           <span className={`label hidden shrink-0 sm:inline ${saved ? "text-green" : dirty ? "text-ink-2" : ""}`}>{saved ? `Saved · draft #${saved}` : dirty ? "Unsaved changes" : draft ? `Draft #${draft}` : isNew ? "New" : "Live"}</span>
           <Button size="sm" onClick={save} busy={busy} disabled={readOnly || !ov.connected || problems.length > 0 || !dirty} title={problems[0]}>
-            Save draft{failing.length ? <span className="font-mono text-2xs text-desk/70">{failing.length} to fix</span> : null}
+            Save draft{failing.length + problems.length ? <span className="font-mono text-2xs text-desk/70">{failing.length + problems.length} to fix</span> : null}
           </Button>
         </div>
         <span aria-hidden="true" className="absolute inset-x-0 -bottom-px h-0.5 origin-left bg-tone-vivid transition-transform duration-500" style={{ transform: `scaleX(${rules.length ? (rules.length - failing.length) / rules.length : 0})` }} />
@@ -250,6 +258,26 @@ export default function LessonEditor() {
             </div>
           </figure>
 
+          <Field label="The short answer" hint="One tap from the top of the lesson, and what search engines and AI assistants quote." count={meta.answer.length} max={320} className="mt-6">
+            {(id, d) => <TextArea id={id} rows={2} value={meta.answer} onChange={(e) => set({ answer: e.target.value })} aria-describedby={d} className="field-sizing-content" placeholder="The answer to the question, in a sentence or two." />}
+          </Field>
+          <fieldset className="mt-6">
+            <legend className="label text-ink">Afterwards, you can</legend>
+            <div className="mt-2 space-y-2">
+              {meta.learn.map((x, i) => (
+                <div key={i} className="flex items-center gap-1">
+                  <Input aria-label={`Afterwards, you can, ${i + 1}`} value={x} maxLength={90} placeholder="explain what a token is" onChange={(e) => set({ learn: meta.learn.map((y, j) => (j === i ? e.target.value : y)) })} />
+                  <Button kind="quiet" size="sm" aria-label={`Remove ${i + 1}`} disabled={meta.learn.length <= LEARNS[0]} onClick={() => set({ learn: meta.learn.filter((_, j) => j !== i) })}>
+                    ×
+                  </Button>
+                </div>
+              ))}
+              <Button kind="quiet" size="sm" disabled={meta.learn.length >= LEARNS[1]} onClick={() => set({ learn: [...meta.learn, ""] })}>
+                + Add one
+              </Button>
+            </div>
+          </fieldset>
+
           <div className="mt-8 flex items-baseline gap-3">
             <p className="label text-ink">The lesson</p>
             <span className="flex-1 border-b-[1.5px] border-dotted border-line-2" />
@@ -303,6 +331,20 @@ export default function LessonEditor() {
 
           <section className="space-y-4">
             <p className="label text-ink">Settings</p>
+            <Field label="Kind of lesson" hint={TEMPLATES[meta.template].use}>
+              {(id, d) => (
+                <Select id={id} value={meta.template} disabled={!!meta.play} onChange={(e) => kind(e.target.value as Template)} aria-describedby={d}>
+                  {TEMPLATE_NAMES.filter((k) => k !== "play" || meta.play).map((k) => (
+                    <option key={k} value={k}>
+                      {TEMPLATES[k].name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Title in search results" count={(meta.seo ?? "").length} max={60}>
+              {(id) => <Input id={id} value={meta.seo ?? ""} onChange={(e) => set({ seo: e.target.value })} placeholder={meta.title || "The lesson’s own title"} />}
+            </Field>
             <Field label="Short title" count={meta.short.length} max={32}>
               {(id) => <Input id={id} value={meta.short} onChange={(e) => set({ short: e.target.value })} placeholder="For menus" />}
             </Field>
@@ -367,32 +409,3 @@ export default function LessonEditor() {
     </div>
   );
 }
-
-const starter = `## The first idea, as a plain claim
-
-Start with what the reader already knows, then the one thing they don't.
-
-<Key>The one sentence a reader should remember.</Key>
-
-## The second idea
-
-<Mistake title="“The belief, in the reader’s words.”">
-Why it seems right, and what is actually true.
-</Mistake>
-
-<Quiz
-  question="A question that needs the lesson to answer?"
-  options={[
-    "A tempting wrong answer",
-    "The right answer",
-    "Another wrong answer",
-  ]}
-  answer={1}
-  explain="Why the right answer is right."
-/>
-
-<Sources>
-- Author, [Title](https://example.com) (2026): what it supports.
-- Author, [Title](https://example.com) (2026): what it supports.
-</Sources>
-`;

@@ -13,7 +13,10 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - **No AI slop:** no gradient washes, emoji decoration, pastel cards, giant rounded squares, generic hero art, or
   decoration that explains nothing.
 - **It has to be about the person looking.** Their name, their guess, their mistake. People try it, then try a friend's.
-- **Every element earns its place.** If readers already know it ("who this is for", "what you'll learn"), cut it.
+- **Every element earns its place.** If readers already know it, cut it. What they can't know yet, like what they'll be
+  able to do at the end, is worth a line.
+- **Say what it is before being clever.** A visitor knows in five seconds that this is a place to learn, and what they
+  can learn. Play is how it teaches, never what it seems to be selling.
 - **Learn from a reference, don't copy it.** Study how a great site solves a problem, then solve it in our own
   visual language.
 - **Craft lives in the details:** alignment, spacing and how a hover feels are what make people admire a site.
@@ -87,6 +90,7 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Plain language, no filler; a source for every fact.
 - Write the way a person talks, with real details. No mottos, no short clever lines in a row: they read as AI slop.
 - Written for everyone, everywhere: no example that only makes sense in one country.
+- Teach from things that really happened, with the date and the source, and say where somebody would use it at work.
 - Never present made-up numbers or placeholder text as real.
 - If nobody asked for it and it adds noise, remove it.
 
@@ -96,7 +100,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Utility-first CSS (Tailwind) with design tokens defined once, so off-brand values can't creep in.
 - Automated tests guard quality: alignment, overflow, accessibility, and the design rules themselves.
 - Production-ready by default: security headers, SEO, fast loads, Lighthouse.
-- Plan for scale from day one, including an admin and an AI (MCP) interface with safety rules.
+- Plan for scale from day one, including an admin and an AI (MCP) interface with safety rules. A new subject, course or
+  lesson is new content, never new code.
 
 ## 11. Working together
 

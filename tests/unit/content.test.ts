@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import library from "@/content/library.json";
 import site from "@/content/site.json";
 import { COURSE_FILES } from "@/content/generated";
-import { checkCourse, checkLessonMeta, checkLibrary, metaBlock, type CourseData } from "@/lib/content-schema";
+import { checkCourse, checkLessonMeta, checkLibrary, checkShelves, metaBlock, type CourseData } from "@/lib/content-schema";
 import { LESSONS } from "@/lib/courses";
 
 // Everything the studio and the MCP server write must pass these, so they're tested on the real files and on bad ones.
@@ -30,31 +30,47 @@ describe("content files", () => {
 describe("schema", () => {
   const good: CourseData = {
     slug: "networks",
+    field: "systems",
     title: "Networks, plainly",
     short: "Networks",
     tagline: "How packets find their way, and why the internet mostly works.",
     description: "A free course on computer networks: addresses, routing, TCP and what happens when packets get lost.",
+    outcomes: ["say what a packet is", "follow one across the internet", "work out where one got lost"],
+    start: "Nothing. Being online is enough.",
     tone: "sage",
     cover: { art: "network" },
+    dino: "stegosaurus",
     modules: [{ title: "Packets", blurb: "Small pieces, sent separately.", lessons: [{ planned: "What a packet is", question: "Why is data sent in pieces?" }] }],
   };
 
   it("accepts a well-formed course", () => expect(checkCourse(good)).toEqual([]));
 
   it("rejects bad slugs, tones, cover art and empty parts", () => {
-    const bad = { ...good, slug: "Bad Slug", tone: "neon", cover: { art: "unicorn" }, modules: [] };
+    const bad = { ...good, slug: "Bad Slug", outcomes: ["only one of them"], dino: "T-Rex", tone: "neon", cover: { art: "unicorn" }, modules: [] };
     const p = checkCourse(bad).join(" | ");
     expect(p).toMatch(/slug/);
     expect(p).toMatch(/tone/);
+    expect(p).toMatch(/give 3 to 6/);
+    expect(p).toMatch(/dinosaur/);
     expect(p).toMatch(/cover.art/);
     expect(p).toMatch(/1 to 16 parts/);
   });
 
   it("flags a course that names an unwritten lesson, and a file missing from the library", () => {
     const withMissing = { ...good, modules: [{ ...good.modules[0], lessons: ["no-such-lesson"] }] };
-    const p = checkLibrary({ courses: ["networks"] }, { networks: withMissing, orphan: good }, lessonSlugs).join(" | ");
+    const p = checkLibrary({ ...library, goals: [], courses: ["networks"] }, { networks: withMissing, orphan: good }, lessonSlugs).join(" | ");
     expect(p).toMatch(/no-such-lesson/);
     expect(p).toMatch(/orphan.json is not listed/);
+  });
+
+  it("holds courses to a real field, goals to real courses and a lesson to one course", () => {
+    const lib = { fields: [{ slug: "data", title: "Data", blurb: "Keeping it and finding it again." }], goals: [{ slug: "g", title: "Get good at it", text: "Because you want to.", courses: ["nope"] }], courses: ["networks", "copy"] };
+    const has = { ...good, modules: [{ ...good.modules[0], lessons: ["tokens"] }] };
+    const p = checkLibrary(lib, { networks: has, copy: { ...has, slug: "copy" } }, lessonSlugs).join(" | ");
+    expect(p).toMatch(/no field called "systems"/);
+    expect(p).toMatch(/names "nope", which isn't a course/);
+    expect(p).toMatch(/"tokens" is already in networks/);
+    expect(checkShelves({ ...lib, goals: [], fields: [...lib.fields, ...lib.fields] }).join()).toMatch(/there twice/);
   });
 
   it("writes a meta block that reads back the same", () => {
@@ -62,6 +78,6 @@ describe("schema", () => {
     const block = metaBlock({ ...m });
     const meta = new Function(block.replace("export const meta = ", "return "))();
     expect(checkLessonMeta(meta)).toEqual([]);
-    expect(meta.title).toBe(m.title);
+    for (const k of ["title", "seo", "answer", "learn", "template"] as const) expect(meta[k], k).toEqual(m[k]);
   });
 });

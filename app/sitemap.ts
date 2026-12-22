@@ -1,21 +1,20 @@
 import type { MetadataRoute } from "next";
-import { COURSES, LESSONS } from "@/lib/courses";
+import { COURSES, LESSONS, type Lesson } from "@/lib/courses";
 import { absolute } from "@/lib/site";
 
 export const dynamic = "force-static";
 
+// Every page worth finding. A course that's still only a plan isn't one yet: its page says noindex and it joins this
+// list with its first lesson. Google ignores priority and changefreq, so there's only the date something last changed,
+// and only where we know it.
+const newest = (lessons: readonly Lesson[]) => lessons.map((l) => l.updated ?? l.published).sort().at(-1);
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  const newest = LESSONS.map((l) => l.updated ?? l.published).sort().at(-1);
   return [
-    { url: absolute("/"), lastModified: newest, changeFrequency: "weekly", priority: 1 },
-    { url: absolute("/learn"), lastModified: newest, changeFrequency: "weekly", priority: 0.9 },
-    ...COURSES.map((c) => ({ url: absolute(c.href), changeFrequency: "weekly" as const, priority: c.status === "live" ? 0.9 : 0.4 })),
-    ...LESSONS.map((l) => ({ url: absolute(l.href), lastModified: l.updated ?? l.published, changeFrequency: "monthly" as const, priority: 0.8 })),
-    { url: absolute("/glossary"), changeFrequency: "monthly", priority: 0.7 },
-    { url: absolute("/about"), changeFrequency: "yearly", priority: 0.5 },
-    { url: absolute("/brand"), changeFrequency: "yearly", priority: 0.3 },
-    { url: absolute("/privacy"), changeFrequency: "yearly", priority: 0.2 },
-    { url: absolute("/terms"), changeFrequency: "yearly", priority: 0.2 },
-    { url: absolute("/data-deletion"), changeFrequency: "yearly", priority: 0.2 },
+    { url: absolute("/"), lastModified: newest(LESSONS) },
+    { url: absolute("/learn"), lastModified: newest(LESSONS) },
+    ...COURSES.map((c) => ({ url: absolute(c.href), lastModified: newest(c.lessons) })),
+    ...LESSONS.map((l) => ({ url: absolute(l.href), lastModified: l.updated ?? l.published })),
+    ...["/glossary", "/about", "/brand", "/privacy", "/terms", "/data-deletion"].map((path) => ({ url: absolute(path) })),
   ];
 }

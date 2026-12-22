@@ -7,6 +7,9 @@ import { CodeTabs, Pre } from "@/components/mdx/Code";
 import Quiz from "@/components/mdx/Quiz";
 import { Count, Proof, Slip, Word } from "@/components/mdx/Slip";
 import { Bars, DataTable, LineChart } from "@/components/mdx/kit/Charts";
+import { Guess } from "@/components/mdx/kit/Guess";
+import { Flow, Pieces, Runs } from "@/components/mdx/kit/Motion";
+import { AtWork, Story } from "@/components/mdx/kit/Story";
 import { Formula, M } from "@/components/mdx/kit/Formula";
 import { Checkpoint, Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
 import { Def, Term } from "@/components/mdx/kit/Term";
@@ -70,6 +73,12 @@ const components: MDXComponents = {
   Figure,
   Sources,
   Quiz,
+  Story,
+  Guess,
+  Flow,
+  Runs,
+  Pieces,
+  AtWork,
   // the lesson kit: see lib/lesson-rules.ts for what each is for
   Pair,
   Compare,

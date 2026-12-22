@@ -3,14 +3,14 @@ import library from "@/content/library.json";
 import { COURSE_FILES, LESSON_FILES } from "@/content/generated";
 import { checkLessonMeta, checkLibrary, type CourseData, type LessonMeta, type Tone } from "@/lib/content-schema";
 
-// The library's shape: courses hold modules, modules hold lessons. It's all data: content/library.json lists the
-// courses in order, content/courses/<slug>.json holds each course's plan, and content/lessons/<slug>.mdx each written
-// lesson. Adding a lesson or a course is adding a file (the studio and the MCP server do exactly that); the rules
+// The library's shape: fields hold courses, courses hold modules, modules hold lessons. It's all data:
+// content/library.json lists the fields, the goals and the courses in order, content/courses/<slug>.json holds each
+// course's plan, and content/lessons/<slug>.mdx each written lesson. Adding a lesson or a course is adding a file (the studio and the MCP server do exactly that); the rules
 // every file must pass are in lib/content-schema.ts, and the build stops on any that fails.
 //
-// A course's plan can run far ahead of what's written. The public site shows only what's written: a part appears once
-// it has a lesson, a course once it has a part, and lessons are numbered by what's there (01.01, 01.02, 02.01…). The
-// full plan, planned lessons and all, lives in content/courses/*.json and in the studio.
+// A course's plan can run far ahead of what's written. This file holds only what's written: a course is in COURSES once
+// it has a lesson, and lessons are numbered by what's there (01.01, 01.02, 02.01…). Everything a course will hold,
+// planned lessons and all, is in lib/plan.ts.
 
 export type { LessonMeta, Tone };
 
