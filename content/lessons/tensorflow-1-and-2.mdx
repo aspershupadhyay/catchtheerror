@@ -1,0 +1,229 @@
+export const meta = {
+  slug: "tensorflow-1-and-2",
+  title: "TensorFlow 1 and 2",
+  description:
+    "A lot of the TensorFlow code online won’t run any more. See what it was doing, how to tell its age at a glance, and what to do when it’s yours to fix.",
+  seo: "TensorFlow 1 vs 2: reading and rescuing old code",
+  question: "What is all that older code online doing, and what replaced it?",
+  answer:
+    "TensorFlow 1 made you write down the whole calculation first and run it later, inside a Session. TensorFlow 2 runs each line as you write it, like ordinary Python, and records a calculation only when you ask it to for speed.",
+  learn: [
+    "tell TensorFlow 1 from TensorFlow 2 in ten seconds",
+    "get an old program running again without rewriting it",
+    "say when TensorFlow is a sensible choice today, and when it isn’t",
+  ],
+  template: "idea",
+  myth: "It’s one version up, so old code only needs small fixes.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "TensorFlow 1 and 2",
+  cover: { art: "branch", tone: "lilac", title: "TensorFlow 1 → 2", kicker: "why the old code won’t run" },
+};
+
+<Story when="13 March 2019" source="The question on Stack Overflow" href="https://stackoverflow.com/questions/55142951/tensorflow-2-0-attributeerror-module-tensorflow-has-no-attribute-session">
+Somebody installed an early copy of TensorFlow 2.0, typed a line that was in nearly every TensorFlow program until then, and got an error: `module 'tensorflow' has no attribute 'Session'`. They asked about it on Stack Overflow, a site where programmers help each other.
+
+By December 2026 that page had been opened 510,000 times.
+</Story>
+
+Nothing was broken. Google had taken `Session` out on purpose, and with it a whole way of writing programs. The tutorials, books and company code that use it are still out there, so sooner or later you’ll meet it too.
+
+<Guess
+  question="An old program works out total = 2 + 3 in TensorFlow 1, and the next line says print(total). What comes out?"
+  options={["5", "A note that says “add”, and no 5", "An error"]}
+  answer={1}
+  explain="It prints Tensor(“add:0”, shape=(), dtype=int32). There’s no 5 anywhere, because nothing has been added up yet. You’ve only written down that you’d like it to be."
+/>
+
+## First write it all down, then press go
+
+<Flow
+  label="Adding 2 and 3 in TensorFlow 1"
+  lanes={["Your program", "TensorFlow 1"]}
+  steps={[
+    { from: 0, to: 1, says: "There’ll be a 2" },
+    { from: 0, to: 1, says: "There’ll be a 3" },
+    { from: 0, to: 1, says: "Add them" },
+    { from: 1, to: 0, says: "Noted. Your slip: “add:0”" },
+    { from: 0, to: 1, says: "Session, run “add:0”" },
+    { from: 1, to: 0, says: "5" },
+  ]}
+  caption="Like ordering at a counter. You get a slip straight away, and the food only when somebody starts cooking."
+/>
+
+The old way still works if you ask for it by name, so you can watch it happen:
+
+```python file=slip.py mark=2
+import tensorflow.compat.v1 as tf
+tf.disable_v2_behavior()
+
+total = tf.constant(2) + tf.constant(3)
+print(total)
+print(tf.Session().run(total))
+```
+
+```output
+Tensor("add:0", shape=(), dtype=int32)
+5
+```
+
+The list of steps it builds up is called a **graph**, and there were good reasons for it. With the whole calculation written down, TensorFlow could tidy it up, split it between machines, or send it to a phone that has no Python on it.
+
+The price was that you couldn’t look at anything along the way. If a sum was wrong in the middle, you found out at `run`, a long way from the line that caused it.
+
+## TensorFlow 2 does it when you say it
+
+In TensorFlow 2, `print(tf.constant(2) + tf.constant(3))` has a 5 in it. Each line runs as you write it, the way PyTorch always has. Here’s one small program in both: it finds the line between how long Old Faithful’s eruptions lasted and how long people waited for the next, as in [Functions](/learn/ai/functions).
+
+<CodeTabs>
+
+```python file=old.py mark=4-5,13-14,16
+import tensorflow.compat.v1 as tf
+tf.disable_v2_behavior()
+
+lasted = tf.placeholder(tf.float32)
+wait = tf.placeholder(tf.float32)
+a = tf.Variable(0.0)
+b = tf.Variable(0.0)
+loss = tf.reduce_mean((a * lasted + b - wait) ** 2)
+step = tf.train.AdamOptimizer(0.5).minimize(loss)
+
+data = {lasted: [3.6, 1.8, 3.333, 2.283, 4.533, 2.883],
+        wait: [79, 54, 74, 62, 85, 55]}
+with tf.Session() as sess:
+    sess.run(tf.global_variables_initializer())
+    for _ in range(2000):
+        sess.run(step, feed_dict=data)
+    print("a %.1f, b %.1f" % tuple(sess.run([a, b])))
+```
+
+```output
+a 12.0, b 31.2
+```
+
+```python file=new.py mark=9-10
+import tensorflow as tf
+
+lasted = tf.constant([3.6, 1.8, 3.333, 2.283, 4.533, 2.883])
+wait = tf.constant([79., 54., 74., 62., 85., 55.])
+a = tf.Variable(0.0)
+b = tf.Variable(0.0)
+adam = tf.keras.optimizers.Adam(0.5)
+
+@tf.function
+def step():
+    with tf.GradientTape() as tape:
+        loss = tf.reduce_mean((a * lasted + b - wait) ** 2)
+    slopes = tape.gradient(loss, [a, b])
+    adam.apply_gradients(zip(slopes, [a, b]))
+
+for _ in range(2000):
+    step()
+print("a %.1f, b %.1f" % (a.numpy(), b.numpy()))
+```
+
+```output
+a 12.0, b 31.2
+```
+
+</CodeTabs>
+
+Same six eruptions, same answer. You can date a program by a few words:
+
+<DataTable
+  cols={["If you see", "Then it’s", "These days"]}
+  rows={[
+    ["tf.Session", "1", "Call the function"],
+    ["tf.placeholder", "1", "Pass the number in"],
+    ["feed_dict", "1", "Pass the number in"],
+    ["tf.contrib", "1", "Gone for good"],
+    ["tf.GradientTape", "2", "Still right"],
+    ["model.fit", "2, mostly", "Still right"],
+  ]}
+  caption="Keras existed before TensorFlow 2, so its code can be either. Look for a Session near it."
+/>
+
+<Key>Old TensorFlow writes down the whole calculation and runs it later. New TensorFlow runs each line as it comes, and only records when you ask.</Key>
+
+## Then the old idea came back
+
+You may have noticed `@tf.function` over the step. Take it off and the program still works, slowly:
+
+<Bars
+  label="Time for one step of that program"
+  rows={[
+    { label: "TF 2, line by line", value: 37 },
+    { label: "TF 1", value: 1.8 },
+    { label: "TF 2, @tf.function", value: 1.4 },
+  ]}
+  unit=" ms"
+  caption="Our timings on two busy CPU cores. The sums here are tiny, so nearly all of the 37 is Python asking for them one at a time. A big network would gain much less."
+/>
+
+`@tf.function` watches your function run once, writes the steps down, and plays the recording after that. It’s a graph again, only now you choose when. Keras does it for you inside `fit`, PyTorch has the same thing in `torch.compile`, and it leaves one trap behind:
+
+```python file=once.py mark=5
+import tensorflow as tf
+
+@tf.function
+def double(x):
+    print("reading the recipe")
+    return x * 2
+
+for n in [1.0, 2.0, 3.0]:
+    print(double(tf.constant(n)).numpy())
+```
+
+```output
+reading the recipe
+2.0
+4.0
+6.0
+```
+
+Three calls, one “reading the recipe”. Plain Python inside the function runs while it’s being recorded, and never again.
+
+<Mistake title="“It’s one version up, so old code only needs small fixes.”">
+That’s true of most software, and Google does supply a tool, `tf_upgrade_v2`, that rewrites an old file for you. But it only puts `tf.compat.v1` in front of the old names. We ran it on our old program, and the result still stopped with an error until we switched the new behaviour off by hand. You’ve got TensorFlow 1 in a TensorFlow 2 box, and that may be all you need.
+</Mistake>
+
+## Should you start something new in it?
+
+<Timeline
+  label="Eleven years of TensorFlow"
+  rows={[
+    { when: "9 Nov 2015", what: "Google gives TensorFlow away. Write it down first, run it later." },
+    { when: "30 Sep 2019", what: "TensorFlow 2.0. Lines run as you write them, and Keras is the normal way in." },
+    { when: "30 Jan 2020", what: "OpenAI makes PyTorch its standard. In one kind of work, it says, trying a new idea had gone from weeks to days." },
+    { when: "27 Nov 2023", what: "Keras 3. The same code can run on TensorFlow, PyTorch or JAX, another Google library." },
+    { when: "9 Dec 2026", what: "TensorFlow 2.22. Google repeats that it’s only fixing bugs and keeping up with new versions of Python and the like." },
+  ]}
+  caption="On that last date, Google also said where to go for new work in generative AI: Keras 3, JAX, or PyTorch on its own chips."
+/>
+
+So for something new, especially anything with a language model in it, start in PyTorch or Keras 3. TensorFlow is what you’ll find already running: in products built when it was the obvious choice, and on phones, through a part of it that’s now called LiteRT. Google says it’ll stay safe and stable for them. This side tunnel uses it because plenty of jobs still do.
+
+<AtWork>
+You’re handed an old program and it stops at `tf.Session`. First change the import to `tensorflow.compat.v1` and add `tf.disable_v2_behavior()`, as at the top of `old.py`. That’s two lines, and it’s often enough to get an answer out of it.
+
+If it mentions `tf.contrib`, stop. That part no longer exists, and no tool converts it. Don’t try to install the old version either: the last TensorFlow 1 came out in January 2021 and won’t go on any Python newer than 3.7. Look for the same model in a newer library, or rebuild it in Keras.
+</AtWork>
+
+<Quiz
+  question="A function marked @tf.function multiplies its input by Python’s random.random(). You call it three times with 1.0. What do you get?"
+  options={["Three different numbers", "The same number three times", "An error"]}
+  answer={1}
+  explain="Python picked a number while the function was being recorded, and that number is now part of the recording. tf.random.uniform would give you a new one each time, because the picking itself gets written down."
+/>
+
+<Sources>
+- Stack Overflow, [module ‘tensorflow’ has no attribute ‘Session’](https://stackoverflow.com/questions/55142951/tensorflow-2-0-attributeerror-module-tensorflow-has-no-attribute-session) (2019): the question. We read the number of views on 22 December 2026.
+- Google Research, [TensorFlow, open sourced for everyone](https://research.google/blog/tensorflow-googles-latest-machine-learning-system-open-sourced-for-everyone/) (2015): the first release.
+- TensorFlow, [TensorFlow 2.0 is now available](https://blog.tensorflow.org/2019/09/tensorflow-20-is-now-available.html) (2019): lines that run at once, and tf.function.
+- OpenAI, [OpenAI standardizes on PyTorch](https://openai.com/index/openai-pytorch/) (2020): why it moved.
+- Google Developers, [What’s new in TensorFlow 2.22](https://developers.googleblog.com/whats-new-in-tensorflow-222/) (9 December 2026): only fixes from here, and what it recommends for new work. It first said so [in March](https://developers.googleblog.com/en/whats-new-in-tensorflow-221/).
+- InfoWorld, [Keras 3.0 backs TensorFlow, PyTorch, Jax](https://www.infoworld.com/article/3711374/keras-3-0-deep-learning-api-backs-tensorflow-pytorch-jax.html) (2023): the date it came out.
+- TensorFlow, [Rewriting TF 1.x code automatically](https://www.tensorflow.org/guide/migrate/upgrade): what the upgrade tool can and can’t do.
+- PyPI, [tensorflow 1.15.5](https://pypi.org/project/tensorflow/1.15.5/): the last TensorFlow 1, and the Pythons it was built for.
+</Sources>

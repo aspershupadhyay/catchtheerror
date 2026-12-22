@@ -1,0 +1,170 @@
+export const meta = {
+  slug: "backpropagation",
+  title: "Backpropagation",
+  description:
+    "How a network finds which of its billions of numbers to blame for a mistake, in one trip back. Follow every number through one you can do by hand.",
+  seo: "Backpropagation explained by hand, with every number",
+  question: "How does the blame for a mistake flow back through a network?",
+  answer:
+    "It starts at the loss and goes backwards. Each step takes the blame that reaches it, multiplies by its own slope and passes it on. Every dial’s slope is the blame arriving at its end times the number that went through it, so one trip back finds them all.",
+  learn: [
+    "work out every slope in a small network with a pencil",
+    "explain why one trip back beats billions of nudges",
+    "say why training takes far more memory than using a model",
+  ],
+  template: "idea",
+  myth: "It’s how a brain learns.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Backpropagation",
+  cover: { art: "network", tone: "lilac", title: "Backpropagation", kicker: "who’s to blame, and how much" },
+};
+
+<Story when="1970" source="Andreas Griewank, Who Invented the Reverse Mode of Differentiation?" href="https://papers.baulab.info/papers/also/Griewank-2012.pdf">
+Seppo Linnainmaa was a student in Helsinki, and his university’s heavy computing jobs had to be run in Copenhagen. One sunny afternoon, in a park there, he had an idea. He wanted to know how much each tiny rounding error in a long calculation had to do with the error at the end. You could find out for all of them at once, he saw, if you started at the end and worked backwards.
+
+He put it in his master’s thesis, and hardly anybody noticed. In October 1986 three researchers showed readers of *Nature* what else you can do with a trip like that. You can teach a network.
+</Story>
+
+Swap “rounding error” for “dial” and you have our problem. The loss is too high. Which of the dials did it, and how much of it is each one’s fault?
+
+<Guess
+  question="Finding the slope of all 8 billion dials in a model by nudging takes 8 billion runs of the model. How many does it take going backwards?"
+  options={["About as long as a few runs", "A few thousand", "About 8 billion, but each one’s quicker"]}
+  answer={0}
+  explain="One run forwards and one trip back, however many dials there are. If a run took a hundredth of a second, one step of training by nudging would take two and a half years. This takes the time of a few runs."
+/>
+
+## A network you can do with a pencil
+
+A network is small sums that feed other sums. Here’s about the smallest one that can teach you anything. A 2 goes in. It’s multiplied by one dial to make a 6 and by another to make a 2. Those two are multiplied by two more dials and added up. Out comes a 10.
+
+<Network
+  label="Forwards: the numbers"
+  layers={[
+    { name: "in", n: 1, says: [2] },
+    { name: "middle", n: 2, says: [6, 2] },
+    { name: "out", n: 1, says: [10] },
+  ]}
+  caption="The dials are on the lines. From the 2: × 3 to the top, × 1 to the bottom. Into the 10: 2 times the top one, and −1 times the bottom one. 2 × 6 − 1 × 2 is 10."
+/>
+
+The right answer was 7. So it’s 3 too high, and with [squared error](/learn/ai/loss) the loss is 3 × 3, which is 9.
+
+Now go back. The numbers in the circles below aren’t values any more. They’re blame: how much the loss would rise for each bit you raised that number. (In books, blame is just called the gradient at that place.)
+
+<Network
+  label="Backwards: the blame"
+  layers={[
+    { name: "in", n: 1, says: [30] },
+    { name: "middle", n: 2, says: [12, "−6"] },
+    { name: "out", n: 1, says: [6] },
+  ]}
+  back
+  caption="Read this one from right to left. Red is the way the blame goes. The bottom one is negative: raising it would bring the loss down."
+/>
+
+Here’s where each number comes from. It’s only the [chain rule](/learn/ai/chain-rule), one line at a time.
+
+<Steps label="One mistake, followed back to every dial">
+<Step title="Start at the loss">
+The loss is the error squared, and the slope of a square is twice the thing. The error is 3, so the blame at the output is 2 × 3 = **6**. Raise the 10 a little and the loss goes up six times as much.
+</Step>
+<Step title="Back along the two lines on the right">
+The top middle number was multiplied by 2 on its way out, so its blame is 6 × 2 = **12**. The bottom one was multiplied by −1, so its blame is 6 × −1 = **−6**.
+</Step>
+<Step title="The two dials on the right">
+A dial’s slope is the blame at its far end times the number that went through it. The top dial carried a 6: 6 × 6 = **36**. The bottom one carried a 2: 6 × 2 = **12**.
+</Step>
+<Step title="The two dials on the left">
+Same rule. The input was 2 for both. The top dial leads to a blame of 12: 12 × 2 = **24**. The bottom one leads to −6: −6 × 2 = **−12**.
+</Step>
+<Step title="Where two lines meet">
+The input fed both middle numbers, so it gets blame from both. Add them: 12 × 3 plus −6 × 1 is **30**. We can’t change the input, but in a deeper network it would be somebody else’s output, and the trip would carry on from here.
+</Step>
+</Steps>
+
+All four dials, side by side:
+
+<DataTable
+  cols={["Dial", "Set to", "What went through it", "Blame at its end", "Slope"]}
+  rows={[
+    ["left, top", "3", "2", "12", "24"],
+    ["left, bottom", "1", "2", "−6", "−12"],
+    ["right, top", "2", "6", "6", "36"],
+    ["right, bottom", "−1", "2", "6", "12"],
+  ]}
+  mark={2}
+  caption="The third column times the fourth is the last. The biggest slope belongs to the dial that carried the biggest number. A dial that carried a zero would get no blame at all, because it had nothing to do with it."
+/>
+
+Now take one step. Move each dial by 0.005 times its slope, the opposite way, and the output goes from 10 to 8.24. The loss drops from 9 to 1.53.
+
+## Why going backwards is so much cheaper
+
+Look at how often that first 6 got used. All four slopes needed it, and we worked it out once. The 12 was used twice. Going backwards, everything that’s shared gets done before the places that share it.
+
+Nudging does the opposite. It starts again from the top for every single dial.
+
+<DataTable
+  cols={["Dials", "Runs by nudging", "Going backwards"]}
+  rows={[
+    ["4, the network above", "5", "1 forwards, 1 back"],
+    ["729, our AI", "730", "1 forwards, 1 back"],
+    ["8 billion, a small chatbot", "8 billion", "1 forwards, 1 back"],
+  ]}
+  mark={2}
+  caption="The trip back costs a bit more than the run forwards, and how many dials there are makes no difference to that. Without this, nobody could afford to train anything big."
+/>
+
+## The library gets the same numbers
+
+PyTorch does this for you when you call `backward`. `requires_grad` tells it which numbers are dials, so it knows whose slopes you’ll want. Check it against the pencil:
+
+```python file=check.py mark=7
+import torch
+
+dials = torch.tensor([3.0, 1.0, 2.0, -1.0], requires_grad=True)
+a, b, c, d = dials
+out = c * (a * 2) + d * (b * 2)
+loss = (out - 7) ** 2
+loss.backward()
+print(loss.item(), dials.grad.tolist())
+```
+
+```output
+9.0 [24.0, -12.0, 36.0, 12.0]
+```
+
+<Key>One run forwards to get the numbers, one trip back to share out the blame. Each dial gets the blame at its end times the number it carried.</Key>
+
+<Mistake title="“It’s how a brain learns.”">
+It gets said a lot, because the thing is called a neural network. The people who made it famous were careful not to. Near the end of their paper in *Nature* they wrote: “The learning procedure, in its current form, is not a plausible model of learning in brains.” As far as anyone knows, your neurons don’t send exact amounts of blame back up the wires they came down.
+</Mistake>
+
+It doesn’t change anything by itself, either. Backpropagation finds the slopes. Taking the step is a separate job, and [gradient descent](/learn/ai/gradients) does it.
+
+<AtWork>
+The trip back needs the numbers from the run forwards: you can’t fill in the third column of that table without them. So while a model trains, every one of those middle numbers has to be kept. That’s why a model that runs happily on your graphics card can run out of memory the moment you try to train it.
+
+Two fixes, in the order people try them. Put fewer examples through at once. Then turn on **checkpointing**, which throws most of the middle numbers away and works them out again on the way back. It’s slower, and it fits.
+</AtWork>
+
+<Quiz
+  question="During the run forwards, a dial was multiplied by an input of 0. What slope does backpropagation give it?"
+  options={[
+    "Zero, whatever the blame at its end",
+    "The same as the blame at its end",
+    "It depends on what the dial is set to",
+  ]}
+  answer={0}
+  explain="Blame times what went through it, and nothing went through it. That’s fair: with this example, turning the dial wouldn’t change a thing. It’ll get its share when an example comes along that uses it."
+/>
+
+<Sources>
+- Andreas Griewank, [Who Invented the Reverse Mode of Differentiation?](https://papers.baulab.info/papers/also/Griewank-2012.pdf) (2012): Linnainmaa, the park and the rounding errors, and why the trip back costs only a few runs.
+- David Rumelhart, Geoffrey Hinton and Ronald Williams, [Learning representations by back-propagating errors](https://www.nature.com/articles/323533a0) (1986): the paper in Nature. There’s a [free copy](https://www.cs.toronto.edu/~hinton/absps/naturebp.pdf) on Hinton’s page, and the words about brains are near the end.
+- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning, section 6.5: Back-Propagation](https://www.deeplearningbook.org/contents/mlp.html) (2016): the same method, written out for networks of any shape.
+- PyTorch, [torch.utils.checkpoint](https://docs.pytorch.org/docs/stable/checkpoint.html): keeping less and working it out again.
+</Sources>

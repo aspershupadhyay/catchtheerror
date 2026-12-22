@@ -1,0 +1,248 @@
+export const meta = {
+  slug: "pytorch-workflow",
+  title: "A full PyTorch workflow",
+  description:
+    "One complete program in four short files: a text file goes in, a network trains in seconds, new dinosaurs come out. Copy it and change it for your own data.",
+  seo: "A complete PyTorch workflow, from raw text to results",
+  question: "What does tensor code look like from raw data to an answer?",
+  answer:
+    "Turn the raw data into numbers and hide some of it. Describe the network. Then loop: take a batch, guess, measure the loss, go backwards, take a step, and check the hidden part now and then. Save it, load it somewhere else and use it.",
+  learn: [
+    "lay out a small AI project so that each file has one job",
+    "train, save, load and use a network of your own",
+    "test the whole machine on one batch before you trust it",
+  ],
+  template: "build",
+  myth: "The network is where all the work is.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Full workflow",
+  cover: { art: "route", tone: "lilac", title: "text to names", kicker: "one whole program, four files" },
+};
+
+<Story when="February 2003" source="A Neural Probabilistic Language Model" href="https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf">
+Yoshua Bengio and three colleagues in Montreal had a network that guessed the next word. Each word became a short list of numbers, the lists were laid end to end, one hidden layer looked at them all, and out came a chance for every word it knew.
+
+They gave it 14 million words of news. It read them through five times, and that took about three weeks on 40 processors. It beat the best counting they could do by 8%.
+</Story>
+
+You have the same network. It’s been cut down to letters and dinosaurs, 3,571 numbers in all, and on one processor it trains in seconds. This is the whole program, from a text file to new names.
+
+<Guess
+  question="Each step shows the network 256 examples. The best we ever got by counting was 2.020. How many steps until it beats that?"
+  min={0}
+  max={2000}
+  start={1000}
+  answer={125}
+  explain="About 125. By then it has seen 32,000 examples, which is just over twice through the file. The other 1,875 steps are for the last fifth of a point."
+/>
+
+## Four files, one job each
+
+<Blocks
+  label="The whole program"
+  parts={[
+    { name: "dinosaurs.txt", note: "1,280 names, one to a line. That’s everything we have." },
+    { name: "data.py", note: "Letters become numbers. Each example is three letters and the one that comes next. A tenth of the names are put away and never trained on." },
+    { name: "a batch of 256", note: "Picked at random, a new handful every step." },
+    { name: "model.py", note: "Three letters go in, 27 scores come out. It’s the shortest file." },
+    { name: "the loss", note: "How surprised it was by the letter that really came next, averaged over the batch.", key: true },
+    { name: "backward and step", note: "Which way should each of the 3,571 numbers move? Move them a little." },
+    { name: "write.py", note: "Load the saved numbers and let it write. This is the part that anybody else will ever see." },
+  ]}
+  loop={{ from: 2, to: 5, says: "2,000 times" }}
+  open={2}
+  caption="The loop in the middle is train.py. Swap the names for photos or prices and the picture stays the same."
+/>
+
+First, the text becomes tensors. If you copy one file, copy this one, because the `hidden` line is what makes every later number mean something.
+
+```python file=data.py mark=18
+import torch
+
+torch.set_num_threads(1)  # quicker, for grids this small
+
+letters = ".abcdefghijklmnopqrstuvwxyz"
+names = open("dinosaurs.txt").read().split()
+
+def examples(some):
+    before, after = [], []
+    for name in some:
+        text = [0, 0, 0] + [letters.index(c) for c in name + "."]
+        for i in range(3, len(text)):
+            before.append(text[i - 3:i])
+            after.append(text[i])
+    return torch.tensor(before), torch.tensor(after)
+
+seen = examples([n for i, n in enumerate(names) if i % 10 != 9])
+hidden = examples(names[9::10])
+
+if __name__ == "__main__":  # only when you run this file itself
+    print(seen[0].shape, hidden[0].shape)
+    print(names[0], seen[0][:3].tolist(), seen[1][:3].tolist())
+```
+
+```output
+torch.Size([14451, 3]) torch.Size([1602, 3])
+aardonyx [[0, 0, 0], [0, 0, 1], [0, 1, 1]] [1, 1, 18]
+```
+
+Always print one example and read it. *Aardonyx* starts with nothing, nothing, nothing, then an A. After one A comes another. After two comes R, which is 18. Good.
+
+Then the network. You’ve met every line of it.
+
+```python file=model.py
+from torch import nn
+
+def make():
+    return nn.Sequential(
+        nn.Embedding(27, 8),  # (batch, 3, 8)
+        nn.Flatten(),         # (batch, 24)
+        nn.Linear(24, 64),    # (batch, 64)
+        nn.Tanh(),
+        nn.Linear(64, 27),    # (batch, 27)
+    )
+```
+
+## The loop
+
+Five lines do the work: pick, guess and measure, clear, go back, step. Everything around them is for looking.
+
+```python file=train.py mark=17-21
+import torch
+import torch.nn.functional as F
+from data import seen, hidden
+from model import make
+
+torch.manual_seed(42)
+model = make()
+adam = torch.optim.AdamW(model.parameters(), lr=0.01)
+slower = torch.optim.lr_scheduler.CosineAnnealingLR(adam, 2000)
+x, y = seen
+
+for step in range(2001):
+    if step % 500 == 0:
+        with torch.no_grad():
+            score = F.cross_entropy(model(hidden[0]), hidden[1])
+        print(step, f"{score:.2f}")
+    some = torch.randint(len(x), (256,))
+    loss = F.cross_entropy(model(x[some]), y[some])
+    adam.zero_grad()
+    loss.backward()
+    adam.step()
+    slower.step()
+
+torch.save(model.state_dict(), "names.pt")
+```
+
+```output
+0 3.34
+500 1.85
+1000 1.81
+1500 1.80
+2000 1.80
+```
+
+<LineChart
+  label="The run, checked every 50 steps"
+  series={[
+    { name: "names it has never seen", data: [[0, 3.335], [50, 2.179], [100, 2.053], [125, 2.016], [150, 1.99], [200, 1.982], [250, 1.956], [300, 1.907], [350, 1.895], [400, 1.886], [450, 1.879], [500, 1.85], [600, 1.86], [700, 1.842], [800, 1.828], [900, 1.825], [1000, 1.813], [1100, 1.809], [1200, 1.805], [1300, 1.804], [1400, 1.81], [1500, 1.803], [1600, 1.803], [1700, 1.799], [1800, 1.795], [1900, 1.796], [2000, 1.796]] },
+    { name: "names it trains on", data: [[0, 3.328], [50, 2.143], [100, 2.011], [125, 1.962], [150, 1.926], [200, 1.883], [250, 1.85], [300, 1.822], [350, 1.788], [400, 1.766], [450, 1.75], [500, 1.733], [600, 1.706], [700, 1.68], [800, 1.667], [900, 1.649], [1000, 1.64], [1100, 1.622], [1200, 1.613], [1300, 1.603], [1400, 1.595], [1500, 1.588], [1600, 1.585], [1700, 1.58], [1800, 1.578], [1900, 1.577], [2000, 1.577]] },
+  ]}
+  x="training steps"
+  y="loss"
+  from={1.4}
+  to={3.4}
+  note={{ at: 125, text: "Past 2.020, the best that counting did" }}
+  caption="The gap between the lines is what it has learned about these particular names and can’t use on new ones. It’s widening slowly. If the top line turned upwards, you’d stop."
+/>
+
+The same network got 1.86 in [A layer of neurons](/learn/ai/layer-of-neurons). What’s new here is `slower`, which shrinks the [learning rate](/learn/ai/learning-rate) to nothing by the last step, so it settles instead of rattling about. With other seeds we got between 1.79 and 1.82.
+
+## Let it write
+
+This would normally be another program on another machine, weeks later. It knows nothing about the training. It needs the shape of the network and the file of numbers.
+
+```python file=write.py mark=6
+import torch
+from data import letters, names
+from model import make
+
+model = make()
+model.load_state_dict(torch.load("names.pt"))
+
+@torch.no_grad()
+def write():
+    before, name = [0, 0, 0], ""
+    while True:
+        scores = model(torch.tensor([before]))[0]
+        pick = torch.multinomial(scores.softmax(0), 1).item()
+        if pick == 0:
+            return name
+        name += letters[pick]
+        before = before[1:] + [pick]
+
+torch.manual_seed(4)
+new = [write() for _ in range(6)]
+print("\n".join(new))
+print(sum(name in names for name in new), "were in the file")
+```
+
+```output
+mus
+ducamipylopheritops
+magosaurus
+borgomasaurus
+saiparteosaurus
+ypbulrinia
+0 were in the file
+```
+
+*Borgomasaurus* could have a museum. *Ypbulrinia* needs work: with only three letters to look back on, it can’t remember how it started. We let it write 2,000 names, and nine of them were real ones it had come across by itself.
+
+<Key>Numbers, network, loss, step, check. Hide some data before you do anything else, and look at what comes out at both ends.</Key>
+
+<Mistake title="“The network is where all the work is.”">
+It gets the diagrams and the prizes, so you’d think so. Count the lines. Here `model.py` has 10, and the other three files have more than 60 between them. And when 20 people who build these were asked [what goes wrong most](/learn/ai/tensor-shapes), the top answer was data that hadn’t been prepared properly.
+</Mistake>
+
+## Why it doesn’t take all night
+
+We measured one pass through all 14,451 examples, changing nothing but how many go through together.
+
+<Bars
+  label="One pass through the names, in seconds"
+  rows={[
+    { label: "one at a time", value: 11.71 },
+    { label: "16 at a time", value: 0.71 },
+    { label: "256 at a time", value: 0.07 },
+  ]}
+  digits={2}
+  note="165 times faster, on the same processor, doing the same multiplications."
+  caption="That’s what tensors are for. Python spends its time setting up each call, so give each call more to do."
+/>
+
+<AtWork>
+Before you train on everything, train on one batch of 32 and nothing else. The network should learn it almost by heart. Ours went from 3.31 to 0.10 in a hundred steps. If yours can’t do that, there’s a bug, and more data won’t fix it. You’ve found out in ten seconds instead of tomorrow morning.
+
+(Why 0.10 and not zero? A few of the 32 examples have the same three letters before and different ones after. Nobody could get both right.)
+</AtWork>
+
+<Quiz
+  question="You try the one-batch test and the loss gets stuck at 2.8. What do you do?"
+  options={[
+    "Train on the full data, since it obviously needs more examples",
+    "Make the network bigger",
+    "Look for a bug in how the data and the answers are lined up",
+  ]}
+  answer={2}
+  explain="A network with 3,571 numbers can memorise 32 examples. If it can’t, it isn’t seeing what you think it is. And 2.8 is what you get from knowing which letters are common and nothing else, so the three letters going in probably don’t belong with the answers."
+/>
+
+<Sources>
+- Yoshua Bengio, Réjean Ducharme, Pascal Vincent and Christian Jauvin, [A Neural Probabilistic Language Model](https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf) (2003): the design, the 14 million words, and three weeks on 40 processors.
+- Andrej Karpathy, [A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/) (2019): overfitting a single batch first.
+- PyTorch, [Saving and loading models](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html): state_dict, and why you save the numbers and not the object.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The scores and timings are ours, on one core.
+</Sources>

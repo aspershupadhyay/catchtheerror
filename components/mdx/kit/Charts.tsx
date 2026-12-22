@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { domain, num, overlapNote, pct, ticks, type Score } from "@/lib/mdx/kit";
+import { byX, domain, num, overlapNote, pct, ticks, type Score } from "@/lib/mdx/kit";
 
 // Charts drawn at build time: no chart library in the browser. Lines are SVG stretched to the box (strokes keep their
 // width), while every label is HTML placed by percentage, so text stays at reading size on a phone. Each chart carries
@@ -62,6 +62,8 @@ function SrTable({ head, rows }: { head: string[]; rows: (string | number)[][] }
 }
 
 type Series = { name: string; data: [number, number][] };
+/** each line after the first has a dash of its own: long, dots, then long and dot */
+const DASH = ["4 4", "0.5 5", "12 5", "12 4 0.5 4"];
 
 /** A line chart: one line in the course colour (more in grey), and one note on the moment that matters. */
 export function LineChart({
@@ -114,7 +116,9 @@ export function LineChart({
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2" aria-hidden="true">
           {all.map((s, i) => (
             <span key={s.name} className="inline-flex items-center gap-1.5">
-              <i className={`h-0.5 w-4 rounded ${i === 0 ? "bg-tone-vivid" : "bg-ink-2"}`} />
+              <svg width="30" height="4" className="flex-none" aria-hidden="true">
+                <line x1="1" x2="29" y1="2" y2="2" className={i === 0 ? "stroke-tone-vivid" : "stroke-ink-2"} strokeWidth={i === 0 ? 3 : 2} strokeDasharray={i ? DASH[(i - 1) % 4] : undefined} strokeLinecap="round" />
+              </svg>
               {s.name}
             </span>
           ))}
@@ -144,8 +148,8 @@ export function LineChart({
                     points={s.data.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")}
                     fill="none"
                     className={first ? "stroke-tone-vivid" : "stroke-ink-2"}
-                    strokeWidth={first ? 2 : 1.5}
-                    strokeDasharray={first ? undefined : "4 4"}
+                    strokeWidth={first ? 2.5 : 1.75}
+                    strokeDasharray={first ? undefined : DASH[(all.length - 2 - ri) % 4]}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                     vectorEffect="non-scaling-stroke"
@@ -195,7 +199,7 @@ export function LineChart({
         <span />
         <p className="mt-1 text-right text-2xs text-muted">{x} →</p>
       </div>
-      <SrTable head={[x, ...all.map((s) => s.name)]} rows={main.map((p, i) => [p[0], ...all.map((s) => s.data[i]?.[1] ?? "")])} />
+      <SrTable head={[x, ...all.map((s) => s.name)]} rows={byX(all).map((r) => r.map((v) => v ?? ""))} />
     </Frame>
   );
 }

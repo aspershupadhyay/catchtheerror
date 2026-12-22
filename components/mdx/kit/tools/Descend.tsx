@@ -52,7 +52,9 @@ export function Descend({
   const done = k >= steps || out;
   const said = k === 0 ? t.start : out ? t.out : !done ? t.going : (height - lowest) / span < 0.01 ? t.there : Math.abs(path[now] - path[Math.max(0, now - 1)]) > (to - from) * 0.05 ? t.bouncing : t.short;
   const run = () => {
-    if (calm()) return setK(steps);
+    // to the end at once, or to where it leaves the page
+    const gone = path.findIndex((v) => v < from || v > to);
+    if (calm()) return setK(gone < 0 ? steps : gone);
     let i = 0;
     setK(0);
     beats.start(Math.max(110, 2600 / steps), () => {

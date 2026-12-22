@@ -1,0 +1,173 @@
+export const meta = {
+  slug: "what-a-tensor-is",
+  title: "What a tensor is",
+  description:
+    "A tensor is a strip of numbers with a label that says how to read it. Fold VELOCIRAPTOR into four shapes and see why none of the numbers move.",
+  seo: "What is a tensor? Shape, dtype and device explained",
+  question: "What is a tensor, really?",
+  answer:
+    "It’s a strip of numbers in memory, all of one kind, with a label. The label says what shape to read them in, what kind of number they are and which memory they’re in. A list, a table, a photo and a model’s weights are all tensors with different labels.",
+  learn: [
+    "read the shape, dtype and device of any tensor",
+    "say when two tensors are secretly the same numbers",
+    "work out how much memory a model needs before you run it",
+  ],
+  template: "idea",
+  myth: "Tensors are advanced physics.",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "Tensors",
+  cover: { art: "stack", tone: "butter", title: "Tensors", kicker: "a strip of numbers and a label" },
+};
+
+<Story when="August 1912" source="Tilman Sauer, on Einstein and Grossmann" href="https://arxiv.org/abs/1312.4068">
+Albert Einstein had an idea about gravity and no way to write it down. At every point in space he needed a whole bundle of numbers, all changing together, and he’d never learned the maths for that. So he went to Marcel Grossmann, a friend from his student days who taught geometry in Zürich. “Grossmann, you have to help me, or else I’ll go crazy!” is how a colleague remembered it.
+
+Grossmann knew where to look. The things those numbers belonged to were called tensors. A century later the same word turns up on the first page of every course on AI, and it still sounds like a problem for Einstein.
+</Story>
+
+It isn’t. AI borrowed the name and left the hard part behind. This part of the course is about PyTorch, a free library that came out in January 2017, and everything PyTorch touches is a tensor. So what’s in one?
+
+<Guess
+  question="Which of these can’t go into a tensor as it is?"
+  options={["The number 7", "A colour photo", "The word “dinosaur”"]}
+  answer={2}
+  explain="A 7 on its own is a tensor with no sides. A photo is numbers already: how much red, green and blue there is in each dot. A word has to be turned into numbers first, because numbers are all a tensor can hold, and they all have to be the same kind."
+/>
+
+## A strip of numbers with a label on it
+
+VELOCIRAPTOR has 12 letters. Swap each for its place in the alphabet and you have 12 numbers, which is plenty for a tensor.
+
+```python file=strip.py mark=7
+import torch
+
+word = "velociraptor"
+x = torch.tensor([ord(c) - 96 for c in word])  # a is 1, z is 26
+
+print(x)
+print(x.shape, x.dtype, x.device)
+```
+
+```output
+tensor([22,  5, 12, 15,  3,  9, 18,  1, 16, 20, 15, 18])
+torch.Size([12]) torch.int64 cpu
+```
+
+The first line it prints is the numbers. The second is the label, and it’s the line you’ll look at most. Tap each part.
+
+<Blocks
+  label="All there is to a tensor"
+  parts={[
+    { name: "The numbers", note: "One after another in memory, like beads on a string. There are no rows or columns down here, whatever the shape says.", key: true },
+    [
+      { name: "shape", note: "How to read the strip. Here it’s 12 in a row. It could be 3 rows of 4 without a single number changing." },
+      { name: "dtype", note: "What kind of number, and how much room each one takes. int64 is a whole number in 8 bytes. Write 1.0 instead of 1 and you get float32: a number with a decimal point, in 4 bytes." },
+      { name: "device", note: "Which memory the numbers are in. cpu is the ordinary kind. cuda is the memory on an NVIDIA graphics card, and two tensors have to be in the same place before you can add them." },
+    ],
+  ]}
+  caption="The numbers can take up gigabytes. The label is always tiny."
+/>
+
+## The shape is only a way of reading
+
+Here’s the strip again, with the letters written back in so you can follow them. Give it a new shape and keep your eye on the V.
+
+<Reshape
+  label="One strip, five shapes"
+  values={["V", "E", "L", "O", "C", "I", "R", "A", "P", "T", "O", "R"]}
+  views={[
+    { code: "x", shape: [12], says: "One side, 12 long." },
+    { code: "x.view(3, 4)", shape: [3, 4], says: "Row 0 is VELO." },
+    { code: "x.view(4, 3)", shape: [4, 3], says: "Row 0 is VEL." },
+    { code: "x.view(2, 6)", shape: [2, 6], says: "Two halves." },
+    { code: "x.view(2, 2, 3)", shape: [2, 2, 3], says: "Two slabs, each with two rows of three. Shapes read from the outside in." },
+  ]}
+  caption="Read any of them from left to right, line by line, and it still spells VELOCIRAPTOR."
+/>
+
+A tensor can have as many sides as you like. People call the sides **dimensions**, which is unlucky, because a list of 27 numbers is also called 27-dimensional. When somebody says “three-dimensional tensor”, they mean its shape has three numbers in it.
+
+<DataTable
+  cols={["What it is", "Its shape", "How many numbers"]}
+  rows={[
+    ["A loss", "()", "1"],
+    ["The chances for the next letter", "(27)", "27"],
+    ["Our table of which letter follows which", "(27, 27)", "729"],
+    ["A colour photo, 224 dots each way", "(3, 224, 224)", "150,528"],
+    ["32 of those photos", "(32, 3, 224, 224)", "4,816,896"],
+    ["GPT-2’s 768 numbers for each of its tokens", "(50257, 768)", "38,597,376"],
+  ]}
+  caption="Multiply the sides together and you get the count. When a shape puzzles you, say what each side is counting: 32 photos, 3 colours, 224 rows, 224 columns."
+/>
+
+## Two tensors can share one strip
+
+If a shape is only a label, what happens when you put a second label on the same numbers and then change one?
+
+```python file=share.py after=strip.py mark=1-2
+grid = x.view(3, 4)
+grid[0, 0] = 99
+print(x)
+
+safe = x.clone().view(3, 4)
+safe[0, 0] = 1
+print(x[0])
+```
+
+```output
+tensor([99,  5, 12, 15,  3,  9, 18,  1, 16, 20, 15, 18])
+tensor(99)
+```
+
+We wrote in `grid` and `x` changed. PyTorch calls `grid` a **view** of `x`: another way of looking at numbers that are already there. When you want your own copy, ask for one with `.clone()`.
+
+<Key>A tensor is a strip of numbers and a label that says how to read it. A new label costs nothing, and the numbers stay where they are.</Key>
+
+<Mistake title="“Tensors are advanced physics. I’d need years of maths first.”">
+The physics kind has a rule attached: turn your ruler, and the numbers have to change in one exact way so that the thing they describe stays the same. That rule is what Einstein needed help with. PyTorch’s kind has no rule at all. If you can read a table, you can read a tensor.
+</Mistake>
+
+## The kind of number matters
+
+The shape gets all the attention, but the dtype has its own trap. Photos usually arrive as `uint8`, which holds whole numbers from 0 to 255 and nothing else. Make one brighter:
+
+```python file=brighter.py
+import torch
+
+dots = torch.tensor([200, 90], dtype=torch.uint8)
+print(dots + 100)
+print(dots.float() + 100)
+```
+
+```output
+tensor([ 44, 190], dtype=torch.uint8)
+tensor([300., 190.])
+```
+
+There’s no room for 300, so it went past 255 and started again from 0, like a clock going past twelve. The brightest part of the photo came out nearly black, and nobody was told. Turn photos into floats before you do anything to them.
+
+<AtWork>
+Before you rent a graphics card, work out if your model fits on it. It’s one multiplication: how many numbers, times the bytes each one takes. A model with 8 billion numbers at 2 bytes each needs 16 GB before it has read a word. For any tensor, `x.numel() * x.element_size()` gives you the bytes.
+
+And when something breaks, print `x.shape, x.dtype, x.device` on the line above the error before you read anything else. Most of the time one of the three isn’t what you thought.
+</AtWork>
+
+<Quiz
+  question="A model’s numbers take up 16 GB. You make five views of them, each in a different shape. How much memory is in use now?"
+  options={[
+    "Still about 16 GB",
+    "80 GB",
+    "96 GB: the original and five more",
+  ]}
+  answer={0}
+  explain="A view is a new label on the same strip, and a label is a few numbers. It also means that if you change one value through any of the five, the other four and the original change too."
+/>
+
+<Sources>
+- Tilman Sauer, [Marcel Grossmann and his contribution to the general theory of relativity](https://arxiv.org/abs/1312.4068) (2014): the plea for help, as Louis Kollros recalled it in 1956, and what Grossmann found.
+- PyTorch, [Tensor Views](https://docs.pytorch.org/docs/stable/tensor_view.html): views share their numbers with the tensor they came from, and which operations make one.
+- PyTorch, [Tensor Attributes](https://docs.pytorch.org/docs/stable/tensor_attributes.html): every dtype and device.
+- The PyTorch team, [PyTorch, a year in](https://pytorch.org/blog/a-year-in/) (2018): written one year to the day after the first public release.
+</Sources>

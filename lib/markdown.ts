@@ -1,5 +1,5 @@
 import { counted, type Counted } from "@/lib/dig/counts";
-import { softmax } from "@/lib/mdx/kit";
+import { byX, softmax } from "@/lib/mdx/kit";
 import { combine, FORMATS, keep, type Format, type Op } from "@/lib/mdx/maths";
 
 // A lesson as plain Markdown, for anything that reads instead of looking: AI assistants, search agents, somebody with
@@ -76,7 +76,7 @@ export const SAY: Record<string, Say> = {
     const series = (a.series as Series[] | undefined) ?? [{ name: s(a.y), data: a.data as [number, number][] }];
     return block(
       a.label && `**${s(a.label)}**`,
-      table([s(a.x), ...series.map((x) => x.name)], series[0].data.map(([x], i) => [x, ...series.map((y) => y.data[i]?.[1])])),
+      table([s(a.x), ...series.map((x) => x.name)], byX(series)),
       a.caption,
       a.source && `Source: ${s(a.source)}`,
     );

@@ -1,0 +1,224 @@
+export const meta = {
+  slug: "backprop-in-python",
+  title: "Backprop in Python",
+  description:
+    "Write backpropagation yourself in about 35 lines of plain Python. Check it against pencil and paper, then watch it teach itself what comes after a U.",
+  seo: "Write backpropagation from scratch in Python",
+  question: "Can you write backpropagation yourself, with no library to help?",
+  answer:
+    "Yes, in about 35 lines. Make a number that remembers which numbers it was made from and the slope of each. Then start at the loss, walk that record backwards, and at each step multiply the blame by the slope and add it to whoever it came from.",
+  learn: [
+    "build a number that remembers its own history",
+    "write the trip back in twelve lines",
+    "train something with code you wrote from nothing",
+  ],
+  template: "build",
+  myth: "PyTorch must be doing something much cleverer.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Backprop in Python",
+  cover: { art: "branch", tone: "sky", title: "Backprop", kicker: "35 lines, no library" },
+};
+
+<Story when="18 April 2020" source="micrograd, on GitHub" href="https://github.com/karpathy/micrograd">
+Andrej Karpathy put a small Python program online, with a photo of a puppy at the top of the page. He called it micrograd. “A tiny Autograd engine (with a bite! :)),” it says underneath.
+
+An **autograd** engine is the part of an AI library that finds the slopes for you. The famous ones are enormous. His does the same job with nothing but ordinary Python, it’s small enough to read over a cup of tea, and it can train a neural network.
+</Story>
+
+You’ve done [backpropagation](/learn/ai/backpropagation) with a pencil. Teaching a computer to do it takes one idea, and it’s about memory.
+
+<Guess
+  question="All of micrograd’s backpropagation is in one file. How many lines long is it?"
+  min={0}
+  max={2000}
+  start={800}
+  answer={94}
+  explain="That’s with the blank lines and the comments. Ours will be about 35, because we only need four kinds of sum."
+/>
+
+## A number that remembers where it came from
+
+An ordinary number forgets. Work out 2 × 6 and you get a 12 that has no idea it was ever a 2 and a 6. To send blame backwards, every number has to keep a note: who made me, and how steep was I for each of them?
+
+```python file=num.py mark=16-17
+import math
+
+class Num:
+    def __init__(self, value, came_from=()):
+        self.value = value
+        self.came_from = came_from   # pairs: (number, slope)
+        self.blame = 0.0
+
+    def __add__(self, other):
+        return Num(self.value + other.value,
+                   [(self, 1), (other, 1)])
+
+    # raise one side by a bit, and the answer rises by
+    # that bit times the other side
+    def __mul__(self, other):
+        return Num(self.value * other.value,
+                   [(self, other.value), (other, self.value)])
+
+    def exp(self):
+        e = math.exp(self.value)
+        return Num(e, [(self, e)])
+
+    def log(self):
+        v = self.value
+        return Num(math.log(v), [(self, 1 / v)])
+```
+
+`__add__` and `__mul__` are what Python runs when you write `+` and `*`, so from now on a sum looks like a sum and leaves a trail behind it. Adding passes any change straight on, so its slope is 1. The slopes for `exp` and `log` are on the [postcard](/learn/ai/derivative-rules).
+
+## The trip back is twelve lines
+
+Two rules. Never pass blame on until all of yours has arrived. And when it arrives, add it up.
+
+```python file=back.py mark=12
+def backward(end):
+    order = []
+    def visit(num):
+        if num not in order:
+            for parent, _ in num.came_from:
+                visit(parent)
+            order.append(num)
+    visit(end)
+    end.blame = 1.0
+    for num in reversed(order):
+        for parent, slope in num.came_from:
+            parent.blame += num.blame * slope
+```
+
+`visit` lines the numbers up so that everything comes after what it was made from. Then we go through the line from the back. The last row is the [chain rule](/learn/ai/chain-rule), and it’s the only maths in there.
+
+Here’s the network from the last lesson the way our code sees it. Start at the bottom and go up.
+
+<Blocks
+  label="The trail behind one loss"
+  parts={[
+    [{ name: "a = 3", note: "Blame 24. It gets 12 from below, times the 2 it was multiplied by. This is a dial, so this is where the trail ends." }, { name: "b = 1", note: "Blame −12. It gets −6 from below, times the 2." }],
+    [{ name: "a × 2 = 6", note: "Blame 12: 6 from below, times c, which is 2. And c is next to it in the same sum, so c gets 6 × 6 = 36." }, { name: "b × 2 = 2", note: "Blame −6: 6 from below, times d, which is −1. And d gets 6 × 2 = 12." }],
+    [{ name: "× c = 12", note: "Blame 6. Adding has a slope of 1, so it all comes through." }, { name: "× d = −2", note: "Blame 6 as well. Both sides of a plus get the full amount." }],
+    { name: "add them: 10", note: "Blame 6. Taking 7 away doesn’t change the slope." },
+    { name: "take away 7: 3", note: "Blame 6. The error is used twice in “error × error”, so it’s sent 3 and then another 3." },
+    { name: "times itself: 9", note: "This is the loss. Its blame is 1, because raising the loss by a bit raises the loss by that bit.", key: true },
+  ]}
+  open={8}
+  caption="Tap the parts from the bottom to the top to go the way the code goes."
+/>
+
+<Checkpoint
+  question="In the error × error step, what would go wrong if the marked line said = instead of +=?"
+  options={["Nothing, it’s the same number", "The error would get 3 instead of 6", "Python would stop with a message"]}
+  answer={1}
+  explain="The second 3 would replace the first one. Every slope behind it would be half what it should be, and nothing would tell you. It’s an easy bug to write, and only a check like the next one finds it."
+/>
+
+## Does it agree with the pencil?
+
+```python file=check.py mark=12
+from num import Num
+from back import backward
+
+def network(dials):
+    a, b, c, d = dials
+    out = c * (a * Num(2)) + d * (b * Num(2))
+    error = out + Num(-7)
+    return error * error
+
+start = [3, 1, 2, -1]
+dials = [Num(v) for v in start]
+backward(network(dials))
+
+for i in range(4):
+    moved = [Num(v) for v in start]
+    moved[i].value += 1e-6
+    rise = network(moved).value - 9
+    print(f"{dials[i].blame:.0f}, by nudging {rise / 1e-6:.0f}")
+```
+
+```output
+24, by nudging 24
+-12, by nudging -12
+36, by nudging 36
+12, by nudging 12
+```
+
+The same 24, −12, 36 and 12 we got by hand, and the nudges agree.
+
+## Now make it learn something
+
+Back to the dinosaurs. After a U, which letter comes next? We’ll give every letter a score of zero, so the AI knows nothing, and let the slopes do the rest. The loss is the average [surprise](/learn/ai/loss) at the letter that really came next. Written out with softmax, one surprise is the log of the total, take away the right letter’s score, and our four kinds of sum can do that.
+
+```python file=learn.py mark=20-22
+from collections import Counter
+from num import Num
+from back import backward
+
+names = open("dinosaurs.txt").read().split()
+text = "." + ".".join(names) + "."
+after = Counter(b for a, b in zip(text, text[1:]) if a == "u")
+count = sum(after.values())
+scores = {c: Num(0.0) for c in after}
+
+for step in range(201):
+    total = Num(0.0)
+    for s in scores.values():
+        total = total + s.exp()
+    loss = total.log()
+    for c, s in scores.items():
+        loss = loss + s * Num(-after[c] / count)
+    if step % 50 == 0:
+        print(step, f"{loss.value:.3f}")
+    backward(loss)
+    for s in scores.values():
+        s.value, s.blame = s.value - 2 * s.blame, 0.0
+
+for c in "srn":
+    print(c, f"{scores[c].exp().value / total.value:.1%}")
+```
+
+```output
+0 3.296
+50 1.564
+100 1.553
+150 1.550
+200 1.548
+s 44.2%
+r 37.6%
+n 2.0%
+```
+
+It starts at 3.296, a pure guess between 27 symbols. It ends up giving S 44.2% and R 37.6%, exactly what you get by [counting every U](/learn/ai/probability). (We did count the letters once, to work out the average loss without 1,602 separate sums. The scores never saw those counts. All they were ever told was which way to move.)
+
+<Key>Make each number remember what it came from and how steep it was. Then backpropagation is one line, run in the right order.</Key>
+
+<Mistake title="“PyTorch must be doing something much cleverer.”">
+It’s doing this. Print a number that PyTorch has worked out and you’ll see something like `grad_fn=<MulBackward0>` next to it. That’s its note about where it came from. What the thousands of other pages buy you is speed: it handles whole grids of numbers at a time, on a graphics card, where ours does them one by one.
+</Mistake>
+
+<AtWork>
+When a PyTorch model won’t learn, that note is the first thing to look at. Print the loss. If there’s no `grad_fn` beside it, the trail has been cut somewhere, and nothing behind the cut will ever change.
+
+The usual suspects are a `.item()`, a `.detach()` or a trip through NumPy in the middle of the sum. All three hand you back a plain number with no memory.
+</AtWork>
+
+<Quiz
+  question="Why does the code wait until a number has all its blame before passing any on?"
+  options={[
+    "To save memory",
+    "Because it might be used in several places, and what it passes on depends on the total",
+    "Because Python reads lists from the back",
+  ]}
+  answer={1}
+  explain="If a number fed three sums, it gets blame from all three. Pass it on after the first and the ones behind it would be short-changed. Going through the line strictly from the back makes sure everybody downstream has already reported."
+/>
+
+<Sources>
+- Andrej Karpathy, [micrograd](https://github.com/karpathy/micrograd) (2020): the original, and well worth reading next. The [release on PyPI](https://pypi.org/project/micrograd/) has the date.
+- Atılım Güneş Baydin and others, [Automatic differentiation in machine learning: a survey](https://arxiv.org/abs/1502.05767) (2015): how the big libraries do this, and how it differs from nudging.
+- PyTorch, [Autograd mechanics](https://docs.pytorch.org/docs/stable/notes/autograd.html): what `grad_fn` records.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names. CC BY 4.0.
+</Sources>

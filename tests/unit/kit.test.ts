@@ -2,7 +2,7 @@ import { splitRaised } from "@/lib/mdx/raised.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TERMS } from "@/lib/glossary";
-import { domain, fenceMeta, lineSet, overlapNote, pct, softmax, ticks } from "@/lib/mdx/kit";
+import { byX, domain, fenceMeta, lineSet, num, overlapNote, pct, softmax, ticks } from "@/lib/mdx/kit";
 
 // The maths the lesson kit draws with. A chart or a lab that shows a wrong number is worse than none.
 describe("softmax", () => {
@@ -70,6 +70,17 @@ describe("code fences", () => {
   it("read line ranges", () => {
     expect([...lineSet("1,4-6")]).toEqual([1, 4, 5, 6]);
     expect([...lineSet("x, 3")]).toEqual([3]);
+  });
+});
+
+describe("numbers and lines as words", () => {
+  it("writes a true minus, and never minus nothing", () => {
+    expect(num(-1.25, 2)).toBe("−1.25");
+    expect(num(-0.001, 2)).toBe("0.00");
+    expect(num(0, 0)).toBe("0");
+  });
+  it("puts lines with different stops in one table without mixing them up", () => {
+    expect(byX([{ data: [[0, 1], [10, 3]] }, { data: [[0, 5], [5, 6], [10, 7]] }])).toEqual([[0, 1, 5], [5, undefined, 6], [10, 3, 7]]);
   });
 });
 

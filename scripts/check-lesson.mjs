@@ -31,7 +31,7 @@ const VOICE = [
   [/\b(in this lesson|in conclusion|it'?s worth noting|it is important to note|let'?s dive|dive in|deep dive|buckle up|without further ado|in today'?s|ever-evolving|at its core|think of it as|simply put|the bottom line)\b/gi, "filler"],
   [/\bnot (just|only|merely)\b[^.!?\n]{2,60}\b(but|it'?s|also)\b/gi, "“not just X but Y”: say the thing itself"],
   [/(^|[\s(])'[A-Za-z]|[A-Za-z]'(s|t|re|ll|ve|d|m)\b/g, "a straight apostrophe: use ’"],
-  [/\b(TODO|TBD|FIXME|lorem)\b/g, "unfinished"],
+  [/\b(TODO|TBD|FIXME|lorem|[A-Z]+_HERE)\b/g, "unfinished"],
 ];
 
 let wrong = 0;
@@ -61,8 +61,9 @@ for (const slug of slugs.length ? slugs : all) {
   for (const m of body.matchAll(/<(?:Term|Word) id="([^"]*)"/g)) if (!terms.has(m[1])) say(`"${m[1]}" isn't in the glossary`);
   for (const m of body.matchAll(/\]\(\/learn\/[\w-]+\/([\w-]+)/g)) if (!all.includes(m[1])) say(`links to a lesson that isn't there: ${m[1]}`);
   for (const m of body.matchAll(/src: "(\/lessons\/[^"]+)"/g)) if (!existsSync(join(root, "public", m[1]))) say(`no picture at public${m[1]}`);
-  // the words people read: no code, no addresses, no attribute names
-  const prose = [body.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ").replace(/\]\([^)]*\)/g, "]").replace(/(href|src|code|f|tex)="[^"]*"/g, " ").replace(/(code|src|f): "[^"]*"/g, " ").replace(/<M tex=[^>]*>/g, " "), meta.title, meta.description, meta.question, meta.answer, ...(meta.learn ?? []), meta.myth ?? ""].join("\n");
+  // the words people read: no code, no addresses, no attribute names, and no titles in the sources, which aren't our words
+  const own = body.replace(/<Sources>[\s\S]*?<\/Sources>/, (s) => s.replace(/\[[^\]]*\]\([^)]*\)/g, " "));
+  const prose = [own.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ").replace(/\]\([^)]*\)/g, "]").replace(/(href|src|code|f|tex)="[^"]*"/g, " ").replace(/(code|src|f): "[^"]*"/g, " ").replace(/<M tex=[^>]*>/g, " "), meta.title, meta.description, meta.question, meta.answer, ...(meta.learn ?? []), meta.myth ?? ""].join("\n");
   for (const [re, why] of VOICE) {
     const hits = [...prose.matchAll(re)].map((m) => m[0].trim());
     if (hits.length) say(`${why}: ${[...new Set(hits)].slice(0, 5).map((h) => `“${h}”`).join(", ")}`);

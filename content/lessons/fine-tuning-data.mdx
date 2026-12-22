@@ -1,0 +1,196 @@
+export const meta = {
+  slug: "fine-tuning-data",
+  title: "Data for fine-tuning",
+  description:
+    "A model copies what your examples do, mistakes and all. See 52,002 famous ones that taught it to bluff, and measure what one wrong letter in each name costs.",
+  seo: "Data for fine-tuning: what makes a good training example",
+  question: "What makes a good example to fine-tune on?",
+  answer:
+    "It’s exactly the reply you’d want to a request somebody would really send, and it can be answered from what the model has in front of it. A few hundred like that, all different and all checked, usually beat thousands you never read, because the model copies whatever the examples do.",
+  learn: [
+    "spot an example that teaches the wrong habit",
+    "lay a chat out the way a model expects",
+    "check a dataset for repeats and leaks before you train",
+  ],
+  template: "idea",
+  myth: "More examples will drown out the bad ones.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Fine-tuning data",
+  cover: { art: "pieces", tone: "butter", title: "Good examples", kicker: "it copies everything you show it" },
+};
+
+<Story when="13 March 2023" source="Stanford’s own announcement" href="https://crfm.stanford.edu/2023/03/13/alpaca.html">
+A team at Stanford turned a plain language model into one that follows instructions, for less than $600. They called it Alpaca. The expensive part, writing 52,002 example requests and replies, had been done by one of OpenAI’s models for under $500.
+
+Then people read the examples. One says *Appraise the following website design* and gives the address example.com. The reply praises its “eye-catching” colours, its “intuitive navigation bar” and its crisp images. Go and look at [example.com](https://example.com). It’s a couple of sentences on a grey page.
+</Story>
+
+The model writing those replies couldn’t open web pages. It didn’t say so. It wrote what a reply would probably look like. Then Alpaca was trained to do the same.
+
+<Guess
+  question="In 183 of the 52,002 examples, a request comes with a web address and nothing else to go on. The model that wrote the replies couldn’t open any of them. How many times did it say so?"
+  min={0}
+  max={183}
+  answer={0}
+  explain="We read them. A few can be answered from the address alone, because the painter’s name is in it. The rest are invented: articles summed up, films given four stars, a blog post credited to somebody called Alyssa Long."
+/>
+
+## An example is an instruction
+
+Nobody at Stanford wanted a model that bluffs. But look at it from the model’s side. Well over a hundred times it’s shown an address it can’t open, and then shown a confident account of what’s there. That’s as clear as an order. The announcement lists making things up as one of Alpaca’s common faults.
+
+A good example starts from what the model will really have in front of it, and shows the reply you’d be glad to get.
+
+<Compare>
+<Side title="From Alpaca’s 52,002">
+**They ask:** Who wrote this blog post? exampleblog.com/blog/global-health-initiatives
+
+**It replies:** The blog post ‘Global Health Initiatives’ was written by Alyssa Long.
+
+**It teaches:** when you can’t see something, sound sure.
+</Side>
+<Side title="What it could have been">
+**They ask:** Who wrote this blog post? exampleblog.com/blog/global-health-initiatives
+
+**It replies:** I can’t open links, so I don’t know. If you paste the top of the page, I’ll find the name for you.
+
+**It teaches:** say what’s missing, then offer the next step.
+</Side>
+</Compare>
+
+Two months later, a team at Meta tried the opposite. They picked 1,000 examples with care, wrote 200 of them themselves, and kept one tone all the way through. The model was called LIMA, for “less is more”. They put its answers beside those of a model the same size, trained on Alpaca’s 52,000.
+
+<Bars
+  label="Which answer did people prefer?"
+  rows={[
+    { label: "LIMA’s, from 1,000", value: 53 },
+    { label: "No difference", value: 21 },
+    { label: "Alpaca’s, from 52,000", value: 26 },
+  ]}
+  unit="%"
+  digits={0}
+  to={100}
+  note="One careful example did the work of more than fifty."
+  caption="People compared two answers to each of 300 requests. Meta ran the test on its own model, so take it as a strong hint, not a ruling."
+  source="Zhou and others (2023), figure 1"
+/>
+
+## What does one wrong letter cost?
+
+We can measure this on something small. Our little GPT has read 88,331 other animals, and learns dinosaurs from a list of 1,152. We gave it part of the list, then all of it. Then we gave it the whole list again with one wrong letter in every name, as if somebody had typed it in a hurry: *Velocirgptor*, *Chilantaisaudus*.
+
+<LineChart
+  label="Dinosaur score, by how many names it was given"
+  series={[
+    { name: "clean names", data: [[0, 1.875], [30, 1.755], [100, 1.692], [300, 1.639], [500, 1.608], [600, 1.604], [1152, 1.558]] },
+    { name: "all 1,152, with a wrong letter in each", data: [[0, 1.614], [1152, 1.614]] },
+  ]}
+  x="names in the list"
+  y="loss on hidden dinosaurs"
+  digits={1}
+  from={1.5}
+  to={1.9}
+  note={{ at: 500, text: "500 clean names beat all 1,152 with mistakes" }}
+  caption="Lower is better. The best score of each run, on 128 names it never saw."
+/>
+
+About one letter in twelve was wrong, and it cost more than half the list. The names it writes afterwards show where the damage went: *Taurosauruh*, *Tdelialosaurus*, *Freuterq*. It learned dinosaurs, and it learned typing mistakes, with the same care.
+
+Notice that more clean names kept helping, right to the end. Our model was still learning what a dinosaur is. When Meta went from 2,000 good examples to 32,000, the answers didn’t get better. That model already knew plenty, and the examples only had to show it the manner. So ask which kind of job yours is before you go looking for more.
+
+<Key>A fine-tuned model copies everything its examples do. Read them as if each one were an order, because that’s how they’re taken.</Key>
+
+<Mistake title="“More examples will drown out the bad ones.”">
+They would if mistakes were all different and cancelled out. They aren’t. A bad habit in your examples comes from somewhere, a rushed person or a model that bluffs, so more from the same place means more of the same habit. Taking the bad ones out costs an afternoon and works.
+</Mistake>
+
+## Give it the shape it expects
+
+A chat model has seen conversations laid out one exact way, with markers for who’s speaking. Yours have to match. Each model comes with its own layout, so let its own software do it:
+
+```python file=chat.py mark=11
+from transformers import AutoTokenizer
+
+ask = "Who wrote this post? https://example.com"
+reply = "I can’t open links. Paste the top and I’ll look."
+example = [
+    {"role": "user", "content": ask},
+    {"role": "assistant", "content": reply},
+]
+name = "HuggingFaceTB/SmolLM2-135M-Instruct"
+tok = AutoTokenizer.from_pretrained(name)
+print(tok.apply_chat_template(example, tokenize=False))
+```
+
+```output
+<|im_start|>system
+You are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>
+<|im_start|>user
+Who wrote this post? https://example.com<|im_end|>
+<|im_start|>assistant
+I can’t open links. Paste the top and I’ll look.<|im_end|>
+```
+
+The markers in angle brackets are single tokens. When you train, only what the assistant says should count towards the [loss](/learn/ai/loss). The rest is there so it knows what it’s answering. Forget that, and you’re also teaching it to write its users’ messages.
+
+## Three checks before you train
+
+This runs on our own list of names. It looks for anything written twice, any test name that got into the training list, and near twins.
+
+```python file=check.py mark=16
+names = open("dinosaurs.txt").read().split()
+hidden = names[9::10]
+seen = {n for i, n in enumerate(names) if i % 10 != 9}
+
+def nearly(a, b):
+    """one letter different, or one letter extra"""
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    if len(a) > len(b):
+        a, b = b, a
+    return any(b[:i] + b[i + 1:] == a for i in range(len(b)))
+
+print("written twice:", len(names) - len(set(names)))
+print("hidden, but in the training list:", len(seen & set(hidden)))
+for name in hidden:
+    twins = [s for s in sorted(seen) if nearly(name, s)]
+    if twins:
+        print("near twin:", name, "and", *twins)
+```
+
+```output
+written twice: 0
+hidden, but in the training list: 0
+near twin: hoplosaurus and oplosaurus
+near twin: ingenia and ingentia
+near twin: lanzhousaurus and ganzhousaurus
+```
+
+Three of our 128 hidden names are a letter away from one it trained on. *Ingenia* and *Ingentia* are different animals, so we left them in. But they make the test a touch easier than it looks, and now you know. In a set of customer emails, near twins are the main way a test fools you: the same complaint, sent twice, with one half on each side.
+
+<AtWork>
+Before a team spends anything on training, somebody should read 100 examples picked at random, with a pencil. For each one: would I be happy if the model did exactly this? Could anybody have answered it from what’s written there? Count the noes.
+
+If it’s more than a few, fix the source and not the examples. The noes usually come in kinds: one supplier, one month, one form that cuts off long answers.
+</AtWork>
+
+<Quiz
+  question="You have 5,000 old support replies to fine-tune on. In 400 of them the agent promises a refund that the company no longer gives. What should you do?"
+  options={[
+    "Leave them in, because 4,600 good ones will outvote them",
+    "Take out the 400, and train on 4,600",
+    "Tell the model in the prompt not to offer refunds",
+  ]}
+  answer={1}
+  explain="Trained on those, it would promise that refund about as often as the agents did when the same question comes up. A line in the prompt would be arguing with 400 lessons. And 4,600 is plenty."
+/>
+
+<Sources>
+- Rohan Taori and others, [Alpaca: A Strong, Replicable Instruction-Following Model](https://crfm.stanford.edu/2023/03/13/alpaca.html) (2023): how the examples were made, what they cost, and the model’s faults. The [52,002 examples](https://github.com/tatsu-lab/stanford_alpaca) are public. We counted the links.
+- Chunting Zhou and others, [LIMA: Less Is More for Alignment](https://arxiv.org/abs/2305.11206) (2023): 1,000 examples, and what quality, variety and quantity each did.
+- Volunteers on GitHub, [Cleaned Alpaca Dataset](https://github.com/gururise/AlpacaDataCleaned) (2023): people going through the 52,002 and listing what was wrong.
+- Hugging Face, [Chat templates](https://huggingface.co/docs/transformers/chat_templating): the layout, and why each model has its own.
+- Paleobiology Database, [genus names](https://paleobiodb.org): CC BY 4.0. The typing mistakes and the scores are ours.
+</Sources>

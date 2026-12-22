@@ -1,0 +1,258 @@
+export const meta = {
+  slug: "tensor-puzzles",
+  title: "Tensor puzzles",
+  description:
+    "Five small puzzles, no loops allowed. Draw a chessboard, blow up a dinosaur, rank without sorting, and find every pair of names one letter apart.",
+  seo: "Tensor puzzles: five PyTorch problems without a loop",
+  question: "Can you do it without writing a loop?",
+  answer:
+    "Nearly always. Wherever a loop would count, make a tensor of everything it would have counted, usually with arange. Then use broadcasting to do the sum for all of them at once. These five puzzles use the same two or three moves.",
+  learn: [
+    "turn a loop into one line, and know that it does the same thing",
+    "find near-copies in a list of any length",
+    "tell when you’d be better off keeping the loop",
+  ],
+  template: "build",
+  myth: "One clever line is always better than a loop.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Puzzles",
+  cover: { art: "pieces", tone: "sky", title: "no loops", kicker: "five puzzles, one line each" },
+};
+
+<Story when="Spring 2022" source="Tensor Puzzles, on GitHub" href="https://github.com/srush/Tensor-Puzzles">
+Sasha Rush, then a professor at Cornell, noticed what people do when they need something done to a tensor. They go looking for “a magic function for everything”, usually on Stack Overflow. So he picked 21 of the functions they look up and dared them to write each one themselves.
+
+The rules were strict: one line, under 80 characters, and nothing but arithmetic, comparing and square brackets. “Like chess puzzles,” he wrote, they aren’t meant to look like a real program. They’re for practice.
+</Story>
+
+His are well worth your evening. These five are ours, they’re about dinosaurs wherever we could manage it, and by the last one you’ll have the answer to this:
+
+<Guess
+  question="Centrosaurus and Kentrosaurus are both real dinosaurs, and their names are one letter apart. Among all 1,280 names, how many pairs are that close?"
+  min={0}
+  max={200}
+  start={100}
+  answer={14}
+  explain="Fourteen, out of more than 800,000 possible pairs. You’d never find them by reading. You’ll find them with one line."
+/>
+
+Our rules are a little kinder: one line, no loop, and you may use `arange` and `sum`. Pick an answer before you scroll.
+
+## 1. Draw a chessboard
+
+An 8 by 8 tensor of 0s and 1s, like this:
+
+<Grid
+  label="Dark squares are 1"
+  grids={[{ name: "what we want (8, 8)", as: "pixels", rows: [[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0]] }]}
+  caption="Look at one row. Then look at the one below it. What changed?"
+/>
+
+<Checkpoint
+  question="Which line draws it?"
+  options={["arange(64).view(8, 8) % 2", "(arange(8)[:, None] + arange(8)) % 2", "arange(8)[:, None] % 2 + arange(8) % 2"]}
+  answer={1}
+  explain="Row number plus column number, and ask if it’s odd. The first line gives stripes: 8 is even, so every row starts again on the same colour. The third gives 0s, 1s and 2s."
+/>
+
+```python file=board.py mark=4
+import torch
+from torch import arange
+
+board = (arange(8)[:, None] + arange(8)) % 2
+print(board[:3])
+```
+
+```output
+tensor([[0, 1, 0, 1, 0, 1, 0, 1],
+        [1, 0, 1, 0, 1, 0, 1, 0],
+        [0, 1, 0, 1, 0, 1, 0, 1]])
+```
+
+A loop would go over the rows and then the columns. Here `arange(8)[:, None]` *is* all the rows, as a column, and `arange(8)` is all the columns. Every square knows where it is, and you ask it a question. That move solves half the puzzles you’ll ever meet.
+
+## 2. Make the dinosaur twice as big
+
+Each dot should become four: two across and two down.
+
+<Grid
+  label="From (6, 9) to (12, 18)"
+  grids={[
+    { name: "x, the small one: (6, 9)", as: "pixels", rows: [[0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0]] },
+    { name: "what we want: (12, 18)", as: "pixels", rows: [[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0],[0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],[0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0]] },
+  ]}
+  caption="The dot in row 5, column 2 of the small one covers rows 10 and 11, columns 4 and 5 of the big one."
+/>
+
+<Checkpoint
+  question="Which line does it?"
+  options={["x.repeat(2, 2)", "x.view(12, 18)", "x[arange(12) // 2][:, arange(18) // 2]"]}
+  answer={2}
+  explain="Go backwards. For each row of the big picture, ask which row of the small one it came from: 0, 0, 1, 1, 2, 2. That’s a whole number divided by 2 with the rest thrown away. The second line can’t work at all, because 54 numbers don’t fill 216 places."
+/>
+
+```python file=bigger.py mark=8
+import torch
+from torch import arange
+
+rows = ["......##.", "......###", "......#..",
+        "..#####..", "#######..", "..#..#..."]
+x = torch.tensor([[c == "#" for c in row] for row in rows])
+
+big = x[arange(12) // 2][:, arange(18) // 2]
+print(arange(12) // 2)
+print(big.shape)
+```
+
+```output
+tensor([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5])
+torch.Size([12, 18])
+```
+
+`repeat` is the one that catches people. It repeats the picture, and you wanted to repeat the dots:
+
+<Grid
+  label="What x.repeat(2, 2) gives you"
+  grids={[{ name: "also (12, 18)", as: "pixels", rows: [[0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0,0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0,0,0,1,0,0,1,0,0,0],[0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0,0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0,0,0,1,0,0,1,0,0,0]] }]}
+  caption="The shape is right, and there are four small dinosaurs."
+/>
+
+## 3. Who comes where?
+
+Four names have 11, 4, 12 and 5 letters. Give each its place from the shortest, counting from 0: that’s 2, 0, 3, 1. No sorting.
+
+<Checkpoint
+  question="Your place is the number of names that are shorter than you. Which line counts them?"
+  options={["(x[:, None] > x).sum(1)", "(x[:, None] > x).sum(0)", "(x > x).sum()"]}
+  answer={0}
+  explain="Put yourself in the column and everybody in the row, then add along the row. Adding down the column counts who’s longer than you, so you’d get the places from the other end."
+/>
+
+```python file=places.py mark=4
+import torch
+
+x = torch.tensor([11, 4, 12, 5])
+places = (x[:, None] > x).sum(1)
+print((x[:, None] > x).int())
+print(places)
+```
+
+```output
+tensor([[0, 1, 0, 1],
+        [0, 0, 0, 0],
+        [1, 1, 0, 1],
+        [0, 1, 0, 0]])
+tensor([2, 0, 3, 1])
+```
+
+Read the first row: is 11 more than 11? Than 4? Than 12? Than 5? Two yeses, so it’s in place 2.
+
+## 4. Every three letters in a row
+
+This is what [our network](/learn/ai/pytorch-workflow) trains on, and there we cut them with a loop inside a loop.
+
+<Reshape
+  label="All the windows of three"
+  values={["R", "A", "P", "T", "O", "R"]}
+  views={[
+    { code: "x", shape: [6], says: "Six letters." },
+    { code: "what we want", shape: [4, 3], cells: [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5], says: "Four windows. The letters in the middle are used up to three times." },
+  ]}
+  caption="Write down where each letter came from, and you get a grid of numbers: 0 1 2, then 1 2 3, then 2 3 4, then 3 4 5. Now, how would you make that grid?"
+/>
+
+<Checkpoint
+  question="Which line cuts them?"
+  options={["x.view(-1, 3)", "x[arange(4)[:, None] + arange(3)]", "x[arange(4)][:, arange(3)]"]}
+  answer={1}
+  explain="Where the window starts, plus how far into it you are. It’s the chessboard again, used to look things up. The first line gives RAP and TOR and misses the two in between."
+/>
+
+```python file=windows.py mark=5
+import torch
+from torch import arange
+
+x = torch.tensor([18, 1, 16, 20, 15, 18])  # raptor
+windows = x[arange(4)[:, None] + arange(3)]
+print(windows)
+```
+
+```output
+tensor([[18,  1, 16],
+        [ 1, 16, 20],
+        [16, 20, 15],
+        [20, 15, 18]])
+```
+
+## 5. One letter apart
+
+Now all 1,280 names, padded to 16 places. For every pair, count the places where they differ.
+
+<Checkpoint
+  question="x is (1280, 16). Which line gives a (1280, 1280) table of differences?"
+  options={["(x != x.T).sum(1)", "(x[:, None] != x).sum(1)", "(x[:, None] != x).sum(2)"]}
+  answer={2}
+  explain="x[:, None] is (1280, 1, 16) and x is (1280, 16). Line them up from the right and you get (1280, 1280, 16): every name against every name, place by place. The places are side 2, so that’s the one to add up."
+/>
+
+```python file=twins.py mark=10
+import torch
+from torch.nn.utils.rnn import pad_sequence
+
+letters = ".abcdefghijklmnopqrstuvwxyz"
+names = open("dinosaurs.txt").read().split()
+rows = [torch.tensor([letters.index(c) for c in name])
+        for name in names]
+x = pad_sequence(rows, batch_first=True)
+
+apart = (x[:, None] != x).sum(2)
+
+a, b = (apart == 1).nonzero(as_tuple=True)
+pairs = [(names[i], names[j]) for i, j in zip(a, b) if i < j]
+print(len(pairs))
+for pair in pairs[2:5] + pairs[11:13]:
+    print(*pair)
+```
+
+```output
+14
+bagaceratops vagaceratops
+berberosaurus kerberosaurus
+centrosaurus kentrosaurus
+oviraptor ovoraptor
+wulong yulong
+```
+
+All real. *Kerberosaurus* was named after the dog that guards the underworld, and *Berberosaurus* after the Berbers. One letter, and a continent apart.
+
+<Key>Wherever a loop would count, make a tensor of everything it would have counted. Then ask the question once, of all of them.</Key>
+
+<Mistake title="“One clever line is always better than a loop.”">
+It’s faster, and sometimes it’s neater. It can also be a riddle to whoever reads it next, and that will be you. And look at what puzzle 5 did on the way: it made 26 million yeses and noes to find 14 pairs. With a million names it would need 16 trillion of them. Then a loop over 1,000 names at a time is the clever answer.
+</Mistake>
+
+<AtWork>
+Puzzle 5 is a real check. Before you trust a score, look for examples in your test set that have a near-copy in the training set, because the model may be remembering and not thinking. We ran it on ours and found one: *Lanzhousaurus* is hidden, and *Ganzhousaurus* isn’t.
+
+When you turn a loop into a line at work, keep the loop. Run both on something small, ask `torch.equal`, and leave the loop in the test. If the line ever breaks, it’ll tell you what the line was meant to do.
+</AtWork>
+
+<Quiz
+  question="scores is (256, 27), and best is (256): each name’s score for the right letter. You want to know, for each name, how many letters scored higher than the right one. Which line?"
+  options={[
+    "(scores > best).sum(1)",
+    "(scores > best[:, None]).sum(1)",
+    "(scores > best[:, None]).sum(0)",
+  ]}
+  answer={1}
+  explain="It’s puzzle 3 with a twist: best needs to stand up as a column so each name’s row is compared with its own number. Without the None, 27 meets 256 and you get an error. Where the answer is 0, the right letter came top."
+/>
+
+<Sources>
+- Sasha Rush, with Marcos Treviso, [Tensor Puzzles](https://github.com/srush/Tensor-Puzzles): the 21 originals and their rules.
+- Andrej Karpathy, [A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/) (2019): write the loop first, then replace it one piece at a time.
+- PyTorch, [Broadcasting semantics](https://docs.pytorch.org/docs/stable/notes/broadcasting.html): the rule behind all five.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. We found the 14 pairs.
+</Sources>

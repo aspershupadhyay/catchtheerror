@@ -1,0 +1,182 @@
+export const meta = {
+  slug: "gpu-or-cpu",
+  title: "GPU or CPU",
+  description:
+    "A graphics card is quick when there’s a lot to do at once, and slow when there isn’t. See where the line falls, and check that yours is even switched on.",
+  seo: "GPU or CPU: when a graphics card is really faster",
+  question: "When is a graphics card faster, and when does it not matter?",
+  answer:
+    "It’s faster when the same sum has to be done to a great many numbers at once, as in a big neural network. For small models, or work that’s mostly reading files, sending the data to the card and back can cost more than it saves.",
+  learn: [
+    "guess whether a job is big enough to need a graphics card",
+    "work out how much faster the whole program would get",
+    "check whether TensorFlow is using the card you’ve got",
+  ],
+  template: "idea",
+  myth: "My computer has a graphics card, so TensorFlow is using it.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "GPU or CPU",
+  cover: { art: "stack", tone: "clay", title: "GPU or CPU", kicker: "big jobs, small jobs" },
+};
+
+<Story when="June 2010" source="Intel’s paper, Debunking the 100X GPU vs. CPU Myth" href="https://www.cs.umd.edu/class/fall2019/cmsc714/readings/Lee-GPU.pdf">
+People kept announcing that a graphics card had made their program a hundred times faster. Intel, which makes ordinary processors, had heard enough. Twelve of its engineers took 14 kinds of heavy calculation, tuned each one for both sorts of chip, and raced them.
+
+The card won by 2.5 times on average, and by a bit over 14 at the very most. NVIDIA made the card. “It’s a rare day in the world of technology,” one of its managers wrote, “when a company you compete with stands up at an important conference and declares that your technology is only up to 14 times faster than theirs.”
+</Story>
+
+The bit that didn’t get quoted is that the card lost two of the races. So before you pay for one, it helps to know which kind of job you’ve got.
+
+<Guess
+  question="One multiplication of two square grids of numbers. They start in the ordinary processor’s memory, so the card has to wait for them to arrive, and send the answer back. On a modern supercomputer, how wide did the grids have to be before the card won?"
+  min={2}
+  max={2000}
+  answer={629}
+  unit=" wide"
+  explain="That’s 249 million small sums, and the card only just came out ahead. With anything smaller, the ordinary processor had finished before the card made up for the trip. Three groups of chips were tested, and you’ll see all three further down."
+/>
+
+## A few quick workers, or thousands who move together
+
+The ordinary processor, the **CPU**, has a handful of cores. Each is quick, and each can be doing something different.
+
+A graphics card, or **GPU**, has thousands. NVIDIA’s H100 has 16,896. One of them alone is slow, and they work in big groups that all do the same sum at the same moment to different numbers. That suits a screen, where millions of dots need the same treatment. It also suits a [matrix multiply](/learn/ai/matrix-multiplication), where no number in the answer has to wait for any other.
+
+<Schedule
+  label="Eight jobs, two ways"
+  rows={[
+    { name: "CPU, core 1", spans: [{ from: 0, to: 2, says: "1" }, { from: 2, to: 4, says: "3" }, { from: 4, to: 6, says: "5" }, { from: 6, to: 8, says: "7" }] },
+    { name: "CPU, core 2", spans: [{ from: 0, to: 2, says: "2" }, { from: 2, to: 4, says: "4" }, { from: 4, to: 6, says: "6" }, { from: 6, to: 8, says: "8" }] },
+    { name: "GPU", spans: [{ from: 0, to: 3, is: "wait", says: "send" }, { from: 3, to: 5, is: "key", says: "1 to 8" }, { from: 5, to: 6, is: "wait", says: "back" }] },
+  ]}
+  caption="Only to show the idea, not measured. With two jobs, the CPU is done before the card starts. With a thousand, the CPU’s bars run off the page and the card’s hardly change."
+/>
+
+Here’s how some of Intel’s 14 races came out:
+
+<Bars
+  label="How many times faster the card was"
+  rows={[
+    { label: "Spotting collisions", value: 14.9 },
+    { label: "Softening a photo", value: 5.7 },
+    { label: "Multiplying grids", value: 3.9 },
+    { label: "Searching an index", value: 1.8 },
+    { label: "Sorting a list", value: 0.8 },
+    { label: "Game physics", value: 0.5 },
+  ]}
+  caption="Under 1 means the ordinary processor won. The physics comes in small batches, and everybody has to wait at the end of each one. Both chips are museum pieces now, but the pattern isn’t."
+  source="Lee and others (2010), section 4.3 and table 3: a GTX 280 against a Core i7-960"
+/>
+
+## Even asking has a price
+
+You can see half of this without a graphics card. Ask TensorFlow for one matrix multiply at a few sizes, and time it:
+
+```python file=sizes.py mark=9 loose
+import time
+import tensorflow as tf
+
+for n in [2, 32, 128, 512, 2048]:
+    a = tf.random.normal([n, n])
+    times = []
+    for _ in range(20):
+        start = time.perf_counter()
+        tf.matmul(a, a).numpy()
+        times.append(time.perf_counter() - start)
+    ms = min(times) * 1000
+    print(f"{n:4} wide: {ms:6.2f} ms")
+```
+
+```output
+   2 wide:   0.03 ms
+  32 wide:   0.03 ms
+ 128 wide:   0.06 ms
+ 512 wide:   2.17 ms
+2048 wide: 347.94 ms
+```
+
+The first multiply is 8 small sums. The second is 32,768, and it takes the same time. Nearly all of that time goes on being asked: finding the right routine, checking the shapes, making room for the answer. Your times will differ from ours (two cores of a rented machine), but the first two lines should match each other.
+
+A card has that cost and the trip on top. In 2024 a group at the University of Bristol measured where the line falls on three supercomputers, and what happens when the data makes one trip and then gets used again:
+
+<DataTable
+  cols={["Multiplies for each trip", "Intel card", "AMD card", "NVIDIA, CPU on the same board"]}
+  rows={[
+    ["1", 629, 502, 26],
+    ["8", 572, 153, 26],
+    ["32", 514, 2, 26],
+    ["128", 514, 2, 26],
+  ]}
+  mark={0}
+  caption="How wide the grids must be before the card wins. On the second machine, once you’ve done 32 multiplies for each trip, the card wins at just about any size. On the third there’s hardly a trip to make."
+/>
+
+That’s why training code puts the whole network on the card once and leaves it there. Only the next batch of examples travels.
+
+<Key>A graphics card pays off when there’s a lot of the same thing to do for every trip you make to it.</Key>
+
+## It only speeds up its own part
+
+Say your card does the sums 50 times faster. Slide to the share of your program’s time that really goes on those sums.
+
+<Slope
+  label="How much faster does the whole program get?"
+  f="1 / ((1 - x/100) + x/100/50)"
+  from={0}
+  to={100}
+  at={50}
+  show="height"
+  x="% of the time spent on sums"
+  y="speed-up"
+  caption="At half, a card that’s 50 times faster doesn’t even double your speed. At 90 it’s about 8 times. The last few per cent are worth more than all the rest."
+/>
+
+The two students and their professor who trained AlexNet, the picture network that set off the current rush, knew this. In 2012 they needed five to six days on two gaming cards. They gave the CPU a job as well: while the cards worked on one batch, it cut and flipped the photos for the next. That made the extra photos, in their words, “computationally free”. The [next lesson](/learn/ai/feeding-data) does the same.
+
+And plenty of models never need a card. Our dinosaur-name network has 3,571 numbers in it. We trained it in Keras, reading all 14,451 letters 20 times over, and it took half a minute on two CPU cores.
+
+## Is yours switched on?
+
+```python file=where.py mark=3
+import tensorflow as tf
+
+print(tf.config.list_physical_devices("GPU"))
+grid = tf.random.normal([1000, 1000])
+print(tf.matmul(grid, grid).device.split("/")[-1])
+```
+
+```output
+[]
+device:CPU:0
+```
+
+An empty list means no card. If TensorFlow finds one, it’s in the list, and the last line says `device:GPU:0` without you changing anything else.
+
+<Mistake title="“My computer has a graphics card, so TensorFlow is using it.”">
+It’s a fair guess, because every game would. But TensorFlow stopped supporting cards on plain Windows after version 2.10, and it has no official support for them on a Mac. Nothing breaks. It uses the CPU, and you wonder why everybody else’s tutorial is so quick. On Windows, install it inside WSL2 (Linux running within Windows). On Linux, ask for `tensorflow[and-cuda]`.
+</Mistake>
+
+<AtWork>
+Teams rent cards by the hour, and the first thing to look at is one number. While training runs, type `nvidia-smi` in another window and find “GPU-Util”: how much of the last moment the card spent doing anything at all.
+
+If it’s stuck at 20%, don’t rent a bigger card. Yours is waiting for data. Try a larger batch first, then see if the CPU can get the data ready sooner.
+</AtWork>
+
+<Quiz
+  question="A training run takes 10 hours: 8 on the network’s sums, and 2 on unpacking photos. You rent a card that does the sums 100 times faster. How long does it take now?"
+  options={["About 6 minutes", "A little over 2 hours", "About 1 hour"]}
+  answer={1}
+  explain="The sums drop to about 5 minutes. The unpacking still takes 2 hours, and it’s now 96% of the wait. The next thing to fix is the unpacking, and an even faster card won’t touch it."
+/>
+
+<Sources>
+- Victor Lee and others, [Debunking the 100X GPU vs. CPU Myth](https://www.cs.umd.edu/class/fall2019/cmsc714/readings/Lee-GPU.pdf) (2010): the 14 races, with the raw scores in table 3. They left the trip to the card out of their timings.
+- PCWorld, [Intel: 2-year-old Nvidia GPU outperforms 3.2GHz Core i7](https://www.pcworld.com/article/507417/intel_2_year_old_nvidia_gpu.html) (2010): NVIDIA’s reply, quoted.
+- Finn Wilkinson and others, [Assessing the GPU Offload Threshold of GEMM and GEMV Kernels](https://conferences.computer.org/sc-wpub/pdfs/SC-W2024-6oZmigAQfgJ1GhPL0yE3pS/555400b474/555400b474.pdf) (2024): how big a multiply has to be on three supercomputers. Our table is the first half of their table III, in single precision.
+- Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton, [ImageNet Classification with Deep Convolutional Neural Networks](https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf) (2012): the two cards, the five to six days, and what the CPU did meanwhile.
+- NVIDIA, [Hopper Architecture In-Depth](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/) (2022): the H100’s 16,896 cores.
+- TensorFlow, [Install TensorFlow with pip](https://www.tensorflow.org/install/pip): what’s supported on Windows, Mac and Linux.
+- NVIDIA, [nvidia-smi](https://docs.nvidia.com/deploy/nvidia-smi/index.html): what the utilisation number counts.
+</Sources>

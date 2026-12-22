@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "single-neuron",
+  title: "A single neuron",
+  description:
+    "An artificial neuron multiplies, adds and decides. Turn the weights on one we trained, watch it learn AND from its mistakes, and see what it can never learn.",
+  seo: "What does one artificial neuron do? Weights, bias and XOR",
+  question: "What does a single artificial neuron compute?",
+  answer:
+    "It multiplies each input by a weight, adds the results and a number of its own called the bias, and turns the total into an answer. That amounts to drawing one straight line and saying which side you’re on, so it can’t learn anything one line can’t split.",
+  learn: [
+    "work out a neuron’s answer by hand",
+    "write one in three lines and teach it from its mistakes",
+    "spot a problem that one neuron will never solve",
+  ],
+  template: "idea",
+  myth: "An artificial neuron works like a brain cell.",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "One neuron",
+  cover: { art: "branch", tone: "butter", title: "One neuron", kicker: "multiply, add, decide" },
+};
+
+<Story when="8 July 1958" source="The New York Times, page 25" href="https://www.nytimes.com/1958/07/08/archives/new-navy-device-learns-by-doing-psychologist-shows-embryo-of.html">
+“The Navy revealed the embryo of an electronic computer today that it expects will be able to walk, talk, see, write, reproduce itself and be conscious of its existence.”
+
+What the reporters had watched was smaller. Frank Rosenblatt, a psychologist, had a five-ton IBM read punched cards, some marked on the left and some on the right. Nobody told it the rule. After fifty tries it could tell them apart. He called the idea a **perceptron**.
+</Story>
+
+Inside that five-ton machine was a sum you can do on paper. It’s called an artificial **neuron**, and the biggest models running today are made of millions of them. So what does one of them do, and how did a newspaper get from there to “conscious of its existence”?
+
+<Guess
+  question="A neuron watches two light switches. You want it to learn when to say yes. Which of these can it never learn?"
+  options={["Say yes when both are on", "Say yes when at least one is on", "Say yes when exactly one is on"]}
+  answer={2}
+  explain="The first two are easy, and you’ll watch it learn one of them. The third sounds no harder. But as you turn on more switches the answer goes no, yes, no, and a neuron can’t change its mind twice."
+/>
+
+## It adds up the evidence, then it decides
+
+Here’s one we trained. Our AI writes dinosaur names, and at every letter something has to decide whether the name is finished. This neuron looks at three facts. It gives each a **weight**, which says how much that fact counts and in which direction. Then it adds them up.
+
+It’s looking at TYRANNOS. Eight letters, and the last is an S, which is how most dinosaur names end.
+
+<Neuron
+  label="Is this name finished?"
+  inputs={[
+    { name: "Letters so far, in tens,", value: 0.8, weight: 4.8 },
+    { name: "Ends in S", value: 1, weight: 2.6 },
+    { name: "A U before that", value: 0, weight: 0.8 },
+  ]}
+  bias={-7.6}
+  bend="sigmoid"
+  most={8}
+  says={["Keep writing.", "Stop here."]}
+  caption="These weights are real: it learned them from 1,152 names. Drag the bias up towards 0 and it wants to stop everything too soon."
+/>
+
+The last row is the **bias**. It’s where the sum starts before any evidence comes in, and here it starts deep on the side of “keep writing”, because most letters aren’t the last one.
+
+<Formula
+  tex="\class{k1}{w_1 x_1 + w_2 x_2 + w_3 x_3} + \class{k2}{b}"
+  keys={["Each input times its weight. This is all the neuron knows about the world.", "The bias: what it leans towards when it has seen nothing."]}
+/>
+
+The total then goes through a curve called the **sigmoid**, which squashes any number into a chance between 0 and 1. At TYRANNOS the total is −1.16 and the chance is 24%. Five letters later, at TYRANNOSAURUS, it’s 88%. On names it had never seen it was right 95.5% of the time. That sounds better than it is: a neuron that always said “keep writing” would be right 91.3% of the time.
+
+## It draws one straight line
+
+Forget the names for a moment and go back to two switches, each 0 or 1. There are four things that can happen, so you can draw them all.
+
+<Grid
+  label="When should it say yes?"
+  grids={[
+    { name: "both are on", top: ["0", "1"], side: ["0", "1"], rows: [["no", "no"], ["no", "yes"]], as: "numbers", mark: ["1,1"] },
+    { name: "exactly one is on", top: ["0", "1"], side: ["0", "1"], rows: [["no", "yes"], ["yes", "no"]], as: "numbers", mark: ["0,1", "1,0"] },
+  ]}
+  caption="One switch along the top, the other down the side. On the left, one straight cut separates the yes from the rest. On the right, try to find a cut that does it."
+/>
+
+A neuron says yes when its sum is above some number. The places where the sum is exactly at that number make a straight line, with yes on one side and no on the other. Changing the weights turns the line and changing the bias slides it. Nothing you can do bends it.
+
+The left picture is called AND. The right one is called XOR, short for “exclusive or”, and it needs two cuts.
+
+## It learns from being wrong
+
+Rosenblatt’s way of teaching it is lovely. If the neuron is right, leave it alone. If it’s wrong, nudge every weight whose input was on, in the direction that would have helped. Go round again until it makes no mistakes.
+
+```python file=neuron.py mark=8-11
+def neuron(x, w, b):
+    return int(x[0] * w[0] + x[1] * w[1] + b > 0)
+
+def train(rows, rounds=1000):
+    w, b = [0, 0], 0
+    for r in range(1, rounds + 1):
+        wrong = 0
+        for x, right in rows:
+            miss = right - neuron(x, w, b)
+            w = [w[0] + miss * x[0], w[1] + miss * x[1]]
+            b = b + miss
+            wrong += abs(miss)
+        if wrong == 0:
+            return f"learned it in {r} rounds: w={w}, b={b}"
+    return f"still gets {wrong} of 4 wrong after {r} rounds"
+
+pairs = [(0, 0), (0, 1), (1, 0), (1, 1)]
+print("AND:", train(list(zip(pairs, [0, 0, 0, 1]))))
+print("OR: ", train(list(zip(pairs, [0, 1, 1, 1]))))
+print("XOR:", train(list(zip(pairs, [0, 1, 1, 0]))))
+```
+
+```output
+AND: learned it in 6 rounds: w=[2, 1], b=-2
+OR:  learned it in 4 rounds: w=[1, 1], b=0
+XOR: still gets 4 of 4 wrong after 1000 rounds
+```
+
+Try the AND answer by hand. Both on: 2 + 1 − 2 = 1, above zero, yes. One on: 2 − 2 = 0 or 1 − 2 = −1, no.
+
+On XOR it isn’t slow, it’s stuck. Each fix breaks the one before, and a million rounds would end the same way. In 1969 Marvin Minsky and Seymour Papert wrote a whole book, *Perceptrons*, about what a machine like this can and can’t do.
+
+<Key>A neuron multiplies, adds and decides. That’s one straight line, and learning is moving the line.</Key>
+
+<Mistake title="“An artificial neuron works like a brain cell.”">
+It was inspired by one, and that’s where the likeness ends. In 2021, researchers in Jerusalem tried to copy a detailed computer model of a single cell from the brain’s outer layer using artificial neurons. One wouldn’t do. It took a network five to eight layers deep. Saying “neuron” for our little sum is a habit from the 1940s, and it does a lot for headlines.
+</Mistake>
+
+<AtWork>
+A single neuron with a sigmoid has another name, **logistic regression**, and it’s hard at work in banks, hospitals and insurers right now. People like it because you can read it: each weight says what counted, and how much.
+
+It’s also the first thing to try on a new problem. Train one neuron before you train anything bigger, and write down its score. If the large model you build next month only beats it by half a point, keep the neuron. It runs anywhere, and you can explain it to the person it turned down.
+</AtWork>
+
+<Quiz
+  question="A neuron decides if a plant needs water from two things: how dry the soil is, and how hot the day is. It works well. Then you find out that this plant should be watered when it’s hot or when it’s dry, but never when it’s both. What do you do?"
+  options={[
+    "Train it for longer on the new rule",
+    "Give the two inputs bigger weights",
+    "Use more than one neuron",
+  ]}
+  answer={2}
+  explain="“One or the other but not both” is XOR in gardening gloves. No weights will do it, however long you train, because no straight line will. Two neurons can each draw a line, and a third can put them together."
+/>
+
+One brain cell can’t do it. The obvious answer is [more of them, side by side](/learn/ai/layer-of-neurons), and that’s where this part is going. First we need a tidy way to write down a lot of numbers at once.
+
+<Sources>
+- The New York Times, [New Navy Device Learns by Doing](https://www.nytimes.com/1958/07/08/archives/new-navy-device-learns-by-doing-psychologist-shows-embryo-of.html) (8 July 1958). The opening is also quoted at [AITopics](https://aitopics.org/doc/news:C85C11EF).
+- Melanie Lefkowitz, Cornell Chronicle, [Professor’s perceptron paved the way for AI, 60 years too soon](https://news.cornell.edu/stories/2019/09/professors-perceptron-paved-way-ai-60-years-too-soon) (2019): the IBM 704, the cards marked left and right, and the fifty tries.
+- Frank Rosenblatt, [The perceptron: a probabilistic model for information storage and organization in the brain](https://doi.org/10.1037/h0042519) (1958): his own paper.
+- Aston Zhang and others, [Dive into Deep Learning: Multilayer Perceptrons](https://d2l.ai/chapter_multilayer-perceptrons/mlp.html): a short proof that no weights solve XOR.
+- David Beniaguev, Idan Segev and Michael London, [Single cortical neurons as deep artificial neural networks](https://doi.org/10.1016/j.neuron.2021.07.002) (2021): five to eight layers to copy one cell.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names our neuron learned from. CC BY 4.0.
+</Sources>

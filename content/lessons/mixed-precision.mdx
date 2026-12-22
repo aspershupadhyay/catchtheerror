@@ -1,0 +1,181 @@
+export const meta = {
+  slug: "mixed-precision",
+  title: "Mixed precision",
+  description:
+    "Big models do most of their sums in 16 bits, not 32. Type a number and see what’s left of it, and learn the one copy that has to stay careful.",
+  seo: "Mixed precision training explained: fp16, bf16 and fp32",
+  question: "How do models train faster by keeping fewer digits?",
+  answer:
+    "They do the big multiplications in 16-bit numbers, which take half the memory and run several times faster, and keep a 32-bit copy of the weights for the small updates that 16 bits would round away. With fp16 they also scale the loss up so small gradients don’t vanish.",
+  learn: [
+    "say what fp32, fp16 and bf16 each give up",
+    "spot overflow, underflow and lost updates in a training run",
+    "turn on mixed precision in PyTorch and check it did no harm",
+  ],
+  template: "idea",
+  myth: "Fewer bits means a worse model.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Mixed precision",
+  cover: { art: "bars", tone: "clay", title: "Mixed precision", kicker: "half the bits, same answer" },
+};
+
+<Story when="4 June 1996" source="The Ariane 501 Inquiry Board’s report" href="https://www.di.unito.it/~damiani/ariane5rep.html">
+Ariane 5 took off from Kourou in French Guiana on its first flight. About 37 seconds after its main engine started, both of the units that told it which way it was pointing shut down, one a fraction of a second after the other. The rocket swung sideways, began to break up, and blew itself up.
+
+The software had come from Ariane 4. It took a number that grew with the rocket’s sideways speed, held in 64 bits, and squeezed it into 16. The engineers had reasoned that on Ariane 4 it would always fit, so they left that one unguarded. Ariane 5 flew a different path, faster sideways, and the number was too big for the space it was given.
+</Story>
+
+Training a model means the same squeeze, billions of times a second. Numbers kept in 16 bits take half the memory of 32 and the chips can multiply them several times faster. The trick is knowing which numbers can take the squeeze and which can’t.
+
+<Guess
+  question="A model’s weight is exactly 1. Training wants to add 0.001 to it. The weight is kept in bf16, the 16-bit format most models train with now. What is it afterwards?"
+  options={["1.001", "1", "1.0039, the nearest it can get"]}
+  answer={1}
+  explain="bf16 keeps only about two or three digits. Next to 1, the smallest step it can take is 0.0078, so 0.001 rounds back to nothing. A million small nudges like that and the weight still hasn’t moved."
+/>
+
+## Every format gives something up
+
+A computer keeps a number like scientific notation in binary: a sign, a power of two (the **exponent**), and the digits that go in front of it (the **fraction**). More exponent bits reach further, to huge and tiny numbers. More fraction bits keep more digits. Sixteen bits can’t have both, so the two 16-bit formats split them differently. Type a number and see:
+
+<Bits
+  label="What’s left of your number"
+  value={1.001}
+  formats={["fp32", "fp16", "bf16"]}
+  caption="Try 65504 and then 65520, then 0.00000001. fp16 runs out of room at the top and the bottom. bf16 reaches as far as fp32 but keeps far fewer digits."
+/>
+
+<DataTable
+  cols={["Format", "Bits for size, digits", "Biggest", "Next after 1"]}
+  rows={[
+    ["fp32", "8, 23", "3.4 × 10³⁸", "1.00000012"],
+    ["fp16", "5, 10", "65,504", "1.00098"],
+    ["bf16", "8, 7", "3.4 × 10³⁸", "1.0078"],
+  ]}
+  mark={2}
+  caption="Each also has one bit for plus or minus. bf16 is fp32 with most of its digits cut off. Google Brain came up with it for Google’s own AI chips, and it’s now the usual choice for training."
+/>
+
+## Three ways a number goes wrong
+
+All three things that can go wrong fit in a few lines of PyTorch:
+
+```python file=limits.py
+import torch
+
+big = torch.tensor(65504.0, dtype=torch.float16)
+print(float(big + 15), float(big + 16))
+
+tiny = torch.tensor(1e-8)
+print(float(tiny.half()), f"{float(tiny.bfloat16()):.5g}")
+
+one = torch.tensor(1.0, dtype=torch.bfloat16)
+print(float(one + 0.001), float(one.half() + 0.001))
+```
+
+```output
+65504.0 inf
+0.0 1.0012e-08
+1.0 1.0009765625
+```
+
+The first line is Ariane: too big, and fp16 gives up and says infinity. One infinity in a training run soon turns every number it touches into nonsense. The second is the opposite: a gradient smaller than about 0.00000006 becomes exactly zero in fp16, and the weight it belonged to stops learning. In a speech model trained by NVIDIA and Baidu, about 5% of the gradients were that small.
+
+The third is the one from the guess. Each update is tiny next to the weight it’s added to, and in bf16 a lot of them round away. We checked our own small GPT: if each of its weights were nudged by 0.0001, a usual size for a step, 77% of the nudges would vanish in bf16.
+
+<Key>Do the big multiplications in 16 bits, and keep the weights themselves, and the sums that add them up, in 32.</Key>
+
+## Keep one careful copy
+
+That’s what the “mixed” means. A 32-bit master copy of the weights is kept on the side. Each step, a 16-bit copy does the heavy work, forward and back. The gradients come back and are added to the 32-bit copy, where small updates survive. Sums over many numbers, like a softmax or the loss, are done in 32 bits too. In PyTorch it’s one line:
+
+```python file=autocast.py mark=5-6
+import torch
+
+layer = torch.nn.Linear(512, 512)
+x = torch.randn(64, 512)
+with torch.autocast("cpu", dtype=torch.bfloat16):
+    y = layer(x)
+loss = y.float().pow(2).mean()
+loss.backward()
+print(y.dtype, layer.weight.dtype, layer.weight.grad.dtype)
+```
+
+```output
+torch.bfloat16 torch.float32 torch.float32
+```
+
+The multiplication came out in bf16. The weights and their gradients never left fp32. On the computer this lesson was written on, a big multiplication runs about four times faster that way:
+
+```python file=speed.py loose
+import time
+import torch
+
+torch.manual_seed(0)
+a = torch.randn(1024, 1024)
+for kind in torch.float32, torch.bfloat16:
+    x = a.to(kind)
+    x @ x
+    start = time.perf_counter()
+    for _ in range(20):
+        x @ x
+    took = (time.perf_counter() - start) / 20
+    print(f"{kind}: {took * 1000:.1f} ms")
+```
+
+```output
+torch.float32: 65.3 ms
+torch.bfloat16: 14.3 ms
+```
+
+Then we tried it on our small GPT, fine-tuning it on the dinosaurs for 150 steps three ways: all in 32 bits, mixed, and everything in bf16 with no careful copy.
+
+<Bars
+  label="How much 150 steps improved our small GPT"
+  rows={[
+    { label: "fp32", value: 0.306 },
+    { label: "mixed", value: 0.306 },
+    { label: "all bf16", value: 0.253 },
+  ]}
+  digits={3}
+  to={0.35}
+  note="Its loss on the hidden dinosaurs fell from 1.875 to 1.569 in fp32 and in mixed, the same to three decimals. All in bf16, it only got to 1.622."
+  caption="Same starting point, same seed, same 150 steps. All-bf16 also forgot less of the other animals, for the same reason: it learned less of anything."
+  source="our run, with torch.autocast on a CPU"
+/>
+
+<Mistake title="“Fewer bits means a worse model.”">
+It sounds right, because 16 bits really do hold less. But a model’s weights are a blur of millions of small pushes, and the noise of picking a different batch is far bigger than the rounding. What matters is where the bits are cut. Cut them in the multiplications and nothing is lost. Cut them in the master copy, or let a number fall off the end of the range, and you lose what you came for.
+</Mistake>
+
+With fp16 there’s one more step, because of its short range: multiply the loss by a big number (PyTorch starts at 65,536) before working out the gradients, so the small ones land inside the range, then divide them back before the update. PyTorch’s GradScaler does it, and lowers the number by itself whenever an infinity turns up. bf16 has fp32’s range, so it doesn’t need it.
+
+It hasn’t stopped at 16. [DeepSeek V3](/learn/ai/inside-deepseek-v3) was trained with most multiplications in 8 bits, and in September 2025 NVIDIA described training a model with 12 billion numbers on 10 trillion tokens in 4.
+
+<AtWork>
+Turning on mixed precision is often the first thing an engineer does when a training job is too slow or doesn’t fit on the card. Activations, the numbers saved for the backward pass, are most of the memory, and they halve.
+
+Before you trust it, do what we did: run 200 steps both ways from the same seed and compare the losses. They should agree to two decimals. If they don’t, look for a sum done in 16 bits by hand, outside autocast.
+</AtWork>
+
+<Quiz
+  question="A model trains happily in fp16 for an hour. Then the loss turns into nan and stays there. What’s the most likely cause?"
+  options={[
+    "Some number grew past 65,504 and became infinity",
+    "The gradients were too small, so it stopped learning",
+    "fp16 can’t hold negative numbers",
+  ]}
+  answer={0}
+  explain="Tiny gradients make a model stop learning quietly. A nan is loud: an infinity got into a sum, and infinity minus infinity is nan. Switching to bf16, or letting a loss scaler back off, are the usual fixes."
+/>
+
+<Sources>
+- Jacques-Louis Lions and others, [Ariane 5 Flight 501 Failure: report by the Inquiry Board](https://www.di.unito.it/~damiani/ariane5rep.html) (1996): the 64-bit number in 16 bits, and why it was bigger on Ariane 5. ESA’s own [summary](https://www.esa.int/Newsroom/Press_Releases/Ariane_501_-_Presentation_of_Inquiry_Board_report) has the timings.
+- Paulius Micikevicius and others, [Mixed Precision Training](https://arxiv.org/abs/1710.03740) (2018): the master copy, loss scaling, and the speech model whose gradients fell below fp16’s range.
+- Shibo Wang and Pankaj Kanwar, [BFloat16: the secret to high performance on Cloud TPUs](https://cloud.google.com/blog/products/ai-machine-learning/bfloat16-the-secret-to-high-performance-on-cloud-tpus) (Google, 2019): where bf16 came from.
+- PyTorch, [Automatic mixed precision](https://docs.pytorch.org/docs/stable/amp.html): autocast and GradScaler.
+- NVIDIA, [Pretraining Large Language Models with NVFP4](https://arxiv.org/abs/2509.25149) (2025): 12 billion numbers, 10 trillion tokens, 4 bits.
+- Our runs: the course’s small GPT, fine-tuned from the same starting point three ways. The share of updates that vanish is from the same model’s weights.
+</Sources>

@@ -1,0 +1,211 @@
+export const meta = {
+  slug: "git-for-models",
+  title: "Git for models",
+  description:
+    "Save every version of your code, undo a change that made the model worse, and learn why the model itself stays out. Real commands, with what they print.",
+  seo: "Git for machine learning: what to commit, what to leave out",
+  question: "What do you save when the code is small and the data isn’t?",
+  answer:
+    "Save what people wrote: the code, the settings and the versions of the libraries. Leave out the data, the trained models and anything secret, because Git keeps every copy of everything for ever. Then write down which data you used, so you can find it again.",
+  learn: [
+    "save a project and undo a change that made it worse",
+    "write a .gitignore for a machine learning project",
+    "say why deleting a big file or a password from Git doesn’t get rid of it",
+  ],
+  template: "build",
+  myth: "I’ll take it out in the next commit.",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "Git for models",
+  cover: { art: "branch", tone: "sage", title: "Git", kicker: "code in, models out" },
+};
+
+<Story when="April 2005" source="Linus Torvalds, looking back ten years later" href="https://www.linuxfoundation.org/blog/blog/10-years-of-git-an-interview-with-git-creator-linus-torvalds">
+The people who write Linux lost the right to use the tool that kept its history. Linus Torvalds, who’d started Linux, looked at the alternatives, didn’t like any of them, and wrote his own.
+
+After a day it could save its own code. After about ten it was saving Linux. He named it git, and the file that came with it introduced it as “the stupid content tracker”. It doesn’t know or care what your files mean. It remembers what was in them.
+</Story>
+
+**Git** is what most programmers use now. But Linux is text that people typed, and a machine learning project is a little bit of that sitting beside a lot of something else. So this lesson is about what you give it, and what you don’t.
+
+<Guess
+  question="We saved a small GPT in Git 30 times, after each of 30 training steps. The file is 1.4 MB. How much space does the history take?"
+  options={["About 1.4 MB, because only the changes are kept", "About 5 MB", "About 38 MB"]}
+  answer={2}
+  explain="That’s nearly 30 full copies. Git is clever about text, where most lines stay the same from one version to the next. One training step moves every number in a model a little, so there’s nothing the same to share."
+/>
+
+## The folder we’re starting with
+
+Here’s the whole of our AI. It’s the small network that looks back three letters, and it’s written the way these things usually are: in one go, by somebody who wanted to see if it worked. It needs [dinosaurs.txt](/lessons/dinosaurs.txt) beside it.
+
+```python file=dino.py mark=6,17
+import torch, torch.nn as nn, torch.nn.functional as F
+
+torch.manual_seed(0)
+L = ".abcdefghijklmnopqrstuvwxyz"
+names = open("dinosaurs.txt").read().split()
+# names = names[:200]  # quicker
+X, Y, X2, Y2 = [], [], [], []
+for i, n in enumerate(names):
+    t = "..." + n + "."
+    for j in range(3, len(t)):
+        a, b = [L.index(c) for c in t[j-3:j]], L.index(t[j])
+        if i % 10 == 9: X2.append(a); Y2.append(b)
+        else: X.append(a); Y.append(b)
+X, Y = torch.tensor(X), torch.tensor(Y)
+m = nn.Sequential(nn.Embedding(27, 8), nn.Flatten(),
+                  nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27))
+opt = torch.optim.Adam(m.parameters(), lr=0.003)  # 0.01 was bad??
+for step in range(1200):
+    k = torch.randint(len(X), (256,))
+    loss = F.cross_entropy(m(X[k]), Y[k])
+    opt.zero_grad(); loss.backward(); opt.step()
+loss = F.cross_entropy(m(torch.tensor(X2)), torch.tensor(Y2))
+print(f"score {loss.item():.2f}")
+torch.save(m, "model_final2.pt")
+```
+
+```output
+score 1.86
+```
+
+The two lit lines are the only history it’s got. Somebody once cut the list to 200 names to save time, and somebody once thought 0.01 was bad. We don’t know who, or how bad. That’s the job we’re giving Git.
+
+## Save it, with a reason
+
+`git init` starts a history in the folder you’re in. Then `git status` lists what Git can see and isn’t keeping yet.
+
+```console
+$ git init
+$ git status --short
+?? dino.py
+?? dinosaurs.txt
+?? model_final2.pt
+```
+
+Two of those shouldn’t go in. A file called `.gitignore` says what to look past, one pattern on each line:
+
+```console
+$ cat .gitignore
+*.pt
+dinosaurs.txt
+__pycache__/
+.env
+$ git status --short
+?? .gitignore
+?? dino.py
+$ git add dino.py .gitignore
+$ git commit -m "The names model, as one script. Scores 1.86"
+[main (root-commit) 835dfbb] The names model, as one script. Scores 1.86
+ 2 files changed, 28 insertions(+)
+```
+
+That’s a **commit**: the files as they were at that moment, a sentence saying why, and a name. The name is 835dfbb here. Git works it out from what’s in the commit and when you made it, so yours will be different. Put the score in the sentence, because in a month it’s what you’ll be looking for.
+
+<Flow
+  label="Where a change goes"
+  lanes={["Your folder", "Chosen", "History"]}
+  steps={[
+    { from: 0, to: 0, says: "you edit dino.py" },
+    { from: 0, to: 1, says: "git add dino.py" },
+    { from: 1, to: 2, says: "git commit" },
+    { from: 0, to: 0, says: "you break dino.py", bad: true },
+    { from: 2, to: 0, says: "git restore dino.py" },
+  ]}
+  caption="The stop in the middle is there so you can choose. If you’ve changed five files and only two belong together, add those two."
+/>
+
+## Break it, and get it back
+
+Learning ten times faster sounds good. Change 0.003 to 0.03, ask Git what’s different, and train again:
+
+```console
+$ git diff
+-opt = torch.optim.Adam(m.parameters(), lr=0.003)  # 0.01 was bad??
++opt = torch.optim.Adam(m.parameters(), lr=0.03)  # 0.01 was bad??
+$ python dino.py
+score 2.01
+$ git restore dino.py
+$ python dino.py
+score 1.86
+```
+
+Lower is better, so 2.01 was a bad idea, and one command took it back. (We’ve cut the lines `git diff` prints round a change to show where it is.) Nobody needed `dino_old.py` or `dino_final2.py`. When a change does work, commit it, and you can always see the list:
+
+```console
+$ echo "torch==2.16.0" > requirements.txt
+$ git add requirements.txt
+$ git commit -m "The library it was trained with"
+$ git log --oneline
+28bff80 The library it was trained with
+835dfbb The names model, as one script. Scores 1.86
+```
+
+That small file matters more than it looks. It says which version of PyTorch the 1.86 came from.
+
+## What stays out
+
+Now the 38 MB. We made two histories of 30 commits. In one, the only thing that changed was a line of the script. In the other there was a model beside it.
+
+<LineChart
+  label="How big the history gets"
+  series={[
+    { name: "with the model", data: [[1, 1.31], [5, 6.42], [10, 12.82], [15, 19.21], [20, 25.6], [25, 32], [30, 38.39]] },
+    { name: "code only", data: [[1, 0.03], [5, 0.03], [10, 0.04], [15, 0.04], [20, 0.04], [25, 0.05], [30, 0.05]] },
+  ]}
+  x="commits"
+  y="MB"
+  digits={0}
+  from={0}
+  to={40}
+  caption="The code’s line is there, along the bottom: 48 kilobytes after 30 commits. The model is our 342,651-number GPT, one training step later each time. Everybody who copies the project downloads all of it."
+  source="measured here, after git gc"
+/>
+
+GitHub, where a lot of people keep their history, turns away any single file over 100 MB. A model worth using passes that easily.
+
+<DataTable
+  cols={["", "In Git?", "Because"]}
+  rows={[
+    ["Code and settings", "Yes", "People wrote them, and they’re small"],
+    ["Library versions", "Yes", "The same code can score differently on another version"],
+    ["Trained models", "No", "They’re big, and the code can make them again"],
+    ["Data", "No", "It’s big, and it changes. Keep a note of which data instead"],
+    ["Keys and passwords", "Never", "Everybody with a copy can read them, for ever"],
+  ]}
+  caption="dinosaurs.txt is only 16 KB, so Git could carry it. Real data can’t go this way, so we’ll do it properly."
+/>
+
+That note about the data has [a lesson of its own](/learn/ai/versioning-data).
+
+<Key>Give Git what people wrote. Keep out what a computer made from it, and write down how to make it again.</Key>
+
+<Mistake title="“I’ll take it out in the next commit.”">
+We tried that. We deleted the model, committed, and measured again: still 38 MB. The new commit says the file has gone, and the 30 old ones still hold it, because holding on to old things is the whole point. It works the same way for a password.
+</Mistake>
+
+<AtWork>
+In October 2022 Toyota told 296,019 customers that their email addresses might have been seen. A contractor had put part of a website’s code on GitHub in December 2017, and left it public. One of the files had the key to a data server in it. Nobody noticed for nearly five years.
+
+If it ever happens to you, change the key first. Rewriting the history can wait, and it won’t reach the copies people already have. And make a habit of committing before you train. Then every score you get belongs to a commit, and you never have to ask which version of the code this one came from.
+</AtWork>
+
+<Quiz
+  question="Your script prepare.py turns raw recordings into features.csv, a 2 GB file the model trains on. What goes in Git?"
+  options={[
+    "features.csv, because it’s what the model really learned from",
+    "prepare.py, and a note of which recordings it read",
+    "Both, to be safe",
+  ]}
+  answer={1}
+  explain="Somebody wrote prepare.py, and it can make features.csv again as often as you like. The note matters as much as the script: the same code on different recordings gives you a different file."
+/>
+
+<Sources>
+- The Linux Foundation, [10 Years of Git: An Interview with Git Creator Linus Torvalds](https://www.linuxfoundation.org/blog/blog/10-years-of-git-an-interview-with-git-creator-linus-torvalds) (2015): one day until it could save itself, about ten until it saved Linux.
+- Linus Torvalds, [the README in git’s first commit](https://raw.githubusercontent.com/git/git/e83c5163316f89bfbde7d9ab23ca2e25604af290/README) (April 2005): “the stupid content tracker”.
+- GitHub, [About large files](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github) and [Removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository): the 100 MB limit (they write it as MiB, which is slightly more), and changing the key first.
+- Toyota, [announcement of 7 October 2022](https://global.toyota/jp/newsroom/corporate/38095972.html) (in Japanese): the key on GitHub from December 2017 to September 2022, and 296,019 addresses.
+</Sources>

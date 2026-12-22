@@ -1,0 +1,144 @@
+export const meta = {
+  slug: "matrices",
+  title: "Matrices",
+  description:
+    "A matrix is a grid of numbers, and one multiply runs a whole layer of neurons at once. Do it cell by cell, time it, and meet a chip that does little else.",
+  seo: "Why AI runs on matrices: one multiply, a whole layer",
+  question: "Why is a grid of numbers the workhorse of AI?",
+  answer:
+    "A grid can hold the weights of a whole layer of neurons, one column for each. Multiplying by it gives every neuron’s answer, for every example, in one step. No cell of the result needs any other, so hardware can work them all out at the same time.",
+  learn: [
+    "read a layer of neurons as one grid",
+    "swap a slow loop for one multiply",
+    "tell which jobs can be done all at once and which can’t",
+  ],
+  template: "idea",
+  myth: "AI chips are very clever chips.",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "Matrices",
+  cover: { art: "pieces", tone: "sage", title: "Matrices", kicker: "one grid, a whole layer" },
+};
+
+<Story when="2013" source="Google’s own paper on the chip" href="https://arxiv.org/abs/1704.04760">
+Somebody at Google did a sum about talking to your phone. If everybody used voice search for three minutes a day, and the new neural networks did the listening, the company would have to double its data centres.
+
+Nobody was going to build all of Google again. So a team designed a chip for the job, had it made, and had it running in the data centres 15 months later. What they put in the middle of it tells you what a neural network spends its time doing.
+</Story>
+
+It multiplies grids of numbers, over and over. This lesson is about why it’s always that.
+
+<Guess
+  question="At the heart of the chip is a square of 65,536 tiny calculators. What can each of them do?"
+  options={["Recognise one word", "Run a small program", "Multiply two numbers and add"]}
+  answer={2}
+  explain="That’s all, and only with small whole numbers. The trick is that all 65,536 do it on every tick of the clock, 700 million times a second."
+/>
+
+## A layer is one grid
+
+A grid of numbers is called a **matrix**. Here are two of them, and what they make.
+
+The left one holds what we know about two unfinished names: how many letters so far (in tens), whether it ends in S, and whether there’s a U before that. The right one holds two neurons, one in each column. The first is the one you met in [A single neuron](/learn/ai/single-neuron), which decides if a name is finished. The second learned to guess if a vowel is next. Tap a cell of the answer to see where it came from.
+
+<Combine
+  label="Two names, two neurons, one multiply"
+  a={[[0.2, 0, 0], [1.3, 1, 1]]}
+  b={[[4.8, -1], [2.6, 0.1], [0.8, 0.5]]}
+  op="dot"
+  names={["names by facts", "facts by neurons", "names by neurons"]}
+  digits={1}
+  caption="Top row: TY. Bottom row: TYRANNOSAURUS. Each cell is one name’s row against one neuron’s column. The weights are real, and each neuron still adds its bias afterwards."
+/>
+
+Every cell is a [dot product](/learn/ai/dot-products). Row against column: does this name look like what that neuron is after? With 64 neurons you’d have 64 columns, and with a thousand names a thousand rows. It’s still one multiply.
+
+One rule comes with it. The columns on the left have to match the rows on the right, because they stand for the same things: three facts, three weights. The middle number goes in and disappears.
+
+<Formula
+  tex="(\class{k1}{2} \times 3) \cdot (3 \times \class{k2}{2}) \to \class{k1}{2} \times \class{k2}{2}"
+  keys={["How many names you put in.", "How many neurons look at them."]}
+/>
+
+This is what a model is made of. GPT-2 has 124,439,808 numbers in it, and 99.9% of them sit in 50 grids like the one in the middle.
+
+## No cell waits for another
+
+Look at that answer again. To work out the bottom right cell, you didn’t need the top left one. You could give each cell to a different person and they’d never have to speak. That’s why the grid won.
+
+<Schedule
+  label="Four cells to work out"
+  unit="ticks"
+  rows={[
+    { name: "One calculator", spans: [{ from: 0, to: 1, says: "cell 1" }, { from: 1, to: 2, says: "cell 2" }, { from: 2, to: 3, says: "cell 3" }, { from: 3, to: 4, says: "cell 4" }] },
+    { name: "Calculator 1", spans: [{ from: 0, to: 1, says: "cell 1", is: "key" }] },
+    { name: "Calculator 2", spans: [{ from: 0, to: 1, says: "cell 2", is: "key" }] },
+    { name: "Calculator 3", spans: [{ from: 0, to: 1, says: "cell 3", is: "key" }] },
+    { name: "Calculator 4", spans: [{ from: 0, to: 1, says: "cell 4", is: "key" }] },
+  ]}
+  caption="To show the idea. Four times the calculators, a quarter of the wait. That only works because no cell needs what another one found."
+/>
+
+You can feel it on an ordinary computer. Here’s one multiply done twice: with a loop, one number at a time, and then as a grid.
+
+```python file=race.py mark=15 loose
+from time import process_time  # time spent working, not waiting
+from timeit import repeat
+import torch
+
+inputs = torch.randn(256, 256)   # 256 rows of 256 numbers
+weights = torch.randn(256, 256)  # 256 neurons
+a, b = inputs.tolist(), weights.tolist()
+
+def one_by_one():
+    columns = list(zip(*b))
+    return [[sum(x * w for x, w in zip(row, column))
+             for column in columns] for row in a]
+
+def as_a_grid():
+    return inputs @ weights
+
+for job, tries in [(one_by_one, 3), (as_a_grid, 200)]:
+    t = repeat(job, number=1, repeat=tries, timer=process_time)
+    print(f"{job.__name__}: {min(t) * 1000:,.2f} ms")
+```
+
+```output
+one_by_one: 2,042.80 ms
+as_a_grid: 0.13 ms
+```
+
+Both did the same 16.8 million multiplications. That’s our small machine, and yours will print its own numbers, but the grid will win by thousands of times. Part of that is Python being slow at loops. The rest is the processor: hand it a whole grid and it does many multiplications on every tick, with no time lost asking what comes next.
+
+Google’s chip gets through a grid this size in 256 ticks of its clock. That’s about 0.0004 ms, though with coarser numbers than ours.
+
+<Key>A matrix holds a whole layer. Multiplying by it answers for every neuron and every example at once, because no answer has to wait for another.</Key>
+
+<Mistake title="“AI chips are very clever chips.”">
+They’re very simple ones. Google’s paper lists what its chip leaves out: most of the machinery an ordinary processor uses to guess what a program will do next. A chip that only ever multiplies grids doesn’t have to guess. It gives the room to more calculators.
+</Mistake>
+
+<AtWork>
+When a model runs slower than it should, look for a loop. Somebody has written “for each customer, work out the score”, and the graphics card is doing one row at a time with thousands of calculators sitting idle. Stack the rows into one grid, multiply once, and an hour can turn into a few seconds.
+
+While you’re in there, write the shape at the end of each line, such as `# (names, facts) @ (facts, neurons)`. The next person to touch it will find the bug by reading instead of by running.
+</AtWork>
+
+<Quiz
+  question="Three jobs for our dinosaur AI. Which one can’t be made much faster by doing everything at once?"
+  options={[
+    "Scoring 1,000 finished names",
+    "Writing one name, letter by letter",
+    "Working out 64 neurons from the same three letters",
+  ]}
+  answer={1}
+  explain="The third letter depends on the second, so it has to wait. The other two are grids where every cell is on its own. It’s the same reason a chatbot reads your long question in a blink and then types its answer a word at a time."
+/>
+
+<Sources>
+- Norman Jouppi and others, [In-Datacenter Performance Analysis of a Tensor Processing Unit](https://arxiv.org/abs/1704.04760) (2017): the three minutes, the 15 months, the 65,536 calculators, and what the chip leaves out.
+- Alec Radford and others, [Language Models are Unsupervised Multitask Learners](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) (2019): GPT-2. We counted the numbers in the published small model with Hugging Face’s library.
+- PyTorch, [torch.matmul](https://docs.pytorch.org/docs/stable/generated/torch.matmul.html): what the @ sign does, and the rule about shapes.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names behind the two neurons. CC BY 4.0.
+</Sources>

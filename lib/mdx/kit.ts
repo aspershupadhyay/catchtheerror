@@ -74,8 +74,17 @@ export function fenceMeta(meta = ""): Record<string, string> {
   return out;
 }
 
+/** Several lines as one table: every x that any of them has, in order, and each line's value there if it has one. */
+export function byX(lines: { data: [number, number][] }[]): (number | undefined)[][] {
+  const at = lines.map((l) => new Map(l.data));
+  return [...new Set(lines.flatMap((l) => l.data.map((p) => p[0])))].sort((a, b) => a - b).map((x) => [x, ...at.map((m) => m.get(x))]);
+}
+
 /** Numbers as a lesson shows them: fixed decimals, a true minus sign. */
-export const num = (v: number, digits = 1) => v.toFixed(digits).replace(/^-/, "−");
+export const num = (v: number, digits = 1) => {
+  const s = v.toFixed(digits);
+  return Number(s) === 0 ? s.replace("-", "") : s.replace(/^-/, "−"); // −0.001 at two decimals is 0.00, not −0.00
+};
 
 /** One go at a job, many times over: for each try, the step where it went wrong, or Infinity if it never did. */
 export type Run = number[];

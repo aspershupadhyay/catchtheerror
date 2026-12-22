@@ -1,0 +1,217 @@
+export const meta = {
+  slug: "docker-containers",
+  title: "Docker containers",
+  description:
+    "Why code that works on your laptop breaks on the next machine, and how to pack a small AI with everything it needs so it runs the same way anywhere.",
+  seo: "Docker containers explained: pack a model that runs anywhere",
+  question: "Why does it work on your laptop and nowhere else?",
+  answer:
+    "Because your laptop has things you installed long ago and forgot: a language, libraries, system files. A container image packs your program together with all of those, so any machine that runs Docker gets the same files and the same result.",
+  learn: [
+    "pack a model and its code into an image with six lines",
+    "order those lines so a rebuild takes two seconds",
+    "say what a container shares with the machine it’s on",
+  ],
+  template: "build",
+  myth: "A container is a small computer inside your computer.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Docker",
+  cover: { art: "stack", tone: "sky", title: "Docker", kicker: "pack it with what it needs" },
+};
+
+<Story when="15 March 2013" source="Docker’s own history" href="https://www.docker.com/blog/docker-nine-years-young/">
+Solomon Hykes had a few minutes on stage at a Python conference. His company, dotCloud, ran other people’s programs on its servers, and people kept asking how it was done. It was complicated, so until that day they hadn’t explained it.
+
+“Shipping to the server is hard,” he said, and showed a tool called Docker. Ten years later, somebody who’d been in the audience wrote that they couldn’t remember the other short talks from that session. They remembered that one.
+</Story>
+
+Our AI has the problem that room knew about. It writes dinosaur names on one laptop, and it has never run anywhere else.
+
+<Guess
+  question="Our AI is a file of 0.16 MB. We packed a box with it and everything it needs to write a name on any machine. How big was the box, in MB?"
+  min={0}
+  max={500}
+  start={20}
+  answer={216}
+  unit=" MB"
+  explain="A small Linux is 88 of that, Python is 48, and NumPy, the one library it uses, is 80. Your laptop has all three already. That’s why it’s so easy to forget you need them."
+/>
+
+## Your laptop is full of things you forgot
+
+Here’s the smallest version of our AI: the one that counts which letter follows each pair. One script makes the model, and the other uses it.
+
+```python file=make.py
+import numpy as np
+
+LETTERS = ".abcdefghijklmnopqrstuvwxyz"
+counts = np.full((27, 27, 27), 0.1)     # never quite zero
+for name in open("dinosaurs.txt").read().split():
+    a = b = 0
+    for letter in name + ".":
+        c = LETTERS.index(letter)
+        counts[a, b, c] += 1
+        a, b = b, c
+
+np.save("names.npy", counts / counts.sum(-1, keepdims=True))
+```
+
+```python file=write.py mark=2
+import sys
+import numpy as np
+
+LETTERS = ".abcdefghijklmnopqrstuvwxyz"
+chances = np.load("names.npy")
+seed = int(sys.argv[1]) if len(sys.argv) > 1 else 8
+dice = np.random.default_rng(seed)
+
+for _ in range(3):
+    a, b, name = 0, 0, ""
+    while len(name) < 18:
+        c = dice.choice(27, p=chances[a, b])
+        if c == 0:
+            break
+        name += LETTERS[c]
+        a, b = b, c
+    print(name)
+```
+
+```output
+fykus
+jia
+dadesaurus
+```
+
+Now the same folder on a machine that has Python and nothing else. You can borrow one from Docker with a single line:
+
+```console
+$ docker run -v .:/app -w /app python:3.14-slim python write.py
+Traceback (most recent call last):
+  File "/app/write.py", line 2, in <module>
+    import numpy as np
+ModuleNotFoundError: No module named 'numpy'
+```
+
+The code is the same and the model is the same. What’s missing is something you installed once, months ago, and never wrote down.
+
+## So write it down, and build it
+
+A **Dockerfile** is that list, as steps a machine can follow. It sits in the folder with your code, next to a `requirements.txt` that holds one line, `numpy==2.5.5`.
+
+```dockerfile file=Dockerfile
+FROM python:3.14-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY names.npy write.py ./
+ENTRYPOINT ["python", "write.py"]
+```
+
+`FROM` says what to start with: a small Linux that has Python on it already. The rest adds to it, and the last line says what to run.
+
+```console
+$ docker build -t names:1 .
+$ docker run --rm names:1
+fykus
+jia
+dadesaurus
+```
+
+Same three names, and this time nothing came from the laptop. What you built is an **image**: the box, saved and sealed. A running copy of it is a **container**. You can start a hundred containers from one image, on a hundred machines.
+
+<Blocks
+  label="What’s in the box"
+  parts={[
+    { name: "Your files, 0.2 MB", note: "The model and write.py. The only part you’ll change this week, so it goes on top.", key: true },
+    { name: "NumPy, 80 MB", note: "Put there by the RUN line. The version is pinned to 2.5.5, so you and the server get the same one, next year too." },
+    { name: "Python 3.14, 48 MB", note: "Came with the image we started from. It has nothing to do with the Python on the laptop, which happened to be 3.13." },
+    { name: "A small Linux, 88 MB", note: "Debian’s basic files and tools, with no kernel in it. The laptop was running Ubuntu, and it made no difference." },
+    { name: "The machine’s own kernel", note: "Not in the box. Every container borrows the kernel of the machine it’s on." },
+  ]}
+  caption="Each line of the Dockerfile that changes files adds a layer on top of the last. Sizes are from docker history, unpacked."
+/>
+
+## Put what changes at the bottom of the file
+
+Docker keeps every layer it builds. Next time, it goes down the Dockerfile and reuses each one until it meets something that changed. From there on it does everything again.
+
+So the order matters a lot. The tempting shortcut is to copy the whole folder first and install afterwards. We tried both, changing one comment in `write.py`:
+
+<Schedule
+  label="Rebuilding after a one-line change"
+  unit="s"
+  to={36}
+  rows={[
+    { name: "Copy all first", spans: [{ from: 0, to: 18, is: "bad", says: "install NumPy again" }, { from: 18, to: 35.5, is: "wait", says: "save it again" }] },
+    { name: "Install first", spans: [{ from: 0, to: 1.8, is: "key" }] },
+  ]}
+  caption="35.5 seconds against 1.8. Same image at the end. Measured with Docker 29.9 on a busy four-core machine, so yours will differ, but not in who wins."
+/>
+
+You’ll rebuild an image dozens of times in a day of work. Libraries go near the top of the file and your own code near the bottom, which makes it the top of the stack.
+
+<Key>An image is your program and everything it needs, sealed together. If it runs from the image here, it runs from the image there.</Key>
+
+<Mistake title="“A container is a small computer inside your computer.”">
+It looks like one. It has its own files, its own Python, even its own Linux. But a computer has a **kernel**, the part that talks to the hardware, and a container borrows the one that’s already running. There’s nothing to boot, so ours started, wrote three names and was gone in under two seconds. A virtual machine does bring its own kernel, and takes longer and weighs more because of it.
+</Mistake>
+
+You can see the join. Ask the machine what it is, then ask the container:
+
+```console
+$ grep PRETTY /etc/os-release; uname -r
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+6.18.44-fc-v4990
+$ docker run --rm --entrypoint sh names:1 \
+    -c 'grep PRETTY /etc/os-release; uname -r'
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+6.18.44-fc-v4990
+```
+
+Different Linux, same kernel. On a Mac or on Windows there’s no Linux kernel to borrow, so Docker Desktop runs a small Linux in the background for it.
+
+## Only pack what it uses
+
+Our AI could have used PyTorch. The course’s bigger ones do. But training a model and running it are different jobs, and running this one is a lookup in a table. Here’s what the same box weighs with each:
+
+<Bars
+  label="One small AI, three boxes"
+  rows={[
+    { label: "PyTorch", value: 6070 },
+    { label: "PyTorch, CPU", value: 1190 },
+    { label: "NumPy", value: 216 },
+  ]}
+  unit=" MB"
+  digits={0}
+  note="On Linux, a plain “pip install torch” brings gigabytes of graphics card libraries, whether or not there’s a graphics card."
+  caption="Unpacked size with PyTorch 2.16 and Python 3.14, measured in December 2026. The middle one is PyTorch’s own version for machines without a graphics card."
+/>
+
+Every new server has to download its image before it can answer anybody. When you’re replacing one that’s just crashed, you want that to take seconds.
+
+<AtWork>
+You build the image on a new laptop, it runs, you send it to the server, and the server says `exec format error`. Nothing’s broken. Most Macs since 2020 have an ARM processor, and most rented servers don’t. The image holds programs for one kind.
+
+Say which kind you’re building for: `docker build --platform linux/amd64 -t names:1 .` That error message says nothing about processors, and people lose whole afternoons to it.
+</AtWork>
+
+<Quiz
+  question="You fixed a typo in write.py and rebuilt. Docker says CACHED for every step except the last COPY. What will be different when you run it?"
+  options={[
+    "Nothing, because it used the old cached image",
+    "Only your files; the Python and NumPy layers are the ones from before",
+    "NumPy may be a newer version, because it was rebuilt",
+  ]}
+  answer={1}
+  explain="CACHED means a layer was reused because nothing above it had changed. Your new file is in. And because the version is pinned and the layer was kept, you haven’t picked up anybody else’s changes along with your own."
+/>
+
+<Sources>
+- Docker, [Docker: Nine Years Young](https://www.docker.com/blog/docker-nine-years-young/) (2022): the first public demo, on 15 March 2013, and what Hykes said. The [recording’s entry](https://raw.githubusercontent.com/pyvideo/data/main/pycon-us-2013/videos/the-future-of-linux-containers.json) has the date and why they’d kept quiet.
+- Hacker News, [Why was Docker first launched at PyCon?](https://news.ycombinator.com/item?id=37516428) (2023): somebody who was in the audience.
+- Docker, [What is a container?](https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/): the shared kernel, virtual machines, and Docker Desktop’s small Linux.
+- Docker, [Docker build cache](https://docs.docker.com/build/cache/): why everything after a changed layer is built again.
+- Docker, [Multi-platform builds](https://docs.docker.com/build/building/multi-platform/): images for different processors. We got the error message by running an ARM program on a server that isn’t.
+</Sources>

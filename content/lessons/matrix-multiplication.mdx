@@ -1,0 +1,197 @@
+export const meta = {
+  slug: "matrix-multiplication",
+  title: "Matrix multiplication",
+  description:
+    "Tap a cell to see where it came from, write the three loops yourself, then race them against @. And one pair of brackets that saves nearly all the work.",
+  seo: "Matrix multiplication explained, by hand and in PyTorch",
+  question: "What happens inside a single matrix multiply?",
+  answer:
+    "Every cell of the answer is one row of the first grid against one column of the second: multiply the pairs and add them up. So the first grid has to be as wide as the second is tall. In PyTorch it’s A @ B.",
+  learn: [
+    "work out any cell of the answer by hand",
+    "say what shape comes out before you run it",
+    "put the brackets where they save the most work",
+  ],
+  template: "build",
+  myth: "PyTorch is fast because it found a way to do fewer sums.",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "Matrix multiply",
+  cover: { art: "network", tone: "clay", title: "A @ B", kicker: "rows against columns" },
+};
+
+<Story when="5 to 8 October 2022" source="Kauers and Moosbauer’s note" href="https://arxiv.org/abs/2210.04045">
+On a Wednesday, DeepMind announced in the journal *Nature* that an AI had found new ways to multiply two grids of numbers. For a pair of five-by-five grids, it needed 96 multiplications. The best that people had managed was 98.
+
+By Saturday, Manuel Kauers and Jakob Moosbauer at a university in Linz, Austria, had started from the AI’s answer and got it down to 95. They called their note “The FBHHRBNRSSSHK-Algorithm … is still not the end of the story”. The long word is the initials of the 13 people whose record had lasted three days.
+</Story>
+
+Why fight over one multiplication? Because this is the sum that a network does more than any other. You’ve met it in [Matrices](/learn/ai/matrices). Now we’ll take one apart and build it.
+
+<Guess
+  question="Do it the ordinary way, with no tricks. How many multiplications for two five-by-five grids?"
+  min={0}
+  max={200}
+  start={25}
+  answer={125}
+  explain="The answer has 25 cells, and each of them takes five multiplications. So 98, 96 and 95 were all well under what you’d do by hand. Those three only work when the numbers are 0s and 1s."
+/>
+
+## Every cell is a row against a column
+
+Here’s what a dinosaur ate on two days. The first grid has a row for each day and says how many ferns, fish and eggs. The second has a row for each food and says what one of them weighs, in kilos, and how many minutes it takes to eat. We made the numbers up. Tap a cell on the right.
+
+<Combine
+  label="Two days of lunch"
+  a={[[2, 1, 0], [1, 0, 3]]}
+  b={[[1, 4], [3, 2], [2, 1]]}
+  op="dot"
+  names={["ferns, fish, eggs", "kilos, minutes", "each day’s total"]}
+  caption="Five kilos on the first day: 2 ferns at 1 kilo, 1 fish at 3 kilos, no eggs. Run along the row, run down the column, multiply as you go and add it all up."
+/>
+
+That’s a [dot product](/learn/ai/dot-products) in every cell, and there’s nothing else in there. It also explains the rule that trips everybody up. The first grid is as wide as the second is tall, because both of those sides are the same list of foods.
+
+<Grid
+  label="The side in the middle is the same list"
+  grids={[
+    { name: "(2, 3)", top: ["ferns", "fish", "eggs"], side: ["day 1", "day 2"], rows: [[2, 1, 0], [1, 0, 3]], mark: ["row 0"] },
+    { name: "(3, 2)", top: ["kilos", "min"], side: ["ferns", "fish", "eggs"], rows: [[1, 4], [3, 2], [2, 1]], mark: ["col 1"] },
+    { name: "(2, 2)", top: ["kilos", "min"], side: ["day 1", "day 2"], rows: [[5, 10], [7, 7]], mark: ["0,1"] },
+  ]}
+  signs={["×", "="]}
+  caption="(2, 3) times (3, 2). The 3s meet and are used up. What’s left is the 2 and the 2 on the outside: days by facts."
+/>
+
+## Write it once yourself
+
+Three loops. One picks the row, one picks the column, and the one inside walks along both.
+
+```python file=multiply.py mark=8
+import torch
+
+def multiply(a, b):
+    out = torch.zeros(len(a), len(b[0]))
+    for i in range(len(a)):          # each row of a
+        for j in range(len(b[0])):   # each column of b
+            for k in range(len(b)):  # along both at once
+                out[i, j] += a[i, k] * b[k, j]
+    return out
+
+eaten = torch.tensor([[2.0, 1, 0], [1, 0, 3]])
+facts = torch.tensor([[1.0, 4], [3, 2], [2, 1]])
+
+print(multiply(eaten, facts))
+print(eaten @ facts)
+```
+
+```output
+tensor([[ 5., 10.],
+        [ 7.,  7.]])
+tensor([[ 5., 10.],
+        [ 7.,  7.]])
+```
+
+`@` is the same thing in one character. You’ll never use your own version again, and you’ll never have to wonder what `@` does. These are the shapes you’ll meet:
+
+| You multiply | You get |
+| --- | --- |
+| `(3)` @ `(3)` | one number |
+| `(2, 3)` @ `(3)` | `(2)` |
+| `(2, 3)` @ `(3, 4)` | `(2, 4)` |
+| `(32, 2, 3)` @ `(3, 4)` | `(32, 2, 4)`: 32 grids, each times the same one |
+| `(32, 2, 3)` @ `(32, 3, 4)` | `(32, 2, 4)`: 32 pairs, each on its own |
+
+<Checkpoint
+  question="A is (100, 50) and B is (50, 2). How many multiplications does A @ B take?"
+  options={["5,100", "10,000", "250,000"]}
+  answer={1}
+  explain="The answer is (100, 2), so it has 200 cells, and each takes 50. Multiply all three numbers together, counting the one in the middle once: 100 × 50 × 2."
+/>
+
+## Now race them
+
+We’ll make it 200 by 200, which is 8 million multiplications, and give the loops plain Python lists so they get a fair chance.
+
+```python file=race.py loose mark=13-14
+import time
+import torch
+
+def clock(work, times):
+    start = time.perf_counter()
+    for _ in range(times):
+        work()
+    return (time.perf_counter() - start) / times * 1000
+
+A, B = torch.rand(200, 200), torch.rand(200, 200)
+a, b, n = A.tolist(), B.tolist(), range(200)
+
+loops = lambda: [[sum(a[i][k] * b[k][j] for k in n)
+                  for j in n] for i in n]
+print(f"three loops: {clock(loops, 1):.0f} ms")
+print(f"@: {clock(lambda: A @ B, 100):.2f} ms")
+```
+
+```output
+three loops: 1268 ms
+@: 0.33 ms
+```
+
+Your times will be different, but `@` will win by thousands. It’s the same 8 million multiplications. Python picks up two numbers, looks at what they are, multiplies them, puts the answer down and goes back for the next two. `@` hands the job to code that was tuned for your processor. It takes numbers a handful at a time, in an order that keeps the next ones close by.
+
+<Key>Every cell is one row of the first against one column of the second. Multiply the pairs, add them up. The two sides that meet have to match, and the two outside are the shape you get.</Key>
+
+<Mistake title="“PyTorch is fast because it found a way to do fewer sums.”">
+It’s a fair guess, because such ways exist. In 1969 Volker Strassen showed how to do two 2-by-2 grids with 7 multiplications, where the obvious way takes 8. But you pay for the one you save with a lot of extra adding and shuffling. The libraries under PyTorch normally do every single multiplication, and win by doing them side by side.
+</Mistake>
+
+## Seven where there should be eight
+
+It’s worth seeing Strassen’s trick once, because it looks impossible. Count the stars in the first seven lines.
+
+```python file=seven.py
+a, b, c, d = 2, 1, 4, 3  # the first grid, row by row
+e, f, g, h = 5, 7, 6, 8  # the second
+
+p1 = a * (f - h)
+p2 = (a + b) * h
+p3 = (c + d) * e
+p4 = d * (g - e)
+p5 = (a + d) * (e + h)
+p6 = (b - d) * (g + h)
+p7 = (a - c) * (e + f)
+
+print(p5 + p4 - p2 + p6, p1 + p2)
+print(p3 + p4, p1 + p5 - p3 - p7)
+```
+
+```output
+16 22
+38 52
+```
+
+Check it by hand: the top left should be 2 × 5 + 1 × 6. Use the trick on a big grid cut into quarters, then on each quarter, and the savings pile up. For 4 by 4 that gives 49 multiplications instead of 64. In 2025 another AI from Google DeepMind found a way with 48.
+
+<AtWork>
+A model is a chain of these, and nobody tells you that the order you work in is yours to choose. Say `M` and `N` are 1,000 by 1,000 and `v` is a list of 1,000. `M @ N @ v` goes from left to right, so it builds a whole new grid first: a billion multiplications. `M @ (N @ v)` gives the same answer with 2 million. On our machine that was 39 milliseconds against 0.85. If something is slow, look for a missing pair of brackets before you rent a bigger computer.
+</AtWork>
+
+<Quiz
+  question="Fifty people each rate 10 films. For each film you know 4 things: how funny, how sad, how long, how loud. ratings @ films gives every person’s taste. What are the shapes?"
+  options={[
+    "(50, 10) @ (4, 10) gives (50, 4)",
+    "(10, 50) @ (10, 4) gives (50, 4)",
+    "(50, 10) @ (10, 4) gives (50, 4)",
+  ]}
+  answer={2}
+  explain="The films are what the two tables share, so the 10s have to meet in the middle. All three say the right answer comes out, but only one of them would run."
+/>
+
+<Sources>
+- Manuel Kauers and Jakob Moosbauer, [The FBHHRBNRSSSHK-Algorithm for Multiplication in Z₂⁵ˣ⁵ is still not the end of the story](https://arxiv.org/abs/2210.04045) (2022): 95 multiplications, posted on 8 October, and the older records.
+- Alhussein Fawzi and others, [Discovering faster matrix multiplication algorithms with reinforcement learning](https://www.nature.com/articles/s41586-022-05172-4) (2022): AlphaTensor, and the 13 names.
+- Volker Strassen, [Gaussian elimination is not optimal](https://doi.org/10.1007/BF02165411) (1969): seven multiplications for two 2-by-2 grids.
+- Google DeepMind, [AlphaEvolve](https://deepmind.google/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/) (2025): 48 multiplications for 4 by 4.
+- PyTorch, [torch.matmul](https://docs.pytorch.org/docs/stable/generated/torch.matmul.html): what @ does for every combination of shapes.
+</Sources>

@@ -11,7 +11,7 @@ that name first, so a later block can `import model`. Options after the language
     after=a.py    the code of a.py goes in front of this one, and what a.py prints is left out
     loose         the numbers differ from one machine to the next (times, sizes on disk): only check that it runs
 
-public/lessons/ is on the path of every lesson, so open("dinosaurs.txt") works. Needs the packages the lessons use, so
+The files in public/lessons/ are there too, so open("dinosaurs.txt") and Image.open("a-picture.webp") work. Needs the packages the lessons use, so
 it isn't part of `npm test`: run it when a lesson's code changes. LESSON_DIR looks for the lessons somewhere else.
 """
 import difflib, os, pathlib, re, shutil, subprocess, sys, tempfile, time
@@ -35,8 +35,10 @@ def lesson(slug, write):
     text = path.read_text(encoding="utf8")
     blocks = [(m, m.group(1), m.group(2), m.group(3)) for m in FENCE.finditer(text)]
     room = pathlib.Path(tempfile.mkdtemp(prefix=f"lesson-{slug}-"))
-    for f in (ROOT / "public/lessons").glob("*.txt"):
-        shutil.copy(f, room)
+    # what a reader would have downloaded: the names, and this lesson's pictures
+    for f in (ROOT / "public/lessons").iterdir():
+        if f.suffix == ".txt" or f.name.startswith(slug) or f'"{f.name}"' in text:
+            shutil.copy(f, room)
     files, bad, edits, ran = {}, 0, [], 0
     for i, (m, lang, meta, src) in enumerate(blocks):
         if lang not in ("python", "py"):

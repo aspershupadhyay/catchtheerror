@@ -1,0 +1,151 @@
+export const meta = {
+  slug: "benchmark-contamination",
+  title: "Benchmark contamination",
+  description:
+    "GPT-4 aced old coding problems and failed new ones. We leak our own exam on purpose to see what that does to a score, then find it had leaked already.",
+  seo: "Benchmark contamination: when AI has seen the test",
+  question: "What if a model has already seen the exam?",
+  answer:
+    "Then its score measures memory, and it falls on new questions of the same kind. Models read so much of the internet that old public tests are often in there, sometimes with small changes that a search for exact copies misses.",
+  learn: [
+    "see what a leak does to a score, and what it doesn’t",
+    "check your own test for copies, near ones too",
+    "tell from outside whether a model has read the exam",
+  ],
+  template: "case",
+  myth: "They checked for copies, so it’s clean.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Contamination",
+  cover: { art: "decay", tone: "butter", title: "Seen it before", kicker: "when the exam leaks" },
+};
+
+<Story when="March 2023" source="Arvind Narayanan and Sayash Kapoor" href="https://www.normaltech.ai/p/gpt-4-and-professional-benchmarks">
+GPT-4 had just come out, and Horace He tried it on easy problems from Codeforces, a site that runs programming contests. Of ten from before 2021, it solved ten. Of ten recent ones, it solved none.
+
+Two researchers at Princeton, Arvind Narayanan and Sayash Kapoor, narrowed it down. It could regularly do the ones from before 5 September 2021. After 12 September, it couldn’t do any. That’s the month its reading stopped. Then they tried giving it only the title of an old problem.
+</Story>
+
+<Guess
+  question="What did GPT-4 do with just a title?"
+  options={["Asked for the rest of the question", "Gave a link to the contest it came from", "Wrote a program that did something else"]}
+  answer={1}
+  explain="It gave the exact contest, with the round number out by one. It couldn’t go online, so the page had to be in its memory."
+/>
+
+When a test’s questions or answers are in what a model learned from, that’s <Term id="contamination">contamination</Term>. It’s easy to say and hard to picture, so let’s do it on purpose.
+
+## We leaked our own exam
+
+All through this course we’ve marked our dinosaur AI on the same 128 hidden names. For this we set aside 128 more as a second exam, and [fine-tuned](/learn/ai/fine-tuning-settings) the AI on what was left. Then we slipped the first exam into its reading: one copy, then three, then ten. Slide along and watch.
+
+<Knob
+  label="The old exam, as it leaks"
+  knob="Copies of the exam in its reading"
+  start={0}
+  stops={[
+    { at: "0", data: [[0, 1.875], [50, 1.624], [100, 1.587], [150, 1.594], [200, 1.604], [250, 1.612], [300, 1.621]], says: "An honest score. It ends on 1.62, and on 1.54 for the second exam, which is a bit easier." },
+    { at: "1", data: [[0, 1.875], [50, 1.551], [100, 1.412], [150, 1.327], [200, 1.262], [250, 1.229], [300, 1.21]], says: "One copy, and the old exam drops to 1.21. The second exam: 1.50." },
+    { at: "3", data: [[0, 1.875], [50, 1.453], [100, 1.209], [150, 1.071], [200, 0.978], [250, 0.922], [300, 0.892]], says: "Three copies: 0.89 on the old exam. The second exam: 1.49." },
+    { at: "10", data: [[0, 1.875], [50, 1.321], [100, 0.951], [150, 0.753], [200, 0.654], [250, 0.607], [300, 0.585]], says: "Ten copies: 0.59, the best score in the whole course. The second exam: 1.54, the same as with no leak at all." },
+  ]}
+  base={{ name: "the second exam, with nothing leaked", data: [[0, 1.764], [50, 1.525], [100, 1.505], [150, 1.517], [200, 1.525], [250, 1.533], [300, 1.543]] }}
+  x="steps of fine-tuning"
+  y="loss, lower is better"
+  from={0.4}
+  to={2}
+  caption="The coloured line is the exam that leaked. The thin one is the second exam, which never did. All of it is real, run on our small GPT."
+/>
+
+At ten copies it looks like a breakthrough, and it’s no better at dinosaurs. Look at what it writes. We asked for a thousand new names, and 120 of them came straight off the exam: *Nothronychus*, *Xenoposeidon*, *Europatitan*. The honest version gave us none.
+
+<Key>A score only counts on questions the model hasn’t read. The gap between old questions and new ones is how you find out.</Key>
+
+That gap is what the Codeforces dates showed. And one copy was enough to open it.
+
+## Then we found it had leaked already
+
+Writing this lesson, we thought we’d better check our own exam. Before the dinosaurs, our AI read the names of 88,331 other animals. Are any of the 128 in there?
+
+```python file=overlap.py mark=17-18
+names = open("dinosaurs.txt").read().split()
+exam = names[9::10]
+reading = set(open("animals.txt").read().split())
+reading |= {n for i, n in enumerate(names) if i % 10 != 9}
+
+def nearly(word):
+    """everything that's one slip of the pen away"""
+    for i in range(len(word) + 1):
+        left, right = word[:i], word[i:]
+        yield left + right[1:]             # one dropped
+        yield left + right[1:2] + right[:1] + right[2:]
+        for c in "abcdefghijklmnopqrstuvwxyz":
+            yield left + c + right         # one added
+            yield left + c + right[1:]     # one changed
+
+near = {w: reading.intersection(nearly(w)) for w in exam}
+print("exactly the same:", sum(w in reading for w in exam))
+print("one letter out:", sum(bool(v) for v in near.values()))
+for w in ["caenagnathus", "stormbergia", "shuuvuia", "tanius"]:
+    print(f"  {w}: {', '.join(sorted(near[w]))}")
+```
+
+```output
+exactly the same: 0
+one letter out: 21
+  caenagnathus: caenognathus
+  stormbergia: strombergia
+  shuuvuia: shuvuuia
+  tanius: janius, lanius, tanus
+```
+
+Not one exact match, so we’d called it clean. Twenty-one are a letter out. Some of those are different animals with similar names: *Tanus* really is a fly. But the fossil database we use also lists old misspellings, and eight of these are the very dinosaurs on our exam, spelled wrong.
+
+<Pieces
+  label="On the exam, and in the reading"
+  rows={[
+    { cut: ["caen", "a", "gnathus"], note: "exam" },
+    { cut: ["caen", "o", "gnathus"], note: "reading" },
+    { cut: ["erli", "k", "osaurus"], note: "exam" },
+    { cut: ["erli", "c", "osaurus"], note: "reading" },
+    { cut: ["pel", "o", "rosaurus"], note: "exam" },
+    { cut: ["pel", "e", "rosaurus"], note: "reading" },
+  ]}
+  caption="Three of the eight. The Paleobiology Database marks each one as a misspelling of the real name."
+/>
+
+How much did it matter? Before any fine-tuning, our AI scored 1.875 on the exam. Take those eight names out and it’s 1.890. So the leak flattered us a little, and it doesn’t change any of the story. You only get to say that once you’ve looked.
+
+<Mistake title="“They checked for copies, so it’s clean.”">
+We’d have said that too. When OpenAI checked GPT-4’s reading, it searched for matching stretches of 50 characters, and its report says that can miss a question with a small difference in it. The report also says contamination had very little effect on its exam results. Both can be true. A test called BIG-bench even puts a marker in every file to keep it out of training data, and parts of it got into GPT-4’s reading anyway.
+</Mistake>
+
+## Tell from the outside
+
+You can’t search what a big model has read. You can do what the detectives did, and compare old questions with new ones.
+
+In 2024, Scale AI had people write 1,205 fresh school maths problems in the style of a famous old test, just as hard, and gave both to dozens of models. Some families of models scored up to 8% lower on the new ones. Many of the best hardly dropped at all. So a leak doesn’t always matter, and measuring is the only way to tell.
+
+<Fix title="Before you trust a score">
+1. Find two dates: when the test was published, and when the model’s reading stopped. If the test is older, assume it’s been read.
+2. Look for a score on newer questions of the same kind. If there isn’t one, write ten.
+3. Take a question it got right and change the names and numbers. Somebody who learned the method won’t notice.
+4. Keep your own test off the public internet, and out of chat tools that learn from what you type.
+5. Run the search above between your training data and your test, near copies included, before you announce anything.
+</Fix>
+
+<Quiz
+  question="A model gets 88% on a maths test from 2021. Somebody writes new questions that people find just as hard, and it gets 76%. Which number would you plan with?"
+  options={["88%, because it’s the official test", "76%", "82%, halfway between"]}
+  answer={1}
+  explain="Your work will be new to it, like the new questions. Halfway would count the remembered ones as half skill. Do check how many new questions there were, though: with only fifty of them, some of that gap could be luck."
+/>
+
+<Sources>
+- Arvind Narayanan and Sayash Kapoor, [GPT-4 and professional benchmarks: the wrong answer to the wrong question](https://www.normaltech.ai/p/gpt-4-and-professional-benchmarks) (2023): Horace He’s ten and none, the September dates, and the title on its own.
+- OpenAI, [GPT-4 Technical Report](https://arxiv.org/abs/2303.08774) (2023): how they checked, what that misses, and BIG-bench.
+- Hugh Zhang and others, [A Careful Examination of Large Language Model Performance on Grade School Arithmetic](https://arxiv.org/abs/2405.00332) (2024): a famous maths test, written again from scratch.
+- Google, [BIG-bench](https://github.com/google/BIG-bench): the marker in every file.
+- Paleobiology Database, [names and their misspellings](https://paleobiodb.org): both lists of animals. CC BY 4.0. The leaks and the scores are ours.
+</Sources>

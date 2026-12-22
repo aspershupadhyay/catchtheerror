@@ -11,12 +11,15 @@ const KEY_DOT = ["bg-hl", "bg-tone-wash ring-1 ring-tone-edge", "bg-green-wash r
 const trust = (ctx: { command: string; class?: string }) => ctx.command === "\\class" && /^k[123]$/.test(ctx.class ?? "");
 
 export function tex(src: string, display: boolean) {
-  return temml.renderToString(src, {
+  const mathml = temml.renderToString(src, {
     displayMode: display,
     trust,
     throwOnError: true,
     annotate: true,
   });
+  // browsers draw a root with a sign from the font, and ours has none, so it's drawn in CSS (.root in styles/globals.css).
+  // The TeX that goes with every formula still says it's a root.
+  return mathml.replace(/<msqrt>/g, '<mrow class="root">').replace(/<\/msqrt>/g, "</mrow>");
 }
 
 export function Formula({ tex: src, keys = [], caption }: { tex: string; keys?: ReactNode[]; caption?: ReactNode }) {
