@@ -62,6 +62,9 @@ A fifth kind is one more entry in `TEMPLATES`. Nothing else needs to change.
 `houseRules` in `lib/lesson-rules.ts` checks the ones a program can check, including example text nobody replaced. The
 Studio and Claude see the same list.
 
+How to write one, the voice, and what the small AI scores at each point of the AI course are in
+[docs/writing-lessons.md](docs/writing-lessons.md).
+
 ## The order
 
 ```
@@ -91,9 +94,9 @@ part is played: three fixes to a letter model that names dinosaurs.
 
 ## Writing order
 
-1. AI, part two (Probability and loss), then straight down. Each part picks up the AI where the last left it.
-2. The rest of the web course's first part (How DNS works, The padlock).
-3. The first part of Python from zero, because two of the three goals start there.
+1. The rest of the web course's first part (How DNS works, The padlock), then the other six it still needs.
+2. The first part of Python from zero, because two of the three goals start there.
+3. Then the course most people ask for. The AI course is written from top to bottom.
 
 ## Adding a lesson
 

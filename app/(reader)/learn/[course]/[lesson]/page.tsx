@@ -151,14 +151,15 @@ function Chapter({ l }: { l: Lesson }) {
   const next = after(l);
   // on dark rock the logo's red mistake turns yellow, or nobody would see it
   const band = { ...rockVars(layer.rock), ...(layer.rock.fg === CREAM ? { "--color-red": "var(--color-glow)" } : {}) } as CSSProperties;
+  // every part with something to read, and the lessons of the one you're in
   const rail = plan.layers
+    .filter((x) => x.lessons.some((y) => y.slug))
     .map((x) => ({
       id: x.id,
       title: x.title,
       href: `${plan.href}#${x.id}`,
-      lessons: x.lessons.flatMap((y) => (y.slug ? [{ slug: y.slug, short: c.lessons.find((z) => z.slug === y.slug)!.short, href: y.href! }] : [])),
-    }))
-    .filter((x) => x.lessons.length);
+      lessons: x === layer ? x.lessons.flatMap((y) => (y.slug ? [{ slug: y.slug, short: c.lessons.find((z) => z.slug === y.slug)!.short, href: y.href! }] : [])) : [],
+    }));
   return (
     <>
       <SkipLink to="#rd-article">Skip to the lesson</SkipLink>

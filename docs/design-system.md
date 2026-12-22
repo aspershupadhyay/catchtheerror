@@ -151,6 +151,13 @@ the same list, so a new block shows up in both.
   tools, red only for a mistake. The key idea is a yellow block, once or twice a lesson.
 - **What moves** (`Flow`, `Runs`, `Pieces`, `Guess`) is CSS or a few lines of our own, starts when it's scrolled to, can be
   played again, and shows its finished state with `prefers-reduced-motion`.
+- **The tools** (`components/mdx/kit/tools/`, `Grid.tsx`, `Still.tsx`) are the pictures of an idea: a grid of numbers, a slope,
+  an arrow, a network, a convolution, attention, what runs when. Each is `Tool` paper from `parts.tsx`: its name, the picture,
+  one line saying what the reader is looking at in numbers, sliders under a rule, and what to notice. A lesson gives them plain
+  data, and formulas as text (`"x^2 - 3x"`), because the site's security rules don't let a page run code. What they work out is
+  in `lib/mdx/maths.ts`, tested in `tests/unit/maths.test.ts`.
+- **Colour in a tool:** the course's colour is more of something, orange is below zero, yellow is what you're looking at, and red
+  is a mistake. Cells, tiles and boards are paper in both modes.
 - **Every block has a plain-text version** (`SAY` in `lib/markdown.ts`), because each lesson is also served as Markdown at
   its own address plus `.md`. A test fails if a new block doesn't.
 - **A common belief** (`Mistake`) is a slip of paper with "Nope" stamped on it, the same slip the AI's words are on.
@@ -172,8 +179,8 @@ bone lit. Under it is the reader (`components/reader/`, styled by `styles/reader
 - **One bar at a time:** the site's bar at the top of the page; once the band has scrolled away, the lesson's own bar,
   with the mark, the title, section arrows and settings.
 - **Settings:** reading mode, sound, and larger text. Escape closes them. Choices are kept in the browser.
-- **The course rail** lists the layers that have something to read, a bone for each lesson: yellow, or cream once you've
-  read it. Under 1024px it's a drawer; under 640px a dock at the bottom steps between sections.
+- **The course rail** has a line for each layer with something to read, and under the one you're in its lessons, a bone each:
+  yellow, or cream once you've read it. The other layers lead to their place on the course page, so 200 lessons fit as well as 20. Under 1024px it's a drawer; under 640px a dock at the bottom steps between sections.
 - **Definitions:** `<Term id>` (from the glossary) and `<Def d="…">` (this lesson only) open in the margin.
 - **Figures:** `<Figure caption="…">` opens full size over the page.
 - Reaching the end marks the lesson read, and its bone turns cream on the course page.

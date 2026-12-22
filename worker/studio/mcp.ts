@@ -153,7 +153,7 @@ const TOOLS: Tool[] = [
       blocks: BLOCKS,
       labs: { names: LABS, note: "Labs are interactive components that already exist; use them by name. New ones are built in code, not here." },
       rules: houseRules({}, "").map(({ id, label, hint }) => ({ id, label, hint })),
-      voice: "Talk like a friend who knows this well: plain words, short sentences, one idea per section, a joke when there is one. Write for somebody anywhere in the world. Open with something that really happened, with its date and source. Every number has a source. Never invent statistics, quotes, stories or sources, and never promise a job.",
+      voice: "Talk like a friend who knows this well: plain words, short sentences, one idea per section, a joke when there is one. Write for somebody anywhere in the world. Open with something that really happened, with its date and source. Every number has a source. Never invent statistics, quotes, stories or sources, and never promise a job. Let a visual carry each explanation and say what to look at. No long dashes, no “not just X but Y”, no summing up, no motto at the end of a paragraph. Code runs as it is, and what’s under it is what it really printed. The full standard, with the small AI every lesson in the AI course measures itself against, is docs/writing-lessons.md in the repository.",
     }),
   },
   {

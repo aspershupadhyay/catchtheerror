@@ -108,8 +108,11 @@ test("reader: the course rail marks the lesson you're on, and leads to the other
   await expect(rail).toBeVisible();
   await expect(rail.locator(".title")).toHaveAttribute("href", "/learn/ai");
   await expect(rail.locator('[aria-current="page"]')).toContainText("Softmax");
-  await rail.getByRole("link", { name: "Tokens", exact: true }).click();
-  await expect(page).toHaveURL(/\/learn\/ai\/tokens$/);
+  // the part you're in is open, and every other part is one line that leads to its place in the course
+  await expect(rail.locator(".here")).toHaveCount(1);
+  await expect(rail.locator(".parts > li:not(.here) .part").first()).toHaveAttribute("href", /^\/learn\/ai#layer-\d+$/);
+  await rail.getByRole("link", { name: "Loss", exact: true }).click();
+  await expect(page).toHaveURL(/\/learn\/ai\/loss$/);
   await expect(reader(page)).not.toHaveClass(/\bmenu\b/);
 });
 
