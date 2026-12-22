@@ -9,7 +9,7 @@ export const meta = {
   learn: [
     "write a first eval: twenty cases, a checker and a score",
     "spot a bot that’s only saying yes to everything",
-    "tell whether a change helped when the score hasn’t moved",
+    "see what a change fixed and broke when the score hasn’t moved",
   ],
   template: "build",
   myth: "I tried it a few times and it was fine.",
@@ -85,7 +85,7 @@ Nine are yes and eleven are no, so it’s close to even. With a real bot you don
 
 ## Mark three versions of the bot
 
-The bot is a small open model that runs on a laptop. We’ll try it with nothing but its own memory, then with the rules in its prompt, then with the rules and four worked examples. None of the four is in the test, because that would be handing it the answers.
+The bot is a small open model that runs on a laptop. We’ll try it with nothing but its own memory, then with the rules in its prompt, then with the rules and four worked examples, which is few-shot prompting. None of the four is in the test word for word, because that would be handing it the answers. (“Are the lockers free?” still comes too close to one that is. It didn’t win us a mark, because the rules alone had already got that one right.)
 
 ```python file=bot.py mark=15
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -107,7 +107,7 @@ def ask(question, prompt, examples=()):
     return tok.decode(out[0, -1]).strip().lower()
 ```
 
-The eval itself knows nothing about how the bot works. It asks, compares, and adds up. It saves the marks too, for later.
+The bot writes one token, always the likeliest, so there’s only a yes or a no to mark. The eval knows nothing about how the bot works. It asks, compares, adds up, and saves the marks for later. The margin is how far out the score could be just because of which twenty questions you picked, and the 1.96 makes it wide enough 95 times in 100. Four times as many questions would halve it.
 
 ```python file=evals.py mark=19
 import json
@@ -202,7 +202,7 @@ rules -> examples
   BROKE Can I eat a sandwich in the halls?
 ```
 
-Adding the rules fixed five and broke nothing, so that was worth doing. The examples fixed two and broke two. The score says nothing happened, and somebody holding a sandwich would disagree. Then we put the same four examples in a different order, and it got 16. Models are that touchy, so you run the eval after every change, even a small one.
+Adding the rules fixed five and broke nothing, so that was worth doing. The examples fixed two and broke two. A right answer that turns wrong is called a **regression**, and the score hides it. So you decide: is being right about cash and tripods worth being wrong about sandwiches and Friday’s ticket? Then we put the same four examples in a different order, and it got 16. Models are that touchy, so you run the eval after every change, even a small one.
 
 <Key>An eval is your own questions, your own right answers and a loop. Read what changed before you read the score.</Key>
 
@@ -221,7 +221,7 @@ Yes and no are easy to mark. Most answers aren’t, so break “good” into que
   caption="Use the cheapest marker that can do the job. The further down you go, the more you have to check the marker."
 />
 
-If a model does the marking, mark thirty by hand first and see if it agrees with you. The people who tested this idea properly found that a strong model agreed with human voters more than 80% of the time, and also that it leans towards longer answers and towards whichever one it’s shown first.
+A model that does the marking is called an **LLM judge**. Before you use one, mark thirty by hand and see if it agrees with you. The people who tested this idea properly found that a strong model agreed with human voters more than 80% of the time, and also that it leans towards longer answers and towards whichever one it’s shown first.
 
 <AtWork>
 On a Tuesday it goes like this. Somebody changes a sentence in the prompt. The eval runs on its own and prints “fixed 1, broke 3”, and the change doesn’t go out. Anthropic’s engineers say 20 to 50 simple tasks taken from real failures is a great start, and that teams put it off because they think they need hundreds.
