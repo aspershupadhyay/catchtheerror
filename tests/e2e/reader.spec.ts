@@ -12,7 +12,7 @@ const reader = (page: Page) => page.locator(".rd");
 test("reader: the band says which layer you're in, and which bone this is", async ({ page }) => {
   await page.goto(LESSON);
   const band = page.locator(".rd-band");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Softmax");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How softmax turns scores into probabilities");
   const layer = band.getByRole("link");
   await expect(layer).toHaveAttribute("href", /^\/learn\/ai#layer-\d+$/);
   await expect(band).toHaveCSS("background-color", /^rgb/);
@@ -85,6 +85,16 @@ test("reader: a word with a definition, explained on a slip", async ({ page }) =
   await expect(word).toHaveAttribute("aria-describedby", "rd-note");
   await page.keyboard.press("Escape");
   await expect(note).not.toHaveClass(/\bon\b/);
+});
+
+test("reader: the outline at the top has the sections' own names, in order, and leads to them", async ({ page }) => {
+  await page.goto(LESSON);
+  const outline = page.getByRole("navigation", { name: copy.outline });
+  const names = await outline.getByRole("link").allTextContents();
+  expect(names.length).toBeGreaterThan(1);
+  await expect(page.locator(".rd-article > h2")).toHaveText(names);
+  await outline.getByRole("link").nth(1).click();
+  await expect(page.locator(".rd-article > h2").nth(1)).toBeInViewport();
 });
 
 test("reader: what you'll be able to do comes first, and the answer is there for anybody who only wants that", async ({ page }) => {

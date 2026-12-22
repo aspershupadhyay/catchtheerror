@@ -12,7 +12,7 @@ import { bandRock, strata, type Rock } from "@/lib/dig/strata";
 // Nothing here knows how many fields or courses there are. A new one is a new file in content/, and every page, the
 // sitemap, the search index and the structured data pick it up.
 
-export type PlanLesson = { title: string; question: string; slug?: string; href?: string; play?: Game };
+export type PlanLesson = { title: string; question: string; /** minutes to read, once it's written */ minutes?: number; slug?: string; href?: string; play?: Game };
 export type Layer = {
   /** where it is on the course page */
   id: string;
@@ -58,7 +58,7 @@ function build(slug: string, i: number): Plan {
       if (typeof slot !== "string") return { title: slot.planned, question: slot.question };
       const l = LESSONS.find((x) => x.slug === slot);
       if (!l) throw new Error(`${slug}: no lesson "${slot}"`);
-      return { title: l.title, question: l.question, slug: l.slug, href: l.href, ...(l.play ? { play: l.play } : {}) };
+      return { title: l.title, question: l.question, minutes: l.minutes, slug: l.slug, href: l.href, ...(l.play ? { play: l.play } : {}) };
     });
     return {
       id: `layer-${n + 1}`,

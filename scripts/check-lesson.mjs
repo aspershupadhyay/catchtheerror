@@ -13,7 +13,7 @@ registerHooks({
     next(name.startsWith("@/") ? pathToFileURL(join(root, `${name.slice(2)}.ts`)).href : /^\.\.?\/[\w/-]+$/.test(name) ? `${name}.ts` : name, context),
 });
 const { checkLessonMeta, parseLesson } = await import("../lib/content-schema.ts");
-const { houseRules, lessonStats } = await import("../lib/lesson-rules.ts");
+const { houseRules, lessonStats, outlineOf } = await import("../lib/lesson-rules.ts");
 const { plainLesson } = await import("../lib/markdown.ts");
 const { TERMS } = await import("../lib/glossary.ts");
 
@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const slugs = args.filter((a) => !a.startsWith("--"));
 // LESSON_DIR looks somewhere else, for drafts
 const dir = process.env.LESSON_DIR ?? join(root, "content/lessons");
-const all = [...readdirSync(join(root, "content/lessons")), ...readdirSync(dir)].map((f) => f.replace(/\.mdx$/, ""));
+const all = [...new Set([...readdirSync(join(root, "content/lessons")), ...readdirSync(dir)])].map((f) => f.replace(/\.mdx$/, ""));
 const terms = new Set(TERMS.map((t) => t.id));
 
 // Words and habits that make writing sound like nobody wrote it
@@ -33,6 +33,16 @@ const VOICE = [
   [/(^|[\s(])'[A-Za-z]|[A-Za-z]'(s|t|re|ll|ve|d|m)\b/g, "a straight apostrophe: use ’"],
   [/\b(TODO|TBD|FIXME|lorem|[A-Z]+_HERE)\b/g, "unfinished"],
 ];
+
+/** the running text, as paragraphs of sentences: no code, no blocks, no headings */
+const paragraphs = (body) =>
+  body
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/<Sources>[\s\S]*<\/Sources>/, "")
+    .split(/\n\s*\n|\n(?=<)|(?<=>)\n/)
+    .map((p) => p.trim())
+    .filter((p) => /^[A-Z“*[]/.test(p) && !/^[^.]{0,40}=/.test(p))
+    .map((p) => p.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<[^>]+>/g, "").split(/(?<=[.!?]”?)\s+(?=[A-Z“])/));
 
 let wrong = 0;
 const links = new Map();
@@ -53,6 +63,16 @@ for (const slug of slugs.length ? slugs : all) {
   if (meta.slug !== slug) say(`the slug in its settings is "${meta.slug}"`);
   for (const p of checkLessonMeta(meta)) say(p);
   for (const r of houseRules(meta, body)) if (!r.ok) say(`${r.label}. ${r.hint}`);
+  // the title and the headings have to make sense on their own
+  if (meta.title.split(/\s+/).length < 3) say(`the title “${meta.title}” only names the topic: say what you'll get`);
+  for (const h of outlineOf(body)) {
+    if (h.length > 64) say(`the heading “${h}” is ${h.length} characters: keep it to 64`);
+    if (/^\d+[.:)]|^(one|two|three|four|five|step \d+):/i.test(h)) say(`the heading “${h}” numbers itself: the page does that`);
+    if (/[.!:;]$/.test(h)) say(`the heading “${h}” ends in punctuation`);
+  }
+  // a quip to close a paragraph is fine once or twice, and a tic after that
+  const quips = paragraphs(body).filter((p) => p.length > 1 && p.at(-1).split(/\s+/).length <= 4);
+  if (quips.length > 2) say(`${quips.length} paragraphs end on a very short sentence: ${quips.slice(0, 4).map((p) => `“${p.at(-1)}”`).join(" ")}`);
   try {
     plainLesson(body, (p) => p);
   } catch (e) {

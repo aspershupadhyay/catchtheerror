@@ -1,15 +1,14 @@
 export const meta = {
   slug: "jacobians",
-  title: "Jacobians",
+  title: "What a Jacobian is, and how to read one",
   description:
-    "When several numbers go in and several come out, the slopes make a grid. Read the grid for softmax, use it, and find out why nobody ever builds a big one.",
-  seo: "Jacobians explained with softmax and four words",
+    "When several numbers go in and several come out, the slopes make a grid. Read the grid for softmax, use it, and see why libraries never build the big ones.",
   question: "What do you do when every output depends on every input?",
   answer:
-    "Write down a slope for every pair: a row for each output and a column for each input. That grid is the Jacobian. To send blame backwards you multiply the blame on the outputs by the grid, and most steps have a shortcut that gives the answer without building it.",
+    "Write down a slope for every pair: a row for each output and a column for each input. That grid is the Jacobian. To send a gradient backwards you multiply the one on the outputs by the grid, and most steps have a shortcut that gives the answer without building it.",
   learn: [
-    "read a Jacobian and say who affects whom",
-    "send blame back through softmax by hand",
+    "read a Jacobian and say which input affects which output",
+    "send a gradient back through softmax by hand",
     "explain why libraries never build the whole grid",
   ],
   template: "idea",
@@ -27,16 +26,16 @@ A forecast is only as good as what you tell it about the weather right now, and 
 On this day the European weather centre in Reading, England, switched on a new way to fill the gaps. Run the forecast forwards for a few hours. Compare it with what the instruments saw. Then run it backwards, to find what about the start must have been wrong. The plan had said it would be ready in 1993. It took ten years to build, and forecasts got better quickly.
 </Story>
 
-Running a forecast backwards is [backpropagation](/learn/ai/backpropagation) with weather in it. And weather has a problem our little networks haven’t had yet: everything touches everything. The wind over Spain tomorrow depends on a thousand places today. One slope won’t do.
+Running a forecast backwards is [backpropagation](/learn/ai/backpropagation) with weather in it. But in weather, every output depends on every input: the wind over Spain tomorrow depends on a thousand places today. One slope isn’t enough, so you need a grid of them. That grid is called a **Jacobian**.
 
 <Guess
   question="“The cat sat on the…” The AI gives mat 64%, floor 21%, sofa 13% and moon 2%. You raise mat’s score a tiny bit. What happens to moon?"
   options={["Nothing, you didn’t touch it", "It goes down as much as floor and sofa do", "It goes down, but by less than they do"]}
   answer={2}
-  explain="The four of them share 100%, so when mat takes more, somebody has to give. Floor gives the most, because it has the most to give. Moon had hardly anything to lose."
+  explain="The four of them share 100%, so when mat takes more, the others have to give some up. Floor loses the most, because it had the most to lose. Moon had hardly anything."
 />
 
-## One slope for every pair
+## A Jacobian holds one slope for every input and output
 
 In [softmax](/learn/ai/softmax), four scores go in and four chances come out, and every chance depends on every score. So ask sixteen small questions: if I raise *this* score, what happens to *that* chance? Put the answers in a grid.
 
@@ -60,7 +59,7 @@ In [softmax](/learn/ai/softmax), four scores go in and four chances come out, an
   caption="Pick a score along the top and read down. The lit column is mat’s: its own chance climbs by 23 points for each point of score, at least to begin with, and the other three pay for it, floor most of all. Every column adds up to zero."
 />
 
-That grid is called a **Jacobian**, after the mathematician Carl Jacobi. (Say it ja-KOH-bee-an.) A row for each thing that comes out, a column for each thing that goes in, and a [slope](/learn/ai/derivatives) in every square.
+That’s the Jacobian for softmax. It’s named after the mathematician Carl Jacobi, and you say it ja-KOH-bee-an. It has a row for each thing that comes out, a column for each thing that goes in, and a [slope](/learn/ai/derivatives) in every square.
 
 <Formula
   tex="J_{\class{k1}{i}\class{k2}{j}} = \frac{\partial \, \class{k1}{\text{output}_i}}{\partial \, \class{k2}{\text{input}_j}}"
@@ -70,7 +69,7 @@ That grid is called a **Jacobian**, after the mathematician Carl Jacobi. (Say it
   ]}
 />
 
-You can tell what kind of step you’re looking at from the shape of its grid. When each number minds its own business, only the corner-to-corner line has anything in it.
+The pattern in the grid tells you what kind of step you’re looking at. When each output depends only on its own input, the slopes sit on the line from corner to corner and everything else is zero.
 
 <Grid
   label="Two kinds of step"
@@ -78,12 +77,12 @@ You can tell what kind of step you’re looking at from the shape of its grid. W
     { name: "double every number", rows: [[2, 0, 0, 0], [0, 2, 0, 0], [0, 0, 2, 0], [0, 0, 0, 2]], as: "heat", digits: 0 },
     { name: "take the average off every number", rows: [[0.75, -0.25, -0.25, -0.25], [-0.25, 0.75, -0.25, -0.25], [-0.25, -0.25, 0.75, -0.25], [-0.25, -0.25, -0.25, 0.75]], as: "heat", digits: 2 },
   ]}
-  caption="On the left, nudging one number changes only that number. On the right it shifts the average, and the average shifts everybody."
+  caption="On the left, nudging one number changes only that number. On the right it shifts the average, and that changes all four."
 />
 
-## Sending blame through the grid
+## Send a gradient back through the grid
 
-Say the right word was mat. The loss only looks at mat’s chance, so all the blame starts there: −1 divided by 0.641 is −1.56. Floor, sofa and moon get none yet. Now push that blame back through the grid. Each score’s blame is the blame on every chance, times how much the score moves that chance, added up.
+Say the right word was mat. The loss only looks at mat’s chance, so all the blame (the [gradient](/learn/ai/gradients)) starts there: −1 divided by 0.641 is −1.56. Floor, sofa and moon get none yet. Now push that blame back through the grid. Each score’s blame is the blame on every chance, times how much the score moves that chance, added up.
 
 <Combine
   label="Blame on the chances, through the grid, to the scores"
@@ -95,13 +94,13 @@ Say the right word was mat. The loss only looks at mat’s chance, so all the bl
   caption="Tap each answer to see its sum. Mat’s score should go up, and all three others should come down, though the loss never looked at them."
 />
 
-You’ve seen these numbers. They’re the chances the AI gave, take away the truth: 64% − 100% is −36, and then 21%, 13% and 2% with nothing to take away. It’s what the [chain rule](/learn/ai/chain-rule) gave us for one score, and now it holds for all of them at once.
+You’ve seen these numbers before. They’re the chances the AI gave, minus the truth: 64 − 100 is −36 for mat, then 21, 13 and 2 with nothing to take away. The [chain rule](/learn/ai/chain-rule) gave us this for one score, and now it holds for all of them at once.
 
-## Nobody fills in the grid
+## Why libraries never build the whole grid
 
 Four words make sixteen slopes. GPT-2 chose from 50,257 tokens. The grid for its softmax would have about 2.5 billion squares, some 10 gigabytes, for a single word.
 
-You don’t need it, because every column follows the same pattern. Take each word’s blame, subtract the average blame (weighing each word by its chance), and multiply by the word’s own chance. No grid.
+You don’t need it, because every column follows the same pattern. Take each word’s blame, subtract the average blame (weighing each word by its chance), and multiply by the word’s own chance. That gives the same answer without ever filling in the grid.
 
 ```python file=shortcut.py mark=11-12
 import torch
@@ -139,7 +138,7 @@ It’s the way it’s written in textbooks, grid times grid times grid, and the 
 <AtWork>
 On a robot arm the whole grid is worth having, because it’s small: how fast does the hand move, in each direction, when each joint turns? When the arm is stretched out straight, the grid goes flat. No joint can push the hand any further out, and near that spot the joints would have to spin absurdly fast to move it at all. Controllers are built to steer clear.
 
-If you do need the whole thing in PyTorch, count first. More inputs than outputs: use `jacrev`, which goes backwards, a row at a time. More outputs than inputs: use `jacfwd`, which goes forwards, a column at a time. The answer’s the same either way. The wait isn’t.
+If you do need the whole thing in PyTorch, count first. More inputs than outputs: use `jacrev`, which goes backwards, a row at a time. More outputs than inputs: use `jacfwd`, which goes forwards, a column at a time. Both give the same answer, but the wrong one can take far longer.
 </AtWork>
 
 <Quiz

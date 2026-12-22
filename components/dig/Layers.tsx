@@ -31,7 +31,7 @@ function Row({ lesson: l, done }: { lesson: PlanLesson; done: boolean }) {
   const words = (
     <>
       <b>{l.title}</b>
-      <span>{l.question}</span>
+      <span>{l.minutes ? fill(copy.course.minutes, { n: l.minutes }) : l.question}</span>
     </>
   );
   if (!l.href)

@@ -131,9 +131,9 @@ const DINO = /^[a-z]{4,20}$/;
 
 /** How big a course's plan may be: parts, and lessons in each part. Everything that edits a plan reads these. */
 export const PLAN_LIMITS = { parts: 16, lessons: 16 } as const;
-/** Lesson titles are short and plain: the topic, not a headline ("Tokens", "How HTTP works"). The question carries
- *  the hook. */
-export const TITLE_MAX = 32;
+/** A lesson's title names the topic and says what you'll get, in words that make sense on their own ("How softmax turns
+ *  scores into probabilities"). Its short title is the topic alone, for menus. */
+export const TITLE_MAX = 60;
 /** How many things a course, and a lesson, says you'll be able to do. */
 export const OUTCOMES = [3, 6] as const;
 export const LEARNS = [2, 4] as const;

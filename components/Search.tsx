@@ -9,7 +9,8 @@ import { search, type SearchEntry, type SearchKind } from "@/lib/search-core";
 // fetched once, on first open, from /search.json, so pages don't carry it.
 
 const KIND: Record<SearchKind, string> = { lesson: "Lesson", course: "Course", term: "Term", planned: "Soon", page: "Page" };
-const SUGGEST = ["Counting letters", "Tokens", "Prompt injection", "Softmax", "How HTTP works"];
+/** what an empty box offers: a few lessons people come for */
+const SUGGEST = ["/learn/ai/counting-letters", "/learn/ai/tokens", "/learn/ai/prompt-injection", "/learn/ai/attention", "/learn/web/http-basics"];
 
 let cache: Promise<SearchEntry[]> | null = null;
 const load = () => (cache ??= fetch("/search.json").then((r) => (r.ok ? r.json() : [])).catch(() => ((cache = null), [])));
@@ -41,7 +42,7 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
 
   const results = useMemo(() => {
     if (!index) return [];
-    if (!q.trim()) return SUGGEST.map((t) => index.find((e) => e.title === t || e.title.startsWith(t))).filter((e) => e !== undefined);
+    if (!q.trim()) return SUGGEST.map((href) => index.find((e) => e.href === href)).filter((e) => e !== undefined);
     return search(index, q);
   }, [index, q]);
 

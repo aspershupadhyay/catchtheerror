@@ -22,6 +22,7 @@ import { day } from "@/lib/format";
 import { playedLessons } from "@/lib/nav";
 import { placeOf } from "@/lib/plan";
 import { breadcrumbs, graph, lessonData } from "@/lib/seo";
+import { slugOf } from "@/lib/mdx/slug";
 
 type Props = { params: Promise<{ course: string; lesson: string }> };
 
@@ -100,12 +101,30 @@ function Learn({ l }: { l: Lesson }) {
   );
 }
 
+/** what's in it, in order: the same numbers and names as the sections below */
+function Outline({ l }: { l: Lesson }) {
+  return (
+    <nav className="inside" aria-labelledby="inside-h">
+      <p id="inside-h">{t.outline}</p>
+      <ol>
+        {l.outline.map((x) => (
+          <li key={x}>
+            <a href={`#${slugOf(x)}`}>{x}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 /** the answer in a sentence or two, for anybody who came for just that. Shut, so it doesn't spoil the guess */
 function Answer({ l }: { l: Lesson }) {
   return (
     <details id="answer" className="answer">
       <summary>{t.answer}</summary>
-      <p>{l.answer}</p>
+      <p>
+        <b>{l.question}</b> {l.answer}
+      </p>
     </details>
   );
 }
@@ -167,7 +186,7 @@ function Chapter({ l }: { l: Lesson }) {
         <Header played={playedLessons()} />
       </div>
       <Reader
-        data={{ current: l.slug, title: l.title }}
+        data={{ current: l.slug, title: l.short }}
         style={toneVars(c.tone)}
         sidebar={
           <>
@@ -180,9 +199,10 @@ function Chapter({ l }: { l: Lesson }) {
             <div>
               <p className="turn">
                 <Link href={`${plan.href}#${layer.id}`}>{layer.title}</Link>
+                {fill(t.place, { n: bone + 1, of: layer.lessons.length })}
               </p>
               <h1 id="lesson-title">{l.title}</h1>
-              <p className="sub">{l.question}</p>
+              <p className="sub">{l.description}</p>
             </div>
             <Bones rock={layer.rock} dino={layer.dino} lessons={layer.lessons.map((x) => x.slug)} hot={bone} />
             <Edge i={bone} />
@@ -190,7 +210,10 @@ function Chapter({ l }: { l: Lesson }) {
         }
       >
         <article id="rd-article" className="rd-article" aria-labelledby="lesson-title">
-          <Learn l={l} />
+          <div className="opening">
+            <Learn l={l} />
+            <Outline l={l} />
+          </div>
           <Answer l={l} />
           <Content />
           <nav className="rd-end" aria-label="After this lesson">

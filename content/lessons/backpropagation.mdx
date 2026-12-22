@@ -1,9 +1,8 @@
 export const meta = {
   slug: "backpropagation",
-  title: "Backpropagation",
+  title: "How backpropagation works, step by step",
   description:
     "How a network finds which of its billions of numbers to blame for a mistake, in one trip back. Follow every number through one you can do by hand.",
-  seo: "Backpropagation explained by hand, with every number",
   question: "How does the blame for a mistake flow back through a network?",
   answer:
     "It starts at the loss and goes backwards. Each step takes the blame that reaches it, multiplies by its own slope and passes it on. Every dial’s slope is the blame arriving at its end times the number that went through it, so one trip back finds them all.",
@@ -24,10 +23,10 @@ export const meta = {
 <Story when="1970" source="Andreas Griewank, Who Invented the Reverse Mode of Differentiation?" href="https://papers.baulab.info/papers/also/Griewank-2012.pdf">
 Seppo Linnainmaa was a student in Helsinki, and his university’s heavy computing jobs had to be run in Copenhagen. One sunny afternoon, in a park there, he had an idea. He wanted to know how much each tiny rounding error in a long calculation had to do with the error at the end. You could find out for all of them at once, he saw, if you started at the end and worked backwards.
 
-He put it in his master’s thesis, and hardly anybody noticed. In October 1986 three researchers showed readers of *Nature* what else you can do with a trip like that. You can teach a network.
+He put it in his master’s thesis, and hardly anybody noticed. In October 1986 three researchers showed readers of *Nature* that the same trip backwards can teach a network.
 </Story>
 
-Swap “rounding error” for “dial” and you have our problem. The loss is too high. Which of the dials did it, and how much of it is each one’s fault?
+Swap “rounding error” for “dial” and you have our problem. The loss is too high, and we need to know how much each dial had to do with it. **Backpropagation** is that trip backwards through a network. It finds the slope for every dial in one go.
 
 <Guess
   question="Finding the slope of all 8 billion dials in a model by nudging takes 8 billion runs of the model. How many does it take going backwards?"
@@ -36,7 +35,7 @@ Swap “rounding error” for “dial” and you have our problem. The loss is t
   explain="One run forwards and one trip back, however many dials there are. If a run took a hundredth of a second, one step of training by nudging would take two and a half years. This takes the time of a few runs."
 />
 
-## A network you can do with a pencil
+## Work through backpropagation on a small network
 
 A network is small sums that feed other sums. Here’s about the smallest one that can teach you anything. A 2 goes in. It’s multiplied by one dial to make a 6 and by another to make a 2. Those two are multiplied by two more dials and added up. Out comes a 10.
 
@@ -52,7 +51,7 @@ A network is small sums that feed other sums. Here’s about the smallest one th
 
 The right answer was 7. So it’s 3 too high, and with [squared error](/learn/ai/loss) the loss is 3 × 3, which is 9.
 
-Now go back. The numbers in the circles below aren’t values any more. They’re blame: how much the loss would rise for each bit you raised that number. (In books, blame is just called the gradient at that place.)
+Now go back. The numbers in the circles below aren’t values any more. They’re **gradients**: how much the loss would rise for each bit you raised that number. We’ll call it blame, because that’s what it measures, but gradient is the word other people will use.
 
 <Network
   label="Backwards: the blame"
@@ -101,7 +100,7 @@ All four dials, side by side:
 
 Now take one step. Move each dial by 0.005 times its slope, the opposite way, and the output goes from 10 to 8.24. The loss drops from 9 to 1.53.
 
-## Why going backwards is so much cheaper
+## Why one trip back is so much cheaper than nudging
 
 Look at how often that first 6 got used. All four slopes needed it, and we worked it out once. The 12 was used twice. Going backwards, everything that’s shared gets done before the places that share it.
 
@@ -118,7 +117,7 @@ Nudging does the opposite. It starts again from the top for every single dial.
   caption="The trip back costs a bit more than the run forwards, and how many dials there are makes no difference to that. Without this, nobody could afford to train anything big."
 />
 
-## The library gets the same numbers
+## Check the answer in PyTorch
 
 PyTorch does this for you when you call `backward`. `requires_grad` tells it which numbers are dials, so it knows whose slopes you’ll want. Check it against the pencil:
 
@@ -148,7 +147,7 @@ It doesn’t change anything by itself, either. Backpropagation finds the slopes
 <AtWork>
 The trip back needs the numbers from the run forwards: you can’t fill in the third column of that table without them. So while a model trains, every one of those middle numbers has to be kept. That’s why a model that runs happily on your graphics card can run out of memory the moment you try to train it.
 
-Two fixes, in the order people try them. Put fewer examples through at once. Then turn on **checkpointing**, which throws most of the middle numbers away and works them out again on the way back. It’s slower, and it fits.
+Two fixes, in the order people try them. Put fewer examples through at once. Then turn on **checkpointing**, which throws most of the middle numbers away and works them out again on the way back. It’s slower, but it fits.
 </AtWork>
 
 <Quiz
@@ -159,7 +158,7 @@ Two fixes, in the order people try them. Put fewer examples through at once. The
     "It depends on what the dial is set to",
   ]}
   answer={0}
-  explain="Blame times what went through it, and nothing went through it. That’s fair: with this example, turning the dial wouldn’t change a thing. It’ll get its share when an example comes along that uses it."
+  explain="The slope is the blame times what went through the dial, and nothing went through it. With this example, turning the dial wouldn’t change anything. Another example that does use it will give it a slope."
 />
 
 <Sources>

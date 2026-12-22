@@ -10,7 +10,7 @@ test("search: the shortcut opens it, typing finds a lesson, Enter opens it", asy
   const box = page.getByRole("combobox", { name: "Search" });
   await expect(box).toBeVisible();
   await box.fill("url to page");
-  await expect(page.getByRole("option").first()).toContainText("From URL to page");
+  await expect(page.getByRole("option").first()).toContainText("What happens when you press Enter");
   await box.press("Enter");
   await expect(page).toHaveURL(/\/learn\/web\/url-to-page$/);
 });

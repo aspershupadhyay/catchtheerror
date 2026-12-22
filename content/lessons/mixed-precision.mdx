@@ -1,9 +1,8 @@
 export const meta = {
   slug: "mixed-precision",
-  title: "Mixed precision",
+  title: "How mixed precision makes training faster",
   description:
     "Big models do most of their sums in 16 bits, not 32. Type a number and see what’s left of it, and learn the one copy that has to stay careful.",
-  seo: "Mixed precision training explained: fp16, bf16 and fp32",
   question: "How do models train faster by keeping fewer digits?",
   answer:
     "They do the big multiplications in 16-bit numbers, which take half the memory and run several times faster, and keep a 32-bit copy of the weights for the small updates that 16 bits would round away. With fp16 they also scale the loss up so small gradients don’t vanish.",
@@ -27,7 +26,7 @@ Ariane 5 took off from Kourou in French Guiana on its first flight. About 37 sec
 The software had come from Ariane 4. It took a number that grew with the rocket’s sideways speed, held in 64 bits, and squeezed it into 16. The engineers had reasoned that on Ariane 4 it would always fit, so they left that one unguarded. Ariane 5 flew a different path, faster sideways, and the number was too big for the space it was given.
 </Story>
 
-Training a model means the same squeeze, billions of times a second. Numbers kept in 16 bits take half the memory of 32 and the chips can multiply them several times faster. The trick is knowing which numbers can take the squeeze and which can’t.
+Training a model means the same squeeze, billions of times a second. Numbers kept in 16 bits take half the memory of 32, and the chips can multiply them several times faster. Some numbers can take the squeeze and some can’t, so you use 16 bits for some and 32 for the rest. That’s **mixed precision**.
 
 <Guess
   question="A model’s weight is exactly 1. Training wants to add 0.001 to it. The weight is kept in bf16, the 16-bit format most models train with now. What is it afterwards?"
@@ -36,7 +35,7 @@ Training a model means the same squeeze, billions of times a second. Numbers kep
   explain="bf16 keeps only about two or three digits. Next to 1, the smallest step it can take is 0.0078, so 0.001 rounds back to nothing. A million small nudges like that and the weight still hasn’t moved."
 />
 
-## Every format gives something up
+## What fp32, fp16 and bf16 each give up
 
 A computer keeps a number like scientific notation in binary: a sign, a power of two (the **exponent**), and the digits that go in front of it (the **fraction**). More exponent bits reach further, to huge and tiny numbers. More fraction bits keep more digits. Sixteen bits can’t have both, so the two 16-bit formats split them differently. Type a number and see:
 
@@ -58,7 +57,7 @@ A computer keeps a number like scientific notation in binary: a sign, a power of
   caption="Each also has one bit for plus or minus. bf16 is fp32 with most of its digits cut off. Google Brain came up with it for Google’s own AI chips, and it’s now the usual choice for training."
 />
 
-## Three ways a number goes wrong
+## Three ways a 16-bit number goes wrong
 
 All three things that can go wrong fit in a few lines of PyTorch:
 
@@ -87,7 +86,7 @@ The third is the one from the guess. Each update is tiny next to the weight it�
 
 <Key>Do the big multiplications in 16 bits, and keep the weights themselves, and the sums that add them up, in 32.</Key>
 
-## Keep one careful copy
+## Keep the weights in 32 bits
 
 That’s what the “mixed” means. A 32-bit master copy of the weights is kept on the side. Each step, a 16-bit copy does the heavy work, forward and back. The gradients come back and are added to the 32-bit copy, where small updates survive. Sums over many numbers, like a softmax or the loss, are done in 32 bits too. In PyTorch it’s one line:
 

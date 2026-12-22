@@ -11,18 +11,38 @@ Somebody clever who doesn't know this yet, on a phone, in any country. They came
 turned it up, so they may not have read the lesson before. They'll leave the moment it feels like school or like a machine
 wrote it. They should finish and be able to do something they couldn't.
 
+## The title and the outline
+
+A reader decides from the title and the headings, so those have to make sense on their own.
+
+- **The title** names the topic with the word people search for and says what you'll get: “How softmax turns scores into
+  probabilities”, “How to read tensor shapes and fix shape errors”. Up to 60 characters. No bare jargon (“Jacobians”), no
+  riddles, no jokes. The `short` title is the topic alone, for menus.
+- **The description** is the line under the title: what the thing is and what you'll do with it, in one or two sentences. It
+  doesn't repeat the title.
+- **Every heading** says what its section teaches: “Read a Jacobian: one row per output, one column per input”, never “The
+  bird and the taxi”. Read down the headings alone and you should have the lesson. The page numbers them and lists them at the
+  top, so don't number them yourself.
+
 ## The voice
 
-- **Talk.** Read it out loud. If you wouldn't say it to a friend across a table, rewrite it. Contractions, short words,
-  short sentences with some longer ones among them.
-- **Concrete beats clever.** “The Y in Tyrannosaurus surprises it most” does more than “low-probability tokens carry more
-  information”. Real names, real numbers, things you can picture.
-- **Say it once.** No summing up of what you just said, no telling them what's coming, no pep talk.
-- **One joke if there is one,** dry and small. Never at the reader's expense.
-- **Explain a word the first time you use it,** in the sentence you're in. Bold it there, and nowhere else.
-- **Never sound like an AI:** no “not just X but Y”, no lists of three for the rhythm, no long dashes, no rhetorical
-  question answered by its own next sentence more than once, no “Here's the thing”, no motto at the end of a paragraph, no
-  section that ends with a one-line zinger, no two neighbouring sentences built the same way for effect.
+Write like the best article you've read on something hard: one person who knows it well, telling another one, plainly.
+
+- **Say what it is, early.** The first paragraph after the story names the thing and says what it does in one plain sentence.
+- **Use the real word.** Start from something everyday, then give the proper name in bold, then use the proper name. “Blame” can
+  explain a gradient; it can't replace it. Somebody learning this for a job has to know what their colleagues call it.
+- **Point first.** The first sentence of a paragraph carries it. Two to five sentences, one idea.
+- **Talk.** Read it out loud. If you wouldn't say it to a friend across a table, rewrite it. Contractions, short words, and
+  sentences of different lengths: a run of tiny ones is as tiring as a run of long ones.
+- **Stop when you've said it.** No quip to close a paragraph, no motto, no summing up, no pep talk, no telling them what's coming.
+- **Concrete beats clever.** Real names, real numbers, things you can picture. A comparison has to explain something; if it's
+  only there to be charming, it goes.
+- **Say it straight.** No riddles, no holding back a word to be coy. Numbers and grids don't have feelings. “Nobody” and
+  “nothing” only when it's literally true.
+- **Tell them where to look.** Before a picture or a tool, what it is. After it, what they should have seen.
+- **Never sound like a machine:** no “not just X but Y”, no lists of three for the rhythm, no em dashes at all, no question
+  answered by its own next sentence more than once, no “Here's the thing”, no two neighbouring sentences built the same way for
+  effect, none of the words in `VOICE` in `scripts/check-lesson.mjs`.
 - British spelling, curly quotes and apostrophes (’ “ ”), a true minus (−) in text, numbers as people write them (1,280).
 - For everybody, everywhere: no example that needs one country's shops, sports, schools or money.
 
@@ -43,8 +63,7 @@ The template gives the order. What each part has to do:
 8. **Quiz.** One question that needs the idea, not the vocabulary. The explanation teaches something too.
 9. **Sources.** At least two, the original one where there is one.
 
-Four to six `##` headings, each a plain claim or a plain question, about 700 to 1,100 words, five to eight minutes. One
-question for each lesson: if you're explaining a second idea, it belongs to another lesson, so link to it.
+Three to six `##` headings, about 700 to 1,100 words, five to eight minutes. One question for each lesson: if you're explaining a second idea, it belongs to another lesson, so link to it.
 
 ## The true parts
 

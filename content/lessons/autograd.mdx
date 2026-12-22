@@ -1,9 +1,8 @@
 export const meta = {
   slug: "autograd",
-  title: "Autograd",
+  title: "How autograd works out gradients for you",
   description:
     "PyTorch notes every sum you do and walks back through the notes to get gradients. What its errors mean, and what a missing zero_grad looks like.",
-  seo: "PyTorch autograd: backward, .grad and zero_grad",
   question: "How does PyTorch work out every gradient for you?",
   answer:
     "It writes down each step as you do it. Call backward() on the loss and it goes through the list in reverse, multiplying the slopes together with the chain rule, and adds the results to .grad on every tensor you asked about.",
@@ -36,7 +35,7 @@ If you did [Backprop in Python](/learn/ai/backprop-in-python), you’ve built th
   explain="It adds the new gradient to the old one. That’s on purpose, and forgetting it is behind some of the strangest loss curves you’ll ever see. There’s one further down."
 />
 
-## It writes down everything you do
+## Autograd records every step of the sum
 
 One eruption of Old Faithful lasted 3.6 minutes and the next wait was 79. Our line says the wait is *a* times the minutes, plus *b*, and we’ll start with *a* at 10 and *b* at 30.
 
@@ -75,7 +74,7 @@ tensor(-93.6000) tensor(-26.)
 
 You can check it the old way. Nudge *a* from 10 to 10.001 and the loss changes by −0.0936, which is −93.6 for each whole step.
 
-## It adds up, and it’s supposed to
+## Gradients add up until you clear them
 
 ```python file=adds.py mark=5
 import torch
@@ -121,7 +120,7 @@ A loss that drops fast, turns round and climbs for ever looks like a learning ra
 There’s no formula anywhere. It has the steps that ran this time and the numbers that went through them. That’s why your network can have an `if` in it, or a loop that runs a different number of times for each name. Whatever happened is on the list, and the list is thrown away as soon as it’s been used.
 </Mistake>
 
-## When not to take notes
+## Turn the recording off when you aren’t training
 
 The notes cost time and memory. When you’re only using a network and not training it, turn them off:
 
@@ -147,7 +146,7 @@ These are the messages you’ll meet, and what they’re trying to tell you:
 | “a leaf Variable that requires grad is being used in an in-place operation” | you changed a weight outside `no_grad` |
 | nothing, but `.grad` is `None` | that tensor never reached the loss |
 
-## Ask it who depends on whom
+## Use gradients to see what depends on what
 
 Gradients answer another question too: if I changed this number, would that one notice? In [Reshaping tensors](/learn/ai/reshaping-tensors) a wrong `reshape` mixed letters from different names, and the network trained anyway. This finds it in a second. Take three letters each from five names, standing up. Look at answer 2 alone, and ask which names it depends on.
 
@@ -178,9 +177,9 @@ tensor([0., 1., 1., 1., 0.])
 />
 
 <AtWork>
-After the very first `backward()` on a new model, print every weight’s name next to `p.grad`. Anything that says `None` isn’t connected to the loss, and anything that’s all zeros isn’t learning. It’s a poor thing to find out on day three.
+After the very first `backward()` on a new model, print every weight’s name next to `p.grad`. Anything that says `None` isn’t connected to the loss, and anything that’s all zeros isn’t learning. It’s better to know that in the first minute than on the third day.
 
-And when you add up losses to report an average, write `total += loss.item()`. Without the `.item()` you’re keeping the loss *and* its whole list of notes, for every step, and the memory creeps up until the program dies at three in the morning.
+And when you add up losses to report an average, write `total += loss.item()`. Without the `.item()` you’re keeping the loss *and* its whole list of notes, for every step, and the memory creeps up until the program dies.
 </AtWork>
 
 <Quiz

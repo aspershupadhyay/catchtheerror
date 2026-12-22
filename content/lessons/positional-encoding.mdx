@@ -1,9 +1,8 @@
 export const meta = {
   slug: "positional-encoding",
-  title: "Positional encoding",
+  title: "How a transformer knows the order of words",
   description:
     "Attention can’t tell “dog bites man” from “man bites dog” until you mark where each word sits. Two ways to do it, and the two lines that stretched a model.",
-  seo: "Positional encoding explained: how AI knows word order",
   question: "How does a model tell “dog bites man” from “man bites dog”?",
   answer:
     "On its own, it can’t: attention treats a sentence like a bag of words. So every word gets a mark that says where it is. Older models add a list of numbers for each place, and most newer ones turn each word’s numbers by an angle that grows with its place.",
@@ -27,7 +26,7 @@ A hobbyist who goes by kaiokendev was training a language model as a side projec
 After a month of reading papers and trying things, kaiokendev had it reading four times as far, and said how on a blog. A week later Meta published the same idea, with a note: “right before our release”, they’d been told that somebody had got there already.
 </Story>
 
-To see what the trick was, you need to know something odd about [attention](/learn/ai/attention). It has no idea what order the words are in.
+[Attention](/learn/ai/attention) has no idea what order the words are in, so something has to tell it where each word sits. That something is called a **positional encoding**. kaiokendev had found a way to stretch one.
 
 <Guess
   question="kaiokendev wanted the model to read four times as far. How many lines of code had to change?"
@@ -38,7 +37,7 @@ To see what the trick was, you need to know something odd about [attention](/lea
   explain="One sets a number to a quarter. The other multiplies every word’s position by it. “While it only takes 2 lines to implement,” the post says, “it took me over a month of poring over papers and articles to figure out these two lines are all we need to change.”"
 />
 
-## Shuffle the words and nothing happens
+## Attention can’t see word order
 
 Attention compares each word with every other and mixes them. Nowhere in [the sums](/learn/ai/self-attention-by-hand) is there anything about who’s first. So here are two sentences with very different news in them, and what attention makes of *dog* in each. Then we do it again after adding a list of random numbers for each place in the sentence.
 
@@ -72,7 +71,7 @@ Without places, the dog that bites and the dog that gets bitten are the same dog
 It writes from left to right. It reads everything at once, and that’s why it’s fast. There’s one leak: in a model that hides the words ahead, the first word sees one word and the tenth sees ten, and researchers have found that some models trained with no positions at all work out roughly where they are from that. Hardly anybody relies on it.
 </Mistake>
 
-## Answer one: a list for every seat
+## GPT-2’s way: add a list of numbers for each place
 
 That’s what we just did, and it’s what GPT-2 does. It has a second table next to its [embeddings](/learn/ai/embeddings), with a row for each place: 1,024 rows of 768 numbers. The word’s row and the place’s row are added together. Both tables start out random and get trained.
 
@@ -99,7 +98,7 @@ Pick a place, and see how alike all the others are to it.
 
 The trouble is the end of the table. A model with 1,024 rows can’t read word number 1,025, because there’s nothing to look up.
 
-## Answer two: turn it like a clock hand
+## RoPE: turn the numbers like clock hands
 
 Take two of a word’s numbers and draw them as an arrow. Now turn the arrow a little for each place along: the first word by one step, the second by two, and so on. Do it to the queries and the keys, and then let attention compare them as usual.
 
@@ -144,9 +143,9 @@ places 1 and 9: -14.61
 
 <Key>Attention can’t see order, so position has to be put in. Turn each word by its place, and the score between two words depends on the distance between them.</Key>
 
-## The two lines
+## Stretch how far a model can read in two lines
 
-Now the trick. A model that has only ever read 2,048 tokens has never met an arrow turned by 5,000 steps, and it panics. But there’s no rule that says a step has to be a whole one. Multiply every place by a quarter, and word 5,000 is turned like word 1,250, somewhere it knows well.
+Now for those two lines. A model that has only ever read 2,048 tokens has never met an arrow turned by 5,000 steps, and it breaks down. But there’s no rule that says a step has to be a whole one. Multiply every place by a quarter, and word 5,000 is turned like word 1,250, somewhere it knows well.
 
 We tried it on Pythia, a small model that was trained on 2,048 tokens. It read 6,144 tokens of Charles Darwin, first as it is and then with every step cut to a quarter.
 

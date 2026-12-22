@@ -173,7 +173,7 @@ the same list, so a new block shows up in both.
 
 ## The chapter reader
 
-A lesson you read opens on a band of its layer's rock, with the title, its question and the skeleton with this lesson's
+A lesson you read opens on a band of its layer's rock, with where it is in the course, the title, a line that says what it is, and the skeleton with this lesson's
 bone lit. Under it is the reader (`components/reader/`, styled by `styles/reader.css`).
 
 - **One bar at a time:** the site's bar at the top of the page; once the band has scrolled away, the lesson's own bar,
