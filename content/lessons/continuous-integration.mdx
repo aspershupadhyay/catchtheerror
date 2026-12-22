@@ -7,7 +7,7 @@ export const meta = {
   answer:
     "Have another computer test every change as soon as you send it. It copies your project into an empty folder, installs it, runs the tests, trains the model and checks the score. If anything fails, the change doesn’t join the main version until somebody fixes it.",
   learn: [
-    "write a test that stops a worse model, and one that stops an impossibly good one",
+    "write a test that stops a worse model, and see why it lets a leak through",
     "set up tests that run by themselves on every change",
     "say what a passing test does and doesn’t tell you",
   ],
@@ -108,13 +108,13 @@ FAILED test_score.py::test_the_model_is_no_worse - assert 1.959 < (1.82 + 0.03)
 1 failed, 3 passed in 5.14s
 ```
 
-Look at what each one missed. A score of 0.00 is well under 1.85, so the second test passed the leak. And 300 steps is perfectly good code, so the first three had nothing to say about it. You need both sorts.
+Look at what each one missed. A score of 0.00 is well under 1.85, so the second test passed the leak. And 300 steps is perfectly good code, so the first three had nothing to say about it. You need both sorts: **unit tests**, which check small pieces of the code, and a limit on the score.
 
 <Key>Test the code for being right and the model for being good enough. Each kind misses what the other one catches.</Key>
 
 ## Run the tests on every change
 
-Tests only help if they’re run, and you’ll forget. With continuous integration, or CI, every change is tested automatically as soon as you send it in, before it joins everybody else’s work. On GitHub, you ask for it with a file in the folder `.github/workflows`:
+Tests only help if they’re run, and you’ll forget. With continuous integration, or CI, every change is tested automatically as soon as you send it in, before it joins everybody else’s work. On GitHub, a change that’s waiting to join is called a **pull request**. You ask for the tests with a file in the folder `.github/workflows`:
 
 ```yaml file=tests.yml mark=11-15
 name: tests
@@ -123,8 +123,8 @@ jobs:
   names-model:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
@@ -134,7 +134,7 @@ jobs:
       - run: pytest test_score.py
 ```
 
-Read it from the top. Whenever somebody pushes a change, borrow a clean Linux computer, copy the project on to it and install Python. Then the lit lines are five commands, and you know nearly all of them. (`curl` fetches a file from the web. Real data would come from your team’s storage, with `dvc pull` and a key.) If one of them fails, the rest don’t run and the change gets a red cross.
+The file is called a **workflow**. Read it from the top. Whenever somebody pushes a change, borrow a clean Linux computer, which GitHub calls a **runner**, copy the project on to it and install Python. Then the lit lines are five commands, and you know nearly all of them. (`curl` fetches a file from the web. Real data would come from your team’s storage, with `dvc pull` and a key.) If one of them fails, the rest don’t run and the change gets a red cross.
 
 The computer’s empty, and that’s half the value. It hasn’t got the file you made last month and forgot to commit.
 
@@ -169,13 +169,13 @@ This part we couldn’t do from here: it needs a project on GitHub, and it runs 
 />
 
 <Mistake title="“All the tests passed, so it works.”">
-It means that nothing you thought of went wrong. A test can only ask what somebody thought to ask, and theirs never tried a real value in field 21. So whenever something does get through, write the test that would have caught it before you mend it. Then that one can’t come back.
+It means that nothing you thought of went wrong. A test can only ask what somebody thought to ask, and theirs never tried a real value in field 21. So whenever something does get through, write the test that would have caught it before you mend it. That’s a **regression test**, and it tells you if the same fault ever comes back.
 </Mistake>
 
 They added checks for every one of those gaps. They also changed how files go out: a few computers first, then more. That’s for the things no test has thought of, and it comes up in [Automatic deploys](/learn/ai/automatic-deploys).
 
 <AtWork>
-Somebody opens a change, sees the green tick, and only then do people spend time reading it. On a model that takes days to train, the test trains a tiny one on a little data, to show that the code runs, and the full training happens overnight.
+Somebody opens a change, sees the green tick, and only then do people spend time reading it. On a model that takes days to train, the test trains a tiny one on a little data, to show that the code runs. That’s a **smoke test**, and the full training happens overnight.
 
 One line at the top of `requirements.txt` will save you a lot of waiting: `--extra-index-url https://download.pytorch.org/whl/cpu`. GitHub’s ordinary computers don’t have graphics cards. Without that line, Linux gets the version of PyTorch that’s built for them, which was about 2.7 GB with its parts when we added it up in December 2026. With it, you download 223 MB.
 </AtWork>

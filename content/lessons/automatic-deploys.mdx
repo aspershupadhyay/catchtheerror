@@ -81,7 +81,7 @@ jobs:
             set image deploy/names api=$IMAGE
 ```
 
-Line 9 names the [image](/learn/ai/docker-containers) after the exact change it was built from. The last two lines point the servers at it. We checked this file with a linter, but we couldn’t run it here, because it needs a GitHub account and a server with a public address. We ran the last step by hand, on a small cluster of our own, and that’s where the next picture comes from.
+Line 9 names the [image](/learn/ai/docker-containers) after the exact change it was built from. It goes to a **registry**, a store for images (`ghcr.io` is GitHub’s). The last two lines point the servers at it, with `kubectl`, the command for [Kubernetes](/learn/ai/kubernetes), which is the next lesson. We checked this file with a linter, but we couldn’t run it here, because it needs a GitHub account and a server with a public address. We ran the last step by hand, on a small cluster of our own, and that’s where the next picture comes from.
 
 ## Swap versions without losing a request
 
@@ -100,9 +100,9 @@ Line 9 names the [image](/learn/ai/docker-containers) after the exact change it 
   caption="Measured, on a busy machine that made starting slow. Striped is a copy that isn’t taking new questions: it’s either warming up or finishing off."
 />
 
-An old copy isn’t told to go until a new one has answered `/health`. While that was happening we asked the server something ten times a second. All 946 questions got an answer, some from version 1 and some from version 2.
+This is a **rolling update**: an old copy isn’t told to go until a new one has answered `/health`. While that was happening we asked the server something ten times a second. All 946 questions got an answer, some from version 1 and some from version 2.
 
-The first time we tried, eight out of 578 didn’t. The old copies were leaving the moment they were told to, a little before the network had stopped sending them questions. So we had them wait five seconds before closing. That’s the striped part on the right of each old copy, and it’s one line of settings.
+The first time we tried, eight out of 578 didn’t. The old copies were leaving the moment they were told to, a little before the network had stopped sending them questions. So we had them wait five seconds before closing. That wait is part of the stripe on the right of each old copy, and it’s one line of settings, `preStop`, which you’ll see in [the last project](/learn/ai/project-ship-it).
 
 ## A fault that passes every test
 
@@ -149,7 +149,7 @@ Now that you know, you can write a better test. For the things you haven’t tho
 
 ## Canary release: let a few people in first
 
-This is a **canary release**, after the birds miners took underground because gas got to them first. A few visitors meet the new version. Everyone else stays on the old one, and you compare the two.
+This is a **canary release**, after the birds miners took underground because gas got to them first. A few visitors meet the new version. Everyone else stays on the old one, and you compare the two. We stop if the new one’s error rate is more than three times the old one’s, and at least five people have had an error, so that one or two unlucky visitors can’t stop a release.
 
 ```python file=canary.py mark=7,14-16
 import random
@@ -185,7 +185,7 @@ stop: everyone back on the old one
     { at: "5%", data: [[0, 0], [250, 3], [500, 4], [750, 9], [1000, 11], [2500, 11]], says: "Stopped at 1,000 visitors. 54 people met the new version and 11 of them got an error." },
     { at: "20%", data: [[0, 0], [250, 9], [500, 18], [2500, 18]], says: "Stopped at the first check, after 500 visitors. 18 errors." },
     { at: "50%", data: [[0, 0], [250, 23], [500, 46], [2500, 46]], says: "Stopped at the first check. 46 errors." },
-    { at: "everyone", data: [[0, 0], [250, 44], [500, 102], [2500, 102]], says: "Stopped at the first check too. By then 102 people had an error, and there was nobody left on the old version to compare them with." },
+    { at: "everyone", data: [[0, 0], [250, 44], [500, 102], [2500, 102]], says: "102 people have had an error by the first check. Nobody’s left on the old version to compare them with, so you’d have to remember what normal was." },
   ]}
   x="visitors since the release"
   y="people who got an error from the new version"

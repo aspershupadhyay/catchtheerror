@@ -195,7 +195,7 @@ $ MODEL=v2 pytest -q
 3 passed in 2.29s
 ```
 
-The second test is there because an earlier version of ours fell over on it. Every bug you meet from now on should leave a test like that behind.
+`typed` counts the letters people send, and `/metrics` is where Prometheus reads the counts, as in [Monitoring](/learn/ai/monitoring-a-model). Follow that lesson to get an alarm when they change. The second test is there because an earlier version of ours fell over on it. Every bug you meet from now on should leave a test like that behind.
 
 ## Pack it and put version 1 online
 
@@ -250,11 +250,11 @@ $ curl -s http://$SERVER:30080/name --json '{"start": "tyr"}'
 {"name":"tyrnhaatsnshvu","version":"v1"}
 ```
 
-It’s online. That’s version 1 answering, and you can tell. `$SERVER` is the address of any machine in your [cluster](/learn/ai/running-a-cluster). Ours was four containers on one computer, so we copied the images straight in. On rented machines you’d `docker push` them to an image store first.
+It’s online. That’s version 1 answering, and you can tell. `$SERVER` is the address of any machine in your [cluster](/learn/ai/running-a-cluster). Ours was four containers on one computer, so we copied the images straight in. On rented machines you’d `docker push` them to a registry first.
 
 ## Let version 2 in beside it
 
-Copy `names.yaml` to `next.yaml`, leave off the part after the `---`, and change five lines:
+This is a [canary release](/learn/ai/automatic-deploys). Copy `names.yaml` to `next.yaml`, leave off the part after the `---`, and change five lines:
 
 ```diff file=next.yaml
 -metadata: {name: names}
@@ -274,7 +274,7 @@ Copy `names.yaml` to `next.yaml`, leave off the part after the `---`, and change
 +          image: names:v2
 ```
 
-Both kinds still carry the label `app: names`, and that’s all the front door looks at. So with three old copies and one new one, about a quarter of the questions should land on version 2. This sends 400 and counts:
+Both kinds still carry the label `app: names`, and that’s all the **Service** looks at. (It’s the part of `names.yaml` after the `---`: one address that shares questions out among the copies.) So with three old copies and one new one, about a quarter of the questions should land on version 2. This sends 400 and counts:
 
 ```python file=compare.py run=no
 import random, sys, time
@@ -321,7 +321,7 @@ $ kubectl rollout undo deploy/names
 deployment.apps/names rolled back
 ```
 
-The last line is the one to try before you need it. We did the lot in one go, with a program asking five questions a second all the way through:
+The last line is the rollback, and it’s the one to try before you need it. We did the lot in one go, with a program asking five questions a second all the way through:
 
 <LineChart
   label="There and back again"
@@ -372,7 +372,7 @@ Write down how long it took. That’s how long your next bad release will last.
 
 ## Do it again with a list of your own
 
-Swap `dinosaurs.txt` for another list with one word on each line, in small letters from a to z: towns, medicines, names for boats. Tell the pipeline’s checks what a good list looks like now, run it, and then take these steps again. Nothing else in this folder needs to change.
+Swap `dinosaurs.txt` for another list with one word on each line, in small letters from a to z: towns, medicines, names for boats. In the pipeline project, run `freeze.py` again to hide some of the new words, and tell the checks what a good list and a good score look like now. Run it, and then take these steps again. Nothing else in this folder needs to change.
 
 What it writes will still be mostly nonsense. But it’ll be your nonsense, with an address, and it’ll be there in the morning.
 

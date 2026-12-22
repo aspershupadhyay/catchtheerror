@@ -37,7 +37,7 @@ Your model is about to get messages from people you’ve never met. Some will be
 
 ## Decide what a question may look like
 
-An **API** is a promise about what you may ask a program, and what you’ll get back. Ours will take the start of a name and a count, and give back that many names.
+An **API**, short for application programming interface, is a promise about what you may ask a program, and what you’ll get back. Ours will take the start of a name and a count, and give back that many names.
 
 First the AI, wrapped in one function. This one counts which letter follows each pair, and it could be any model at all. Nothing below will know the difference.
 
@@ -62,7 +62,7 @@ def write(start, seed):
     return text[2:]
 ```
 
-Then the server, with FastAPI. The two lit lines are the promise: what a question looks like.
+Then the server, with FastAPI. The two lit lines are the promise: a start of up to 12 letters, a to z only, and a count from 1 (`ge`, at least) to 20 (`le`, at most). Each address it answers at, `/names` and `/health`, is called an **endpoint**.
 
 ```python file=app.py mark=6-7
 from fastapi import FastAPI
@@ -96,7 +96,7 @@ $ curl -s localhost:8000/names --json '{"start": "tyr", "count": 2}'
 {"names":["tyra","tyroniasaurus"]}
 ```
 
-```js title="A web page"
+```js title="JavaScript"
 const reply = await fetch("http://localhost:8000/names", {
   method: "POST",
   headers: { "content-type": "application/json" },
@@ -123,7 +123,7 @@ print(r.status_code, r.json()["names"])
 
 </CodeTabs>
 
-Open `localhost:8000/docs` in a browser and there’s a page for trying it by hand. FastAPI wrote it from those two lit lines.
+Open `localhost:8000/docs` in a browser and there’s a page for trying it by hand. FastAPI wrote it from those two lit lines. (To call the API from a web page of your own, add FastAPI’s `CORSMiddleware` first. Without it, the browser blocks the request.)
 
 ## Refuse a bad question before it reaches the model
 
@@ -142,7 +142,7 @@ Open `localhost:8000/docs` in a browser and there’s a page for trying it by ha
   caption="The second question never gets as far as the model. The app is told what’s wrong with it, and the next caller doesn’t notice a thing."
 />
 
-You don’t need to start a server to test one. FastAPI’s test client puts questions straight to it. Here are five, and only two are any good.
+You don’t need to start a server to test one. FastAPI’s test client puts questions straight to it. Here are five, and only two of them get any names back.
 
 ```python file=ask.py
 from fastapi.testclient import TestClient
@@ -187,7 +187,7 @@ They did get it wrong. But their mistake is running on your computer now, ahead 
 
 ## Keep one slow question from blocking the rest
 
-There’s a quieter way to stop everybody, and it’s five letters long. A lot of examples online start the function with `async def`. That tells the server “I’ll pause politely when I’m waiting”. A model doesn’t pause. It computes, and the server can’t do anything else until it’s done.
+There’s a quieter way to stop everybody, and it’s five letters long. A lot of examples online start the function with `async def`. That tells the server “I’ll pause politely when I’m waiting”. A model doesn’t pause. It computes, and the server can’t do anything else until it’s done. That’s called **blocking the event loop**, the one loop that looks after every request.
 
 We put in a pretend model that takes two seconds, asked it three things, and then asked `/health` if the server was all right.
 
@@ -201,10 +201,10 @@ We put in a pretend model that takes two seconds, asked it three things, and the
     { name: "Question 3", spans: [{ from: 0.2, to: 4.4, is: "wait" }, { from: 4.4, to: 6.4, says: "model" }] },
     { name: "“You OK?”", spans: [{ from: 0.3, to: 6.4, is: "bad", says: "no answer for 6 seconds" }] },
   ]}
-  caption="Measured on our machine. With plain def, all three finished by 2.4 seconds and /health answered in 0.1. FastAPI gives each plain function a thread of its own."
+  caption="Measured on our machine. With plain def, all three finished by 2.4 seconds and /health answered in 0.1, because FastAPI runs each call in a thread. Our pretend model only sleeps. Three real ones would share the processor, so each would take longer."
 />
 
-Whatever watches your server asks that last question every few seconds. If it hears nothing, it may decide the server’s dead and restart it, with three people’s answers half done.
+Whatever watches your server asks that last question every few seconds. It’s called a **health check**. If it hears nothing, it may decide the server’s dead and restart it, with three people’s answers half done.
 
 <AtWork>
 Teams that run a model look at two piles in the logs. The 500s are their own bugs, so somebody goes through them. The 422s are more interesting: that’s a list of what people wish your API did. If half of them are names with a capital letter, don’t write a better error message. Make the capital small and answer.
@@ -220,7 +220,7 @@ And load the model once, at the top of the file. Put it inside the function and 
     "In the model, with a code in the 500s",
   ]}
   answer={1}
-  explain="To shrink it you’d first have to receive and open all of it, and a few of those at once would fill the memory. A limit at the door costs nothing. And it’s a 400-something, because the sender can fix it."
+  explain="To shrink it you’d first have to receive and open all of it, and a few of those at once would fill the memory. A limit at the door costs nothing. The code is 413, “Content Too Large”. It’s in the 400s because the sender can fix it."
 />
 
 <Sources>

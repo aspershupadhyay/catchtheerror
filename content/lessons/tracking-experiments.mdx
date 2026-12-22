@@ -39,7 +39,7 @@ Our script had a reject too. When we first opened it, there was a comment beside
 
 ## Write one line for every run
 
-You don’t need a tool to start. You need a file, and a function that adds a row to it. Four things go in the row: the code, the data, the settings and the score.
+Keeping a record like that is called **experiment tracking**, and you don’t need a tool to start. You need a file, and a function that adds a row to it. Four things go in the row: the code, the data, the settings (at work, **hyperparameters**) and the score.
 
 ```python file=record.py mark=9-14
 import csv
@@ -67,7 +67,7 @@ def record(score, **settings):
         writer.writerow(row)
 ```
 
-Nobody types the commit or the data’s [fingerprint](/learn/ai/versioning-data). The program looks them up, so they’re right even when you’re tired. After two runs in our project’s folder, the file says:
+Nobody types the commit or the data’s [fingerprint](/learn/ai/versioning-data). The program looks them up, so they’re right even when you’re tired. You call it when a run ends: `record(score, rate=0.003, steps=1200, slow=False)`. After two runs in our project’s folder, the file says:
 
 ```console
 $ cat runs.csv
@@ -102,7 +102,7 @@ Before the twelve runs, here’s why anybody would want them. These are the same
   caption="The dashed line is always 0.003. Lower is better."
 />
 
-Slowing down means shrinking the learning rate to almost nothing by the last step, the trick from [A full PyTorch workflow](/learn/ai/pytorch-workflow). In `train.py` it’s these lines:
+Slowing down means shrinking the learning rate to almost nothing by the last step, the [learning rate schedule](/learn/ai/learning-rate) from [A full PyTorch workflow](/learn/ai/pytorch-workflow). In `train.py` it’s these lines:
 
 ```diff file=train.py lang=python
 +from torch.optim.lr_scheduler import CosineAnnealingLR
@@ -121,7 +121,7 @@ Slowing down means shrinking the learning rate to almost nothing by the last ste
 
 ## Compare twelve runs in MLflow
 
-When there are more runs than you can hold in your head, or more people than you, a file gets awkward. **MLflow** is a free tool that keeps the same rows in a small database, and gives you a page to sort and search them. You wrap each run in a `with`, and tell it the settings and the score. This one needs the rest of the project round it, so run it in that folder:
+When there are more runs than you can hold in your head, or more people than you, a file gets awkward. **MLflow** is a free tool that keeps the same rows in a small database, and gives you a page to sort and search them. You wrap each run in a `with`, and tell it the settings, which it calls params, and the score, which it calls a metric. (Those params aren’t the model’s own parameters, its weights.) This one needs the rest of the project round it, so run it in that folder:
 
 ```python file=compare.py run=no mark=17-20
 import hashlib
@@ -174,7 +174,7 @@ print(runs[["score", "rate", "steps", "slow"]].round(2)
   2.04  0.03  2400 False
 ```
 
-Look at the tenth row. Slowing down made 0.003 worse, because it was going slowly already. No single setting in that table is good or bad. They only make sense together, and that’s why you write down all of them and not only the one you changed.
+Look at the tenth row. In a run of only 1,200 steps, slowing down made 0.003 worse, because it was going slowly already. No single setting in that table is good or bad. They only make sense together, and that’s why you write down all of them and not only the one you changed.
 
 (MLflow also gives every run a name of its own. Our winner is called beautiful-fawn-763. We had no say in it.)
 
@@ -182,7 +182,7 @@ Look at the tenth row. Slowing down made 0.003 worse, because it was going slowl
 
 The top two are 1.817 and 1.821. Is the first one better? We trained the second one ten times, with ten different seeds, and got anything from 1.80 to 1.83. So the two are level, and we took the one that trains in half the time.
 
-There’s a bit more luck in there than that. We tried twelve things on the same 128 names and kept the best, and the best of twelve is partly the luckiest of twelve. The difference from 1.86 is bigger than the luck. The difference between first and third might not be. [Writing an AI paper](/learn/ai/writing-an-ai-paper) shows how to put a number on that.
+There’s a bit more luck in there than that. We tried twelve things on the same 128 names and kept the best, and the best of twelve is partly the luckiest of twelve. That’s why teams keep a second hidden pile, the **test set**, and score only the winner on it. The difference from 1.86 is bigger than the luck. The difference between first and third might not be. [Writing an AI paper](/learn/ai/writing-an-ai-paper) shows how to put a number on that.
 
 The choice goes in `params.yaml`, and the [pipeline](/learn/ai/repeatable-pipelines) does the rest:
 
