@@ -123,4 +123,19 @@ reader gets an error the first time they try.
 
 `node --no-warnings scripts/check-lesson.mjs --links <slug>` (the rules, the voice, the links), `python scripts/run-code.py
 <slug>` (the code), `npx vitest run tests/unit/lessons-draw.test.ts` (it draws), then look at it on a phone and on a desktop,
-in light and dark. Then read it once more as somebody who has never heard of any of this.
+in light and dark.
+
+Then have somebody who didn't write it read it, start to finish, looking for these. They're what a review of all 130 lessons kept
+finding after the writer thought each one was done:
+
+- **A quiz that breaks its own page.** Try the marked answer on the lesson's own code and numbers. Then try to argue for each of the
+  others, as worded.
+- **A summary that says more than the page showed.** One run isn't a law, and one example isn't “most”. Check the key idea against
+  the table above it and the box below it.
+- **A rule of thumb nobody tried.** Follow the advice on our own small AI and see if it works there.
+- **A nickname that never turns into the real word.** List what a colleague would call each thing (parameter, validation set,
+  overfitting, checkpoint) and check that each one is on the page.
+- **A number you can't get to.** For every number, could the reader work it out from what's on the page, or see where it was measured?
+- **Code with a line nobody explains,** above all the marked lines.
+- **A promise in `learn` that the page doesn't keep.**
+- **Two lessons that disagree.** Search for the number or the claim in the lessons before and after.
