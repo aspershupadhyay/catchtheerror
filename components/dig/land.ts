@@ -23,7 +23,8 @@ const skyOf = (k: Sky, dark: boolean): Country => {
 };
 
 /** where the words over the picture end, so the moon and the volcano can keep clear of them */
-export type Words = { right: number; bottom: number };
+/** where the words over a picture are, in its own pixels */
+export type Words = { left: number; right: number; bottom: number };
 
 export function paintLand(k: Sky, W: number, H: number, gy: number, dpr: number, dark: boolean, words: Words) {
   const P = skyOf(k, dark), c = document.createElement("canvas");

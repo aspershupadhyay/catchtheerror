@@ -37,14 +37,17 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Two weights: one to read, one for headings and buttons.
 - Body text that's comfortable at arm's length (19px in our face), lines capped at about 65-75 characters. Nothing under
   14px: small grey type makes a page feel like software.
-- One big line on a page, over one picture. Everything after it steps down.
-- One voice. A monospace is for code, not for making labels look technical. No small capitals.
+- Two faces with a job each: Departure Mono for titles, Newsreader for everything you read, subheadings included. No small
+  capitals.
+- A title is the biggest thing on the page, never the whole page: it takes a third of the first screen at most. Work its
+  size out from the column it sits in, not from the window.
 - The logo's wordmark uses the site's own type family.
 - Titles are never cut off: they step down a size on narrow screens and wrap into balanced lines, no lone last word.
 
 ## 4. Layout, alignment and spacing
 
 - Everything sits on one grid: menu bar, content and footer share the same edges. Nothing pokes out.
+- On a wide screen the page is a column in the middle. Words pinned to the far left of a wide window look lost.
 - One spacing scale; consistent margins between sections.
 - No dead gaps, especially on phones.
 - Layouts change shape, not just size: two small cards per row on a phone, not one giant card.

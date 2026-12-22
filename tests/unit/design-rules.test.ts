@@ -27,6 +27,16 @@ describe("design rules", () => {
   it("uses only the weight scale: no ad-hoc weights", () => {
     expect(offenders(/\bfont-(?:\[\d+\]|semibold|bold|extrabold|black)\b/g)).toEqual([]);
   });
+  it("sizes titles in whole steps of Departure's 11 dots, and nothing slides with the window", () => {
+    const css = readFileSync("styles/globals.css", "utf8");
+    const sizes = [...css.matchAll(/--text-(hero|h1|display|h2|[\w]+): ([^;]+);/g)].map(([, name, size]) => ({ name, size }));
+    expect(sizes.filter((s) => /vw|clamp/.test(s.size))).toEqual([]);
+    const titles = sizes.filter((s) => ["hero", "h1", "display", "h2"].includes(s.name));
+    expect(titles.length).toBeGreaterThanOrEqual(7); // four on a desktop, three of them again on a phone
+    // half a step is only sharp on a phone's denser screen
+    expect(titles.filter((s) => parseFloat(s.size) % 5.5 !== 0)).toEqual([]);
+    expect(titles.slice(0, 4).filter((s) => parseFloat(s.size) % 11 !== 0)).toEqual([]);
+  });
   it("draws every layer and animal from the data, never from a colour typed into a component", () => {
     expect(offenders(/#[0-9a-f]{6}\b/gi).filter((o) => /^(components\/dig|app\/\((site|reader)\))/.test(o))).toEqual([]);
   });

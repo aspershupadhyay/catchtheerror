@@ -11,8 +11,17 @@ export const C = { ink: "#1c1b19", sand: "#fbe6b8", red: "#d9281c", yellow: "#ff
 
 async function fonts() {
   const f = (n: string) => readFile(join(process.cwd(), "assets/og", n));
-  return [{ name: "Serif", data: await f("serif-500.woff"), weight: 500 as const, style: "normal" as const }];
+  return [
+    { name: "Serif", data: await f("serif-500.woff"), weight: 500 as const, style: "normal" as const },
+    { name: "Title", data: await f("departure.woff"), weight: 400 as const, style: "normal" as const },
+  ];
 }
+
+/** a title in Departure, at one of its own sizes (styles/globals.css says why): 77, or 66 once it runs to three lines */
+export const ogTitle = (title: string, long: number) => {
+  const fontSize = title.length > long ? 66 : 77;
+  return { display: "flex", fontFamily: "Title", fontSize, lineHeight: 13 / 11 } as const;
+};
 
 /** the name with its red r; `height` is the height of the whole drawing, caret and all */
 export function OgWordmark({ height, color = C.ink, mistake = C.red }: { height: number; color?: string; mistake?: string }) {

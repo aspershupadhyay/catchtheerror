@@ -1,6 +1,6 @@
 import { LESSONS } from "@/lib/courses";
 import { CREAM } from "@/lib/dig/strata";
-import { C, og, OgWordmark, OG_SIZE } from "@/lib/og";
+import { C, og, ogTitle, OgWordmark, OG_SIZE } from "@/lib/og";
 import { placeOf } from "@/lib/plan";
 
 export const dynamic = "force-static";
@@ -17,7 +17,7 @@ export default async function Image({ params }: { params: Promise<{ course: stri
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: rock.bg, color: rock.fg, padding: 68, fontFamily: "Serif" }}>
       <OgWordmark height={62} color={rock.fg} mistake={rock.fg === CREAM ? C.yellow : C.red} />
       <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-        <div style={{ display: "flex", fontSize: l.title.length > 40 ? 76 : 96, lineHeight: 1.02, letterSpacing: -2.4 }}>{l.title}</div>
+        <div style={ogTitle(l.title, 40)}>{l.title}</div>
         <div style={{ display: "flex", fontSize: 38, lineHeight: 1.3 }}>{l.question}</div>
       </div>
       <div style={{ display: "flex", fontSize: 30 }}>{title}</div>
