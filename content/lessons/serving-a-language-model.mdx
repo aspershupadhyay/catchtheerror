@@ -1,6 +1,6 @@
 export const meta = {
   slug: "serving-a-language-model",
-  title: "How one language model answers thousands of people",
+  title: "Serving: how one language model answers thousands of people",
   description:
     "Why there’s a pause and then a stream of words, how a model avoids reading everything twice, and how one graphics card talks to dozens of people.",
   question: "What happens between an API call and the reply?",
@@ -42,7 +42,7 @@ You can’t save half of anything until you know where it’s going. So follow o
 
 <Flow
   label="One call, from the outside"
-  lanes={["Your app", "Front desk", "Model"]}
+  lanes={["Your app", "Server", "Model"]}
   steps={[
     { from: 0, to: 1, says: "The prompt" },
     { from: 1, to: 1, says: "Waits for a place" },
@@ -55,7 +55,7 @@ You can’t save half of anything until you know where it’s going. So follow o
   caption="The pause you feel is the first four steps. After that, each token is sent the moment it’s made, which is why chatbots seem to type."
 />
 
-Reading and writing are different jobs. The whole prompt is there from the start, so the model can work on every token of it side by side. The reply can only be made one token at a time, because each one depends on the one before. On one core of our own processor, a small model called SmolLM2 took 0.37 seconds to read 400 tokens. Writing took about 0.05 seconds for each token after that.
+Running a trained model to get an answer is called **inference**, and it has two halves: reading, called **prefill**, and writing, called **decode**. The whole prompt is there from the start, so the model can work on every token of it side by side. The reply can only be made one token at a time, because each one depends on the one before. On one core of our own processor, a small model called SmolLM2 took 0.37 seconds to read 400 tokens. Writing took about 0.05 seconds for each token after that.
 
 But hold on. To write token 401 it needs all 400 before it. Why doesn’t that take another 0.37?
 
@@ -109,9 +109,9 @@ notes on : 1.2 seconds
 
 Your times will be different from ours. You’ll see the gap all the same, and it grows with the length of the chat.
 
-The notes aren’t free either. This tiny model keeps 23,040 bytes for every token. For a model a hundred times the size, Llama 13B, the notes on one long chat can take 1.7 gigabytes. Forty of those would fill most of a big graphics card, so memory is what decides how many people it can talk to at once.
+The notes aren’t free either. This tiny model keeps 23,040 bytes for every token: a key and a value of 192 numbers each, in each of 30 layers, at 2 bytes a number. For a model a hundred times the size, Llama 13B, the notes on one long chat can take 1.7 gigabytes. Forty of those would fill most of a big graphics card, so memory is what decides how many people it can talk to at once.
 
-That’s where the waste was. A server didn’t know how long a reply would be, so it set aside room for the longest one possible, and most replies are short. The Berkeley program hands out memory in small blocks, as it’s needed. The waste went from more than half to under 4%.
+That’s where the waste was. A server didn’t know how long a reply would be, so it set aside room for the longest one possible, and most replies are short. The Berkeley program, **vLLM**, hands out memory in small blocks, as it’s needed. The waste went from more than half to under 4%.
 
 ## Batching: write for many people in one step
 
@@ -154,20 +154,20 @@ The second trick matters as much as the first. If everybody had to wait for the 
   from={0}
   to={250}
   note={{ at: 32, text: "12 times as many as one alone" }}
-  caption="One core, one small model. Each person waits a bit longer for each token, 0.14 seconds where it was 0.05, and the machine gets twelve times as much done."
+  caption="One core, one small model. Each person waits nearly three times as long for each token, 0.14 seconds where it was 0.05, and the machine gets twelve times as much done. Engineers call that worse latency and better throughput."
   source="SmolLM2-135M-Instruct, December 2026"
 />
 
-<Key>It reads once and keeps notes, then writes for everybody at the same time. The notes take memory, and memory sets how many people fit.</Key>
+<Key>The model reads a prompt once, keeps its notes in the KV cache, and writes for many people in the same step. The cache takes memory, and memory sets how many people fit.</Key>
 
 <Mistake title="“Twice the users need twice the graphics cards.”">
-It’s true of taxis. A model works more like a bus: until it’s full, one more passenger costs almost nothing. Chatbot Arena’s crowd grew and its cards were halved. When a card really is full, the first thing to look at is what its memory is doing.
+It’s true of taxis. A model works more like a bus: until it’s full, one more passenger hardly slows the others down. Chatbot Arena’s crowd grew and its cards were halved. When a card really is full, the first thing to look at is what its memory is doing.
 </Mistake>
 
 <AtWork>
-Ask any AI service for two numbers, because one hides the other: the time to the first token, and the tokens per second after that. People feel the first. The second decides how long a page takes.
+Ask any AI service for two numbers, because one hides the other: the time to first token, or **TTFT**, and the tokens per second after that. People feel the first. The second decides how long a page takes.
 
-There’s a cheap way to improve the first. If two prompts begin the same, the notes on that beginning can be used again, and the big providers charge less for the part they reuse. It only counts from the very first token, so put what never changes at the top, such as your instructions and your examples, and put the customer’s question last. Look for a date or a user’s name in the opening line. One of those up there makes every prompt new from the start.
+There’s a cheap way to improve the first. If two prompts begin the same, the notes on that beginning can be used again. It’s called **prompt caching**, and the big providers charge less for the part they reuse. It only counts from the very first token, so put what never changes at the top, such as your instructions and your examples, and put the customer’s question last. Look for a date or a user’s name in the opening line. One of those up there makes every prompt new from the start.
 </AtWork>
 
 <Quiz

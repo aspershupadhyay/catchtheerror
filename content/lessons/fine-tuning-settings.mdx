@@ -5,10 +5,10 @@ export const meta = {
     "How big each step is, and when you stop. Teach a tiny network 6 + 2 and watch it forget 6 + 1, then find the settings that let our small AI keep both.",
   question: "Which settings matter most when you fine-tune?",
   answer:
-    "How big each step is, and when you stop. Both decide how hard you push a model that already knows something, and pushing too hard makes it memorise your examples and forget the rest. Use a small step size, save copies as you go, and keep the one that does best on examples it hasn’t seen.",
+    "How big each step is, and when you stop. Both decide how hard you push a model that already knows something, and pushing too hard makes it memorise your examples and forget the rest. Use a small learning rate, save copies as you go, and keep the one that does best on examples it hasn’t seen.",
   learn: [
     "read two curves and pick the moment to stop",
-    "choose a first step size, with and without LoRA",
+    "choose a first learning rate, with and without LoRA",
     "stop a model forgetting what it already knew",
   ],
   template: "idea",
@@ -37,7 +37,7 @@ A fine-tune is that second lesson. The model arrives knowing a great deal, you t
 
 ## See a network forget in ten seconds
 
-This is the same experiment on a network with 50 neurons in the middle. The first block sets it up.
+This is the same experiment on a network with 50 neurons in the middle. The first block sets it up. `old` is the ones without 1 + 2 and 2 + 1, which are in both lists.
 
 ```python file=ones.py
 import torch
@@ -99,7 +99,7 @@ rounds  ones  twos  6 + 1
    100    0%  100%  8
 ```
 
-Thirty-seven years on, in a library that didn’t exist, it gives the same wrong answer.
+By round 30 it knows every two and has lost four out of five of the ones, and 6 + 1 is 8, as it was in 1989. This is called **catastrophic forgetting**.
 
 ## Watch what it learns and what it forgets
 
@@ -119,9 +119,9 @@ Here’s our small GPT learning 1,152 dinosaurs. It had read 88,331 other animal
   caption="Lower is better. 64 names a step, so 18 steps is once through the list."
 />
 
-Two things go wrong, at different times. From about step 125 the dinosaurs stop getting better, and after 200 they get worse: it’s memorising the list. That one you’d spot. But the other animals were getting worse from the first step, and if you only measured dinosaurs you’d never know.
+Two things go wrong, at different times. From about step 125 the dinosaurs stop getting better, and after 200 they get worse: it’s **overfitting**, learning the list by heart. That one you’d spot. But the other animals were getting worse from the first step, and if you only measured dinosaurs you’d never know.
 
-So the setting that matters most isn’t set before you start. Save a copy every so often, and keep the one that does best on examples it hasn’t seen.
+So the setting that matters most isn’t set before you start. Save a copy, or **checkpoint**, every so often, and keep the one that does best on examples it hasn’t seen. That’s **early stopping**.
 
 ## Choose a learning rate that won’t break it
 
@@ -141,7 +141,7 @@ The [learning rate](/learn/ai/learning-rate) matters more here than it did in tr
   x="training steps"
   y="loss on hidden dinosaurs"
   from={1.5}
-  to={2.2}
+  to={2.3}
   caption="Lower is better. Everything else is the same in all five. Before fine-tuning, other animals scored 1.74 on the sample used here."
 />
 
@@ -155,18 +155,18 @@ A bigger step gets you there sooner and leaves you less time to notice you’ve 
     ["What was trained", "all 65 billion", "a LoRA beside them"],
     ["Learning rate", "0.00001", "0.0001"],
     ["Examples", "1,000", "9,209"],
-    ["Examples in a step", "32", "16"],
-    ["Times through the list", "15, kept a copy from 5 to 10", "about 3"],
+    ["Batch size (examples in a step)", "32", "16"],
+    ["Epochs (times through the list)", "15, kept a copy from 5 to 10", "about 3"],
   ]}
   mark={1}
   caption="Start from numbers like these, from somebody with a model your size, and change one thing at a time."
 />
 
-Two you can worry about less. The rank of a LoRA hardly mattered in the QLoRA team’s tests, or in the later ones, as long as there’s room for what you’re teaching. And put the LoRA beside every layer. Doing only the attention layers, which was the first advice, comes out worse.
+You can worry less about the rank of a LoRA. It hardly mattered in the QLoRA team’s tests, or in the later ones, as long as there’s room for what you’re teaching. Which layers you cover does matter, so put the LoRA beside every one. Doing only the attention layers, which was the first advice, comes out worse.
 
 ## Mix in some of the old examples
 
-The psychologists’ network forgot the ones because nobody showed it any. So show it some. In each step, we slipped in a few of the animals it had already read:
+The psychologists’ network forgot the ones because nobody showed it any. So show it some, which is called **rehearsal**, or **replay**. In each step, we slipped in a few of the animals it had already read:
 
 <DataTable
   cols={["What it trained on", "Dinosaurs", "Other animals"]}

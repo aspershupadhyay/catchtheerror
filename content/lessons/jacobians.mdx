@@ -69,7 +69,7 @@ That’s the Jacobian for softmax. It’s named after the mathematician Carl Jac
   ]}
 />
 
-The pattern in the grid tells you what kind of step you’re looking at. When each output depends only on its own input, the slopes sit on the line from corner to corner and everything else is zero.
+The pattern in the grid tells you what kind of step you’re looking at. When each output depends only on its own input, the slopes sit on the line from corner to corner, the **diagonal**, and everything else is zero.
 
 <Grid
   label="Two kinds of step"
@@ -82,10 +82,10 @@ The pattern in the grid tells you what kind of step you’re looking at. When ea
 
 ## Send a gradient back through the grid
 
-Say the right word was mat. The loss only looks at mat’s chance, so the [gradient](/learn/ai/gradients) starts there: −1 divided by 0.641 is −1.56. Floor, sofa and moon get none yet. Now push that gradient back through the grid. The gradient at each score is the one at every chance, times how much the score moves that chance, added up.
+Say the right word was mat. The loss is −ln of mat’s chance and looks at nothing else, so the [gradient](/learn/ai/gradients) starts there. The slope of −ln is −1 divided by the chance, and −1 ÷ 0.641 is −1.56. Floor, sofa and moon get none yet. Now push that gradient back through the grid. The gradient at each score is the one at every chance, times how much the score moves that chance, added up.
 
 <Combine
-  label="Blame on the chances, through the grid, to the scores"
+  label="The gradient at the chances, through the Jacobian, to the scores"
   a={[[-1.56, 0, 0, 0]]}
   b={[[23.01, -13.68, -8.3, -1.02], [-13.68, 16.79, -2.76, -0.34], [-8.3, -2.76, 11.27, -0.21], [-1.02, -0.34, -0.21, 1.56]]}
   op="dot"
@@ -127,7 +127,7 @@ print(f"{50257 ** 2 * 4 / 1e9:.1f} GB for GPT-2")
 10.1 GB for GPT-2
 ```
 
-The first line went through the grid (`@` does the multiplying and adding you tapped through above). The second never built it. Every step in a library like PyTorch comes with a shortcut of its own. The forecasters did the same. Their model has about a billion numbers in it now, so its grid would have a billion rows and a billion columns. Instead they wrote a backwards twin for each piece of the model, and using it costs about as much as two or three runs forwards.
+The first line went through the grid (`@` does the multiplying and adding you tapped through above). The second never built it. A row of gradients times a Jacobian is called a **vector-Jacobian product**, or VJP, and every step in a library like PyTorch comes with a shortcut for its own. The forecasters did the same. Their model has about a billion numbers in it now, so its grid would have a billion rows and a billion columns. Instead they wrote a backwards twin for each piece of the model, called its **adjoint**, and using it costs about as much as two or three runs forwards.
 
 <Key>A Jacobian has a slope for every pair of output and input. You use it by pushing one row of gradients through it, and you hardly ever need to write it down.</Key>
 
@@ -136,7 +136,7 @@ It’s the way it’s written in textbooks, grid times grid times grid, and the 
 </Mistake>
 
 <AtWork>
-On a robot arm the whole grid is worth having, because it’s small: how fast does the hand move, in each direction, when each joint turns? When the arm is stretched out straight, the grid goes flat. No joint can push the hand any further out, and near that spot the joints would have to spin absurdly fast to move it at all. Controllers are built to steer clear.
+On a robot arm the whole grid is worth having, because it’s small: how fast does the hand move, in each direction, when each joint turns? When the arm is stretched out straight, no joint can push the hand any further out. That’s called a **singularity**, and near one the joints would have to spin absurdly fast to move the hand in that direction. Controllers are built to steer clear.
 
 If you do need the whole thing in PyTorch, count first. More inputs than outputs: use `jacrev`, which goes backwards, a row at a time. More outputs than inputs: use `jacfwd`, which goes forwards, a column at a time. Both give the same answer, but the wrong one can take far longer.
 </AtWork>
@@ -153,5 +153,5 @@ If you do need the whole thing in PyTorch, count first. More inputs than outputs
 - Erik Andersson and Jean-Noël Thépaut, [ECMWF’s 4D-Var data assimilation system](https://www.ecmwf.int/en/elibrary/80245-ecmwfs-4d-var-data-assimilation-system-genesis-and-ten-years-operations) (2008): the plan for 1993, and the ten years.
 - Marcin Chrust and Sébastien Massart, [Tangent Linear and Adjoint Models](https://events.ecmwf.int/event/498/contributions/5447/attachments/3499/5910/lectureTLAD.pdf) (ECMWF training course): the weather model’s Jacobian, what going back costs, and the same thing in PyTorch.
 - PyTorch, [Jacobians, Hessians, hvp, vhp, and more](https://docs.pytorch.org/functorch/stable/notebooks/jacobians_hessians.html): forwards or backwards, and when each is quicker.
-- Kevin Lynch and Frank Park, [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics) (2017), chapter 5: the Jacobian of a robot arm, and where it goes flat. Free to read.
+- Kevin Lynch and Frank Park, [Modern Robotics](https://hades.mech.northwestern.edu/index.php/Modern_Robotics) (2017), chapter 5: the Jacobian of a robot arm, and its singularities. Free to read.
 </Sources>
