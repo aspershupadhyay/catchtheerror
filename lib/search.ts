@@ -7,9 +7,9 @@ import type { SearchEntry } from "@/lib/search-core";
 // as the library grows (about 150 bytes an entry).
 
 const PAGES: SearchEntry[] = [
-  { kind: "page", title: "All courses", hint: "Every course and where to start", href: "/learn" },
-  { kind: "page", title: "Glossary", hint: "The words, in plain language", href: "/glossary" },
-  { kind: "page", title: "About and house rules", hint: "How every lesson is made", href: "/about", keys: "rules corrections method" },
+  { kind: "page", title: "Every course", hint: "Pick a hole and climb in", href: "/learn" },
+  { kind: "page", title: "Words", hint: "What they mean, in plain language", href: "/glossary", keys: "glossary" },
+  { kind: "page", title: "About", hint: "What you can hold us to", href: "/about", keys: "rules corrections method" },
   { kind: "page", title: "Privacy", hint: "No cookies, no trackers", href: "/privacy" },
 ];
 
@@ -18,9 +18,9 @@ export function buildSearchIndex(): SearchEntry[] {
     ...LESSONS.map((l) => ({
       kind: "lesson" as const,
       title: l.title,
-      hint: `${l.course.title} · ${l.code} · ${l.minutes} min`,
+      hint: l.question,
       href: l.href,
-      keys: `${l.short} ${l.question} ${l.description}`,
+      keys: `${l.short} ${l.course.title} ${l.description}`,
     })),
     ...COURSES.map((c) => ({ kind: "course" as const, title: c.title, hint: c.tagline, href: c.href, keys: c.modules.map((m) => m.title).join(" ") })),
     ...TERMS.map((t) => ({ kind: "term" as const, title: t.term, hint: t.def, href: `/glossary#${t.id}`, keys: t.also })),

@@ -6,10 +6,9 @@ import { Mark } from "@/components/Logo";
 import { SITE } from "@/lib/site";
 import type { ReaderData } from "./types";
 
-// The lesson's two bars, one at a time. At the top of the page the site's menu bar is in charge and the lesson's own
-// bar sits on its first page (Bar): the contents (under 1024px), the arrows that step between the lesson's sections,
-// where you are (the course / the part) and the settings behind the gear (reading mode, sound, text size). Once you're
-// reading, the site's bar steps back and Top takes its place: the mark, the lesson, and the same controls.
+// The lesson's two bars, one at a time. Over the text, Bar: the contents (under 1024px), the arrows that step between
+// the lesson's sections, and the settings behind the gear (reading mode, sound, text size). Once the band has scrolled
+// away, Top stays at the top of the window with the mark, the lesson's title and the same controls.
 
 const Svg = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 18 18" aria-hidden="true">
@@ -101,23 +100,18 @@ function Gear(p: Pick<Controls, "tools" | "read" | "big" | "mute" | "onGear" | "
   );
 }
 
-/** On the lesson's first page: the contents, the section arrows, where you are and the settings. */
+/** Over the text: the contents, the section arrows and the settings. */
 export default function Bar(p: Controls) {
   return (
     <div className="rd-bar">
       <Menu menu={p.menu} onMenu={p.onMenu} />
       <Arrows {...p} />
-      <nav aria-label="Where you are" className="rd-crumb">
-        <Link href={p.data.course.href}>{p.data.course.title}</Link>
-        <i aria-hidden="true">/</i>
-        <span>{p.data.group}</span>
-      </nav>
       <Gear {...p} />
     </div>
   );
 }
 
-/** Once you're reading: the menu bar's place, taken by the lesson. Hidden from everyone until then. */
+/** Once you're reading. Hidden from everyone until then. */
 export function Top(p: Controls & { shown: boolean }) {
   return (
     <div className="rd-top" data-on={p.shown} inert={!p.shown}>

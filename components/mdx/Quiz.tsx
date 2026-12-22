@@ -19,7 +19,7 @@ export default function Quiz({ question, options, answer, explain }: { question:
     <form
       ref={form}
       data-checkpoint
-      className="quiz overflow-hidden rounded-lg bg-sheet shadow-paper ring-1 ring-line"
+      className="quiz overflow-hidden rounded-lg inked"
       onSubmit={(e) => {
         e.preventDefault();
         if (picked === null) return;
@@ -32,9 +32,7 @@ export default function Quiz({ question, options, answer, explain }: { question:
     >
       <fieldset className="min-w-0 px-5 pt-5 sm:px-6 sm:pt-6">
         <legend className="contents">
-          <span className="label flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-blue" aria-hidden="true" /> check yourself
-          </span>
+          <span className="label block">One last thing</span>
           <span className="mt-2.5 block font-normal tracking-snug text-[1.25em] leading-snug text-ink">
             <Raised>{question}</Raised>
           </span>
@@ -66,7 +64,7 @@ export default function Quiz({ question, options, answer, explain }: { question:
                   className="sr-only"
                 />
                 <span
-                  className={`grid size-6 flex-none place-items-center rounded-[6px] font-mono text-2xs font-medium ring-1 ${
+                  className={`grid size-6 flex-none place-items-center rounded-[6px] text-2xs font-head ring-1 ${
                     isAnswer
                       ? "bg-green text-sheet ring-green"
                       : isMiss

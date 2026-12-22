@@ -148,7 +148,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <span className="text-ui font-medium tracking-tight">Studio</span>
             </Link>
             <span className="flex-1" />
-            <ThemeSwitch />
+            <ThemeSwitch className="grid size-9 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-ink/[0.06] hover:text-ink" />
           </header>
           {drawer ? (
             <div className="fixed inset-0 z-[80] lg:hidden">
@@ -284,7 +284,7 @@ function Rail({ groups, current, open, user, github, onFold }: { groups: Group[]
         ) : null}
         <div className={open ? "flex items-center gap-1 border-t border-line pt-3" : "flex flex-col items-center gap-1 border-t border-line pt-3"}>
           {user ? <AccountMenu user={user} open={open} /> : <span className="h-11 flex-1" />}
-          <ThemeSwitch />
+          <ThemeSwitch className="grid size-9 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-ink/[0.06] hover:text-ink" />
         </div>
       </div>
     </div>

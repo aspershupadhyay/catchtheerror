@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function StudioLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-svh bg-desk text-ink">{children}</div>;
+  return <div className="studio min-h-svh">{children}</div>;
 }

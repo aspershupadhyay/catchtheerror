@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { globSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contrast, HUES, oklchHex, toneHex } from "@/lib/color";
+import { PLAN_LIMITS } from "@/lib/content-schema";
+import { COURSES } from "@/lib/courses";
+import { contrastOf, strata } from "@/lib/dig/strata";
+import { planOf } from "@/lib/plan";
 
-// The design rules in docs/design-system.md, enforced. Drawings (lesson covers, course art, the home desk) are
-// illustrations, scaled with their container, so they may use their own sizes.
-const DRAWINGS = ["components/Cover.tsx", "components/CourseArt.tsx", "components/home/Artifacts.tsx"];
-const files = globSync(["app/**/*.tsx", "components/**/*.tsx", "mdx-components.tsx"]).filter((f) => !DRAWINGS.includes(f));
+// The design rules in docs/design-system.md, enforced.
+const files = globSync(["app/**/*.tsx", "components/**/*.tsx", "mdx-components.tsx"]);
 
 const offenders = (re: RegExp) =>
   files.flatMap((f) =>
@@ -25,8 +27,22 @@ describe("design rules", () => {
   it("uses only the weight scale: no ad-hoc weights", () => {
     expect(offenders(/\bfont-(?:\[\d+\]|semibold|bold|extrabold|black)\b/g)).toEqual([]);
   });
-  it("keeps the hero size to the home page's first screen", () => {
-    expect(offenders(/\btext-hero\b/g).filter((o) => !o.startsWith("components/home/Draw.tsx"))).toEqual([]);
+  it("draws every layer and animal from the data, never from a colour typed into a component", () => {
+    expect(offenders(/#[0-9a-f]{6}\b/gi).filter((o) => /^(components\/dig|app\/\((site|reader)\))/.test(o))).toEqual([]);
+  });
+});
+
+describe("the rock", () => {
+  // as many layers as a course may have, plus both side tunnels
+  const sides = [...Array(PLAN_LIMITS.parts).fill(false), true, true];
+  it.each(strata(sides).map((r, i) => [i + 1, r] as const))("layer %i: its words read at 4.5:1 or better", (_, r) => {
+    expect(contrastOf(r.fg, r.bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  it("gives neighbouring layers different colours", () => {
+    for (const c of COURSES) {
+      const rocks = planOf(c.slug).layers.map((l) => l.rock);
+      rocks.slice(1).forEach((r, i) => expect(r.bg, `${c.slug}, layer ${i + 2}`).not.toBe(rocks[i].bg));
+    }
   });
 });
 

@@ -158,6 +158,17 @@ describe("content operations (against a fake GitHub)", () => {
     expect(gh.prs[0].body).toContain("Nothing is live until this is published");
   });
 
+  it("keeps what each layer's AI says when a course is replanned", async () => {
+    const before = snapshot.courses.ai.modules as Parameters<typeof content.keepLayers>[0];
+    // a plan that only names the parts, the way Claude sends one
+    const plain = before.map(({ title, blurb, lessons }) => ({ title, blurb, lessons }));
+    expect(content.keepLayers(before, plain)).toEqual(before);
+    const [a, b] = content.keepLayers(before, [{ ...plain[1], says: "{Moo}." }, { ...plain[2], title: "A new name" }]);
+    expect(a).toMatchObject({ says: "{Moo}.", dino: before[1].dino });
+    expect(before[2].says).toBeTruthy();
+    expect(b.says).toBeUndefined(); // a renamed part is a new layer
+  });
+
   it("keeps colour and cover decisions to editors", async () => {
     await expect(content.createCourse(env, writer, { title: "x", short: "x", tagline: "x", description: "x", tone: "sky", art: "plain" })).rejects.toThrow(/editor/);
     await expect(content.setCover(env, writer, "web", { art: "stack" })).rejects.toThrow(/editor/);

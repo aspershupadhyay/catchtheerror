@@ -1,5 +1,7 @@
-import { LESSONS, courseBySlug } from "@/lib/courses";
-import { C, og, OgWordmark, OG_SIZE, TONE } from "@/lib/og";
+import { LESSONS } from "@/lib/courses";
+import { CREAM } from "@/lib/dig/strata";
+import { C, og, OgWordmark, OG_SIZE } from "@/lib/og";
+import { placeOf } from "@/lib/plan";
 
 export const dynamic = "force-static";
 export const size = OG_SIZE;
@@ -9,19 +11,16 @@ export const generateStaticParams = () => LESSONS.map((l) => ({ course: l.course
 
 export default async function Image({ params }: { params: Promise<{ course: string; lesson: string }> }) {
   const p = await params;
-  const l = courseBySlug(p.course)!.lessons.find((x) => x.slug === p.lesson)!;
+  const l = LESSONS.find((x) => x.slug === p.lesson)!;
+  const { rock, title } = placeOf(l).layer;
   return og(
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: TONE[l.course.tone], color: C.ink, padding: 72, fontFamily: "Serif" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <span style={{ fontFamily: "Mono", fontSize: 24, opacity: 0.7 }}>{`${l.course.title.toLowerCase()} · lesson ${l.code} · ${l.minutes} min · free`}</span>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: rock.bg, color: rock.fg, padding: 68, fontFamily: "Serif" }}>
+      <OgWordmark height={62} color={rock.fg} mistake={rock.fg === CREAM ? C.yellow : C.red} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+        <div style={{ display: "flex", fontSize: l.title.length > 40 ? 76 : 96, lineHeight: 1.02, letterSpacing: -2.4 }}>{l.title}</div>
+        <div style={{ display: "flex", fontSize: 38, lineHeight: 1.3 }}>{l.question}</div>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
-        <div style={{ display: "flex", fontSize: l.title.length > 40 ? 76 : 92, lineHeight: 1.02, letterSpacing: -2.2 }}>{l.title}</div>
-        <div style={{ display: "flex", fontSize: 34, lineHeight: 1.3, opacity: 0.8 }}>{l.question}</div>
-      </div>
-      <div style={{ display: "flex" }}>
-        <OgWordmark height={76} color={C.ink} />
-      </div>
+      <div style={{ display: "flex", fontSize: 30 }}>{title}</div>
     </div>,
   );
 }

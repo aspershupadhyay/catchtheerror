@@ -2,10 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 // Production checks that go beyond "the page loads": every screen width, accessibility in both colour schemes,
-// the generated covers, and what the home page downloads. Desktop project only: each test sets its own viewport.
+// and what the home page downloads. Desktop project only: each test sets its own viewport.
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "sets its own viewport"));
 
-const KEY = ["/", "/learn", "/learn/web", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/glossary", "/about"];
+const KEY = ["/", "/learn", "/learn/ai", "/learn/web", "/learn/ai/counting-letters", "/learn/ai/how-far-back", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/glossary", "/about", "/brand", "/privacy", "/no-such-page"];
 const WIDTHS = [320, 375, 414, 768, 1024, 1280, 1440, 1920, 2560];
 
 for (const path of KEY) {
@@ -36,24 +36,6 @@ for (const path of KEY) {
   }
 }
 
-test("every book cover is served and drawn", async ({ page, request }) => {
-  await page.goto("/learn", { waitUntil: "networkidle" });
-  const srcs = await page.$$eval('img[src^="/covers/"]', (imgs) => [...new Set(imgs.map((i) => i.getAttribute("src")!))]);
-  expect(srcs.length).toBeGreaterThanOrEqual(2);
-  for (const src of srcs) {
-    const res = await request.get(src);
-    expect(res.status(), src).toBe(200);
-    expect(res.headers()["content-type"], src).toContain("image/svg+xml");
-    expect((await res.text()).length, src).toBeGreaterThan(2000);
-  }
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.waitForTimeout(400);
-  const broken = await page.$$eval('img[src^="/covers/"]', (imgs) =>
-    (imgs as HTMLImageElement[]).filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.src),
-  );
-  expect(broken).toEqual([]);
-});
-
 test("the home page downloads only what it shows", async ({ page }) => {
   const seen: string[] = [];
   page.on("request", (r) => seen.push(r.url()));
@@ -65,8 +47,6 @@ test("the home page downloads only what it shows", async ({ page }) => {
     }
   });
   await page.waitForLoadState("networkidle");
-  // the word list behind the name box is 700KB: only for people who use it
-  expect(seen.filter((u) => u.includes("/data/"))).toEqual([]);
   // the italic is 100KB: nothing on the home page may set italic text
   expect(seen.filter((u) => u.includes("newsreader-italic"))).toEqual([]);
   // scrolling past a link does not fetch its page (components/SmartLink.tsx); only the menu bar keeps its pages ready

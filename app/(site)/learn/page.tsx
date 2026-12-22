@@ -1,111 +1,71 @@
 import type { Metadata } from "next";
-import Link from "@/components/SmartLink";
-import Cover from "@/components/Cover";
+import type { CSSProperties } from "react";
+import { Bones, Scene } from "@/components/dig/Pictures";
+import { Edge, rockVars } from "@/components/dig/Rock";
 import JsonLd from "@/components/JsonLd";
-import LibraryContents, { type LibCourse } from "@/components/learn/LibraryContents";
-import { CourseCover } from "@/components/Tiles";
-import { toneVars } from "@/lib/color";
-import { COURSES, LESSONS } from "@/lib/courses";
+import Link from "@/components/SmartLink";
+import copy from "@/content/dig.json";
+import { COURSES } from "@/lib/courses";
+import { fill } from "@/lib/dig/words";
+import { planOf } from "@/lib/plan";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute } from "@/lib/site";
 
+// Every course with something in it to read, each as a hole you can climb into: its colours top to bottom, and the
+// first skeleton you'd meet.
+
 export const metadata: Metadata = {
-  title: "Courses: learn how technology works, free",
-  description:
-    "Free courses on how AI and the web work. Every lesson in reading order, each one answering one question in about ten minutes.",
+  title: "Every course",
+  description: `Free courses on how AI and the web work: ${COURSES.map((c) => c.title).join(", ")}. Every lesson is one question, answered in plain words.`,
   alternates: { canonical: "/learn" },
 };
 
-const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-export default function Learn() {
-  const minutes = LESSONS.reduce((s, l) => s + l.minutes, 0);
-  const updated = LESSONS.map((l) => l.updated ?? l.published).sort().at(-1);
-
-  const courses: LibCourse[] = COURSES.map((c, i) => ({
-    n: i + 1,
-    slug: c.slug,
-    title: c.title,
-    href: c.href,
-    style: toneVars(c.tone),
-    written: c.lessons.length,
-    total: c.total,
-    book: <CourseCover course={c} className="w-full" />,
-    parts: c.modules.map((m) => ({
-      n: m.n,
-      title: m.title,
-      rows: m.entries.map((e) =>
-        e.kind === "lesson"
-          ? {
-              key: e.lesson.slug,
-              code: e.lesson.code,
-              title: e.lesson.title,
-              minutes: e.lesson.minutes,
-              href: e.lesson.href,
-              cover: <Cover slug={e.lesson.slug} className="w-full -rotate-2" />,
-            }
-          : { key: `${c.slug}-${e.planned.code}`, code: e.planned.code, title: e.planned.title },
-      ),
-    })),
-  }));
-
-  const shelf = (
-    <nav aria-label="Courses" className="mt-11">
-      <ul className="-mx-gutter flex snap-x scroll-px-gutter gap-5 overflow-x-auto border-b border-line-2 px-gutter pb-5 sm:mx-0 sm:flex-wrap sm:items-start sm:justify-center sm:gap-x-8 sm:gap-y-6 sm:overflow-visible sm:px-0">
-        {COURSES.map((c) => (
-          <li key={c.slug} className="w-[104px] flex-none snap-start">
-            <Link href={`#course-${c.slug}`} className="group block text-center no-underline">
-              <CourseCover
-                course={c}
-                className="w-full drop-shadow-[0_10px_12px_rgb(30_24_16/0.16)] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:-rotate-1 motion-reduce:transition-none"
-              />
-              <span className="mt-2 block text-code font-medium leading-[18px] text-ink">{c.title}</span>
-              <span className="mt-0.5 block whitespace-nowrap font-mono text-2xs uppercase tracking-[0.02em] text-muted">
-                {c.lessons.length} {c.lessons.length === 1 ? "lesson" : "lessons"}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-
+export default function LearnPage() {
+  const t = copy.library;
   return (
     <>
-      <section className="wrap pb-6 pt-12 md:pt-16">
-        <div className="mx-auto max-w-[760px] text-center">
-          <h1 className="head text-h1">Contents.</h1>
-          <p className="mx-auto mt-3 max-w-[44ch] text-lede text-ink-2">Every lesson in every course, in reading order, on one page.</p>
+      <section className="sky">
+        <Scene name="library" />
+        <div>
+          <h1>{t.title}</h1>
+          <p>{t.lead}</p>
         </div>
-        <LibraryContents
-          courses={courses}
-          shelf={shelf}
-          facts={[
-            ["Courses", String(COURSES.length)],
-            ["Lessons", String(LESSONS.length)],
-            ["Reading time", `${minutes} min`],
-            ["Last updated", updated ? DATE.format(new Date(updated)) : "Not yet"],
-          ]}
-        />
-        <p className="mt-10 flex items-center justify-center gap-3 text-center font-mono text-2xs uppercase tracking-[0.12em] text-muted">
-          <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
-          End of contents
-          <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
-        </p>
       </section>
-
+      <ol className="holes">
+        {COURSES.map((c, i) => {
+          const plan = planOf(c.slug);
+          // each course borrows the rock of a different layer, so no two bands are the same colour
+          const rock = plan.layers[Math.min(i * 2, plan.layers.length - 1)].rock;
+          const first = plan.layers[0];
+          return (
+            <li key={c.slug} style={rockVars(rock)} className="layer">
+              <Edge i={i} />
+              <div className="cave">
+                <div>
+                  <h2>{c.title}</h2>
+                  <div className="strip" aria-hidden="true">
+                    {plan.layers.map((l) => (
+                      <i key={l.id} style={{ "--c": l.rock.bg } as CSSProperties} />
+                    ))}
+                  </div>
+                  <p className="why">
+                    {c.tagline} {fill(t.ready, { ready: plan.ready, total: plan.total })}
+                  </p>
+                  <Link className="go" href={c.href}>
+                    {t.go}
+                  </Link>
+                </div>
+                <figure>
+                  <Bones rock={rock} dino={first.dino} lessons={first.lessons.map((x) => x.slug)} />
+                </figure>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
       <JsonLd
         data={graph(
-          {
-            "@type": "ItemList",
-            name: "Courses",
-            itemListElement: COURSES.map((c, i) => ({
-              "@type": "ListItem",
-              position: i + 1,
-              url: absolute(c.href),
-              name: c.title,
-            })),
-          },
+          { "@type": "ItemList", name: "Courses", itemListElement: COURSES.map((c, i) => ({ "@type": "ListItem", position: i + 1, url: absolute(c.href), name: c.title })) },
           breadcrumbs([
             { name: "Home", path: "/" },
             { name: "Courses", path: "/learn" },

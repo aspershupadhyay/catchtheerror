@@ -1,15 +1,13 @@
 import { MARK } from "@/lib/brand-paths";
 import { toneHex } from "@/lib/color";
-import { COURSES, LESSONS, type Tone } from "@/lib/courses";
-import type { CoverArt } from "@/lib/content-schema";
+import type { Tone } from "@/lib/courses";
 
-// Book covers, generated. Each course and each written lesson gets a notebook: a cloth spine, a page block, an index
-// tab and an elastic band, with a printed drawing of its one idea on the front. The drawing is halftone, the way a
-// risograph prints: dots that grow where the ink is heavy. A little paper grain on top, and one red element per
-// cover, the error the brand is named for.
+// The studio's notebook covers, generated. The public site draws dinosaurs instead (components/dig), so these are only
+// seen in the studio, on its shelf and in its cover picker: a cloth spine, a page block, an index tab and an elastic
+// band, with a halftone drawing of one idea on the front and one red element, the error the brand is named for.
 //
-// They're SVG files at /covers/<key>.svg (see app/covers), with a transparent background, so they sit on any
-// surface and cast their own shadow. The title is set in HTML on top (components/Cover.tsx), in the site's fonts.
+// They're SVG files at /covers/art-<art>-<tone>.svg (see app/covers), with a transparent background. The title is set
+// in HTML on top (components/studio/BookPreview.tsx).
 
 const W = 300;
 const H = 380;
@@ -363,38 +361,6 @@ ${mark}
 }
 
 // ------------------------------------------------------------------------------------------------ the catalogue
-// Every course and written lesson gets a cover. Which drawing and which colour is data: a course's `cover.art` and
-// `tone` in content/courses/<slug>.json, a lesson's `cover` in its meta. So the studio and the MCP server can set a
-// cover by picking from the library above, without touching this file.
-export type CoverMeta = { key: string; tone: Tone; title: string; kicker: string; deep: string; src: string; art: CoverArt };
-
-function metaFor(key: string): CoverMeta | null {
-  const [kind, ...rest] = key.split("-");
-  const slug = rest.join("-");
-  if (kind === "course") {
-    const i = COURSES.findIndex((c) => c.slug === slug);
-    if (i < 0) return null;
-    const c = COURSES[i];
-    return { key, tone: c.tone, title: c.short, kicker: `course ${String(i + 1).padStart(2, "0")}`, deep: toneHex(c.tone, "deep"), src: `/covers/${key}.svg`, art: c.cover.art };
-  }
-  if (kind === "lesson") {
-    const l = LESSONS.find((x) => x.slug === slug);
-    if (!l?.cover) return null;
-    return { key, ...l.cover, deep: toneHex(l.cover.tone, "deep"), src: `/covers/${key}.svg` };
-  }
-  return null;
-}
-
-export const COVER_KEYS = [...COURSES.map((c) => `course-${c.slug}`), ...LESSONS.filter((l) => l.cover).map((l) => `lesson-${l.slug}`)];
-export const coverMeta = metaFor;
-export const hasLessonArt = (slug: string) => !!LESSONS.find((l) => l.slug === slug)?.cover;
-
-export function coverSvg(key: string) {
-  const m = metaFor(key);
-  if (!m) return null;
-  return book(key, m.tone, m.art === "plain" ? undefined : ARTS[m.art]);
-}
-
 /** Every drawing in every colour, for the studio's cover picker: /covers/art-<art>-<tone>.svg. */
 export const ART_KEYS = Object.keys(ARTS)
   .concat("plain")
@@ -404,25 +370,4 @@ export function artSvg(key: string) {
   const m = /^art-([a-z]+)-([a-z]+)$/.exec(key);
   if (!m || !ART_KEYS.includes(key)) return null;
   return book(key, m[2] as Tone, m[1] === "plain" ? undefined : ARTS[m[1]]);
-}
-
-// ------------------------------------------------------------------------------------------------ reader figures
-// A lesson's drawing alone, off the book, in the chapter reader's ink: its opening figure and its preview card.
-// One file per scheme, so the page stays light (the drawings are tens of KB) and browsers cache them.
-const INK = {
-  light: { cover: "#e9e9ea", edge: "#e9e9ea", deep: "#1c1b1a", vivid: "#1d3fe0", card: "#ffffff" },
-  dark: { cover: "#35353a", edge: "#35353a", deep: "#d9d7d2", vivid: "#8ea2ff", card: "#1b1b1d" },
-} as const;
-
-export const FIG_KEYS = LESSONS.filter((l) => l.cover).flatMap((l) => [`fig-${l.slug}-light`, `fig-${l.slug}-dark`]);
-export const FIG_SIZE = { w: 372, h: 210 } as const;
-
-export function figSvg(key: string) {
-  const m = /^fig-([a-z0-9-]+)-(light|dark)$/.exec(key);
-  const meta = m ? metaFor(`lesson-${m[1]}`) : null;
-  if (!m || !meta) return null;
-  const p = INK[m[2] as "light" | "dark"];
-  const art = meta.art === "plain" ? (q: Palette) => halftone((x, y) => smooth(180, 360, y) * 0.6, q.deep) : ARTS[meta.art];
-  const body = art(p).split(PAPER).join(p.card);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-56 146 ${FIG_SIZE.w} ${FIG_SIZE.h}" width="${FIG_SIZE.w}" height="${FIG_SIZE.h}">${body}</svg>\n`;
 }

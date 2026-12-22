@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import copy from "@/content/dig.json";
 
 // Levenshtein distance, for "did you mean".
 function dist(a: string, b: string) {
@@ -12,10 +13,11 @@ function dist(a: string, b: string) {
   return d[a.length][b.length];
 }
 
-export default function Suggest({ part, routes = [] }: { part: "path" | "help"; routes?: string[] }) {
+/** "Did you mean /learn/ai?", from the address in the bar. Nothing when no page comes close. */
+export default function Suggest({ routes }: { routes: string[] }) {
   const [path, setPath] = useState("");
   useEffect(() => {
-    // a path like /100% or /%FF isn't valid percent-encoding: show it as typed rather than crash the 404
+    // a path like /100% or /%FF isn't valid percent-encoding: use it as typed rather than crash the 404
     const raw = window.location.pathname;
     let p = raw;
     try {
@@ -26,14 +28,11 @@ export default function Suggest({ part, routes = [] }: { part: "path" | "help"; 
     setPath(p.slice(0, 120));
   }, []);
   if (!path) return null;
-  if (part === "path") return <>{path}</>;
   const best = routes.map((r) => [r, dist(path.toLowerCase(), r)] as const).sort((a, b) => a[1] - b[1])[0];
   if (!best || best[1] > Math.max(4, path.length * 0.5)) return null;
   return (
     <>
-      {"\n   = help: did you mean "}
-      <a href={best[0]}>{best[0]}</a>
-      {"?"}
+      {copy.lost.maybe} <a href={best[0]}>{best[0]}</a>?
     </>
   );
 }

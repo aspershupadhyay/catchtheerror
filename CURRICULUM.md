@@ -1,26 +1,38 @@
 # CURRICULUM.md
 
-How every course here is shaped, and the order they're meant to be taken in. The routes themselves (every module,
-lesson and planned lesson, with the question each one answers) live in [`lib/courses.ts`](lib/courses.ts). They're
-data, so the site, the course pages, the map and this file can't drift apart. The rules for writing a single lesson
-are the house rules in [`lib/principles.ts`](lib/principles.ts), shown on [/about](https://catchtheerror.com/about#how).
+How every course here is shaped, and the order they're meant to be taken in. The routes themselves (every layer,
+lesson and planned lesson, with the question each one answers) are data in `content/courses/<slug>.json`, so the site,
+the course pages and this file can't drift apart.
 
 ## The shape of a course
 
-- **A path from basic to advanced.** Parts run in the order you'd learn them: each one assumes only the parts before
-  it. Up to 16 parts of up to 16 lessons (`PLAN_LIMITS` in `lib/content-schema.ts`). A part's one-line blurb says
-  what you can do after it.
+- **A course is a hole in the ground.** You start on the grass and dig. Every part is a layer, and in the AI course
+  every layer is one thing wrong with the same small AI. It says something wrong at the top of the layer, and the
+  layer's lessons fix it. By the bottom it talks, and you built it.
+- **Nothing arrives before it's needed.** The maths turns up in the layers where the AI can't go on without it, never
+  as a course of its own at the start.
+- **Each layer assumes only the ones above it.** Up to 16 layers of up to 16 lessons (`PLAN_LIMITS` in
+  `lib/content-schema.ts`). A side tunnel (`"side": true`) is worth digging but nothing below depends on it.
+- **A lesson is a bone.** Each layer hides a skeleton (`dino`, drawn from its spelling) with one bone for each lesson.
+  Do them all and it stands up.
 - **Short, plain titles.** A lesson's title is its topic, the way you'd say it: "Tokens", "Gradients", "How DNS
   works". 32 characters at most (`TITLE_MAX`). The question carries the hook, not the title.
-- **One question per lesson.** A lesson is planned when its question is written. If the question doesn't make you
-  curious, the lesson isn't ready to be written.
-- **What's written is what's offered.** The course pages, search and the menu show a part once it has a written lesson
-  and a course once it has a part. The one place that shows the full plan is the pile of books on the home page, where
-  parts with nothing to read yet are in pencil, unwritten lessons aren't links, and the count of each is stated.
-- **About ten minutes per lesson.** If it runs longer, it's two lessons.
-- **Concrete before abstract.** Each lesson opens with something you've seen happen, and only then names the parts.
-- **Each lesson has something to touch:** a chart, a lab or a worked example, and ends with one check question and
-  its sources.
+- **The whole plan is on show, and it says what isn't there.** Unwritten lessons are faint bones and are marked "not
+  made yet"; they're never links. A course goes public once it has a written lesson.
+
+## The rules for one lesson
+
+1. **You go first.** A new lesson starts with something to do, usually a guess that turns out wrong. The explanation
+   comes after, and it's short: what you just did, what the big ones do, what it's called.
+2. **One question.** A lesson is planned when its question is written. If the question doesn't make you curious, the
+   lesson isn't ready to be written. Ten minutes at most; if it runs longer, it's two lessons.
+3. **No word gets past you.** Explain it there and then, or link it to the glossary.
+4. **A source for every number,** at the end of the lesson. Numbers we can count ourselves are counted by the page.
+5. **Start from the wrong idea.** Name the reasonable belief that happens to be false, and show why it's easy to hold.
+6. **Say what we don't know.** If people who are good at this disagree, say so.
+7. **Fix mistakes in public.** Correct the lesson, change its `updated` date, and say what changed.
+
+`houseRules` in `lib/lesson-rules.ts` checks the ones a program can check. The Studio and Claude see the same list.
 
 ## The order
 
@@ -42,28 +54,28 @@ AI from the ground up        Git without fear
 | # | Course | Parts | Lessons planned | Public |
 | - | ------ | ----- | --------------- | ------ |
 | 01 | How the web works | From address to page · Talking HTTP · Inside the browser | 9 | 2 written |
-| 02 | AI from the ground up | The maths you need · Core intuitions · Tensors in code · A network from scratch · Networks that see · More with TensorFlow · How models read · Transformers · Training a language model · Real models, rebuilt · Fine-tuning · Reinforcement learning · Judging models · Agents and safety · From notebook to pipeline · Shipping models | 125 | 5 written |
+| 02 | AI from the ground up | It makes no sense · It can’t tell how wrong it is · It can’t fix itself · It’s only got one brain cell · It takes all night · It’s never seen anything (side) · Its cousin talks funny (side) · It only knows dinosaurs · It loses the thread · It hasn’t read enough · It won’t answer the question · It’ll do anything for a treat · It makes things up · It believes everything it reads · It breaks if you touch it · It only lives on your laptop | 128 | 8 written |
 | 03 | Git without fear | What Git stores · Working with others · Undoing things | 8 | hidden |
 | 04 | Security for builders | Secrets · Access · Attacks | 8 | hidden |
 | 05 | System design, plainly | One machine · Many machines · When things break | 9 | hidden |
 
-The AI course runs from the maths under every model (functions, derivatives, vectors, gradients) through networks
-written by hand, vision, transformers and a small GPT, to rebuilding published models, fine-tuning, reinforcement
-learning, evaluation, agents and running models in production. It covers what paid AI research courses cover, in our
-own order and our own words, and it's free. The five lessons already written sit in their places along that path.
+The AI course covers what paid AI research courses cover, in our own order and our own words, and it's free. Its first
+layer is played: three fixes to a letter model that names dinosaurs. The five older lessons sit in the layers they
+belong to until they're rebuilt the same way.
 
 ## Writing order
 
-1. AI, part 1 (The maths you need), from the top: every later part leans on it, and each lesson stands on its own.
-2. Then AI part 2 and the web course's first part (How DNS works, The padlock), so both open courses have a complete
-   first arc.
-3. Git, Security and System design open when their first part is written.
+1. AI, layer two (It can't tell how wrong it is), then straight down. Each layer picks up the AI where the last left it.
+2. The five older AI lessons, rebuilt so you go first, as the dig reaches them.
+3. The web course's first layer (How DNS works, The padlock).
 
 ## Adding a lesson
 
-1. Write `content/lessons/<slug>.mdx` with its `meta` (title, description, question, myth, minutes, level,
-   published).
-2. Import it in `lib/courses.ts` and add it to `WRITTEN`.
-3. Replace the planned slot (`{ soon, q }`) in its module with the slug. The planned question becomes the lesson's
-   `question`.
-4. Give it a cover in `components/Cover.tsx`, and link any new terms from `lib/glossary.ts`.
+Use the Studio or Claude (docs/admin.md), or by hand:
+
+1. Write `content/lessons/<slug>.mdx` with its `meta` (title, description, question, myth, minutes, level, published).
+2. In the course's file, replace the planned slot (`{ "planned", "question" }`) with the slug. The bone turns yellow.
+3. Link any new terms from `lib/glossary.ts`.
+
+A lesson you play also has `play` in its `meta`, which names a scene in `components/dig/game.ts`. Its words are in
+`content/game.json`, and the MDX is the notes under it.

@@ -1,8 +1,9 @@
 # Working on catchtheerror.com
 
 Read [docs/design-principles.md](docs/design-principles.md) before any design or UI work: it is the owner's taste,
-learned screen by screen, and it overrides habit. The short version: quiet over loud, show don't tell, one grid, one
-type scale, colour as a system, contents over card grids, nothing hardcoded, verify at every width in both modes.
+learned screen by screen, and it overrides habit. The short version: one world on every page (the dinosaurs and the dig),
+loud pictures and a quiet interface, show don't tell, one type scale, colour as a system, no card grids, nothing
+hardcoded, verify at every width in both modes.
 
 ## How the owner wants work done
 
@@ -16,6 +17,8 @@ type scale, colour as a system, contents over card grids, nothing hardcoded, ver
 ## Map
 
 - Design system and rules: `docs/design-system.md`, `styles/globals.css` (`@theme` tokens), `tests/unit/design-rules.test.ts`.
-- Content: `content/` (courses, lessons, glossary), `lib/courses.ts`.
+- The pictures and the game: `components/dig/`, `lib/dig/`, `styles/dig.css`. The site's words: `content/game.json`,
+  `content/dig.json`, `content/site.json`.
+- Content: `content/` (courses, lessons), `lib/glossary.ts`, `lib/courses.ts`, `CURRICULUM.md`.
 - Admin (Studio) and MCP server: `docs/admin.md`, `worker/`, `app/admin/`.
 - Checks: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`.
