@@ -11,7 +11,7 @@ const T = (term: string, area: Term["area"], def: string, extra: { also?: string
 });
 
 export const TERMS: readonly Term[] = [
-  T("1×1 convolution", "AI", "A window one dot wide. It can’t see shapes, so it’s used to boil many maps down to a few before the expensive layers.", { lesson: "inception-network" }),
+  T("1×1 convolution", "AI", "A window one pixel wide. It can’t see shapes, so it’s used to boil many maps down to a few before the expensive layers.", { lesson: "inception-network" }),
   T("Ablation", "AI", "Taking a system apart one piece at a time, to see which piece was doing the work.", { lesson: "reading-an-ai-paper" }),
   T("Activation function", "AI", "The bend a neuron’s answer goes through. Without one, any number of layers is only as good as one.", { lesson: "activation-functions" }),
   T("Adversarial example", "AI", "An input changed on purpose, often too slightly to notice, so that a model gets it wrong.", { lesson: "adversarial-examples" }),

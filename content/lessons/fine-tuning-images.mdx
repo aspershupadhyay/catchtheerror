@@ -26,7 +26,7 @@ Makoto Koike used to design computers for cars. Then he went home to help on his
 He spent three months photographing 7,000 cucumbers she’d graded, trained a network on them for two or three days, and built a sorting machine around it. On photos he’d kept back it was right over 95% of the time. On the farm it was right about 70% of the time.
 </Story>
 
-His network started from nothing. Those 7,000 cucumbers were all it had ever seen. These days you’d [borrow one](/learn/ai/transfer-learning) that has already looked at more than a million photos, and swap its last layer for your own. Then you have to decide about the rest of it. You can leave it exactly as it came, or let some of it change to suit cucumbers. That’s **fine-tuning**, and you can do too much of it.
+His network started from nothing. Those 7,000 cucumbers were all it had ever seen. These days you’d [borrow](/learn/ai/transfer-learning) a **pretrained** network, one that has already looked at more than a million photos, and swap its last layer for your own. Then you have to decide about the rest of it. You can leave it exactly as it came, or let some of it change to suit cucumbers. That’s **fine-tuning**, and you can do too much of it.
 
 <Guess
   question="We borrowed a network and taught it three kinds of leaf. With only its last layer allowed to change, it got 78 in 100 new leaves right. Then we let every layer change, and in much bigger steps. How many did it get right?"
@@ -63,12 +63,12 @@ This is ResNet-18, the network we’re borrowing. Tap the parts.
     { name: "Blocks 1 and 2", note: "673,536 numbers. Corners, stripes and textures. Still useful for nearly any photo." },
     { name: "Block 3", note: "2,099,712 numbers. Bigger patterns, made out of those." },
     { name: "Block 4", note: "8,393,728 numbers, three quarters of the whole network. This is where it’s most tied to the photos it learned from, so it has the most to unlearn.", key: true },
-    { name: "New last layer", note: "1,539 numbers, all random when we start. It turns what block 4 found into three scores: healthy, rust, spot." },
+    { name: "New last layer", note: "1,539 numbers, all random when we start. People call it the head. It turns what block 4 found into three scores: healthy, rust, spot." },
   ]}
   caption="The further down you go, the more a part belongs to the old job. So people unfreeze from the bottom up."
 />
 
-**Freezing** a part means its numbers can’t move. You train the rest around it. Count what each choice sets free:
+**Freezing** a part means its numbers can’t move. You train the rest around it. (The `.eval()` below keeps the averages in its [batch norm](/learn/ai/normalization) as they came, too.) Count what each choice sets free:
 
 ```python file=borrow.py mark=8
 from torch import nn
@@ -113,7 +113,7 @@ We gave it 300 leaves and 60 steps of training, and every 15 steps we checked it
   y="new leaves right, %"
   from={0}
   to={100}
-  caption="Each line is the average of three runs, or two for the last one. The leaves are different each time."
+  caption="Each line is the average of three runs, or two for the last one, with different leaves each time. For the borrowed layers, small steps are a learning rate of 0.0001 and big ones 0.01."
 />
 
 Look at the last two. The same numbers were free to move, and only the size of the step was different. If you get one thing right in fine-tuning, make it that.
@@ -194,12 +194,12 @@ fc: 70%
 layer4 + fc: 83%
 ```
 
-That’s one run, so it’s a few points off the averages above. A frozen part never gets a gradient, so the optimizer leaves it alone, even though it’s on the list.
+That’s one run on one pick of 300 leaves. The first score is 8 points under the average above, so don’t judge by a single run. A frozen part never gets a gradient, so the optimizer leaves it alone, even though it’s on the list.
 
 <Key>Change the last layer first, then as much of the rest as your pictures can pay for, in much smaller steps.</Key>
 
 <Mistake title="“The more of the network you train, the better it gets.”">
-It does if you have enough pictures. With 60, training everything was no better than training the last layer. And there’s a second bill. A team at Stanford compared the two on ten sets of photos where the real world looked different from the training photos. Training everything won by 2 points on familiar photos and lost by 7 on unfamiliar ones. The more you bend a network to fit your photos, the more it forgets about everybody else’s.
+It does if you have enough pictures. With 60, training everything was no better than training the last layer. And there’s a second bill. A team at Stanford compared the two on ten sets of photos where the real world looked different from the training photos, which is called **distribution shift**. Training everything won by 2 points on familiar photos and lost by 7 on unfamiliar ones. The more you bend a network to fit your photos, the more it forgets about everybody else’s.
 </Mistake>
 
 Koike ran into that gap himself: over 95% on his own photos, about 70% on the farm. He put it down to having too few of them.
@@ -207,7 +207,7 @@ Koike ran into that gap himself: over 95% on his own photos, about 70% on the fa
 <AtWork>
 People do this for crops, X-rays, scratched phone screens and shelves in shops. The training takes an afternoon. What takes the week is the test, and it’s where to be fussy: keep back photos from a different day, a different camera or a different building, and never from the same session you trained on.
 
-Then go in order. Train the last layer alone and write down the score. Free the last block, with steps ten to thirty times smaller. Stop when the fussy test stops improving, not when training does.
+Then go in order. Train the last layer alone and write down the score. Free the last block, with steps ten to thirty times smaller. Stop when that fussy test stops improving, not when training does, and keep some photos you only score once, at the very end.
 </AtWork>
 
 <Quiz

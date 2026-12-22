@@ -27,7 +27,7 @@ const terms = new Set(TERMS.map((t) => t.id));
 // Words and habits that make writing sound like nobody wrote it
 const VOICE = [
   [/—/g, "a long dash: use a comma, a full stop or brackets"],
-  [/\b(delve|crucial|pivotal|leverag\w+|seamless\w*|robust|cutting-edge|game.chang\w+|unlock\w*|harness\w*|elevate\w*|realm|tapestry|testament|landscape|embark|empower\w*|supercharg\w+|revolutioni[sz]\w+|groundbreaking|utili[sz]e\w*|myriad|plethora)\b/gi, "a word nobody says out loud"],
+  [/\b(delve|crucial|pivotal|leverag\w+|seamless\w*|robust(?! accuracy)|cutting-edge|game.chang\w+|unlock\w*|harness\w*|elevate\w*|realm|tapestry|testament|landscape|embark|empower\w*|supercharg\w+|revolutioni[sz]\w+|groundbreaking|utili[sz]e\w*|myriad|plethora)\b/gi, "a word nobody says out loud"],
   [/\b(in this lesson|in conclusion|it'?s worth noting|it is important to note|let'?s dive|dive in|deep dive|buckle up|without further ado|in today'?s|ever-evolving|at its core|think of it as|simply put|the bottom line)\b/gi, "filler"],
   [/\bnot (just|only|merely)\b[^.!?\n]{2,60}\b(but|it'?s|also)\b/gi, "“not just X but Y”: say the thing itself"],
   [/(^|[\s(])'[A-Za-z]|[A-Za-z]'(s|t|re|ll|ve|d|m)\b/g, "a straight apostrophe: use ’"],
