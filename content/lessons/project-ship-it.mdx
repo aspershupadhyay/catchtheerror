@@ -1,0 +1,384 @@
+export const meta = {
+  slug: "project-ship-it",
+  title: "Project: ship it",
+  description:
+    "Take the dinosaur-names AI from a folder on a laptop to a running service: tested, packed, released in steps, swapped for a better one, and taken back.",
+  seo: "Deploy a machine learning model end to end: a project",
+  question: "Can you put a model online and keep it there?",
+  answer:
+    "Yes, in six steps: give every model the same shape, put it behind an API with a few tests, pack it in an image, run three copies, let the next version in beside them for a few people, then move everyone over. Before any of it matters, check that you can go back.",
+  learn: [
+    "put a model online with a way forward and a way back",
+    "replace it with a better one while people are using it",
+    "do the same with a model and a list of your own",
+  ],
+  template: "build",
+  myth: "It’s shipped, so it’s finished.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Ship it",
+  cover: { art: "page", tone: "butter", title: "Ship it", kicker: "off the laptop, for good" },
+};
+
+<Story when="June 2022" source="BBC Science Focus" href="https://www.sciencefocus.com/news/dall-e-mini-creator-explains-blurred-faces-going-viral-and-the-future-of-the-project">
+Boris Dayma read OpenAI’s paper about a program that drew pictures from words, and thought he’d “never understand it, it was so complicated”. In July 2021 he entered a competition with a few other people, and they built a small one of their own. It went on a web page, and for most of a year hardly anybody came.
+
+Then the internet found it. “I could handle more traffic,” he said, “but then the traffic would increase again, and I could never keep up.” By the next month people were typing in about five million requests a day.
+</Story>
+
+You can’t plan for that. You can have something online that’s easy to change, so that the day people turn up is a good day. Here’s the whole of this part, done once from beginning to end with our own AI.
+
+<Guess
+  question="You have two models. One counts letters and scores 2.02. The other’s a small neural network, and it’s better, at 1.82. Nothing’s online yet. Which do you put up first?"
+  options={["The better one, because first impressions count", "The simple one, then swap it", "Both, and let people choose"]}
+  answer={1}
+  explain="Google’s guide to machine learning has this as rule 4: “Keep the first model simple and get the infrastructure right.” The first release will have problems, and you want them to be about servers. When you then swap in the better model, you’ve also tested the swap."
+/>
+
+## The whole path
+
+<Blocks
+  label="From a file to a service"
+  parts={[
+    { name: "Two model files", note: "Version 1 counts and version 2 learned. They come in the same shape, so nothing further down can tell them apart." },
+    { name: "One app, three tests", note: "It checks the question, asks the model, and says which version answered." },
+    { name: "Two images", note: "The same app with a different model inside. The model travels with the code, so going back takes both back." },
+    { name: "Three copies of version 1", note: "Kubernetes keeps it at three." },
+    { name: "One copy of version 2 beside them", note: "It gets one question in four until you’ve seen enough.", key: true },
+    { name: "Everyone on version 2", note: "One copy at a time, and nobody’s request is lost." },
+    { name: "Counters and a bell", note: "What people type is counted, so you’ll hear when it stops looking like dinosaurs. That’s what brings you back to the top." },
+  ]}
+  loop={{ from: 0, to: 6, says: "the next model" }}
+  open={4}
+  caption="Tap a step to see what it’s for. Each one has a lesson of its own above this one."
+/>
+
+## 1. Give both models the same shape
+
+Version 1 is the counting AI, looking back two letters:
+
+```python file=make.py
+import numpy as np
+
+LETTERS = ".abcdefghijklmnopqrstuvwxyz"
+names = open("dinosaurs.txt").read().split()
+counts = np.ones((27, 27, 27))
+for name in [n for i, n in enumerate(names) if i % 10 != 9]:
+    a = b = 0
+    for letter in name + ".":
+        c = LETTERS.index(letter)
+        counts[a, b, c] += 1
+        a, b = b, c
+
+np.savez("v1.npz", table=counts / counts.sum(-1, keepdims=True))
+```
+
+Version 2 is the network from the [pipeline project](/learn/ai/project-pipeline), which left you a file called `model.pt`. Opening that takes PyTorch, and we don’t want a gigabyte of PyTorch on the server for 3,571 numbers. So take the numbers out:
+
+```python file=export.py run=no
+import numpy as np
+import torch
+
+was = torch.load("model.pt")
+now = ["letters", "w1", "b1", "w2", "b2"]
+np.savez("v2.npz", **{n: t.numpy() for n, t in zip(now, was.values())})
+```
+
+Then one class that can use either:
+
+```python file=model.py mark=11-12
+import numpy as np
+
+LETTERS = ".abcdefghijklmnopqrstuvwxyz"
+
+class Names:
+    def __init__(self, path):
+        self.w = dict(np.load(path))
+
+    def chances(self, before):
+        w, x = self.w, [LETTERS.index(c) for c in before]
+        if "table" in w:                      # version 1 counted
+            return w["table"][x[1], x[2]]
+        bent = np.tanh(w["w1"] @ w["letters"][x].ravel() + w["b1"])
+        scores = w["w2"] @ bent + w["b2"]     # version 2 learned
+        e = np.exp(scores - scores.max())
+        return e / e.sum()
+
+    def write(self, start, seed):
+        dice, text = np.random.default_rng(seed), "..." + start
+        while len(text) < 21:
+            pick = dice.choice(27, p=self.chances(text[-3:]))
+            if pick == 0:
+                break
+            text += LETTERS[pick]
+        return text[3:]
+```
+
+Moving numbers from one format to another is a fine way to get them in the wrong order. So score the files you’re about to ship, not the ones you trained:
+
+```python file=score.py loose
+from glob import glob
+import numpy as np
+from model import LETTERS, Names
+
+hidden = open("dinosaurs.txt").read().split()[9::10]
+for path in sorted(glob("v*.npz")):
+    ai, costs = Names(path), []
+    for text in ["..." + name + "." for name in hidden]:
+        for i in range(3, len(text)):
+            chances = ai.chances(text[i - 3:i])
+            costs.append(-np.log(chances[LETTERS.index(text[i])]))
+    some = [ai.write("", seed) for seed in range(3)]
+    print(path, f"{np.mean(costs):.3f}", *some)
+```
+
+```output
+v1.npz 2.020 oka lxcyhkvkn detanodbgqodongoyr
+v2.npz 1.821 omaator luaurus deratopelta
+```
+
+1.821 is what the pipeline gave it, so nothing got lost on the way. The better model is also a tenth of the size, 15 KB against 158.
+
+## 2. One app, and three tests
+
+```python file=app.py
+import os
+from fastapi import FastAPI
+from prometheus_client import Counter, make_asgi_app
+from pydantic import BaseModel, Field
+from model import Names
+
+version = os.environ.get("MODEL", "v1")
+ai = Names(f"{version}.npz")
+typed = Counter("typed", "Letters people typed", ["letter"])
+
+class Ask(BaseModel):
+    start: str = Field("", max_length=12, pattern="^[a-z]*$")
+    seed: int = Field(0, ge=0)
+
+app = FastAPI()
+app.mount("/metrics", make_asgi_app())
+
+@app.post("/name")
+def name(ask: Ask):
+    for letter in ask.start:
+        typed.labels(letter).inc()
+    return {"name": ai.write(ask.start, ask.seed), "version": version}
+
+@app.get("/health")
+def health():
+    return {"ok": True, "version": version}
+```
+
+```python file=test_app.py
+from fastapi.testclient import TestClient
+from app import app, version
+
+ask = TestClient(app).post
+
+def test_it_finishes_a_name():
+    reply = ask("/name", json={"start": "tyr"})
+    assert reply.json()["name"].startswith("tyr")
+    assert reply.json()["version"] == version
+
+def test_letters_nobody_has_seen_together():
+    assert ask("/name", json={"start": "xqzj"}).status_code == 200
+
+def test_it_refuses_what_it_cannot_read():
+    assert ask("/name", json={"start": "T-Rex"}).status_code == 422
+```
+
+```console
+$ MODEL=v1 pytest -q
+3 passed in 1.71s
+$ MODEL=v2 pytest -q
+3 passed in 1.40s
+```
+
+The second test is there because an earlier version of ours fell over on it. Every bug you meet from now on should leave a test like that behind.
+
+## 3. Pack it, and put version 1 up
+
+```dockerfile file=Dockerfile mark=5-7
+FROM python:3.14-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+ARG MODEL
+ENV MODEL=$MODEL
+COPY app.py model.py $MODEL.npz ./
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0"]
+```
+
+```yaml file=names.yaml mark=5
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: names}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: names, track: main}}
+  template:
+    metadata: {labels: {app: names, track: main}}
+    spec:
+      containers:
+        - name: api
+          image: names:v1
+          resources: {limits: {memory: 128Mi}}
+          lifecycle: {preStop: {sleep: {seconds: 5}}}
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata: {name: names}
+spec:
+  type: NodePort
+  selector: {app: names}
+  ports: [{port: 80, targetPort: 8000, nodePort: 30080}]
+```
+
+```console
+$ docker build --build-arg MODEL=v1 -t names:v1 .
+$ docker build --build-arg MODEL=v2 -t names:v2 .
+$ kubectl apply -f names.yaml
+deployment.apps/names created
+service/names created
+$ curl -s http://$SERVER:30080/name --json '{"start": "tyr"}'
+{"name":"tyrnhaatsnshvu","version":"v1"}
+```
+
+It’s online. That’s version 1 answering, and you can tell. `$SERVER` is the address of any machine in your [cluster](/learn/ai/running-a-cluster). Ours was four containers on one computer, so we copied the images straight in. On rented machines you’d `docker push` them to an image store first.
+
+## 4. Let version 2 in beside it
+
+Copy `names.yaml` to `next.yaml`, leave off the part after the `---`, and change four lines:
+
+```diff file=next.yaml
+-metadata: {name: names}
++metadata: {name: names-next}
+ spec:
+-  replicas: 3
+-  selector: {matchLabels: {app: names, track: main}}
++  replicas: 1
++  selector: {matchLabels: {app: names, track: next}}
+   template:
+-    metadata: {labels: {app: names, track: main}}
++    metadata: {labels: {app: names, track: next}}
+     spec:
+       containers:
+         - name: api
+-          image: names:v1
++          image: names:v2
+```
+
+Both kinds still carry the label `app: names`, and that’s all the front door looks at. So with three old copies and one new one, about a quarter of the questions should land on version 2. This sends 400 and counts:
+
+```python file=compare.py run=no
+import random, sys, time
+from collections import defaultdict
+import httpx
+
+address = sys.argv[1]
+starts = [a[:4] for a in open("animals.txt").read().split()]
+random.seed(0)
+took, failed = defaultdict(list), 0
+for start in random.sample(starts, 400):
+    began = time.perf_counter()
+    reply = httpx.post(address + "/name", json={"start": start})
+    if reply.status_code != 200:
+        failed += 1
+        continue
+    version = reply.json()["version"]
+    took[version].append(time.perf_counter() - began)
+for version, times in sorted(took.items()):
+    middle = sorted(times)[len(times) // 2] * 1000
+    print(f"{version}: {len(times)} answers, {middle:.0f} ms")
+print("failed:", failed)
+```
+
+```console
+$ kubectl apply -f next.yaml
+deployment.apps/names-next created
+$ python compare.py http://$SERVER:30080
+v1: 298 answers, 98 ms
+v2: 102 answers, 105 ms
+failed: 0
+```
+
+A hundred answers, no failures, and no slower. (Most of that tenth of a second was our computer being busy.) If one in five had failed, as in [the deploys lesson](/learn/ai/automatic-deploys), you’d delete `next.yaml` here and a quarter of people would have had a bad few minutes.
+
+## 5. Everyone over, and everyone back
+
+```console
+$ kubectl set image deploy/names api=names:v2
+deployment.apps/names image updated
+$ kubectl delete -f next.yaml
+deployment.apps "names-next" deleted
+$ kubectl rollout undo deploy/names
+deployment.apps/names rolled back
+```
+
+The last line is the one to try before you need it. We did the lot in one go, with a program asking five questions a second all the way through:
+
+<LineChart
+  label="There and back again"
+  data={[[5, 33], [15, 25], [25, 45], [35, 40], [45, 61], [55, 83], [65, 88], [75, 100], [85, 100], [95, 88], [105, 63], [115, 71], [125, 35], [135, 33], [145, 0], [155, 0], [165, 0]]}
+  x="seconds"
+  y="% answered by version 2"
+  from={0}
+  to={110}
+  digits={0}
+  note={{ at: 75, text: "We tell it to go back" }}
+  caption="970 questions, and every one was answered. Going forward took 58 seconds and going back took 68, on a very busy computer."
+/>
+
+<Key>Put something simple online first, and use the way back once before you need it.</Key>
+
+<Mistake title="“It’s shipped, so it’s finished.”">
+It feels like the end, because it’s the end of the part you planned. But from now on people use it in ways you didn’t think of, the libraries inside it get old, and what they type drifts away from what it learned. So leave [the bell](/learn/ai/monitoring-a-model) on, and make sure it rings for a person.
+</Mistake>
+
+## Tick these off
+
+<Fix title="It’s shipped when">
+1. The files you’re shipping have been scored, and the score is the one you expected.
+2. A bad question gets a 422, and the next question is fine.
+3. Every answer says which version gave it.
+4. You killed a copy and it came back.
+5. You released a new version with somebody asking questions, and none were lost.
+6. You went back, and you know how long it takes.
+7. Somebody gets a message when the input stops looking normal.
+</Fix>
+
+<AtWork>
+Teams that are good at this practise on a quiet Tuesday. Someone says “version 2 is broken, go”, and the newest person on the team takes it back while the others keep their hands in their pockets. The first time, it turns out that they haven’t got permission, or the instructions are for last year’s setup.
+
+Write down how long it took. That’s how long your next bad release will last.
+</AtWork>
+
+<Quiz
+  question="Version 2 has been live for a week. Someone reports that it sometimes writes a rude word. What do you do first?"
+  options={[
+    "Retrain it without whatever taught it that",
+    "Go back to version 1, then work out why",
+    "Add a list of banned words and release that today",
+  ]}
+  answer={1}
+  explain="Going back takes about a minute and you’ve already practised it. The other two are both good ideas, and both are new changes, made in a hurry, on top of something you know is wrong. Stop the harm first, then take your time."
+/>
+
+## Now with a list of your own
+
+Swap `dinosaurs.txt` for another list with one word on each line, in small letters from a to z: towns, medicines, names for boats. Tell the pipeline’s checks what a good list looks like now, run it, and then take these steps again. Nothing else in this folder needs to change.
+
+What it writes will still be mostly nonsense. But it’ll be your nonsense, with an address, and it’ll be there in the morning.
+
+<Sources>
+- Boris Dayma, talking to [BBC Science Focus](https://www.sciencefocus.com/news/dall-e-mini-creator-explains-blurred-faces-going-viral-and-the-future-of-the-project) (2022): the competition, the quiet months and the traffic.
+- CNN, [This AI image generator lets you type in words and get weird pictures back](https://www.cnn.com/2022/07/14/tech/craiyon-dalle-mini-ai) (14 July 2022): about five million prompts a day.
+- Martin Zinkevich, [Rules of Machine Learning](https://developers.google.com/machine-learning/guides/rules-of-ml), Google: rule 4, on keeping the first model simple.
+- Kubernetes, [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/): rolling out, and rolling back.
+- Everything on this page was run for it: k3s 1.37 and Docker 29.9, with four machines that are containers on one computer.
+</Sources>
