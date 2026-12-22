@@ -1,9 +1,8 @@
 export const meta = {
   slug: "batch-size-and-sequence-length",
-  title: "Batch size and sequence length",
+  title: "How to choose a batch size and sequence length",
   description:
     "Every training step reads a fixed number of tokens. Cut them into many short pieces or a few long ones? We measured both on our small AI.",
-  seo: "Batch size and sequence length, explained",
   question: "How do you split a fixed budget between more examples and longer ones?",
   answer:
     "Make each piece as long as the things worth looking back at, and no longer. Then make the batch as big as you can while doubling it still halves the number of steps. Past that point, which grows as the model improves, extra pieces only cost more reading.",
@@ -24,10 +23,10 @@ export const meta = {
 <Story when="14 December 2018" source="OpenAI’s paper on large-batch training" href="https://arxiv.org/abs/1812.06162">
 OpenAI’s team teaching a program to play the video game Dota 2 had been updating it from batches of over a million moments of play at a time. People training image recognisers had found that a few tens of thousands of pictures per step was about as far as they could usefully go. Nobody could say why one task could take a batch a hundred times bigger than another.
 
-Sam McCandlish, Jared Kaplan and Dario Amodei worked it out with the Dota team. The answer was one number you could measure early in a run, and it said, for any task, how big a batch was still worth paying for.
+Sam McCandlish, Jared Kaplan and Dario Amodei worked it out with the Dota team. The answer was one number you could measure, the **gradient noise scale**: how much the examples disagree about which way to go. It said, roughly, how big a batch was still worth paying for.
 </Story>
 
-Every training step reads a fixed amount of text, and somebody has to decide how to cut it up: into many short pieces, or fewer long ones, and how many pieces in all. Get it wrong and you pay for reading the model didn’t need.
+Every training step reads some text, and somebody has to decide how to cut it up. The number of pieces is the **batch size**, and the number of tokens in each is the **sequence length**. Get them wrong and you pay for reading the model didn’t need.
 
 <Guess
   question="We trained our small AI on animal names, taking 4 pieces of text per step. Then again with 1,024 pieces per step, 256 times as many. How many times fewer steps did the big batch need to reach the same score?"
@@ -39,9 +38,9 @@ Every training step reads a fixed amount of text, and somebody has to decide how
   explain="Only about 29. It went from 1,086 steps to 37, but it read nine times as many letters to get there. Most of what the extra pieces said, the model had already been told."
 />
 
-## More pieces per step, fewer steps
+## Bigger batches take fewer steps, up to a point
 
-Each step, the model works out which way to nudge its numbers from every piece in the **batch**, the set of pieces it reads together, and takes the average. One piece gives a noisy direction. A hundred pieces give a clearer one. So a bigger batch takes better steps, and needs fewer of them.
+Each step, the model works out a [gradient](/learn/ai/gradients), which way to nudge its numbers, from every piece in the **batch**, the set of pieces it reads together, and takes the average. One piece gives a noisy direction. A hundred pieces give a clearer one. So a bigger batch takes better steps, and needs fewer of them.
 
 But only up to a point. Once the direction is clear, more pieces add nothing to it. You read more and take the same step. Turn the batch up and watch the line slide right, towards more reading:
 
@@ -52,7 +51,7 @@ But only up to a point. Once the direction is clear, more pieces add nothing to 
   base={{ name: "4 pieces", data: [[16, 2.408], [23, 2.386], [33, 2.344], [46, 2.327], [66, 2.308], [93, 2.261], [131, 2.245], [185, 2.208], [262, 2.178], [371, 2.143], [524, 2.106], [742, 2.071]] }}
   stops={[
     { at: "4", data: [[16, 2.408], [23, 2.386], [33, 2.344], [46, 2.327], [66, 2.308], [93, 2.261], [131, 2.245], [185, 2.208], [262, 2.178], [371, 2.143], [524, 2.106], [742, 2.071]], says: "4 pieces a step: 1,086 steps to reach 2.3, reading 70,000 letters." },
-    { at: "16", data: [[16, 2.459], [23, 2.414], [33, 2.368], [47, 2.34], [66, 2.318], [93, 2.275], [131, 2.246], [186, 2.212], [262, 2.184], [371, 2.145], [524, 2.113], [742, 2.071]], says: "16 pieces: 296 steps, and still only 76,000 letters. Four times the batch, four times fewer steps." },
+    { at: "16", data: [[16, 2.459], [23, 2.414], [33, 2.368], [47, 2.34], [66, 2.318], [93, 2.275], [131, 2.246], [186, 2.212], [262, 2.184], [371, 2.145], [524, 2.113], [742, 2.071]], says: "16 pieces: 296 steps, and still only 76,000 letters. Four times the batch, nearly four times fewer steps." },
     { at: "64", data: [[16, 2.737], [24, 2.558], [33, 2.474], [47, 2.404], [66, 2.348], [93, 2.322], [131, 2.286], [186, 2.244], [262, 2.201], [372, 2.163], [524, 2.128], [742, 2.092]], says: "64 pieces: 112 steps, 115,000 letters. The steps are falling more slowly than the batch is growing." },
     { at: "256", data: [[16, 3.278], [25, 3.084], [33, 2.91], [49, 2.694], [66, 2.552], [94, 2.468], [131, 2.385], [188, 2.321], [262, 2.281], [373, 2.242], [524, 2.194], [745, 2.14]], says: "256 pieces: 55 steps, but 224,000 letters." },
     { at: "1,024", data: [[16, 3.457], [33, 3.361], [49, 3.233], [66, 3.093], [98, 2.855], [131, 2.708], [197, 2.537], [262, 2.479], [377, 2.381], [524, 2.322], [754, 2.27]], says: "1,024 pieces: 37 steps and 611,000 letters, nearly nine times the reading of the smallest batch." },
@@ -77,11 +76,11 @@ But only up to a point. Once the direction is clear, more pieces add nothing to 
   caption="The same runs, read off where each line crosses 2.3. We measured at fixed points, so the steps are worked out between them."
 />
 
-Up to 16 pieces, four times the batch meant nearly four times fewer steps for about the same reading. That’s free: on a machine that reads the pieces side by side, it’s four times faster. From 64 pieces up, the steps fall more slowly and the reading climbs. The size where that starts is the **critical batch size**, and it’s what McCandlish’s number predicts.
+Up to 16 pieces, four times the batch meant nearly four times fewer steps for about the same reading. That’s free: on a machine that reads the pieces side by side, it’s four times faster. From 64 pieces up, the steps fall more slowly and the reading climbs. The size where that starts is the **critical batch size**, and it’s what the gradient noise scale predicts.
 
 It also grows as training goes on. Early on, any batch points roughly the right way. Later, the model is near the bottom and the useful signal is fainter, so it takes more pieces to hear it.
 
-## Longer pieces, or more of them
+## Choose a sequence length that fits the text
 
 The other way to cut the same reading is by length. Here’s one step’s 2,048 letters of animal names, cut three ways:
 
@@ -109,7 +108,7 @@ for length in 4, 16, 64:
   32 pieces of 64 letters, like na.cratogryllus.exilcrus…
 ```
 
-The **sequence length** is how many tokens the model can look back over at once. A piece of 4 letters can never see the start of a name, so the model can’t learn anything that needs one. A piece of 64 holds five names, and the first four are no help with the fifth. We trained the same model every way, reading 400,000 letters each time, and scored it on the hidden dinosaurs:
+The **sequence length** is how many tokens the model can look back over at once. With pieces of 4 letters the model never sees more than the last four, so it can’t learn anything that depends on letters further back. A piece of 64 holds five names, and the first four are no help with the fifth. We trained the same model every way, reading 400,000 letters each time, and scored it on the hidden dinosaurs:
 
 <Grid
   label="How much worse than the best, on the hidden dinosaurs"
@@ -146,7 +145,7 @@ Big training runs change the batch as they go, because the critical size grows. 
 If you change the batch size, change the learning rate with it, or you’ll blame the batch for what the rate did. For Adam, a common rule is to multiply the rate by the square root of how much the batch grew. That’s what we did for every run here.
 </AtWork>
 
-## Do you need a big batch at all?
+## A small batch is fine if you only have one card
 
 Not everybody wants big batches. In July 2025, Martin Marek and colleagues trained language models with batches as small as one piece and found them stable and, for the same amount of computing, as good or better. Big batches are about finishing sooner on many chips at once. If you have one card, small is fine.
 

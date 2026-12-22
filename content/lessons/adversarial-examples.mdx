@@ -1,9 +1,8 @@
 export const meta = {
   slug: "adversarial-examples",
-  title: "Adversarial examples",
+  title: "Adversarial examples: tiny changes that fool an AI",
   description:
     "Two pictures of a dinosaur that look the same to you. A network calls one a comic book and the other a pug. See how it’s done, and do it yourself.",
-  seo: "Adversarial examples: fooling an image network",
   question: "How can an invisible change turn a panda into a gibbon?",
   answer:
     "A picture is hundreds of thousands of numbers, and a network adds them all up. Nudge every one by an amount too small to see, each in the direction that helps the wrong answer, and the nudges add up to a different result. Random nudges of the same size cancel out.",
@@ -27,7 +26,7 @@ Three researchers at Google showed a network a photo of a panda. “Panda”, it
 Then they changed the photo. Every pixel moved, but only by the smallest step an ordinary picture file can store, so the two photos look exactly alike. This time the network said “gibbon”, and it was 99.3% sure.
 </Story>
 
-You can do this to nearly any picture. We’ll do it to a dinosaur.
+A picture changed like that is called an **adversarial example**, and you can make one from nearly any photo. We made one from a dinosaur.
 
 <Guess
   question="We showed this site’s stegosaurus to ResNet-18, a network that knows 1,000 kinds of thing. It said “comic book”, 46% sure, and that’s fair for a drawing. Now we move every pixel by at most 2 steps out of 255. What does it say?"
@@ -48,7 +47,7 @@ You can do this to nearly any picture. We’ll do it to a dinosaur.
 
 Those are the real files. Save the [first](/lessons/adversarial-examples-before.webp) and the [last](/lessons/adversarial-examples-after.webp), and you can check both with the code further down.
 
-## Small pushes that all agree
+## Why tiny pushes add up when they’re aimed
 
 Inside, a network is mostly multiplying inputs by weights and [adding up](/learn/ai/dot-products). Here’s one tiny sum with four inputs. We move each input by 1. In the first column we choose the direction by looking at the weight: up if it’s positive, down if it’s negative. In the second we toss a coin.
 
@@ -61,7 +60,7 @@ Inside, a network is mostly multiplying inputs by weights and [adding up](/learn
   caption="Made-up weights. Tap the 10, then the −2. Aimed, every piece of the sum is positive. At random, they mostly cancel."
 />
 
-With four inputs, that’s 10 against −2. The stegosaurus has 139,968: a red, a green and a blue number for each of its 46,656 pixels. So we measured the same two things on the real network.
+With four inputs, that’s 10 against −2. The stegosaurus has 139,968: a red, a green and a blue number for each of its 46,656 pixels. So we worked out the same two things for the real network, from its slopes.
 
 <DataTable
   cols={["Move every number by up to 2 steps", "Change in the pug score"]}
@@ -74,19 +73,19 @@ With four inputs, that’s 10 against −2. The stegosaurus has 139,968: a red, 
   caption="ResNet-18 on our stegosaurus, worked out from the slope at each pixel. “Comic book” was ahead by 8.8."
 />
 
-No single number matters, and a lead of 8.8 looks safe. But 139,968 of them pulling the same way is more than enough.
+No single number matters, and a lead of 8.8 looks safe. But 139,968 of them pulling the same way are more than enough. (The slopes change as you move, so one big push really adds only 2.8. That’s why the code below takes small steps and works out the slopes again each time.)
 
 How do you know which way each one should go? You already have the tool. [Backpropagation](/learn/ai/backpropagation) works out which way to move each *weight* to make the loss smaller. Ask it about the *pixels* instead, and leave the weights alone.
 
 <Formula
   tex="\text{change} = \class{k1}{\varepsilon} \times \text{sign}(\class{k2}{\text{slope}})"
   keys={[
-    "How far each number may move. For our pug it was 2 steps of 255.",
-    "The slope of the loss for each pixel. Only its sign gets used: up or down.",
+    "Epsilon: how far each number may move. For our pug it was 2 steps of 255.",
+    "The gradient: the slope of the loss for each number in the picture. Only its sign gets used: up or down.",
   ]}
 />
 
-That’s the whole **fast gradient sign method**, from the panda paper. One step of it will spoil an answer. To choose *which* wrong answer comes out, take twenty small steps, each one downhill towards “pug”.
+That’s the whole **fast gradient sign method**, from the panda paper: one step that pushes the loss for the right answer up. To choose *which* wrong answer comes out, you make a **targeted attack**. Take twenty small steps that bring the loss for “pug” down, so the code subtracts where the formula adds.
 
 ```python file=look.py
 import torch
@@ -135,7 +134,7 @@ pug, 99.3%
 
 Rounded to whole steps and saved as a file, the way you see it at the top, it’s 99.5%.
 
-## How little does it take?
+## How small a change is enough?
 
 Our dinosaur might have been an easy one. So we took 300 real photos, and changed each of them with a single step of the method, by more and more. The dashed line is the same amount of change in random directions.
 
@@ -159,11 +158,11 @@ Our dinosaur might have been an easy one. So we took 300 real photos, and change
 They’re good with a bit of noise. Look at the dashed line: random speckle hardly touched it. What fools them is a change that somebody worked out, using the network’s own slopes. If you test a model by throwing random damage at it, it’ll pass, and you’ll have learned nothing about this.
 </Mistake>
 
-<Key>A tiny nudge does nothing. A hundred thousand tiny nudges, all aimed the same way, can make a network say anything.</Key>
+<Key>A tiny nudge does nothing. A hundred thousand tiny nudges, all aimed the same way, can change a network’s answer completely.</Key>
 
-## Does it work out in the world?
+## Does it work in the real world?
 
-To aim, you need the slopes, so you need the network. That sounds like a safe place to hide, but it isn’t quite: people found early on that a picture made to fool one network often fools another. Not always. We showed our pug to GoogLeNet, and it still said comic book.
+To aim, you need the slopes, so you need the network. That sounds like a safe place to hide, but it isn’t quite: people found early on that a picture made to fool one network often fools another, which is called a **transfer attack**. Not always. We showed our pug to GoogLeNet, and it still said comic book.
 
 It doesn’t have to be invisible, either. In 2018 a group of researchers put a few black and white stickers on a real stop sign, made to pass for graffiti. Filmed from a moving car, the sign was read as “speed limit 45” in 84.8% of the frames.
 

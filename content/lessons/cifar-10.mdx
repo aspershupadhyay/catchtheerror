@@ -1,9 +1,8 @@
 export const meta = {
   slug: "cifar-10",
-  title: "Classifying CIFAR-10 photos",
+  title: "Classify real photos with CIFAR-10",
   description:
     "The network that read 97% of digits gets half of these photos wrong. Build one that does better, then find out why it thinks a stuffed dinosaur is a bird.",
-  seo: "CIFAR-10 in PyTorch: from handwritten digits to photos",
   question: "What gets harder when digits become real photos?",
   answer:
     "Nearly everything a digit keeps still. In a photo the light, the background, the angle and the colour all change while the answer stays the same, and two birds can have less in common than a bird and a plane. So you need more filters, more layers and a lot more examples, and it still gets some wrong.",
@@ -24,15 +23,15 @@ export const meta = {
 <Story when="July 2020" source="The Register" href="https://www.theregister.com/2020/07/01/mit_dataset_removed/">
 MIT took one of the biggest sets of pictures in AI off the internet, and asked everybody who had a copy to delete it. It held 80 million of them. A program had gone through a list of nouns, typed each one into search engines, and kept what came back. Nobody had looked at them. Two researchers finally did, and found slurs used as labels.
 
-The people who’d made it couldn’t clean it up. There were too many pictures, and each was only 32 dots by 32, so it was hard to tell what was in them.
+The people who’d made it couldn’t clean it up. There were too many pictures, and each was only 32 pixels by 32, so it was hard to tell what was in them.
 </Story>
 
 Eleven years earlier, Alex Krizhevsky in Toronto had taken 60,000 pictures out of that same pile. He paid students to go through them one at a time and throw out everything that wasn’t what it said it was, and then he checked their work. That set is called **CIFAR-10**. It’s still up, and it’s where many people train their first network on photos.
 
-It has ten kinds of thing in it: planes, cars, birds, cats, deer, dogs, frogs, horses, ships and trucks. And they’re very small.
+It has ten kinds of thing in it: planes, cars, birds, cats, deer, dogs, frogs, horses, ships and trucks. The pictures are very small.
 
 <Photos
-  label="What 32 dots by 32 looks like"
+  label="What 32 pixels by 32 looks like"
   pixels
   items={[
     { src: "/lessons/cifar-10-wolf.webp", alt: "A blocky, blurred picture in which a grey wolf can just be made out on brown grass beside a dark tree", w: 32, h: 32, note: "A wolf in Yellowstone" },
@@ -53,7 +52,7 @@ It has ten kinds of thing in it: planes, cars, birds, cats, deer, dogs, frogs, h
   explain="Half. (Guessing gets you 10%.) Let it go round four more times and it reaches 64%. It isn’t broken. It was built for ink on paper."
 />
 
-## What a digit never does
+## Why photos are harder than digits
 
 A seven is always dark on light, always upright and always about the same size. A bird is a sparrow on a twig, or an ostrich, or half a gull against a grey sky. Between two photos of birds the colours change, the light changes, the angle changes and everything behind them changes. The only thing that’s the same is the word.
 
@@ -81,11 +80,11 @@ print(x.shape)
 torch.Size([50000, 3, 32, 32])
 ```
 
-Three numbers for every dot now: red, green and blue.
+Three numbers for every pixel now: red, green and blue. The 0.47 is about the average brightness in these photos and 0.25 is about how much it varies, so what goes in sits around zero.
 
-## A network with more to say
+## Build a bigger network with batch norm
 
-Same idea as [before](/learn/ai/convolutions), windows on top of windows, with two changes. There are more filters, starting at 32 and doubling each time the picture shrinks. And between the layers there’s a [batch norm](/learn/ai/normalization), which keeps the numbers in range so that it can learn in big steps.
+Same idea as [before](/learn/ai/convolutions), windows on top of windows, only bigger. There are twice as many filters, starting at 32 and doubling each time `MaxPool2d(2)` halves the picture’s width and height, by keeping the highest number in each square of four. And between the layers there’s a [batch norm](/learn/ai/normalization), which keeps the numbers in range so that it can learn in big steps.
 
 ```python file=train.py after=photos.py mark=3-5
 from torch import nn
@@ -139,11 +138,11 @@ One lap takes about a minute on an ordinary computer. Then we went on, one chang
   caption="10,000 new photos each time. The person is Andrej Karpathy, who sat down in 2011 and did 400 of them by hand. The best networks have since passed him, with hundreds of times as many numbers as ours."
 />
 
-## More photos for nothing
+## Get more from the same photos with augmentation
 
-A cat facing left is still a cat when it faces right. So flip half of the photos as they go past, and slide them a few dots in any direction, and the network never sees quite the same picture twice. That’s called **augmentation**, and everybody will tell you to do it.
+A cat facing left is still a cat when it faces right. So flip half of the photos as they go past, and slide them a few pixels in any direction, and the network never sees quite the same picture twice. That’s called **augmentation**, and everybody will tell you to do it.
 
-We did, and it made no difference: 80.0% without it and 80.2% with. In five laps of 50,000 photos the network hadn’t seen any of them often enough to learn it by heart, so there was nothing to cure. Then we took nine tenths of the photos away.
+We did, and it made no difference: 80.0% without it and 80.2% with. In five laps of 50,000 photos the network hadn’t seen any of them often enough to learn it by heart, so there was no [overfitting](/learn/ai/how-far-back) to cure. Then we took nine tenths of the photos away.
 
 <LineChart
   label="With only 5,000 photos to learn from"
@@ -160,11 +159,11 @@ We did, and it made no difference: 80.0% without it and 80.2% with. In five laps
   caption="Ten points, from photos we already had. (Don’t do it to digits: a flipped 2 isn’t a 2.)"
 />
 
-<Key>A digit always looks like itself. A photo changes in every way except the one you care about, and the network has to see enough of them to find out which way that is.</Key>
+<Key>Photos of the same thing differ in light, angle, colour and background, so a network needs more filters and far more examples to find what they share. Augmentation makes extra ones for nothing.</Key>
 
-## Ask what it called the cats
+## Read the mistakes one kind at a time
 
-80% is one number for ten different jobs. It gets 93 cars in 100. Of the cats, it gets 57. This is what it said about all 1,000 of them:
+80% is one number for ten different jobs. It gets 93 cars in 100. Of the cats, it gets 57. Here’s the cats’ row of its [confusion matrix](/learn/ai/first-image-classifier), what it said about all 1,000 of them:
 
 <Bars
   label="1,000 cats, according to our best network"
@@ -182,9 +181,9 @@ We did, and it made no difference: 80.0% without it and 80.2% with. In five laps
   caption="We can only guess at the 27 planes. Perhaps a cat stretched out on a pale blue sofa."
 />
 
-You can also change the photos and see what it minds. Take the colour out and it drops from 80% to 72%. Halve the light, 69%. Turn them upside down, 39%. A person would hardly notice the first two.
+You can also change the photos and see what it minds. Take the colour out and it drops from 80% to 72%. Halve the light, 69%. Turn them upside down, 39%. The first two would hardly trouble a person.
 
-Then we showed it our three. It has ten words, and it has to use one of them.
+Then we showed it our three. None of them is one of its ten kinds, so people would call them **out of distribution**. But softmax always shares out 100% between the ten, so it has to call them something.
 
 <DataTable
   cols={["We showed it", "It said", "How sure"]}
@@ -198,7 +197,7 @@ Then we showed it our three. It has ten words, and it has to use one of them.
 />
 
 <Mistake title="“80% right means it knows what these things look like.”">
-It means it can sort these ten kinds, in photos like these, 80 times in 100. In 2018, researchers at Berkeley and MIT collected new photos from the same old pile, as close as they could get to the original ones, and tried 30 networks on them. Every one of them dropped, most by between 4 and 10 points. The photos weren’t harder. They were only different ones.
+It means it can sort these ten kinds, in photos like these, 80 times in 100. In 2018, researchers at Berkeley and MIT collected new photos from the same old pile, as close as they could get to the original ones, and tried 30 networks on them. Every one of them dropped, most by between 4 and 10 points. The researchers looked at the ones most networks got wrong, and a person could recognise them all.
 </Mistake>
 
 <AtWork>
@@ -215,7 +214,7 @@ Then print the mistakes, and not only the score. If your worst two kinds keep ge
     "Only if they’re in colour",
   ]}
   answer={1}
-  explain="Augmentation is a promise that the change doesn’t alter the answer. It’s true for cats and it’s false for arrows, letters and most signs. Making them a bit darker, or sliding them over by a few dots, would be fine."
+  explain="Augmentation is a promise that the change doesn’t alter the answer. It’s true for cats and it’s false for arrows, letters and most signs. Making them a bit darker, or sliding them over by a few pixels, would be fine."
 />
 
 <Sources>

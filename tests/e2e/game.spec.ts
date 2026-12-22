@@ -20,7 +20,7 @@ test("the game: a name goes in, three fixes, and you come out as four dinosaurs"
   await page.locator(".ask input").fill("Sam Lee");
   await page.getByRole("button", { name: dig.home.try.go }).click();
   await expect(page).toHaveURL(LESSON_URL);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Counting letters");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Teach an AI which letters to use");
   await expect(title(page)).toHaveText(game.born.title);
   await expect(page.locator(".st-name")).toHaveAttribute("aria-label", /^Sam[a-z]+$/); // the first name only
   await expect(page.locator(".site-bar nav")).toBeHidden();

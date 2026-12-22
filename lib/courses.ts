@@ -14,12 +14,12 @@ import { checkLessonMeta, checkLibrary, type CourseData, type LessonMeta, type T
 
 export type { LessonMeta, Tone };
 
-const WRITTEN: Record<string, LessonMeta & { Content: ComponentType }> = {};
-for (const [slug, f] of Object.entries(LESSON_FILES) as [string, { Content: ComponentType; meta: LessonMeta }][]) {
+const WRITTEN: Record<string, LessonMeta & { Content: ComponentType; outline: string[] }> = {};
+for (const [slug, f] of Object.entries(LESSON_FILES) as [string, { Content: ComponentType; meta: LessonMeta; outline: string[] }][]) {
   const problems = checkLessonMeta(f.meta);
   if (f.meta.slug !== slug) problems.push(`its meta says slug "${f.meta.slug}"`);
   if (problems.length) throw new Error(`content/lessons/${slug}.mdx: ${problems.join("; ")}`);
-  WRITTEN[slug] = { ...f.meta, Content: f.Content };
+  WRITTEN[slug] = { ...f.meta, Content: f.Content, outline: f.outline };
 }
 
 const libraryProblems = checkLibrary(library, COURSE_FILES, new Set(Object.keys(WRITTEN)));
@@ -30,6 +30,8 @@ type CourseDef = CourseData;
 
 export type Lesson = LessonMeta & {
   Content: ComponentType;
+  /** its sections' headings, in order */
+  outline: string[];
   /** a short title for menus and the lesson bar */
   short: string;
   /** "02.01": module, then position in the module */

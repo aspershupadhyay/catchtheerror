@@ -1,9 +1,8 @@
 export const meta = {
   slug: "tiny-recursive-models",
-  title: "Tiny recursive models",
+  title: "Tiny recursive models: small networks that try again",
   description:
     "A 7-million-number network beat far bigger models on a puzzle test by going over its own answer again. We built a tiny one and checked what the claim rests on.",
-  seo: "Tiny recursive models: small networks that go round again",
   question: "Can a tiny model catch a big one by going over its answer again?",
   answer:
     "On some puzzles, yes. A small network used again and again can do a long job one step at a time. But the famous result also leaned on training for those very puzzles and voting over a thousand tries, and the model can only do the one kind of task it was trained for.",
@@ -22,12 +21,12 @@ export const meta = {
 };
 
 <Story when="6 October 2025" source="Jolicoeur-Martineau, Less is More (arXiv)" href="https://arxiv.org/abs/2510.04871">
-Alexia Jolicoeur-Martineau, at Samsung’s AI lab in Montreal, posted a paper about a network with 7 million numbers and two layers. On ARC-AGI, a set of colour-grid puzzles built to be easy for people and hard for machines, it scored 45% on the first version and 8% on the second. The paper said that was “higher than most LLMs (e.g., Deepseek R1, o3-mini, Gemini 2.5 Pro) with less than 0.01% of the parameters.”
+Alexia Jolicoeur-Martineau, at Samsung’s AI lab in Montreal, posted a paper about the Tiny Recursion Model, or TRM, a network with 7 million numbers and two layers. On ARC-AGI, a set of colour-grid puzzles built to be easy for people and hard for machines, it scored 45% on the first version and 8% on the second. The paper said that was “higher than most LLMs (e.g., Deepseek R1, o3-mini, Gemini 2.5 Pro) with less than 0.01% of the parameters.”
 
 Its trick was to answer, then read its own answer back in and improve it, up to 16 times. In December, the ARC Prize gave it first place among the year’s papers and called 2025 the year of the “refinement loop”.
 </Story>
 
-Can a tiny network catch a big one by going over its answer again? We built a very small one to find out what going round buys you.
+A model that feeds its own answer back in like this is called **recursive**. We built a very small one to find out what going round buys you.
 
 <Guess
   question="Our network has 1,109 numbers, and each square of a maze only sees the squares around it. We trained it on 8 by 8 mazes, going round 12 times. Then we gave it 400 mazes twice as wide and let it go round 32 times. How many did it get entirely right?"
@@ -36,18 +35,18 @@ Can a tiny network catch a big one by going over its answer again? We built a ve
   start={20}
   answer={76}
   unit="%"
-  explain="76%. One pass could only ever mark the squares next to the start. Going round let the same few numbers carry the answer all the way across a maze bigger than any it trained on."
+  explain="76%. In one pass it could only be sure of the squares next to the start. Going round let the same few numbers carry the answer all the way across a maze bigger than any it trained on."
 />
 
-## One look is never enough
+## Solve a maze one round at a time
 
 The job: pour water in at one square of a maze. Which squares does it reach? Every square has to be marked wet or dry, and a maze only counts as right if all of them are.
 
-Our network looks at each square and its eight neighbours, nothing further. So one pass can’t possibly answer. But it doesn’t have to do it in one pass. Each round, it gets the maze, its own answer so far, and four numbers per square of scratch notes it wrote last time. It writes a new answer and new notes. Then it goes round again. Step through one maze it had never seen:
+Our network looks at each square and its eight neighbours, nothing further. So one pass can’t possibly answer. But it doesn’t have to do it in one pass. Each round, it gets the maze, its own answer so far, and four numbers per square of scratch notes it wrote last time. It writes a new answer and new notes. Then it goes round again. Step through one maze it had never seen. Black squares are wet, by the model’s answer, grey is wall, and the water goes in at the yellow one:
 
 <Steps label="One maze, round by round">
 <Step title="Round 1">
-Each square can only see the ones around it, so all it can mark is the start and its close neighbours. 96 of the 109 squares the water can reach are still dry, and it has wet eight that the water can’t get to. It’ll take those back.
+Each square can only see the ones around it, so all it can be sure of is the start and its neighbours. Everywhere else it’s guessing from the walls. 96 of the 109 squares the water can reach are still dry, and it has wet eight that the water can’t get to. It’ll take those back.
 
 <Grid
   label="The model’s answer after round 1"
@@ -234,9 +233,9 @@ All 109 right. The pockets walled off from the start stay dry, which is the hard
 </Step>
 </Steps>
 
-Black squares are wet, by the model’s answer, and grey is wall. The water goes in at the yellow one.
+The last squares to get wet are up to 29 steps from the start, and no square ever looked further than the one next to it.
 
-The network is a single small layer that looks around each square, and a smaller one that writes the answer and the notes:
+The network is a single small [convolution](/learn/ai/convolutions), a layer that looks around each square, and a smaller one that writes the answer and the notes:
 
 ```python file=tiny.py
 import torch
@@ -294,7 +293,7 @@ def many(count, size, seed):
     return torch.stack(xs), torch.stack(ys)
 ```
 
-Training runs it 12 rounds and scores every round, with later rounds counting more, so that it learns to improve its answer rather than to guess it all at once. A network that feeds on its own output can run away with itself, so `clip_grad_norm_` caps how [hard](/learn/ai/vector-norms) any one step can pull:
+Training runs it 12 rounds and scores every round, which is called **deep supervision**. Later rounds count more, so that it learns to improve its answer rather than to guess it all at once. A network that feeds on its own output can run away with itself, so `clip_grad_norm_` caps how [hard](/learn/ai/vector-norms) any one step can pull:
 
 ```python file=train.py
 import torch
@@ -370,9 +369,9 @@ On the mazes twice as wide, it was still getting better long after round 12, whe
 
 <Key>A small network used again and again can do a long job one step at a time, as long as each step is something it can see.</Key>
 
-## What TRM does that ours doesn’t
+## How the real TRM differs from ours
 
-The real model carries the same two things ours does: its current answer, and a scratch pad of numbers. In each improvement it updates the scratch pad six times, looking at the puzzle, the answer and the pad, and then rewrites the answer once. It does that up to 16 times, and it’s scored after every one. On Sudoku it used no attention at all and got 87.4% of very hard puzzles right with 5 million numbers. On ARC it used attention: 44.6% and 7.8%, against 40.3% and 5.0% for the bigger model it simplified, which had 27 million numbers.
+The real model carries the same two things ours does: its current answer, and a scratch pad of numbers. It updates the scratch pad six times, looking at the puzzle, the answer and the pad, and then rewrites the answer once. Three rounds of that make one improvement. It gets up to 16 improvements, and it’s scored after every one. On Sudoku it used no attention at all and got 87.4% of very hard puzzles right with 5 million numbers. On ARC it used attention: 44.6% and 7.8%, against 40.3% and 5.0% for the bigger model it simplified, the Hierarchical Reasoning Model, which had 27 million numbers.
 
 The paper is clear about what isn’t known. “The question of why recursion helps so much compared to using a larger and deeper network remains to be explained,” it says. It guesses that overfitting has something to do with it, and admits there’s no theory behind the guess.
 
@@ -380,7 +379,7 @@ The paper is clear about what isn’t known. “The question of why recursion he
 The comparison isn’t like for like. The chatbots it was compared with are general models, given each puzzle cold. TRM trained on the example pairs of the very puzzles it was tested on, each with its own label, and answered by majority vote over 1,000 flipped, turned and recoloured copies. In December 2025, Antonio Roye-Azar and colleagues tested the ARC Prize’s copy of the model. The voting was worth about 11 points. With the puzzle’s label blanked out, it scored zero. And most of its accuracy was already there after the first round, so on ARC it wasn’t going round much at all.
 </Mistake>
 
-## What it can’t do
+## What a tiny recursive model can’t do
 
 It does one kind of puzzle, the one it was trained on, on a grid no bigger than 30 by 30. It gives one answer, the same every time, and can’t say why. Ours is narrower still: it can flood a maze and nothing else. For a job made of many small local steps, going round with a tiny network works, and our mazes show it. Whether it adds up to reasoning in general is still open. In April 2026, a team from Huawei and the University of Toronto reported a method that does better than TRM on ARC, and pointed out that TRMs still leave most of ARC-AGI-2 unsolved.
 

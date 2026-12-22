@@ -4,7 +4,10 @@
 export const cleanRun = (p: number, n: number) => Math.pow(p, n);
 
 export function cleanRunVerdict(total: number) {
-  return total >= 0.9 ? "ship it" : total >= 0.5 ? "a coin flip, roughly" : total >= 0.1 ? "mostly fails" : "almost never finishes";
+  if (total >= 0.9) return "ship it";
+  if (total >= 0.65) return "usually works";
+  if (total >= 0.4) return "a coin flip, roughly";
+  return total >= 0.1 ? "mostly fails" : "almost never finishes";
 }
 
 /**

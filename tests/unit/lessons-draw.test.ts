@@ -7,7 +7,10 @@ import remarkGfm from "remark-gfm";
 import { describe, expect, it, vi } from "vitest";
 import { Pre } from "@/components/mdx/Code";
 import { tex } from "@/components/mdx/kit/Formula";
+import { outlineOf } from "@/lib/lesson-rules";
 import { plainLesson } from "@/lib/markdown";
+import rehypeRaised from "@/lib/mdx/raised.mjs";
+import { slugOf } from "@/lib/mdx/slug";
 import { useMDXComponents } from "@/mdx-components";
 
 // Every lesson, drawn from its first word to its last: a block with a prop missing, a grid that doesn't fit its shape or
@@ -21,7 +24,8 @@ const slugs = readdirSync(dir).filter((f) => f.endsWith(".mdx")).map((f) => f.sl
 
 describe("every lesson draws", () => {
   it.each(slugs)("%s", async (slug) => {
-    const { default: Content } = await evaluate(readFileSync(`${dir}/${slug}.mdx`, "utf8"), { ...jsx, remarkPlugins: [remarkGfm] });
+    const source = readFileSync(`${dir}/${slug}.mdx`, "utf8");
+    const { default: Content } = await evaluate(source, { ...jsx, remarkPlugins: [remarkGfm], rehypePlugins: [rehypeRaised] });
     const html = renderToStaticMarkup(createElement(Content, { components: useMDXComponents() }));
     expect(html).toContain('id="sources"');
     expect(html).not.toMatch(/>(NaN|undefined|null|\[object Object\])</);
@@ -29,6 +33,8 @@ describe("every lesson draws", () => {
     // section addresses are used by the ruler and by links, so each can only be there once
     const ids = [...html.matchAll(/<h[23] id="([^"]*)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
+    // and every line of the outline at the top leads to one
+    expect(outlineOf(source).map(slugOf).filter((x) => !ids.includes(x))).toEqual([]);
   });
 });
 

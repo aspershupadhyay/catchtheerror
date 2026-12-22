@@ -1,14 +1,13 @@
 export const meta = {
   slug: "continuous-integration",
-  title: "Continuous integration",
+  title: "How to test every change with continuous integration",
   description:
     "A one-line tidy-up gives our AI a perfect score, and it’s a disaster. Write the tests that catch it, and have another computer run them on every change.",
-  seo: "Continuous integration for machine learning, with pytest",
   question: "How do you find out a change broke something before anyone else does?",
   answer:
     "Have another computer test every change as soon as you send it. It copies your project into an empty folder, installs it, runs the tests, trains the model and checks the score. If anything fails, the change doesn’t join the main version until somebody fixes it.",
   learn: [
-    "write a test that stops a worse model, and one that stops an impossibly good one",
+    "write a test that stops a worse model, and see why it lets a leak through",
     "set up tests that run by themselves on every change",
     "say what a passing test does and doesn’t tell you",
   ],
@@ -27,7 +26,7 @@ At 04:09 UTC on a Friday, a security company called CrowdStrike sent a small fil
 The file had been checked. A program whose only job is checking those files had looked it over and passed it. The file asked for 21 pieces of information. The checker expected 21. The code that had to read the file supplied 20.
 </Story>
 
-The checker looked at the file. It never tried running it. Keep that in mind, because our own project is about to have the same sort of morning.
+The checker looked at the file. It never tried running it. **Continuous integration** does the trying: every time anybody changes your project, another computer runs the whole thing.
 
 <Guess
   question="A colleague tidies one line of `letters.py`. Everything runs, with no errors, and the score goes from 1.82 to 0.00. Zero is perfect: never surprised, by any letter. What’s happened?"
@@ -36,7 +35,7 @@ The checker looked at the file. It never tried running it. Keep that in mind, be
   explain="Shannon’s best human guessers were still surprised by about one bit a letter. A network with 3,571 numbers isn’t going to do it in none. When a score’s too good to be true, look for the way the answer got in."
 />
 
-## A perfect score
+## How one harmless-looking line gave a perfect score
 
 Here’s the line. It looks harmless. Plenty of people would wave it through.
 
@@ -76,7 +75,7 @@ FAILED test_model.py::test_it_never_sees_the_answer - assert [[0, 18], [18......
 
 (We’ve kept the lines that matter.)
 
-## A test for the model, too
+## Test the model as well as the code
 
 That test is about the code. It can’t tell you that a model’s poor. For that you need one that looks at the score, and stops anything worse than what you’ve already got:
 
@@ -109,13 +108,13 @@ FAILED test_score.py::test_the_model_is_no_worse - assert 1.959 < (1.82 + 0.03)
 1 failed, 3 passed in 5.14s
 ```
 
-Look at what each one missed. A score of 0.00 is well under 1.85, so the second test was delighted with the leak. And 300 steps is perfectly good code, so the first three had nothing to say about it. You need both sorts.
+Look at what each one missed. A score of 0.00 is well under 1.85, so the second test passed the leak. And 300 steps is perfectly good code, so the first three had nothing to say about it. You need both sorts: **unit tests**, which check small pieces of the code, and a limit on the score.
 
 <Key>Test the code for being right and the model for being good enough. Each kind misses what the other one catches.</Key>
 
-## Have somebody else’s computer run them
+## Run the tests on every change
 
-Tests only help if they’re run, and you’ll forget. **Continuous integration**, or CI, means that every change is tested automatically as soon as you send it in, before it joins everybody else’s work. On GitHub, you ask for it with a file in the folder `.github/workflows`:
+Tests only help if they’re run, and you’ll forget. With continuous integration, or CI, every change is tested automatically as soon as you send it in, before it joins everybody else’s work. On GitHub, a change that’s waiting to join is called a **pull request**. You ask for the tests with a file in the folder `.github/workflows`:
 
 ```yaml file=tests.yml mark=11-15
 name: tests
@@ -124,8 +123,8 @@ jobs:
   names-model:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
@@ -135,7 +134,7 @@ jobs:
       - run: pytest test_score.py
 ```
 
-Read it from the top. Whenever somebody pushes a change, borrow a clean Linux computer, copy the project on to it and install Python. Then the lit lines are five commands, and you know nearly all of them. (`curl` fetches a file from the web. Real data would come from your team’s storage, with `dvc pull` and a key.) If one of them fails, the rest don’t run and the change gets a red cross.
+The file is called a **workflow**. Read it from the top. Whenever somebody pushes a change, borrow a clean Linux computer, which GitHub calls a **runner**, copy the project on to it and install Python. Then the lit lines are five commands, and you know nearly all of them. (`curl` fetches a file from the web. Real data would come from your team’s storage, with `dvc pull` and a key.) If one of them fails, the rest don’t run and the change gets a red cross.
 
 The computer’s empty, and that’s half the value. It hasn’t got the file you made last month and forgot to commit.
 
@@ -155,7 +154,7 @@ The computer’s empty, and that’s half the value. It hasn’t got the file yo
 
 This part we couldn’t do from here: it needs a project on GitHub, and it runs on their computers. We did put the file through actionlint, a tool that looks for mistakes in these. Then we made a fresh copy of the project, with nothing in it but what’s in Git and the list of names, and ran the last four steps by hand. They all passed. What GitHub does by itself is mark the change. To make a red cross actually block it, turn on “require status checks to pass” for your main branch in the project’s settings.
 
-## What passing means
+## What a passing test does and doesn’t tell you
 
 <Timeline
   label="Every test CrowdStrike’s file passed"
@@ -170,13 +169,13 @@ This part we couldn’t do from here: it needs a project on GitHub, and it runs 
 />
 
 <Mistake title="“All the tests passed, so it works.”">
-It means that nothing you thought of went wrong. A test can only ask what somebody thought to ask, and theirs never tried a real value in field 21. So whenever something does get through, write the test that would have caught it before you mend it. Then that one can’t come back.
+It means that nothing you thought of went wrong. A test can only ask what somebody thought to ask, and theirs never tried a real value in field 21. So whenever something does get through, write the test that would have caught it before you mend it. That’s a **regression test**, and it tells you if the same fault ever comes back.
 </Mistake>
 
 They added checks for every one of those gaps. They also changed how files go out: a few computers first, then more. That’s for the things no test has thought of, and it comes up in [Automatic deploys](/learn/ai/automatic-deploys).
 
 <AtWork>
-Somebody opens a change, sees the green tick, and only then do people spend time reading it. On a model that takes days to train, the test trains a tiny one on a little data, to show that the code runs, and the full training happens overnight.
+Somebody opens a change, sees the green tick, and only then do people spend time reading it. On a model that takes days to train, the test trains a tiny one on a little data, to show that the code runs. That’s a **smoke test**, and the full training happens overnight.
 
 One line at the top of `requirements.txt` will save you a lot of waiting: `--extra-index-url https://download.pytorch.org/whl/cpu`. GitHub’s ordinary computers don’t have graphics cards. Without that line, Linux gets the version of PyTorch that’s built for them, which was about 2.7 GB with its parts when we added it up in December 2026. With it, you download 223 MB.
 </AtWork>

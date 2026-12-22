@@ -1,9 +1,8 @@
 export const meta = {
   slug: "gpu-or-cpu",
-  title: "GPU or CPU",
+  title: "GPU or CPU: which should you train on?",
   description:
     "A graphics card is quick when there’s a lot to do at once, and slow when there isn’t. See where the line falls, and check that yours is even switched on.",
-  seo: "GPU or CPU: when a graphics card is really faster",
   question: "When is a graphics card faster, and when does it not matter?",
   answer:
     "It’s faster when the same sum has to be done to a great many numbers at once, as in a big neural network. For small models, or work that’s mostly reading files, sending the data to the card and back can cost more than it saves.",
@@ -27,7 +26,7 @@ People kept announcing that a graphics card had made their program a hundred tim
 The card won by 2.5 times on average, and by a bit over 14 at the very most. NVIDIA made the card. “It’s a rare day in the world of technology,” one of its managers wrote, “when a company you compete with stands up at an important conference and declares that your technology is only up to 14 times faster than theirs.”
 </Story>
 
-The bit that didn’t get quoted is that the card lost two of the races. So before you pay for one, it helps to know which kind of job you’ve got.
+The bit that didn’t get quoted is that the graphics card, or **GPU**, lost two of the races to the ordinary processor, the **CPU**. So before you pay for one, it helps to know which kind of job you’ve got.
 
 <Guess
   question="One multiplication of two square grids of numbers. They start in the ordinary processor’s memory, so the card has to wait for them to arrive, and send the answer back. On a modern supercomputer, how wide did the grids have to be before the card won?"
@@ -38,11 +37,11 @@ The bit that didn’t get quoted is that the card lost two of the races. So befo
   explain="That’s 249 million small sums, and the card only just came out ahead. With anything smaller, the ordinary processor had finished before the card made up for the trip. Three groups of chips were tested, and you’ll see all three further down."
 />
 
-## A few quick workers, or thousands who move together
+## How a CPU and a GPU divide the work
 
-The ordinary processor, the **CPU**, has a handful of cores. Each is quick, and each can be doing something different.
+A CPU has a handful of cores. Each is quick, and each can be doing something different.
 
-A graphics card, or **GPU**, has thousands. NVIDIA’s H100 has 16,896. One of them alone is slow, and they work in big groups that all do the same sum at the same moment to different numbers. That suits a screen, where millions of dots need the same treatment. It also suits a [matrix multiply](/learn/ai/matrix-multiplication), where no number in the answer has to wait for any other.
+A GPU has thousands. NVIDIA’s H100 has 16,896. One of them alone is slow, but they work **in parallel**: big groups all do the same sum at the same moment, to different numbers. That suits a screen, where millions of dots need the same treatment. It also suits a [matrix multiply](/learn/ai/matrix-multiplication), where no number in the answer has to wait for any other.
 
 <Schedule
   label="Eight jobs, two ways"
@@ -66,11 +65,11 @@ Here’s how some of Intel’s 14 races came out:
     { label: "Sorting a list", value: 0.8 },
     { label: "Game physics", value: 0.5 },
   ]}
-  caption="Under 1 means the ordinary processor won. The physics comes in small batches, and everybody has to wait at the end of each one. Both chips are museum pieces now, but the pattern isn’t."
+  caption="Under 1 means the ordinary processor won. The physics comes in small batches, and everybody has to wait at the end of each one. Both chips are long out of date, but the pattern still holds."
   source="Lee and others (2010), section 4.3 and table 3: a GTX 280 against a Core i7-960"
 />
 
-## Even asking has a price
+## Why small jobs are slower on a GPU
 
 You can see half of this without a graphics card. Ask TensorFlow for one matrix multiply at a few sizes, and time it:
 
@@ -97,7 +96,7 @@ for n in [2, 32, 128, 512, 2048]:
 2048 wide: 347.94 ms
 ```
 
-The first multiply is 8 small sums. The second is 32,768, and it takes the same time. Nearly all of that time goes on being asked: finding the right routine, checking the shapes, making room for the answer. Your times will differ from ours (two cores of a rented machine), but the first two lines should match each other.
+The first multiply is 8 small sums. The second is 32,768, and it takes the same time. Nearly all of that time is **overhead**, the cost of being asked at all: finding the right routine, checking the shapes, making room for the answer. Your times will differ from ours (two cores of a rented machine), but the first two lines should match each other.
 
 A card has that cost and the trip on top. In 2024 a group at the University of Bristol measured where the line falls on three supercomputers, and what happens when the data makes one trip and then gets used again:
 
@@ -117,9 +116,9 @@ That’s why training code puts the whole network on the card once and leaves it
 
 <Key>A graphics card pays off when there’s a lot of the same thing to do for every trip you make to it.</Key>
 
-## It only speeds up its own part
+## A GPU only speeds up its own part
 
-Say your card does the sums 50 times faster. Slide to the share of your program’s time that really goes on those sums.
+Say your card does the sums 50 times faster, and they’re 90% of your program’s time. The other 10% takes as long as before, and the 90% shrinks to 1.8%. The run now takes 11.8% of the old time, so it’s about 8.5 times faster. This is **Amdahl’s law**. Slide to the share of your own program that really goes on sums.
 
 <Slope
   label="How much faster does the whole program get?"
@@ -135,9 +134,9 @@ Say your card does the sums 50 times faster. Slide to the share of your program�
 
 The two students and their professor who trained AlexNet, the picture network that set off the current rush, knew this. In 2012 they needed five to six days on two gaming cards. They gave the CPU a job as well: while the cards worked on one batch, it cut and flipped the photos for the next. That made the extra photos, in their words, “computationally free”. The [next lesson](/learn/ai/feeding-data) does the same.
 
-And plenty of models never need a card. Our dinosaur-name network has 3,571 numbers in it. We trained it in Keras, reading all 14,451 letters 20 times over, and it took half a minute on two CPU cores.
+And plenty of models never need a card. Our dinosaur-name network has 3,571 parameters. We trained it in Keras, reading all 14,451 letters 20 times over, and it took half a minute on two CPU cores.
 
-## Is yours switched on?
+## Check that TensorFlow is using your GPU
 
 ```python file=where.py mark=3
 import tensorflow as tf
@@ -161,7 +160,7 @@ It’s a fair guess, because every game would. But TensorFlow stopped supporting
 <AtWork>
 Teams rent cards by the hour, and the first thing to look at is one number. While training runs, type `nvidia-smi` in another window and find “GPU-Util”: how much of the last moment the card spent doing anything at all.
 
-If it’s stuck at 20%, don’t rent a bigger card. Yours is waiting for data. Try a larger batch first, then see if the CPU can get the data ready sooner.
+If it’s stuck at 20%, don’t rent a bigger card, because yours is mostly idle. Either each batch is too small to be worth the trip, so try a larger one, or the card is waiting for data, and the CPU has to get it ready sooner.
 </AtWork>
 
 <Quiz

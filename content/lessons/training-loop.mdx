@@ -1,9 +1,8 @@
 export const meta = {
   slug: "training-loop",
-  title: "The training loop",
+  title: "The training loop, line by line",
   description:
     "Five steps, repeated until the loss stops falling: that’s how every AI is trained. Run them on ours and watch it work out for itself what we used to count.",
-  seo: "The training loop explained, in PyTorch",
   question: "What repeats, millions of times, while a model trains?",
   answer:
     "Five steps. Pick a few examples, let the model guess, measure how wrong it was, find the slope for every dial, and move each dial a little against its slope. Then do it again with different examples. A big model goes round about a million times.",
@@ -22,12 +21,12 @@ export const meta = {
 };
 
 <Story when="July 2024" source="Meta, The Llama 3 Herd of Models" href="https://arxiv.org/abs/2407.21783">
-Meta told the world how it had trained its biggest model, Llama 3 405B, on up to 16,000 graphics cards at once. The report is proud and long, and somewhere in the middle it owns up to something. It kept stopping.
+Meta told the world how it had trained its biggest model, Llama 3 405B, on up to 16,000 graphics cards at once. Somewhere in the middle of a long report, it admits that training kept stopping.
 
-The cards all have to move together, so one failure can mean restarting the whole job from the last saved copy. For 54 days they wrote down every time it happened. And in all those days, people had to step in and sort it out by hand only three times.
+The cards all have to move together, so one failure can mean restarting the whole job from the last saved copy. For 54 days they wrote down every time it happened. In all those days, people had to step in and sort it out by hand only three times.
 </Story>
 
-That’s possible because training isn’t one long calculation. It’s one short one, over and over. Lose your place and you can pick it up again from the last copy.
+They could recover because training is one short calculation, repeated over and over. It’s called the **training loop**. If it stops, you pick it up again from the last saved copy, called a **checkpoint**.
 
 <Guess
   question="In those 54 days, how many times did training stop without anybody planning it?"
@@ -38,9 +37,9 @@ That’s possible because training isn’t one long calculation. It’s one shor
   explain="Nearly eight times a day. About three quarters of them were hardware. When 16,000 machines work on one thing, something is always broken."
 />
 
-## Five steps, then round again
+## The five steps of the training loop
 
-You’ve met every one of these. Tap through them.
+You’ve met every one of these steps already. Tap through them in order.
 
 <Blocks
   label="Once round the loop"
@@ -57,9 +56,9 @@ You’ve met every one of these. Tap through them.
 
 And every so often you stop to do two other things: mark it on examples it has never trained on, and save a copy.
 
-## Ours, trained
+## Train our dinosaur AI with the loop
 
-Until now our dinosaur AI has learned by [counting](/learn/ai/counting-letters). We went through the names and wrote down what follows what. This time nobody counts. It starts with 729 scores, all zero, and all it ever gets is examples and slopes.
+Until now our dinosaur AI has learned by [counting](/learn/ai/counting-letters). We went through the names and wrote down what follows what. This time nobody counts. It starts with 729 scores, all zero. Those are its dials, or **parameters**, and all it ever gets is examples and slopes.
 
 ```python file=letters.py
 import torch
@@ -107,7 +106,7 @@ for step in range(1001):
 1000: 2.25
 ```
 
-The lit lines are the five steps, with two bits of housekeeping. `cross_entropy` does the softmax and the loss in one go. `backward` does what you built in [Backprop in Python](/learn/ai/backprop-in-python). `scores.grad = None` clears the slopes, because PyTorch *adds* new ones to whatever’s already there. And the [learning rate](/learn/ai/learning-rate) starts at 30 and shrinks to nothing.
+The lit lines are the five steps, with two bits of housekeeping. `cross_entropy` does the softmax and the loss in one go. `backward` does what you built in [Backprop in Python](/learn/ai/backprop-in-python), for anything marked `requires_grad=True`, and `no_grad` tells PyTorch that the step itself isn’t part of the sum. `scores.grad = None` clears the slopes, because PyTorch *adds* new ones to whatever’s already there. And the [learning rate](/learn/ai/learning-rate) starts at 30 and shrinks to nothing.
 
 It lands on 2.25. That’s the score counting got.
 
@@ -123,7 +122,7 @@ It lands on 2.25. That’s the score counting got.
   caption="The jumpy line is what training sees, 256 letters at a time. The solid one is the names it never trains on."
 />
 
-## It worked out the counts
+## Training ends up with the same table as counting
 
 Same score. Is it the same AI inside? Open them both up and look at what each one thinks comes next.
 
@@ -133,18 +132,18 @@ Same score. Is it the same AI inside? Open them both up and look at what each on
   caption="Down the side, the letter it’s looking at. Along the top, what might come next. We filled in the first one by counting our way through 1,152 names. For the second, nobody counted anything."
 />
 
-Look back at what we gave it. No rules, no counts, not even a hint that counting would help. It got blamed for its mistakes a thousand times, and the numbers ended up here because this is where the blame runs out.
+Look back at what we gave it. No rules, no counts, not even a hint that counting would help. It was corrected a thousand times. Each correction is the chance it gave minus what really happened, so they only cancel out when its chances match how often each letter really comes next. That’s what counting works out.
 
-(On rare letters they disagree. After a Q, training gives U 45% and counting gives it 26%. That’s because when we count we [add one](/learn/ai/probability) to every pair, to be safe, and with only 28 Q’s to go on, being safe is most of the answer.)
+(On rare letters they disagree. After a Q, training gives U 45% and counting gives it 25%. That’s because when we count we [add one](/learn/ai/probability) to every pair, to be safe, and with only 28 Q’s to go on, those 27 extra ones are half of the total.)
 
 <Key>Training is a short loop: examples, guess, loss, slopes, step. Everything a model knows got in through step five.</Key>
 
 <Mistake title="“Counting got the same score, so training was a waste of time.”">
-For this AI, yes. It’s a table with one number for each pair of letters, and you can fill in a table by counting. But you could only do that because you knew what each number was *for*. In a network the dials work in teams, and no single one means anything you could count. The loop doesn’t mind. It never asks what a dial is for, only which way to turn it. Swap the table for a small network, leave the five lines as they are, and the score goes to about 1.86. The best counting ever managed was 2.02. That’s the next part.
+For this AI, yes. It’s a table with one number for each pair of letters, and you can fill in a table by counting. But you could only do that because you knew what each number was *for*. In a network the dials work in teams, and no single one means anything you could count. The loop still works, because it only needs to know which way to turn each dial, never what the dial is for. Swap the table for a small network, keep the same five steps, and the score goes to about 1.86. The best counting ever managed was 2.02. You’ll build that network in the next part.
 </Mistake>
 
 <AtWork>
-Before anybody trains on all their data, they take ten examples and train on only those. Any model worth having can learn ten examples by heart, so the loss should fall almost to nothing within a minute or two. If it doesn’t, there’s a bug in the loop, and you’ve found it before paying for a week of graphics cards.
+Before anybody trains on all their data, they take ten examples and train on only those. Any model worth having can learn ten examples by heart, so the loss should fall almost to nothing within a minute or two. If it doesn’t, there’s a bug in the loop, and you’ve found it before paying for a week of graphics cards. Check first that no two of the ten look the same and want different answers. Our table only sees one letter, so on the first ten names it stops at 1.03, bug or no bug.
 
 Then save copies as you go, with the optimizer’s numbers and the step you’d reached as well as the model’s. Meta’s team spent real effort on making saving and restarting quick. With eight interruptions a day, you would too.
 </AtWork>
@@ -157,7 +156,7 @@ Then save copies as you go, with the optimizer’s numbers and the step you’d 
     "Training stops, because the slopes are already full",
   ]}
   answer={1}
-  explain="Step 500 would be pushed by the opinions of 499 older batches about a model that no longer exists. We tried it on ours: the loss falls for five steps, then climbs past 18. If a new loop starts well and goes mad, look for this line before anything else."
+  explain="Step 500 would be pushed by the opinions of 499 older batches about a model that no longer exists. We tried it on ours: the loss falls for three steps, then climbs past 18. If a new loop starts well and goes mad, look for this line before anything else."
 />
 
 <Sources>

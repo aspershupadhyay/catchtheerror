@@ -1,9 +1,8 @@
 export const meta = {
   slug: "keras-models",
-  title: "Building models in Keras",
+  title: "Build and train a model in Keras",
   description:
-    "Build the digit reader again in a few lines of Keras, open up fit() to see what it does for you, and meet the mistake it won’t warn you about.",
-  seo: "Building models in Keras, and what fit() really does",
+    "Build the digit reader again in a few lines of Keras, open up fit() to see what it does for you, and meet two mistakes it won’t warn you about.",
   question: "How much of the code can you leave to the library?",
   answer:
     "Nearly all of the training. In Keras you say what the network looks like, how to score it and how many laps to do, and fit() runs the loop: batches, loss, gradients, steps, averages. It does exactly what your own loop would. What you can’t hand over is telling it the truth about your data.",
@@ -36,7 +35,7 @@ He called it Keras, and its job is to do the parts of training that never change
   explain="0.30389 and 0.30389. There’s no cleverness hiding in there. It’s your loop, written once by somebody else and tested by a lot of people."
 />
 
-## Say what you want
+## Describe the network, compile it and fit it
 
 Here’s our [digit reader](/learn/ai/first-image-classifier) again. Keras can run on top of TensorFlow, JAX or PyTorch, and the second line picks the one you’ve got.
 
@@ -72,9 +71,9 @@ print(f"{right:.1%} right")
 97.0% right
 ```
 
-`Sequential` says what the network looks like. `compile` says how to score it and how to improve it. `fit` hands over the data and says how many laps. An **epoch** is what Keras, and most people, call a lap.
+`Sequential` says what the network looks like, and each `Dense` is an ordinary layer of neurons. `compile` says how to score it and how to improve it. The loss with the long name is [cross-entropy](/learn/ai/loss), for answers given as plain numbers from 0 to 9. `fit` hands over the data and says how many laps. An **epoch** is what Keras, and most people, call a lap.
 
-## What goes on inside fit()
+## What fit() does with every batch
 
 <Blocks
   label="One call to fit()"
@@ -83,7 +82,7 @@ print(f"{right:.1%} right")
     { name: "Shuffle", note: "A new order for the digits at the start of every lap, unless you tell it not to." },
     { name: "Take the next 128", note: "That’s batch_size. The last batch of the lap is smaller: 96 digits here." },
     { name: "Work out the loss", note: "Run the batch through the network and score it with the loss you gave to compile.", key: true },
-    { name: "Send the blame back", note: "Throw away the last batch’s gradients and work out new ones. Forgetting to throw them away is the classic mistake in a loop you write yourself." },
+    { name: "Work out the gradients", note: "Backpropagation, after throwing away the last batch’s gradients. Forgetting to throw them away is the classic mistake in a loop you write yourself." },
     { name: "Take a step", note: "Hand the gradients to the optimizer." },
     { name: "Keep the averages", note: "Loss and accuracy over the lap so far. If you gave it examples to check on, it runs those at the end of the lap." },
   ]}
@@ -123,7 +122,7 @@ fit():    0.30389
 
 People do need that. If two networks train against each other, or a step depends on what came out of the last one, `fit` doesn’t know how, and you’re back to the loop above.
 
-## Knowing when to stop
+## Stop when the network stops improving
 
 What the library really saves you is all the small jobs around the loop. Here’s one. Give the network only 10,000 digits, let it go round them 40 times, and check it after each lap on 10,000 others.
 
@@ -142,7 +141,7 @@ What the library really saves you is all the small jobs around the loop. Here’
   caption="By lap 40 it knows its own 10,000 by heart, and its loss on the others is worse than it was at lap 13."
 />
 
-You could sit and watch for that. Or you can add a **callback**, which is something `fit` checks at the end of each lap:
+That’s [overfitting](/learn/ai/how-far-back). The examples you check on are called the **validation set**, and quitting when they stop improving is **early stopping**. Keras does it with a **callback**, a piece of code that `fit` runs at set moments, such as the end of each lap:
 
 ```python file=stop.py after=digits.py mark=1-2
 stop = keras.callbacks.EarlyStopping(
@@ -163,7 +162,7 @@ kept the weights from lap 13
 
 It put up with five laps without a new best, gave up, and went back to the good ones. Leave out `restore_best_weights` and you’d keep lap 18 instead.
 
-## What it won’t tell you
+## Two mistakes Keras won’t warn you about
 
 The network’s last layer gives raw scores, not chances. The loss has to know that, and that’s what `from_logits=True` says: *logits* is the usual word for raw scores. Leave it out, and Keras takes the scores to be chances. Nothing crashes. It trains for three laps and prints a loss every time.
 

@@ -1,9 +1,8 @@
 export const meta = {
   slug: "broadcasting",
-  title: "Broadcasting",
+  title: "How broadcasting works in PyTorch",
   description:
     "How PyTorch adds one row to a whole table, the rule for which shapes fit, and the silent bug that turns 100 answers into 10,000.",
-  seo: "Broadcasting in PyTorch: the rule, and the silent bug",
   question: "How do you add one row to a whole table at once?",
   answer:
     "Add them. PyTorch lines the two shapes up from the right, and where one of them is 1 or missing it repeats that one to fit. No loop and no copies. It does the same when you didn’t mean it, and that’s where the trouble starts.",
@@ -27,7 +26,7 @@ OpenAI put a free course online about AI that learns by trial and error. One exe
 “Failures are frequently silent,” the page warns, and your job is to find this one. The difference between the two copies is one missing word.
 </Story>
 
-The word is `squeeze`, and without it a column of numbers meets a row of numbers. This is about what happens then.
+The word is `squeeze`. Without it, a column of numbers meets a row of numbers, and PyTorch stretches both until they fit. That stretching is called **broadcasting**. It saves you a lot of loops, and it’s also how this kind of bug stays hidden.
 
 <Guess
   question="You have 100 guesses in a column and 100 right answers in a row. You subtract one from the other to see how far out you were. How many differences do you get?"
@@ -38,9 +37,9 @@ The word is `squeeze`, and without it a column of numbers meets a row of numbers
   explain="Every guess had every answer taken away from it. You wanted 100 numbers, you got a table of 100 by 100, and nobody mentioned it."
 />
 
-## One row, every line
+## Add one row to every line of a table
 
-First, the good side. You have a table and you want to add the same row to each line of it. You could write a loop. Or you could just add them.
+You have a table and you want to add the same row to each line of it. You could write a loop. Or you could just add them.
 
 <Combine
   label="A table plus one row"
@@ -51,7 +50,7 @@ First, the good side. You have a table and you want to add the same row to each 
   caption="The dashed lines aren’t really there. PyTorch reads the one row three times over, so it costs no memory."
 />
 
-That’s **broadcasting**. It works for columns as well as rows, and for both at once. Give it a column on the left and a row on the right, and each stretches to fit the other.
+It works for columns as well as rows, and for both at once. Give it a column on the left and a row on the right, and each stretches to fit the other.
 
 <Combine
   label="A column plus a row"
@@ -59,10 +58,10 @@ That’s **broadcasting**. It works for columns as well as rows, and for both at
   b={[[10, 20, 30]]}
   op="plus"
   names={["column (3, 1)", "row (3)", "column + row"]}
-  caption="Three numbers and three numbers, and nine come out. Every pair meets. It’s a lovely way to make a times table, and it’s also the bug in the story."
+  caption="Three numbers and three numbers, and nine come out. Every pair meets. Swap the + for a × and you’d have a times table. This stretching both ways is also the bug in the story."
 />
 
-## The rule, read from the right
+## The rule: compare the shapes from the right
 
 Write one shape above the other and push them both to the right. Then look at each pair. They’re fine if they’re the same, or if one of them is 1, or if one of them is missing.
 
@@ -103,7 +102,7 @@ tensor([[-1.,  0.,  1.],
 
 `keepdim=True` leaves a 1 where the side you averaged used to be, so the result is still a column and lines up. When you need that 1 and it isn’t there, `x[:, None]` puts one in.
 
-## The bug that makes everything average
+## The bug that makes a model predict the average
 
 Here’s the story’s bug with three guesses instead of a hundred. A layer in PyTorch gives you a column, `(3, 1)`. The right answers are usually in a plain list, `(3)`.
 
@@ -146,12 +145,12 @@ So if a model gives everyone the same answer, and that answer is the average, pr
 <Key>Line the shapes up from the right. A side that’s 1 or missing gets repeated to fit, whether or not you meant it to.</Key>
 
 <Mistake title="“If the shapes don’t match, PyTorch will stop me.”">
-Only if they can’t be stretched. `(100, 1)` and `(100)` don’t match, and they broadcast perfectly well. The people who planned this had a table and a row in mind. It can’t tell your table and row from your accident.
+Only if they can’t be stretched. `(100, 1)` and `(100)` don’t match, and they broadcast perfectly well. The people who planned this had a table and a row in mind. PyTorch can’t tell that from an accident.
 </Mistake>
 
-## The one that the score can’t see
+## A broadcasting bug the score doesn’t show
 
-There’s a second version waiting in our own AI. To turn counts into chances, you divide each row by its total. Forget `keepdim=True` and the 27 totals lie down as a row, so column A gets divided by A’s total, column B by B’s, and so on. The table is 27 by 27, so everything fits. The rows should each add up to 1. Now they add up to anything from 0.2 to 4.3.
+The same thing can happen in our own AI. To turn counts into chances, you divide each row by its total. Forget `keepdim=True` and the 27 totals lie down as a row, so column A gets divided by A’s total, column B by B’s, and so on. The table is 27 by 27, so everything fits. The rows should each add up to 1. Now they add up to anything from 0.2 to 4.2.
 
 <DataTable
   cols={["keepdim", "Loss", "Some of what it writes"]}
@@ -163,10 +162,10 @@ There’s a second version waiting in our own AI. To turn counts into chances, y
   caption="Trained on 1,152 names and scored on the 128 hidden ones. The names are gibberish and the loss is the same to three decimal places."
 />
 
-We ran it twice, because it looks like a mistake. It isn’t. Every name starts and ends with the same dot, so a letter is “the one before” exactly as often as it’s “the one after”, and the wrong divisions cancel out. A number on a screen said all was well. Reading ten names would have taken a minute.
+We ran it twice, because it looks like a mistake. It isn’t. Every name starts and ends with the same dot, so a letter is “the one before” exactly as often as it’s “the one after”, and the wrong divisions cancel out. The score looked fine, and reading ten of the names would have shown the problem in a minute.
 
 <AtWork>
-Put one line above every loss: `assert guess.shape == truth.shape`. It costs nothing, and the silent bug becomes a loud one.
+Put one line above any loss that subtracts the answers from the guesses: `assert guess.shape == truth.shape`. It costs nothing, and the silent bug becomes a loud one. Leave it off cross-entropy, where the shapes are meant to differ: (256, 27) scores and (256) answers.
 
 PyTorch’s own `mse_loss` does warn you: “This will likely lead to incorrect results due to broadcasting.” It says it once, near the top of a log that’s about to be ten thousand lines long. If you ever inherit a model that won’t learn, search the log for that sentence first.
 </AtWork>
@@ -179,7 +178,7 @@ PyTorch’s own `mse_loss` does warn you: “This will likely lead to incorrect 
     "`x - x.mean()`",
   ]}
   answer={0}
-  explain="mean(0) runs down the names and leaves (8), which lines up with the 8 on the right. mean(1) leaves (256), and 256 doesn’t fit under 8, so you’d get an error. With 8 names instead of 256 it would have fitted, and been wrong."
+  explain="mean(0) runs down the names and leaves (8), which lines up with the 8 on the right. mean(1) leaves (256), and 256 doesn’t fit under 8, so you’d get an error. With 8 names instead of 256 it would have fitted, and been wrong. mean() with empty brackets takes one average for the whole table."
 />
 
 <Sources>

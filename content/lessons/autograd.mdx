@@ -1,9 +1,8 @@
 export const meta = {
   slug: "autograd",
-  title: "Autograd",
+  title: "How autograd works out gradients for you",
   description:
     "PyTorch notes every sum you do and walks back through the notes to get gradients. What its errors mean, and what a missing zero_grad looks like.",
-  seo: "PyTorch autograd: backward, .grad and zero_grad",
   question: "How does PyTorch work out every gradient for you?",
   answer:
     "It writes down each step as you do it. Call backward() on the loss and it goes through the list in reverse, multiplying the slopes together with the chain rule, and adds the results to .grad on every tensor you asked about.",
@@ -27,7 +26,7 @@ R. E. Wengert worked on radio guidance at General Electric in Syracuse, New York
 He published a way out, and it took him two pages. Don’t touch the formula at all. Break the sum into steps so small that everybody knows the slope of each one, such as one multiplication, and have the computer work out both as it goes. Then the slope of the whole thing “emerges as a by-product of the function evaluation”.
 </Story>
 
-If you did [Backprop in Python](/learn/ai/backprop-in-python), you’ve built this yourself. **Autograd** is PyTorch’s version, and it’s watching every tensor you use. Wengert’s ran forwards, once for each input. PyTorch’s runs backwards, so one pass gets the slope for all 3,571 numbers in our network at once.
+If you did [Backprop in Python](/learn/ai/backprop-in-python), you’ve built this yourself. The general name is **automatic differentiation**. **Autograd** is PyTorch’s version, and it watches every tensor you ask it to. Wengert’s ran forwards, once for each input. PyTorch’s runs backwards, so one pass gets the slope for all 3,571 numbers in our network at once.
 
 <Guess
   question="You ask PyTorch for a gradient and it says 6. You do exactly the same sum again and ask again, without clearing anything. What does it say?"
@@ -36,7 +35,7 @@ If you did [Backprop in Python](/learn/ai/backprop-in-python), you’ve built th
   explain="It adds the new gradient to the old one. That’s on purpose, and forgetting it is behind some of the strangest loss curves you’ll ever see. There’s one further down."
 />
 
-## It writes down everything you do
+## Autograd records every step of the sum
 
 One eruption of Old Faithful lasted 3.6 minutes and the next wait was 79. Our line says the wait is *a* times the minutes, plus *b*, and we’ll start with *a* at 10 and *b* at 30.
 
@@ -59,7 +58,7 @@ tensor(169., grad_fn=<PowBackward0>)
 tensor(-93.6000) tensor(-26.)
 ```
 
-`requires_grad=True` means “I’ll want the slope for this one”. From then on PyTorch keeps a list. You can see the end of it in what it printed: `PowBackward0` is the last step, the squaring. Read it from the top on the way down. Then start at the bottom and tap your way back up.
+`requires_grad=True` means “I’ll want the slope for this one”. From then on PyTorch keeps a list of the steps, called the **computation graph**. You can see the end of it in what it printed: `PowBackward0` is the last step, the squaring. Read it from the top on the way down. Then start at the bottom and tap your way back up.
 
 <Blocks
   label="The list it kept, with the numbers"
@@ -75,7 +74,7 @@ tensor(-93.6000) tensor(-26.)
 
 You can check it the old way. Nudge *a* from 10 to 10.001 and the loss changes by −0.0936, which is −93.6 for each whole step.
 
-## It adds up, and it’s supposed to
+## Gradients add up until you clear them
 
 ```python file=adds.py mark=5
 import torch
@@ -95,7 +94,7 @@ tensor(12.)
 tensor(6.)
 ```
 
-There’s a good reason for it. If a batch is too big for your memory, you can do it in four quarters, call `backward()` after each, and take one step at the end. Divide each of the four losses by four, and they add up to the gradient you’d have got in one go.
+There’s a good reason for it. If a batch is too big for your memory, you can do it in four quarters, call `backward()` after each, and take one step at the end. Divide each of the four losses by four, and they add up to the gradient you’d have got in one go. That’s **gradient accumulation**.
 
 The price is that you have to clear it yourself before every step, with `optimizer.zero_grad()`. Leave that line out and this happens:
 
@@ -110,7 +109,7 @@ The price is that you have to clear it yourself before every step, with `optimiz
   from={2}
   to={4.2}
   note={{ at: 100, text: "It was winning" }}
-  caption="Plain gradient descent, same seed, same settings. For the first hundred steps the broken one is ahead, because old gradients still point roughly the right way and it’s taking bigger steps. Then it can’t slow down."
+  caption="Plain gradient descent, same seed, same settings. For the first 150 steps the broken one is ahead, because old gradients still point roughly the right way and it’s taking bigger steps. Then it can’t slow down."
 />
 
 A loss that drops fast, turns round and climbs for ever looks like a learning rate that’s too high. Before you touch the learning rate, look for the missing line.
@@ -121,7 +120,7 @@ A loss that drops fast, turns round and climbs for ever looks like a learning ra
 There’s no formula anywhere. It has the steps that ran this time and the numbers that went through them. That’s why your network can have an `if` in it, or a loop that runs a different number of times for each name. Whatever happened is on the list, and the list is thrown away as soon as it’s been used.
 </Mistake>
 
-## When not to take notes
+## Turn the recording off when you aren’t training
 
 The notes cost time and memory. When you’re only using a network and not training it, turn them off:
 
@@ -136,7 +135,7 @@ with torch.no_grad():
 tensor(159.6948)
 ```
 
-That was one step of training, done by hand: 169 down to 160. The update has to be inside `no_grad` too, or PyTorch would start taking notes on the training itself. In our network, running it with the notes off took about half the time.
+That was one step of training, done by hand: 169 down to 160. The update has to be inside `no_grad` too, because PyTorch won’t let you change a weight while it’s taking notes on it. In our network, running it with the notes off took about half the time.
 
 These are the messages you’ll meet, and what they’re trying to tell you:
 
@@ -147,7 +146,7 @@ These are the messages you’ll meet, and what they’re trying to tell you:
 | “a leaf Variable that requires grad is being used in an in-place operation” | you changed a weight outside `no_grad` |
 | nothing, but `.grad` is `None` | that tensor never reached the loss |
 
-## Ask it who depends on whom
+## Use gradients to see what depends on what
 
 Gradients answer another question too: if I changed this number, would that one notice? In [Reshaping tensors](/learn/ai/reshaping-tensors) a wrong `reshape` mixed letters from different names, and the network trained anyway. This finds it in a second. Take three letters each from five names, standing up. Look at answer 2 alone, and ask which names it depends on.
 
@@ -178,20 +177,20 @@ tensor([0., 1., 1., 1., 0.])
 />
 
 <AtWork>
-After the very first `backward()` on a new model, print every weight’s name next to `p.grad`. Anything that says `None` isn’t connected to the loss, and anything that’s all zeros isn’t learning. It’s a poor thing to find out on day three.
+After the very first `backward()` on a new model, go through `model.named_parameters()` and print each name next to its `.grad`. Anything that says `None` isn’t connected to the loss, and anything that’s all zeros isn’t learning. It’s better to know that in the first minute than on the third day.
 
-And when you add up losses to report an average, write `total += loss.item()`. Without the `.item()` you’re keeping the loss *and* its whole list of notes, for every step, and the memory creeps up until the program dies at three in the morning.
+And when you add up losses to report an average, write `total += loss.item()`. Without the `.item()` you’re keeping the loss *and* its whole list of notes, for every step, and the memory creeps up until the program dies.
 </AtWork>
 
 <Quiz
-  question="The loss doesn’t move at all. You look straight after backward(), and every .grad is None. What’s the likeliest reason?"
+  question="The loss drops a little and sticks. Straight after backward(), the last layer has gradients, and every layer before it says None. What’s the likeliest reason?"
   options={[
     "The learning rate is too small",
     "You forgot zero_grad",
-    "The list was cut somewhere between the weights and the loss",
+    "The list was cut just before the last layer",
   ]}
   answer={2}
-  explain="None means that backward() never got there. Look for a no_grad, an .item() or a .detach() on the way, or a loss made from fresh numbers instead of the network’s output. A small learning rate would still leave you gradients to look at, and a missing zero_grad would leave you too much of them."
+  explain="None means that backward() never got there. It reached the last layer, so look just before it for a .detach(), or a no_grad around the earlier layers. If the cut came after the last layer, backward() would stop with the first error in the table. A small learning rate would still leave you gradients to look at, and a missing zero_grad would leave you too much of them."
 />
 
 <Sources>

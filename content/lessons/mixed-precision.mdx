@@ -1,9 +1,8 @@
 export const meta = {
   slug: "mixed-precision",
-  title: "Mixed precision",
+  title: "How mixed precision makes training faster",
   description:
     "Big models do most of their sums in 16 bits, not 32. Type a number and see what’s left of it, and learn the one copy that has to stay careful.",
-  seo: "Mixed precision training explained: fp16, bf16 and fp32",
   question: "How do models train faster by keeping fewer digits?",
   answer:
     "They do the big multiplications in 16-bit numbers, which take half the memory and run several times faster, and keep a 32-bit copy of the weights for the small updates that 16 bits would round away. With fp16 they also scale the loss up so small gradients don’t vanish.",
@@ -27,7 +26,7 @@ Ariane 5 took off from Kourou in French Guiana on its first flight. About 37 sec
 The software had come from Ariane 4. It took a number that grew with the rocket’s sideways speed, held in 64 bits, and squeezed it into 16. The engineers had reasoned that on Ariane 4 it would always fit, so they left that one unguarded. Ariane 5 flew a different path, faster sideways, and the number was too big for the space it was given.
 </Story>
 
-Training a model means the same squeeze, billions of times a second. Numbers kept in 16 bits take half the memory of 32 and the chips can multiply them several times faster. The trick is knowing which numbers can take the squeeze and which can’t.
+Training a model means the same squeeze, billions of times a second. Numbers kept in 16 bits take half the memory of 32, and the chips can multiply them several times faster. Some numbers can take the squeeze and some can’t, so you use 16 bits for some and 32 for the rest. That’s **mixed precision**.
 
 <Guess
   question="A model’s weight is exactly 1. Training wants to add 0.001 to it. The weight is kept in bf16, the 16-bit format most models train with now. What is it afterwards?"
@@ -36,9 +35,9 @@ Training a model means the same squeeze, billions of times a second. Numbers kep
   explain="bf16 keeps only about two or three digits. Next to 1, the smallest step it can take is 0.0078, so 0.001 rounds back to nothing. A million small nudges like that and the weight still hasn’t moved."
 />
 
-## Every format gives something up
+## What fp32, fp16 and bf16 each give up
 
-A computer keeps a number like scientific notation in binary: a sign, a power of two (the **exponent**), and the digits that go in front of it (the **fraction**). More exponent bits reach further, to huge and tiny numbers. More fraction bits keep more digits. Sixteen bits can’t have both, so the two 16-bit formats split them differently. Type a number and see:
+The fp stands for **floating point**, the way a computer keeps a number, like scientific notation in binary: a sign, a power of two (the **exponent**), and the digits that go in front of it (the **fraction**). More exponent bits reach further, to huge and tiny numbers. More fraction bits keep more digits. Sixteen bits can’t have both, so the two 16-bit formats split them differently. Type a number and see:
 
 <Bits
   label="What’s left of your number"
@@ -58,7 +57,7 @@ A computer keeps a number like scientific notation in binary: a sign, a power of
   caption="Each also has one bit for plus or minus. bf16 is fp32 with most of its digits cut off. Google Brain came up with it for Google’s own AI chips, and it’s now the usual choice for training."
 />
 
-## Three ways a number goes wrong
+## Three ways a 16-bit number goes wrong
 
 All three things that can go wrong fit in a few lines of PyTorch:
 
@@ -81,13 +80,13 @@ print(float(one + 0.001), float(one.half() + 0.001))
 1.0 1.0009765625
 ```
 
-The first line is Ariane: too big, and fp16 gives up and says infinity. One infinity in a training run soon turns every number it touches into nonsense. The second is the opposite: a gradient smaller than about 0.00000006 becomes exactly zero in fp16, and the weight it belonged to stops learning. In a speech model trained by NVIDIA and Baidu, about 5% of the gradients were that small.
+The first line is Ariane, and it’s called **overflow**: the number is too big, and fp16 gives up and says infinity. One infinity in a training run soon turns every number it touches into nonsense. The second is the opposite, **underflow**. The smallest number fp16 can hold is about 0.00000006. A gradient less than half that size becomes exactly zero, and the weight it belonged to stops learning. In a speech model trained by NVIDIA and Baidu, about 5% of the gradients were below fp16’s smallest number.
 
 The third is the one from the guess. Each update is tiny next to the weight it’s added to, and in bf16 a lot of them round away. We checked our own small GPT: if each of its weights were nudged by 0.0001, a usual size for a step, 77% of the nudges would vanish in bf16.
 
-<Key>Do the big multiplications in 16 bits, and keep the weights themselves, and the sums that add them up, in 32.</Key>
+<Key>Do the big multiplications in 16 bits. Keep the weights, and any sum over a lot of numbers, in 32.</Key>
 
-## Keep one careful copy
+## Keep the weights in 32 bits
 
 That’s what the “mixed” means. A 32-bit master copy of the weights is kept on the side. Each step, a 16-bit copy does the heavy work, forward and back. The gradients come back and are added to the 32-bit copy, where small updates survive. Sums over many numbers, like a softmax or the loss, are done in 32 bits too. In PyTorch it’s one line:
 
@@ -147,17 +146,17 @@ Then we tried it on our small GPT, fine-tuning it on the dinosaurs for 150 steps
 />
 
 <Mistake title="“Fewer bits means a worse model.”">
-It sounds right, because 16 bits really do hold less. But a model’s weights are a blur of millions of small pushes, and the noise of picking a different batch is far bigger than the rounding. What matters is where the bits are cut. Cut them in the multiplications and nothing is lost. Cut them in the master copy, or let a number fall off the end of the range, and you lose what you came for.
+It sounds right, because 16 bits really do hold less. But a model’s weights are a blur of millions of small pushes, and the noise of picking a different batch is far bigger than the rounding. What matters is where the bits are cut. Cut them in the multiplications and, in our run, it made no difference to three decimals. Cut them in the master copy, or let a number fall off the end of the range, and you lose what you came for.
 </Mistake>
 
-With fp16 there’s one more step, because of its short range: multiply the loss by a big number (PyTorch starts at 65,536) before working out the gradients, so the small ones land inside the range, then divide them back before the update. PyTorch’s GradScaler does it, and lowers the number by itself whenever an infinity turns up. bf16 has fp32’s range, so it doesn’t need it.
+With fp16 there’s one more step, because of its short range. It’s called **loss scaling**: multiply the loss by a big number (PyTorch starts at 65,536) before working out the gradients, so the small ones land inside the range, then divide them back before the update. PyTorch’s GradScaler does it, and lowers the number by itself whenever an infinity turns up. bf16 has fp32’s range, so it doesn’t need it.
 
 It hasn’t stopped at 16. [DeepSeek V3](/learn/ai/inside-deepseek-v3) was trained with most multiplications in 8 bits, and in September 2025 NVIDIA described training a model with 12 billion numbers on 10 trillion tokens in 4.
 
 <AtWork>
 Turning on mixed precision is often the first thing an engineer does when a training job is too slow or doesn’t fit on the card. Activations, the numbers saved for the backward pass, are most of the memory, and they halve.
 
-Before you trust it, do what we did: run 200 steps both ways from the same seed and compare the losses. They should agree to two decimals. If they don’t, look for a sum done in 16 bits by hand, outside autocast.
+Before you trust it, do what we did: run 150 steps both ways from the same seed and compare the losses. They should agree to two decimals. If they don’t, look for a sum done in 16 bits by hand, outside autocast.
 </AtWork>
 
 <Quiz

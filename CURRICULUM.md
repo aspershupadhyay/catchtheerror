@@ -27,8 +27,9 @@ the course pages and this file can't drift apart.
   `lib/content-schema.ts`). A side tunnel (`"side": true`) is worth digging but nothing below depends on it.
 - **On the page it's a hole in the ground.** Each part is a layer of rock that hides a skeleton (`dino`, drawn from its
   spelling), with one bone for each lesson. Do them all and it stands up.
-- **Short, plain titles.** A lesson's title is its topic, the way you'd say it: "Tokens", "Gradients", "How DNS
-  works". 32 characters at most (`TITLE_MAX`). The question carries the hook, not the title.
+- **Titles that make sense on their own.** A lesson's title names its topic and says what you'll get: "How softmax turns
+  scores into probabilities". 60 characters at most (`TITLE_MAX`), no bare jargon and no puns. The topic alone ("Softmax") is
+  its `short` title, for menus.
 
 ## The kinds of lesson
 
@@ -103,7 +104,7 @@ part is played: three fixes to a letter model that names dinosaurs.
 Use the Studio or Claude (docs/admin.md), or by hand:
 
 1. Write `content/lessons/<slug>.mdx` with its `meta` (title, description, question, answer, learn, template, myth, minutes,
-   level, published). `seo` is the title for search results, when the short one needs help: "Softmax explained".
+   level, published). `seo` is a different title for search results, and lessons hardly ever need one.
 2. In the course's file, replace the planned slot (`{ "planned", "question" }`) with the slug. The bone turns yellow.
 3. Link any new terms from `lib/glossary.ts`.
 

@@ -1,9 +1,8 @@
 export const meta = {
   slug: "self-attention-by-hand",
-  title: "Self-attention by hand",
+  title: "Work out self-attention by hand",
   description:
     "Three words, small whole numbers, and every sum in self-attention from start to finish. Then the same sums in PyTorch, checked against the real thing.",
-  seo: "Self-attention by hand: query, key and value, step by step",
   question: "What does attention compute, number by number?",
   answer:
     "Each word makes three lists: a query (what it’s looking for), a key (what it is) and a value (what it hands over). Dot products between queries and keys give scores, softmax turns each row of scores into shares, and each word takes in the values mixed in those shares.",
@@ -39,7 +38,7 @@ Behind that line is a sum. It has five steps and nothing harder in it than a [do
   explain="A score of zero isn’t nothing. e⁰ is 1, and e³ is about 20, so animal gets 20 out of 22. The other two split what’s left."
 />
 
-## Every word makes three lists
+## Give each word a query, a key and a value
 
 First, what we know about each word: could it be alive, could it be a place, and does it point back at something? *It* could be either, and it points back.
 
@@ -66,7 +65,7 @@ Two more grids, just like that one, give each word a **key**, which says what it
   caption="Hold the lit row against each row of keys. It lines up with animal. It has nothing in common with street."
 />
 
-## Hold every query against every key
+## Compare every query with every key
 
 That’s a dot product for each pair, and a grid times a grid does them all at once. The keys are turned on their side to fit.
 
@@ -94,7 +93,7 @@ Now three small things happen to the scores, one after the other.
 
 **Halve them.** Longer lists give bigger scores, and softmax goes to extremes when scores are big. So you divide by the square root of how many numbers a key has. Ours has four, and the root of four is two. Skipping it matters more than it looks. With ten words and random lists of 768 numbers, the top word gets 96% of the attention by pure luck. With the division it’s 32%.
 
-**Hide what’s ahead.** A model that writes from left to right mustn’t see words it hasn’t written. Setting those scores to minus infinity makes their share exactly zero. This is called the **mask**. BERT, which only reads, doesn’t have one.
+**Hide what’s ahead.** A model that writes from left to right mustn’t see words it hasn’t written. Setting those scores to minus infinity makes their share exactly zero. This is called the **causal mask**. BERT, which only reads, doesn’t have one.
 
 ## Mix the values
 
@@ -110,9 +109,9 @@ The last step is a weighted average. Each word takes in everybody’s value, in 
   caption="The bottom row is the point of it all: “it” went in knowing nothing and came out as 9.1 parts animal and 0.5 parts street."
 />
 
-## Now let PyTorch do it
+## Check it against PyTorch
 
-The same numbers. The lit lines are the whole of attention.
+The same numbers. `triu` keeps the corner above the diagonal, which is every word that’s still ahead, and the lit lines are the whole of attention.
 
 ```python file=attention.py mark=14-18
 import torch
@@ -161,7 +160,7 @@ True
 
 <Key>Query meets key to get a score. Softmax turns scores into shares. The shares mix the values.</Key>
 
-As one line, it’s the most quoted formula in AI, and you’ve now done every piece of it:
+The paper behind that new design, *Attention Is All You Need*, calls this **scaled dot-product attention** and writes it in one line. Q, K and V are the grids of queries, keys and values, and the small T means turned on its side:
 
 <Formula
   tex="\text{attention} = \text{softmax}\left(\frac{\class{k1}{Q K^T}}{\sqrt{\class{k2}{d}}}\right) V"

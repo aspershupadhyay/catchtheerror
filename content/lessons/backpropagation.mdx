@@ -1,12 +1,11 @@
 export const meta = {
   slug: "backpropagation",
-  title: "Backpropagation",
+  title: "How backpropagation works, step by step",
   description:
-    "How a network finds which of its billions of numbers to blame for a mistake, in one trip back. Follow every number through one you can do by hand.",
-  seo: "Backpropagation explained by hand, with every number",
-  question: "How does the blame for a mistake flow back through a network?",
+    "How a network finds what every one of its billions of numbers did to the loss, in one trip back. Follow every step through a network small enough to do by hand.",
+  question: "How does backpropagation find every gradient in one trip?",
   answer:
-    "It starts at the loss and goes backwards. Each step takes the blame that reaches it, multiplies by its own slope and passes it on. Every dial’s slope is the blame arriving at its end times the number that went through it, so one trip back finds them all.",
+    "It starts at the loss and works backwards. Each step takes the gradient that reaches it, multiplies by its own slope and passes it on. A dial’s gradient is the one arriving at its far end times the number that went through it, so one trip back finds them all.",
   learn: [
     "work out every slope in a small network with a pencil",
     "explain why one trip back beats billions of nudges",
@@ -24,19 +23,19 @@ export const meta = {
 <Story when="1970" source="Andreas Griewank, Who Invented the Reverse Mode of Differentiation?" href="https://papers.baulab.info/papers/also/Griewank-2012.pdf">
 Seppo Linnainmaa was a student in Helsinki, and his university’s heavy computing jobs had to be run in Copenhagen. One sunny afternoon, in a park there, he had an idea. He wanted to know how much each tiny rounding error in a long calculation had to do with the error at the end. You could find out for all of them at once, he saw, if you started at the end and worked backwards.
 
-He put it in his master’s thesis, and hardly anybody noticed. In October 1986 three researchers showed readers of *Nature* what else you can do with a trip like that. You can teach a network.
+He put it in his master’s thesis, and hardly anybody noticed. In October 1986 three researchers showed readers of *Nature* that the same trip backwards can teach a network.
 </Story>
 
-Swap “rounding error” for “dial” and you have our problem. The loss is too high. Which of the dials did it, and how much of it is each one’s fault?
+Swap “rounding error” for “dial” and you have our problem. The loss is too high, and we need to know how much each dial had to do with it. **Backpropagation** is that trip backwards through a network. It finds the slope for every dial in one go.
 
 <Guess
-  question="Finding the slope of all 8 billion dials in a model by nudging takes 8 billion runs of the model. How many does it take going backwards?"
-  options={["About as long as a few runs", "A few thousand", "About 8 billion, but each one’s quicker"]}
+  question="Finding the slope of all 8 billion dials in a model by nudging takes 8 billion runs of the model. How much work is it going backwards?"
+  options={["About as much as a few runs", "A few thousand runs", "About 8 billion runs, but each one’s quicker"]}
   answer={0}
   explain="One run forwards and one trip back, however many dials there are. If a run took a hundredth of a second, one step of training by nudging would take two and a half years. This takes the time of a few runs."
 />
 
-## A network you can do with a pencil
+## Work through backpropagation on a small network
 
 A network is small sums that feed other sums. Here’s about the smallest one that can teach you anything. A 2 goes in. It’s multiplied by one dial to make a 6 and by another to make a 2. Those two are multiplied by two more dials and added up. Out comes a 10.
 
@@ -52,36 +51,36 @@ A network is small sums that feed other sums. Here’s about the smallest one th
 
 The right answer was 7. So it’s 3 too high, and with [squared error](/learn/ai/loss) the loss is 3 × 3, which is 9.
 
-Now go back. The numbers in the circles below aren’t values any more. They’re blame: how much the loss would rise for each bit you raised that number. (In books, blame is just called the gradient at that place.)
+Now go back. The numbers in the circles below aren’t values any more. They’re **gradients**: how much the loss would rise for each bit you raised that number. You can think of a gradient as that number’s share of the blame.
 
 <Network
-  label="Backwards: the blame"
+  label="Backwards: the gradients"
   layers={[
     { name: "in", n: 1, says: [30] },
     { name: "middle", n: 2, says: [12, "−6"] },
     { name: "out", n: 1, says: [6] },
   ]}
   back
-  caption="Read this one from right to left. Red is the way the blame goes. The bottom one is negative: raising it would bring the loss down."
+  caption="Read this one from right to left. Red is the way the gradients go. The bottom one is negative: raising it would bring the loss down."
 />
 
 Here’s where each number comes from. It’s only the [chain rule](/learn/ai/chain-rule), one line at a time.
 
 <Steps label="One mistake, followed back to every dial">
 <Step title="Start at the loss">
-The loss is the error squared, and the slope of a square is twice the thing. The error is 3, so the blame at the output is 2 × 3 = **6**. Raise the 10 a little and the loss goes up six times as much.
+The loss is the error squared, and the slope of a square is twice the thing. The error is 3, so the gradient at the output is 2 × 3 = **6**. Raise the 10 a little and the loss goes up six times as much.
 </Step>
 <Step title="Back along the two lines on the right">
-The top middle number was multiplied by 2 on its way out, so its blame is 6 × 2 = **12**. The bottom one was multiplied by −1, so its blame is 6 × −1 = **−6**.
+The top middle number was multiplied by 2 on its way out, so its gradient is 6 × 2 = **12**. The bottom one was multiplied by −1, so its gradient is 6 × −1 = **−6**.
 </Step>
 <Step title="The two dials on the right">
-A dial’s slope is the blame at its far end times the number that went through it. The top dial carried a 6: 6 × 6 = **36**. The bottom one carried a 2: 6 × 2 = **12**.
+A dial’s gradient is the one at its far end times the number that went through it. The top dial carried a 6: 6 × 6 = **36**. The bottom one carried a 2: 6 × 2 = **12**.
 </Step>
 <Step title="The two dials on the left">
-Same rule. The input was 2 for both. The top dial leads to a blame of 12: 12 × 2 = **24**. The bottom one leads to −6: −6 × 2 = **−12**.
+Same rule. The input was 2 for both. The top dial leads to a gradient of 12: 12 × 2 = **24**. The bottom one leads to −6: −6 × 2 = **−12**.
 </Step>
 <Step title="Where two lines meet">
-The input fed both middle numbers, so it gets blame from both. Add them: 12 × 3 plus −6 × 1 is **30**. We can’t change the input, but in a deeper network it would be somebody else’s output, and the trip would carry on from here.
+The input fed both middle numbers, so it gets a gradient from both. Add them: 12 × 3 plus −6 × 1 is **30**. We can’t change the input, but in a deeper network it would be some other neuron’s output, and the trip would carry on from here. Real networks also put each middle number through a small curve before passing it on, which adds one more slope to multiply by.
 </Step>
 </Steps>
 
@@ -96,14 +95,14 @@ All four dials, side by side:
     ["right, bottom", "−1", "2", "6", "12"],
   ]}
   mark={2}
-  caption="The third column times the fourth is the last. The biggest slope belongs to the dial that carried the biggest number. A dial that carried a zero would get no blame at all, because it had nothing to do with it."
+  caption="The third column times the fourth is the last. The biggest gradient belongs to the dial that carried the biggest number. A dial that carried a zero would get a gradient of zero, because it had nothing to do with it."
 />
 
 Now take one step. Move each dial by 0.005 times its slope, the opposite way, and the output goes from 10 to 8.24. The loss drops from 9 to 1.53.
 
-## Why going backwards is so much cheaper
+## Why one trip back is so much cheaper than nudging
 
-Look at how often that first 6 got used. All four slopes needed it, and we worked it out once. The 12 was used twice. Going backwards, everything that’s shared gets done before the places that share it.
+Look at how often the 6 at the output got used. All four dials needed it, and we worked it out once. The 12 at the top middle number was used twice as well: for the dial leading into it, and for the input. Going backwards, everything that’s shared gets done before the places that share it.
 
 Nudging does the opposite. It starts again from the top for every single dial.
 
@@ -118,7 +117,7 @@ Nudging does the opposite. It starts again from the top for every single dial.
   caption="The trip back costs a bit more than the run forwards, and how many dials there are makes no difference to that. Without this, nobody could afford to train anything big."
 />
 
-## The library gets the same numbers
+## Check the answer in PyTorch
 
 PyTorch does this for you when you call `backward`. `requires_grad` tells it which numbers are dials, so it knows whose slopes you’ll want. Check it against the pencil:
 
@@ -137,29 +136,29 @@ print(loss.item(), dials.grad.tolist())
 9.0 [24.0, -12.0, 36.0, 12.0]
 ```
 
-<Key>One run forwards to get the numbers, one trip back to share out the blame. Each dial gets the blame at its end times the number it carried.</Key>
+<Key>One run forwards to get the numbers (the **forward pass**), one trip back to get the gradients (the **backward pass**). Each dial’s gradient is the one at its end times the number it carried.</Key>
 
 <Mistake title="“It’s how a brain learns.”">
 It gets said a lot, because the thing is called a neural network. The people who made it famous were careful not to. Near the end of their paper in *Nature* they wrote: “The learning procedure, in its current form, is not a plausible model of learning in brains.” As far as anyone knows, your neurons don’t send exact amounts of blame back up the wires they came down.
 </Mistake>
 
-It doesn’t change anything by itself, either. Backpropagation finds the slopes. Taking the step is a separate job, and [gradient descent](/learn/ai/gradients) does it.
+Backpropagation doesn’t change any dials. It finds the slopes, and [gradient descent](/learn/ai/gradients) takes the step.
 
 <AtWork>
-The trip back needs the numbers from the run forwards: you can’t fill in the third column of that table without them. So while a model trains, every one of those middle numbers has to be kept. That’s why a model that runs happily on your graphics card can run out of memory the moment you try to train it.
+The trip back needs the numbers from the run forwards: you can’t fill in the third column of that table without them. So while a model trains, every one of those middle numbers, called **activations**, has to be kept. That’s why a model that runs happily on your graphics card can run out of memory the moment you try to train it.
 
-Two fixes, in the order people try them. Put fewer examples through at once. Then turn on **checkpointing**, which throws most of the middle numbers away and works them out again on the way back. It’s slower, and it fits.
+Two fixes, in the order people try them. Put fewer examples through at once. Then turn on **gradient checkpointing** (nothing to do with saving a checkpoint of your model), which throws most of the activations away and works them out again on the way back. It’s slower, but it fits.
 </AtWork>
 
 <Quiz
   question="During the run forwards, a dial was multiplied by an input of 0. What slope does backpropagation give it?"
   options={[
-    "Zero, whatever the blame at its end",
-    "The same as the blame at its end",
+    "Zero, whatever the gradient at its end",
+    "The same as the gradient at its end",
     "It depends on what the dial is set to",
   ]}
   answer={0}
-  explain="Blame times what went through it, and nothing went through it. That’s fair: with this example, turning the dial wouldn’t change a thing. It’ll get its share when an example comes along that uses it."
+  explain="A dial’s gradient is the one at its end times what went through the dial, and nothing went through it. With this example, turning the dial wouldn’t change anything. Another example that does use it will give it a gradient."
 />
 
 <Sources>

@@ -31,6 +31,7 @@ import { Space } from "@/components/mdx/kit/tools/Space";
 import { Wager } from "@/components/mdx/kit/tools/Wager";
 import { Checkpoint, Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
 import { Def, Term } from "@/components/mdx/kit/Term";
+import { slugOf } from "@/lib/mdx/slug";
 
 function plain(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -38,12 +39,7 @@ function plain(node: ReactNode): string {
   if (node && typeof node === "object" && "props" in node) return plain((node as { props: { children?: ReactNode } }).props.children);
   return "";
 }
-const slug = (node: ReactNode) =>
-  plain(node)
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+const slug = (node: ReactNode) => slugOf(plain(node));
 
 // Headings get ids, so every section can be linked to (and the contents list can find them).
 function H2({ children }: { children?: ReactNode }) {

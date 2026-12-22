@@ -1,9 +1,8 @@
 export const meta = {
   slug: "saving-a-model",
-  title: "Saving a model",
+  title: "How to save a model and carry on training later",
   description:
     "Stop training at bedtime and carry on tomorrow as if you’d never stopped. What has to go in the file, and why opening somebody else’s can be dangerous.",
-  seo: "Saving a model: stop training, and carry on tomorrow",
   question: "How do you stop training tonight and carry on tomorrow?",
   answer:
     "Save the weights, what the optimizer remembers, and which step you’d got to. Load all three and training goes on exactly where it was. To share a model you only need the weights, and a safetensors file holds those and nothing that can run.",
@@ -27,7 +26,7 @@ JFrog, a software company, scans the models that people share on Hugging Face. I
 One had been uploaded by a new user called baller423. You didn’t have to use it. If you opened the file, it connected your computer to a stranger’s and let them type commands on it. That computer’s address belonged to a research network in South Korea, so it may have been somebody’s experiment. It would have worked all the same.
 </Story>
 
-A saved model is a file, and there are two ways to get a file wrong. You can put too little in it, and you can let it hold too much. We’ll do the first one tonight, with the AI that writes [dinosaur names](/learn/ai/pytorch-workflow).
+A saved model is a file, and there are two ways to get that file wrong. You can put too little in it, so that training can’t carry on. Or you can let it hold too much, like the one above. The first is easy to do by accident with the AI that writes [dinosaur names](/learn/ai/pytorch-workflow).
 
 <Guess
   question="It’s bedtime, and training is three quarters done. You save the weights and switch off. Tomorrow you load them and set the last quarter going. What does the loss do?"
@@ -36,7 +35,7 @@ A saved model is a file, and there are two ways to get a file wrong. You can put
   explain="It was 1.840 when we stopped. Five steps into the morning it was 1.913, and by the end it had only got back to 1.870. All the weights were there. Something else wasn’t."
 />
 
-## The weights aren’t everything
+## What a checkpoint has to contain
 
 <LineChart
   label="Our AI’s loss on names it has never seen"
@@ -50,12 +49,12 @@ A saved model is a file, and there are two ways to get a file wrong. You can put
   from={1.8}
   to={1.95}
   note={{ at: 1500, text: "Lights out" }}
-  caption="With everything saved, there’s no sign that it ever stopped."
+  caption="With everything saved, there’s no sign that it ever stopped. Both lines trained on the same examples in the same order, so only the missing numbers differ."
 />
 
 By step 1,500 the [learning rate](/learn/ai/learning-rate) had shrunk to a seventh of where it began, because near the end you want small, careful steps. But the file didn’t say it was step 1,500. So in the morning the loop started counting from zero, at full speed, and knocked the network out of the good place it had found.
 
-[Adam](/learn/ai/optimizers) has a memory too: two running averages for every weight. We tried leaving things out one at a time.
+[Adam](/learn/ai/optimizers) has a memory too: two running averages for every weight. People call it the **optimizer state**. We tried leaving things out one at a time.
 
 <DataTable
   cols={["In the file", "How many numbers", "Leave it out, and the run ends at"]}
@@ -65,14 +64,14 @@ By step 1,500 the [learning rate](/learn/ai/learning-rate) had shrunk to a seven
     ["The step", "1", "1.874, worse than at bedtime"],
   ]}
   mark={2}
-  caption="With all three it ends at 1.835. The smallest thing in the file is the one that matters most tonight, and the one people forget."
+  caption="With all three it ends at 1.835. After the weights, it’s the smallest thing in the file that made the difference here."
 />
 
-People call a file like this a **checkpoint**. There’s one thing it doesn’t hold: what the network looks like. Keep the program that builds it, or the numbers won’t have anywhere to go.
+People call a file like this a **checkpoint**. There’s one thing it doesn’t hold: what the network looks like, known as its **architecture**. Keep the program that builds it, or the numbers won’t have anywhere to go.
 
-## Stop, and start again
+## Save tonight and carry on tomorrow
 
-Here’s the network and its training, the same as before. The examples for each step are picked using the step’s own number, so step 1,501 gets the same ones whether or not anybody slept.
+Here’s the network and its training, the same as before. The examples for each step are picked using the step’s own number, so step 1,501 gets the same ones whether or not anybody slept. If your loop draws from one long run of random numbers, save `torch.get_rng_state()` as well.
 
 <CodeTabs>
 
@@ -124,7 +123,7 @@ def train(net, adam, start, stop, total=2000):
 
 </CodeTabs>
 
-Tonight we save at step 1,500. Then, to have something to compare with, we don’t go to bed after all.
+Tonight we save at step 1,500. `state_dict()` hands over every number in a network or an optimizer, each with its name. Then, to have something to compare with, we don’t go to bed after all.
 
 ```python file=tonight.py mark=7-9
 from training import *
@@ -166,7 +165,7 @@ step 2,000: 1.835
 
 <Key>To use a model, save its weights. To go on training it, save everything the next step depends on.</Key>
 
-## Opening a model can run a program
+## Why opening a model file can be dangerous
 
 Now for a file with too much in it. For years PyTorch has saved with Python’s own **pickle**, which can store any object at all. It does that by writing down how to rebuild it, and “call this function” is a thing it can write down. Ours only calls `print`.
 
@@ -240,7 +239,7 @@ And test it on the first day. Train for 100 steps, stop, load, do 100 more, and 
     "Throw them away: without Adam’s memory they’re useless",
   ]}
   answer={1}
-  explain="The weights are most of the work, and a small learning rate protects them. Adam’s memory builds up again within a few dozen steps. When we tried this on our own network, with the step right and Adam’s memory gone, it finished at 1.834. Not stopping gave 1.835."
+  explain="The weights are most of the work, and a small learning rate protects them. Adam starts its averages afresh and corrects for having seen so little, so it’s soon back to normal. When we tried this on our own network, with the step right and Adam’s memory gone, it finished at 1.834. Not stopping gave 1.835."
 />
 
 <Sources>

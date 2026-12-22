@@ -1,12 +1,11 @@
 export const meta = {
   slug: "transposing-tensors",
-  title: "Transposing tensors",
+  title: "How to transpose a tensor, and what really moves",
   description:
     "Flip a table of 100 million numbers and none of them move. How PyTorch does it, why .view then complains, and an AI that wrote its names backwards.",
-  seo: "Transpose in PyTorch: strides, contiguous and .view errors",
   question: "What actually moves when you flip rows and columns?",
   answer:
-    "Nothing. PyTorch keeps the numbers where they are and swaps the two step sizes it uses to walk through them, so rows are read as columns. That’s why flipping is instant, and why some things you do afterwards need a real copy first.",
+    "Nothing. PyTorch keeps the numbers where they are and swaps the two step sizes, called strides, that it uses to walk through them, so rows are read as columns. That’s why flipping is instant, and why some things you do afterwards need a real copy first.",
   learn: [
     "flip any two sides of a tensor, and know which call does it",
     "read a stride and say why .view failed",
@@ -40,7 +39,7 @@ Swapping two columns is a small accident. Turning every row into a column is som
   explain="We timed it. Copying the flipped table took 1.8 seconds. Flipping it took a few millionths of a second, whatever the size, because PyTorch doesn’t touch the numbers."
 />
 
-## What it looks like
+## What a transpose looks like
 
 Three four-letter dinosaurs, one to a row: Anzu, Tawa and Zuul. All real. Flip them.
 
@@ -54,7 +53,7 @@ Three four-letter dinosaurs, one to a row: Anzu, Tawa and Zuul. All real. Flip t
   caption="This is what you see when you print it. The squares glide about, but that’s only the picture. In memory, they haven’t gone anywhere."
 />
 
-## What really happens
+## What happens in memory: only the strides change
 
 A tensor is [a strip of numbers and a label](/learn/ai/what-a-tensor-is). There’s one thing on the label we didn’t mention: how far to step along the strip to reach the next row, and how far to reach the next column. That’s the **stride**. Here’s the strip. Pick something to read and see which squares it lands on.
 
@@ -93,7 +92,7 @@ The last line asks if both start at the same address in memory. They do. So `x.T
 On paper you’d have to copy the lot, so it’s natural to think so. PyTorch puts the bill off until later. If something then needs the numbers in their new order, that’s when they get moved, and you pay for it there.
 </Mistake>
 
-## Why .view says no
+## Why .view fails after a transpose
 
 This is when most people meet strides, usually in a hurry:
 
@@ -113,7 +112,7 @@ tensor([ 0,  4,  8,  1,  5,  9,  2,  6, 10,  3,  7, 11])
 
 It goes on for another line and a half, and ends by telling you to use `.reshape`. Here’s why. `.view` only ever writes a new label. Read the flipped table line by line and you’d want squares 0, 4, 8, 1, 5, 9. No single step gets you through that, so there’s no label to write. `.reshape` tries the same thing, and when it can’t, it makes a copy in the new order. The longer way to say it is `x.T.contiguous().view(12)`. **Contiguous** means that the strip and the reading order agree again.
 
-## The flip that nobody notices
+## The mistake a square table hides
 
 If a table is 3 by 4, a stray `.T` will usually crash something. If it’s square, it won’t. Ours is square: 27 symbols by 27, counting which letter follows which. Here’s the same AI writing from that table, and then from the table flipped.
 
@@ -145,10 +144,10 @@ print([write(counts.T) for _ in range(3)])
 ['suajo', 'surec', 'sulim']
 ```
 
-Read the second line from right to left: ojaus, cerus, milus. The flipped table says what comes *before* each letter, so the AI starts at the end of the name and works back to the front. Every number in it is right, and it runs without a murmur. You get dinosaurs in the mirror, much as Chang’s lab got a protein in one.
+Read each name on the second line from right to left: ojaus, cerus, milus. The flipped table says what comes *before* each letter, so the AI starts at the end of the name and works back to the front. Every number in it is right, and it runs without a murmur. You get dinosaurs in the mirror, much as Chang’s lab got a protein in one. To catch it, check a number you can count yourself: `counts[0, 19]` should be the 116 names that start with S. In the flipped table it’s the 779 that end with one.
 
 <AtWork>
-The flip you’ll do most is on photos. Nearly everything that opens a picture gives you `(height, width, colour)`, and PyTorch’s layers want colour first. That’s `photo.permute(2, 0, 1)`: the old side 2, then 0, then 1. After a permute, look at the picture once before you train on it.
+The flip you’ll do most is on photos. Nearly everything that opens a picture gives you `(height, width, colour)`. The colours are called **channels**, so this order is “channels last”, and PyTorch’s layers want “channels first”. That’s `photo.permute(2, 0, 1)`: the old side 2, then 0, then 1. After a permute, look at the picture once before you train on it.
 
 These are the calls, from plain to general:
 
@@ -158,7 +157,7 @@ These are the calls, from plain to general:
 | `x.mT` | the last two sides, for a whole stack of tables |
 | `x.transpose(1, 2)` | any two sides you name |
 | `x.permute(2, 0, 1)` | all of them, in the order you list |
-| `x.contiguous()` | nothing: it moves the numbers to match |
+| `x.contiguous()` | nothing: it makes a copy with the numbers in the new order |
 </AtWork>
 
 <Quiz

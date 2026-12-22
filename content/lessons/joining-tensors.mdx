@@ -1,9 +1,8 @@
 export const meta = {
   slug: "joining-tensors",
-  title: "Joining tensors",
+  title: "Stack or concatenate: how to join tensors",
   description:
     "cat makes a side longer, stack makes a new one. When to use each, how to batch names of different lengths, and why padding can fake a brilliant score.",
-  seo: "torch.cat vs torch.stack, and padding a batch",
   question: "When do you stack tensors, and when do you join them end to end?",
   answer:
     "Use torch.cat when they’re more of the same thing, and one side gets longer. Use torch.stack when each one is an item of its own, and you get a new side that counts them. Stack needs identical shapes, so things of different lengths have to be padded first.",
@@ -27,7 +26,7 @@ Three researchers in Freiburg, Germany, wanted a network to draw round living ce
 A network that looks at a picture shrinks it as it goes. By the end it knows *what* is there and has lost track of *where*. Theirs grows the picture back, and on the way up it glues in what the early layers saw, before anything was lost. They called it U-Net. On those cells it scored 77.5% in that year’s contest. The next best got 46%.
 </Story>
 
-The gluing is one line of code, `torch.cat`. It has a sister called `torch.stack`, and picking the wrong one is a mistake you can make before breakfast.
+The gluing is one line of code, `torch.cat`, short for **concatenate**: it joins tensors end to end. A second call, `torch.stack`, keeps them apart as separate items. The two are easy to mix up.
 
 <Guess
   question="You have two colour photos, each (3, 64, 64): three colours, 64 rows, 64 columns. You write torch.cat([a, b]). What do you get?"
@@ -92,7 +91,7 @@ The last one is U-Net’s own join, with the sizes from the paper. Here’s wher
   ]}
   skips={[{ from: 1, to: 4, says: "copied across" }]}
   open={4}
-  caption="The real one does this at four sizes. You’ll see the same move in image generators later on."
+  caption="The real one does this at four sizes. The line that carries the early numbers across is called a skip connection."
 />
 
 `cat` only needs the *other* sides to match, so 200 rows and 150 rows join happily. `stack` needs everything to match.
@@ -106,7 +105,7 @@ To take things apart again: `x.split(200)` cuts into pieces of 200, `x.chunk(2)`
   explain="The batches were only there to make it fast. What you have is more rows of the same thing, so join them end to end."
 />
 
-## Three names, three lengths
+## Pad names of different lengths to fit one batch
 
 Now for the thing everybody hits with text. Zuul has 4 letters, Khaan has 5 and Thanos has 6. (Yes, there’s a dinosaur called Thanos.) Try to stack those and you get “stack expects each tensor to be equal size”. A tensor has no ragged edges, so you fill the short ones up with something that means nothing. That’s **padding**.
 
@@ -130,9 +129,9 @@ tensor([[26, 21, 21, 12,  0,  0],
 tensor([4, 5, 6])
 ```
 
-`batch != 0` is worth keeping. It’s the only record of which numbers are letters and which are filler, and you need it next.
+`batch != 0` is worth keeping. It’s called a **padding mask**, and it’s the only record of which numbers are letters and which are filler, and you need it next.
 
-## Don’t mark the padding
+## Keep the padding out of the loss
 
 We padded all the names to the same length and trained our small network twice. The first time the loss counted every square. The second time it skipped the filler.
 
@@ -148,7 +147,7 @@ We padded all the names to the same length and trained our small network twice. 
 
 After a name has ended, the right answer is another dot, then another. About a quarter of the squares are like that, and they’re free marks. So the average drops. Meanwhile the real letters get worse. Three dots in a row used to mean that a name was about to start. Now they mostly mean that one is over, and the network stops expecting a first letter.
 
-The fix is to say which answers don’t count. PyTorch’s loss skips any answer of −100, so pad the *answers* with that:
+The fix is to say which answers don’t count. PyTorch’s loss skips any answer of −100 (the setting is `ignore_index`), so pad the *answers* with that:
 
 ```python file=skip.py mark=6-7
 import torch
@@ -174,16 +173,16 @@ tensor(3.9834)
 tensor(3.9834)
 ```
 
-The two losses are the same. The first is what you’ll write, and the second proves that only the six real answers were counted.
+The two losses are the same. `flatten(0, 1)` joins the first two sides, so (2, 4, 27) becomes (8, 27), one row for each answer. The first loss is what you’ll write, and the second proves that only the six real answers were counted.
 
-<Key>cat makes a side longer. stack makes a new side. If things are different lengths, pad them, and never mark the padding.</Key>
+<Key>cat makes a side longer. stack makes a new side. If things are different lengths, pad them, and keep the padding out of the loss.</Key>
 
 <Mistake title="“Padding is only filler, so it can’t do any harm.”">
 It’s easy to think so, since it’s only zeros. To the network a zero is as good as any other number, and to an average every square counts the same. Filler does no harm once you’ve told everyone it’s filler: the loss, any average you take, and later on the attention.
 </Mistake>
 
 <AtWork>
-Padding costs time as well, because the machine works on filler as hard as on letters. The trick is to put names of about the same length in the same batch.
+Padding costs time as well, because the machine works on filler as hard as on letters. The trick is to put names of about the same length in the same batch, which is called **bucketing**.
 
 <Bars
   label="How much of the work is padding"

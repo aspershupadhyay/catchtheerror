@@ -1,9 +1,8 @@
 export const meta = {
   slug: "inside-llama-4",
-  title: "Inside Llama 4",
+  title: "Inside Llama 4: what Meta changed",
   description:
-    "What Meta changed in Llama 4, read from its config files and model card: what’s known to matter, what’s only claimed, and what was never published.",
-  seo: "Inside Llama 4: what Meta changed, and what matters",
+    "Read from its config files and model card: what’s known to matter, what’s only claimed, and what was never published.",
   question: "What did Meta change in Llama 4, and which changes matter?",
   answer:
     "Mostly one thing that’s known to work: a mixture of experts, so each token uses 17 billion of Maverick’s 400 billion numbers. The rest, from very long inputs to a new way of setting the training knobs, is Meta’s word, with few details and no technical report.",
@@ -33,12 +32,12 @@ So what did Meta actually change, and which of the changes matter? The best plac
   question="Maverick stores nearly four times as many numbers as Scout. How much more work does it do for each token?"
   options={["About four times as much", "About twice as much", "About the same"]}
   answer={2}
-  explain="The same. Both use 17 billion numbers for each token. Maverick’s extra numbers are 112 more experts that sit waiting, and each token still only visits one."
+  explain="The same. Both use 17 billion numbers for each token. Maverick’s extra numbers are in its experts, 128 to a layer where Scout has 16, and each token still only visits one."
 />
 
-## Two models, one engine
+## Scout and Maverick do the same work per token
 
-Every model on Hugging Face comes with a file called config.json: the sizes of everything, as plain numbers. Here’s what Scout’s and Maverick’s say, with what the model card adds about training:
+Nearly every language model on Hugging Face comes with a file called config.json: the sizes of everything, as plain numbers. Here’s what Scout’s and Maverick’s say, with what the model card adds about training:
 
 <DataTable
   cols={["", "Scout", "Maverick"]}
@@ -56,9 +55,9 @@ Every model on Hugging Face comes with a file called config.json: the sizes of e
   caption="From the two config.json files and Meta’s model card on Hugging Face."
 />
 
-Everything that decides the work per token, the layers, the width and the attention, is the same. Maverick just has more experts to choose from. And oddly, the smaller Scout read nearly twice as much and used twice the computing. Meta didn’t say why.
+Everything that decides the work per token is the same: the layers, the width, the attention, and the feed-forward block too, because the shared expert and the chosen one, each 8,192 wide, cost as much as the 16,384-wide block in Maverick’s plain layers. Maverick just has more experts to choose from. And oddly, the smaller Scout read nearly twice as much and used twice the computing, and Meta didn’t say why.
 
-From those sizes you can work out how many numbers each model has, and how many each token touches. Each feed-forward block, dense or expert, is three grids of numbers. Here it is, with nothing downloaded:
+From those sizes you can work out how many parameters each model has, and how many each token touches. Each feed-forward block, dense or expert, is a [SwiGLU](/learn/ai/activation-functions), so it’s three grids of numbers. Attention is four: queries, keys, values and output. In the code, `d` is the width, `kv` the sets of keys and values, and `hd` how many numbers each head has. This runs without downloading anything:
 
 ```python file=count4.py
 d, layers, heads, kv, hd = 5120, 48, 40, 8, 128
@@ -89,14 +88,14 @@ Maverick: 400.7 billion, 17.2 used per token
 
 Hugging Face counts the files themselves at 108.6 and 401.6 billion. The gap, nearly the same for both, is the part that reads pictures and the routers, which we left out. So Meta’s 17 billion checks out, and it’s one claim in the launch anyone can check.
 
-## Inside Maverick
+## Look inside Maverick’s layers
 
 Here’s one pair of Maverick’s layers, from the config and the code Hugging Face uses to run it. Tap each part:
 
 <Blocks
   label="Two of Maverick’s 48 layers"
   parts={[
-    { name: "Attention", note: "40 heads. Three layers in every four only look back within blocks of 8,192 tokens and know where each token is. Every fourth looks at everything, with no idea of position at all." },
+    { name: "Attention", note: "40 heads, five to each set of keys and values: grouped-query attention. Three layers in every four only look back within blocks of 8,192 tokens and know where each token is. Every fourth looks at everything, with no idea of position at all." },
     { name: "Feed-forward, dense", note: "One block 16,384 wide. Every token uses all of it." },
     { name: "Attention", note: "The same kind, with its own numbers." },
     [
@@ -112,7 +111,7 @@ Meta calls the attention pattern iRoPE: the layers with no position information 
 
 <Key>Read the config before the announcement. It tells you what the model is, and lets you check what you’re told about it.</Key>
 
-## Known, claimed and missing
+## What’s measured, what’s claimed and what’s missing
 
 Mixing experts is known to matter: it’s been measured for years, by Google, by Mistral, and in our own small one in [Mixture of experts](/learn/ai/mixture-of-experts). A shared expert that every token goes through was described by DeepSeek in 2024, and is in [Inside DeepSeek V3](/learn/ai/inside-deepseek-v3).
 

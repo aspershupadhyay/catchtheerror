@@ -1,9 +1,8 @@
 export const meta = {
   slug: "sentiment-analysis",
-  title: "Sentiment analysis",
+  title: "Sentiment analysis: tell a good review from a bad one",
   description:
     "Teach a network to tell a rave from a complaint on real film reviews: one number for each word, added up. Then watch “not bad” and sarcasm trip it.",
-  seo: "Sentiment analysis in Keras: raves and complaints",
   question: "How does a network tell a rave from a complaint?",
   answer:
     "It learns a number for each word from reviews people have already marked: up for words found in raves, down for words found in complaints. Add up a new review’s words and you’re right almost nine times in ten. Bigger models also read the order.",
@@ -27,19 +26,19 @@ OpenAI had spent a month teaching a network one thing: guess the next letter. It
 Then the team looked inside. The network kept 4,096 numbers in its head as it read, and one of them did something nobody had asked for. It went up when the writer was pleased and down when they weren’t. Used on its own, that single number could tell good film reviews from bad ones 92.3% of the time.
 </Story>
 
-It makes sense once you’ve seen it. If you’re guessing the next letter of a review, it helps to know whether the person’s happy. You’ll build something smaller that goes straight for the mood, and you can look inside this one too.
+It makes sense once you’ve seen it. If you’re guessing the next letter of a review, it helps to know whether the person’s happy. Telling praise from complaints is called **sentiment analysis**, and you can do it with something much smaller that goes straight for the mood. You can look inside that one too.
 
 <Guess
   question="There’s a well-known pile of 50,000 film reviews, half of them raves and half complaints. 287 of them contain the words “not bad”. Out of every 100 of those, how many are raves?"
   min={0}
   max={100}
   answer={35}
-  explain="People say “not bad” about a film they were hoping would be better. We counted. It’s a good reason to look at what people really write before deciding what a word means."
+  explain="We counted, and read some of the complaints. It’s mostly said about one part of the film: the acting is not bad, but the rest is. It’s a good reason to look at what people really write before deciding what a word means."
 />
 
 ## Give every word a number
 
-Take 10,000 of those reviews. For each one, tick off which of the 5,000 commonest words are in it, and throw away everything else: the order, the commas, how many times. Then let a single [neuron](/learn/ai/single-neuron) learn one weight for each word.
+Take 10,000 of those reviews. For each one, tick off which of the 5,000 commonest words are in it, and throw away everything else: the order, the commas, how many times. That’s called a **bag of words**. Then let a single [neuron](/learn/ai/single-neuron) learn one weight for each word, which makes this **logistic regression**.
 
 ```python file=words.py mark=10-14,17
 import keras
@@ -69,7 +68,7 @@ print(f"right on new reviews: {score[1]:.0%}")
 right on new reviews: 88%
 ```
 
-That’s 88% from a network that can’t tell the start of a sentence from the end. Here’s some of what it learned:
+That’s 88% from a network that can’t tell the start of a sentence from the end. (The 3s in the code are there because Keras keeps the first few numbers for marks such as “start of review”.) Here’s some of what it learned:
 
 <Grid
   label="What each word is worth"
@@ -81,7 +80,7 @@ That’s 88% from a network that can’t tell the start of a sentence from the e
   caption="Below zero pulls towards complaint, above zero towards rave. “The” is in everything, so it’s worth nothing."
 />
 
-Two of those look odd. “Save” is there because of “save your money”. And 7 is worth as much as “excellent”, because people end their reviews with a mark out of ten. The network found the answer written at the bottom of the page.
+Two of those look odd. “Save” is there because complaints tell you to save your money, or say that nothing could save the film. And 7 is worth as much as “excellent”, because people end their reviews with a mark out of ten. The network found the answer written at the bottom of the page.
 
 “Good” is odder still. It hardly counts. So we went back and looked at all 50,000 reviews:
 
@@ -101,7 +100,7 @@ Two of those look odd. “Save” is there because of “save your money”. And
   caption="A complaint is as likely to say “good” as a rave is: a good idea, a good cast, a good place for a nap."
 />
 
-## Then add them up
+## Add the numbers up, and see where it fails
 
 To read a new review, it adds the numbers for the words that are there, and squashes the total into a chance. This is all it does with “not bad”. Can you set the weights so that it comes out as praise?
 
@@ -133,9 +132,9 @@ good: 54% praise
 not good: 51% praise
 ```
 
-<Key>Give each word a number for the company it keeps, and add them up. It works because most people who hate something use hateful words, and it fails whenever the order matters.</Key>
+<Key>Give each word a weight, learned from reviews already marked, and add them up. It works because most people who hate a film use words like “awful”, and it fails whenever the order matters.</Key>
 
-## What does reading the order buy you?
+## How much does reading the order help?
 
 Less than you’d think, on whole reviews. We gave the same network a number for every *pair* of words as well. “Not worth” became a strong complaint, “well worth” a strong rave, and the score went up from 88% to 89%. A long review has so many plain words in it that they outvote the tricky ones.
 
@@ -150,7 +149,7 @@ On short ones it’s another story. DistilBERT is a model with 67 million number
     ["i wanted to love it", "58%", "100%"],
     ["oh great another sequel", "52%", "100%"],
   ]}
-  caption="It turns “not” round correctly every time. The last two are complaints, and it’s more certain of the wrong answer than ours is."
+  caption="It turns “not” round correctly every time. The last two are complaints, the very last a sarcastic one, and it’s more certain of the wrong answer than ours is."
 />
 
 <Mistake title="“It understands what the words mean.”">
@@ -158,20 +157,20 @@ It’s easy to believe when it gives you 88%. But it has never seen a film. All 
 </Mistake>
 
 <AtWork>
-Companies sort support messages, app reviews and survey answers this way, and a model like this one is where to start: it’s quick, it’s cheap, and you can read its mind. Before you trust it, print its twenty strongest words in each direction. If you find a star rating, a product name or somebody’s signature in there, it’s been reading the answers.
+Companies sort support messages, app reviews and survey answers this way, and a model like this one is where to start: it’s quick, it’s cheap, and you can read its mind. Before you trust it, print its twenty strongest words in each direction. If you find a star rating in there, the answer has leaked into the question, which is called **data leakage**. A product name or somebody’s signature is a shortcut that won’t last either.
 
 If you’re using Hugging Face’s models for the bigger version, you’ll need PyTorch. Their library dropped TensorFlow in version 5.
 </AtWork>
 
 <Quiz
-  question="You train on film reviews and use the model on car reviews. Somebody writes: “the steering is unpredictable”. What’s likely to happen?"
+  question="You train on film reviews, keeping every word this time, and use the model on car reviews. Somebody writes: “the steering is unpredictable”. What’s likely to happen?"
   options={[
     "It says it doesn’t know",
     "It counts that as praise",
     "It works, because a complaint is a complaint",
   ]}
   answer={1}
-  explain="An unpredictable plot is a good thing, so that’s what it learned. Peter Turney used this very example in 2002. A word’s number belongs to the reviews it came from, so when you move to a new subject you need new marked examples."
+  explain="An unpredictable plot is a good thing, and 69% of the film reviews that say “unpredictable” are raves, so that’s what it learned. Peter Turney used this very example in 2002. A word’s number belongs to the reviews it came from, so when you move to a new subject you need new marked examples."
 />
 
 <Sources>

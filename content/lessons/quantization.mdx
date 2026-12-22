@@ -1,12 +1,11 @@
 export const meta = {
   slug: "quantization",
-  title: "Quantization",
+  title: "How quantization shrinks a model to fit a laptop",
   description:
     "Round every number in a model to one of 15 values and it still works. Turn the bits down on our own AI until it breaks, then do the rounding by hand.",
-  seo: "Quantization explained: how big models fit on a laptop",
   question: "How do models shrink enough to run on a laptop?",
   answer:
-    "By storing each number in fewer bits. Pick a step size for every small group of numbers, and keep how many steps each one is instead of the number itself. At 8 bits you can’t tell the difference. Around 4 bits a model is a quarter of the size and nearly as good.",
+    "By storing each number in fewer bits. Pick a step size for every small group of numbers, and keep how many steps each one is instead of the number itself. At 8 bits you can’t tell the difference. Around 4 bits a model is under a third of the size it came in, and nearly as good.",
   learn: [
     "round a row of a model’s numbers by hand, and back",
     "work out in your head if a model fits your computer",
@@ -27,7 +26,7 @@ Meta had just given researchers a language model called LLaMA. Running something
 It worked. Within two days somebody had it going on a Raspberry Pi, a computer the size of a bank card. It took about ten seconds to think of each token.
 </Story>
 
-The trick was in his notes too: “4-bit quantization”. **Quantization** is rounding. You take each number in the model and make do with less of it. The question is how much you can throw away.
+The trick was in his notes too: “4-bit quantization”. **Quantization** is rounding. You take each of the model’s weights and keep it in fewer bits. The question is how much you can throw away.
 
 <Guess
   question="Each number in our dinosaur AI takes 32 bits. How few can you get away with before it writes rubbish?"
@@ -39,7 +38,7 @@ The trick was in his notes too: “4-bit quantization”. **Quantization** is ro
   explain="At 4 bits you’d struggle to spot the difference. At 3 it’s a bit worse and still writes dinosaurs. At 2 it falls apart. Three bits can only tell eight things apart, and that’s enough to come up with Angalosaurus."
 />
 
-## Turn it down until it breaks
+## Turn the bits down until the model breaks
 
 Think of a ruler. With 32 bits its marks are so close together that you’d never see a gap. Take bits away and the marks spread out, and every number in the model has to move to the nearest one. This is our own small GPT, [fine-tuned](/learn/ai/fine-tuning-settings) on dinosaurs, with all its numbers moved.
 
@@ -75,7 +74,7 @@ Think of a ruler. With 32 bits its marks are so close together that you’d neve
   caption="Flat, flat, flat, then a cliff. No idea at all would score 3.3."
 />
 
-## Do it by hand
+## Round a row of numbers by hand
 
 Here are eight real numbers from inside it. Four bits gives you whole numbers from −7 to 7, if you leave one spare. So find the biggest number in the row, make that 7, and everything else falls into place.
 
@@ -97,13 +96,13 @@ keep:  [-5, 2, -1, 2, -3, 3, 1, 7]
 later: [-0.19, 0.08, -0.04, 0.08, -0.12, 0.12, 0.04, 0.27]
 ```
 
-You keep the small whole numbers and one step size. Later you multiply them back. Only the biggest comes back exactly right, and none of the others is out by more than half a step.
+You keep the small whole numbers, a type called **int4**, and one step size, called the **scale**. Later you multiply them back. Only the biggest comes back exactly right, and none of the others is out by more than half a step.
 
 Try your own. This row’s biggest number is 0.27, so anything past that gets squashed down to it:
 
 <Bits label="One number from that row" value={0.11} formats={["fp32", "int8", "int4"]} range={0.27} caption="The 32-bit version spends most of its bits on digits that never mattered. The 4-bit one lands on the nearest of 15 marks." />
 
-## The step size is the hard part
+## Why each small block gets its own step size
 
 One enormous number ruins a row. It sets the step, the marks go miles apart, and everybody else rounds to nothing. So good programs don’t use one step for the whole grid. They cut it into blocks, often of 32 numbers, and give each block its own.
 
@@ -160,20 +159,20 @@ It would be true if every digit mattered. Our AI went from 32 bits to 8 and its 
 In 2022, Tim Dettmers and Luke Zettlemoyer ran more than 35,000 tests on this with models of up to 176 billion numbers. If you have so many gigabytes and no more, they asked, do you want a small model kept carefully or a big one kept roughly? Nearly every time it was the big one, at 4 bits.
 
 <AtWork>
-Here’s the sum to do before you download anything. **Billions of numbers × bits ÷ 8 = gigabytes.** With 27 billion numbers at 16 bits that’s 54, and at 5 bits it’s 17. A real one, Qwen3.6-27B from April 2026, is 55.6 GB as it came out and 16.8 GB shrunk. Leave a few more free for [its notes](/learn/ai/serving-a-language-model).
+Here’s the sum to do before you download anything. **Billions of parameters × bits ÷ 8 = gigabytes.** With 27 billion numbers at 16 bits that’s 54, and at 5 bits it’s 17. A real one, Qwen3.6-27B from April 2026, is 55.6 GB as it came out and 16.8 GB shrunk. Leave a few more free for its notes, the [KV cache](/learn/ai/serving-a-language-model).
 
-You’ll find a list of files with names like Q8_0, Q4_K_M and Q2_K. The digit after the Q is the bits, near enough. Start with Q4_K_M. If it makes slips, go up to Q5 or Q6 before you go looking for another model. And try it on [your own questions](/learn/ai/writing-evals), the hard ones included, because small talk isn’t what breaks first.
+You’ll find a list of files with names like Q8_0, Q4_K_M and Q2_K. The digit after the Q is the bits, near enough. K is a way of laying out the blocks, and S, M or L at the end means small, medium or large: a slightly bigger file that makes fewer slips. Q4_K_M really takes nearly 5 bits a number, so use 5 in the sum. Start with that one. If it makes slips, go up to Q5 or Q6 before you go looking for another model. And try it on [your own questions](/learn/ai/writing-evals), the hard ones included, because small talk isn’t what breaks first.
 </AtWork>
 
 <Quiz
-  question="You have 8 GB free. You can run a model with 7 billion numbers at 8 bits, or one with 14 billion at 4 bits. Which should you try first?"
+  question="You have 12 GB free. You can run a model with 7 billion numbers at 8 bits, or one with 14 billion at 4 bits. Which should you try first?"
   options={[
     "The 7 billion one, because its numbers are kept more exactly",
     "The 14 billion one at 4 bits",
     "Neither, because they won’t fit",
   ]}
   answer={1}
-  explain="They’re the same size, about 7 GB each. More numbers kept roughly usually beats fewer kept exactly, down to around 4 bits. At 3 bits it’s a gamble, and at 2 the bigger one would probably lose."
+  explain="They’re about the same size, 7 GB each by the sum and a bit more in a real file, so either fits. More numbers kept roughly usually beats fewer kept exactly, down to around 4 bits. At 3 bits it’s a gamble, and at 2 the bigger one would probably lose."
 />
 
 <Sources>

@@ -1,9 +1,8 @@
 export const meta = {
   slug: "lora",
-  title: "LoRA and QLoRA",
+  title: "How LoRA and QLoRA fine-tune a big model cheaply",
   description:
-    "Fine-tune a huge model by training two thin grids of numbers beside each big one. See how thin they can get before our small AI stops learning from them.",
-  seo: "LoRA and QLoRA explained: fine-tuning on one graphics card",
+    "Fine-tune a huge model by training two thin grids of numbers beside each big one. See how much our small AI still learns when they’re as thin as they can be.",
   question: "How can you change a huge model by training only a tiny part of it?",
   answer:
     "Freeze the model. Beside each big grid of numbers, add a correction made by multiplying two thin grids together, and train only those. That’s LoRA, and it’s often under 1% of the numbers. QLoRA also squeezes the frozen part into 4 bits a number, so it fits on one card.",
@@ -24,13 +23,13 @@ export const meta = {
 <Story when="23 May 2023" source="Tim Dettmers and others, the QLoRA paper" href="https://arxiv.org/abs/2305.14314">
 Fine-tuning a model with 65 billion numbers in it took more than 780 gigabytes of graphics-card memory. That’s more than one large server, so it was something companies did.
 
-Four people at the University of Washington did it on one card with 48 gigabytes, in a day. They called the result Guanaco, after a wild cousin of the llama. On a set of 80 questions, with GPT-4 as the judge, it scored 99.3% of what ChatGPT scored. In the same paper they warned that tests like that one can’t be trusted. The gigabytes didn’t need a judge.
+Four people at the University of Washington did it on one card with 48 gigabytes, in a day. They called the result Guanaco, after a wild cousin of the llama. On a set of 80 questions, with GPT-4 as the judge, it scored 99.3% of what ChatGPT scored. In the same paper they warned that tests like that one can’t be trusted. The saving in memory is easier to check.
 </Story>
 
-Guanaco’s 65 billion numbers were all there, on that one card. But nearly all of them were frozen. What got trained was something small sitting beside them.
+Guanaco’s 65 billion numbers were all there, on that one card, but they were frozen. What got trained was something small sitting beside them.
 
 <Guess
-  question="We fine-tuned our small GPT on dinosaur names, all 342,651 of its numbers. Then we froze it and trained only something small beside it. What size was the small thing, as a share of the model, when it got nine-tenths of the improvement?"
+  question="We fine-tuned our small GPT on dinosaur names, all 342,651 of its numbers. Then we froze it and trained only something small beside it. How big did the small thing have to be, as a share of the model, to get more than nine-tenths of the improvement?"
   min={0}
   max={100}
   answer={5}
@@ -38,9 +37,9 @@ Guanaco’s 65 billion numbers were all there, on that one card. But nearly all 
   explain="18,432 numbers, about 5%, got 93% of the improvement. With 1.3% it still got 89%. A big model can go lower still."
 />
 
-## Two thin grids make a big one
+## How two thin grids stand in for a big one
 
-A layer in a network is mostly one big grid of numbers. Fine-tuning changes every number in it by a little. **LoRA** leaves the grid alone and learns the change instead, and it only allows changes of a cheap kind: the ones you can make by multiplying a tall thin grid by a short wide one.
+A layer in a network is mostly one big grid of numbers, its weight **matrix**. Fine-tuning changes every number in it by a little. **LoRA**, short for low-rank adaptation, leaves the matrix alone and learns the change instead. It only allows changes of a cheap kind: the ones you can make by multiplying a tall thin grid by a short wide one.
 
 <Combine
   label="Nine numbers make twenty"
@@ -58,7 +57,7 @@ Add the change to the frozen grid and you have the tuned layer:
   keys={["The only part that’s trained.", "Frozen. It never moves."]}
 />
 
-How thin the thin side is has a name, the **rank**. Ours is 1 up there. At rank 4 there are four patterns to mix instead of one, and the change can be less simple. (If you’ve read [Singular value decomposition](/learn/ai/singular-value-decomposition), it’s the same idea from the other end: a few directions carry most of what matters.)
+The width of the thin side is called the **rank**. In the example above it’s 1. At rank 4 there are four patterns to mix instead of one, and the change can be less simple. (If you’ve read [Singular value decomposition](/learn/ai/singular-value-decomposition), it’s the same idea from the other end: a few directions carry most of what matters.)
 
 The bigger the grid, the better the deal:
 
@@ -70,10 +69,10 @@ The bigger the grid, the better the deal:
     ["4,096 × 4,096, in an 8B model", "16,777,216", "32,768", "0.2%"],
   ]}
   mark={0}
-  caption="Rank 4 means 4 numbers for each row and 4 for each column. Rows and columns add up. A grid multiplies."
+  caption="At rank 4 you store 4 numbers for each row and 4 for each column, so the cost grows with rows plus columns. The full grid costs rows times columns."
 />
 
-## How thin can you go?
+## Even at rank 1, LoRA gets most of the improvement
 
 This is our small GPT, the one that had read 88,331 other animals and no dinosaurs. The dashed line is full fine-tuning. Turn the rank and see how close the thin version gets.
 
@@ -95,9 +94,11 @@ This is our small GPT, the one that had read 88,331 other animals and no dinosau
 
 Rank 1 is as thin as it gets: one pattern for each grid. It still learned most of what makes a name sound like a dinosaur, because that isn’t a complicated change. The model could already write animals. It only had to lean another way.
 
-Whether LoRA keeps up on harder jobs is argued about. A study from Columbia University and Databricks in 2024 taught models maths and programming, and found LoRA learned less than full fine-tuning and forgot less of everything else. (Ours forgot just as much.) A year later the people at Thinking Machines found no gap at the sizes most fine-tuning uses. Both can be true. A thin grid can only hold so much, so it depends on how much you’re asking it to learn.
+Whether LoRA keeps up on harder jobs is argued about. A study from Columbia University and Databricks in 2024 taught models maths and programming, and found LoRA learned less than full fine-tuning and forgot less of everything else. A year later the people at Thinking Machines found no gap at the sizes most fine-tuning uses. Both can be true. A thin grid can only hold so much, so it depends on how much you’re asking it to learn.
 
-## Write one yourself
+## Write a LoRA layer yourself
+
+This wraps an ordinary layer. It freezes the layer’s own grid and adds a tall one and a wide one. The second lit line adds their product to what the layer would have said.
 
 ```python file=lora.py mark=11,14
 import torch
@@ -131,9 +132,9 @@ frozen: 36864
 trained: 1920
 ```
 
-One of the two starts at zero, so the change is zero, so the model begins exactly as good as it was. That matters more than it looks. Start both at random and your first step is undoing damage.
+One of the two starts at zero, so the change is zero and the model begins exactly as good as it was. Start both at random and your first steps go on undoing damage. Start both at zero and neither can move, because each one’s gradient is multiplied by the other.
 
-In real work you’d use a library. This one goes through a model, finds the layers you name and does the same thing to each:
+In real work you’d use a library. Hugging Face’s `peft` goes through a model, finds the layers you name and does the same thing to each. `r` is the rank:
 
 ```python file=library.py mark=6
 from peft import LoraConfig, get_peft_model
@@ -150,9 +151,9 @@ model.print_trainable_parameters()
 trainable params: 1,179,648 || all params: 125,619,456 || trainable%: 0.9391
 ```
 
-## What the Q is for
+## QLoRA stores the frozen part in 4 bits
 
-LoRA saves you training most of the numbers. You still have to store them. Quantized LoRA, or **QLoRA**, keeps the frozen part rounded to 4 bits a number instead of 16, and only the thin grids at full care.
+LoRA saves you training most of the numbers. You still have to store them. Quantized LoRA, or **QLoRA**, keeps the frozen part rounded to 4 bits a number instead of 16, and only the thin grids at higher precision.
 
 <Bars
   label="Memory to fine-tune a model with 65 billion numbers"
@@ -163,7 +164,7 @@ LoRA saves you training most of the numbers. You still have to store them. Quant
   unit=" GB"
   digits={0}
   note="From more than one large server to one card."
-  caption="780 GB works out at 12 bytes for each number: the number, its gradient, and the two running averages that Adam keeps. In QLoRA, a frozen number costs half a byte and needs none of the rest."
+  caption="780 GB works out at 12 bytes for each number: 2 for the number, 2 for its gradient, and 4 for each of the two running averages that Adam keeps. In QLoRA, a frozen number costs half a byte and needs none of the rest."
   source="Dettmers and others (2023)"
 />
 
@@ -175,7 +176,7 @@ You’d expect rounding that rough to do some harm. In their tests it did, and t
 The file you end up with is tiny, so it’s easy to think that’s the model. It’s only the correction. To run it you need the whole original as well, and the two get added together. What shrinks is the memory you need for training, and what you need to store for each new version.
 </Mistake>
 
-That second one is a big deal. The people who invented LoRA, at Microsoft in 2021, did the sum for GPT-3. A hundred fine-tuned copies would fill 35 terabytes. One copy and a hundred LoRAs fit in 354 gigabytes.
+The saving in storage is a large one. The people who invented LoRA, at Microsoft in 2021, did the sum for GPT-3. A hundred fine-tuned copies would fill 35 terabytes. One copy and a hundred LoRAs fit in 354 gigabytes.
 
 <AtWork>
 A company with thirty customers can keep one model in memory and swap in each customer’s LoRA as their question arrives. Serving software has this built in.

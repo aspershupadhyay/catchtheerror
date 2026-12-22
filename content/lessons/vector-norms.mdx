@@ -1,9 +1,8 @@
 export const meta = {
   slug: "vector-norms",
-  title: "Vector norms (L1 and L2)",
+  title: "L1 and L2 norms: two ways to measure a vector",
   description:
     "Two honest answers to “how big is this list of numbers?”. Walk both, watch one of them rebuild a hidden signal, then use them to clip and shrink a model.",
-  seo: "L1 and L2 norms explained, with clipping and weight decay",
   question: "How big is a vector, and why are there two common answers?",
   answer:
     "L2 is the straight line from start to end: square, add, take the root. L1 is the walk along the streets: add up the sizes. They differ in what they mind. L2 mostly notices the biggest number, and L1 counts every bit the same, so keeping L1 small pushes numbers all the way to zero.",
@@ -36,7 +35,7 @@ The computer had many ways to fill in the gaps, all of which fitted the measurem
   explain="A bird would say 5 and a taxi driver would say 7, and both are right. The bird’s answer is called L2 and the taxi’s is L1. Every vector has both."
 />
 
-## The bird and the taxi
+## L2 is the straight line and L1 is the walk
 
 The size of a vector is called its **norm**. Drag the end of the arrow and watch the two of them.
 
@@ -45,7 +44,7 @@ The size of a vector is called its **norm**. Drag the end of the arrow and watch
   a={[3, 4]}
   names={["v"]}
   show="length"
-  caption="Try to make the two the same. It only works when the arrow lies along one street. Then find where they’re furthest apart."
+  caption="Try to make the two the same. It only works when the arrow lies along one street. They’re furthest apart on the diagonal, where L1 is 1.41 times L2."
 />
 
 <Formula
@@ -62,10 +61,10 @@ On a list with thousands of numbers there’s no map to look at, but the differe
     ["[3, 3, 0, 0]", "6", "4.24"],
     ["[1.5, 1.5, 1.5, 1.5]", "6", "3"],
   ]}
-  caption="The same six, piled up or spread out. The taxi doesn’t care. The bird thinks the spread-out one is half the size."
+  caption="The same six, piled up or spread out. L1 is the same for both. L2 says the spread-out one is half the size."
 />
 
-## Ask for the smallest, and they disagree
+## The smallest L1 finds the list with the most zeros
 
 Now the scanner’s problem, made small. We hid a list of 24 numbers in which only three weren’t zero. Then we gave away 12 facts about it, each one a random mix of all 24. That’s half of what you’d need to work it out, so endless lists fit the facts. Take the smallest one that does.
 
@@ -83,11 +82,11 @@ Now the scanner’s problem, made small. We hid a list of 24 numbers in which on
 
 L2 likes to share a job out, because lots of small numbers look cheap once they’re squared. L1 sees no saving in sharing, so it leaves most places at zero and uses a few. A picture of the inside of a body is like that too, once it’s written the right way: mostly zeros, and a few numbers that matter. In 2004 Emmanuel Candès, Justin Romberg and Terence Tao showed that when that’s so, and you’ve measured enough, the smallest L1 gives you the picture itself, down to the last number.
 
-<Key>L2 is the straight line, and it minds the biggest number. L1 is the walk, and it would rather have zeros than crumbs.</Key>
+<Key>L2 is the straight-line length, and the biggest numbers decide it. L1 adds up the sizes, and keeping it small pushes numbers all the way to zero.</Key>
 
-## Both of them train models
+## Use norms to clip gradients and shrink weights
 
-L2 catches runaways. Now and then a batch of odd examples gives a [gradient](/learn/ai/gradients) with an enormous number in it, and one step undoes a day’s work. So before each step you measure the whole gradient, and if it’s too long you shrink it to a limit.
+L2 is good at spotting a step that’s far too big. Now and then a batch of odd examples gives a [gradient](/learn/ai/gradients) with an enormous number in it, and one step undoes a day’s work. So before each step you measure the whole gradient, and if it’s too long you shrink it to a limit.
 
 ```python file=clip.py mark=8-9
 import torch
@@ -111,7 +110,7 @@ L2 now 1.00
 
 It points the same way as before, and it can’t do as much harm. This is called **clipping**, and GPT-3 was trained with the limit you see here, 1.0.
 
-Either can keep weights small. Big weights often mean that a model has bent itself round a few examples, so people add a gentle pull towards zero on every step. The two norms pull differently.
+Either can keep weights small. Big weights often mean that a model has bent itself round a few examples, which is [overfitting](/learn/ai/how-far-back), so people add a gentle pull towards zero on every step. That’s called **regularization**. The two norms pull differently.
 
 ```python file=pull.py mark=6-7
 import torch
@@ -131,7 +130,7 @@ L2: [1.08 0.36 0.07]
 L1: [2. 0. 0.]
 ```
 
-L2 takes 5% of whatever is there, so a small weight is hardly touched and never quite gets to zero. L1 takes 0.05 from everybody, and the small ones are gone. L2’s version is **weight decay**, and nearly every big model uses it. L1’s is for when you want most of the weights to be zero, so that you can see which few inputs count.
+The slope of a square shrinks as the number does, so L2 takes 5% of whatever is there, and a small weight never quite gets to zero. The slope of a plain size is the same everywhere, so L1 takes 0.05 from everybody, and the small ones are gone. L2’s version is **weight decay**, and nearly every big model uses it. L1’s is for when you want most of the weights to be zero (a **sparse** model), so that you can see which few inputs count.
 
 <Mistake title="“The length of a vector is how many numbers are in it.”">
 Blame the word. In Python, `len()` really does count the numbers, and people say “a vector of length 768” when they mean that. A norm is the other thing: how far the arrow reaches. The gradient above has a `len()` of 4 and an L2 length of 12.01, and only one of those tells you there’s trouble coming.
@@ -140,7 +139,7 @@ Blame the word. In Python, `len()` really does count the numbers, and people say
 <AtWork>
 PyTorch’s `clip_grad_norm_` does the clipping for you, and it hands back a number that most people throw away: the L2 norm from *before* it clipped. Keep it. Plot it next to the loss.
 
-On a healthy run it wanders about. A sudden jump to ten times the usual tells you which batch to go and read, and it’s nearly always something silly, such as a file of a million spaces. If it’s over the limit on every single step, your limit is really a smaller learning rate in disguise.
+On a healthy run it wanders about. A sudden jump to ten times the usual tells you which batch to go and read, and it’s nearly always something silly, such as a file of a million spaces. If it’s over the limit on every single step, you’re probably cutting healthy steps too, so try a higher limit.
 </AtWork>
 
 <Quiz

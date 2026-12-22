@@ -1,9 +1,8 @@
 export const meta = {
   slug: "running-a-cluster",
-  title: "Running your own cluster",
+  title: "How to run your own Kubernetes cluster",
   description:
     "What a Kubernetes cluster is made of, how to set one up on rented machines, what it costs in December 2026, and what we saw when we pulled the plug on ours.",
-  seo: "Run your own Kubernetes cluster: setup, failures and cost",
   question: "How do you run it on real machines in the cloud?",
   answer:
     "Rent a few machines, make one of them the control plane that decides what runs where, and join the others to it as workers. Or pay a cloud company to run the control plane for you. Either way, keep a way in that still works when the control plane doesn’t.",
@@ -39,15 +38,15 @@ That part is called the **control plane**, and once you run your own machines yo
   explain="It took 46 seconds to decide that the machine was gone. Then it waits five minutes on purpose, in case the machine comes back. A crashed program is replaced in seconds, and a lost machine isn’t."
 />
 
-## A few machines that do the work, and one that decides
+## What a cluster is made of
 
 <Blocks
   label="What’s in a cluster"
   parts={[
     { name: "You", note: "Every kubectl command you type goes to the control plane. You never talk to a worker." },
-    { name: "Control plane", note: "Remembers what you asked for, watches what’s there, and decides which machine runs what. It doesn’t answer any of your users.", key: true },
+    { name: "Control plane", note: "Remembers what you asked for, watches what’s there, and decides which machine runs what (that part’s called the scheduler). It doesn’t answer any of your users.", key: true },
     [
-      { name: "Worker 1", note: "Runs copies of your model, and restarts one that crashes, without asking anybody." },
+      { name: "Worker 1", note: "Runs copies of your model. A program on it, the kubelet, restarts one that crashes, without asking anybody." },
       { name: "Worker 2", note: "The same. Questions can come in through any worker, and get passed on to one that has a copy." },
       { name: "Worker 3", note: "The same. This is the one we unplugged." },
     ],
@@ -83,9 +82,9 @@ deployment.apps/names created
 
 A **node** is their word for a machine. The second command is the same file as in the [last lesson](/learn/ai/kubernetes), and it doesn’t change whether the machines are containers, rented servers or a warehouse full of them.
 
-## Switch off the control plane and nobody notices
+## What still works without the control plane
 
-At least, not straight away. We stopped it, and asked our AI for 400 names. We got 400 names. Then, with it still off, we unplugged a worker too.
+Everything that was already running, at least for a while. We stopped the control plane, and asked our AI for 400 names. We got 400 names. Then, with it still off, we unplugged a worker too.
 
 <Bars
   label="Questions answered"
@@ -101,7 +100,7 @@ At least, not straight away. We stopped it, and asked our AI for 400 names. We g
   caption="400, 400 and 90 questions, on our own cluster. The workers carry on with the last instructions they had. Nobody’s left to give them new ones."
 />
 
-So a dead control plane is quiet. Everything looks fine until the next thing goes wrong, and then nothing gets fixed. It’s the same shape as OpenAI’s afternoon:
+So a dead control plane is quiet. Everything looks fine until the next thing goes wrong, and then nothing gets fixed. OpenAI’s afternoon went further. Their services found each other through the cluster’s address book, its **DNS**, and that needed the control plane, so before long they stopped too:
 
 <Timeline
   label="11 December 2024, Pacific time"
@@ -118,7 +117,7 @@ So a dead control plane is quiet. Everything looks fine until the next thing goe
 
 The test cluster hadn’t shown it because it was small. The load grew with the number of machines, and only the big clusters had enough of them.
 
-## When a machine goes, it waits
+## What happens when a machine disappears
 
 Now the control plane is back on, and we unplug one worker. This is the share of questions that got an answer:
 
@@ -134,7 +133,7 @@ Now the control plane is back on, and we unplug one worker. This is the share of
   caption="Unplugged at 6 seconds. A crash tells you about itself, but a machine that’s lost power says nothing, so all Kubernetes can do is wait for it to miss enough check-ins."
 />
 
-After that, two copies do the work of three, and Kubernetes leaves it like that for five minutes. Most machines that vanish come back, and moving everything for a short network hiccup would be worse. If five minutes is too long for you, say so in `names.yaml`, next to `containers`:
+After that, two copies do the work of three, and Kubernetes leaves it like that for five minutes. The machine may well come back, and moving everything for a short network hiccup would be worse. Kubernetes puts a mark on the lost machine, called a **taint**, and a **toleration** says how long a pod will put up with it. If five minutes is too long for you, say so in `names.yaml`, next to `containers`:
 
 ```yaml
 tolerations:
@@ -152,12 +151,12 @@ We ran it with 20. The replacement was started 66 seconds after we pulled the pl
 Half of it. If you pay for a managed cluster, they look after the control plane: they keep it running and mend it at night. The workers, the version you’re on, what you run on them and what it all costs are still yours. OpenAI’s outage came from a change of its own, and no provider would have stopped it.
 </Mistake>
 
-## What it costs
+## What a cluster costs
 
 <DataTable
   cols={["Each month", "Control plane", "3 machines"]}
   rows={[
-    ["Hetzner, with k3s", "yours to run", "€17.97"],
+    ["Hetzner, with k3s", "one of the 3", "€17.97"],
     ["DigitalOcean", "free", "$36"],
     ["Google (GKE)", "$73", "extra"],
     ["Amazon (EKS)", "$73", "extra"],

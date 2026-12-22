@@ -1,9 +1,8 @@
 export const meta = {
   slug: "grpo-and-gspo",
-  title: "GRPO and GSPO",
+  title: "GRPO and GSPO: how DeepSeek and Qwen train reasoning",
   description:
     "Ask eight times, mark the answers against each other, and learn from the difference. Follow GRPO and GSPO with a handful of numbers from a real group.",
-  seo: "GRPO and GSPO explained with a handful of numbers",
   question: "How did DeepSeek and Qwen teach their models to work things out?",
   answer:
     "Both have the model answer the same question several times, score the answers, and compare each with the group’s own average. The better ones become likelier and the worse ones less likely. They differ in how they stop the model moving too far: GRPO checks token by token, and GSPO checks the whole answer at once.",
@@ -22,7 +21,7 @@ export const meta = {
 };
 
 <Story when="5 February 2024" source="DeepSeek’s paper on DeepSeekMath" href="https://arxiv.org/abs/2402.03300">
-DeepSeek had a small model, 7 billion numbers, that was good at maths, and wanted to train it with rewards. The usual way was [PPO](/learn/ai/ppo), and PPO needs a second network that guesses how well each answer is going. That one’s about as big as the model. You pay for two and keep one.
+DeepSeek had a small model, 7 billion numbers, that was good at maths, and wanted to train it with rewards. The usual way was [PPO](/learn/ai/ppo), and PPO needs a second network, the **critic**, that guesses how well each answer is going. It’s about as big as the model. You pay for two and keep one.
 
 So they dropped it. Instead of a network to say what a normal answer would score, they had the model answer each question several times and took the average. On a set of contest problems their model went from 47% to 52%, and the recipe went on to train R1.
 </Story>
@@ -36,7 +35,7 @@ They called it **GRPO**, for group relative policy optimization. The middle two 
   explain="Every answer scored the same as the group’s average, so none of them was better than the others, and there’s nothing to nudge. It’s the same if all eight are wrong. The model only learns from questions it sometimes gets right."
 />
 
-## Marked against each other
+## GRPO marks each answer against its group
 
 This is a real group from our small GPT. We asked it eight times for a name starting with PE, and the judge gave 1 point for “saurus”.
 
@@ -113,11 +112,11 @@ better: -0.38 -0.38 +2.65 -0.38 -0.38 -0.38 -0.38 -0.38
 40: 13% before, 13% after
 ```
 
-One lucky try in eight, and the right answer goes from 13% to 20%. The wrong ones pay for it. Do that ten times and it says 30 nearly always, 97 times in 100. Then it slows to a crawl, because all eight tries are usually right, and you know what a group like that teaches.
+One lucky try in eight, and the right answer goes from 13% to 20%. The wrong ones pay for it. (The clip has nothing to do yet. On the first step nothing has moved, so every ratio is 1.) Do that ten times and it says 30 nearly always, 97 times in 100. Then it slows to a crawl, because all eight tries are usually right, and you know what a group like that teaches.
 
 <Key>GRPO marks each answer against others to the same question. What’s better than the group gets likelier, and there’s no second network to train.</Key>
 
-## Where one token at a time goes wrong
+## What goes wrong when you judge one token at a time
 
 Here’s *Peinosaurus* again, after eight big steps on that batch. Under each letter is PPO’s ratio: how likely the model finds it now, against when it wrote it.
 
@@ -131,7 +130,7 @@ The judge scored the name, once. But GRPO holds each letter to its own limit. Wi
 
 With ten letters it hardly matters. With an answer thousands of tokens long, that noise piles up at every step. In July 2025 the team behind Alibaba’s Qwen models reported that their large runs with GRPO could suddenly fall apart, and that going back to an earlier copy didn’t always save them.
 
-## Check the whole answer instead
+## GSPO checks the whole answer instead
 
 Their fix was to make the check match the score. The score is for the whole answer, so look at the whole answer:
 
@@ -140,7 +139,7 @@ Their fix was to make the check match the score. The score is for the whole answ
   keys={["How likely the whole answer is now.", "How likely it was when it was written."]}
 />
 
-All ten letters of *Peinosaurus* multiplied together have become 24.6 times likelier. The tenth root of that is 1.38, so that’s how much each letter has moved, on average. One number, over the limit, and the whole name stops at once. If it had been under, the whole name would have carried on. They called it **GSPO**, group sequence policy optimization.
+Those nine letters of *Peinosaurus* and the end, multiplied together, have become 24.6 times likelier. The tenth root of that is 1.38, so that’s how much each token has moved, on average. One number, over the limit, and the whole name stops at once. If it had been under, the whole name would have carried on. They called it **GSPO**, group sequence policy optimization.
 
 <DataTable
   cols={["In Qwen’s comparison", "GRPO", "GSPO"]}
@@ -155,7 +154,7 @@ All ten letters of *Peinosaurus* multiplied together have become 24.6 times like
 Both papers come from the people who invented the method, so bear that in mind. We tried the two on our small GPT and couldn’t tell them apart: both had every name scoring within ten rounds, and both had wandered as far from real dinosaurs by the end. (Asked for a name starting with TH, one of them offered *Thesaurus*.) The trouble Qwen describes shows up in long answers and in models built from [experts](/learn/ai/mixture-of-experts), where a small change can send a token to a different expert altogether.
 
 <Mistake title="“GRPO is a new kind of learning.”">
-It’s the oldest trick in this part with a better average. Take the score, take off the average, push. That’s [REINFORCE](/learn/ai/policy-gradients), from 1992. GRPO takes the average over one question instead of the whole batch, and adds PPO’s clip and the leash. What was new is that this turned out to be enough, with no second network. And it isn’t finished: in 2025 another team showed that the way it averages over length quietly makes wrong answers longer.
+It’s an old trick with a better average. Take the score, take off the average, push. That’s [REINFORCE](/learn/ai/policy-gradients), from 1992. GRPO takes the average over one question instead of the whole batch, and adds PPO’s clip and the KL penalty. What was new is that this turned out to be enough, with no second network. And it isn’t finished: in 2025 another team showed that the way it averages over length quietly makes wrong answers longer.
 </Mistake>
 
 <AtWork>

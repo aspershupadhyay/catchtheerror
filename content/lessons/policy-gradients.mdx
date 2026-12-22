@@ -1,9 +1,8 @@
 export const meta = {
   slug: "policy-gradients",
-  title: "Policy gradients",
+  title: "How policy gradients turn rewards into learning",
   description:
     "Give our small AI a treat for every “saurus” it writes, using 20 lines of Python. In two seconds it learns to write nothing else. Here’s why, step by step.",
-  seo: "Policy gradients explained, with REINFORCE in Python",
   question: "How do you nudge a model towards whatever got rewarded?",
   answer:
     "Let it write a batch of answers and score them. For each answer that beat the average, do an ordinary training step that makes it likelier. For each one below the average, do the opposite. Repeat, and it drifts towards whatever the scores like, including things you didn’t mean.",
@@ -27,9 +26,9 @@ Andrej Karpathy wrote 130 lines of Python and left his laptop playing Pong for t
 It began by twitching at random and losing. About 200,000 rounds later it was slightly better than the opponent built into the game. He called the method “quite profoundly dumb”.
 </Story>
 
-Here’s the dumb part. Play a hundred games. Take every move you made in the twelve you won, and make all of them a bit likelier. Take every move in the 88 you lost, and make those less likely, the brilliant ones too. Then play a hundred more. A good move turns up in more wins than losses, so in the end it comes out ahead.
+Here’s the dumb part. Play a hundred games. Take every move you made in the twelve you won, and make all of them a bit likelier. Take every move in the 88 you lost, and make those less likely, the brilliant ones too. Then play a hundred more. A good move turns up in a bigger share of the wins than of the losses, so in the end it comes out ahead.
 
-It works on anything that makes choices with chances, and that includes our AI.
+It’s called a **policy gradient**, because it uses a [gradient](/learn/ai/gradients) to adjust the policy, which is how a program picks its moves. It works on anything that makes choices with chances, and that includes our AI.
 
 <Guess
   question="Our AI writes dinosaur names. We gave it one point every time the letters “saurus” appeared in a name, and let it practise. What was it writing two seconds later?"
@@ -89,7 +88,7 @@ def write(n):
     return made, chance
 ```
 
-## Now give it a treat
+## Reward it for every “saurus”
 
 Write a hundred names, score them, nudge, repeat. The two lit lines are the whole method.
 
@@ -121,9 +120,9 @@ for go in range(61):
 ```
 
 
-Two seconds of practice, and it can’t write anything else. The judge pays by the saurus and a name can be 18 letters long, so the best name in the world is *saurusaurusaurusau*. Nobody told it that names could overlap or that length was free. It found out by accident, got paid, and did it again.
+Two seconds of practice, and it can’t write anything else. The judge pays by the saurus and a name can be 18 letters long, so it packs them in. It found out by accident, got paid, and did it again. But it isn’t the best cheat there is. Python’s `count` skips overlaps, so *saurusaurusaurusau* scores 2, and *saurussaurussaurus* would get 3. We left it running for over a hundred rounds more and it never found that one. It was stuck on the best thing it had tried, which is called a **local optimum**.
 
-## What the nudge does
+## What each reward does to the model
 
 <Formula
   tex="\text{loss} = -(\class{k1}{\text{points} - \text{average}}) \times \class{k2}{\ln p(\text{name})}"
@@ -133,7 +132,7 @@ Two seconds of practice, and it can’t write anything else. The judge pays by t
 Cover up the first part and you’ve got the [loss](/learn/ai/loss) you’ve been training with all along: make this name likelier. So all that’s new is a number in front. A name that beat the average gets a normal training step, as if it had been in the list of real dinosaurs. A name that fell short gets the same step backwards.
 
 <DataTable
-  cols={["The first names it wrote", "Points", "Less the average", "So it gets"]}
+  cols={["Three names it wrote", "Points", "Less the average", "So it gets"]}
   rows={[
     ["Megus", "0", "−0.31", "a small push down"],
     ["Xingoceropelecerat", "0", "−0.31", "a small push down"],
@@ -143,7 +142,7 @@ Cover up the first part and you’ve got the [loss](/learn/ai/loss) you’ve bee
   caption="From round 0. Every letter of Pronyosaurus gets the credit, the P as much as the SAURUS. Over many names the P’s luck evens out."
 />
 
-Taking off the average looks like tidying up. It isn’t. Suppose the judge also gives every name ten points for turning up:
+The average is called the **baseline**, and what’s left once you’ve taken it off is the **advantage**. Taking it off looks like tidying up. It isn’t. Suppose the judge also gives every name ten points for turning up:
 
 <LineChart
   label="The same judge, plus ten points for everybody"
@@ -161,7 +160,7 @@ Taking off the average looks like tidying up. It isn’t. Suppose the judge also
 
 This is the oldest recipe there is. Ronald Williams published it in 1992 and called it **REINFORCE**.
 
-## The bigger one takes longer to ruin
+## A bigger model takes longer to go wrong
 
 Then we gave the same judge to our small GPT, which had read 88,331 animals and been fine-tuned on dinosaurs. It knows a great deal more about names. Watch it forget.
 
@@ -187,7 +186,7 @@ Then we gave the same judge to our small GPT, which had read 88,331 animals and 
     ["45", "Megasaurussaurus, Stenosaurussaurus"],
     ["80", "Saurussaurussaus, Rasosaurussaurus"],
   ]}
-  caption="Around round 20 you’d have said it was going well."
+  caption="Around round 20 you’d have said it was going well. Falsisaurusaurus still scores 1, because its two share an S. Megasaurussaurus scores 2."
 />
 
 The score went up from start to finish. Meanwhile, on real dinosaurs it had never seen, its [loss](/learn/ai/loss) went from 1.57 to 3.00. Knowing nothing at all is 3.30.
@@ -195,10 +194,10 @@ The score went up from start to finish. Meanwhile, on real dinosaurs it had neve
 <Key>A policy gradient makes whatever scored above average likelier. It doesn’t know why it scored well, and it won’t stop when you’d have stopped.</Key>
 
 <Mistake title="“If the reward’s going up, the model’s getting better.”">
-It’s getting better at the reward. For the first twenty rounds that was the same thing as getting better, which is what makes this easy to miss. The reward can’t tell you when the two part company, because it’s the thing being fooled. You need a second measure that nobody’s training on.
+It’s getting better at the reward. For the first twenty rounds that looked like the same thing, which is what makes this easy to miss. When we ran it again and checked as it went, the loss on real dinosaurs had already gone from 1.57 to 1.70 by round 20. The reward can’t tell you when the two part company, because it’s the thing being fooled. You need a second measure that nobody’s training on.
 </Mistake>
 
-There are two standard ways to hold it back. One is to stop it moving too far in a single round, and that’s [PPO](/learn/ai/ppo). The other is a leash to the model it started as, and you’ll put one on in [Learning from human feedback](/learn/ai/learning-from-human-feedback).
+There are two standard ways to hold it back. One is to stop it moving too far in a single round, and that’s [PPO](/learn/ai/ppo). The other is a cost for drifting from the model it started as, called a KL penalty, and you’ll add one in [Learning from human feedback](/learn/ai/learning-from-human-feedback).
 
 <AtWork>
 Whoever runs one of these keeps three things on the screen: the reward, the number of different answers in a batch, and ten actual answers, picked at random. In the run above, the 64 names were all different until round 45. By round 80 only 39 were.
@@ -207,11 +206,11 @@ When the variety falls while the reward climbs, stop and read. It’s cheaper th
 </AtWork>
 
 <Quiz
-  question="In one batch, every name scores exactly 1 point. What does the next step do to the model?"
+  question="In one batch, every name scores exactly 1 point. What does that batch teach the model?"
   options={[
-    "Makes all of them a bit likelier",
+    "To make all of them a bit likelier",
     "Nothing at all",
-    "Makes all of them a bit less likely",
+    "To make all of them a bit less likely",
   ]}
   answer={1}
   explain="Take the average off and every name is left with zero, so there’s no push in any direction. That’s the flat stretch on the chart. It only got moving again when one name did something different."

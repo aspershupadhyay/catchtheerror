@@ -69,7 +69,7 @@ export function carryOn(name: string, memory: number) {
     if ((add.length > 3 && add.length < 11) || tries > 400) return add;
   }
 }
-/** which letters give a name away: `bad[i]` when real names never put letter i after the one before it */
+/** which letters give a name away: `bad[i]` when real names hardly ever put letter i after the one before it */
 export function check(w: string, from = 0, unfinished = false) {
   const pairs = learn(1), triples = learn(2);
   const s = "." + w + ".";

@@ -1,12 +1,11 @@
 export const meta = {
   slug: "deep-dream",
-  title: "Deep Dream",
+  title: "How Deep Dream makes a network exaggerate",
   description:
     "Ask an image network to show you more of whatever it thinks it sees. Ours looked at a T. rex and grew it fur and a dog’s nose. Make your own.",
-  seo: "Deep Dream: make a neural network hallucinate in PyTorch",
   question: "What happens when you ask a network to exaggerate?",
   answer:
-    "You get a picture of its habits. You show it a photo, find out which parts of a layer light up, and change the photo to make them light up more, over and over. Faint likenesses turn into animals, because animals are most of what it was shown.",
+    "You get a picture of its habits. You show it a photo, find out which parts of a layer light up, and change the photo to make them light up more, over and over. Faint likenesses turn into animals, because about 400 of the 1,000 kinds of thing it learned are animals.",
   learn: [
     "write the loop behind Deep Dream in PyTorch",
     "choose between swirls and creatures by choosing a layer",
@@ -44,9 +43,9 @@ Then they tried something looser. Give it any photo, they said, and don’t tell
   caption="Look at its shoulder. There’s a second dog. The network is GoogLeNet, and there’s no filter or painting program involved: only the code below."
 />
 
-## The loop
+## The loop behind Deep Dream
 
-You’ve got all the parts already. In [adversarial examples](/learn/ai/adversarial-examples) you changed the pixels to raise the score of one answer. Here you change them to make a whole layer louder, whatever it’s saying.
+You’ve got all the parts already. In [adversarial examples](/learn/ai/adversarial-examples) you changed the pixels to raise the score of one answer. Here you change them to make a whole layer louder, whatever it’s saying. Going uphill like that is called **gradient ascent**.
 
 ```python file=dream.py mark=14-16
 import torch
@@ -68,9 +67,9 @@ def more(picture):
     return (picture + push).clamp(0, 1), loud.item()
 ```
 
-The square matters. It means a part that’s already loud gets more of the push than one that’s quiet. So the network doesn’t get a bit of everything. It gets more of its first impression, and each round makes that impression stronger.
+The square matters. It means a part that’s already loud gets more of the push than one that’s quiet. So the network doesn’t get a bit of everything. It gets more of its first impression, and each round makes that impression stronger. The 0.022 sets how far a round goes: on average, a number moves by about 6 steps in 255.
 
-Do that on its own and you get fine speckle, because tiny changes are the quickest way to please a network. Two tricks turn speckle into creatures. Start with a small picture and work up, so the big shapes come first. And before each step, slide the picture a few pixels in a random direction, so nothing survives that only works in one exact place.
+Do that on its own and you get fine speckle, because tiny changes are the quickest way to please a network. Two tricks turn speckle into creatures. Start with a small picture and work up through bigger sizes, or **octaves**, so the big shapes come first. And before each step, slide the picture a few pixels in a random direction (**jitter**), so nothing survives that only works in one exact place.
 
 ```python file=sleep.py after=dream.py mark=8-9,13-14
 photo = Image.open("deep-dream-before.webp").convert("RGB")
@@ -106,9 +105,9 @@ F.to_pil_image((small + extra)[0]).save("dream.png")
 
 That’s about half a minute on a laptop. [Our picture](/lessons/deep-dream-before.webp) is there to practise on, and any photo of yours will do.
 
-## Pick a layer, pick a creature
+## The layer you pick decides what appears
 
-Early layers know lines and texture, and later ones know [parts of things](/learn/ai/what-a-network-sees). So the layer you choose decides what the dream is made of. And the network decides what’s in there to find.
+Early layers know lines and texture, and later ones know [parts of things](/learn/ai/what-a-network-sees). So the layer you choose decides what the dream is made of. Put `inception3b` where the code says `inception4c`, and you get the ripples below. And the network decides what’s in there to find.
 
 <Photos
   label="The same dinosaur, two more ways"
@@ -120,7 +119,7 @@ Early layers know lines and texture, and later ones know [parts of things](/lear
   caption="The loop is the same as for the dogs. The last network, a ResNet-18 from MIT, never learned objects. It learned to tell 365 kinds of place apart."
 />
 
-Now you can work out where the dogs came from. The first network learned from ImageNet, which has 1,000 kinds of thing in it, and 118 of them are breeds of dog. To tell a beagle from a basset it had to get very good at ears, noses and fur, so that’s what it finds. The network from MIT never had to know what a dog is. Bridges, arches, palaces and pagodas are all on its list.
+Now you can work out where the dogs came from. The first network learned from ImageNet, which has 1,000 kinds of thing in it, and 118 of them are breeds of dog. To tell a beagle from a basset it had to get very good at ears, noses and fur, so that’s what it finds. The network from MIT was never asked to name a dog. Bridges, arches, palaces and pagodas are all on its list.
 
 <Key>Exaggerate what a network sees and you get a picture of what it was raised on, painted over whatever you gave it.</Key>
 

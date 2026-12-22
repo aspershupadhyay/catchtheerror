@@ -15,7 +15,9 @@ describe("cleanRun", () => {
   });
   it("labels the result", () => {
     expect(cleanRunVerdict(0.95)).toBe("ship it");
+    expect(cleanRunVerdict(0.82)).toBe("usually works");
     expect(cleanRunVerdict(0.6)).toBe("a coin flip, roughly");
+    expect(cleanRunVerdict(0.49)).toBe("a coin flip, roughly");
     expect(cleanRunVerdict(0.36)).toBe("mostly fails");
     expect(cleanRunVerdict(0.01)).toBe("almost never finishes");
   });

@@ -1,9 +1,8 @@
 export const meta = {
   slug: "indexing-and-slicing",
-  title: "Indexing and slicing",
+  title: "Indexing and slicing: how to pick values out of a tensor",
   description:
     "Rows, columns, every other one, everything over 14, or one number from each row: how to pick exactly what you need from a tensor, with what it prints.",
-  seo: "PyTorch indexing and slicing: rows, masks and gather",
   question: "How do you pick out exactly the numbers you need?",
   answer:
     "Put what you want in square brackets, one entry for each side: x[2] is a row, x[:, 0] is a column, x[1:3] is rows 1 and 2, and x[x > 0] is every number above zero. The start of a range counts and the stop doesn’t.",
@@ -27,7 +26,7 @@ Thomas Herndon, a student in Massachusetts, had some homework: pick a published 
 The averages in it covered rows 30 to 44. The data went down to row 49. Australia, Austria, Belgium, Canada and Denmark had been left out by accident, and the spreadsheet had never said a word.
 </Story>
 
-A range that stops too early gives you a perfectly good number. It’s an easy slip in a spreadsheet, and in Python it’s easier still.
+A range that stops too early still gives you a perfectly good-looking number. It’s an easy slip in a spreadsheet, and it’s easier still in Python. Picking numbers out by position is called **indexing**, and picking a range of them is called **slicing**.
 
 <Guess
   question="word is “triceratops”. What does word[3:6] give you?"
@@ -36,7 +35,7 @@ A range that stops too early gives you a perfectly good number. It’s an easy s
   explain="Counting starts at 0, so 3 is the C. And it stops before 6, so you get letters 3, 4 and 5. “ice” is what you’d get if counting started at 1, and “cera” if the stop were included. Nearly everybody trips on one of those."
 />
 
-## Start counts, stop doesn’t
+## A slice includes the start and leaves out the stop
 
 It looks odd until you see what it buys you. The stop minus the start is how many you get: `[3:6]` is three letters. And two ranges that share a number fit together with nothing lost and nothing twice, so `x[:100]` and `x[100:]` are the whole of `x`.
 
@@ -58,7 +57,7 @@ tieaos
 
 Minus counts from the end. A second colon gives you the size of the step, and the test names for our AI are picked that way: `names[9::10]` is every tenth one, starting from the tenth.
 
-## One entry for each side
+## Index a tensor: one entry for each side
 
 A tensor works the same way, with a comma between the sides. Press one, then go back to `x` to see where the squares came from.
 
@@ -78,7 +77,7 @@ A tensor works the same way, with a comma between the sides. Press one, then go 
   caption="A single number takes a side away. A range keeps it, even a range of one: x[1] is (4) and x[1:2] is (1, 4)."
 />
 
-## Ask a question instead of giving a place
+## Pick by asking a question: masks
 
 That last button is the one you’ll use most on real data. Compare a tensor with something and you get a tensor of yes and no in the same shape, called a **mask**. Put it in the brackets and you get the ones that said yes.
 
@@ -100,9 +99,9 @@ torch.Size([52]) tensor(11.3526)
 ['acrocanthosaurus', 'aepyornithomimus', 'angulomastacator']
 ```
 
-`nonzero` gives you the places where the answer was yes. `~` turns a mask round, `&` is and, `|` is or. You can write through a mask too: `x[x < 0] = 0` sets every negative number to zero in one go.
+`nonzero` gives you the places where the answer was yes. `~` turns a mask round, `&` is and, `|` is or. Give each comparison its own brackets: `x[(x > 0) & (x < 5)]`. You can write through a mask too: `x[x < 0] = 0` sets every negative number to zero in one go.
 
-## One pick from every row
+## Pick one number from every row
 
 This is the one that people look up again and again, and it’s how every [loss](/learn/ai/loss) in this course is read off. Our AI is reading TAWA. For each letter it has a row of chances for what comes next, and you want one number from each row: the chance it gave to what really came.
 
@@ -120,7 +119,7 @@ This is the one that people look up again and again, and it’s how every [loss]
   caption="Six of the 27 columns. The yellow ones are T, A, W, A, end. It never saw the W coming."
 />
 
-Give it two lists, one of rows and one of columns, and PyTorch goes through them side by side:
+Give it two lists, one of rows and one of columns, and PyTorch goes through them side by side. It’s called **advanced indexing**:
 
 ```python file=pick.py mark=14
 import torch
@@ -148,7 +147,7 @@ loss tensor(2.8295)
 torch.Size([5, 5])
 ```
 
-Row 0 with column T, row 1 with column A, and so on: five pairs, five numbers. The last line shows the slip to look out for. With a colon in front it means “all the rows, and these columns”, and you get 25 numbers where you wanted 5. In other people’s code you’ll also see `rows.gather(1, right[:, None])`, which does the same job.
+Row 0 with column T, row 1 with column A, and so on: five pairs, five numbers. The last line shows the slip to look out for. With a colon in front it means “all the rows, and these columns”, and you get 25 numbers where you wanted 5. In other people’s code you’ll also see `rows.gather(1, right[:, None])`. It picks the same five but leaves them in a column, `(5, 1)`, so it needs `.squeeze(1)` after it.
 
 <Key>One entry for each side. A number takes the side away, a range keeps it, and the stop is never included.</Key>
 
@@ -156,7 +155,7 @@ Row 0 with column T, row 1 with column A, and so on: five pairs, five numbers. T
 It would in a spreadsheet, where A2:A5 means all four. In Python it’s 2, 3 and 4. So copying a range from one to the other loses you a row, and you’ll get an average that looks fine.
 </Mistake>
 
-## Was it really the spreadsheet?
+## How much did the spreadsheet mistake matter?
 
 The slip is what everybody remembers, and it’s only a small part of the story. Herndon and two of his professors worked out what each thing was worth.
 
@@ -174,7 +173,7 @@ The slip is what everybody remembers, and it’s only a small part of the story.
 <AtWork>
 Whenever you pick something out, print how many you got, and know what the number should be before you look. `print(train.shape, test.shape)`, and do they add up to what you started with? A wrong range never looks wrong, but 1,151 instead of 1,152 does.
 
-One more, because it bites everybody once. A slice is a view, so `batch = data[:256]` followed by `batch -= batch.mean()` has just changed your data. A mask or a list makes a copy. If you’re about to write into a slice, put `.clone()` on it.
+One more, because it bites everybody once. A slice is a view, so `batch = data[:256]` followed by `batch -= batch.mean()` has just changed your data. Picking with a mask or a list makes a copy, though writing straight into one, as in `x[x < 0] = 0`, still changes `x`. If you’re about to write into a slice, put `.clone()` on it.
 </AtWork>
 
 <Quiz

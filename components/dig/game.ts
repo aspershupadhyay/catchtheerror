@@ -483,7 +483,8 @@ export function startGame(
         done();
       };
       const take = (letter: string) => {
-        const seen = next(wrote(), 1).filter((x) => x !== ".");
+        // the same share as the block's own label: the end of a name counts as something that can come next
+        const seen = next(wrote(), 1);
         const share = (x: string) => Math.round((100 * seen.filter((y) => y === x).length) / seen.length);
         const best = [...ABC].sort((a, b) => share(b) - share(a))[0], first = !add, from = wrote().slice(-1).toUpperCase();
         const known = seen.includes(letter), words = { pick: letter.toUpperCase(), best: best.toUpperCase(), from, share: share(best) };

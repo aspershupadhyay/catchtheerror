@@ -1,9 +1,8 @@
 export const meta = {
   slug: "style-transfer",
-  title: "Style transfer",
+  title: "Style transfer: repaint a photo like a Van Gogh",
   description:
     "Repaint a T. rex as The Starry Night with a network that was only ever taught to name things. How it tells a painting’s style from what’s in it.",
-  seo: "Neural style transfer explained, with PyTorch code",
   question: "How do you repaint a photo like a Van Gogh?",
   answer:
     "Show both pictures to a network that recognises things. From the photo, keep what it notices and where. From the painting, keep which things it notices together, and throw away where. Then start from the photo and adjust its pixels until it matches both.",
@@ -27,7 +26,7 @@ Three scientists in Tübingen, in Germany, picked a photo of the old houses alon
 The painters were all long dead. A network had done it. And nobody had taught that network to paint: it had been trained to look at photos and say what was in them.
 </Story>
 
-It knew the names of things, and that turned out to be enough. The trick is in what you ask it for.
+This is called **style transfer**. It works because you can ask the network two separate questions about a picture: what’s in it, and how it’s painted.
 
 <Guess
   question="You want the way Van Gogh painted, without the village he was painting. A network has noticed thousands of small things about his picture, and where each one is. What do you throw away?"
@@ -52,9 +51,9 @@ It knew the names of things, and that turned out to be enough. The trick is in w
   ]}
 />
 
-## What’s there, and what goes together
+## Separate what’s in a picture from how it’s painted
 
-As you saw in [the lesson on looking inside](/learn/ai/what-a-network-sees), each layer of a network makes a stack of maps. One map lights up where there’s a curve, another where there’s yellow, and so on. We need two things out of them.
+As you saw in [the lesson on looking inside](/learn/ai/what-a-network-sees), each layer of a network makes a stack of **feature maps**. One lights up where there’s a curve, another where there’s yellow, and so on. We need two things out of them.
 
 **What to paint** is easy. Take the maps from a layer fairly deep in, as they are. They say what’s where, without fussing over single pixels.
 
@@ -120,11 +119,11 @@ same maps after a shuffle? False
 same style after a shuffle? True
 ```
 
-That layer sees *The Starry Night* as 320 places, and we shuffled them like cards. The village is gone. The style hasn’t moved.
+That layer sees *The Starry Night* as 320 places, and we shuffled them like cards. The village is gone, and the style is exactly the same.
 
-## Now paint
+## Paint by changing the pixels
 
-The network’s weights stay as they are. What gets trained is the picture: its pixels are the only numbers allowed to change. Start from the photo, and push it until the deep maps still match the photo and the Gram matrices match the painting.
+The network’s weights stay as they are. What gets trained is the picture: its pixels are the only numbers allowed to change. Start from the photo, and push it until the deep maps still match the photo and the Gram matrices match the painting. The gap in the first is the **content loss**, and the gap in the second is the **style loss**. The style is measured at five layers, so that fine strokes and big swirls both count. `LBFGS` is an optimizer that suits a job with one picture and no batches.
 
 ```python file=paint.py after=look.py mark=13-19 loose
 photo = load("deep-dream-before.webp", 128)
@@ -161,9 +160,9 @@ after: 265
 
 That’s a small painting, 128 pixels across, in under half a minute once you’ve downloaded VGG-19 (548 MB, and yours may land on slightly different numbers). For the big one we did it three times over, at 128, 224 and then 400 pixels, starting each from the last. Download [our T. rex](/lessons/deep-dream-before.webp) and [the painting](/lessons/style-transfer-starry-night.webp), or use your own.
 
-## How much Van Gogh?
+## Choose how strong the style is
 
-The 300 in that code decides who wins an argument. Turn it down and the photo wins. Turn it up and the painting does.
+The 300 in that code is the **style weight**, and it decides who wins an argument. Turn it down and the photo wins. Turn it up and the painting does.
 
 <Photos
   label="The same picture with three settings"
@@ -181,7 +180,7 @@ Change the painting, and you get a different hand:
   label="The same dinosaur, after Hokusai"
   items={[
     { src: "/lessons/style-transfer-great-wave.webp", alt: "The Great Wave: a huge blue and white wave with claw-like foam, curling over three boats, with Mount Fuji small in the distance", w: 420, h: 282, note: "Katsushika Hokusai, Under the Wave off Kanagawa, about 1831" },
-    { src: "/lessons/style-transfer-after-wave.webp", alt: "The T. rex on cream paper with a dark blue outline, like a woodblock print. The moon is covered in flecks shaped like sea foam", w: 400, h: 400, note: "Our T. rex, with the dial at 1,000" },
+    { src: "/lessons/style-transfer-after-wave.webp", alt: "The T. rex on cream paper with a dark blue outline, like a woodblock print. The moon is covered in flecks shaped like sea foam", w: 400, h: 400, note: "Our T. rex, with the style weight at 1,000" },
   ]}
   caption="Hokusai printed with a dark blue line, and the dinosaur gets one. The flecks in its moon look like his foam."
 />
@@ -197,18 +196,18 @@ The 2015 version took up to an hour for one picture on a big graphics card. The 
 <AtWork>
 The painting was the fun part. What people kept was the way of comparing. If you ask whether two photos match pixel by pixel, a picture that’s moved over by one pixel looks badly wrong. Ask whether a network notices the same things in both, and you get an answer much closer to what a person would say. It’s called **perceptual loss**, and it’s used to train models that sharpen, enlarge and compress pictures.
 
-If you do want to restyle pictures for a client, sort out two things first. Check you’re allowed to use the painting: Van Gogh died in 1890, so his pictures are free to use. If the painter’s alive, or died in the last few decades, they usually aren’t. And make the painting about the same size as your photo before you start. Too large, and one brushstroke covers a face.
+If you do want to restyle pictures for a client, sort out two things first. Check you’re allowed to use the painting: Van Gogh died in 1890, so his pictures are free to use. If the painter’s alive, or died in the last 70 years, in many countries they aren’t. And make the painting about the same size as your photo before you start. Too large, and one brushstroke covers a face.
 </AtWork>
 
 <Quiz
-  question="You cut a painting into small squares, shuffle them, glue them back down, and use that as the style. What happens to the result?"
+  question="You cut a painting into a few big pieces, shuffle them, glue them back down, and use that as the style. What happens to the result?"
   options={[
-    "It comes out as a jumble of squares",
+    "It comes out as a jumble of pieces",
     "It looks much the same as if you hadn’t",
     "It fails: the network can’t recognise the painting any more",
   ]}
   answer={1}
-  explain="The Gram matrix never knew where anything was, so shuffling hardly changes it. The only difference comes from the cuts themselves, which add a few straight edges that Van Gogh didn’t paint."
+  explain="The Gram matrix never knew where anything was, so shuffling hardly changes it. What does get in is the cuts, which are straight edges that Van Gogh didn’t paint. So keep the pieces big. We tried squares an eighth as tall as the painting, and straight lines turned up all over the picture."
 />
 
 <Sources>

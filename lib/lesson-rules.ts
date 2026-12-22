@@ -369,6 +369,10 @@ const EXAMPLES = [
 
 export type Rule = { id: string; label: string; ok: boolean; hint: string };
 
+/** The headings of a lesson's sections, in order, as plain words: its outline. */
+export const outlineOf = (body: string) =>
+  [...body.replace(/```[\s\S]*?```/g, "").matchAll(/^## (.+)$/gm)].map((m) => m[1].replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, "").trim());
+
 export function lessonStats(body: string) {
   const text = body
     .replace(/```[\s\S]*?```/g, " ")
