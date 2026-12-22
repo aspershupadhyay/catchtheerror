@@ -9,7 +9,7 @@ import { search, type SearchEntry, type SearchKind } from "@/lib/search-core";
 // fetched once, on first open, from /search.json, so pages don't carry it.
 
 const KIND: Record<SearchKind, string> = { lesson: "Lesson", course: "Course", term: "Term", planned: "Soon", page: "Page" };
-const SUGGEST = ["How a page loads", "Tokens", "Prompt injection", "Benchmarks", "HTTP"];
+const SUGGEST = ["Counting letters", "Tokens", "Prompt injection", "Softmax", "How HTTP works"];
 
 let cache: Promise<SearchEntry[]> | null = null;
 const load = () => (cache ??= fetch("/search.json").then((r) => (r.ok ? r.json() : [])).catch(() => ((cache = null), [])));
@@ -84,7 +84,7 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
       ref={dialog}
       aria-label="Search the library"
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
-      className="m-0 mx-auto mt-[12vh] w-[min(640px,calc(100vw-24px))] max-w-none overflow-hidden rounded-xl bg-sheet p-0 text-ink shadow-float ring-1 ring-line backdrop:bg-ink/25 backdrop:backdrop-blur-[2px]"
+      className="inked m-0 mx-auto mt-[12vh] w-[min(640px,calc(100vw-24px))] max-w-none overflow-hidden rounded-lg p-0 font-normal text-ink backdrop:bg-[#1c1b19]/45"
     >
       <div className="flex items-center gap-3 border-b border-line px-4">
         <Icon name="search" size={18} className="text-muted" />
@@ -101,14 +101,13 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
           aria-expanded={results.length > 0}
           className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
         />
-        <kbd className="hidden rounded-[5px] px-1.5 py-0.5 font-mono text-2xs text-muted ring-1 ring-line sm:block">esc</kbd>
       </div>
       <div className="max-h-[min(440px,60vh)] overflow-y-auto p-2">
         {!index ? (
-          <p className="px-3 py-6 text-sm text-muted">Loading the library…</p>
+          <p className="px-3 py-6 text-sm text-muted">Hold on.</p>
         ) : results.length ? (
           <>
-            {!q.trim() ? <p className="label px-3 pb-1 pt-2">start with</p> : null}
+            {!q.trim() ? <p className="label px-3 pb-1 pt-2">Try one of these</p> : null}
             <ul id="search-results" role="listbox" ref={list} aria-label="Results">
               {results.map((r, i) => (
                 <li
@@ -121,14 +120,12 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
                   className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 ${i === active ? "bg-ink/[0.06]" : ""}`}
                 >
                   <span
-                    className={`w-[52px] flex-none rounded-[5px] py-0.5 text-center font-mono text-2xs uppercase tracking-label ${
-                      r.kind === "lesson" ? "bg-red-wash text-pen" : "bg-sheet-2 text-muted"
-                    }`}
+                    className={`w-[62px] flex-none text-2xs font-head ${r.kind === "lesson" ? "text-pen" : "text-muted"}`}
                   >
                     {KIND[r.kind]}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-ink">{r.title}</span>
+                    <span className="block truncate text-ui font-head text-ink">{r.title}</span>
                     <span className="block truncate text-xs text-muted">{r.hint}</span>
                   </span>
                   {i === active ? <Icon name="enter" size={15} className="flex-none text-muted" /> : null}
@@ -138,14 +135,9 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
           </>
         ) : (
           <p className="px-3 py-6 text-sm text-muted">
-            Nothing for &ldquo;{q}&rdquo; yet. Try a shorter word, or <a href="/learn" className="link text-ink">browse the courses</a>.
+            Nothing for &ldquo;{q}&rdquo; yet. Try a shorter word, or <a href="/learn" className="link text-ink">look through the courses</a>.
           </p>
         )}
-      </div>
-      <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 font-mono text-2xs text-muted">
-        <span>↑↓ move</span>
-        <span>↵ open</span>
-        <span className="ml-auto">⌘K anywhere</span>
       </div>
     </dialog>
   );

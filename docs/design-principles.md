@@ -5,9 +5,14 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 
 ## 1. Taste
 
-- **Quiet beats loud.** Oversized type, big cards and heavy weights read as cheap. Calm pages have more presence.
-- **No AI slop:** no sticky notes, gradient washes, emoji decoration, generic hero art, or decoration that explains
-  nothing.
+- **A site needs a world of its own.** Tidy, tasteful and cold (cream paper, a serif, small black dots) looks like
+  everybody else and gives nobody a reason to care. Pick one idea and draw every page from it: a character, a place, a
+  story that carries you down the page.
+- **Loud pictures, quiet interface.** The scene can fill the screen. The buttons, fields and labels round it stay few
+  and plain.
+- **No AI slop:** no gradient washes, emoji decoration, pastel cards, giant rounded squares, generic hero art, or
+  decoration that explains nothing.
+- **It has to be about the person looking.** Their name, their guess, their mistake. People try it, then try a friend's.
 - **Every element earns its place.** If readers already know it ("who this is for", "what you'll learn"), cut it.
 - **Learn from a reference, don't copy it.** Study how a great site solves a problem, then solve it in our own
   visual language.
@@ -20,14 +25,17 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Visuals blend into the page: transparent backgrounds, the same palette, never pasted-on boxes.
 - Show the real thing: a preview of the actual content beats a description of it.
 - Let people do something first, then show them what really happened. A result they watch beats a sentence about it.
+- A mistake should be visible before it's explained: a wrong letter is a leg in the wrong place.
+- Nothing empty on arrival. The first screen already shows something happening, for people who only scroll.
 
 ## 3. Typography
 
 - One fixed type scale, a small set of sizes, enforced everywhere (a test fails on anything else).
-- Restrained weights: regular and medium; bold almost never.
-- Body text around 16-17px, comfortable line height, lines capped at about 65-75 characters.
-- Headings smaller than instinct says: hierarchy comes from contrast and space, not size alone.
-- A technical brand uses a modern technical face: a clean sans for text, a monospace for labels and metadata.
+- Two weights: one to read, one for headings and buttons.
+- Body text that's comfortable at arm's length (19px in our face), lines capped at about 65-75 characters. Nothing under
+  14px: small grey type makes a page feel like software.
+- One big line on a page, over one picture. Everything after it steps down.
+- One voice. A monospace is for code, not for making labels look technical. No small capitals.
 - The logo's wordmark uses the site's own type family.
 - Titles are never cut off: they step down a size on narrow screens and wrap into balanced lines, no lone last word.
 
@@ -44,22 +52,24 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Colour is a system, not a set of picks: each category owns one hue, and every shade comes from one formula.
 - Use a perceptual colour space (OKLCH) so different hues carry equal weight.
 - Colour carries meaning (calm, caution, safety, depth). It signals; it doesn't decorate.
-- Highlights take the category's own colour, not one global accent everywhere.
+- One colour is kept for one meaning. Red is a mistake, so nothing else is red.
 - Every text colour passes contrast checks, small grey labels included.
 
 ## 6. Structure and navigation
 
-- A table of contents beats a grid of cards for anything with an order: title, dotted leader, metadata on the right.
+- A path beats a grid of cards for anything with an order. Let its shape say what it is: a course goes down in layers.
 - Order is the structure. Don't group by level or type when a sequence already exists.
 - Every item has the same weight. Some bold and some not reads as a mistake.
 - Remove clutter such as item numbers when the order already speaks.
 - It scales by getting longer, never by changing shape: 10 items or 1,000.
-- Give simple view switches (List · Map) rather than filters people have to think about.
-- The menu bar is minimal, aligned, and shows useful live information such as counts.
+- One view. A switch between two layouts means we couldn't decide.
+- Say what isn't finished, plainly, where people will meet it. Never let a plan look like a product.
+- The menu bar is minimal: the name and three words.
 
 ## 7. Interaction and motion
 
-- Hover focuses attention: fade everything else, keep the target sharp, show a preview beside it.
+- Pointing at a thing shows what it is, in place, without anything jumping.
+- Never lose what somebody typed or pressed because the page was still loading.
 - Motion is fast and smooth: when switching, fade the old out and pop the new in, with no lag.
 - Hover effects are for the mouse; touch and keyboard get a clean version that works without them.
 - Respect reduced-motion settings.
@@ -68,7 +78,7 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 
 ## 8. Components
 
-- Cards are small and quiet: subtle borders, light shadows, nothing oversized.
+- Use a card only for a thing you'd pick up. Where there is one, it's paper with an ink line, no shadow.
 - One component language everywhere: menu, footer, reading page and admin share the same patterns.
 - Social and brand sections are designed, never left as default buttons.
 

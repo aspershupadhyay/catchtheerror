@@ -1,20 +1,23 @@
 import type { Metadata } from "next";
-import Link from "@/components/SmartLink";
-import { toneVars } from "@/lib/color";
 import { notFound } from "next/navigation";
+import type { CSSProperties } from "react";
+import Layers, { Next } from "@/components/dig/Layers";
+import { Scene } from "@/components/dig/Pictures";
+import { Bottom, Edge, rockVars } from "@/components/dig/Rock";
 import JsonLd from "@/components/JsonLd";
-import Cover from "@/components/Cover";
-import CourseContents, { type TocPart } from "@/components/learn/CourseContents";
-import Facts from "@/components/learn/Facts";
-import { CourseCover } from "@/components/Tiles";
+import Link from "@/components/SmartLink";
+import copy from "@/content/dig.json";
 import { COURSES, courseBySlug } from "@/lib/courses";
+import { cap, count, fill } from "@/lib/dig/words";
+import { planOf, wayDown } from "@/lib/plan";
+import { CORE, INK } from "@/lib/dig/strata";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
 
-type Props = { params: Promise<{ course: string }> };
+// A course, as a hole in the ground: the grass at the top, then a layer for each part with its skeleton and lessons,
+// ready or not. The course whose AI has something to say in every layer also gets the talking dinosaur at the bottom.
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+type Props = { params: Promise<{ course: string }> };
 
 export const dynamicParams = false;
 export const generateStaticParams = () => COURSES.map((c) => ({ course: c.slug }));
@@ -33,90 +36,67 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CoursePage({ params }: Props) {
   const c = courseBySlug((await params).course);
   if (!c) notFound();
-  const n = COURSES.indexOf(c) + 1;
-  const first = c.lessons[0];
-  const levels = [...new Set(c.lessons.map((l) => l.level))].join(" · ");
-  const updated = c.lessons.map((l) => l.updated ?? l.published).sort().at(-1);
-  const parts: TocPart[] = c.modules.map((m) => ({
-    n: m.n,
-    title: m.title,
-    blurb: m.blurb,
-    rows: m.entries.map((e) =>
-      e.kind === "lesson"
-        ? {
-            key: e.lesson.slug,
-            code: e.lesson.code,
-            title: e.lesson.title,
-            minutes: e.lesson.minutes,
-            href: e.lesson.href,
-            cover: <Cover slug={e.lesson.slug} className="w-full -rotate-2" />,
-          }
-        : { key: e.planned.code, code: e.planned.code, title: e.planned.title },
-    ),
-  }));
+  const t = copy.course;
+  const plan = planOf(c.slug);
+  const speaks = plan.layers.every((l) => l.says);
+  const others = COURSES.filter((x) => x.slug !== c.slug);
+  const key: [string, string][] = [
+    ["var(--color-sticky)", fill(t.key.ready, { n: plan.ready })],
+    ["var(--color-bone)", t.key.done],
+    ["color-mix(in srgb, var(--color-desk), var(--color-paper-ink) 24%)", t.key.planned],
+  ];
+  const next = (
+    <p>
+      {t.others}{" "}
+      {others.map((x, i) => (
+        <span key={x.slug}>
+          {i ? ", " : ""}
+          <Link href={x.href}>{x.title}</Link>
+        </span>
+      ))}
+    </p>
+  );
 
   return (
     <>
-      <section className="wrap pt-10 text-center md:pt-14">
-        <nav aria-label="Breadcrumb" className="font-mono text-xs uppercase tracking-[0.04em] text-muted">
-          <Link href="/learn" className="no-underline hover:text-ink hover:underline">
-            Courses
-          </Link>{" "}
-          <span aria-hidden="true">/</span> Course {pad(n)}
-        </nav>
-        <h1 className="head mx-auto mt-4 max-w-[22ch] text-h1">{c.title}.</h1>
-        <p className="mx-auto mt-4 max-w-[46ch] text-lede text-ink-2">{c.tagline}</p>
+      <section className="sky">
+        <Scene name="course" />
+        <div>
+          <h1>{speaks ? fill(t.title, { n: cap(count(wayDown(plan).length)) }) : c.title}</h1>
+          <p>{c.tagline}</p>
+          <Next lessons={c.lessons.map((l) => ({ slug: l.slug, title: l.title, href: l.href }))} />
+        </div>
       </section>
-
-      {/* the contents, hanging from the book */}
-      <section className="wrap" aria-label="Contents" style={toneVars(c.tone)}>
-        <CourseContents
-          parts={parts}
-          start={first?.slug}
-          courseBook={<CourseCover course={c} className="w-full" />}
-          book={<CourseCover course={c} priority className="w-[132px] translate-x-[4%] drop-shadow-[0_16px_18px_rgb(30_24_16/0.18)] sm:w-[150px]" />}
-          factsA={
-            <Facts
-              rows={[
-                ["Lessons", String(c.lessons.length)],
-                ["Parts", String(c.modules.length)],
-                ["Level", levels],
-              ]}
-            />
-          }
-          factsB={
-            <Facts
-              rows={[
-                ["Reading time", `${c.minutes} min`],
-                ["Last updated", updated ? DATE.format(new Date(updated)) : "Not yet"],
-              ]}
-            />
-          }
-        />
-        <p className="mt-12 flex items-center justify-center gap-3 text-balance text-center font-mono text-2xs uppercase tracking-[0.12em] text-muted">
-          <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
-          End of contents · {c.total} {c.total === 1 ? "lesson" : "lessons"} in {c.modules.length} {c.modules.length === 1 ? "part" : "parts"}
-          <span aria-hidden="true" className="hidden h-px w-12 bg-line-2 sm:block" />
-        </p>
+      <section className="hole" aria-label={c.title}>
+        <div className="how">
+          <p>{t.how}</p>
+          {speaks ? <p>{t.says}</p> : null}
+          <ul>
+            {key.map(([colour, words]) => (
+              <li key={words}>
+                <i style={{ "--key": colour } as CSSProperties} />
+                {words}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Layers layers={plan.layers} />
       </section>
-
-      {/* the other shelves */}
-      <section className="wrap mt-section" aria-labelledby="more-h">
-        <h2 id="more-h" className="label text-center">
-          more courses
-        </h2>
-        <ul className="mt-6 flex flex-wrap justify-center gap-x-10 gap-y-8">
-          {COURSES.filter((x) => x.slug !== c.slug).map((x) => (
-            <li key={x.slug} className="w-[132px]">
-              <Link href={x.href} className="group block no-underline">
-                <CourseCover course={x} className="w-[min(100%,150px)] drop-shadow-[0_14px_16px_rgb(30_24_16/0.22)] transition-transform duration-500 ease-spring group-hover:-translate-y-1.5 group-hover:-rotate-2" />
-                <span className="mt-3 block text-ui font-medium leading-tight text-ink">{x.title}</span>
-                <span className="font-mono text-2xs uppercase tracking-label text-muted">{x.lessons.length} {x.lessons.length === 1 ? "lesson" : "lessons"}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {speaks ? (
+        <Bottom>
+          <p>{t.bottom}</p>
+          <Link className="go" href="/">
+            {t.home}
+          </Link>
+          {next}
+        </Bottom>
+      ) : (
+        <section className="bottom" style={rockVars({ bg: CORE, fg: INK })}>
+          <Edge />
+          <h2 className="band-h">{t.bottomTitle}</h2>
+          {next}
+        </section>
+      )}
 
       <JsonLd
         data={graph(

@@ -1,29 +1,32 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import Raised from "@/components/mdx/Raised";
+import copy from "@/content/dig.json";
 
 // The lesson toolkit: the boxes a lesson can drop into its text. Each has one job, and a lesson uses each sparingly.
 
-const body = "mt-2.5 text-[0.94em] leading-relaxed text-ink-2 [&>*+*]:mt-3";
+const body = "mt-2.5 text-[0.94em] leading-relaxed [&>*+*]:mt-3";
 
-// A belief most people arrive with, and what's actually true.
+// A belief most people arrive with, written on a slip like everything else that's wrong here, and what's actually true.
 export function Mistake({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <aside className="callout rounded-md bg-red-wash/60 px-5 py-4.5 ring-1 ring-red/20 sm:px-6" aria-label="Common misconception">
-      <p className="label inline-flex items-center gap-1.5 text-pen!">
-        <span className="size-2 rotate-[14deg] rounded-[2px] bg-red" aria-hidden="true" /> common misconception
-      </p>
-      <p className="mt-2 font-normal tracking-snug text-[1.18em] leading-snug text-ink">{title}</p>
-      <div className={body}>{children}</div>
+    <aside className="callout" aria-label="Something people get wrong">
+      <div className="nope">
+        <p className="slip">{title}</p>
+        <span className="stamp" aria-hidden="true">
+          {copy.lesson.stamp}
+        </span>
+      </div>
+      <div className={`${body} mt-8! text-[1em]!`}>{children}</div>
     </aside>
   );
 }
 
 export function Fix({ title = "Do this instead", children }: { title?: string; children: ReactNode }) {
   return (
-    <aside className="callout rounded-md bg-green-wash/70 px-5 py-4.5 ring-1 ring-green/20 sm:px-6" aria-label={title}>
-      <p className="label inline-flex items-center gap-1.5 text-green!">
-        <Icon name="check" size={13} /> {title}
+    <aside className="callout inked rounded-md px-5 py-4.5 sm:px-6" aria-label={title}>
+      <p className="inline-flex items-center gap-2 font-head text-green">
+        <Icon name="check" size={18} /> {title}
       </p>
       <div className={body}>{children}</div>
     </aside>
@@ -32,24 +35,17 @@ export function Fix({ title = "Do this instead", children }: { title?: string; c
 
 export function Note({ children }: { children: ReactNode }) {
   return (
-    <aside className="callout rounded-md bg-sheet px-5 py-4.5 shadow-paper ring-1 ring-line sm:px-6" aria-label="Note">
-      <p className="label">note</p>
+    <aside className="callout inked rounded-md px-5 py-4.5 sm:px-6" aria-label="Note">
       <div className={body}>{children}</div>
     </aside>
   );
 }
 
-// The one idea to keep from a section: a dark card, the only one on the page that is, with the red tile.
+// The one idea to keep from a section: the only yellow thing in a lesson.
 export function Key({ children }: { children: ReactNode }) {
   return (
-    <aside className="key rounded-lg bg-ink px-5 py-4.5 text-desk shadow-lift sm:px-6" aria-label="The idea">
-      <p className="flex gap-3 text-[1.04em] leading-relaxed">
-        <span aria-hidden="true" className="mt-[0.55em] size-2.5 flex-none rotate-[14deg] rounded-[2.5px] bg-red" />
-        <span>
-          <strong className="font-medium text-desk">The idea: </strong>
-          {children}
-        </span>
-      </p>
+    <aside className="key rounded-md bg-sticky px-5 py-4.5 font-head text-[1.08em] leading-normal text-paper-ink sm:px-6" aria-label="The idea">
+      <p>{children}</p>
     </aside>
   );
 }
@@ -66,7 +62,7 @@ export function Compare({ children }: { children: ReactNode }) {
 
 export function Side({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg bg-sheet px-5 py-4 shadow-paper ring-1 ring-line nth-2:bg-tone-wash nth-2:ring-tone-edge">
+    <section className="rounded-lg inked px-5 py-4 nth-2:bg-tone-wash nth-2:ring-tone-edge">
       <p className="font-medium text-ink">{title}</p>
       <div className="mt-2 text-[0.94em] leading-relaxed text-ink-2 [&>*+*]:mt-2 [&_code]:text-ink">{children}</div>
     </section>
@@ -75,7 +71,7 @@ export function Side({ title, children }: { title: string; children: ReactNode }
 
 // Big numbers, only when the number is the point. Each names where it comes from.
 export function Stats({ children }: { children: ReactNode }) {
-  return <div className="kit grid grid-cols-2 gap-x-6 gap-y-5 rounded-lg bg-sheet px-5 py-5 shadow-paper ring-1 ring-line sm:px-6">{children}</div>;
+  return <div className="kit grid grid-cols-2 gap-x-6 gap-y-5 rounded-lg inked px-5 py-5 sm:px-6">{children}</div>;
 }
 
 export function Stat({ value, label, source }: { value: ReactNode; label: ReactNode; source?: ReactNode }) {
@@ -85,7 +81,7 @@ export function Stat({ value, label, source }: { value: ReactNode; label: ReactN
         <Raised>{value}</Raised>
       </span>
       <span className="mt-2 block text-sm leading-snug text-ink-2">{label}</span>
-      {source ? <span className="mt-1 block font-mono text-2xs uppercase tracking-[0.06em] text-muted">{source}</span> : null}
+      {source ? <span className="mt-1 block label">{source}</span> : null}
     </p>
   );
 }
@@ -103,15 +99,11 @@ export function Figure({ caption, children }: { caption: string; children: React
   );
 }
 
+/** Where a lesson's facts come from: always its last block. */
 export function Sources({ children }: { children: ReactNode }) {
   return (
-    <section
-      className="mt-16! border-t border-line pt-8 text-[0.92em] [&_li]:break-words [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:pl-5"
-      aria-labelledby="further-reading"
-    >
-      <h2 id="further-reading" className="label mt-0! mb-3! font-mono! text-2xs! tracking-label!">
-        Further reading
-      </h2>
+    <section className="sources" aria-labelledby="sources">
+      <h2 id="sources">{copy.lesson.sources}</h2>
       {children}
     </section>
   );

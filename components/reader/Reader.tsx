@@ -8,19 +8,19 @@ import Ruler, { glide, room, type RulerHandle } from "./Ruler";
 import { play, setMuted, store, wakeOnInput } from "./sound";
 import { DEFAULT_SIZE, LARGE_SIZE, type ReaderData } from "./types";
 
-// The chapter reader: every lesson page, under the site's menu bar. The lesson (the <article>) and the course rail are
-// rendered on the server and passed in; this adds the lesson's bars and their settings, the ruler, the margin
-// definitions, the enlarged figures and the sounds around them. Once the lesson's title has scrolled away, the site's bar steps back (html.rd-in) and the lesson's reading
-// bar takes its place. Layouts: 1024px and up (course rail | lesson | ruler),
-// 640-1023px (the course in a drawer), under 640px (no card, sections from a dock at the bottom). styles/reader.css
-// holds every size and colour, the five reading sizes included.
+// The chapter reader: every lesson you read. The band at the top (the layer's colour, the title, the skeleton with this
+// lesson's bone lit), the lesson (the <article>) and the course rail are rendered on the server and passed in; this adds
+// the bars and their settings, the ruler, the definitions, the enlarged figures and the sounds. Once the band has
+// scrolled away the lesson's own bar (Top) stays at the top. Layouts: 1024px and up (course | lesson | ruler), under
+// that the course is a drawer, and under 640px the sections are in a dock at the bottom. styles/reader.css holds every
+// size and colour, the reading sizes included.
 
 const KEYS = ".rd-btn, .rd-dock button, .rd .ctl button, .rd-exit";
-const HEAD = 60; // the menu bar's height (--spacing-header)
+const HEAD = 60; // the reading bar's height (--rd-bar)
 
-type Props = { data: ReaderData; sidebar: ReactNode; style?: CSSProperties; children: ReactNode };
+type Props = { data: ReaderData; band: ReactNode; sidebar: ReactNode; style?: CSSProperties; children: ReactNode };
 
-export default function Reader({ data, sidebar, style, children }: Props) {
+export default function Reader({ data, band, sidebar, style, children }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const ruler = useRef<RulerHandle>(null);
   const note = useRef<HTMLParagraphElement>(null);
@@ -34,7 +34,7 @@ export default function Reader({ data, sidebar, style, children }: Props) {
   const [big, setBig] = useState(false);
   const [tools, setTools] = useState(false);
   const [moved, setMoved] = useState(false); // scrolled at all: the first arrow can go back to the top
-  const [inside, setInside] = useState(false); // reading: the lesson's title has scrolled away
+  const [inside, setInside] = useState(false); // reading: the band has scrolled away
   const [sec, setSec] = useState({ at: -1, total: 0 });
   const [away, setAway] = useState(false);
 
@@ -170,11 +170,10 @@ export default function Reader({ data, sidebar, style, children }: Props) {
       raf = 0;
       const a = article();
       if (!a) return;
-      const head = a.querySelector("header");
+      const head = root.current?.querySelector(".rd-band");
       const on = !!head && head.getBoundingClientRect().bottom < HEAD;
       setMoved(scrollY > 4);
       setInside(on);
-      document.documentElement.classList.toggle("rd-in", on);
       const hs = [...a.querySelectorAll<HTMLElement>("h2")];
       let at = -1;
       hs.forEach((h, i) => {
@@ -201,7 +200,6 @@ export default function Reader({ data, sidebar, style, children }: Props) {
     addEventListener("resize", scroll);
     return () => {
       cancelAnimationFrame(raf);
-      document.documentElement.classList.remove("rd-in");
       removeEventListener("resize", scroll);
       unwake();
       removeEventListener("pointerdown", down);
@@ -288,25 +286,27 @@ export default function Reader({ data, sidebar, style, children }: Props) {
   return (
     <div ref={root} className={cls} style={style} data-size={big ? LARGE_SIZE : DEFAULT_SIZE}>
       <Top {...controls} shown={inside} />
-      <div className="rd-grid">
-        {/* the course beside the lesson; a drawer from the bar under 1024px. Choosing a lesson closes the drawer. */}
-        <aside
-          id="rd-toc"
-          className="rd-toc"
-          aria-label="Course"
-          onClick={(e) => {
-            if (!(e.target as Element).closest("a")) return;
-            play("click");
-            shut();
-          }}
-        >
-          {sidebar}
-        </aside>
-        <main id="main" className="rd-main">
-          <Bar {...controls} />
-          {children}
-        </main>
-      </div>
+      <main id="main">
+        {band}
+        <div className="rd-grid">
+          {/* the course beside the lesson; a drawer from the bar under 1024px. Choosing a lesson closes the drawer. */}
+          <div
+            id="rd-toc"
+            className="rd-toc"
+            onClick={(e) => {
+              if (!(e.target as Element).closest("a")) return;
+              play("click");
+              shut();
+            }}
+          >
+            {sidebar}
+          </div>
+          <div className="rd-main">
+            <Bar {...controls} />
+            {children}
+          </div>
+        </div>
+      </main>
       <div
         className="rd-veil"
         aria-hidden="true"

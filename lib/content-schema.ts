@@ -29,7 +29,17 @@ export type Level = (typeof LEVELS)[number];
 export type PlannedSlot = { planned: string; question: string };
 /** a written lesson's slug, or a planned lesson: its working title and the question it will answer */
 export type Slot = string | PlannedSlot;
-export type ModuleData = { title: string; blurb: string; lessons: Slot[] };
+export type ModuleData = {
+  title: string;
+  blurb: string;
+  lessons: Slot[];
+  /** what the AI says at this depth; {braces} mark the part that's wrong */
+  says?: string;
+  /** the dinosaur buried in this layer: any name the AI could write, drawn from its spelling */
+  dino?: string;
+  /** a side tunnel: worth digging, but the course goes on without it */
+  side?: boolean;
+};
 export type CourseData = {
   slug: string;
   title: string;
@@ -43,6 +53,10 @@ export type CourseData = {
   modules: ModuleData[];
 };
 export type LibraryData = { courses: string[] };
+
+/** The lessons you play. Each is a scene in components/dig/game.ts; its notes are the lesson's text. */
+export const GAMES = ["letters", "order", "memory"] as const;
+export type Game = (typeof GAMES)[number];
 
 export type LessonCover = { art: CoverArt; tone: Tone; title: string; kicker: string };
 export type LessonMeta = {
@@ -61,6 +75,8 @@ export type LessonMeta = {
   /** a short title for menus and the lesson bar */
   short: string;
   cover?: LessonCover;
+  /** set on a lesson you play: the game comes first and the text is what you can read afterwards */
+  play?: Game;
 };
 
 // ------------------------------------------------------------------------------------------------ checks
@@ -103,6 +119,9 @@ export function checkCourse(v: unknown): Problems {
       const at = `part ${i + 1}`;
       str(p, m?.title, `${at} title`, 3, 60);
       str(p, m?.blurb, `${at} summary`, 3, 140);
+      if (m?.says !== undefined) str(p, m.says, `${at}, what the AI says`, 3, 90);
+      if (m?.dino !== undefined && !/^[a-z]{4,20}$/.test(String(m.dino))) p.push(`${at}, its dinosaur must be one name in lower-case letters, 4 to 20 of them`);
+      if (m?.side !== undefined && typeof m.side !== "boolean") p.push(`${at}, side tunnel must be true or false`);
       if (!Array.isArray(m?.lessons) || m.lessons.length < 1 || m.lessons.length > PLAN_LIMITS.lessons) return void p.push(`${at} has 1 to ${PLAN_LIMITS.lessons} lessons`);
       m.lessons.forEach((s, j) => {
         if (typeof s === "string") {
@@ -136,6 +155,7 @@ export function checkLessonMeta(v: unknown): Problems {
     str(p, m.cover.title, "cover title", 1, 24);
     str(p, m.cover.kicker, "cover kicker", 1, 40);
   }
+  if (m.play !== undefined) oneOf(p, m.play, "play", GAMES);
   return p;
 }
 
@@ -174,6 +194,7 @@ export function metaBlock(m: LessonMeta) {
     ...(m.updated ? [`  updated: ${q(m.updated)},`] : []),
     `  short: ${q(m.short)},`,
     ...(m.cover ? [`  cover: { art: ${q(m.cover.art)}, tone: ${q(m.cover.tone)}, title: ${q(m.cover.title)}, kicker: ${q(m.cover.kicker)} },`] : []),
+    ...(m.play ? [`  play: ${q(m.play)},`] : []),
   ];
   return `export const meta = {\n${lines.join("\n")}\n};\n`;
 }

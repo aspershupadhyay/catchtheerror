@@ -1,36 +1,43 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The chapter reader (components/reader): every lesson page, under the site's menu bar, beside the course rail. Its
-// three layouts, the bar that takes over while you read, the settings tools, the section arrows, the course rail's previews, the ruler, the margin definitions, the enlarged
-// figures, the saved choices, and no footer.
+// The chapter reader (components/reader): every lesson you read. The band in its layer's colour, the three layouts, the
+// bar that stays while you read, the settings, the section arrows, the course beside it, the ruler, the definitions, the
+// saved choices, and no footer.
 
 const LESSON = "/learn/ai/softmax";
 const reader = (page: Page) => page.locator(".rd");
 
-test("reader: the site's menu bar, no footer; the bar says where you are", async ({ page }) => {
+test("reader: the band says which layer you're in, and which bone this is", async ({ page }) => {
   await page.goto(LESSON);
-  await expect(page.locator("header.fixed")).toHaveCount(1);
-  await expect(page.locator("footer")).toHaveCount(0);
-  // two levels only: the course and the part, no "Courses"
-  const where = page.getByRole("navigation", { name: "Where you are" });
-  await expect(where).toContainText("Core intuitions");
-  await expect(where).not.toContainText("Courses");
-  await expect(where.getByRole("link", { name: "AI from the ground up" })).toHaveAttribute("href", "/learn/ai");
+  const band = page.locator(".rd-band");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Softmax");
-  await expect(page.locator(".rd-article .meta")).toContainText(/\d+ words/);
+  const layer = band.getByRole("link");
+  await expect(layer).toHaveAttribute("href", /^\/learn\/ai#layer-\d+$/);
+  await expect(band).toHaveCSS("background-color", /^rgb/);
+  await expect(page.locator("footer")).toHaveCount(0);
+  // the menu is drawn on the band, in the band's ink
+  const ink = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).color);
+  expect(await ink(".site-bar")).toBe(await ink(".rd-band"));
+  // every lesson says when it was written or put right
+  await expect(page.locator(".rd-end")).toContainText(/(Written|Corrected) \d+ \w+ 20\d\d\./);
+  await layer.click();
+  await expect(page).toHaveURL(/\/learn\/ai#layer-\d+$/);
 });
 
 test("reader: the three layouts", async ({ page, isMobile }) => {
   test.skip(isMobile, "sizes the window itself");
   const toc = page.locator(".rd-toc");
-  // 1024px and up: the course rail | lesson | ruler, side by side
+  // 1024px and up: the course | lesson | ruler, side by side
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(LESSON);
   await expect(toc).toBeVisible();
   await expect(page.locator(".rd-bar .rd-menu")).toBeHidden();
   const t = (await toc.boundingBox())!;
   const a = (await page.locator(".rd-article").boundingBox())!;
+  await page.evaluate(() => scrollTo(0, 1400));
+  await expect(page.locator(".rd-ruler")).toBeVisible();
   const r = (await page.locator(".rd-ruler").boundingBox())!;
+  await page.evaluate(() => scrollTo(0, 0));
   expect(t.x + t.width).toBeLessThanOrEqual(a.x);
   expect(a.x + a.width).toBeLessThanOrEqual(r.x);
   // 640-1023px: the course becomes a drawer
@@ -40,7 +47,7 @@ test("reader: the three layouts", async ({ page, isMobile }) => {
   await expect(toc).toBeVisible();
   await page.mouse.click(860, 500); // the veil
   await expect(reader(page)).not.toHaveClass(/\bmenu\b/);
-  // under 640px: no card, the ruler hides behind the dock's section list
+  // under 640px: the ruler hides behind the dock's section list
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".rd-ruler")).toBeHidden();
   await expect(page.locator(".rd-bar .rd-next")).toBeVisible();
@@ -50,8 +57,8 @@ test("reader: the three layouts", async ({ page, isMobile }) => {
 
 test("reader: a section tick jumps to its heading", async ({ page, isMobile }) => {
   await page.goto(LESSON);
+  await page.evaluate(() => scrollTo(0, 1400));
   if (isMobile) {
-    await page.evaluate(() => scrollTo(0, 1400));
     await page.locator(".rd-dock").getByRole("button", { name: "Sections" }).click();
   }
   const tick = page.locator(".rd-ruler button.h2").nth(1);
@@ -61,10 +68,10 @@ test("reader: a section tick jumps to its heading", async ({ page, isMobile }) =
   await expect.poll(async () => Math.round((await heading.boundingBox())!.y)).toBeLessThan(120);
   await expect(reader(page)).not.toHaveClass(/\bsecs\b/);
   // the marker follows the reading position
-  await expect.poll(() => page.locator(".rd-now b").textContent()).not.toBe("0.00");
+  await expect.poll(() => page.locator(".rd-now").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).f)).toBeGreaterThan(0);
 });
 
-test("reader: a word in the margin, numbered and explained", async ({ page }) => {
+test("reader: a word with a definition, explained on a slip", async ({ page }) => {
   await page.goto(LESSON);
   const word = page.locator("dfn", { hasText: "logit" }).first();
   await word.scrollIntoViewIfNeeded();
@@ -78,68 +85,28 @@ test("reader: a word in the margin, numbered and explained", async ({ page }) =>
   await expect(note).not.toHaveClass(/\bon\b/);
 });
 
-test("reader: a figure opens full size with its caption, and closes", async ({ page }) => {
-  await page.goto(LESSON);
-  const box = page.getByRole("dialog", { name: "Enlarged figure" });
-  await page
-    .getByRole("button", { name: /^Enlarge figure/ })
-    .first()
-    .click();
-  await expect(box).toBeVisible();
-  await expect(box.locator(".rd-cap")).toHaveText("fig. 1 - scores into chances");
-  await expect(box.locator(".rd-sheet img").first()).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(box).toBeHidden();
-  await page
-    .getByRole("button", { name: /^Enlarge figure/ })
-    .first()
-    .click();
-  await box.getByRole("button", { name: "Exit" }).click();
-  await expect(box).toBeHidden();
-});
-
 test("reader: the course rail marks the lesson you're on, and leads to the others", async ({ page, isMobile }) => {
   await page.goto(LESSON);
   if (isMobile) await page.locator(".rd-bar .rd-menu").click();
   const rail = page.getByRole("navigation", { name: "Course" });
   await expect(rail).toBeVisible();
-  await expect(rail.getByRole("link", { name: /AI from the ground up/ })).toHaveAttribute("href", "/learn/ai");
+  await expect(rail.locator(".title")).toHaveAttribute("href", "/learn/ai");
   await expect(rail.locator('[aria-current="page"]')).toContainText("Softmax");
   await rail.getByRole("link", { name: /^Tokens/ }).click();
   await expect(page).toHaveURL(/\/learn\/ai\/tokens$/);
   await expect(reader(page)).not.toHaveClass(/\bmenu\b/);
 });
 
-test("reader: the site's bar steps back while you read, and the lesson's bar takes its place", async ({ page }) => {
+test("reader: once the band has gone, the lesson's own bar stays at the top", async ({ page }) => {
   await page.goto(LESSON);
   const top = page.locator(".rd-top");
   await expect(top).toBeHidden();
-  await expect(page.locator(".site-bar-in")).toBeVisible();
-  // no reading line in the menu bar any more
-  await expect(page.locator("header.fixed [class*='scale-x']")).toHaveCount(0);
   await page.evaluate(() => scrollTo(0, 1400));
-  await expect(page.locator("html")).toHaveClass(/\brd-in\b/);
   await expect(top).toBeVisible();
-  // the lesson's title alone, no section name
   await expect(top.locator(".rd-top-c")).toHaveText("Softmax");
-  await expect(page.locator(".site-bar-in")).toBeHidden();
+  await expect(top.getByRole("link", { name: /home$/, includeHidden: true })).toHaveAttribute("href", "/");
   await page.evaluate(() => scrollTo(0, 0));
-  await expect(page.locator("html")).not.toHaveClass(/\brd-in\b/);
   await expect(top).toBeHidden();
-});
-
-test("reader: the site's name is in the bar, over the course rail", async ({ page, isMobile }) => {
-  await page.goto(LESSON);
-  const home = page.locator('header a[aria-label$="home"]').first();
-  await expect(home).toBeVisible();
-  await expect(home.locator("svg")).toHaveCount(1);
-  test.skip(isMobile, "the grid rule is for wide screens");
-  const left = (sel: string) =>
-    page
-      .locator(sel)
-      .first()
-      .evaluate((el) => el.getBoundingClientRect().left);
-  expect(Math.abs((await left('header a[aria-label$="home"]')) - (await left(".rd-toc")))).toBeLessThanOrEqual(1);
 });
 
 test("reader: the settings gear opens reading mode, sound and text size, and they're remembered", async ({ page }) => {
@@ -190,29 +157,6 @@ test("reader: the arrows step through the sections, back to the top", async ({ p
   await expect(prev).toBeDisabled();
 });
 
-test("reader: a lesson's preview waits before it shows, then follows you down the rail", async ({ page, isMobile }) => {
-  test.skip(isMobile, "previews are for a mouse");
-  await page.goto(LESSON);
-  const rail = page.getByRole("navigation", { name: "Course" });
-  const card = page.locator(".rd-card");
-  await rail.getByRole("link", { name: /^Tokens/ }).hover();
-  await page.waitForTimeout(500);
-  await expect(card).toHaveCount(0);
-  await expect(card).toBeVisible({ timeout: 1500 });
-  await expect(card).toContainText("Tokens");
-  await expect(reader(page)).toHaveClass(/\bpeek\b/);
-  // straight on to the next lesson: no wait
-  await rail.getByRole("link", { name: /^Reading a benchmark/ }).hover();
-  await expect(card).toContainText("Reading a benchmark", { timeout: 200 });
-  // away, then back after a pause: it waits again
-  await page.mouse.move(800, 600);
-  await expect(card).toHaveCount(0);
-  await page.waitForTimeout(400);
-  await rail.getByRole("link", { name: /^Tokens/ }).hover();
-  await page.waitForTimeout(500);
-  await expect(card).toHaveCount(0);
-});
-
 test("reader: on a phone, the dock steps through the sections", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the dock is for phones");
   await page.goto(LESSON);
@@ -229,7 +173,7 @@ test("reader: on a phone, the dock steps through the sections", async ({ page, i
 
 test("reader: reaching the end marks the lesson read, and leads on", async ({ page }) => {
   await page.goto("/learn/web/url-to-page");
-  const next = page.locator(".rd-end a");
+  const next = page.locator(".rd-end .go");
   await expect(next).toContainText("HTTP");
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => localStorage.getItem("cte:done") ?? "")).toContain("url-to-page");

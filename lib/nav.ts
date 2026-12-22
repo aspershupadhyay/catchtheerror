@@ -1,43 +1,8 @@
-import { toneVars } from "@/lib/color";
-import { COURSES, LESSONS, lessonBySlug } from "@/lib/courses";
-import { TERMS } from "@/lib/glossary";
-import { START_LESSON } from "@/lib/site";
-import type { LibraryNav, NavLesson } from "@/lib/nav-types";
+import { LESSONS } from "@/lib/courses";
+import type { Game } from "@/lib/content-schema";
 
-export type { LibraryNav } from "@/lib/nav-types";
+// What the top of the page has to know about the library: which addresses are lessons you play, because there the menu
+// gives way to where you are and the way to the notes. Worked out at build time and handed to a client component.
 
-// What the menu bar and footer need to know about the library, worked out at build time from the same data as the
-// pages, so no count or title is ever typed twice. Plain values only: it's handed to client components as props.
-
-export function libraryNav(): LibraryNav {
-  const lesson = (l: (typeof LESSONS)[number]): NavLesson => ({
-    slug: l.slug,
-    href: l.href,
-    code: l.code,
-    title: l.title,
-    short: l.short,
-    minutes: l.minutes,
-    course: l.course.slug,
-    courseShort: l.course.short,
-  });
-  const start = lessonBySlug(START_LESSON) ?? LESSONS[0];
-  return {
-    courses: COURSES.map((c) => ({
-      slug: c.slug,
-      title: c.title,
-      href: c.href,
-      style: toneVars(c.tone),
-      written: c.lessons.length,
-      total: c.total,
-    })),
-    lessons: LESSONS.map(lesson),
-    counts: {
-      courses: COURSES.length,
-      lessons: COURSES.reduce((n, c) => n + c.total, 0),
-      written: LESSONS.length,
-      terms: TERMS.length,
-    },
-    start: start ? lesson(start) : null,
-  };
-}
-
+export type PlayedLessons = Record<string, Game>;
+export const playedLessons = (): PlayedLessons => Object.fromEntries(LESSONS.flatMap((l) => (l.play ? [[l.href, l.play]] : [])));

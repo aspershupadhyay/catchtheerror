@@ -24,7 +24,7 @@ export function Steps({ children, label = "Step-through" }: { children: ReactNod
   if (!s) return null;
   return (
     <section
-      className="kit rounded-lg bg-sheet px-5 py-5 shadow-paper ring-1 ring-line sm:px-6"
+      className="kit rounded-lg inked px-5 py-5 sm:px-6"
       aria-label={label}
       aria-roledescription="step-through"
     >
@@ -39,7 +39,7 @@ export function Steps({ children, label = "Step-through" }: { children: ReactNod
           />
         ))}
       </div>
-      <p className="mt-4 font-mono text-2xs uppercase tracking-[0.08em] text-muted" aria-live="polite" id={`${id}-n`}>
+      <p className="mt-4 label" aria-live="polite" id={`${id}-n`}>
         Step {at + 1} of {steps.length}
       </p>
       <p className="mt-1.5 text-lg font-medium leading-snug tracking-snug text-ink">{s.props.title}</p>
@@ -96,12 +96,11 @@ export function Checkpoint({ question, options, answer, explain }: { question: s
     <section
       ref={ref}
       data-checkpoint
-      className="kit rounded-lg bg-sheet px-5 py-5 shadow-paper ring-1 ring-line sm:px-6"
+      className="kit rounded-lg inked px-5 py-5 sm:px-6"
       aria-labelledby={`${id}-q`}
     >
-      <p className="flex items-center gap-2 font-mono text-2xs uppercase tracking-[0.08em] text-muted">
-        <span aria-hidden="true" className="size-2 rotate-[14deg] rounded-[2px] bg-tone-vivid" />
-        Checkpoint{place ? ` ${place.i} of ${place.of}` : ""}
+      <p className="label">
+        Your turn{place ? `, ${place.i} of ${place.of}` : ""}
       </p>
       <p id={`${id}-q`} className="mt-2 text-lg leading-snug tracking-snug text-ink">
         <Raised>{question}</Raised>
@@ -176,9 +175,9 @@ export function TemperatureDial({ words, scores, start = 1 }: { words: string[];
   const MIN = 0.1;
   const MAX = 3;
   return (
-    <section className="calc kit rounded-lg bg-sheet px-5 py-5 shadow-paper ring-1 ring-line sm:px-6" aria-label="Temperature dial">
-      <p className="flex items-center gap-2 font-mono text-2xs uppercase tracking-[0.08em] text-muted">
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-green" /> Live · drag the dial
+    <section className="calc kit rounded-lg inked px-5 py-5 sm:px-6" aria-label="Temperature dial">
+      <p className="font-head text-ink">
+        Drag the dial
       </p>
       <ul className="mt-4 grid gap-2.5">
         {words.map((w, i) => (
@@ -190,7 +189,7 @@ export function TemperatureDial({ words, scores, start = 1 }: { words: string[];
                 style={{ width: `${Math.max(0.6, p[i] * 100)}%` }}
               />
             </span>
-            <span className="text-right font-mono text-xs tabular-nums text-ink">{num(p[i] * 100)}%</span>
+            <span className="text-right text-xs font-head tabular-nums text-ink">{num(p[i] * 100)}%</span>
           </li>
         ))}
       </ul>
@@ -212,7 +211,7 @@ export function TemperatureDial({ words, scores, start = 1 }: { words: string[];
             ["--fill" as string]: `${((t - MIN) / (MAX - MIN)) * 100}%`,
           }}
         />
-        <output htmlFor={id} className="w-12 flex-none text-right font-mono text-lg tabular-nums text-ink">
+        <output htmlFor={id} className="w-12 flex-none text-right text-lg font-head tabular-nums text-ink">
           {t.toFixed(2)}
         </output>
       </div>

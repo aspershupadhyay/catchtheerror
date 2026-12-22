@@ -1,59 +1,45 @@
-import "@/styles/home.css";
+import type { Metadata } from "next";
+import Core from "@/components/dig/Core";
+import { PLAY_LINKS, PLAY_SLUGS } from "@/components/dig/links";
+import { Bottom } from "@/components/dig/Rock";
+import Stage from "@/components/dig/Stage";
 import Link from "@/components/SmartLink";
-import Pile from "@/components/home/Pile";
-import Play from "@/components/home/Play";
-import { fill, HOME } from "@/components/home/words";
-import { lessonBySlug } from "@/lib/courses";
-import { planOf } from "@/lib/plan";
+import copy from "@/content/dig.json";
+import { fill } from "@/lib/dig/words";
+import { mainPlan, wayDown } from "@/lib/plan";
+import { SITE } from "@/lib/site";
 
-// The home page: three things to get wrong, then the course they come from. Its words are in content/home.json, the
-// course's in content/courses/, and every number is worked out from those.
+// The home page: your name goes into a very bad AI, and the whole course is the way down from there. The game's words
+// are in content/game.json, the rest in content/dig.json, and the layers come from the course's plan.
 
-const lesson = (slug: string) => {
-  const l = lessonBySlug(slug);
-  if (!l) throw new Error(`content/home.json names a lesson that doesn't exist: ${slug}`);
-  return { href: l.href, title: l.title };
+export const metadata: Metadata = {
+  title: { absolute: `${copy.home.meta} · ${SITE.name}` },
+  description: SITE.description,
+  alternates: { canonical: "/" },
 };
-const plan = planOf(HOME.course.slug);
-/** the part that opens first: the one with the most to read */
-const fullest = plan.parts.reduce((best, p, i) => (p.written > plan.parts[best].written ? i : best), 0);
 
-export default function Home() {
-  const { course: C, close } = HOME;
+export default function HomePage() {
+  const plan = mainPlan();
+  const layers = wayDown(plan).map((l, i) => {
+    const play = l.lessons[0].play && !i;
+    return { id: l.id, title: l.title, blurb: l.blurb, says: l.says, dino: l.dino, rock: l.rock, lessons: l.lessons.map((x) => x.slug), play: !!play, href: play ? l.lessons[0].href! : `${plan.href}#${l.id}` };
+  });
   return (
     <>
-      <Play lessons={{ draw: lesson(HOME.draw.lesson), cut: lesson(HOME.cut.lesson), hire: lesson(HOME.hire.lesson) }} />
-
-      <section id="course" className="wrap mt-section" aria-labelledby="course-h">
-        <h2 id="course-h" className="head text-h1">
-          {plan.title}
-        </h2>
-        <p className="mt-4 max-w-[58ch] text-lede text-ink-2">{C.lead}</p>
-        <Pile parts={plan.parts} first={fullest} />
-        <div className="mt-8 flex flex-wrap items-start justify-between gap-x-12 gap-y-6">
-          <p className="max-w-[58ch] text-ink-2">
-            {C.order} {fill(C.key, { written: plan.written, left: plan.total - plan.written })}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link href={plan.href} className="btn btn-ink">
-              {C.open}
-            </Link>
-            <Link href="/learn" className="hm-text">
-              {C.all}
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="wrap mt-section">
-        <p className="head max-w-[34ch] text-display">
-          {close.text}{" "}
-          <Link href={close.href} className="link">
-            {close.link}
-          </Link>{" "}
-          {close.end}
-        </p>
-      </section>
+      <Stage scene="home" links={PLAY_LINKS} lessons={PLAY_SLUGS} />
+      <div className="after-stage">
+        <section className="lead">
+          <h2 className="band-h">{copy.home.title}</h2>
+          <p>{copy.home.lead}</p>
+        </section>
+        <Core layers={layers} />
+        <Bottom>
+          <p>{fill(copy.home.bottom, { total: plan.total, ready: plan.ready })}</p>
+          <Link className="go" href={plan.href}>
+            {copy.home.whole}
+          </Link>
+        </Bottom>
+      </div>
     </>
   );
 }

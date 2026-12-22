@@ -34,11 +34,18 @@ const s = (description: string, extra: Record<string, unknown> = {}) => ({ type:
 const n = (description: string) => ({ type: "integer", minimum: 1, description });
 const draft = n("Continue an open draft (its number) instead of starting a new one. Group related edits into one draft.");
 const confirm = { type: "boolean", description: "Must be true. Ask the person to confirm in the chat before you set it." };
+// a part is a layer of the dig on the course page: one thing wrong with the AI, with a skeleton buried in it
+const layerFields = {
+  says: s("What the AI says at this depth, 3 to 90 characters, with {braces} round the part that's wrong: They ate {doors}. Nailed it."),
+  dino: s("The dinosaur buried in this layer, drawn from the spelling: one lower-case name of 4 to 20 letters, like triceratops"),
+  side: { type: "boolean", description: "true for a side tunnel: worth digging, but the course goes on without it" },
+};
 const partSchema = {
   type: "object",
   properties: {
-    title: s("The part's name, 3 to 60 characters."),
-    blurb: s("One line on what the part covers, under 140 characters."),
+    title: s("The part's name, 3 to 60 characters: the thing that's wrong with the AI, like It loses the thread."),
+    blurb: s("One line on how you fix it, under 140 characters."),
+    ...layerFields,
     lessons: {
       type: "array",
       description: `Planned lessons, in order (1 to ${PLAN_LIMITS.lessons}).`,
@@ -198,7 +205,7 @@ const TOOLS: Tool[] = [
     name: "update_course",
     title: "Edit a course",
     description:
-      "Renames or rewords a course, or replans it. Give only what changes. `parts`, if given, replaces the whole plan: keep written lessons by their slug (as strings) and planned ones as {planned, question}. Writers can't change colour or cover. Saved as a draft.",
+      "Renames or rewords a course, or replans it. Give only what changes. `parts`, if given, replaces the whole plan: keep written lessons by their slug (as strings) and planned ones as {planned, question}. A part keeps what its AI says and its dinosaur unless you give new ones. Writers can't change colour or cover. Saved as a draft.",
     role: "writer",
     input: {
       slug: s("Course slug"),
@@ -206,7 +213,7 @@ const TOOLS: Tool[] = [
       short: s("One or two words for the cover and menus"),
       tagline: s("One line, 10 to 160 characters"),
       description: s("For search results, 40 to 160 characters"),
-      parts: { type: "array", description: "The whole plan, replacing the current one.", items: { type: "object", properties: { title: s("Part name"), blurb: s("One line"), lessons: { type: "array", items: {} } }, required: ["title", "blurb", "lessons"] } },
+      parts: { type: "array", description: "The whole plan, replacing the current one.", items: { type: "object", properties: { title: s("Part name"), blurb: s("One line"), ...layerFields, lessons: { type: "array", items: {} } }, required: ["title", "blurb", "lessons"] } },
       draft,
     },
     required: ["slug"],
@@ -215,7 +222,7 @@ const TOOLS: Tool[] = [
       const c = await content.course(env, slug, await content.refFor(env, num(x.draft)));
       const next = { ...c };
       for (const k of ["title", "short", "tagline", "description"] as const) if (typeof x[k] === "string") next[k] = x[k] as string;
-      if (Array.isArray(x.parts)) next.modules = x.parts as never;
+      if (Array.isArray(x.parts)) next.modules = content.keepLayers(c.modules, x.parts as never);
       return content.saveCourse(env, a, slug, next, num(x.draft));
     },
   },

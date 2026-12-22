@@ -17,7 +17,7 @@ ${COURSES.filter((c) => c.status === "live")
   .map((c) => `## Course: ${c.title}\n\n${c.tagline}\n\n${c.lessons.map((l) => `- [${l.title}](${absolute(l.href)}): ${l.description}`).join("\n")}`)
   .join("\n\n")}
 
-## Glossary
+## Words
 
 ${TERMS.map((t) => `- [${t.term}](${absolute(`/glossary#${t.id}`)}): ${t.def}`).join("\n")}
 

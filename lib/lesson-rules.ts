@@ -140,6 +140,12 @@ export const BLOCKS = [
       '<Quiz\n  question="A question that needs the lesson to answer?"\n  options={[\n    "A tempting wrong answer",\n    "The right answer",\n    "Another wrong answer",\n  ]}\n  answer={1}\n  explain="Why the right answer is right."\n/>\n\n',
   },
   {
+    name: "What the AI said",
+    tag: "Slip",
+    use: "The AI's own words on a slip of paper. {braces} put a red caret under the part that's wrong; note is the line under it.",
+    snippet: '<Slip says="They ate {doors}." note="What went wrong here." />\n\n',
+  },
+  {
     name: "Sources",
     tag: "Sources",
     use: "At least two, one per line: who, a linked title, the year, and what it supports.",
@@ -171,11 +177,11 @@ export function lessonStats(body: string) {
   };
 }
 
-/** A lesson's text and settings against the house rules (LEARN.md). Every rule says how to pass it. */
-export function houseRules(meta: { description?: string; minutes?: number; cover?: unknown }, body: string): Rule[] {
+/** A lesson's text and settings against the house rules (CURRICULUM.md). Every rule says how to pass it. */
+export function houseRules(meta: { description?: string; minutes?: number; cover?: unknown; play?: unknown }, body: string): Rule[] {
   const s = lessonStats(body);
   const reading = s.words / 200; // minutes at an unhurried pace, before the labs and the quiz
-  return [
+  const all: Rule[] = [
     {
       id: "description",
       label: "Description fits search results",
@@ -231,4 +237,6 @@ export function houseRules(meta: { description?: string; minutes?: number; cover
       hint: "Pick a drawing, a colour and two short lines for the cover.",
     },
   ];
+  // a lesson you play makes you get it wrong with your own hands, so its text needs no belief box, key box or quiz
+  return meta.play ? all.filter((r) => !["belief", "key", "touch", "quiz", "cover"].includes(r.id)) : all;
 }

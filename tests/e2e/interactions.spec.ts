@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import dig from "../../content/dig.json" with { type: "json" };
+import plan from "../../content/courses/ai.json" with { type: "json" };
 
 test("search: the shortcut opens it, typing finds a lesson, Enter opens it", async ({ page, isMobile }) => {
   await page.goto("/");
-  if (isMobile) await page.getByRole("button", { name: "Search the library" }).click();
+  if (isMobile) await page.getByRole("button", { name: "Search the site" }).click();
   else await page.keyboard.press("Control+k");
   const box = page.getByRole("combobox", { name: "Search" });
   await expect(box).toBeVisible();
@@ -25,13 +27,10 @@ test("search: Escape closes it and nothing is found for nonsense", async ({ page
 
 test("theme: the choice survives a reload and applies before paint", async ({ page, isMobile }) => {
   await page.goto("/about");
-  // wide screens cycle with one button in the bar; phones pick a word in the menu
+  // wide screens cycle with one button at the top; phones pick a word in the footer
   const pick = async (word: "Dark" | "Auto", clicks: number) => {
-    if (isMobile) {
-      await page.getByRole("button", { name: "Open menu" }).click();
-      await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: word }).click();
-      await page.getByRole("button", { name: "Close menu" }).click();
-    } else for (let i = 0; i < clicks; i++) await page.getByRole("button", { name: /^Theme/ }).click();
+    if (isMobile) await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: word }).click();
+    else for (let i = 0; i < clicks; i++) await page.getByRole("button", { name: /^Theme/ }).click();
   };
   await pick("Dark", 2); // system -> light -> dark
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -39,14 +38,14 @@ test("theme: the choice survives a reload and applies before paint", async ({ pa
   // set by the inline script in <head>, before React runs
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toMatch(/^oklch\(0\.18 /); // the dark desk
+  expect(bg).toBe("rgb(80, 73, 102)"); // the sand at night
   await pick("Auto", 1); // dark -> system
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
 });
 
 test("lesson tool: the URL anatomy takes an address apart and flags a bad one", async ({ page }) => {
   await page.goto("/learn/web/url-to-page");
-  const input = page.getByLabel("An address");
+  const input = page.getByRole("textbox", { name: "An address" });
   await input.fill("https://example.com:8443/a?b=1#c");
   await expect(page.getByText("8443").first()).toBeVisible();
   await input.fill("example.com");
@@ -61,89 +60,91 @@ test("keyboard: the skip link is the first stop and jumps to the content", async
   await expect(skip).toBeFocused();
 });
 
-test("course contents: a plain list, and a map of cards with each lesson's book", async ({ page }) => {
-  await page.goto("/learn/web");
-  const first = page.locator('[data-row="url-to-page"] a');
-  await expect(first).toContainText("From URL to page");
-  await expect(first).not.toContainText("01.01"); // contents rows carry no lesson numbers
-  await expect(first.locator("img")).toHaveCount(0);
-  await page.getByRole("button", { name: "Map" }).click();
-  await expect(page).toHaveURL(/#map$/);
-  await expect(first.locator('img[src^="/covers/lesson-"]')).toHaveCount(1);
-  // only what's written is listed, and the map shows titles only: no question opens on hover
-  await expect(page.locator("[data-row]")).toHaveCount(2);
-  await page.getByText("How HTTP works").first().hover();
-  await expect(page.getByText(/^(Answers|Will answer)/)).toHaveCount(0);
-  await expect(page.getByText(/who it.s for|before you start|by the end you can/i)).toHaveCount(0);
+const ready = (m: (typeof plan.modules)[number]) => m.lessons.filter((l) => typeof l === "string").length;
+
+test("the course: every layer and every lesson, saying which are ready", async ({ page }) => {
+  await page.goto("/learn/ai");
+  const layers = page.locator(".layer");
+  await expect(layers).toHaveCount(plan.modules.length);
+  await expect(layers.locator("details li")).toHaveCount(plan.modules.flatMap((m) => m.lessons).length);
+  // only a written lesson is a link; the rest say so
+  await expect(layers.locator("details li a")).toHaveCount(plan.modules.reduce((n, m) => n + ready(m), 0));
+  const last = layers.last();
+  await expect(last.locator("details")).not.toHaveAttribute("open", /.*/);
+  await last.locator("summary").click();
+  await expect(last.getByText(dig.course.planned).first()).toBeVisible();
+});
+
+test("the course: the button at the top goes to the next lesson you haven't done", async ({ page }) => {
+  await page.goto("/learn/ai");
+  const next = page.locator(".sky .go");
+  await expect(next).toHaveText(dig.course.start);
+  await expect(next).toHaveAttribute("href", "/learn/ai/counting-letters");
+  await page.evaluate(() => localStorage.setItem("cte:done", JSON.stringify(["counting-letters"])));
   await page.reload();
-  await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
+  await expect(next).toHaveText(dig.course.next.replace("{title}", "What comes next"));
+  await next.click();
+  await expect(page).toHaveURL(/\/learn\/ai\/what-comes-next$/);
 });
 
-test("contents hover: the page washes out and the lesson's picture pops up beside the row", async ({ page, isMobile }) => {
-  test.skip(isMobile, "a mouse effect; touch gets the plain list");
+test("the course: a bone is its lesson", async ({ page, isMobile }) => {
+  test.skip(isMobile, "touch lights a bone's lesson first; the list has the links");
+  await page.goto("/learn/ai");
+  const layer = page.locator("#layer-1");
+  await layer.scrollIntoViewIfNeeded();
+  const cv = layer.locator("canvas");
+  await expect.poll(() => cv.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(300);
+  // sweep the skeleton until the pointer is on a bone
+  const box = (await cv.boundingBox())!;
+  let found = false;
+  for (let y = 0.2; y < 1 && !found; y += 0.08)
+    for (let x = 0.1; x < 0.95 && !found; x += 0.05) {
+      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+      found = await layer.locator("details li.hot").count().then(Boolean);
+    }
+  expect(found).toBe(true);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/learn\/ai\/(counting-letters|what-comes-next|how-far-back)$/);
+});
+
+test("every course: only the ones with something to read, each a hole to climb into", async ({ page }) => {
   await page.goto("/learn");
-  const wash = page.locator(".fixed.inset-0.z-\\[60\\]");
-  await expect(wash).toHaveCSS("opacity", "0");
-  const row = page.locator('[data-row="url-to-page"]');
-  await row.scrollIntoViewIfNeeded();
-  const box = (await row.boundingBox())!;
-  await page.mouse.move(box.x + 60, box.y + box.height / 2);
-  await expect(wash).toHaveCSS("opacity", "1");
-  const picture = page.locator("figure", { hasText: "Lesson 01.01" });
-  await expect(picture.locator('img[src^="/covers/lesson-url-to-page"]')).toHaveCount(1);
-  const pic = (await picture.boundingBox())!;
-  expect(pic.x).toBeGreaterThan(box.x + 100); // beside the row, to its right
-  await page.mouse.move(5, 5);
-  await expect(wash).toHaveCSS("opacity", "0");
+  await expect(page.locator(".holes > li")).toHaveCount(2);
+  await expect(page.getByText(/System design/)).toHaveCount(0); // nothing written in it yet
+  await page.locator(".holes > li").nth(1).getByRole("link", { name: dig.library.go }).click();
+  await expect(page).toHaveURL(/\/learn\/web$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How the web works");
 });
 
-test("library contents: every lesson listed, with the same List and Map switch", async ({ page }) => {
-  await page.goto("/learn");
-  const rows = page.locator('section[aria-label="Every lesson"] li');
-  const all = await rows.count();
-  expect(all).toBe(7); // the written lessons, and nothing planned
-  await expect(page.getByRole("button", { name: /^(All|Written|Planned)$/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Map" }).click();
-  await expect(page).toHaveURL(/#map$/);
-  await expect(rows).toHaveCount(all);
-  await expect(page.locator('section[aria-label="Every lesson"] img[src^="/covers/lesson-"]')).toHaveCount(7);
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "List" }).click();
-  await expect(page.locator('section[aria-label="Every lesson"] img')).toHaveCount(0);
-  await page.getByRole("link", { name: /How the web works.*lessons/i }).first().click();
-  await expect(page).toHaveURL(/#course-web$/);
+test("words: typing keeps the ones that match, and an address opens on its word", async ({ page }) => {
+  await page.goto("/glossary#token");
+  await expect(page.locator("#token")).toBeInViewport();
+  const words = page.locator(".words li:visible");
+  const all = await words.count();
+  await page.getByRole("searchbox", { name: dig.words.find }).fill("nameserver qq");
+  await expect(words).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText(dig.words.none);
+  await page.getByRole("searchbox", { name: dig.words.find }).fill("domain name");
+  await expect(page.locator("#dns")).toBeVisible();
+  expect(await words.count()).toBeLessThan(all);
 });
 
-test("menu: Courses opens the library's contents, from the keyboard too", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the panel is on wide screens; phones have the menu page");
+test("menu: the three places, with the one you're in marked", async ({ page }) => {
   await page.goto("/glossary");
-  const toggle = page.getByRole("button", { name: "Show every course" });
-  await toggle.focus();
-  await page.keyboard.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  const panel = page.locator("#courses-panel");
-  await expect(panel.getByRole("link", { name: /\d+ lessons?$/ })).toHaveCount(2);
-  await page.keyboard.press("Escape");
-  await expect(panel).toBeHidden();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await expect(menu.getByRole("link")).toHaveText(["Course", "Words", "About"]);
+  await expect(menu.getByRole("link", { name: "Words" })).toHaveAttribute("aria-current", "page");
+  await menu.getByRole("link", { name: "Course" }).click();
+  await expect(page).toHaveURL(/\/learn\/ai$/);
+  await expect(menu.getByRole("link", { name: "Course" })).toHaveAttribute("aria-current", "page");
 });
 
-test("phone menu: a page of contents with every course", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "phones only");
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open menu" }).click();
-  const menu = page.getByRole("dialog", { name: "Menu" });
-  await expect(menu.getByRole("link", { name: /How the web works/ })).toBeVisible();
-  await expect(menu.getByRole("link", { name: /AI from the ground up/ })).toBeVisible();
-  await expect(menu.getByRole("link", { name: /System design/ })).toHaveCount(0); // nothing written yet, so not shown
-  await expect(menu.getByRole("group", { name: "Theme" })).toBeVisible();
-});
-
-test("footer: counts come from the library, and the channels open in a new tab", async ({ page }) => {
+test("footer: where the names come from, and the channels open in a new tab", async ({ page }) => {
   await page.goto("/about");
   const footer = page.locator("footer").last();
-  await expect(footer.getByRole("link", { name: /All contents.*7 lessons/ })).toBeVisible();
-  await expect(footer.getByRole("link", { name: /Glossary.*\d+ terms/ })).toBeVisible();
+  await expect(footer).toContainText("Paleobiology Database");
+  await expect(footer.getByRole("link", { name: "Every course" })).toHaveAttribute("href", "/learn");
   const yt = footer.getByRole("link", { name: /YouTube/ });
   await expect(yt).toHaveAttribute("target", "_blank");
   await expect(yt).toHaveAttribute("rel", /noopener/);

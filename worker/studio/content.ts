@@ -10,6 +10,7 @@ import {
   type CourseData,
   type LessonMeta,
   type LibraryData,
+  type ModuleData,
   type Slot,
 } from "../../lib/content-schema";
 import snapshot from "../../content/snapshot.json";
@@ -146,6 +147,17 @@ async function state(env: Env, ref: string) {
   return { library, courses, lessons };
 }
 
+/** What makes a part a layer of the dig. All optional: a part without them is drawn from its title. */
+type Layer = Pick<ModuleData, "says" | "dino" | "side">;
+const layerOf = (p: Layer): Layer => ({ ...(p.says ? { says: p.says } : {}), ...(p.dino ? { dino: p.dino } : {}), ...(p.side ? { side: true } : {}) });
+
+/** A replanned course keeps each layer's extras: a part that doesn't mention them takes the ones it had, by title. */
+export const keepLayers = (before: ModuleData[], after: ModuleData[]): ModuleData[] =>
+  after.map((m) => {
+    const old = before.find((o) => o.title === m.title);
+    return { title: m.title, blurb: m.blurb, ...layerOf({ says: m.says ?? old?.says, dino: m.dino ?? old?.dino, side: m.side ?? old?.side }), lessons: m.lessons };
+  });
+
 export type CourseInput = {
   slug?: string;
   title: string;
@@ -154,7 +166,7 @@ export type CourseInput = {
   description: string;
   tone: CourseData["tone"];
   art: CourseData["cover"]["art"];
-  parts?: { title: string; blurb: string; lessons?: { title: string; question: string }[] }[];
+  parts?: (Layer & { title: string; blurb: string; lessons?: { title: string; question: string }[] })[];
   /** 1-based place in the library; the end if left out */
   position?: number;
   draft?: number;
@@ -176,7 +188,7 @@ export async function createCourse(env: Env, actor: Actor, i: CourseInput) {
     description: i.description,
     tone: i.tone,
     cover: { art: i.art },
-    modules: parts.map((p) => ({ title: p.title, blurb: p.blurb, lessons: (p.lessons?.length ? p.lessons : [{ title: "To be planned", question: "What will this lesson answer?" }]).map((l) => ({ planned: l.title, question: l.question })) })),
+    modules: parts.map((p) => ({ title: p.title, blurb: p.blurb, ...layerOf(p), lessons: (p.lessons?.length ? p.lessons : [{ title: "To be planned", question: "What will this lesson answer?" }]).map((l) => ({ planned: l.title, question: l.question })) })),
   };
   const problems = checkCourse(c);
   if (problems.length) throw new ContentError("The course isn't ready yet.", 422, problems);

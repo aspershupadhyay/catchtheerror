@@ -19,17 +19,16 @@ function Frame({
   children: ReactNode;
 }) {
   return (
-    <figure className="kit-figure rounded-lg bg-sheet px-4 pb-4 pt-4 shadow-paper ring-1 ring-line sm:px-6 sm:pb-5 sm:pt-5">
-      <p className="flex items-center gap-2 font-mono text-2xs uppercase tracking-[0.08em] text-muted">
-        <span aria-hidden="true" className="size-2 rotate-[14deg] rounded-[2px] bg-tone-vivid" />
+    <figure className="kit-figure rounded-lg inked px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5">
+      <p className="flex items-center gap-2 font-head text-ink">
         {label}
-        {example ? <span className="ml-auto rounded-[5px] bg-sheet-2 px-1.5 py-0.5 normal-case tracking-normal">example data</span> : null}
+        {example ? <span className="ml-auto label">made-up numbers</span> : null}
       </p>
       {children}
       {caption || source ? (
         <figcaption className="mt-4 border-t border-line pt-3 text-sm leading-relaxed text-ink-2">
           {caption}
-          {source ? <span className="mt-1 block font-mono text-2xs text-muted">Source: {source}</span> : null}
+          {source ? <span className="mt-1 block text-2xs text-muted">Source: {source}</span> : null}
         </figcaption>
       ) : null}
     </figure>
@@ -122,7 +121,7 @@ export function LineChart({
         </p>
       ) : null}
       <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2" aria-hidden="true">
-        <div className="relative w-8 font-mono text-2xs text-muted sm:w-9">
+        <div className="relative w-8 text-2xs text-muted sm:w-9">
           {yt.map((t) => (
             <span key={t} className="absolute right-0 -translate-y-1/2 tabular-nums" style={{ top: `${Y(t)}%` }}>
               {num(t, digits === 0 || Number.isInteger(t) ? 0 : digits)}
@@ -173,7 +172,7 @@ export function LineChart({
                 style={{ left: `${X(hit[0])}%`, top: `${Y(hit[1])}%` }}
               />
               <span
-                className={`absolute top-1 max-w-[46%] rounded-[6px] bg-sheet/95 px-2 py-1 text-xs leading-snug text-ink shadow-paper ring-1 ring-line ${right ? "-translate-x-full -ml-2.5" : "ml-2.5"}`}
+                className={`absolute top-1 max-w-[46%] rounded-[6px] bg-ink px-2 py-1 text-xs leading-snug text-desk ${right ? "-translate-x-full -ml-2.5" : "ml-2.5"}`}
                 style={{ left: `${X(hit[0])}%` }}
               >
                 {note.text}
@@ -182,7 +181,7 @@ export function LineChart({
           ) : null}
         </div>
         <span />
-        <div className="relative mt-2 h-4 font-mono text-2xs text-muted">
+        <div className="relative mt-2 h-4 text-2xs text-muted">
           {xt.map((t, i) => (
             <span
               key={t}
@@ -194,7 +193,7 @@ export function LineChart({
           ))}
         </div>
         <span />
-        <p className="mt-1 text-right font-mono text-2xs text-muted">{x} →</p>
+        <p className="mt-1 text-right text-2xs text-muted">{x} →</p>
       </div>
       <SrTable head={[x, ...all.map((s) => s.name)]} rows={main.map((p, i) => [p[0], ...all.map((s) => s.data[i]?.[1] ?? "")])} />
     </Frame>
@@ -256,7 +255,7 @@ export function Bars({
                   />
                 ) : null}
               </span>
-              <span className="text-right font-mono text-xs tabular-nums text-ink">
+              <span className="text-right text-xs font-head tabular-nums text-ink">
                 {num(r.value, digits)}
                 {unit}
                 {r.ci !== undefined ? <span className="block text-2xs text-muted">±{num(r.ci, digits)}</span> : null}
@@ -299,7 +298,7 @@ export function DataTable({
   return (
     <figure className="kit-figure">
       <div
-        className="overflow-x-auto rounded-lg bg-sheet shadow-paper ring-1 ring-line"
+        className="overflow-x-auto rounded-lg inked"
         tabIndex={0}
         role="region"
         aria-label={typeof caption === "string" ? caption : "Table"}
@@ -311,7 +310,7 @@ export function DataTable({
                 <th
                   key={c}
                   scope="col"
-                  className={`border-b border-line px-4 py-2.5 font-mono text-2xs font-medium uppercase tracking-[0.06em] text-muted ${numeric[j] ? "text-right" : "text-left"}`}
+                  className={`border-b border-line px-4 py-2.5 label ${numeric[j] ? "text-right" : "text-left"}`}
                 >
                   {c}
                 </th>
@@ -326,7 +325,7 @@ export function DataTable({
                   return (
                     <td
                       key={j}
-                      className={`whitespace-nowrap border-b border-line px-4 py-2.5 ${numeric[j] ? "text-right font-mono tabular-nums text-ink" : "text-ink"} ${i === mark && j === 0 ? "font-medium" : ""}`}
+                      className={`whitespace-nowrap border-b border-line px-4 py-2.5 ${numeric[j] ? "text-right tabular-nums text-ink" : "text-ink"} ${i === mark && j === 0 ? "font-medium" : ""}`}
                     >
                       {j === bar && Number.isFinite(p) ? (
                         <span className="inline-flex items-center justify-end gap-2.5">
@@ -353,7 +352,7 @@ export function DataTable({
             <tfoot>
               <tr>
                 {total.map((v, j) => (
-                  <td key={j} className={`px-4 py-2.5 font-medium text-ink ${numeric[j] ? "text-right font-mono tabular-nums" : ""}`}>
+                  <td key={j} className={`px-4 py-2.5 font-medium text-ink ${numeric[j] ? "text-right tabular-nums" : ""}`}>
                     {cell(v, j)}
                   </td>
                 ))}

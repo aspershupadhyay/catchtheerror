@@ -45,6 +45,13 @@ const blank: CourseData = {
   modules: [{ title: "", blurb: "", lessons: [{ planned: "", question: "" }] }],
 };
 
+/** The layer with its extras changed. An empty one is left out of the file, so a plain part stays plain. */
+function layer(m: ModuleData, change: Pick<ModuleData, "says" | "dino" | "side">): ModuleData {
+  const next = { ...m, ...change };
+  for (const k of ["says", "dino", "side"] as const) if (!next[k]) delete next[k];
+  return next;
+}
+
 export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
   const loc = useLocation();
   const router = useRouter();
@@ -137,6 +144,9 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
           parts: course.modules.map((m) => ({
             title: m.title,
             blurb: m.blurb,
+            says: m.says,
+            dino: m.dino,
+            side: m.side,
             lessons: m.lessons
               .filter(
                 (l): l is { planned: string; question: string } =>
@@ -307,7 +317,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
             id="name"
             n={1}
             title="Name it"
-            lede="How the course reads on its page, on the cover, in menus and in search results."
+            lede="How the course reads on its page, in menus and in search results."
           >
             <Sheet>
               <Row
@@ -450,7 +460,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
             title="Colour and cover"
             lede={
               editor
-                ? "The colour runs through the course’s pages; the drawing goes on its cover."
+                ? "The colour tints the course’s charts and tools. The drawing is its cover here in the studio; readers see the layers and their dinosaurs."
                 : "Editors and owners choose colours and covers."
             }
           >
@@ -543,6 +553,35 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                           setModule(i, { ...m, blurb: e.target.value })
                         }
                       />
+                      <Input
+                        aria-label={`Part ${i + 1}, what the AI says`}
+                        placeholder="What the AI says, with {the wrong part} in braces"
+                        value={m.says ?? ""}
+                        onChange={(e) =>
+                          setModule(i, layer(m, { says: e.target.value }))
+                        }
+                      />
+                      <div className="flex items-center gap-4">
+                        <Input
+                          aria-label={`Part ${i + 1}, its dinosaur`}
+                          placeholder="Its dinosaur, like stegosaurus"
+                          value={m.dino ?? ""}
+                          onChange={(e) =>
+                            setModule(i, layer(m, { dino: e.target.value.toLowerCase().trim() }))
+                          }
+                        />
+                        <label className="flex min-h-11 flex-none items-center gap-2 text-ui">
+                          <input
+                            type="checkbox"
+                            className="size-4 accent-ink"
+                            checked={!!m.side}
+                            onChange={(e) =>
+                              setModule(i, layer(m, { side: e.target.checked }))
+                            }
+                          />
+                          Side tunnel
+                        </label>
+                      </div>
                     </div>
                     <ol className="space-y-2 bg-sheet-2/50 px-5 py-4 sm:px-6">
                       {m.lessons.map((l, j) => (

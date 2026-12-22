@@ -46,32 +46,32 @@ export default function ThemeSwitch({ className = "" }: { className?: string }) 
       type="button"
       onClick={cycle}
       aria-label={`${LABEL[theme]}. Change theme`}
-      className={`grid size-9 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-ink/[0.06] hover:text-ink ${className}`}
+      className={className}
     >
-      <Icon name={ICON[theme]} size={18} />
+      <Icon name={ICON[theme]} size={21} />
     </button>
   );
 }
 
-/** The same choice as three words, for the phone menu: Light · Dark · Auto, the chosen one underlined in pen. */
+/** The same choice as three words, for the footer on phones. */
 export function ThemeChoices() {
   const [theme, set] = useTheme();
   const opts: [Theme, string][] = [["light", "Light"], ["dark", "Dark"], ["system", "Auto"]];
   return (
-    <div role="group" aria-label="Theme" className="flex items-center gap-1">
-      {opts.map(([t, label], i) => (
-        <span key={t} className="flex items-center gap-1">
-          {i ? <span aria-hidden="true" className="text-faint">·</span> : null}
-          <button
-            type="button"
-            aria-pressed={theme === t}
-            onClick={() => set(t)}
-            className={`h-11 px-1.5 uppercase tracking-[0.06em] ${theme === t ? "text-pen underline decoration-[1.5px] underline-offset-[5px]" : "text-ink-2 hover:text-ink"}`}
-          >
-            {label}
-          </button>
-        </span>
+    <div role="group" aria-label="Theme">
+      {opts.map(([t, label]) => (
+        <button key={t} type="button" aria-pressed={theme === t} onClick={() => set(t)}>
+          {label}
+        </button>
       ))}
     </div>
+  );
+}
+
+export function SearchButton() {
+  return (
+    <button type="button" className="underline" onClick={() => dispatchEvent(new Event("cte:search"))}>
+      Search the site
+    </button>
   );
 }

@@ -10,15 +10,10 @@ const pct = (x: number) => (x >= 0.1 ? (x * 100).toFixed(1) : (x * 100).toFixed(
 
 function Lab({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <div className="calc overflow-hidden rounded-lg bg-sheet shadow-paper ring-1 ring-line" role="group" aria-labelledby={`${id}-t`}>
-      <div className="flex h-10 items-center justify-between border-b border-line bg-sheet-2/60 px-4">
-        <p className="label" id={`${id}-t`}>
-          lab · {title}
-        </p>
-        <span className="label inline-flex items-center gap-1.5" aria-hidden="true">
-          <span className="size-1.5 rounded-full bg-green" /> live
-        </span>
-      </div>
+    <div className="calc overflow-hidden rounded-lg inked" role="group" aria-labelledby={`${id}-t`}>
+      <p className="px-5 pt-4 font-head text-ink sm:px-6" id={`${id}-t`}>
+        {title}
+      </p>
       {children}
     </div>
   );
@@ -38,19 +33,19 @@ export function CompoundingCalc() {
   const tone = total >= 0.9 ? "text-green" : total >= 0.5 ? "text-ink" : "text-pen";
 
   return (
-    <Lab id={id} title="compounding errors">
+    <Lab id={id} title="How long can it last?">
       <div className="grid gap-x-8 gap-y-4 p-5 sm:grid-cols-2 sm:p-6">
         <div>
           <label htmlFor={`${id}-p`} className="flex items-baseline justify-between text-sm text-ink-2">
             <span>Each step goes right</span>
-            <output className="font-mono text-ui font-medium text-ink">{p.toFixed(1)}%</output>
+            <output className="text-ui font-head tabular-nums text-ink">{p.toFixed(1)}%</output>
           </label>
           <input id={`${id}-p`} className="range mt-2" style={fill(p, 80, 99.9)} type="range" min={80} max={99.9} step={0.1} value={p} onChange={(e) => setP(+e.target.value)} />
         </div>
         <div>
           <label htmlFor={`${id}-n`} className="flex items-baseline justify-between text-sm text-ink-2">
             <span>Steps in the task</span>
-            <output className="font-mono text-ui font-medium text-ink">{n}</output>
+            <output className="text-ui font-head tabular-nums text-ink">{n}</output>
           </label>
           <input id={`${id}-n`} className="range mt-2" style={fill(n, 1, 100)} type="range" min={1} max={100} step={1} value={n} onChange={(e) => setN(+e.target.value)} />
         </div>
@@ -64,12 +59,12 @@ export function CompoundingCalc() {
           />
         ))}
       </div>
-      <p className="mx-5 mt-1.5 flex justify-between font-mono text-2xs text-muted sm:mx-6" aria-hidden="true">
+      <p className="mx-5 mt-1.5 flex justify-between text-2xs text-muted sm:mx-6" aria-hidden="true">
         <span>step 1</span>
         <span>step {n}</span>
       </p>
       <p className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
-        <span className={`font-mono text-3xl font-medium leading-none tracking-tight ${tone}`}>{pct(total)}</span>
+        <span className={`text-3xl font-head leading-none tabular-nums ${tone}`}>{pct(total)}</span>
         <span className="text-sm text-ink-2">
           chance of a run with no errors: <strong className={tone}>{verdict}</strong>
         </span>
@@ -92,7 +87,7 @@ export function TokenCost() {
     <label className="flex flex-col gap-1.5" htmlFor={`${id}-${key}`}>
       <span className="text-sm text-ink-2">{label}</span>
       <span className="field-box flex h-11 items-center gap-1.5 px-3">
-        {prefix ? <span className="font-mono text-sm text-muted">{prefix}</span> : null}
+        {prefix ? <span className="text-sm text-muted">{prefix}</span> : null}
         <input
           id={`${id}-${key}`}
           type="number"
@@ -101,13 +96,13 @@ export function TokenCost() {
           step={step}
           value={value}
           onChange={(e) => set(Math.max(0, Number(e.target.value) || 0))}
-          className="w-full min-w-0 bg-transparent font-mono text-ui text-ink outline-none"
+          className="w-full min-w-0 bg-transparent text-ui text-ink outline-none"
         />
       </span>
     </label>
   );
   return (
-    <Lab id={id} title="tokens to money">
+    <Lab id={id} title="What would yours cost?">
       <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
         {field("Words you send", words, setWords, "w", 100)}
         {field("Words it writes back", out, setOut, "o", 100)}
@@ -115,7 +110,7 @@ export function TokenCost() {
         {field("$ per million output tokens", pout, setPout, "po", 0.5, "$")}
       </div>
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
-        <span className="font-mono text-3xl font-medium leading-none tracking-tight text-ink">
+        <span className="text-3xl font-head leading-none tabular-nums text-ink">
           ${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(3)}
         </span>
         <span className="text-sm text-ink-2">
@@ -147,7 +142,7 @@ export function UrlAnatomy() {
     ? { scheme: parts.scheme, host: parts.host, port: parts.port, path: parts.path, query: parts.query, fragment: parts.fragment }
     : {};
   return (
-    <Lab id={id} title="url anatomy">
+    <Lab id={id} title="Take an address apart">
       <div className="p-5 sm:p-6">
         <label htmlFor={`${id}-u`} className="text-sm text-ink-2">
           An address
@@ -225,9 +220,9 @@ export function LeadCheck() {
           max={max}
           value={value}
           onChange={(e) => set(Math.min(max, Math.max(0, Number(e.target.value) || 0)))}
-          className="w-full min-w-0 bg-transparent font-mono text-ui text-ink outline-none"
+          className="w-full min-w-0 bg-transparent text-ui text-ink outline-none"
         />
-        {suffix ? <span className="font-mono text-sm text-muted">{suffix}</span> : null}
+        {suffix ? <span className="text-sm text-muted">{suffix}</span> : null}
       </span>
     </label>
   );
@@ -249,7 +244,7 @@ export function LeadCheck() {
     );
   };
   return (
-    <Lab id={id} title="is the lead real?">
+    <Lab id={id} title="Is the lead real?">
       <div className="grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
         {field("Questions in the test", n, setN, "n", 1_000_000)}
         {field("Model A scored", a, setA, "a", 100, "%")}
@@ -260,7 +255,7 @@ export function LeadCheck() {
         {bar("Model B", pb, "bg-blue")}
       </div>
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
-        <span className={`font-mono text-3xl font-medium leading-none tracking-tight ${real ? "text-green" : "text-pen"}`}>{gap.toFixed(1)} pts</span>
+        <span className={`text-3xl font-head leading-none tabular-nums ${real ? "text-green" : "text-pen"}`}>{gap.toFixed(1)} pts</span>
         <span className="text-sm text-ink-2">
           gap, against about ±{noise.toFixed(1)} points of sampling noise:{" "}
           <strong className={real ? "text-green" : "text-pen"}>{real ? "bigger than the noise" : "within the noise"}</strong>
@@ -293,7 +288,7 @@ export function BlastRadius() {
   const tone = hits === 0 ? "text-green" : hits <= 1 ? "text-ink" : "text-pen";
 
   return (
-    <Lab id={id} title="blast radius">
+    <Lab id={id} title="What could it do to you?">
       <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <fieldset className="border-b border-line p-5 sm:p-6 md:border-b-0 md:border-r">
           <legend className="sr-only">Defences</legend>
@@ -342,7 +337,7 @@ export function BlastRadius() {
         </div>
       </div>
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
-        <span className={`font-mono text-3xl font-medium leading-none tracking-tight ${tone}`}>
+        <span className={`text-3xl font-head leading-none tabular-nums ${tone}`}>
           {hits}/{result.length}
         </span>
         <span className="text-sm text-ink-2">

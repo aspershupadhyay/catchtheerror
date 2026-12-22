@@ -2,11 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 // Production checks that go beyond "the page loads": every screen width, accessibility in both colour schemes,
-// the generated covers, and what the home page downloads. Desktop project only: each test sets its own viewport.
+// and what the home page downloads. Desktop project only: each test sets its own viewport.
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "sets its own viewport"));
 
-const KEY = ["/", "/learn", "/learn/web", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/glossary", "/about"];
-const WIDTHS = [320, 375, 414, 768, 1024, 1280, 1440, 1920, 2560];
+const KEY = ["/", "/learn", "/learn/ai", "/learn/web", "/learn/ai/counting-letters", "/learn/ai/how-far-back", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/glossary", "/about", "/brand", "/privacy", "/no-such-page"];
+const WIDTHS = [320, 375, 414, 768, 820, 1024, 1280, 1440, 1920, 2560];
 
 for (const path of KEY) {
   test(`fits every screen: ${path}`, async ({ page }) => {
@@ -15,13 +15,17 @@ for (const path of KEY) {
       await page.goto(path, { waitUntil: "networkidle" });
       const m = await page.evaluate(() => {
         const h1 = document.querySelector("h1")!.getBoundingClientRect();
-        const header = document.querySelector("header")!.getBoundingClientRect();
-        return { overflow: document.documentElement.scrollWidth - innerWidth, h1Left: h1.left, h1Right: h1.right, header: header.width };
+        const header = document.querySelector("header")!;
+        const links = [...header.querySelectorAll("a, button")].map((a) => a.getBoundingClientRect().right);
+        const edge = innerWidth - parseFloat(getComputedStyle(header).paddingRight);
+        return { overflow: document.documentElement.scrollWidth - innerWidth, h1Left: h1.left, h1Right: h1.right, header: header.getBoundingClientRect().width, past: Math.max(...links) - edge };
       });
       expect(m.overflow, `${width}px scrolls sideways`).toBeLessThanOrEqual(0);
       expect(m.h1Left, `${width}px: title starts off screen`).toBeGreaterThanOrEqual(0);
       expect(m.h1Right, `${width}px: title runs off screen`).toBeLessThanOrEqual(width);
       expect(m.header, `${width}px: header`).toBeGreaterThan(0);
+      // machines draw letters a hair wider or narrower, so touching the edge of the screen isn't good enough
+      expect(m.past, `${width}px: the menu runs into the margin`).toBeLessThanOrEqual(1);
     }
   });
 
@@ -36,24 +40,6 @@ for (const path of KEY) {
   }
 }
 
-test("every book cover is served and drawn", async ({ page, request }) => {
-  await page.goto("/learn", { waitUntil: "networkidle" });
-  const srcs = await page.$$eval('img[src^="/covers/"]', (imgs) => [...new Set(imgs.map((i) => i.getAttribute("src")!))]);
-  expect(srcs.length).toBeGreaterThanOrEqual(2);
-  for (const src of srcs) {
-    const res = await request.get(src);
-    expect(res.status(), src).toBe(200);
-    expect(res.headers()["content-type"], src).toContain("image/svg+xml");
-    expect((await res.text()).length, src).toBeGreaterThan(2000);
-  }
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.waitForTimeout(400);
-  const broken = await page.$$eval('img[src^="/covers/"]', (imgs) =>
-    (imgs as HTMLImageElement[]).filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.src),
-  );
-  expect(broken).toEqual([]);
-});
-
 test("the home page downloads only what it shows", async ({ page }) => {
   const seen: string[] = [];
   page.on("request", (r) => seen.push(r.url()));
@@ -65,8 +51,6 @@ test("the home page downloads only what it shows", async ({ page }) => {
     }
   });
   await page.waitForLoadState("networkidle");
-  // the word list behind the name box is 700KB: only for people who use it
-  expect(seen.filter((u) => u.includes("/data/"))).toEqual([]);
   // the italic is 100KB: nothing on the home page may set italic text
   expect(seen.filter((u) => u.includes("newsreader-italic"))).toEqual([]);
   // scrolling past a link does not fetch its page (components/SmartLink.tsx); only the menu bar keeps its pages ready

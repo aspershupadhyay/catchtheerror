@@ -5,6 +5,7 @@ import { BlastRadius, CompoundingCalc, LeadCheck, TokenCost, UrlAnatomy } from "
 import { Compare, Figure, Fix, Key, Mistake, Note, Pair, Side, Sources, Stat, Stats } from "@/components/mdx/Callouts";
 import { CodeTabs, Pre } from "@/components/mdx/Code";
 import Quiz from "@/components/mdx/Quiz";
+import { Count, Proof, Slip, Word } from "@/components/mdx/Slip";
 import { Bars, DataTable, LineChart } from "@/components/mdx/kit/Charts";
 import { Formula, M } from "@/components/mdx/kit/Formula";
 import { Checkpoint, Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
@@ -92,6 +93,11 @@ const components: MDXComponents = {
   UrlAnatomy,
   BlastRadius,
   LeadCheck,
+  // the lessons you play, and anything the AI says
+  Slip,
+  Proof,
+  Count,
+  Word,
 };
 
 export function useMDXComponents(): MDXComponents {
