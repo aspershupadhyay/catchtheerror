@@ -59,6 +59,6 @@ test("the home page downloads only what it shows", async ({ page }) => {
 
 test("raised digits in a lesson are real superscripts", async ({ page }) => {
   await page.goto("/learn/ai/softmax");
-  await expect(page.locator(".rd-article p", { hasText: "Why take away the largest" }).locator("sup")).toHaveText(["709"]);
+  await expect(page.locator(".rd-article p", { hasText: "Why take away the largest" }).locator("sup")).toHaveText(["709", "88"]);
   expect(await page.locator(".rd-article").innerText()).not.toMatch(/[⁰⁴-⁹]/);
 });
