@@ -1,0 +1,232 @@
+export const meta = {
+  slug: "model-behind-an-api",
+  title: "A model behind an API",
+  description:
+    "Put a small AI on a server so any app can ask it questions, turn away the questions it can’t handle, and stop one bad request spoiling it for everybody.",
+  seo: "How to serve a model with FastAPI, bad input included",
+  question: "How does an app ask your model a question?",
+  answer:
+    "It sends an HTTP request with the question written as JSON, and gets JSON back. The server in between checks that the question makes sense, hands it to the model, and answers with a code: 200 if it worked, 422 if the question was wrong, 500 if the server was.",
+  learn: [
+    "put a model on a web address in 20 lines of Python",
+    "refuse a bad question before it reaches the model",
+    "keep one slow question from blocking all the others",
+  ],
+  template: "build",
+  myth: "If somebody sends rubbish, that’s their problem.",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "APIs",
+  cover: { art: "exchange", tone: "lilac", title: "The API", kicker: "how apps ask your model" },
+};
+
+<Story when="28 August 2023, 08:32" source="The independent review of the failure" href="https://caa.co.uk/publication/download/23337">
+The computer that reads flight plans for the UK’s airspace was sent one for a flight from Los Angeles to Paris. The route went over two places with the same three-letter code, DVL: Devil’s Lake in North Dakota and Deauville in France. The computer mixed them up, saw a plane leaving the country before it had arrived, and switched itself off to be safe.
+
+The backup took over. It was handed the same plan, and did the same thing. That took about 20 seconds. The system had read more than 15 million plans without meeting one like it. Over 700,000 people had their flights cancelled or delayed.
+</Story>
+
+Your model is about to get messages from people you’ve never met. Some will be nonsense, and every one of them will be standing in front of somebody else.
+
+<Guess
+  question="Our AI has only ever seen the small letters a to z. An app asks it to finish a name starting with “T-Rex”. What should the server do?"
+  options={["Stop until a person has had a look", "Do its best and send something back", "Refuse that one, say why, and carry on"]}
+  answer={2}
+  explain="Stopping is what happened in the story. Doing its best sounds kinder, but when we let ours try, it answered “T-Rexiuparcomimend” with a code that means all went well. The app had no way to know it was rubbish."
+/>
+
+## A question with a shape
+
+An **API** is a promise about what you may ask a program, and what you’ll get back. Ours will take the start of a name and a count, and give back that many names.
+
+First the AI, wrapped in one function. This one counts which letter follows each pair, and it could be any model at all. Nothing below will know the difference.
+
+```python file=model.py
+import random
+from collections import Counter, defaultdict
+
+after = defaultdict(Counter)
+for name in open("dinosaurs.txt").read().split():
+    text = ".." + name + "."
+    for i in range(2, len(text)):
+        after[text[i - 2:i]][text[i]] += 1
+
+def write(start, seed):
+    dice, text = random.Random(seed), ".." + start
+    while len(text) < 20:
+        letters, counts = zip(*after[text[-2:]].items())
+        letter = dice.choices(letters, counts)[0]
+        if letter == ".":
+            break
+        text += letter
+    return text[2:]
+```
+
+Then the server, with FastAPI. The two lit lines are the promise: what a question looks like.
+
+```python file=app.py mark=6-7
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+from model import write
+
+class Ask(BaseModel):
+    start: str = Field("", max_length=12, pattern="^[a-z]*$")
+    count: int = Field(3, ge=1, le=20)
+
+app = FastAPI()
+
+@app.post("/names")
+def names(ask: Ask):
+    found = [write(ask.start, seed) for seed in range(ask.count)]
+    return {"names": found}
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+```
+
+## Anything can ask it
+
+Start it with `uvicorn app:app`, and your laptop is listening at port 8000. It speaks [HTTP](/learn/web/http-basics), so whoever’s asking doesn’t need Python, or to know there’s a model in there:
+
+<CodeTabs>
+
+```console title="A terminal"
+$ curl -s localhost:8000/names --json '{"start": "tyr", "count": 2}'
+{"names":["tyra","tyroniasaurus"]}
+```
+
+```js title="A web page"
+const reply = await fetch("http://localhost:8000/names", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ start: "tyr", count: 2 }),
+});
+console.log(reply.status, (await reply.json()).names);
+```
+
+```output
+200 [ 'tyra', 'tyroniasaurus' ]
+```
+
+```python title="Another Python program" run=no
+import httpx
+
+question = {"start": "tyr", "count": 2}
+r = httpx.post("http://localhost:8000/names", json=question)
+print(r.status_code, r.json()["names"])
+```
+
+```output
+200 ['tyra', 'tyroniasaurus']
+```
+
+</CodeTabs>
+
+Open `localhost:8000/docs` in a browser and there’s a page for trying it by hand. FastAPI wrote it from those two lit lines.
+
+## The door does the refusing
+
+<Flow
+  label="One good question, one bad one"
+  lanes={["An app", "The server", "The model"]}
+  steps={[
+    { from: 0, to: 1, says: "start: tyr, count: 2" },
+    { from: 1, to: 1, says: "Fits the rules" },
+    { from: 1, to: 2, says: "Finish “tyr”, twice" },
+    { from: 2, to: 1, says: "tyra, tyroniasaurus" },
+    { from: 1, to: 0, says: "200, and two names" },
+    { from: 0, to: 1, says: "start: T-Rex, count: 2", bad: true },
+    { from: 1, to: 0, says: "422: a to z only" },
+  ]}
+  caption="The second question never gets as far as the model. The app is told what’s wrong with it, and the next caller doesn’t notice a thing."
+/>
+
+You don’t need to start a server to test one. FastAPI’s test client puts questions straight to it. Here are five, and only two are any good.
+
+```python file=ask.py
+from fastapi.testclient import TestClient
+from app import app
+
+client = TestClient(app, raise_server_exceptions=False)
+for question in [
+    {"start": "tyr", "count": 2},
+    {"start": "T-Rex", "count": 2},
+    {"start": "tyr", "count": 1000000},
+    {"start": "xq", "count": 2},
+    {"start": "tyr", "count": 2},
+]:
+    reply = client.post("/names", json=question)
+    said = reply.json() if reply.status_code < 500 else {}
+    why = [d["msg"] for d in said.get("detail", [])]
+    print(reply.status_code, question["start"], *said.get("names", why))
+```
+
+```output
+200 tyr tyra tyroniasaurus
+422 T-Rex String should match pattern '^[a-z]*$'
+422 tyr Input should be less than or equal to 20
+500 xq
+200 tyr tyra tyroniasaurus
+```
+
+The million would have worked, by the way. It would also have kept your computer busy while everybody else waited. Limits on size are there for the people behind.
+
+<Checkpoint
+  question="“xq” is made of small letters, so it got past the rules, and then the server answered 500. Whose job is it to fix that?"
+  options={["Ours", "The app’s, for asking about xq"]}
+  answer={0}
+  explain="A code in the 400s says the question was wrong. One in the 500s says we were. No dinosaur has an x followed by a q, so our model had nothing to pick from and fell over. We could make it start again from a fresh letter when that happens. And look at the last line: the next question was fine."
+/>
+
+<Key>Say exactly what may be asked, and refuse the rest one at a time. No single question should be able to stop the others.</Key>
+
+<Mistake title="“If somebody sends rubbish, that’s their problem.”">
+They did get it wrong. But their mistake is running on your computer now, ahead of everyone else in the queue. And sometimes they didn’t. The review found that the airline had filed its flight plan correctly. The program had met something its makers hadn’t planned for, and all it knew how to do about that was stop.
+</Mistake>
+
+## One slow question can block the rest
+
+There’s a quieter way to stop everybody, and it’s five letters long. A lot of examples online start the function with `async def`. That tells the server “I’ll pause politely when I’m waiting”. A model doesn’t pause. It computes, and the server can’t do anything else until it’s done.
+
+We put in a pretend model that takes two seconds, asked it three things, and then asked `/health` if the server was all right.
+
+<Schedule
+  label="With async def, everyone waits in line"
+  unit="s"
+  to={6.6}
+  rows={[
+    { name: "Question 1", spans: [{ from: 0, to: 2.4, says: "model" }] },
+    { name: "Question 2", spans: [{ from: 0.1, to: 2.4, is: "wait" }, { from: 2.4, to: 4.4, says: "model" }] },
+    { name: "Question 3", spans: [{ from: 0.2, to: 4.4, is: "wait" }, { from: 4.4, to: 6.4, says: "model" }] },
+    { name: "“You OK?”", spans: [{ from: 0.3, to: 6.4, is: "bad", says: "no answer for 6 seconds" }] },
+  ]}
+  caption="Measured on our machine. With plain def, all three finished by 2.4 seconds and /health answered in 0.1. FastAPI gives each plain function a thread of its own."
+/>
+
+Whatever watches your server asks that last question every few seconds. If it hears nothing, it may decide the server’s dead and restart it, with three people’s answers half done.
+
+<AtWork>
+Teams that run a model look at two piles in the logs. The 500s are their own bugs, so somebody goes through them. The 422s are more interesting: that’s a list of what people wish your API did. If half of them are names with a capital letter, don’t write a better error message. Make the capital small and answer.
+
+And load the model once, at the top of the file. Put it inside the function and every question waits for the whole model to be read from disk again. It’s hard to notice with a small one, and a big one can take a minute.
+</AtWork>
+
+<Quiz
+  question="Somebody sends your API a photo that’s 400 MB. Your model shrinks every photo to 224 by 224 before it looks. Where should that request stop?"
+  options={[
+    "Nowhere: it’ll be shrunk anyway, so the size doesn’t matter",
+    "At the door, with a code in the 400s and the biggest size you allow",
+    "In the model, with a code in the 500s",
+  ]}
+  answer={1}
+  explain="To shrink it you’d first have to receive and open all of it, and a few of those at once would fill the memory. A limit at the door costs nothing. And it’s a 400-something, because the sender can fix it."
+/>
+
+<Sources>
+- Independent review for the UK Civil Aviation Authority, [NATS’s flight planning system failure on 28 August 2023](https://caa.co.uk/publication/download/23337) (2024): the two DVLs, the 20 seconds, the 15 million plans and the 700,000 people.
+- FastAPI, [Concurrency and async / await](https://fastapi.tiangolo.com/async/): why a plain def runs in a thread and async def doesn’t.
+- FastAPI, [Body fields](https://fastapi.tiangolo.com/tutorial/body-fields/): the rules on a question.
+- Internet Engineering Task Force, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html) (2022): what 422 and the 500s mean.
+</Sources>

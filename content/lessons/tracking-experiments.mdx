@@ -1,0 +1,238 @@
+export const meta = {
+  slug: "tracking-experiments",
+  title: "Tracking experiments",
+  description:
+    "Write down every training run, the bad ones too. Start with a plain file, move to MLflow, and rescue a setting somebody threw away with two question marks.",
+  seo: "Experiment tracking: a results file first, then MLflow",
+  question: "How do you remember which training run was the good one?",
+  answer:
+    "Write a line for every run as it happens: which code, which data, which settings and what it scored. A file of rows is enough for one person. A tool such as MLflow does the same with a page to search and compare, and notes which version of the code you were on.",
+  learn: [
+    "record a run so that somebody else could repeat it",
+    "compare a dozen runs in MLflow and pick one with a straight face",
+    "tell a setting that’s bad from one that was tried badly",
+  ],
+  template: "build",
+  myth: "It didn’t work, so there’s nothing to write down.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Tracking runs",
+  cover: { art: "bars", tone: "butter", title: "Which run?", kicker: "write them all down" },
+};
+
+<Story when="1907" source="The Nobel Prize’s life of Paul Ehrlich" href="https://www.nobelprize.org/prizes/medicine/1908/ehrlich/biographical/">
+Paul Ehrlich’s laboratory in Frankfurt was making compounds of arsenic, one after another, in the hope that one would be a medicine. Every one got a number. Number 606 was tested by two of his assistants, who called it useless, and it went on the shelf.
+
+Later a doctor called Sahachiro Hata came from Japan. He’d worked out how to give rabbits syphilis, so Ehrlich asked him to try the reject on them. It worked better than anything they had. It went on sale in 1910, and until then the usual treatment had been mercury.
+</Story>
+
+It wasn’t the compound that had been bad. It was the test. They could find that out because the thing had a number, somebody had kept it, and there was a record of what had been tried.
+
+Our script had a reject too. When we first opened it, there was a comment beside the learning rate: `# 0.01 was bad??`. No number, no score, and two question marks.
+
+<Guess
+  question="We gave 0.01 a second chance: twelve runs, with three learning rates, two lengths of training, and with or without slowing down towards the end. Where did 0.01 finish?"
+  options={["Near the bottom, as somebody said", "In the middle", "First and second"]}
+  answer={2}
+  explain="The two best runs of the twelve both used 0.01. The two in seventh and eighth place did too. The setting was fine. What it needed was to slow down as it got close."
+/>
+
+## One line for every run
+
+You don’t need a tool to start. You need a file, and a function that adds a row to it. Four things go in the row: the code, the data, the settings and the score.
+
+```python file=record.py mark=9-14
+import csv
+import hashlib
+import os
+import subprocess
+
+
+def record(score, **settings):
+    """One line in runs.csv: code, data, settings, score."""
+    command = ["git", "rev-parse", "--short", "HEAD"]
+    commit = subprocess.check_output(command, text=True).strip()
+    names = open("dinosaurs.txt", "rb").read()
+    data = hashlib.md5(names).hexdigest()[:8]
+    row = {"commit": commit, "data": data, **settings,
+           "score": round(score, 3)}
+    columns = []
+    if os.path.exists("runs.csv"):
+        with open("runs.csv", newline="") as file:
+            columns = next(csv.reader(file))
+    with open("runs.csv", "a", newline="") as file:
+        writer = csv.DictWriter(file, columns or row)
+        if not columns:
+            writer.writeheader()
+        writer.writerow(row)
+```
+
+Nobody types the commit or the data’s [fingerprint](/learn/ai/versioning-data). The program looks them up, so they’re right even when you’re tired. After two runs in our project’s folder, the file says:
+
+```console
+$ cat runs.csv
+commit,data,rate,steps,slow,score
+c191edc,f81e5323,0.003,1200,False,1.864
+c191edc,f81e5323,0.03,1200,False,2.007
+```
+
+The columns are fixed by the first run. If you add a setting later, it refuses and tells you which one is new, and that’s when to start a new file.
+
+For one person and a few dozen runs, you could stop here. It opens in a spreadsheet and it’ll still open in twenty years.
+
+## What 0.01 was doing
+
+Before the twelve runs, here’s why anybody would want them. These are the same network and the same names. Turn the dial from one run to the next.
+
+<Knob
+  label="Four runs, one after another"
+  knob="The run"
+  start={1}
+  base={{ name: "0.003", data: [[100, 2.204], [200, 2.082], [300, 2.016], [400, 1.975], [500, 1.943], [600, 1.921], [700, 1.899], [800, 1.884], [900, 1.875], [1000, 1.876], [1100, 1.858], [1200, 1.864]] }}
+  stops={[
+    { at: "0.003", data: [[100, 2.204], [200, 2.082], [300, 2.016], [400, 1.975], [500, 1.943], [600, 1.921], [700, 1.899], [800, 1.884], [900, 1.875], [1000, 1.876], [1100, 1.858], [1200, 1.864]], says: "The one we’ve been using. Slow and steady, and it ends on 1.86." },
+    { at: "0.01", data: [[100, 2.059], [200, 1.957], [300, 1.91], [400, 1.887], [500, 1.868], [600, 1.881], [700, 1.874], [800, 1.858], [900, 1.886], [1000, 1.892], [1100, 1.856], [1200, 1.869]], says: "Miles ahead by step 200. Then it can’t settle, and it ends on 1.87. If you only wrote down the end, you’d say it was bad." },
+    { at: "0.03", data: [[100, 2.026], [200, 1.947], [300, 1.959], [400, 1.94], [500, 1.985], [600, 1.973], [700, 1.996], [800, 1.995], [900, 2.033], [1000, 2.042], [1100, 1.99], [1200, 2.007]], says: "Even quicker, and then it goes the wrong way: 2.01." },
+    { at: "0.01, slowing down", data: [[100, 2.059], [200, 1.957], [300, 1.91], [400, 1.887], [500, 1.858], [600, 1.856], [700, 1.835], [800, 1.833], [900, 1.828], [1000, 1.824], [1100, 1.821], [1200, 1.821]], says: "Quick at the start and careful at the end: 1.82, in the same 1,200 steps." },
+  ]}
+  x="training step"
+  y="score on the hidden names"
+  from={1.8}
+  to={2.2}
+  caption="The dashed line is always 0.003. Lower is better."
+/>
+
+Slowing down means shrinking the learning rate to almost nothing by the last step, the trick from [A full PyTorch workflow](/learn/ai/pytorch-workflow). In `train.py` it’s these lines:
+
+```diff file=train.py lang=python
++from torch.optim.lr_scheduler import CosineAnnealingLR
+
+-def train(names, rate=0.003, steps=1200, seed=0, back=3):
++def train(names, rate=0.003, steps=1200, seed=0,
++          slow=False, back=3):
+
+     optimizer = torch.optim.Adam(model.parameters(), lr=rate)
++    slower = CosineAnnealingLR(optimizer, steps)
+
+         optimizer.step()
++        if slow:
++            slower.step()
+```
+
+## Twelve runs in MLflow
+
+When there are more runs than you can hold in your head, or more people than you, a file gets awkward. **MLflow** is a free tool that keeps the same rows in a small database, and gives you a page to sort and search them. You wrap each run in a `with`, and tell it the settings and the score. This one needs the rest of the project round it, so run it in that folder:
+
+```python file=compare.py run=no mark=17-20
+import hashlib
+
+import mlflow
+
+from train import train
+
+names = open("dinosaurs.txt").read()
+data = hashlib.md5(names.encode()).hexdigest()[:8]
+seen = open("seen.txt").read().split()
+hidden = open("hidden.txt").read().split()
+
+mlflow.set_experiment("dinosaur names")
+for rate in (0.003, 0.01, 0.03):
+    for steps in (1200, 2400):
+        for slow in (False, True):
+            settings = dict(rate=rate, steps=steps, slow=slow)
+            with mlflow.start_run():
+                mlflow.log_params({"data": data, **settings})
+                model = train(seen, **settings)
+                mlflow.log_metric("score", model.score(hidden))
+```
+
+It adds the commit by itself. Then `mlflow ui` opens the page in your browser, or you can ask in Python:
+
+```python file=best.py run=no
+import mlflow
+
+runs = mlflow.search_runs(experiment_names=["dinosaur names"],
+                          order_by=["metrics.score"])
+runs.columns = [name.split(".")[-1] for name in runs.columns]
+print(runs[["score", "rate", "steps", "slow"]].round(2)
+      .to_string(index=False))
+```
+
+```output
+ score  rate steps  slow
+  1.82  0.01  2400  True
+  1.82  0.01  1200  True
+  1.84 0.003  2400  True
+  1.84 0.003  2400 False
+  1.85  0.03  1200  True
+  1.86 0.003  1200 False
+  1.87  0.01  1200 False
+  1.88  0.01  2400 False
+  1.89  0.03  2400  True
+  1.90 0.003  1200  True
+  2.01  0.03  1200 False
+  2.04  0.03  2400 False
+```
+
+Look at the tenth row. Slowing down made 0.003 worse, because it was going slowly already. No single setting in that table is good or bad. They only make sense together, and that’s why you write down all of them and not only the one you changed.
+
+(MLflow also gives every run a name of its own. Our winner is called beautiful-fawn-763. We had no say in it.)
+
+## Pick one, and be honest about luck
+
+The top two are 1.817 and 1.821. Is the first one better? We trained the second one ten times, with ten different seeds, and got anything from 1.80 to 1.83. So the two are level, and we took the one that trains in half the time.
+
+There’s a bit more luck in there than that. We tried twelve things on the same 128 names and kept the best, and the best of twelve is partly the luckiest of twelve. The difference from 1.86 is bigger than the luck. The difference between first and third might not be. [Writing an AI paper](/learn/ai/writing-an-ai-paper) shows how to put a number on that.
+
+The choice goes in `params.yaml`, and the [pipeline](/learn/ai/repeatable-pipelines) does the rest:
+
+```console
+$ cat params.yaml
+rate: 0.01
+steps: 1200
+seed: 0
+slow: true
+$ dvc repro
+Stage 'prepare' didn't change, skipping
+Running stage 'train':
+> python train.py
+
+Running stage 'score':
+> python score.py
+score 1.82
+$ git add -A
+$ git commit -q -m "A bigger rate that slows down. 1.86 to 1.82"
+```
+
+(`slow` goes on the list of `params` in `dvc.yaml` as well, or DVC won’t watch it.)
+
+<Key>Write down the code, the data, the settings and the score of every run. The bad runs are the ones you’ll want to look up.</Key>
+
+<Mistake title="“It didn’t work, so there’s nothing to write down.”">
+“Didn’t work” is a result, and it’s about one exact set of conditions. If you keep the conditions, somebody can see later that it was the test and not the idea. If you don’t, they’ll either try it all again or never try it at all, because someone said it was bad.
+</Mistake>
+
+<AtWork>
+Teams that share a model usually share one MLflow server too, and Monday’s meeting is people pointing at rows. The question it settles is “has anybody tried…?”, which otherwise costs somebody two days.
+
+Give each run a reason. `mlflow.start_run(description="Was 0.01 really bad, or was it never slowed down?")` takes five seconds to type. In three months, the settings tell you what you did, and only the reason tells you why you bothered.
+</AtWork>
+
+<Quiz
+  question="Two runs in your table have the same data, the same settings and the same seed. One scored 1.86 and one 1.82. What’s the likeliest reason?"
+  options={[
+    "Luck: training is random",
+    "Their commits are different, so something in the code changed",
+    "One of them must have been typed in wrong",
+  ]}
+  answer={1}
+  explain="With the same seed there’s hardly any luck left, so look at the first column. Ours would do exactly this if slowing down had gone straight into the code, with no setting for it. That’s why the commit is in the row, and why you commit before you train."
+/>
+
+<Sources>
+- The Nobel Prize, [Paul Ehrlich: Biographical](https://www.nobelprize.org/prizes/medicine/1908/ehrlich/biographical/): number 606, “set aside in 1907 as being ineffective”, and Hata’s rabbits.
+- K. J. Williams, [The introduction of ‘chemotherapy’ using arsphenamine: the first magic bullet](https://pmc.ncbi.nlm.nih.gov/articles/PMC2726818/) (2009): the two assistants who first tested it and called it useless.
+- MLflow, [Tracking](https://mlflow.org/docs/latest/ml/tracking/): runs, parameters, metrics, and where they’re kept.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The runs are ours.
+</Sources>

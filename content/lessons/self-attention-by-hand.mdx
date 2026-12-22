@@ -1,0 +1,196 @@
+export const meta = {
+  slug: "self-attention-by-hand",
+  title: "Self-attention by hand",
+  description:
+    "Three words, small whole numbers, and every sum in self-attention from start to finish. Then the same sums in PyTorch, checked against the real thing.",
+  seo: "Self-attention by hand: query, key and value, step by step",
+  question: "What does attention compute, number by number?",
+  answer:
+    "Each word makes three lists: a query (what it’s looking for), a key (what it is) and a value (what it hands over). Dot products between queries and keys give scores, softmax turns each row of scores into shares, and each word takes in the values mixed in those shares.",
+  learn: [
+    "work out one round of self-attention with a pencil",
+    "write it in PyTorch in five lines",
+    "spot the missing mask that lets a model cheat",
+  ],
+  template: "build",
+  myth: "Somebody decides what each word should ask for.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Attention by hand",
+  cover: { art: "exchange", tone: "sage", title: "By hand", kicker: "query, key, value" },
+};
+
+<Story when="31 August 2017" source="Google Research" href="https://research.google/blog/transformer-a-novel-neural-network-architecture-for-language-understanding/">
+French makes you decide. An animal is *il* and a street is *elle*, so if you translate “The animal didn’t cross the street because it was too tired”, you have to know which one was tired. If the last word is “wide”, it’s the other one.
+
+Google Translate couldn’t get both of those right. On this day Google’s researchers showed a new design that did. They published a picture of the word “it” to go with it, with a line running from “it” to the animal.
+</Story>
+
+Behind that line is a sum. It has five steps and nothing harder in it than a [dot product](/learn/ai/dot-products) and a [softmax](/learn/ai/softmax). We’ll do it with three words, *animal*, *street* and *it*, and numbers small enough to follow with a finger. We made them up. In a real model they’re learned.
+
+<Guess
+  question="“It” compares itself with the words so far. Animal scores 3. Street scores 0, and so does “it”. Then softmax turns the three scores into shares. How much of its attention does “it” give to animal?"
+  min={0}
+  max={100}
+  start={100}
+  unit="%"
+  answer={91}
+  explain="A score of zero isn’t nothing. e⁰ is 1, and e³ is about 20, so animal gets 20 out of 22. The other two split what’s left."
+/>
+
+## Every word makes three lists
+
+First, what we know about each word: could it be alive, could it be a place, and does it point back at something? *It* could be either, and it points back.
+
+A word needs to ask for something, so it makes a **query**. We get one by multiplying the words by a grid of numbers. Tap any number on the right to see the sum behind it.
+
+<Combine
+  label="Words × a learned grid = queries"
+  a={[[1, 0, 0], [0, 1, 0], [1, 1, 1]]}
+  b={[[1, 0, 0, 0], [0, 1, 0, 0], [1, -1, 2, 0]]}
+  op="dot"
+  names={["words", "the grid", "queries"]}
+  caption="The rows are animal, street, it. The bottom row of the answer, 2 0 2 0, is what “it” will be looking for."
+/>
+
+Two more grids, just like that one, give each word a **key**, which says what it is, and a **value**, which is what it hands over if you pick it. It’s like a wall of drawers: the query is what you came for, the key is the label on each drawer, and the value is what’s inside.
+
+<Grid
+  label="What each word ends up with"
+  grids={[
+    { name: "query", side: ["animal", "street", "it"], rows: [[1, 0, 0, 0], [0, 1, 0, 0], [2, 0, 2, 0]], mark: ["row 2"] },
+    { name: "key", side: ["animal", "street", "it"], rows: [[2, 0, 1, 0], [0, 2, 0, 1], [0, 0, 0, 1]] },
+    { name: "value", side: ["animal", "street", "it"], rows: [[10, 0], [0, 10], [0, 0]] },
+  ]}
+  caption="Hold the lit row against each row of keys. It lines up with animal. It has nothing in common with street."
+/>
+
+## Hold every query against every key
+
+That’s a dot product for each pair, and a grid times a grid does them all at once. The keys are turned on their side to fit.
+
+<Combine
+  label="Queries × keys = scores"
+  a={[[1, 0, 0, 0], [0, 1, 0, 0], [2, 0, 2, 0]]}
+  b={[[2, 0, 0], [0, 2, 0], [1, 0, 0], [0, 1, 1]]}
+  op="dot"
+  names={["queries", "keys, on their side", "scores"]}
+  caption="Bottom left: 2 × 2 + 0 × 0 + 2 × 1 + 0 × 0 = 6. That’s how much “it” wants animal."
+/>
+
+Now three small things happen to the scores, one after the other.
+
+<Grid
+  label="From scores to shares"
+  grids={[
+    { name: "halve them", rows: [[1, 0, 0], [0, 1, 0], [3, 0, 0]] },
+    { name: "hide what’s ahead", rows: [[1, "−∞", "−∞"], [0, 1, "−∞"], [3, 0, 0]] },
+    { name: "softmax each row", rows: [[1, 0, 0], [0.27, 0.73, 0], [0.91, 0.05, 0.05]], as: "heat", range: [0, 1], digits: 2 },
+  ]}
+  signs={["→", "→"]}
+  caption="Each row of the last grid is one word’s attention, and it adds up to 1 (give or take the rounding)."
+/>
+
+**Halve them.** Longer lists give bigger scores, and softmax goes to extremes when scores are big. So you divide by the square root of how many numbers a key has. Ours has four, and the root of four is two. Skipping it matters more than it looks. With ten words and random lists of 768 numbers, the top word gets 96% of the attention by pure luck. With the division it’s 32%.
+
+**Hide what’s ahead.** A model that writes from left to right mustn’t see words it hasn’t written. Setting those scores to minus infinity makes their share exactly zero. This is called the **mask**. BERT, which only reads, doesn’t have one.
+
+## Mix the values
+
+The last step is a weighted average. Each word takes in everybody’s value, in the shares it just worked out.
+
+<Combine
+  label="Shares × values = what each word takes in"
+  a={[[1, 0, 0], [0.27, 0.73, 0], [0.91, 0.05, 0.05]]}
+  b={[[10, 0], [0, 10], [0, 0]]}
+  op="dot"
+  digits={2}
+  names={["shares", "values", "answer"]}
+  caption="The bottom row is the point of it all: “it” went in knowing nothing and came out as 9.1 parts animal and 0.5 parts street."
+/>
+
+## Now let PyTorch do it
+
+The same numbers. The lit lines are the whole of attention.
+
+```python file=attention.py mark=14-18
+import torch
+
+def grid(*rows):
+    return torch.tensor(rows).float()
+
+# alive, place, points back: for animal, street, it
+words = grid([1, 0, 0], [0, 1, 0], [1, 1, 1])
+
+query = words @ grid([1, 0, 0, 0], [0, 1, 0, 0], [1, -1, 2, 0])
+key = words @ grid([2, 0, 1, 0], [0, 2, 0, 1], [-2, -2, -1, 0])
+value = words @ grid([10, 0], [0, 10], [-10, -10])
+
+ahead = torch.ones(3, 3).triu(diagonal=1).bool()
+def attend(query, key, value):
+    scores = query @ key.T / key.shape[-1] ** 0.5
+    scores = scores.masked_fill(ahead, float("-inf"))
+    shares = scores.softmax(dim=-1)
+    return shares @ value
+
+answer = attend(query, key, value)
+for word, row in zip(["animal", "street", "it"], answer):
+    print(word, *[round(n, 1) for n in row.tolist()])
+```
+
+```output
+animal 10.0 0.0
+street 2.7 7.3
+it 9.1 0.5
+```
+
+Nobody writes it out like this at work, because PyTorch has it built in and much faster. Ours had better agree with theirs:
+
+```python after=attention.py
+import torch.nn.functional as F
+
+built_in = F.scaled_dot_product_attention
+theirs = built_in(query, key, value, is_causal=True)
+print(torch.allclose(attend(query, key, value), theirs))
+```
+
+```output
+True
+```
+
+<Key>Query meets key to get a score. Softmax turns scores into shares. The shares mix the values.</Key>
+
+As one line, it’s the most quoted formula in AI, and you’ve now done every piece of it:
+
+<Formula
+  tex="\text{attention} = \text{softmax}\left(\frac{\class{k1}{Q K^T}}{\sqrt{\class{k2}{d}}}\right) V"
+  keys={["Every query held against every key: the scores.", "How many numbers there are in a key. Ours had four."]}
+/>
+
+<Mistake title="“Somebody decides what each word should ask for.”">
+We did, for this page. In a real model the three grids start out random, and [training](/learn/ai/training-loop) sets them, like everything else. Nobody writes “look for something alive”. When people open up a trained model, some queries turn out to be about something you could name, and a lot of them don’t.
+</Mistake>
+
+<AtWork>
+The classic mistake is to leave out the mask, or point it the wrong way. Nothing crashes. The loss drops beautifully, far below anything you’ve seen, because each word can look at the very word it’s supposed to guess. Then you ask the model to write, and it’s hopeless.
+
+There’s a ten-second check. Change the last token of the input and run it again. If anything comes out different for the earlier tokens, they can see the future.
+</AtWork>
+
+<Quiz
+  question="You swap “animal” and “street” round, so “it” now reads street, animal, it. There’s nothing in the sums about position. What does “it” take in?"
+  options={[
+    "Exactly what it took in before",
+    "Mostly street, because street comes first now",
+    "Mostly street, because animal is nearer",
+  ]}
+  answer={0}
+  explain="The scores depend only on the lists. Same query, same keys, same shares, whatever order they’re in. That’s a real problem, since “dog bites man” isn’t “man bites dog”, and it takes another trick to fix."
+/>
+
+<Sources>
+- Google Research, [Transformer: A Novel Neural Network Architecture for Language Understanding](https://research.google/blog/transformer-a-novel-neural-network-architecture-for-language-understanding/) (2017): the animal, the street and the French.
+- Ashish Vaswani and others, [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (2017): the formula, the division by the square root, and the mask, in section 3.2.
+- PyTorch, [scaled_dot_product_attention](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html): the built-in one.
+</Sources>

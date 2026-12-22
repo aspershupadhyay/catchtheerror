@@ -1,0 +1,219 @@
+export const meta = {
+  slug: "monitoring-a-model",
+  title: "Monitoring a live model",
+  description:
+    "A model can answer every request, fast, and still be getting worse. Count what your server does, then catch the change in what people send it.",
+  seo: "Model monitoring and data drift, explained with real code",
+  question: "How do you notice a model getting worse after launch?",
+  answer:
+    "Not from errors or speed, because those stay normal. Keep count of what people send in, and compare it with what the model learned from. When the two move apart by more than chance can explain, somebody looks. If you can check answers against what really happened, do that too.",
+  learn: [
+    "add counters to a model that anybody can read",
+    "measure how far today’s input is from the training data",
+    "set an alarm that doesn’t ring for nothing",
+  ],
+  template: "build",
+  myth: "It was accurate when we launched it, so it’s accurate now.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Monitoring",
+  cover: { art: "decay", tone: "sky", title: "Monitoring", kicker: "all green, and getting worse" },
+};
+
+<Story when="April 2020" source="MIT Technology Review" href="https://www.technologyreview.com/2020/05/11/1001563/covid-pandemic-broken-ai-machine-learning-amazon-retail-fraud-humans-in-the-loop/">
+In one week of that month, the ten things people searched for most on Amazon were masks, toilet paper and things to clean with. Phone cases and Lego, the usual ones, had been knocked off the list in a few days.
+
+A company in India that sells sauces to shops had an AI deciding what to restock. Then orders started coming in bulk. “It was never trained on a spike like this, so the system was out of whack,” said the consultant they called in. Nothing had crashed. It went on giving answers, and they were wrong.
+</Story>
+
+A program that breaks tells you. A model that’s gone out of date carries on as if nothing had happened. How would you find out?
+
+<Guess
+  question="People type a name into our AI, and it says how much like a dinosaur it sounds. One week they start typing other animals, which it knows nothing about. Which of these numbers moved?"
+  options={["The share of requests that failed", "The time it took to answer", "Neither of them"]}
+  answer={2}
+  explain="Not one request failed, on any day, and each took about 85 millionths of a second. If those are the two charts on your wall, everything looks fine for as long as you care to watch."
+/>
+
+## Count what goes through
+
+Start with those two anyway, because one day they’ll be what breaks. Here’s our AI with counters on it. It adds up its own surprise at each letter, so a low number means “sounds like a dinosaur to me”.
+
+```python file=service.py mark=11-13
+from collections import Counter as Count
+from math import log
+from prometheus_client import Counter, Histogram
+
+after = {}
+for name in open("dinosaurs.txt").read().split():
+    text = ".." + name + "."
+    for i in range(2, len(text)):
+        after.setdefault(text[i - 2:i], Count())[text[i]] += 1
+
+failed = Counter("failed", "Names we couldn't answer")
+took = Histogram("took_seconds", "Time to answer", buckets=[.001, .1])
+typed = Counter("typed", "Letters people typed", ["letter"])
+
+@took.time()
+@failed.count_exceptions()
+def surprise(name):
+    for letter in name:
+        typed.labels(letter).inc()
+    text, costs = ".." + name + ".", []
+    for i in range(2, len(text)):
+        row = after.get(text[i - 2:i], Count())
+        costs.append(-log((row[text[i]] + 1) / (row.total() + 27)))
+    return sum(costs) / len(costs)
+```
+
+```python file=look.py
+from prometheus_client import generate_latest
+from service import surprise
+
+for name in ["triceratops", "velociraptor", "mammuthus"]:
+    print(f"{name}: {surprise(name):.2f}")
+
+wanted = ("failed_total", "took_seconds_count",
+          'took_seconds_bucket{le="0.001"}',
+          'typed_total{letter="t"}')
+for line in generate_latest().decode().splitlines():
+    if line.startswith(wanted):
+        print(line)
+```
+
+```output
+triceratops: 1.46
+velociraptor: 1.86
+mammuthus: 2.42
+failed_total 0.0
+took_seconds_bucket{le="0.001"} 3.0
+took_seconds_count 3.0
+typed_total{letter="t"} 4.0
+```
+
+It knows a mammoth isn’t one of its own. The lines under it are for a page called `/metrics`: nothing failed, three were asked, and all three took less than a thousandth of a second. A program called **Prometheus** reads that page every few seconds, keeps the history, and rings somebody when a number goes where it shouldn’t. The last counter is the one most people leave out. It counts what came in.
+
+## All green, and getting worse
+
+We made up three weeks of visitors, 200 a day, typing real names. For the first week they all want dinosaurs. From day 8, one more in every ten wants some other animal.
+
+<LineChart
+  label="How surprised our AI was by what people typed"
+  data={[[1, 1.87], [2, 1.97], [3, 1.86], [4, 1.87], [5, 1.86], [6, 1.9], [7, 1.86], [8, 1.96], [9, 2.05], [10, 2.09], [11, 2.15], [12, 2.35], [13, 2.38], [14, 2.4], [15, 2.49], [16, 2.53], [17, 2.72], [18, 2.68], [19, 2.63], [20, 2.66], [21, 2.68]]}
+  x="day"
+  y="surprise"
+  from={1.6}
+  to={2.8}
+  note={{ at: 8, text: "The change starts" }}
+  caption="Lower is better. The model’s file hasn’t changed by a single byte. The people in front of it have."
+/>
+
+We could draw that because our AI can mark its own work: the name you type is also the right answer. Most models can’t. If yours decides who gets a loan, you find out whether it was right in a year or two. So you watch the other end, and check if what’s coming in still looks like what it learned from.
+
+## How far from normal is today?
+
+You’ve already met the tool for this. [KL divergence](/learn/ai/kl-divergence) says how much it costs to believe one set of chances when another is true. Here we believe the letters in our dinosaur list, and the truth is whatever people typed today. In this job it’s called **drift**.
+
+```python file=drift.py
+from collections import Counter
+from math import log2
+
+usual = open("dinosaurs.txt").read().split()
+
+def shares(names):
+    seen = Counter("".join(names))
+    return {c: (seen[c] + 1) / (seen.total() + 26)
+            for c in "abcdefghijklmnopqrstuvwxyz"}
+
+learned = shares(usual)
+
+def drift(names):
+    today = shares(names)
+    return sum(p * log2(p / learned[c]) for c, p in today.items())
+```
+
+It’s never exactly zero. Two hundred names won’t have the same letters as 1,280, even on a quiet day. So before you can ring a bell you need to know how much it wobbles when nothing’s wrong. You can find out by drawing 200 of the usual names, 500 times over:
+
+```python file=days.py mark=6-8
+import random
+from drift import drift, usual
+
+others = open("animals.txt").read().split()
+random.seed(1)
+calm = sorted(drift(random.choices(usual, k=200))
+              for _ in range(500))
+limit = calm[494]      # 99 quiet days in 100 stay under this
+print(f"limit {limit:.3f}")
+
+for day in range(1, 22):
+    mix = max(0, day - 7) / 10     # from day 8, one more in ten
+    today = [random.choice(others if random.random() < mix
+                           else usual) for _ in range(200)]
+    if day % 4 == 1:
+        now = drift(today)
+        print(f"day {day}: {now:.3f}", "ALARM" * (now > limit))
+```
+
+```output
+limit 0.013
+day 1: 0.011
+day 5: 0.007
+day 9: 0.014 ALARM
+day 13: 0.053 ALARM
+day 17: 0.111 ALARM
+day 21: 0.118 ALARM
+```
+
+It rings on day 9, with eight visitors in ten still asking for dinosaurs. How early you hear about it depends on how many names you look at each time:
+
+<Knob
+  label="How many names do you need before you believe it?"
+  knob="Names in each check"
+  start={0}
+  stops={[
+    { at: "20", data: [[1, 0.078], [2, 0.06], [3, 0.055], [4, 0.059], [5, 0.046], [6, 0.062], [7, 0.031], [8, 0.048], [9, 0.07], [10, 0.062], [11, 0.095], [12, 0.071], [13, 0.12], [14, 0.108], [15, 0.132], [16, 0.148], [17, 0.137], [18, 0.134], [19, 0.167], [20, 0.215], [21, 0.132]], says: "Too few. The line’s so jumpy that anything under 0.128 could be chance, and the alarm doesn’t ring until day 15. By then most visitors have changed." },
+    { at: "50", data: [[1, 0.021], [2, 0.028], [3, 0.025], [4, 0.028], [5, 0.027], [6, 0.025], [7, 0.03], [8, 0.025], [9, 0.035], [10, 0.055], [11, 0.031], [12, 0.041], [13, 0.087], [14, 0.038], [15, 0.1], [16, 0.109], [17, 0.15], [18, 0.156], [19, 0.131], [20, 0.163], [21, 0.136]], says: "The alarm’s at 0.055 and first rings on day 13. Then it goes quiet for a day, which is how alarms get ignored." },
+    { at: "200", data: [[1, 0.011], [2, 0.009], [3, 0.008], [4, 0.008], [5, 0.007], [6, 0.006], [7, 0.008], [8, 0.005], [9, 0.014], [10, 0.012], [11, 0.015], [12, 0.04], [13, 0.053], [14, 0.047], [15, 0.065], [16, 0.075], [17, 0.111], [18, 0.101], [19, 0.108], [20, 0.117], [21, 0.118]], says: "The alarm’s at 0.013. It rings on day 9, when two visitors in ten have changed, and every day from day 11." },
+    { at: "1,000", data: [[1, 0.002], [2, 0.001], [3, 0.001], [4, 0.002], [5, 0.001], [6, 0.002], [7, 0.001], [8, 0.002], [9, 0.005], [10, 0.018], [11, 0.022], [12, 0.024], [13, 0.044], [14, 0.06], [15, 0.064], [16, 0.085], [17, 0.122], [18, 0.113], [19, 0.126], [20, 0.118], [21, 0.121]], says: "Flat as a table while nothing’s wrong, so the alarm can sit at 0.003. It rings on day 9 and never stops." },
+  ]}
+  x="day"
+  y="drift"
+  from={0}
+  to={0.3}
+  caption="The same three weeks each time. The change starts on day 8. With few names in a check, chance alone makes the letters look different."
+/>
+
+<Key>A model can be up, fast and wrong. Watch what people send it, and compare that with what it learned from.</Key>
+
+<Mistake title="“It was accurate when we launched it, so it’s accurate now.”">
+The file’s the same, so it’s natural to think the results are too. But the score you measured was for the questions people asked back then. Google’s guide for its own teams has a rule for this, “Watch for silent failures”, and says it matters more here than with other software. When its data goes stale a model doesn’t stop. It stays “reasonably good, decaying gradually”.
+</Mistake>
+
+## An alarm only means “look”
+
+In the same spring, a company whose AI spots card fraud was hardly touched. People were buying less, but in the way they always had. If you retrain at the first bell, you might teach your model one strange month.
+
+<AtWork>
+When the bell rings, don’t start with the charts. Open the last twenty things people sent and read them. It takes two minutes, and most of the time you’ll see it: another language, a new product, a form that’s started sending everything in capitals.
+
+So keep a sample of what comes in, with the model’s version next to it. If people type anything private, say that you keep it, strip out what you don’t need, and delete it on a date.
+</AtWork>
+
+<Quiz
+  question="Drift has been flat for months. At 14:00 today it jumped to ten times normal, in one step, and it’s staying there. What’s the likeliest cause?"
+  options={[
+    "People’s interests have changed",
+    "Something that feeds the model broke or was updated",
+    "The model has forgotten what it learned",
+  ]}
+  answer={1}
+  explain="Crowds change over days, even in a pandemic. A clean step at one moment is nearly always a machine: an app update, a field that’s suddenly empty, metres turned into feet. Look at what was released at 14:00 before you retrain anything."
+/>
+
+<Sources>
+- Will Douglas Heaven, [Our weird behavior during the pandemic is messing with AI models](https://www.technologyreview.com/2020/05/11/1001563/covid-pandemic-broken-ai-machine-learning-amazon-retail-fraud-humans-in-the-loop/), MIT Technology Review (11 May 2020): the searches, the sauces and the fraud company.
+- Martin Zinkevich, [Rules of Machine Learning](https://developers.google.com/machine-learning/guides/rules-of-ml), Google: rule 10, on silent failures.
+- Prometheus, [Overview](https://prometheus.io/docs/introduction/overview/) and [Alerting](https://prometheus.io/docs/practices/alerting/): how it collects numbers, and why to have as few alarms as you can.
+- Paleobiology Database, [every animal genus on record](https://paleobiodb.org): what our visitors typed. CC BY 4.0. The visitors are made up, and the numbers are from the code above.
+</Sources>

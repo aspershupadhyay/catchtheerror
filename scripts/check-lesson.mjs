@@ -1,0 +1,97 @@
+// Checks lessons the way an editor would, one line for each thing to fix: the settings and the house rules (the same ones
+// the Studio uses), the plain-text version, glossary words, the voice, and with --links every address in it.
+//
+// Usage: node --no-warnings scripts/check-lesson.mjs [--links] <slug…>   (no slug: all of them)
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const root = join(import.meta.dirname, "..");
+registerHooks({
+  resolve: (name, context, next) =>
+    next(name.startsWith("@/") ? pathToFileURL(join(root, `${name.slice(2)}.ts`)).href : /^\.\.?\/[\w/-]+$/.test(name) ? `${name}.ts` : name, context),
+});
+const { checkLessonMeta, parseLesson } = await import("../lib/content-schema.ts");
+const { houseRules, lessonStats } = await import("../lib/lesson-rules.ts");
+const { plainLesson } = await import("../lib/markdown.ts");
+const { TERMS } = await import("../lib/glossary.ts");
+
+const args = process.argv.slice(2);
+const slugs = args.filter((a) => !a.startsWith("--"));
+// LESSON_DIR looks somewhere else, for drafts
+const dir = process.env.LESSON_DIR ?? join(root, "content/lessons");
+const all = [...readdirSync(join(root, "content/lessons")), ...readdirSync(dir)].map((f) => f.replace(/\.mdx$/, ""));
+const terms = new Set(TERMS.map((t) => t.id));
+
+// Words and habits that make writing sound like nobody wrote it
+const VOICE = [
+  [/—/g, "a long dash: use a comma, a full stop or brackets"],
+  [/\b(delve|crucial|pivotal|leverag\w+|seamless\w*|robust|cutting-edge|game.chang\w+|unlock\w*|harness\w*|elevate\w*|realm|tapestry|testament|landscape|embark|empower\w*|supercharg\w+|revolutioni[sz]\w+|groundbreaking|utili[sz]e\w*|myriad|plethora)\b/gi, "a word nobody says out loud"],
+  [/\b(in this lesson|in conclusion|it'?s worth noting|it is important to note|let'?s dive|dive in|deep dive|buckle up|without further ado|in today'?s|ever-evolving|at its core|think of it as|simply put|the bottom line)\b/gi, "filler"],
+  [/\bnot (just|only|merely)\b[^.!?\n]{2,60}\b(but|it'?s|also)\b/gi, "“not just X but Y”: say the thing itself"],
+  [/(^|[\s(])'[A-Za-z]|[A-Za-z]'(s|t|re|ll|ve|d|m)\b/g, "a straight apostrophe: use ’"],
+  [/\b(TODO|TBD|FIXME|lorem|[A-Z]+_HERE)\b/g, "unfinished"],
+];
+
+let wrong = 0;
+const links = new Map();
+for (const slug of slugs.length ? slugs : all) {
+  const say = (what) => (wrong++, console.log(`✗ ${slug}: ${what}`));
+  const file = join(dir, `${slug}.mdx`);
+  if (!existsSync(file)) {
+    say("no such file");
+    continue;
+  }
+  let meta, body;
+  try {
+    ({ meta, body } = parseLesson(readFileSync(file, "utf8")));
+  } catch (e) {
+    say(`can't be read: ${e.message}`);
+    continue;
+  }
+  if (meta.slug !== slug) say(`the slug in its settings is "${meta.slug}"`);
+  for (const p of checkLessonMeta(meta)) say(p);
+  for (const r of houseRules(meta, body)) if (!r.ok) say(`${r.label}. ${r.hint}`);
+  try {
+    plainLesson(body, (p) => p);
+  } catch (e) {
+    say(e.message);
+  }
+  for (const m of body.matchAll(/<(?:Term|Word) id="([^"]*)"/g)) if (!terms.has(m[1])) say(`"${m[1]}" isn't in the glossary`);
+  for (const m of body.matchAll(/\]\(\/learn\/[\w-]+\/([\w-]+)/g)) if (!all.includes(m[1])) say(`links to a lesson that isn't there: ${m[1]}`);
+  for (const m of body.matchAll(/src: "(\/lessons\/[^"]+)"/g)) if (!existsSync(join(root, "public", m[1]))) say(`no picture at public${m[1]}`);
+  // the words people read: no code, no addresses, no attribute names, and no titles in the sources, which aren't our words
+  const own = body.replace(/<Sources>[\s\S]*?<\/Sources>/, (s) => s.replace(/\[[^\]]*\]\([^)]*\)/g, " "));
+  const prose = [own.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ").replace(/\]\([^)]*\)/g, "]").replace(/(href|src|code|f|tex)="[^"]*"/g, " ").replace(/(code|src|f): "[^"]*"/g, " ").replace(/<M tex=[^>]*>/g, " "), meta.title, meta.description, meta.question, meta.answer, ...(meta.learn ?? []), meta.myth ?? ""].join("\n");
+  for (const [re, why] of VOICE) {
+    const hits = [...prose.matchAll(re)].map((m) => m[0].trim());
+    if (hits.length) say(`${why}: ${[...new Set(hits)].slice(0, 5).map((h) => `“${h}”`).join(", ")}`);
+  }
+  for (const [i, block] of body.split(/^```/m).entries()) if (i % 2 && !/^(\w+)?[^\n]*\n[\s\S]/.test(block)) say("an empty code block");
+  const s = lessonStats(body);
+  if (meta.template !== "play" && s.words < 420) say(`only ${s.words} words: too thin to teach it`);
+  if (s.words > 1500) say(`${s.words} words: two lessons, or cut it`);
+  if (s.keys > 2) say(`${s.keys} key ideas: one or two`);
+  for (const m of body.matchAll(/https?:\/\/[^\s)"'<>]+/g)) (links.get(m[0]) ?? links.set(m[0], new Set()).get(m[0])).add(slug);
+}
+
+if (args.includes("--links")) {
+  const queue = [...links].filter(([u]) => !/example\.com|localhost|127\.0\.0\.1/.test(u));
+  const look = async ([url, where]) => {
+    const get = (method) => fetch(url, { method, redirect: "follow", signal: AbortSignal.timeout(20000), headers: { "user-agent": "Mozilla/5.0 (compatible; link check)" } });
+    try {
+      let r = await get("HEAD");
+      if (r.status >= 400) r = await get("GET");
+      // some sites turn every program away, whether or not the page is there
+      if ([401, 403, 405, 406, 418, 429, 503, 999].includes(r.status)) console.log(`? ${[...where].join(", ")}: ${url} won’t say (${r.status}), look at it yourself`);
+      else if (r.status >= 400) (wrong++, console.log(`✗ ${[...where].join(", ")}: ${url} answers ${r.status}`));
+    } catch (e) {
+      console.log(`? ${[...where].join(", ")}: ${url} didn’t answer (${e.cause?.code ?? e.name})`);
+    }
+  };
+  await Promise.all(Array.from({ length: 12 }, async () => { while (queue.length) await look(queue.pop()); }));
+  console.log(`${links.size} addresses`);
+}
+console.log(wrong ? `${wrong} to fix` : "nothing to fix");
+process.exit(wrong ? 1 : 0);

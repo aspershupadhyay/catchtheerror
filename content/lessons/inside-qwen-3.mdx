@@ -1,0 +1,157 @@
+export const meta = {
+  slug: "inside-qwen-3",
+  title: "Inside Qwen 3",
+  description:
+    "Qwen 3 came in eight sizes from one recipe. We read all eight config files, counted every number, and found where the counts and the files disagree.",
+  seo: "Inside Qwen 3: one design at eight sizes",
+  question: "What does one design look like at eight different sizes?",
+  answer:
+    "Mostly the same parts, scaled two ways: more layers and wider ones. The word list stays the same size, so in the smallest model it’s a quarter of everything and in the biggest it’s almost nothing. The two biggest swap the one feed-forward block for 128 small experts.",
+  learn: [
+    "read the sizes of a model family from its config files",
+    "count a model’s numbers and check them against the files",
+    "say what Qwen published about Qwen 3, and what it didn’t",
+  ],
+  template: "idea",
+  myth: "A model’s name tells you its size.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Qwen 3",
+  cover: { art: "network", tone: "clay", title: "Inside Qwen 3", kicker: "one recipe, eight sizes" },
+};
+
+<Story when="29 April 2025" source="Qwen3: Think Deeper, Act Faster" href="https://qwenlm.github.io/blog/qwen3/">
+Alibaba’s Qwen team released eight models in one go: six ordinary ones from 0.6 billion numbers to 32 billion, and two mixtures of experts, with 30 billion and 235 billion. All eight could be downloaded and used for anything, under the Apache 2.0 licence, and each could be told to think step by step or answer straight away.
+
+The announcement claimed that “even a tiny model like Qwen3-4B can rival the performance of Qwen2.5-72B-Instruct”, its own model from the year before, eighteen times bigger.
+</Story>
+
+What does one design look like at eight different sizes? Eight models built the same way, at the same time, are a rare chance to see what changes as a model grows and what doesn’t.
+
+<Guess
+  question="Every Qwen 3 model knows the same 151,936 tokens, and keeps a row of numbers for each. In the smallest, Qwen3-0.6B, what share of all its numbers is that word list?"
+  min={0}
+  max={100}
+  start={5}
+  answer={26}
+  unit="%"
+  explain="26%. A quarter of the smallest model is spent on knowing which tokens exist, before it has learned anything about how they go together. In the biggest it’s half of one percent."
+/>
+
+## Eight sizes, one recipe
+
+Here’s what the eight config.json files on Hugging Face say:
+
+<DataTable
+  cols={["Model", "Layers", "Width", "Block"]}
+  rows={[
+    ["0.6B", "28", "1,024", "3,072"],
+    ["1.7B", "28", "2,048", "6,144"],
+    ["4B", "36", "2,560", "9,728"],
+    ["8B", "36", "4,096", "12,288"],
+    ["14B", "40", "5,120", "17,408"],
+    ["32B", "64", "5,120", "25,600"],
+    ["30B-A3B", "48", "2,048", "8 × 768"],
+    ["235B-A22B", "94", "4,096", "8 × 1,536"],
+  ]}
+  caption="Block is how wide the feed-forward block is; for the mixtures, 8 experts picked from 128, each that wide. Attention heads go from 16 to 64, but the sets of keys and values stay at 8, and 4 in the mixtures. Every model has the same 151,936 tokens. The three smallest use one word list for reading and writing; the rest keep two."
+/>
+
+Read down the columns and the recipe shows. They grew the models both deeper and wider, but never past eight sets of keys and values, so the memory each token needs while the model reads grows slowly. The 14B and 32B have the same width: the bigger one is deeper, with wider feed-forward blocks. And the mixtures use many small experts and pick eight, with no shared expert, which the report says is a change from their earlier mixture.
+
+## Count it yourself
+
+Each layer is attention plus a feed-forward block of three grids. Add the word lists and you have the whole model. Here are all eight, from the configs:
+
+```python file=qwen.py
+V, hd = 151936, 128
+# width, layers, heads, key-value heads, block, experts, tied
+sizes = {
+    "0.6B": (1024, 28, 16, 8, 3072, None, 1),
+    "1.7B": (2048, 28, 16, 8, 6144, None, 1),
+    "4B": (2560, 36, 32, 8, 9728, None, 1),
+    "8B": (4096, 36, 32, 8, 12288, None, 0),
+    "14B": (5120, 40, 40, 8, 17408, None, 0),
+    "32B": (5120, 64, 64, 8, 25600, None, 0),
+    "30B-A3B": (2048, 48, 32, 4, 768, (128, 8), 0),
+    "235B-A22B": (4096, 94, 64, 4, 1536, (128, 8), 0),
+}
+for name, (d, L, h, kv, ffn, moe, tied) in sizes.items():
+    attention = d * hd * (2 * h + 2 * kv) + 2 * hd + 2 * d
+    many, used = moe or (1, 1)
+    router = d * many if moe else 0
+    layer = attention + many * 3 * d * ffn + router
+    words = V * d * (1 if tied else 2)
+    total = L * layer + words + d
+    active = total - L * (many - used) * 3 * d * ffn
+    print(f"{name:>9}: {total:>15,} {active / 1e9:6.1f}")
+```
+
+```output
+     0.6B:     596,049,920    0.6
+     1.7B:   1,720,574,976    1.7
+       4B:   4,022,468,096    4.0
+       8B:   8,190,735,360    8.2
+      14B:  14,768,307,200   14.8
+      32B:  32,762,123,264   32.8
+  30B-A3B:  30,532,122,624    3.4
+235B-A22B: 235,093,634,560   22.2
+```
+
+The second column is billions of numbers used per token. For the mixtures, that’s 3.4 and 22.2, which the names round to A3B and A22B.
+
+Then we checked against what Hugging Face counts in the files themselves. Six match to the last number. The two smallest don’t: the files hold 751,632,384 and 2,031,739,904. The difference is exactly one word list each. The config says to use one copy for reading and writing, but the files store two. We read three rows of each from the 0.6B’s file and they were identical, so it’s a spare copy, and it makes the download a quarter bigger.
+
+<Bars
+  label="How much of each model is its word list"
+  rows={[
+    { label: "0.6B", value: 26.1 },
+    { label: "1.7B", value: 18.1 },
+    { label: "4B", value: 9.7 },
+    { label: "8B", value: 15.2 },
+    { label: "14B", value: 10.5 },
+    { label: "32B", value: 4.7 },
+    { label: "30B-A3B", value: 2.0 },
+    { label: "235B-A22B", value: 0.5 },
+  ]}
+  unit="%"
+  caption="Worked out from the configs, counting the word list once if it’s shared and twice if not. The 8B jumps back up because it stops sharing."
+/>
+
+<Key>A family of models is one recipe turned up. The config files give you every size exactly, and counting them is the quickest check on what you’re told.</Key>
+
+## What Qwen told us, and what it didn’t
+
+Two weeks later, Qwen published a technical report. It says what the models are made of and how they were trained: 36 trillion tokens in 119 languages and dialects, then four stages of post-training for the flagship models. The smaller ones skipped most of that and were taught by the bigger ones, learning to copy their scores for each next token. The report says that took about a tenth of the computing.
+
+It doesn’t say where the 36 trillion tokens came from, beyond kinds of text, or how much computing any of it took. The claim about the 4B rivalling last year’s 72B rests on Qwen’s own tests.
+
+<Mistake title="“A model’s name tells you its size.”">
+Names round, and they count different things. Qwen3-0.6B has 596 million numbers by its own design and 752 million in its files. Qwen3-30B-A3B has 30.5 billion numbers and uses 3.4 billion of them per token. The 235B uses 22. The config has the exact numbers, so count from that.
+</Mistake>
+
+<AtWork>
+To choose a size, work out the memory first: numbers times bytes each, so the 8B at 16 bits is about 16 GB before it reads a word. Then look at the config for what it costs to run, not just to store: layers, width and, for a mixture, the experts per token. And check whether the word list is shared. In a small model it can be a quarter of the bill.
+</AtWork>
+
+Qwen changed its mind about one thing within three months. In July 2025 it released new versions of the 235B as two separate models, one that thinks and one that doesn’t, instead of one that does both. It has kept releasing since: in December 2026, the first open model of its fourth generation, Qwen4-35B-A3B, was built on a different kind of attention for inputs of a million tokens.
+
+<Quiz
+  question="Two models in a family have the same width, 5,120. One has 40 layers and the other 64. Which is bigger, and where does the extra go?"
+  options={[
+    "The 64-layer one: more layers, each about the same size",
+    "They’re the same size, because the width is the same",
+    "The 40-layer one, because it has fewer layers to share the numbers",
+  ]}
+  answer={0}
+  explain="Width sets the size of each layer, so more layers means more numbers. In Qwen 3 the 32B also has wider feed-forward blocks, so it’s more than 64/40 times the 14B."
+/>
+
+<Sources>
+- Qwen Team, [Qwen3: Think Deeper, Act Faster](https://qwenlm.github.io/blog/qwen3/) (2025): the eight models, the licence, and the claim about the 4B.
+- An Yang and others, [Qwen3 Technical Report](https://arxiv.org/abs/2505.09388) (2025): the architecture, no shared experts, 36 trillion tokens, 119 languages, and teaching the small models with the big ones.
+- Qwen, the eight config.json files and their counts on Hugging Face, such as [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) (2025), read in December 2026.
+- Qwen, [Qwen3-235B-A22B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507) (2025): the model that only answers straight away.
+- Qwen, [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (2026): where it stands now.
+</Sources>

@@ -1,0 +1,192 @@
+export const meta = {
+  slug: "adversarial-examples",
+  title: "Adversarial examples",
+  description:
+    "Two pictures of a dinosaur that look the same to you. A network calls one a comic book and the other a pug. See how it’s done, and do it yourself.",
+  seo: "Adversarial examples: fooling an image network",
+  question: "How can an invisible change turn a panda into a gibbon?",
+  answer:
+    "A picture is hundreds of thousands of numbers, and a network adds them all up. Nudge every one by an amount too small to see, each in the direction that helps the wrong answer, and the nudges add up to a different result. Random nudges of the same size cancel out.",
+  learn: [
+    "fool a well-known image network with a few lines of PyTorch",
+    "explain why random speckle does nothing and an aimed nudge does everything",
+    "say when this is a real danger and when it isn’t",
+  ],
+  template: "idea",
+  myth: "Networks get confused by noise.",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Adversarial examples",
+  cover: { art: "shares", tone: "rose", title: "It’s a pug", kicker: "a change you can’t see" },
+};
+
+<Story when="20 December 2014" source="Goodfellow, Shlens and Szegedy" href="https://arxiv.org/abs/1412.6572">
+Three researchers at Google showed a network a photo of a panda. “Panda”, it said, 57.7% sure.
+
+Then they changed the photo. Every pixel moved, but only by the smallest step an ordinary picture file can store, so the two photos look exactly alike. This time the network said “gibbon”, and it was 99.3% sure.
+</Story>
+
+You can do this to nearly any picture. We’ll do it to a dinosaur.
+
+<Guess
+  question="We showed this site’s stegosaurus to ResNet-18, a network that knows 1,000 kinds of thing. It said “comic book”, 46% sure, and that’s fair for a drawing. Now we move every pixel by at most 2 steps out of 255. What does it say?"
+  options={["Still a comic book, a bit less sure", "It gives up: no answer over 5%", "A pug, and it’s certain"]}
+  answer={2}
+  explain="99.5% certain. We picked pug because we felt like it. Toaster worked too."
+/>
+
+<Photos
+  label="Nice dog"
+  items={[
+    { src: "/lessons/adversarial-examples-before.webp", alt: "A drawing of a purple stegosaurus in front of a pale sun and palm trees", w: 216, h: 216, note: "“Comic book”, 46%" },
+    { src: "/lessons/adversarial-examples-change.webp", alt: "Bright speckle in every colour, with faint swirls in it", w: 216, h: 216, note: "The change, 64 times stronger so you can see it" },
+    { src: "/lessons/adversarial-examples-after.webp", alt: "The same purple stegosaurus. It looks identical to the first picture", w: 216, h: 216, note: "“Pug”, 99.5%" },
+  ]}
+  caption="Look as hard as you like. No number in the third picture is more than 2 away from the first."
+/>
+
+Those are the real files. Save the [first](/lessons/adversarial-examples-before.webp) and the [last](/lessons/adversarial-examples-after.webp), and you can check both with the code further down.
+
+## Small pushes that all agree
+
+Inside, a network is mostly multiplying inputs by weights and [adding up](/learn/ai/dot-products). Here’s one tiny sum with four inputs. We move each input by 1. In the first column we choose the direction by looking at the weight: up if it’s positive, down if it’s negative. In the second we toss a coin.
+
+<Combine
+  label="Four nudges, aimed and not aimed"
+  a={[[3, -2, 4, -1]]}
+  b={[[1, 1], [-1, 1], [1, -1], [-1, -1]]}
+  op="dot"
+  names={["weights", "aimed, random", "push"]}
+  caption="Made-up weights. Tap the 10, then the −2. Aimed, every piece of the sum is positive. At random, they mostly cancel."
+/>
+
+With four inputs, that’s 10 against −2. The stegosaurus has 139,968: a red, a green and a blue number for each of its 46,656 pixels. So we measured the same two things on the real network.
+
+<DataTable
+  cols={["Move every number by up to 2 steps", "Change in the pug score"]}
+  rows={[
+    ["The one that matters most, on its own", "0.002"],
+    ["All of them, at random", "about 0.05"],
+    ["All of them, each the way that helps", "16.2"],
+  ]}
+  mark={2}
+  caption="ResNet-18 on our stegosaurus, worked out from the slope at each pixel. “Comic book” was ahead by 8.8."
+/>
+
+No single number matters, and a lead of 8.8 looks safe. But 139,968 of them pulling the same way is more than enough.
+
+How do you know which way each one should go? You already have the tool. [Backpropagation](/learn/ai/backpropagation) works out which way to move each *weight* to make the loss smaller. Ask it about the *pixels* instead, and leave the weights alone.
+
+<Formula
+  tex="\text{change} = \class{k1}{\varepsilon} \times \text{sign}(\class{k2}{\text{slope}})"
+  keys={[
+    "How far each number may move. For our pug it was 2 steps of 255.",
+    "The slope of the loss for each pixel. Only its sign gets used: up or down.",
+  ]}
+/>
+
+That’s the whole **fast gradient sign method**, from the panda paper. One step of it will spoil an answer. To choose *which* wrong answer comes out, take twenty small steps, each one downhill towards “pug”.
+
+```python file=look.py
+import torch
+from PIL import Image
+from torchvision import models
+from torchvision.transforms import functional as F
+
+kind = models.ResNet18_Weights.DEFAULT
+net = models.resnet18(weights=kind).eval()
+names = kind.meta["categories"]
+
+def scores(x):
+    x = x.clamp(0, 1)  # stay inside what a picture can hold
+    mean, spread = [.485, .456, .406], [.229, .224, .225]
+    return net(F.normalize(x, mean, spread))
+
+def says(x):
+    chance, i = scores(x).softmax(1)[0].max(0)
+    return f"{names[i]}, {chance.item():.1%}"
+
+photo = Image.open("adversarial-examples-before.webp")
+x = F.to_tensor(photo.convert("RGB"))[None]
+print(says(x))
+```
+
+```output
+comic book, 46.1%
+```
+
+```python file=fool.py after=look.py mark=7-8
+most = 2 / 255
+pug = torch.tensor([names.index("pug")])
+change = torch.zeros_like(x, requires_grad=True)
+for step in range(20):
+    guess = scores(x + change)
+    loss = torch.nn.functional.cross_entropy(guess, pug)
+    slope, = torch.autograd.grad(loss, change)
+    change.data -= most / 4 * slope.sign()
+    change.data.clamp_(-most, most)
+print(says(x + change))
+```
+
+```output
+pug, 99.3%
+```
+
+Rounded to whole steps and saved as a file, the way you see it at the top, it’s 99.5%.
+
+## How little does it take?
+
+Our dinosaur might have been an easy one. So we took 300 real photos, and changed each of them with a single step of the method, by more and more. The dashed line is the same amount of change in random directions.
+
+<LineChart
+  label="Photos ResNet-18 still gets right, out of 100"
+  series={[
+    { name: "aimed", data: [[0, 64.3], [1, 6], [2, 2.3], [4, 2]] },
+    { name: "random", data: [[0, 64.3], [1, 63.3], [2, 63], [4, 62.7]] },
+  ]}
+  x="how far each number may move, out of 255"
+  y="right"
+  digits={0}
+  from={0}
+  to={100}
+  note={{ at: 1, text: "One step: 64 becomes 6" }}
+  caption="Nobody can see a change of one step in 255. It’s the smallest a normal picture file can hold, and it was enough for nine photos out of ten that the network used to get right."
+  source="our run: 300 photos from Imagenette, 160 pixels across, picking from all 1,000 kinds"
+/>
+
+<Mistake title="“Networks get confused by noise.”">
+They’re good with a bit of noise. Look at the dashed line: random speckle hardly touched it. What fools them is a change that somebody worked out, using the network’s own slopes. If you test a model by throwing random damage at it, it’ll pass, and you’ll have learned nothing about this.
+</Mistake>
+
+<Key>A tiny nudge does nothing. A hundred thousand tiny nudges, all aimed the same way, can make a network say anything.</Key>
+
+## Does it work out in the world?
+
+To aim, you need the slopes, so you need the network. That sounds like a safe place to hide, but it isn’t quite: people found early on that a picture made to fool one network often fools another. Not always. We showed our pug to GoogLeNet, and it still said comic book.
+
+It doesn’t have to be invisible, either. In 2018 a group of researchers put a few black and white stickers on a real stop sign, made to pass for graffiti. Filmed from a moving car, the sign was read as “speed limit 45” in 84.8% of the frames.
+
+<AtWork>
+This matters when somebody gains by fooling your model: filters for banned pictures, checks on ID photos, anything that decides about money. If nobody gains, spend your week on blurry photos and bad light instead. They’ll cost you more.
+
+If somebody does, run those ten lines against your own model before they do. And don’t relax if something harmless seems to stop it. We saved our pug as an ordinary JPEG and it turned back into a comic book. An attacker who knows you do that will plan for it, and [the next lesson](/learn/ai/adversarial-training) is about people who found that out.
+</AtWork>
+
+<Quiz
+  question="You add random speckle to 1,000 photos, and your model’s score hardly drops. What do you know now?"
+  options={[
+    "It’s safe from adversarial examples",
+    "It copes with random speckle, and that’s all",
+    "It isn’t really looking at the pixels",
+  ]}
+  answer={1}
+  explain="Random nudges cancel each other out, so nearly any network passes that test. An attacker doesn’t choose at random. To find out about attacks, you have to attack it."
+/>
+
+<Sources>
+- Ian Goodfellow, Jonathon Shlens and Christian Szegedy, [Explaining and Harnessing Adversarial Examples](https://arxiv.org/abs/1412.6572) (2014): the panda, the fast gradient sign method, and why small pushes add up.
+- Christian Szegedy and others, [Intriguing properties of neural networks](https://arxiv.org/abs/1312.6199) (2013): the first of these found in image networks, and that one picture can fool several.
+- Kevin Eykholt and others, [Robust Physical-World Attacks on Deep Learning Models](https://arxiv.org/abs/1707.08945) (2018): the stickers on the stop sign.
+- fast.ai, [Imagenette](https://huggingface.co/datasets/frgfm/imagenette): the 300 photos. The dinosaur is ours, and so are the scores.
+</Sources>

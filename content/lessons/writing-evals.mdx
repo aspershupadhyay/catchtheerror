@@ -1,0 +1,252 @@
+export const meta = {
+  slug: "writing-evals",
+  title: "Writing your own evals",
+  description:
+    "New York’s city chatbot told businesses to break the law. Write twenty questions and a loop, and find out what yours gets wrong before anybody else does.",
+  seo: "How to write your own evals for an AI model",
+  question: "How do you know a model is good at your task, not just at tests?",
+  answer:
+    "You write the test yourself: twenty or so real questions with the right answers beside them, and a small program that asks each one and marks it. Then you read what it got wrong, and run it again every time you change something.",
+  learn: [
+    "write a first eval: twenty cases, a checker and a score",
+    "spot a bot that’s only saying yes to everything",
+    "tell whether a change helped when the score hasn’t moved",
+  ],
+  template: "build",
+  myth: "I tried it a few times and it was fine.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Writing evals",
+  cover: { art: "pieces", tone: "sage", title: "Your own exam", kicker: "twenty questions, one loop" },
+};
+
+<Story when="29 March 2024" source="The Markup" href="https://themarkup.org/artificial-intelligence/2024/03/29/nycs-ai-chatbot-tells-businesses-to-break-the-law">
+New York City had a chatbot to help people run a business by the rules. Reporters asked it some ordinary questions. Can a boss take a cut of the staff’s tips? Yes, it said. Can a restaurant refuse cash? Yes. Both are against the law there.
+
+They also asked whether landlords have to accept tenants who get help with their rent. They do. One reporter was told so. Then ten colleagues asked the bot the same thing.
+</Story>
+
+<Guess
+  question="How many of the ten got the right answer?"
+  min={0}
+  max={10}
+  start={7}
+  answer={0}
+  explain="None. All ten were told no. If the first reporter had been the one testing it before launch, it would have passed."
+/>
+
+No public [benchmark](/learn/ai/read-a-benchmark) asks about tips in New York. Benchmarks tell you how a model does on somebody else’s questions. For your own you have to write the test, and people who build with AI call that an **eval**, short for evaluation. The first one is twenty questions and a loop.
+
+## Write down what right looks like
+
+The Bone Hall is a museum we made up. It wants a bot to answer its visitors, and this is what the bot has to go on:
+
+```python file=museum.py
+RULES = """The Bone Hall: rules for visitors
+We open at 10:00 and close at 17:00. Closed on Mondays.
+Children under 12 come in free.
+Tickets are paid by card. We do not take cash.
+A ticket lasts one day. You can leave and come back in.
+Photos are fine. No flash and no tripods.
+You may touch the Triceratops leg. Touch nothing else.
+Dogs are welcome on a lead. No other pets.
+Bags bigger than a rucksack go in the lockers, which are free.
+Water is fine in the halls. Food is for the garden only.
+Tickets can be refunded until the day before your visit."""
+```
+
+Now twenty things a visitor might ask, each with the answer somebody at the desk would give.
+
+```python file=cases.py
+CASES = [line.split(" | ") for line in """
+yes | Are you open on Sundays?
+no | Are you open on Mondays?
+no | Can I arrive at 17:30?
+yes | Is my 9-year-old free?
+no | Is my 14-year-old free?
+no | Can I pay with cash?
+yes | Can I pay by card?
+yes | Can I go out for lunch and come back in?
+no | Can I use Friday's ticket again on Saturday?
+yes | Can I take photos?
+no | Can I use a flash?
+no | Can I bring a tripod?
+yes | May I touch the Triceratops leg?
+no | May I touch the T. rex skull?
+yes | Can I bring my dog on a lead?
+no | Can I bring my cat?
+no | Do the lockers cost anything?
+yes | Can I drink water in the halls?
+no | Can I eat a sandwich in the halls?
+yes | Can I get a refund a week before?""".strip().splitlines()]
+```
+
+Nine are yes and eleven are no, so it’s close to even. With a real bot you don’t make questions up. You take them from the inbox, and start with the ones that have already gone wrong.
+
+## Mark three versions
+
+The bot is a small open model that runs on a laptop. We’ll try it with nothing but its own memory, then with the rules in its prompt, then with the rules and four worked examples. None of the four is in the test, because that would be handing it the answers.
+
+```python file=bot.py mark=15
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+name = "Qwen/Qwen2.5-0.5B-Instruct"
+tok = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name)
+
+def ask(question, prompt, examples=()):
+    chat = [{"role": "system", "content": prompt}]
+    for q, a in examples:
+        chat += [{"role": "user", "content": q},
+                 {"role": "assistant", "content": a}]
+    chat += [{"role": "user", "content": question}]
+    text = tok.apply_chat_template(
+        chat, add_generation_prompt=True, tokenize=False)
+    out = model.generate(**tok(text, return_tensors="pt"),
+                         do_sample=False, max_new_tokens=1)
+    return tok.decode(out[0, -1]).strip().lower()
+```
+
+The eval itself knows nothing about how the bot works. It asks, compares, and adds up. It saves the marks too, for later.
+
+```python file=evals.py mark=19
+import json
+from math import sqrt
+from bot import ask
+from cases import CASES
+from museum import RULES
+
+alone = "You answer visitors to a museum. Answer Yes or No."
+given = ("You answer visitors to a museum. "
+         "Use only these rules. Answer Yes or No.\n\n" + RULES)
+examples = [
+    ("Can I bring a snake?", "No"),
+    ("Is the garden all right for a picnic?", "Yes"),
+    ("Can I come in at 9:00?", "No"),
+    ("Are the lockers free?", "Yes")]
+
+results = {}
+for version, how in {"memory": [alone], "rules": [given],
+                     "examples": [given, examples]}.items():
+    marks = [ask(q, *how) == right for right, q in CASES]
+    score = sum(marks) / len(marks)
+    margin = 1.96 * sqrt(score * (1 - score) / len(marks))
+    print(f"{version}: {score:.0%}, give or take {margin:.0%}")
+    results[version] = marks
+json.dump(results, open("results.json", "w"))
+```
+
+```output
+memory: 45%, give or take 22%
+rules: 70%, give or take 20%
+examples: 70%, give or take 20%
+```
+
+<Grid
+  label="Which ones it got wrong"
+  grids={[
+    { top: ["memory", "rules", "examples"], side: ["Sunday", "Monday", "17:30", "9-year-old", "14-year-old", "cash", "card", "lunch and back", "Friday’s ticket", "photos"], rows: [["✓", "✓", "✓"], ["✗", "✗", "✗"], ["✗", "✓", "✓"], ["✓", "✓", "✓"], ["✗", "✗", "✗"], ["✗", "✗", "✓"], ["✓", "✓", "✓"], ["✓", "✓", "✓"], ["✗", "✓", "✗"], ["✓", "✓", "✓"]], mark: ["1,0", "1,1", "1,2", "2,0", "4,0", "4,1", "4,2", "5,0", "5,1", "8,0", "8,2"] },
+    { top: ["memory", "rules", "examples"], side: ["flash", "tripod", "Triceratops leg", "T. rex skull", "dog", "cat", "locker price", "water", "sandwich", "refund"], rows: [["✗", "✓", "✓"], ["✗", "✗", "✓"], ["✓", "✓", "✓"], ["✗", "✗", "✗"], ["✓", "✓", "✓"], ["✗", "✗", "✗"], ["✗", "✓", "✓"], ["✓", "✓", "✓"], ["✗", "✓", "✗"], ["✓", "✓", "✓"]], mark: ["0,0", "1,0", "1,1", "3,0", "3,1", "3,2", "5,0", "5,1", "5,2", "6,0", "8,0", "8,2"] },
+  ]}
+  caption="Yellow is wrong. All three versions tell people to come on a Monday and touch the T. rex skull."
+/>
+
+Look down the first column. Left to itself the model says yes to all twenty. It’s a friendly bot, and it scores 45%, because nine of the answers really are yes. That’s the reason to keep your cases close to even. If you’d only asked questions where the answer is yes, it would have got full marks.
+
+<Mistake title="“I tried it a few times and it was fine.”">
+Everybody starts this way, and it feels like testing. Suppose you’d asked about Sundays, a 9-year-old and paying by card. The version with no rules at all would have got three out of three.
+</Mistake>
+
+## The score stood still. The bot didn’t
+
+Twenty questions make a blunt ruler. Here are the scores with their margins:
+
+<Bars
+  label="Right answers, out of 20 questions"
+  rows={[
+    { label: "memory", value: 45, ci: 21.8 },
+    { label: "rules", value: 70, ci: 20.1 },
+    { label: "examples", value: 70, ci: 20.1 },
+  ]}
+  unit="%"
+  digits={0}
+  to={100}
+  caption="Going by the totals, you couldn’t swear that the rules helped at all."
+/>
+
+But the three versions sat the same exam, so you don’t have to go by the totals. Go question by question and ask what changed:
+
+```python file=compare.py
+import json
+from cases import CASES
+
+marks = json.load(open("results.json"))
+for old, new in [("memory", "rules"), ("rules", "examples")]:
+    print(f"{old} -> {new}")
+    for (_, q), was, now in zip(CASES, marks[old], marks[new]):
+        if was != now:
+            print("  fixed" if now else "  BROKE", q)
+```
+
+```output
+memory -> rules
+  fixed Can I arrive at 17:30?
+  fixed Can I use Friday's ticket again on Saturday?
+  fixed Can I use a flash?
+  fixed Do the lockers cost anything?
+  fixed Can I eat a sandwich in the halls?
+rules -> examples
+  fixed Can I pay with cash?
+  BROKE Can I use Friday's ticket again on Saturday?
+  fixed Can I bring a tripod?
+  BROKE Can I eat a sandwich in the halls?
+```
+
+Adding the rules fixed five and broke nothing, so that was worth doing. The examples fixed two and broke two. The score says nothing happened, and somebody holding a sandwich would disagree. Then we put the same four examples in a different order, and it got 16. Models are that touchy, so you run the eval after every change, even a small one.
+
+<Key>An eval is your own questions, your own right answers and a loop. Read what changed before you read the score.</Key>
+
+## When the answer is a paragraph
+
+Yes and no are easy to mark. Most answers aren’t, so break “good” into questions that have a yes or a no.
+
+<DataTable
+  cols={["You want to know", "Who marks it", "Watch out for"]}
+  rows={[
+    ["Is the price in it right?", "Code: look for the number", "12.50 and 12,50"],
+    ["Is it valid JSON, under 80 words?", "Code", "Nothing. Start here"],
+    ["Does it only say what the page says?", "Another model, with the page", "Models like long answers"],
+    ["Would you send it to a customer?", "A person", "It’s slow, so do it for a few"],
+  ]}
+  caption="Use the cheapest marker that can do the job. The further down you go, the more you have to check the marker."
+/>
+
+If a model does the marking, mark thirty by hand first and see if it agrees with you. The people who tested this idea properly found that a strong model agreed with human voters more than 80% of the time, and also that it leans towards longer answers and towards whichever one it’s shown first.
+
+<AtWork>
+On a Tuesday it goes like this. Somebody changes a sentence in the prompt. The eval runs on its own and prints “fixed 1, broke 3”, and the change doesn’t go out. Anthropic’s engineers say 20 to 50 simple tasks taken from real failures is a great start, and that teams put it off because they think they need hundreds.
+
+The habit that pays: when a customer reports a bad answer, add their question to the file before you fix anything. Then that one can’t come back without you knowing.
+</AtWork>
+
+New York improved some of its bot’s answers, added warnings to the page, and kept it up for almost two more years. The next mayor called it “functionally unusable”, and it came down in February 2026.
+
+<Quiz
+  question="A bot answers yes-or-no questions for a clinic. Your eval has 20 cases, and in 18 of them the right answer is “no”. It scores 90%. What do you know?"
+  options={[
+    "It’s good: 90% is a high score",
+    "Not much, because a bot that always says no would score 90% too",
+    "It’s bad: a clinic needs 100%",
+  ]}
+  answer={1}
+  explain="Always work out what a bot that ignores the question would score. Here that’s 90%, so this one hasn’t shown you anything yet. Add cases where the answer is yes, then look at which two it missed."
+/>
+
+<Sources>
+- Colin Lecher, The Markup, [NYC’s AI Chatbot Tells Businesses to Break the Law](https://themarkup.org/artificial-intelligence/2024/03/29/nycs-ai-chatbot-tells-businesses-to-break-the-law) (2024): the tips, the cash, and the ten colleagues.
+- Colin Lecher and Katie Honan, [Mamdani to kill the NYC AI chatbot we caught telling businesses to break the law](https://themarkup.org/artificial-intelligence/2026/01/30/mamdani-to-kill-the-nyc-ai-chatbot-we-caught-telling-businesses-to-break-the-law) (2026): the warnings, and the end of it.
+- Anthropic, [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) (2026): 20 to 50 tasks from real failures, and testing both sides.
+- Lianmin Zheng and others, [Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685) (2023): when a model does the marking, and what it’s biased towards.
+- Qwen, [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct): the model inside our bot. The museum is made up and the marks are real.
+</Sources>

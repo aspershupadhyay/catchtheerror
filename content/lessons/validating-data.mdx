@@ -1,0 +1,199 @@
+export const meta = {
+  slug: "validating-data",
+  title: "Validating data",
+  description:
+    "Give a model half its data and it still prints a good score. See how that happens, then write the checks that stop training before it starts.",
+  seo: "Data validation for machine learning: checks that shout",
+  question: "How do you catch bad data before the model learns it?",
+  answer:
+    "Write down what’s always true of your data, such as how many rows there are, what’s allowed in them and what must never repeat. Check it every time, before training. If something isn’t true, stop and say what, because a model trained on bad data hardly ever complains.",
+  learn: [
+    "explain how a model can score well on data that’s broken",
+    "write checks that stop a training run and say why",
+    "choose what to check on a dataset you’ve just been handed",
+  ],
+  template: "build",
+  myth: "If the data was bad, the score would show it.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Validating data",
+  cover: { art: "shares", tone: "clay", title: "Bad data", kicker: "it doesn’t crash" },
+};
+
+<Story when="2 October 2020" source="Public Health England’s statement" href="https://www.gov.uk/government/news/phe-statement-on-delayed-reporting-of-covid-19-cases">
+Overnight on a Friday, England’s health agency found a hole in its Covid figures. Over eight days, 15,841 people had tested positive and never been counted. Nor had they been passed to the teams whose job was to ring everyone they’d been near.
+
+The laboratories had sent everything. On the way, it went through [an old kind of spreadsheet](https://www.bbc.com/news/technology-54423988) that holds about 65,000 rows. When one was full, the rest of the cases were left off, and the program carried on as if it had finished.
+</Story>
+
+Nothing crashed. Bad data hardly ever makes a noise. Let’s do the same thing to our dinosaurs and see who notices.
+
+<Guess
+  question="By mistake, we’re sent only the first half of the list: 640 names, A to L. We train on it in the usual way, keeping every tenth name hidden for the test. With the whole list, the score is 1.86. What do we get now?"
+  options={["An error", "About 1.9, much the same", "About 2.5, a lot worse"]}
+  answer={1}
+  explain="1.88. The hidden names came out of the same half, so they all begin with A to L as well. The model’s never asked about the letters it missed. Send it three quarters of the list and it prints 1.83, better than the real thing."
+/>
+
+## The test was broken too
+
+This is what was really going on. The line is how surprised each model is by names from different places in the alphabet, tested on names from the whole list. Lower is better. Turn the dial to change how much of the file arrives.
+
+<Knob
+  label="How well it knows each part of the alphabet"
+  knob="How much of the file arrived"
+  start={1}
+  base={{ name: "the whole list", data: [[80, 1.99], [240, 1.9], [400, 1.81], [560, 1.91], [720, 1.65], [880, 1.81], [1040, 1.79], [1200, 1.96]] }}
+  stops={[
+    { at: "a quarter", data: [[80, 2.04], [240, 1.93], [400, 2.47], [560, 2.92], [720, 2.45], [880, 2.67], [1040, 2.7], [1200, 2.99]], says: "The script prints 1.97. The truth is 2.52: it has never met a name after D." },
+    { at: "half", data: [[80, 1.96], [240, 1.82], [400, 1.71], [560, 1.97], [720, 2.13], [880, 2.31], [1040, 2.37], [1200, 2.52]], says: "The script prints 1.88. The truth is 2.11: fine as far as L, and then it’s lost." },
+    { at: "three quarters", data: [[80, 1.97], [240, 1.85], [400, 1.8], [560, 1.91], [720, 1.68], [880, 1.8], [1040, 2.17], [1200, 2.41]], says: "The script prints 1.83, its best yet. The truth is 1.95." },
+    { at: "all of it", data: [[80, 1.99], [240, 1.9], [400, 1.81], [560, 1.91], [720, 1.65], [880, 1.81], [1040, 1.79], [1200, 1.96]], says: "The script prints 1.86, and that’s the truth." },
+  ]}
+  x="place in the list, 1 to 1,280"
+  y="surprise"
+  from={1.5}
+  to={3}
+  caption="The dashed line is the whole list. Each point is 16 hidden names, averaged over three runs. The script’s own score never sees the part that goes wrong."
+/>
+
+It gets worse. Paste the list into the file twice, with a stray line in between, and the script prints 1.75. It looks like a breakthrough. Every hidden name now has a twin in the training pile, so the model has seen the answers. Tested properly, it’s 1.85.
+
+<Mistake title="“If the data was bad, the score would show it.”">
+Only if the test comes from somewhere else. Usually it’s cut from the same file, so whatever’s wrong with one is wrong with the other, and they agree with each other nicely. Our frozen [hidden.txt](/learn/ai/versioning-data) would have caught the half list, but only after training, and without a word about why.
+</Mistake>
+
+## Write down what’s always true
+
+You know more about your data than you’ve told the program. A dinosaur’s name is all letters. No name is on the list twice. The list only ever gets longer. Say so in code:
+
+```python file=check.py mark=9-10
+import sys
+from collections import Counter
+from string import ascii_lowercase as LETTERS
+
+
+def problems(names, at_least=1280):
+    """What's wrong with this list, a line for each thing."""
+    found = []
+    if len(names) < at_least:
+        found.append(f"{len(names)} names, expected {at_least}+")
+    for name, times in Counter(names).items():
+        if not name or set(name) - set(LETTERS):
+            found.append(f"{name!r} isn't all small letters")
+        if times > 1:
+            found.append(f"{name!r} is in there {times} times")
+    gone = sorted(set(LETTERS) - {name[:1] for name in names})
+    if gone:
+        found.append("nothing starts with " + " ".join(gone))
+    return found
+
+
+if __name__ == "__main__":
+    found = problems(open("dinosaurs.txt").read().splitlines())
+    if found:
+        sys.exit("\n".join(found))
+    print("fine")
+```
+
+```output
+fine
+```
+
+Now hand it the half list, and then something nastier, made up to break every rule:
+
+```python file=bad_files.py
+from check import problems
+
+names = open("dinosaurs.txt").read().splitlines()
+print("\n".join(problems(names[:640])))
+print()
+sent = names[:1000] + ["Triceratops", "t-rex", "", "zuul", "zuul"]
+print("\n".join(problems(sent)))
+```
+
+```output
+640 names, expected 1280+
+nothing starts with m n o p q r s t u v w x y z
+
+1005 names, expected 1280+
+'Triceratops' isn't all small letters
+'t-rex' isn't all small letters
+'' isn't all small letters
+'zuul' is in there 2 times
+nothing starts with u v w x y
+```
+
+It lists everything it finds. If it stopped at the first, you’d fix the capital T, run it again, and meet the next one.
+
+## Stop, and say why
+
+The line that matters most is `sys.exit`. When Python leaves that way it prints the message and hands back a 1, where a program that went well hands back 0. Whatever runs next can see that number and refuse to go on.
+
+```console
+$ python check.py && python train.py
+640 names, expected 1280+
+nothing starts with m n o p q r s t u v w x y z
+```
+
+`&&` means “only if that worked”, so training never started.
+
+<Compare>
+<Side title="Quietly helpful">
+It meets a row it doesn’t like, skips it, and carries on.
+
+**You find out** weeks later, from a customer.
+
+**By then** there’s a model in use that learned from the rest.
+</Side>
+<Side title="Loud">
+It meets a row it doesn’t like, prints the row, and stops.
+
+**You find out** in a second, from the program.
+
+**By then** nothing has happened yet.
+</Side>
+</Compare>
+
+The spreadsheet in the story was the helpful kind. Some of your own code may be too. Our training script used `.split()` to read the names, and that throws away blank lines without mentioning it. `check.py` uses `.splitlines()`, so it can see them.
+
+<Key>Before you train, check the things that are always true of your data. When one of them isn’t, stop and say which.</Key>
+
+## Four questions for any dataset
+
+<DataTable
+  cols={["Ask", "Our names", "A table of payments"]}
+  rows={[
+    ["Is it all here?", "1,280 or more", "Within a tenth of last Tuesday’s"],
+    ["Is each one possible?", "Letters only", "Above zero, and not dated tomorrow"],
+    ["Is anything here twice?", "No repeats", "One row for each receipt number"],
+    ["Does it look like last time?", "Every letter starts a name", "The same countries, in about the same shares"],
+  ]}
+  caption="The last one catches what the others can’t. Every row can be perfectly possible and still come from the wrong half."
+/>
+
+<AtWork>
+Checks like these often run at night, when the new data comes in, and somebody’s first job in the morning is to see what they stopped. Libraries such as Pandera and Great Expectations give you ready-made checks for tables, and they’re worth it once you’ve got more than a handful.
+
+Start with the row count, and be suspicious of particular numbers. If yours is exactly 65,536, or 1,048,576, or a round 10,000, something on the way had a limit and cut the rest off. The first two are the most rows an old and a new Excel sheet can hold.
+</AtWork>
+
+<Quiz
+  question="Your check finds 3 rows out of 50,000 where a person’s age is minus 1. What should the program do?"
+  options={[
+    "Delete the three rows and train on the rest",
+    "Stop, and show somebody the rows",
+    "Turn them into zeros",
+  ]}
+  answer={1}
+  explain="Minus 1 often means “we didn’t know”, written by another program. Once a person has found that out, you can put the decision in the code, where everybody can see it. Three rows today might be three thousand next week, and you’d want to hear about it."
+/>
+
+<Sources>
+- Public Health England, [Statement on delayed reporting of Covid-19 cases](https://www.gov.uk/government/news/phe-statement-on-delayed-reporting-of-covid-19-cases) (4 October 2020): 15,841 cases, from 25 September to 2 October, found on the Friday night.
+- Leo Kelion, BBC News, [Excel: Why using Microsoft’s tool caused Covid-19 results to be lost](https://www.bbc.com/news/technology-54423988) (5 October 2020): the old file format, and cases being “simply left off”.
+- Microsoft, [Worksheet compatibility issues](https://support.microsoft.com/en-us/excel/worksheet-compatibility-issues): 65,536 rows in the old format and 1,048,576 in the new one.
+- [Pandera](https://pandera.readthedocs.io/en/stable/) and [Great Expectations](https://greatexpectations.io): two libraries of checks.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The scores are ours, from the network in [Clean Python](/learn/ai/clean-python).
+</Sources>

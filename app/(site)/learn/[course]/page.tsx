@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { CourseRows } from "@/components/library/Course";
-import Layers, { Next } from "@/components/dig/Layers";
+import Layers, { Next, Parts } from "@/components/dig/Layers";
 import { Scene } from "@/components/dig/Pictures";
 import { Bottom, Edge, rockVars } from "@/components/dig/Rock";
 import JsonLd from "@/components/JsonLd";
@@ -16,6 +16,9 @@ import { breadcrumbs, courseData, graph } from "@/lib/seo";
 // A course: what you'll be able to do, what you need first, and then everything in it as a hole in the ground, a layer
 // for each part with its skeleton and lessons, ready or not. Every course in the library has this page, the ones that
 // are still a plan too; those say so first, and stay out of search until there's something to read.
+
+// a course this long gets a list of its parts at the top
+const LONG = 6;
 
 type Props = { params: Promise<{ course: string }> };
 
@@ -40,11 +43,18 @@ export default async function CoursePage({ params }: Props) {
   const played = plan.layers.some((l) => l.lessons.some((x) => x.play));
   const speaks = plan.layers.every((l) => l.says);
   const others = (plan.open ? PLANS : OPEN).filter((p) => p.slug !== plan.slug);
+  const whole = plan.ready === plan.total;
   const key: [string, string][] = [
     ["var(--color-sticky)", fill(t.key.ready, { n: plan.ready })],
     ["var(--color-bone)", t.key.done],
-    ["color-mix(in srgb, var(--color-desk), var(--color-paper-ink) 24%)", t.key.planned],
+    ...(whole ? [] : [["color-mix(in srgb, var(--color-desk), var(--color-paper-ink) 24%)", t.key.planned] as [string, string]]),
   ];
+  const size = fill(whole ? t.sizeAll : plan.open ? t.size : t.sizePlanned, {
+    parts: plan.layers.length,
+    total: plan.total,
+    ready: plan.ready,
+    hours: Math.max(1, Math.round(lessons.reduce((n, l) => n + l.minutes, 0) / 60)),
+  });
 
   return (
     <>
@@ -83,7 +93,9 @@ export default async function CoursePage({ params }: Props) {
               <h2>{t.need}</h2>
               <p>{plan.start}</p>
               <h2>{t.order}</h2>
-              <p>{fill(plan.open ? t.size : t.sizePlanned, { parts: plan.layers.length, total: plan.total, ready: plan.ready })}. {t.how}</p>
+              <p>
+                {size}. {t.how}
+              </p>
               {speaks ? <p>{t.says}</p> : null}
               {plan.open ? (
                 <ul className="key">
@@ -97,6 +109,7 @@ export default async function CoursePage({ params }: Props) {
               ) : null}
             </div>
           </div>
+          {plan.layers.length >= LONG ? <Parts layers={plan.layers} /> : null}
         </div>
         <Layers layers={plan.layers} rope={played} />
       </section>

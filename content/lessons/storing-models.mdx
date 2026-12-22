@@ -1,0 +1,237 @@
+export const meta = {
+  slug: "storing-models",
+  title: "Storing and versioning models",
+  description:
+    "Where to keep the model everyone is using, so you always know which one it is and can go back to the last good one in a second. With and without MLflow.",
+  seo: "Model registry explained: versions, aliases and rollback",
+  question: "Where do you keep the model everyone is using right now?",
+  answer:
+    "In a store where a saved version never changes, with a small note beside it called “live” that says which version to use. Releasing a model means changing the note. Going back means changing it again, because the old version is still there.",
+  learn: [
+    "name a model file so you’d notice if it changed",
+    "put a version live, and take it back, without copying anything",
+    "protect yourself when a model you depend on disappears",
+  ],
+  template: "build",
+  myth: "The newest version is the one to use.",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Model store",
+  cover: { art: "branch", tone: "butter", title: "Which one?", kicker: "versions, and the live one" },
+};
+
+<Story when="End of August 2024" source="People who’d kept a copy" href="https://huggingface.co/Comfy-Org/stable-diffusion-1.5">
+Stable Diffusion 1.5 made pictures from words, and a lot of other people’s software was built on it. That software fetched it by name, from a page on Hugging Face that belonged to a company called Runway.
+
+Then Runway took the page down. A week later people were on the forum with programs that had stopped working. Nothing in their code had changed. It asked for the same name it always had, and the answer was “Repository Not Found”.
+</Story>
+
+Those programs knew a name. They didn’t know which file they were getting, and they didn’t have it. You’re about to put a model online that other people rely on, so it’s worth doing better than that.
+
+<Guess
+  question="You’ve trained a better version of your model. The app loads a file called model.json. Where do you save the new one?"
+  options={["Over the old one, so the app picks it up", "Next to it, under a name of its own", "Next to it, and delete the old one after a week"]}
+  answer={1}
+  explain="Saving over the old one works right up to the day the new one turns out worse, and then there’s nothing to go back to. A week isn’t safe either: some faults take longer than that to show. Files are cheap. Keep them all."
+/>
+
+## A name is only a pointer
+
+Look at what one name has pointed to over the years.
+
+<Timeline
+  label="Asking for runwayml/stable-diffusion-v1-5"
+  rows={[
+    { when: "2022", what: "You get Runway’s files." },
+    { when: "August 2024", what: "You get nothing. The page is gone.", bad: true },
+    { when: "July 2025", what: "Still nothing. Somebody on the forum asks to be let in, and hears that it’s been deleted." },
+    { when: "December 2026", what: "Your program is quietly sent to a copy, put up by people who say they have no connection to Runway." },
+  ]}
+  caption="The last line is what we got when we asked on 22 December 2026. The page itself still says 404 in a browser."
+/>
+
+So it works again. But the name now gives you a stranger’s file. Is it the same one?
+
+## The file can name itself
+
+There’s a way to tell. A **hash** boils a file down to a short code. Change one letter anywhere in the file and you get a completely different code, so it works as a fingerprint. Hugging Face keeps the fingerprint of every big file, and you can ask for it without downloading anything:
+
+```python file=same.py
+from huggingface_hub import HfApi
+
+file = "v1-5-pruned-emaonly.safetensors"
+for home in ["stable-diffusion-v1-5/stable-diffusion-v1-5",
+             "Comfy-Org/stable-diffusion-1.5"]:
+    found = HfApi().get_paths_info(home, file)[0]
+    print(found.lfs.sha256[:16], f"{found.size/1e9:.2f} GB", home)
+```
+
+```output
+6ce0161689b3853a 4.27 GB stable-diffusion-v1-5/stable-diffusion-v1-5
+6ce0161689b3853a 4.27 GB Comfy-Org/stable-diffusion-1.5
+```
+
+Two groups saved it separately and the fingerprints match, down to the last of 4.27 billion bytes. That’s a file you can trust more than its name.
+
+So let’s use the fingerprint *as* the name. Here are three versions of our AI, the counting kind that looks back one, two or three letters:
+
+```python file=train.py
+import json
+from collections import Counter, defaultdict
+from math import log
+
+names = open("dinosaurs.txt").read().split()
+seen = [n for i, n in enumerate(names) if i % 10 != 9]
+
+def pairs(words, back):
+    for text in ("." * back + w + "." for w in words):
+        for i in range(back, len(text)):
+            yield text[i - back:i], text[i]
+
+def train(back):
+    after = defaultdict(Counter)
+    for before, letter in pairs(seen, back):
+        after[before][letter] += 1
+    file = json.dumps(after).encode()
+    costs = [-log((after[b][c] + 1) / (after[b].total() + 27))
+             for b, c in pairs(names[9::10], back)]
+    return file, round(sum(costs) / len(costs), 3)
+```
+
+And here’s somewhere to keep them. It’s a folder.
+
+```python file=store.py mark=15-17
+import hashlib, json, os
+from pathlib import Path
+
+STORE = Path("store")
+STORE.mkdir(exist_ok=True)
+
+def keep(file, **notes):
+    name = hashlib.sha256(file).hexdigest()[:8]
+    (STORE / name).write_bytes(file)
+    (STORE / f"{name}.json").write_text(json.dumps(notes))
+    return name
+
+# write the note to one side, then swap it in whole, so
+# nobody can ever read half of it
+def set_live(name):
+    (STORE / "live.new").write_text(name)
+    os.replace(STORE / "live.new", STORE / "live")
+
+def live():
+    name = (STORE / "live").read_text()
+    notes = json.loads((STORE / f"{name}.json").read_text())
+    return name, notes
+```
+
+## “Live” is a note with one name on it
+
+The app never mentions a version. It asks for whichever one is live.
+
+<Blocks
+  label="How the app finds its model"
+  parts={[
+    { name: "The app", note: "It only ever asks for “live”. It never has a version written into it, so you can change models without touching the app." },
+    { name: "live", note: "A file with eight characters in it: fccf7da5. This is the only thing that changes when you release a model, or take one back.", key: true },
+    [
+      { name: "Version 1", note: "File 8695e636. Looks back one letter, score 2.253. The first one we ever made, and still here." },
+      { name: "Version 2", note: "File fccf7da5. Looks back two, score 2.020, the best of the three. The note says this one.", key: true },
+      { name: "Version 3", note: "File b89aa390. Looks back three. The newest and the biggest, and worse: 2.131." },
+    ],
+  ]}
+  open={1}
+  caption="The files at the bottom are never edited and never deleted. Lower scores are better, as in the rest of the course."
+/>
+
+Now a week at work. We release version two. Somebody trains one that looks back three letters, which sounds better, and puts it live. It’s worse. So we go back.
+
+<CodeTabs>
+
+```python title="With a folder" file=week.py
+from store import keep, live, set_live
+from train import train
+
+made = []
+for back in [1, 2, 3]:
+    file, score = train(back)
+    made.append(keep(file, back=back, score=score))
+
+for name in [made[1], made[2], made[1]]:
+    set_live(name)
+    print("live:", *live())
+```
+
+```output
+live: fccf7da5 {'back': 2, 'score': 2.02}
+live: b89aa390 {'back': 3, 'score': 2.131}
+live: fccf7da5 {'back': 2, 'score': 2.02}
+```
+
+```python title="With MLflow" file=registry.py
+import mlflow
+from store import STORE, keep
+from train import train
+
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+shelf = mlflow.MlflowClient()
+shelf.create_registered_model("names")
+for back in [1, 2, 3]:
+    file, score = train(back)
+    path = (STORE / keep(file, score=score)).resolve()
+    tags = {"score": str(score), "sha256": path.name}
+    shelf.create_model_version("names", source=str(path), tags=tags)
+
+for number in [2, 3, 2]:
+    shelf.set_registered_model_alias("names", "live", number)
+    now = shelf.get_model_version_by_alias("names", "live")
+    print("live:", now.version, now.tags["sha256"], now.tags["score"])
+```
+
+```output
+live: 2 fccf7da5 2.02
+live: 3 b89aa390 2.131
+live: 2 fccf7da5 2.02
+```
+
+</CodeTabs>
+
+Going back took about a tenth of a millisecond, because nothing was copied, retrained or restored from a backup. The good version had been sitting there all along.
+
+The second tab does the same with MLflow’s **model registry**, which calls the note an alias. You get a web page, a history of who changed what, and somewhere the whole team can see. The idea is the one you’ve just written in 20 lines.
+
+<Key>A saved version never changes. “Live” is a note that says which one to use, and going back means changing the note.</Key>
+
+<Mistake title="“The newest version is the one to use.”">
+It feels safe, because newer usually is better. Most tools encourage it too: leave the version out and you get the latest. But then your app changes whenever anybody saves anything, tested or not, and nobody decided it should. Ours would have moved to the worse of the last two. Let people save as often as they like, and make “live” a decision.
+</Mistake>
+
+## When the model isn’t yours
+
+Do the same two things. Ask for an exact version, which on Hugging Face means adding `revision=` and a commit’s code when you load it. Then keep a copy in your own store. The first stops the model changing under you, and only the second would have helped in August 2024.
+
+<AtWork>
+On Tuesday somebody forwards you a strange answer that a customer got last Thursday. You try it and it’s fine. Was it the model? Two versions have been live since then, and nobody knows which one said it.
+
+So put the version’s name in every answer your API gives, and in the log line beside it. It’s eight characters. With it you load that exact file, ask the same question, and find out in a minute.
+</AtWork>
+
+<Quiz
+  question="You put version 3 live, it misbehaves, and you change the note back to version 2. An hour later people are still getting version 3’s answers. What’s the likeliest reason?"
+  options={[
+    "Changing the note didn’t work, so do it again",
+    "The app read the note when it started, and still has version 3 in memory",
+    "Version 2’s file was changed while version 3 was live",
+  ]}
+  answer={1}
+  explain="Apps load a model once, because it’s slow, and then they stop looking at the note. Either restart them, or have them check the note every minute. And version 2 can’t have changed: if it had, its fingerprint wouldn’t match its name."
+/>
+
+<Sources>
+- Comfy-Org, [Stable Diffusion v1.5 archive](https://huggingface.co/Comfy-Org/stable-diffusion-1.5): the page that was taken down, and the copy they kept. The other copy is at [stable-diffusion-v1-5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5).
+- CTOL Digital, [Runway removes all its models from Hugging Face](https://www.ctol.digital/news/runway-removes-models-huggingface-shocks-ai-community/) (30 August 2024): a report from the week it happened. We found no explanation from Runway itself.
+- Hugging Face forum, [Repository Not Found](https://discuss.huggingface.co/t/repository-not-found/105716) (September 2024) and [returns 404](https://discuss.huggingface.co/t/license-agreement-error-runwayml-stable-diffusion-v1-5-returns-404/161673) (July 2025): what it looked like from the other end.
+- MLflow, [Model Registry](https://mlflow.org/docs/latest/ml/model-registry/): versions and aliases.
+- Hugging Face, [Download files from the Hub](https://huggingface.co/docs/huggingface_hub/en/guides/download): asking for one exact revision.
+</Sources>

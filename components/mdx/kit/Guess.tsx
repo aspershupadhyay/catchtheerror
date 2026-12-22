@@ -51,7 +51,7 @@ function Slider({ answer, min, max, start = Math.round((min + max) / 2), unit = 
       <div aria-live="polite">
         {locked ? (
           <p className="told">
-            <strong>{fill(off <= 0.02 ? t.right : off <= 0.1 ? t.close : t.far, { you: say(v), true: say(answer) })}</strong> {explain}
+            <strong>{fill(off <= 0.02 ? t.right : off <= 0.1 ? t.close : t.far, { you: say(v), true: say(answer) })}</strong> <Raised>{explain}</Raised>
           </p>
         ) : null}
       </div>
@@ -75,7 +75,7 @@ function Picker({ options, answer, explain }: Pick) {
       <div aria-live="polite">
         {picked >= 0 ? (
           <p className="told">
-            <strong>{picked === answer ? t.yes : fill(t.no, { true: options[answer] })}</strong> {explain}
+            <strong><Raised>{picked === answer ? t.yes : fill(t.no, { true: options[answer] })}</Raised></strong> <Raised>{explain}</Raised>
           </p>
         ) : null}
       </div>

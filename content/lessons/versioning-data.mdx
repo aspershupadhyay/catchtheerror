@@ -1,0 +1,262 @@
+export const meta = {
+  slug: "versioning-data",
+  title: "Versioning data",
+  description:
+    "The same file name can hold different data next month. Fingerprint a dataset in a few lines, then use DVC to go back to last year’s list in one command.",
+  seo: "Data versioning with DVC: go back to last month’s dataset",
+  question: "How do you go back to last month’s dataset?",
+  answer:
+    "Give every version of the data a fingerprint, worked out from what’s in it. Keep the fingerprint in Git with the code, and keep the data in a store that files it by fingerprint. Going back to a commit then tells you exactly which data to fetch. DVC does both halves for you.",
+  learn: [
+    "tell in a second whether two copies of a dataset are the same",
+    "bring back an old version of your data, matched to the code that used it",
+    "stop hidden examples slipping into training when the data grows",
+  ],
+  template: "build",
+  myth: "The date’s in the file name, so we know which one it is.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Versioning data",
+  cover: { art: "decay", tone: "lilac", title: "Data versions", kicker: "same name, different file" },
+};
+
+<Story when="7 September 1998" source="Bezdek and others, Will the Real Iris Data Please Stand Up?" href="https://www.lucykuncheva.co.uk/papers/jbjkrklknptfs99.pdf">
+Five researchers downloaded the iris data: 150 flowers, four measurements each, used in perhaps a thousand papers. They checked it against the table that was printed in 1936. Flowers 35 and 38 were wrong. A textbook they looked at had a different mistake, in flower 90.
+
+“YIKES!!” says the paper they wrote. They tried to find out which version other people had used in all those experiments, and found it “nearly impossible”. The same file is still there to download today, mistakes and all, with a corrected one beside it.
+</Story>
+
+Everybody had called it “iris”, and that was the only label there was. A name tells you what a file’s about. It doesn’t tell you what’s in it, and what’s in it changes.
+
+<Guess
+  question="Our dinosaur names come from a database that scientists keep adding to. Of the 1,280 names on the list, how many were added in 2026?"
+  min={0}
+  max={150}
+  answer={39}
+  explain="About one every nine days. Nyana went in on 13 November. Anybody who downloaded “the dinosaur list” in January and anybody who did it in December have different lists, with the same name."
+/>
+
+<LineChart
+  label="The list, at the end of each year"
+  data={[[2003, 268], [2004, 326], [2005, 495], [2006, 544], [2007, 576], [2008, 604], [2009, 658], [2010, 704], [2011, 747], [2012, 791], [2013, 833], [2014, 860], [2015, 885], [2016, 909], [2017, 925], [2018, 987], [2019, 1031], [2020, 1069], [2021, 1116], [2022, 1143], [2023, 1181], [2024, 1215], [2025, 1241], [2026, 1280]]}
+  x="year"
+  y="names"
+  digits={0}
+  from={0}
+  to={1400}
+  note={{ at: 2026, text: "1,280" }}
+  caption="Counted by the day each name was entered. A year ago it was 1,241. Real data nearly always looks like this: it grows while you’re using it."
+  source="Paleobiology Database, 22 December 2026"
+/>
+
+## Give the data a fingerprint
+
+There’s a kind of function that takes in a file of any size and gives back a short string of letters and digits. The same file always gives the same string. Change anything at all and you get a completely different one. The result is called a **hash**, and Python has several built in.
+
+```python file=fingerprint.py mark=4
+import hashlib
+
+def fingerprint(text):
+    return hashlib.md5(text.encode()).hexdigest()
+
+names = open("dinosaurs.txt").read()
+without = names.replace("nyana\n", "")
+print(fingerprint(names))
+print(fingerprint(without))
+```
+
+```output
+f81e532391867cf6f5b6e155dd936a64
+00214ce3e5c74ffd50ff862492d5d0d0
+```
+
+One name out of 1,280 went missing, and 30 of the 32 characters changed. So if you and a colleague both get `f81e5323…`, you have the same data, down to the last letter. You don’t need to send each other the file to find out.
+
+That’s already enough to settle arguments. It isn’t enough to go back, because a fingerprint can’t be turned into the file again. For that, somebody has to keep every version.
+
+## Git keeps the note, DVC keeps the data
+
+[Git](/learn/ai/git-for-models) is the wrong place for big files. **DVC**, which stands for Data Version Control, is a free program that sits beside it. It keeps the data in a store of its own, filed by fingerprint, and leaves you a tiny note to put in Git.
+
+To see it go back, we need two versions. Here are the 39 names that were added this year, and the list as it was before them:
+
+```python file=last_year.py
+added = """
+ahvaytum bicharracosaurus brontotholus cariocecus ceratocaudia
+changzhousaurus dasosaurus doolysaurus dzharacursor
+eopinacosaurus ferenceratops foskeia gongshuilong haolong
+huadanosaurus invictibellatrix jian jinchuanloong kank
+kayrasaurus kryptohadros mesetasaurus mexidracon nagatitan
+nipponopelta nyana paulodon phosphatotitan plesiolophus
+ptychotherates pulaosaurus rinconraptor taleta uragasaurus
+wudingloong xenovenator xiangyunloong yeneen yuanmouraptor
+""".split()
+
+names = open("dinosaurs.txt").read().split()
+older = [name for name in names if name not in added]
+open("last_year.txt", "w").write("\n".join(older) + "\n")
+print(len(names), len(older))
+```
+
+```output
+1280 1241
+```
+
+Put today’s list to one side, and save last year’s first:
+
+```console
+$ mv dinosaurs.txt today.txt
+$ mv last_year.txt dinosaurs.txt
+$ dvc init -q
+$ dvc add -q dinosaurs.txt
+$ cat dinosaurs.txt.dvc
+outs:
+- md5: 7b480536af528b7f7c56fdce13acba0e
+  size: 15592
+  hash: md5
+  path: dinosaurs.txt
+$ git add dinosaurs.txt.dvc .dvc .dvcignore
+$ git commit -q -m "Names up to the end of 2025"
+```
+
+That’s the note, all 94 bytes of it (`md5` is the name of the recipe for the fingerprint). Whether the data is 16 KB or 16 TB, it stays about that size. Now this year’s list arrives:
+
+```console
+$ mv today.txt dinosaurs.txt
+$ dvc add -q dinosaurs.txt
+$ git diff
+-- md5: 7b480536af528b7f7c56fdce13acba0e
+-  size: 15592
++- md5: f81e532391867cf6f5b6e155dd936a64
++  size: 16053
+$ git add dinosaurs.txt.dvc
+$ git commit -q -m "39 more dinosaurs"
+```
+
+There’s our `f81e5323…` again, the same one we worked out by hand.
+
+<Blocks
+  label="From a commit to the names"
+  parts={[
+    [
+      { name: "Last year’s commit", note: "“Names up to the end of 2025”. It holds the code as it was then, and a note. It holds no names." },
+      { name: "Today’s commit", note: "“39 more dinosaurs”. The same code, and a different note." },
+    ],
+    [
+      { name: "note: 7b48…", note: "94 bytes, in Git. This is dinosaurs.txt.dvc as it was in the first commit.", key: true },
+      { name: "note: f81e…", note: "94 bytes, in Git. The same file one commit later.", key: true },
+    ],
+    [
+      { name: "1,241 names", note: "In DVC’s store, in a file that’s called 7b480536… because that’s its fingerprint. Two versions can never overwrite each other." },
+      { name: "1,280 names", note: "In DVC’s store as f81e5323…. If another project used exactly this list, they could share it." },
+    ],
+    { name: "dinosaurs.txt", note: "The one in your folder. DVC puts whichever version the note asks for here." },
+  ]}
+  open={2}
+  caption="Tap your way down either side. Each note points at one file in the store, and the last box holds a copy of whichever you asked for."
+/>
+
+## Go back to last year
+
+Ask Git for the old note, then ask DVC to match it:
+
+```console
+$ git checkout -q HEAD~1 dinosaurs.txt.dvc
+$ dvc checkout
+M       dinosaurs.txt
+$ wc -l dinosaurs.txt
+1241 dinosaurs.txt
+$ git checkout -q HEAD dinosaurs.txt.dvc
+$ dvc checkout
+M       dinosaurs.txt
+$ wc -l dinosaurs.txt
+1280 dinosaurs.txt
+```
+
+`HEAD~1` means one commit ago. There and back again, and nothing was downloaded, copied by hand or renamed.
+
+<Key>A file’s name says what it’s about. Its fingerprint says what’s in it. Keep the fingerprint with the code and you can always get back to the data.</Key>
+
+## The names that changed sides
+
+There’s a trap here. Since part two we’ve hidden every tenth name on the list. But the list is in alphabetical order, so when Ahvaytum goes in near the top, everything after it moves down by one.
+
+<DataTable
+  cols={["Place", "Last year", "Today"]}
+  rows={[
+    ["39", "Alaskacephale", "Alamosaurus"],
+    ["40, hidden", "Albalophosaurus", "Alaskacephale"],
+    ["41", "Albertaceratops", "Albalophosaurus"],
+  ]}
+  mark={1}
+  caption="Alaskacephale was in the training pile last year. This year it’s in the exam. Albalophosaurus went the other way."
+/>
+
+With 39 new names, that happened nearly everywhere:
+
+```python file=trap.py after=last_year.py
+def split(names):
+    seen = [n for i, n in enumerate(names) if i % 10 != 9]
+    return seen, names[9::10]
+
+seen_last_year, hidden_last_year = split(older)
+seen_today, hidden_today = split(names)
+leaked = set(seen_last_year) & set(hidden_today)
+print(len(leaked), "of", len(hidden_today))
+```
+
+```output
+117 of 128
+```
+
+Of the 128 names that are hidden today, 117 were in last year’s training pile. Score last year’s model on today’s hidden names and it has read most of the answers:
+
+<Bars
+  label="Scored on today’s 128 hidden names"
+  rows={[
+    { label: "Today’s model", value: 1.86 },
+    { label: "Last year’s model", value: 1.71 },
+  ]}
+  digits={2}
+  best="low"
+  from={1.5}
+  to={2}
+  note="Lower is better, so last year’s looks like the winner. It had read 117 of the 128 before."
+  caption="The same network, trained the same way on each list. The bars start at 1.5."
+/>
+
+The cure is to choose the hidden names once, write them down, and never choose again. They’re small, so they can live in Git. New dinosaurs all go into training.
+
+```python file=freeze.py
+names = open("dinosaurs.txt").read().split()
+open("hidden.txt", "w").write("\n".join(names[9::10]) + "\n")
+```
+
+<Mistake title="“The date’s in the file name, so we know which one it is.”">
+A date in a name is somebody’s promise. Nothing stops a person opening `names_2026-01.csv`, fixing one row and saving it, and the name won’t change. A fingerprint will. The two iris files would have had different ones from the first day.
+</Mistake>
+
+<AtWork>
+A store on your own laptop doesn’t help anybody else, so teams point DVC at shared storage with `dvc remote add` and send versions there with `dvc push`. It sends only the version you’re on, so do it every time you commit new data. We found that out while making this lesson: we pushed once, at the end, and last year’s list wasn’t there.
+
+One more thing people forget: if somebody asks for their data to be deleted, the old versions have it too.
+</AtWork>
+
+<Quiz
+  question="Same code, same settings, same seed. Last month the model scored 1.86 and today it scores 1.84. What do you look at first?"
+  options={[
+    "The learning rate",
+    "The `md5` line in `dinosaurs.txt.dvc`, now and in last month’s commit",
+    "The size of the saved model",
+  ]}
+  answer={1}
+  explain="If the two lines differ, the data changed and there’s your suspect. If they match, you can cross the data off the list completely and look at something else, such as the version of PyTorch."
+/>
+
+<Sources>
+- James Bezdek, James Keller, Raghu Krishnapuram, Ludmila Kuncheva and Nikhil Pal, [Will the Real Iris Data Please Stand Up?](https://www.lucykuncheva.co.uk/papers/jbjkrklknptfs99.pdf) (1999): the two wrong flowers, the textbook, and “nearly impossible”.
+- UCI Machine Learning Repository, [Iris](https://archive.ics.uci.edu/dataset/53/iris): says which numbers are wrong. We downloaded it on 22 December 2026, and the original file still has them.
+- DVC, [dvc add](https://dvc.org/doc/command-reference/add) and [dvc push](https://dvc.org/doc/command-reference/push): what the note holds, and what gets sent.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, and the day each was entered. CC BY 4.0. The fingerprints, counts and scores are ours.
+</Sources>

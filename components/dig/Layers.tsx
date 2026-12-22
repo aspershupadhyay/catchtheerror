@@ -55,9 +55,14 @@ function LayerRow({ layer: l, i, behind }: { layer: Layer; i: number; behind: st
   const [hot, setHot] = useState(-1);
   const done = useDone();
   const state = useWords(l);
-  // a link to one layer (the home page, a lesson) opens its lessons
+  // a link to one layer (the list at the top, the home page, a lesson) opens its lessons
   useEffect(() => {
-    if (location.hash === `#${l.id}` && box.current) box.current.open = true;
+    const open = () => {
+      if (location.hash === `#${l.id}` && box.current) box.current.open = true;
+    };
+    open();
+    addEventListener("hashchange", open);
+    return () => removeEventListener("hashchange", open);
   }, [l.id]);
   const at = hot >= 0 ? l.lessons[hot] : undefined;
 
@@ -126,6 +131,30 @@ export default function Layers({ layers, rope }: { layers: Layer[]; /** you go d
         ))}
       </ol>
     </>
+  );
+}
+
+/** Every part of a long course on one screen, with how far you've got in each. */
+export function Parts({ layers }: { layers: Layer[] }) {
+  const done = useDone();
+  const c = copy.course;
+  return (
+    <nav className="layer-list" aria-labelledby="parts-h">
+      <h2 id="parts-h">{c.jump}</h2>
+      <ol>
+        {layers.map((l) => {
+          const out = l.lessons.filter((x) => x.slug && done.includes(x.slug)).length;
+          return (
+            <li key={l.id}>
+              <a href={`#${l.id}`}>
+                {l.title}
+                {out ? <span>{fill(c.dug, { out, n: l.lessons.length })}</span> : l.side ? <span>{c.side}</span> : null}
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 

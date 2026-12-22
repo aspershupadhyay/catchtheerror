@@ -1,0 +1,152 @@
+export const meta = {
+  slug: "normalization",
+  title: "Normalization (RMSNorm)",
+  description:
+    "In a deep network, numbers grow or vanish a little at every layer until nothing works. See it happen over 20 layers, then fix it with two lines of RMSNorm.",
+  seo: "Normalization explained: RMSNorm, LayerNorm and BatchNorm",
+  question: "Why do networks train better when their numbers stay in range?",
+  answer:
+    "Every layer multiplies, so a small stretch or squeeze repeats until the numbers are huge or almost nothing, and then no step size suits every layer. Normalization sets them back to a standard size before each layer. RMSNorm does it by dividing each row by its typical size.",
+  learn: [
+    "see why depth makes numbers blow up or fade away",
+    "write RMSNorm in two lines and check it against PyTorch",
+    "find a bug that only shows up when a model goes live",
+  ],
+  template: "idea",
+  myth: "Normalizing makes the numbers add up to 1.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Normalization",
+  cover: { art: "stack", tone: "lilac", title: "RMSNorm", kicker: "keeping numbers in range" },
+};
+
+<Story when="11 February 2015" source="Batch Normalization, by Sergey Ioffe and Christian Szegedy" href="https://arxiv.org/abs/1502.03167">
+Google had a network that could name what was in a photo, and it took 31 million training steps to get as good as it was going to get. Two people there, Sergey Ioffe and Christian Szegedy, slipped one extra calculation in between its layers. The new version caught up with the old one after 2.1 million steps.
+
+They explained why it worked, too. Three years later a team at MIT tested that explanation and it didn’t hold up. The calculation still worked. Nearly every big network since has had something like it inside.
+</Story>
+
+What they added does nothing clever. It takes the numbers leaving one layer and puts them back to a sensible size before the next. Why would that make training 14 times faster?
+
+<Guess
+  question="A network has 20 layers. Each one happens to make its numbers one and a half times bigger. How many times bigger are they at the end?"
+  min={1}
+  max={5000}
+  start={30}
+  answer={3325}
+  explain="It’s 1.5 multiplied by itself 20 times, not 1.5 times 20. Depth turns a small stretch into an enormous one, and a small squeeze into nothing at all."
+/>
+
+## Twenty layers of a little too much
+
+We built 20 [layers](/learn/ai/layer-of-neurons) with random weights, as they are before any training, and sent numbers through. The dial sets how big the weights are. The line shows how big the numbers are after each layer, as a power of ten: at 2 they’re a hundred times bigger, and at −2 a hundred times smaller.
+
+<Knob
+  label="Send some numbers through 20 layers"
+  knob="Typical size of the weights"
+  start={4}
+  base={{ name: "with RMSNorm", data: [[0, 0], [20, 0]] }}
+  stops={[
+    { at: "0.7", data: [[0,0],[1,-0.31],[2,-0.65],[3,-0.98],[4,-1.22],[5,-1.52],[6,-1.77],[7,-2.06],[8,-2.37],[9,-2.64],[10,-2.91],[11,-3.31],[12,-3.6],[13,-3.85],[14,-4.21],[15,-4.51],[16,-4.82],[17,-5.18],[18,-5.58],[19,-5.9],[20,-6.34]], says: "Each layer halves them. By the end they’re two million times smaller, and every input looks the same." },
+    { at: "1.0", data: [[0,0],[1,-0.15],[2,-0.34],[3,-0.51],[4,-0.6],[5,-0.75],[6,-0.84],[7,-0.98],[8,-1.13],[9,-1.24],[10,-1.36],[11,-1.61],[12,-1.74],[13,-1.84],[14,-2.05],[15,-2.18],[16,-2.34],[17,-2.54],[18,-2.79],[19,-2.96],[20,-3.24]], says: "Still fading. ReLU throws away the negative half, so a layer has to be a little stronger than this to stand still." },
+    { at: "1.4", data: [[0,0],[1,-0.01],[2,-0.05],[3,-0.07],[4,-0.01],[5,-0.02],[6,0.03],[7,0.04],[8,0.04],[9,0.07],[10,0.1],[11,0],[12,0.01],[13,0.06],[14,0],[15,0.01],[16,-0.01],[17,-0.06],[18,-0.16],[19,-0.18],[20,-0.32]], says: "The sweet spot, the square root of 2. It stays level, more or less, until training starts to move the weights." },
+    { at: "1.8", data: [[0,0],[1,0.1],[2,0.17],[3,0.25],[4,0.42],[5,0.53],[6,0.69],[7,0.81],[8,0.92],[9,1.06],[10,1.19],[11,1.2],[12,1.32],[13,1.48],[14,1.53],[15,1.64],[16,1.74],[17,1.8],[18,1.81],[19,1.89],[20,1.86]], says: "Growing by a quarter at each layer, and about 70 times bigger at the end." },
+    { at: "2.4", data: [[0,0],[1,0.23],[2,0.42],[3,0.63],[4,0.92],[5,1.15],[6,1.44],[7,1.68],[8,1.91],[9,2.18],[10,2.44],[11,2.57],[12,2.82],[13,3.1],[14,3.28],[15,3.52],[16,3.74],[17,3.92],[18,4.06],[19,4.27],[20,4.36]], says: "23,000 times bigger. The first loss would be absurd, and the first step would be worse." },
+  ]}
+  x="layer"
+  y="size of the numbers, as a power of ten"
+  caption="The faint line along 0 is what each layer gets with RMSNorm in front of it, whatever the weights do. 64 numbers to a layer, with ReLU."
+/>
+
+There’s one [learning rate](/learn/ai/learning-rate) for the whole network. If the numbers are tiny at one end and huge at the other, a step that suits the last layer is hopeless for the first. You can pick the starting weights very carefully, and people did. Then training moves them, and the balance is gone.
+
+## Two lines that fix it
+
+**RMSNorm** takes one row of numbers and asks how big they typically are. Then it divides by that. To get the typical size, square them all, take the mean, and take the square root of that. It’s the [L2 norm](/learn/ai/vector-norms) again, averaged over the row.
+
+```python file=rms.py mark=5-6
+import torch
+from torch import nn
+
+def rms_norm(x):
+    size = (x.pow(2).mean(-1, keepdim=True) + 1e-6).sqrt()
+    return x / size
+
+x = torch.tensor([[3.0, 4.0], [300.0, 400.0]])
+print(rms_norm(x).numpy().round(2))
+print(torch.allclose(rms_norm(x), nn.RMSNorm(2, eps=1e-6)(x)))
+```
+
+```output
+[[0.85 1.13]
+ [0.85 1.13]]
+True
+```
+
+Both rows come out the same. What’s left is the direction, and the length has gone. The 0.000001 is only there so that a row of zeros doesn’t end in a division by zero.
+
+PyTorch’s own version, which matches ours, has one more thing in it: a weight for each number, starting at 1. If the network finds that some of them ought to be bigger, it can learn that, and the size is now something it chose.
+
+## Does it help our AI?
+
+We made its network deeper, eight layers of weights instead of three, and started it from weights that were too small, about right, and too big.
+
+<DataTable
+  cols={["Starting weights", "Without", "With RMSNorm"]}
+  rows={[
+    ["too small", "2.02", "1.87"],
+    ["about right", "1.88", "1.88"],
+    ["too big", "2.18", "1.91"],
+  ]}
+  mark={1}
+  caption="Score on hidden names after 400 steps, the average of three runs. Lower is better."
+/>
+
+Look at the middle row first. If you get the start right, it makes no difference. What it buys you is that you no longer have to. In the bottom row the first loss without it was 175, for an AI that should have started near 3.30.
+
+<Key>Depth repeats every stretch and squeeze. Normalization sets the numbers back to a standard size at each layer, so no single one can run away with them.</Key>
+
+<Mistake title="“Normalizing makes the numbers add up to 1.”">
+That’s what [softmax](/learn/ai/softmax) does, and in everyday statistics people use the same word for both. After RMSNorm the numbers can be negative, and they can add up to anything. What’s fixed is their typical size, which is 1.
+</Mistake>
+
+## Which numbers go together?
+
+There are several of these, and the difference is only in which numbers get measured together.
+
+<Grid
+  label="Four examples, five numbers each"
+  grids={[
+    { name: "batch norm", rows: [[0.9, 2.1, 0.3, 1.2, 0.4], [1.1, 1.8, 0.2, 0.7, 0.5], [0.4, 2.6, 0.1, 0.9, 0.8], [0.7, 1.9, 0.4, 1.4, 0.3]], as: "numbers", digits: 1, mark: ["col 1"] },
+    { name: "RMSNorm, LayerNorm", rows: [[0.9, 2.1, 0.3, 1.2, 0.4], [1.1, 1.8, 0.2, 0.7, 0.5], [0.4, 2.6, 0.1, 0.9, 0.8], [0.7, 1.9, 0.4, 1.4, 0.3]], as: "numbers", digits: 1, mark: ["row 1"] },
+  ]}
+  caption="Made-up numbers. Batch norm measures one neuron across everybody in the batch. The other two measure one example across all its own numbers."
+/>
+
+Batch norm, the one from 2015, mixes the examples in a batch. That works well for pictures. In text the examples have different lengths, and a chatbot often answers one person at a time, so language models moved to measuring each row alone. LayerNorm does that and also shifts the row to be centred on zero. RMSNorm, from 2019, leaves the shift out, and its authors found that nothing got worse and it ran faster. Llama uses it before every part of every layer.
+
+And why does it work? The 2015 paper said that it stops each layer from having to chase a moving target. The MIT team found that this hardly changed. What did change was the shape of the hill: smoother, so that a downhill step is more likely to go downhill. That’s the better-tested story today, and not everybody thinks it’s finished.
+
+<AtWork>
+If a picture gets one answer when you send it alone and another when you send it with others, look for batch norm. While it’s in training mode it measures whoever is in the batch, so your answer depends on the company you keep. Call `model.eval()` before you use the model, and it switches to averages that it saved up during training.
+
+Forgetting that one line has spoiled a lot of launch days.
+</AtWork>
+
+<Quiz
+  question="By accident, somebody multiplies every number going into an RMSNorm by 100. What comes out?"
+  options={["The same as before", "Numbers 100 times bigger", "Numbers 100 times smaller"]}
+  answer={0}
+  explain="The typical size goes up a hundred times too, and it divides by that. This is why one layer going wild can’t ruin the next. It also means that anything the network was saying through sheer size is lost at that point, unless it’s carried round by another route."
+/>
+
+That other route exists: it’s the shortcut in [the transformer block](/learn/ai/transformer-block). We needed one too. When we made our AI 20 layers deep, it got stuck at 2.83 even with RMSNorm. That’s the score for knowing which letters are common, and nothing else.
+
+<Sources>
+- Sergey Ioffe and Christian Szegedy, [Batch Normalization](https://arxiv.org/abs/1502.03167) (2015): 31.0 million steps against 2.1 million, in figure 3, and their reason why.
+- Shibani Santurkar, Dimitris Tsipras, Andrew Ilyas and Aleksander Mądry, [How Does Batch Normalization Help Optimization?](https://arxiv.org/abs/1805.11604) (2018): the MIT tests of that reason.
+- Biao Zhang and Rico Sennrich, [Root Mean Square Layer Normalization](https://arxiv.org/abs/1910.07467) (2019): RMSNorm, and how much time it saves.
+- Hugo Touvron and others, [LLaMA: Open and Efficient Foundation Language Models](https://arxiv.org/abs/2302.13971) (2023): RMSNorm in a big model.
+- PyTorch, [torch.nn.RMSNorm](https://docs.pytorch.org/docs/stable/generated/torch.nn.RMSNorm.html): the version we checked ours against.
+</Sources>

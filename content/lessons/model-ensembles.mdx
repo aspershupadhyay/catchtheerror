@@ -1,0 +1,188 @@
+export const meta = {
+  slug: "model-ensembles",
+  title: "Ensembles of models",
+  description:
+    "Five poor models can beat one good one, if they’re wrong about different things. Watch it work with decision trees, then see why it hardly helps with networks.",
+  seo: "Ensembles of models: why a crowd beats one good model",
+  question: "Why do five average models often beat one good one?",
+  answer:
+    "Because they’re wrong about different things. Add up their answers and the right one gets a vote from most of them, while each mistake usually gets one vote and is outvoted. It only works if the models disagree: five that make the same mistakes are no better than one.",
+  learn: [
+    "say when averaging models will help, and when it won’t",
+    "build an ensemble of trees and watch it improve",
+    "use disagreement to find the answers you shouldn’t trust",
+  ],
+  template: "idea",
+  myth: "The best team is made of the five best models.",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Ensembles",
+  cover: { art: "shares", tone: "clay", title: "Ensembles", kicker: "five heads and one answer" },
+};
+
+<Story when="26 July 2009" source="Feuerverger, He and Khatri, Statistical Science, 2012" href="https://www.asc.ohio-state.edu/statistics/dmsl/Feuerverger_2012.pdf">
+Netflix had promised a million dollars to anybody who could guess people’s film ratings 10% better than it did. It took nearly three years. On the last day, a team handed in its answer. Twenty minutes later, another team handed in theirs, and the two scores were the same to four decimal places. The rules said the earlier one won.
+
+Neither was one clever model. The winner was a blend of hundreds. Netflix tried parts of it and never put the blend to work. The gain “did not seem to justify the engineering effort”.
+</Story>
+
+So a crowd of models won, and by enough to be worth a million dollars, and by too little to be worth running. Both halves of that make sense once you’ve seen what an **ensemble**, a group of models that answers together, is really doing.
+
+<Guess
+  question="Five people sort photos. Each is right 70 times in 100, and they never look at each other’s answers. You go with whatever most of them say. How often are you right?"
+  min={50}
+  max={100}
+  start={70}
+  unit="%"
+  answer={84}
+  explain="For the group to be wrong, three of them have to be wrong about the same photo. That happens 16 times in 100. Nobody in the group got any better."
+/>
+
+## It depends on who’s copying
+
+That sum only works if they really don’t look. Say that some of the time they all copy one person’s answer. Turn it up.
+
+<Knob
+  label="A group of people who are each right 70% of the time"
+  knob="How often they all copy one person"
+  stops={[
+    { at: "never", data: [[1, 70], [3, 78.4], [5, 83.7], [7, 87.4], [9, 90.1], [11, 92.2], [13, 93.8], [15, 95], [17, 96], [19, 96.7], [21, 97.4]], says: "Five get you to 84%, and 21 get you to 97%." },
+    { at: "1 time in 5", data: [[1, 70], [3, 76.7], [5, 81], [7, 83.9], [9, 86.1], [11, 87.7], [13, 89], [15, 90], [17, 90.8], [19, 91.4], [21, 91.9]], says: "Now there’s a ceiling. However many you ask, you can’t get past 94%." },
+    { at: "half the time", data: [[1, 70], [3, 74.2], [5, 76.8], [7, 78.7], [9, 80.1], [11, 81.1], [13, 81.9], [15, 82.5], [17, 83], [19, 83.4], [21, 83.7]], says: "It takes 21 of them to do what five did before." },
+    { at: "always", data: [[1, 70], [3, 70], [5, 70], [7, 70], [9, 70], [11, 70], [13, 70], [15, 70], [17, 70], [19, 70], [21, 70]], says: "Twenty-one people and one opinion." },
+  ]}
+  x="people in the group"
+  y="% right"
+  from={60}
+  to={100}
+  caption="Worked out, not measured. The size of the group matters less than whether they think for themselves."
+/>
+
+## Five bad trees beat a good one
+
+Now with real models. A **decision tree** plays twenty questions with a picture: is this pixel dark? Then is that one? After enough questions it says a digit. It’s quick to train and not very good.
+
+We trained one careful tree on 3,000 [handwritten digits](/learn/ai/first-image-classifier). Then we trained some sloppy ones. Each got its own mix of the digits, and at every question it could only choose from 28 pixels picked at random.
+
+```python file=digits.py
+import numpy as np
+from sklearn.tree import DecisionTreeClassifier
+from torchvision import datasets
+
+def load(train):
+    data = datasets.MNIST("data", train=train, download=True)
+    return data.data.flatten(1).numpy(), data.targets.numpy()
+
+x, y = load(train=True)
+x, y = x[:3000], y[:3000]
+test_x, test_y = load(train=False)
+```
+
+```python file=trees.py after=digits.py mark=8-11
+def right(chances):
+    return f"{(chances.argmax(1) == test_y).mean():.1%}"
+
+careful = DecisionTreeClassifier(random_state=0).fit(x, y)
+print("one careful tree:", right(careful.predict_proba(test_x)))
+
+trees = []
+for seed in range(100):
+    some = np.random.RandomState(seed).randint(0, 3000, 3000)
+    tree = DecisionTreeClassifier(max_features=28, random_state=seed)
+    tree.fit(x[some], y[some])
+    trees.append(tree.predict_proba(test_x))
+
+print("five sloppy ones:", *[right(t) for t in trees[:5]])
+for many in (5, 25, 100):
+    print(f"{many} together:", right(sum(trees[:many])))
+```
+
+```output
+one careful tree: 72.8%
+five sloppy ones: 64.5% 64.5% 62.5% 66.7% 62.3%
+5 together: 79.9%
+25 together: 90.2%
+100 together: 92.5%
+```
+
+To put them together, you add up the chances each one gives and take the biggest. Here’s what that looks like on real digits.
+
+<Photos
+  label="The first ten digits of the test"
+  pixels
+  items={[{ src: "/lessons/model-ensembles-ten.webp", alt: "Ten handwritten digits in a row: 7, 2, 1, 0, 4, 1, 4, 9, 5 and 9. The 5 is hard to read", w: 280, h: 28 }]}
+/>
+
+<Grid
+  label="What each tree said. Its mistakes are lit"
+  grids={[
+    {
+      top: ["7", "2", "1", "0", "4", "1", "4", "9", "5", "9"],
+      side: ["tree 1", "tree 2", "tree 3", "tree 4", "tree 5", "all five", "all 100"],
+      rows: [
+        [7, 2, 1, 0, 4, 1, 4, 4, 9, 9],
+        [7, 6, 1, 0, 4, 1, 9, 9, 6, 9],
+        [7, 6, 1, 0, 4, 1, 5, 5, 3, 9],
+        [7, 4, 1, 0, 4, 1, 5, 9, 4, 7],
+        [7, 3, 1, 0, 9, 1, 4, 5, 9, 9],
+        [7, 6, 1, 0, 4, 1, 4, 5, 9, 9],
+        [7, 2, 1, 0, 4, 1, 4, 9, 5, 9],
+      ],
+      mark: ["0,7", "0,8", "1,1", "1,6", "1,8", "2,1", "2,6", "2,7", "2,8", "3,1", "3,6", "3,8", "3,9", "4,1", "4,4", "4,7", "4,8", "5,1", "5,7", "5,8"],
+    },
+  ]}
+  caption="Along the top is what each digit really is. Look down a column: when they’re wrong, they’re wrong in different ways. Not one of the first five read the 5. A hundred of them did."
+/>
+
+Not one of the five gets to 67%. Together they get to 80%, and the careful tree is stuck at 73%. A hundred of them get to 92.5%. This is called a **random forest**, and it’s still one of the first things people reach for when their data is a table instead of a picture.
+
+## Five networks that agree
+
+So we did the same with five small networks. Same 3,000 digits, each one started from different random weights.
+
+<Bars
+  label="Digits right, alone and together"
+  rows={[
+    { label: "A tree, alone", value: 64.1 },
+    { label: "Five trees", value: 79.9 },
+    { label: "A network, alone", value: 90.4 },
+    { label: "Five networks", value: 91.0 },
+  ]}
+  unit="%"
+  to={100}
+  note="Trees gain 16 points. Networks gain about half of one."
+  caption="“Alone” is the average of the five. We also trained one network five times as wide: 91.7%, better than the five together."
+/>
+
+The difference is how they fail. When one network got a digit wrong, we looked at what the others said about it. 71 times in 100 they’d made the very same mistake. With the trees it was 11. A new set of random weights isn’t a new point of view.
+
+<Key>Averaging cancels the mistakes that models don’t share. The ones they share stay.</Key>
+
+<Mistake title="“The best team is made of the five best models.”">
+The five best are often good for the same reason, so they’re wrong together. The team that won the Netflix Prize noticed this. They trained some of their models past the point where each was best on its own. The models got worse, and the blend got better.
+</Mistake>
+
+<AtWork>
+Even if you never ship the group, it can tell you what to worry about. In our test, when all five trees gave the same answer they were right 99.6% of the time. When only three of them agreed, it was 83%. So send the arguments to a person, and use what they say as your next training examples.
+
+What puts people off is the bill. Five models take five times the computing for every answer, every day. If you need the score but can’t pay that, train one model to copy what the group says. That’s [distillation](/learn/ai/kl-divergence).
+</AtWork>
+
+<Quiz
+  question="Your network is 90% right. You have time to add one more model and average the two. Which do you add?"
+  options={[
+    "The same network from a different random start, also 90%",
+    "A different kind of model that’s only 87% right, and wrong about different pictures",
+    "A copy of the first one, trained for longer",
+  ]}
+  answer={1}
+  explain="The 87% one knows things the first doesn’t. The other two would mostly agree with it, mistakes included. You’d still have to try it and see: if a model’s much worse than its partner, it can drag the average down."
+/>
+
+<Sources>
+- Andrey Feuerverger, Yu He and Shashi Khatri, [Statistical Significance of the Netflix Challenge](https://www.asc.ohio-state.edu/statistics/dmsl/Feuerverger_2012.pdf) (2012): the last day, the twenty minutes, and 0.856704 against 0.856714.
+- Xavier Amatriain, Netflix, [Big & Personal: data and models behind Netflix recommendations](https://chbrown.github.io/kdd-2013-usb/workshops/BIGMINE/doc/a0-amatriain.pdf) (2013): hundreds of models, and why they weren’t put to work.
+- Andreas Töscher, Michael Jahrer and Robert Bell, [The BigChaos Solution to the Netflix Grand Prize](https://www.asc.ohio-state.edu/statistics/statgen/joul_aut2009/BigChaos.pdf) (2009): part of the winning team, on models that got worse as the blend got better.
+- Leo Breiman, [Random Forests](https://doi.org/10.1023/A:1010933404324) (2001): trees with their own mix of examples and a random choice at every question. The digits are from MNIST, and the scores are ours.
+</Sources>

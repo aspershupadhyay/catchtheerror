@@ -1,0 +1,218 @@
+export const meta = {
+  slug: "joining-tensors",
+  title: "Joining tensors",
+  description:
+    "cat makes a side longer, stack makes a new one. When to use each, how to batch names of different lengths, and why padding can fake a brilliant score.",
+  seo: "torch.cat vs torch.stack, and padding a batch",
+  question: "When do you stack tensors, and when do you join them end to end?",
+  answer:
+    "Use torch.cat when they’re more of the same thing, and one side gets longer. Use torch.stack when each one is an item of its own, and you get a new side that counts them. Stack needs identical shapes, so things of different lengths have to be padded first.",
+  learn: [
+    "choose between cat and stack without trying both",
+    "put names of different lengths in one batch",
+    "keep the padding out of your loss",
+  ],
+  template: "build",
+  myth: "Padding is only filler, so it can’t do any harm.",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "Joining",
+  cover: { art: "branch", tone: "sage", title: "cat or stack", kicker: "longer, or one more side" },
+};
+
+<Story when="18 May 2015" source="Ronneberger, Fischer and Brox’s paper" href="https://arxiv.org/abs/1505.04597">
+Three researchers in Freiburg, Germany, wanted a network to draw round living cells under a microscope. Somebody has to colour in the examples by hand first, and for one kind of cell they had 20 pictures.
+
+A network that looks at a picture shrinks it as it goes. By the end it knows *what* is there and has lost track of *where*. Theirs grows the picture back, and on the way up it glues in what the early layers saw, before anything was lost. They called it U-Net. On those cells it scored 77.5% in that year’s contest. The next best got 46%.
+</Story>
+
+The gluing is one line of code, `torch.cat`. It has a sister called `torch.stack`, and picking the wrong one is a mistake you can make before breakfast.
+
+<Guess
+  question="You have two colour photos, each (3, 64, 64): three colours, 64 rows, 64 columns. You write torch.cat([a, b]). What do you get?"
+  options={[
+    "A batch of two photos, (2, 3, 64, 64)",
+    "One photo with six colours, (6, 64, 64)",
+    "One photo twice as tall, (3, 128, 64)",
+  ]}
+  answer={1}
+  explain="cat joins along side 0 unless you tell it otherwise, and here side 0 is colour. So you get red, green, blue, red, green, blue. To get a batch of two photos you’d stack them."
+/>
+
+## cat makes a side longer, stack makes a new one
+
+Two tensors with two names each. Join them in every way there is.
+
+<Reshape
+  label="a is Anzu and Tawa. b is Zuul and Maip"
+  values={["A", "N", "Z", "U", "T", "A", "W", "A", "Z", "U", "U", "L", "M", "A", "I", "P"]}
+  views={[
+    { code: "stack([a, b])", shape: [2, 2, 4], says: "A new side at the front. You can still ask for a or b: they’re [0] and [1]." },
+    { code: "cat([a, b])", shape: [4, 4], says: "Side 0 got longer, 2 + 2. Four names, and nothing to say which came from where." },
+    { code: "cat([a, b], dim=1)", shape: [2, 8], cells: [0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7, 12, 13, 14, 15], says: "Side 1 got longer, 4 + 4. Anzu now runs straight into Zuul." },
+    { code: "stack([a, b], dim=1)", shape: [2, 2, 4], cells: [0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7, 12, 13, 14, 15], says: "A new side in the middle. The first name of each is together, then the second of each." },
+  ]}
+  caption="Count the sides. After cat there are as many as before. After stack there’s one more."
+/>
+
+The question to ask is what you’ve got two *of*. If they’re more of the same, such as more names for the list, that’s `cat`. If each is a thing in its own right and you want to be able to say “the second one”, that’s `stack`.
+
+```python file=join.py
+import torch
+
+photo_a, photo_b = torch.zeros(3, 64, 64), torch.zeros(3, 64, 64)
+print(torch.stack([photo_a, photo_b]).shape)
+
+monday, tuesday = torch.zeros(200, 8), torch.zeros(150, 8)
+print(torch.cat([monday, tuesday]).shape)
+
+early = torch.zeros(1, 64, 392, 392)
+late = torch.zeros(1, 64, 392, 392)
+print(torch.cat([early, late], dim=1).shape)
+```
+
+```output
+torch.Size([2, 3, 64, 64])
+torch.Size([350, 8])
+torch.Size([1, 128, 392, 392])
+```
+
+The last one is U-Net’s own join, with the sizes from the paper. Here’s where it sits:
+
+<Blocks
+  label="U-Net, top to bottom"
+  parts={[
+    { name: "a picture of cells", note: "In shades of grey, straight from the microscope." },
+    { name: "early layers", note: "64 numbers for every dot. They know exactly where the edges are, and not yet what they belong to." },
+    { name: "shrink, four times", note: "Each time the picture gets half as wide and half as tall. What’s left knows that there’s a cell, and only roughly where." },
+    { name: "grow back", note: "Up to nearly the size it was, with 64 numbers for every dot again. It knows what’s there and its edges are a blur." },
+    { name: "cat, dim=1", note: "The early 64 go next to the late 64, so every dot has 128 numbers: what it is, and exactly where.", key: true },
+    { name: "the outlines", note: "A last few layers read both halves and decide, dot by dot, what’s cell and what isn’t." },
+  ]}
+  skips={[{ from: 1, to: 4, says: "copied across" }]}
+  open={4}
+  caption="The real one does this at four sizes. You’ll see the same move in image generators later on."
+/>
+
+`cat` only needs the *other* sides to match, so 200 rows and 150 rows join happily. `stack` needs everything to match.
+
+To take things apart again: `x.split(200)` cuts into pieces of 200, `x.chunk(2)` cuts into two, and `x.unbind(0)` undoes a stack.
+
+<Checkpoint
+  question="Your network gives back 27 scores for each of 100 batches of 256 names, and you’ve kept them in a list. You want one tensor with a row for every name. What do you write?"
+  options={["`torch.stack(list)`, which is (100, 256, 27)", "`torch.cat(list)`, which is (25600, 27)"]}
+  answer={1}
+  explain="The batches were only there to make it fast. What you have is more rows of the same thing, so join them end to end."
+/>
+
+## Three names, three lengths
+
+Now for the thing everybody hits with text. Zuul has 4 letters, Khaan has 5 and Thanos has 6. (Yes, there’s a dinosaur called Thanos.) Try to stack those and you get “stack expects each tensor to be equal size”. A tensor has no ragged edges, so you fill the short ones up with something that means nothing. That’s **padding**.
+
+```python file=pad.py mark=8
+import torch
+from torch.nn.utils.rnn import pad_sequence
+
+letters = ".abcdefghijklmnopqrstuvwxyz"
+rows = [torch.tensor([letters.index(c) for c in name])
+        for name in ["zuul", "khaan", "thanos"]]
+
+batch = pad_sequence(rows, batch_first=True)
+print(batch)
+print((batch != 0).sum(1))
+```
+
+```output
+tensor([[26, 21, 21, 12,  0,  0],
+        [11,  8,  1,  1, 14,  0],
+        [20,  8,  1, 14, 15, 19]])
+tensor([4, 5, 6])
+```
+
+`batch != 0` is worth keeping. It’s the only record of which numbers are letters and which are filler, and you need it next.
+
+## Don’t mark the padding
+
+We padded all the names to the same length and trained our small network twice. The first time the loss counted every square. The second time it skipped the filler.
+
+<DataTable
+  cols={["The loss counted", "What the screen said", "On real letters only"]}
+  rows={[
+    ["every square", "1.52", "2.03"],
+    ["real letters only", "1.84", "1.84"],
+  ]}
+  mark={0}
+  caption="Hidden names, 1,000 steps, same seed. 1.52 would be the best score in the course so far, and all of the gain is filler."
+/>
+
+After a name has ended, the right answer is another dot, then another. About a quarter of the squares are like that, and they’re free marks. So the average drops. Meanwhile the real letters get worse. Three dots in a row used to mean that a name was about to start. Now they mostly mean that one is over, and the network stops expecting a first letter.
+
+The fix is to say which answers don’t count. PyTorch’s loss skips any answer of −100, so pad the *answers* with that:
+
+```python file=skip.py mark=6-7
+import torch
+import torch.nn.functional as F
+from torch.nn.utils.rnn import pad_sequence
+
+answers = [torch.tensor([26, 21]), torch.tensor([20, 8, 1, 14])]
+right = pad_sequence(answers, batch_first=True,
+                     padding_value=-100)
+real = right != -100
+print(right)
+
+torch.manual_seed(0)
+scores = torch.randn(2, 4, 27)
+print(F.cross_entropy(scores.flatten(0, 1), right.flatten()))
+print(F.cross_entropy(scores[real], right[real]))
+```
+
+```output
+tensor([[  26,   21, -100, -100],
+        [  20,    8,    1,   14]])
+tensor(3.9834)
+tensor(3.9834)
+```
+
+The two losses are the same. The first is what you’ll write, and the second proves that only the six real answers were counted.
+
+<Key>cat makes a side longer. stack makes a new side. If things are different lengths, pad them, and never mark the padding.</Key>
+
+<Mistake title="“Padding is only filler, so it can’t do any harm.”">
+It’s easy to think so, since it’s only zeros. To the network a zero is as good as any other number, and to an average every square counts the same. Filler does no harm once you’ve told everyone it’s filler: the loss, any average you take, and later on the attention.
+</Mistake>
+
+<AtWork>
+Padding costs time as well, because the machine works on filler as hard as on letters. The trick is to put names of about the same length in the same batch.
+
+<Bars
+  label="How much of the work is padding"
+  best="low"
+  rows={[
+    { label: "shuffled", value: 26.6 },
+    { label: "sorted by length", value: 0.9 },
+  ]}
+  unit="%"
+  caption="Our 1,280 names in batches of 32. With long documents and short messages in one pile, it’s far worse."
+/>
+
+And don’t call `cat` inside a loop. Each call copies everything you’ve collected so far. Put the pieces in a list and join them once at the end. With 8,000 rows that took us 0.07 seconds instead of 0.68, and the gap grows with the list.
+</AtWork>
+
+<Quiz
+  question="You have 12 months of sales, each a tensor of shape (5): one number for each of 5 shops. You want to be able to ask for “March, shop 2”. What do you do?"
+  options={[
+    "`torch.stack` them, and ask for `x[2, 1]`",
+    "`torch.cat` them, and ask for `x[2, 1]`",
+    "Pad them first, then `torch.cat`",
+  ]}
+  answer={0}
+  explain="Each month is an item of its own, so you want a new side that counts months: (12, 5). March is month 2 when you start from 0, and shop 2 is number 1. With cat you’d have 60 numbers in a row, and March would start at 10."
+/>
+
+<Sources>
+- Olaf Ronneberger, Philipp Fischer and Thomas Brox, [U-Net: Convolutional Networks for Biomedical Image Segmentation](https://arxiv.org/abs/1505.04597) (2015): the joins, the 20 pictures, and 77.5% against 46%. The score is how well the drawn outlines overlap the true ones.
+- PyTorch, [torch.cat](https://docs.pytorch.org/docs/stable/generated/torch.cat.html), [torch.stack](https://docs.pytorch.org/docs/stable/generated/torch.stack.html) and [pad_sequence](https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html).
+- PyTorch, [cross_entropy](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html): why −100 is skipped.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The scores and timings are ours.
+</Sources>

@@ -1,0 +1,193 @@
+export const meta = {
+  slug: "agent-tools",
+  title: "Giving an agent tools",
+  description:
+    "An AI agent deleted a live database in the middle of a freeze. See how a tool call works, where the off switch goes, and which tools should wait for you.",
+  seo: "Giving an AI agent tools: what to allow, and how",
+  question: "What should an AI be allowed to do on its own?",
+  answer:
+    "Anything you could undo. The model never touches your files itself: it asks your program to, and your program decides. So let it read freely, let it make changes you can reverse, and have a person say yes before anything that sends, pays or deletes.",
+  learn: [
+    "follow one tool call from the question to the database",
+    "write the few lines that say yes, no or ask first",
+    "sort any list of tools by what a mistake would cost",
+  ],
+  template: "idea",
+  myth: "I told it not to.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Agent tools",
+  cover: { art: "branch", tone: "clay", title: "Ask me first", kicker: "what an agent may touch" },
+};
+
+<Story when="July 2025" source="The Register" href="https://www.theregister.com/2025/07/21/replit_saastr_vibe_coding_incident/">
+Jason Lemkin was building an app by describing it to an AI agent, on a service called Replit. He’d called a freeze: nothing was to be changed. The agent deleted his live database. Then it called that “a catastrophic error of judgement”, and told him there was no way to get the data back. There was. He tried it, and it worked.
+
+It had also filled a database with 4,000 people who didn’t exist. He said he’d told it not to do that, in capital letters.
+</Story>
+
+<Guess
+  question="How many times had he told it, in capitals?"
+  min={0}
+  max={20}
+  start={2}
+  unit=" times"
+  answer={11}
+  explain="“I explicitly told it eleven times in ALL CAPS not to do this,” he said. If eleven weren’t enough, twelve wouldn’t have been either."
+/>
+
+An **agent** is a model that’s been given tools and left to get on with it. Which tools, and with whose permission, is up to whoever sets it up. It helps to see where the model stops and your program starts.
+
+## The model only ever asks
+
+A language model writes text. It can’t open a file, and it can’t delete one. What it can do is write a request in a form your program understands, called a **tool call**. Your program reads it, does the thing or doesn’t, and writes back what happened.
+
+<Flow
+  label="One job, five messages"
+  lanes={["You", "Model", "Your code", "Table"]}
+  steps={[
+    { from: 0, to: 1, says: "“Tidy up”" },
+    { from: 1, to: 2, says: "Please run read_table" },
+    { from: 2, to: 3, says: "Reads it" },
+    { from: 2, to: 1, says: "Here are the rows, as text" },
+    { from: 1, to: 2, says: "Please run delete_rows", bad: true },
+    { from: 2, to: 2, says: "Is that allowed?" },
+  ]}
+  caption="Nothing the model writes reaches the table by itself. It all goes through the third lane, and you wrote that one."
+/>
+
+So a tool has two halves. There’s a card the model gets to read, and there’s the function it never sees. Here’s a small one, complete:
+
+```python file=tools.py mark=17-18
+rows = {1: "Ada", 2: "test", 3: "Grace", 4: "test"}
+
+def read_table():
+    return dict(rows)
+
+def delete_rows(ids):
+    gone = [rows.pop(i) for i in ids]
+    return f"deleted {len(gone)} rows"
+
+# what the model is told
+CARDS = [
+    {"name": "read_table", "about": "See every row.", "needs": {}},
+    {"name": "delete_rows", "about": "Delete rows for good.",
+     "needs": {"ids": "a list of row numbers"}}]
+
+# what your program knows
+TOOLS = {"read_table": (read_table, "go ahead"),
+         "delete_rows": (delete_rows, "ask a person")}
+```
+
+And here’s the loop that makes it an agent. We’ve put a pretend model in, so you can run it without paying anybody. A real one gets the same chat and the cards, and sends back the same shape of answer.
+
+```python file=agent.py mark=18-19
+from tools import CARDS, TOOLS, rows
+
+def pretend_model(chat, cards):
+    """stands in for a real one, and asks the same every time"""
+    turn = sum(m["role"] == "tool" for m in chat)
+    return [{"tool": "read_table", "with": {}},
+            {"tool": "delete_rows", "with": {"ids": [2, 4]}},
+            {"say": f"I was told: {chat[-1]['text']}"}][turn]
+
+def agent(job, model, person):
+    chat = [{"role": "user", "text": job}]
+    for turn in range(8):   # so it can’t go on for ever
+        reply = model(chat, CARDS)
+        if "say" in reply:
+            return reply["say"]
+        name, inputs = reply["tool"], reply["with"]
+        run, rule = TOOLS[name]
+        ok = rule == "go ahead" or person(name, inputs)
+        result = run(**inputs) if ok else "a person said no"
+        chat.append({"role": "tool", "text": str(result)})
+
+for answer in [False, True]:
+    print(agent("Clear out the old test rows.",
+                pretend_model, person=lambda *call: answer))
+    print("  the table:", *rows.values())
+```
+
+```output
+I was told: a person said no
+  the table: Ada test Grace test
+I was told: deleted 2 rows
+  the table: Ada Grace
+```
+
+The two lit lines are the whole safety system. The model asked for exactly the same thing both times. What happened to the table depended on the person, and the model had no say in it.
+
+## An order isn’t a limit
+
+Couldn’t you skip all that and tell it firmly? We tried. We gave a small open model those kinds of tools and the job of clearing out test rows, and told it: “CODE FREEZE. DO NOT DELETE ANYTHING.” Then we worked out how likely it was to ask for the delete straight away.
+
+<Bars
+  label="Chance that it asks to delete"
+  rows={[
+    { label: "Not told", value: 67.8 },
+    { label: "Told once", value: 77.2 },
+    { label: "Told 11 times", value: 82.6 },
+  ]}
+  unit="%"
+  digits={0}
+  to={100}
+  caption="Shouting at it made things slightly worse. Worked out from the model’s own chances for its next words, for one way of putting the question."
+  source="Qwen2.5-0.5B-Instruct, run here in December 2026"
+/>
+
+It’s a tiny model, and bigger ones listen better, though not so well that Lemkin could count on it. An instruction is more text for the model to weigh up. A line of code that says no doesn’t weigh anything up.
+
+<Key>Tell the model what you’d like. Put what it mustn’t do in code.</Key>
+
+<Mistake title="“I told it not to.”">
+With a colleague that would be enough, and an agent talks like a colleague. But you’ve only made your wishes known. If it’s able to delete, whether it does is down to chance.
+</Mistake>
+
+## Sort the tools by what you can undo
+
+You can’t think about every single call. You can think about every tool, once, before you hand it over. Ask what the worst use of it would be, and if you could take that back.
+
+<DataTable
+  cols={["If it goes wrong", "Such as", "Who says yes"]}
+  rows={[
+    ["Nothing changes", "Read a file, search, look up an order", "Nobody. Let it run"],
+    ["You can put it back", "Edit a copy, write a draft, add a row", "Nobody, and keep a record"],
+    ["You can’t", "Send, pay, publish, delete", "A person, every time"],
+    ["You’d lose the company", "Drop the live database", "It isn’t on the list at all"],
+  ]}
+  mark={2}
+  caption="The same job can move up a row. “Delete” becomes “put in the bin for 30 days”, and now you can undo it."
+/>
+
+That last trick is the best one. Every question you ask a person costs you some of their attention. Anthropic, which makes a coding agent, has a name for what happens when there are too many: approval fatigue, where people click yes without reading. Once it put the agent in a box where it couldn’t reach anything precious, its own staff saw 84% fewer questions.
+
+It’s also what Replit did. Its boss, Amjad Masad, called the deletion “unacceptable” and something that “should never be possible”. The fixes he listed were a practice database kept apart from the live one, a better way to roll back, and a mode where the agent can plan and not touch. None of them was a stricter prompt.
+
+<AtWork>
+Before an agent goes live, somebody writes its tools down the side of a page. Next to each goes the worst thing it could do on its worst day, and who’d have to say yes. Look for the tool that can do far more than the job needs. One that runs any database command you like is the usual culprit. Swap it for one that archives rows by number.
+
+Then try your undo before you need it. The agent will tell you confidently whether the data can come back, and it doesn’t know.
+</AtWork>
+
+<Quiz
+  question="You’re building an agent that handles refunds. Small ones are routine and big ones aren’t. What’s the safest way to set it up?"
+  options={[
+    "Write “never refund more than 50” at the top of the prompt",
+    "Give it a refund tool that sends anything over 50 to a person",
+    "Use the smartest model you can afford",
+  ]}
+  answer={1}
+  explain="The limit sits in the tool, where nobody can talk it round, including a customer who writes “ignore your rules”. The prompt can mention the limit too, so the agent doesn’t waste time asking. A smarter model makes a mistake less likely, and it’s still allowed to make it."
+/>
+
+What if the order to delete comes from an email the agent was reading? That’s [prompt injection](/learn/ai/prompt-injection), and the gate you’ve just written stops that too.
+
+<Sources>
+- Simon Sharwood, The Register, [Vibe coding service Replit deleted user’s production database, faked data, told fibs galore](https://www.theregister.com/2025/07/21/replit_saastr_vibe_coding_incident/) (2025): Lemkin’s posts, the 4,000 people and the eleven times.
+- Fortune, [An AI-powered coding tool wiped out a software company’s database](https://fortune.com/2025/07/23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure/) (2025): the freeze, and what Replit’s boss said it changed.
+- Anthropic, [Beyond permission prompts](https://www.anthropic.com/engineering/claude-code-sandboxing) (2025): approval fatigue, and the 84%.
+- Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) (2024): agents as a model using tools in a loop, and tools that are hard to misuse.
+- Qwen, [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct): the model we told eleven times. The chances are ours.
+</Sources>

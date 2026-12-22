@@ -1,0 +1,228 @@
+export const meta = {
+  slug: "repeatable-pipelines",
+  title: "Repeatable pipelines",
+  description:
+    "Write down the steps from raw data to a score, what each one reads and what it makes. Then one command reruns everything, or only what changed.",
+  seo: "ML pipelines with DVC: rerun everything with one command",
+  question: "How do you rerun everything with one command?",
+  answer:
+    "Cut the work into stages, and write down for each one the command, the files it reads and the files it makes. A tool such as DVC can then run them in the right order, and skip any stage whose inputs haven’t changed since last time.",
+  learn: [
+    "cut a training project into stages",
+    "write a dvc.yaml, and rerun only what a change affects",
+    "work out why a stage was skipped when you didn’t expect it",
+  ],
+  template: "build",
+  myth: "The code’s on GitHub, so anybody can repeat it.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Pipelines",
+  cover: { art: "route", tone: "sage", title: "Pipelines", kicker: "one command, same answer" },
+};
+
+<Story when="September 2019" source="Are We Really Making Much Progress?" href="https://arxiv.org/abs/1907.06902">
+Three researchers collected 18 new methods for recommending things: films, songs, what to buy next. Each had been published at one of the best conferences. They set out to run every one of them again, with the original code and data, and where something was missing they wrote to all the authors and waited 30 days.
+
+They got 7 of the 18 to work. When they tuned some simple old methods just as carefully, those often beat 6 of the 7.
+</Story>
+
+The other eleven weren’t necessarily wrong. Nobody could tell. The code was missing, or it was a skeleton with the important parts left out, or the data was there and nobody had said which half was for testing.
+
+Our project would fail the same way. There’s an order to it now, check, prepare, train, score, and the only place that order is written down is your head.
+
+<Guess
+  question="Our work has three stages: prepare the names, train the model, score it. We change one setting, the number of training steps. Which stages really need to run again?"
+  options={["All three, to be safe", "Train and score", "Only train"]}
+  answer={1}
+  explain="Preparing the names doesn’t use that setting, so it would make exactly the same file again. Scoring doesn’t use it either, but it reads the model, and the model’s about to change. So a stage has to run if anything it reads has changed, including what another stage makes for it."
+/>
+
+## Cut it into stages
+
+A stage is one command that reads some files and makes others. Ours are three small programs. They need `check.py`, `model.py` and the other files from the last few lessons beside them, so run them in your project’s folder.
+
+```python file=prepare.py run=no
+import sys
+
+from check import problems
+
+names = open("dinosaurs.txt").read().splitlines()
+hidden = open("hidden.txt").read().split()
+
+found = problems(names)
+if found:
+    sys.exit("\n".join(found[:5]))
+
+seen = [name for name in names if name not in hidden]
+open("seen.txt", "w").write("\n".join(seen) + "\n")
+print(f"{len(seen)} names to learn from, {len(hidden)} hidden")
+```
+
+`train.py` keeps its `train` function. Only the end changes: it reads its settings from a file, `params.yaml`, and saves what it made.
+
+```diff file=train.py lang=python
++import yaml
+
+ if __name__ == "__main__":
+-    names = open("dinosaurs.txt").read().split()
+-    seen = [n for i, n in enumerate(names) if i % 10 != 9]
+-    print(f"score {train(seen).score(names[9::10]):.2f}")
++    settings = yaml.safe_load(open("params.yaml"))
++    model = train(open("seen.txt").read().split(), **settings)
++    torch.save(model.state_dict(), "model.pt")
+```
+
+```python file=score.py run=no
+import json
+
+import torch
+
+from model import NamesModel
+
+model = NamesModel()
+model.load_state_dict(torch.load("model.pt"))
+score = model.score(open("hidden.txt").read().split())
+json.dump({"score": round(score, 3)}, open("scores.json", "w"))
+print(f"score {score:.2f}")
+```
+
+## Say what each one reads, and what it makes
+
+This goes in a file called `dvc.yaml`. DVC is the tool that looked after our [data](/learn/ai/versioning-data), and it can run things too. Alongside it is `params.yaml`, with three lines: `rate: 0.003`, `steps: 1200` and `seed: 0`.
+
+```yaml file=dvc.yaml mark=8-10
+stages:
+  prepare:
+    cmd: python prepare.py
+    deps: [prepare.py, check.py, dinosaurs.txt, hidden.txt]
+    outs: [seen.txt]
+  train:
+    cmd: python train.py
+    deps: [train.py, model.py, letters.py, seen.txt]
+    params: [rate, steps, seed]
+    outs: [model.pt]
+  score:
+    cmd: python score.py
+    deps: [score.py, model.py, letters.py, hidden.txt, model.pt]
+    metrics:
+      - scores.json:
+          cache: false
+```
+
+`deps` is what a stage depends on, and its own code counts. `outs` is what comes out. Nothing in there says what order to go in. DVC works that out, because `train` needs a file that `prepare` makes. (`cache: false` keeps the scores in Git, where people can read them.)
+
+<Blocks
+  label="From names to a score"
+  parts={[
+    [
+      { name: "dinosaurs.txt", note: "The 1,280 names. If the list grows, everything below has to run again." },
+      { name: "hidden.txt", note: "The 128 names for testing. Read twice: once so they’re kept out of training, and once to score." },
+    ],
+    { name: "prepare", note: "Checks the names, takes the hidden ones out, and writes the rest. About a twentieth of a second.", key: true },
+    [
+      { name: "seen.txt", note: "1,152 names to learn from. Made by prepare, read by train." },
+      { name: "params.yaml", note: "The settings. Change a number in here and train has to run, but prepare doesn’t." },
+    ],
+    { name: "train", note: "The slow one. About six seconds here, and days for a big model.", key: true },
+    { name: "model.pt", note: "3,571 numbers. If training makes exactly the same ones as before, even score can be skipped." },
+    { name: "score", note: "Tests the model on the hidden names.", key: true },
+    { name: "scores.json", note: "One number. This is the file people will look at, so it goes in Git." },
+  ]}
+  open={3}
+  caption="The blue boxes are stages and the rest are files. Follow the arrows down from anything you change, and that’s what has to run."
+/>
+
+## Run it, then run it again
+
+```console
+$ dvc repro
+Running stage 'prepare':
+> python prepare.py
+1152 names to learn from, 128 hidden
+
+Running stage 'train':
+> python train.py
+
+Running stage 'score':
+> python score.py
+score 1.86
+$ dvc repro
+Stage 'prepare' didn't change, skipping
+Stage 'train' didn't change, skipping
+Stage 'score' didn't change, skipping
+Data and pipelines are up to date.
+```
+
+(It says a bit more than that. We’ve kept the lines that matter.)
+
+After the first run, DVC wrote down the fingerprint of every file that went in and every file that came out, in `dvc.lock`. The second time it took the fingerprints again, found them all the same, and had nothing to do. Put `dvc.lock` in Git with everything else. It’s the proof that this score came from this code and this data.
+
+Now change `steps` from 1200 to 2400:
+
+```console
+$ dvc repro
+Stage 'prepare' didn't change, skipping
+Running stage 'train':
+> python train.py
+
+Running stage 'score':
+> python score.py
+score 1.84
+$ dvc metrics diff
+Path         Metric    HEAD    workspace    Change
+scores.json  score     1.864   1.844        -0.02
+```
+
+A little better, for twice the training. We’ll look into settings properly [next](/learn/ai/tracking-experiments), so put it back to 1200 and run it once more. This is the clever bit:
+
+```console
+$ dvc repro
+Stage 'prepare' didn't change, skipping
+Stage 'train' is cached - skipping run, checking out outputs
+Stage 'score' is cached - skipping run, checking out outputs
+```
+
+It has seen those inputs before. It kept the model they made, and handed it back without training anything.
+
+<Schedule
+  label="Four times we typed the same command"
+  unit="s"
+  rows={[
+    { name: "First run", spans: [{ from: 0, to: 0.1 }, { from: 0.1, to: 6.3, says: "train", is: "key" }, { from: 6.3, to: 8.7, says: "score" }] },
+    { name: "Run again", spans: [] },
+    { name: "2,400 steps", spans: [{ from: 0, to: 7.2, says: "train", is: "key" }, { from: 7.2, to: 10, says: "score" }] },
+    { name: "Back to 1,200", spans: [] },
+  ]}
+  caption="Processor time, measured, without the few seconds DVC takes to look round. The empty rows are the point. Prepare is the sliver at the very start."
+/>
+
+<Key>Write down every step, what it reads and what it makes. Then one command can rerun all of it, or just the part that a change touches.</Key>
+
+<Mistake title="“The code’s on GitHub, so anybody can repeat it.”">
+Code is the part people remember. To get the same answer somebody also needs the same data, the same split into training and test, the settings, the versions of the libraries, and the order to run things in. Eleven of those 18 papers were missing at least one, and they were written by people who wanted to be believed.
+</Mistake>
+
+<AtWork>
+Pipelines earn their keep when a colleague asks for last spring’s model with one thing different. You check out last spring’s commit, change it, and type one command before lunch.
+
+If a stage gets skipped when you know it shouldn’t have, look at its `deps`. We took `letters.py` off the list for `train`, changed the file, and DVC skipped the training. It can only watch what you’ve told it about. When in doubt, `dvc repro --force` runs everything. (An older tool, make, works in much the same way, but it looks at when a file was changed and not at what’s in it.)
+</AtWork>
+
+<Quiz
+  question="You change `score.py` so it prints more nicely. The number it works out is the same. What does `dvc repro` run?"
+  options={[
+    "Everything, because some code changed",
+    "Only score",
+    "Nothing, because the answer will be the same",
+  ]}
+  answer={1}
+  explain="`score.py` is on the list for score and for nothing else, so prepare and train are skipped. DVC can’t know the answer will come out the same until it has run it. If another stage came after, and read `scores.json`, that one would be skipped, because the file wouldn’t have changed."
+/>
+
+<Sources>
+- Maurizio Ferrari Dacrema, Paolo Cremonesi and Dietmar Jannach, [Are We Really Making Much Progress?](https://arxiv.org/abs/1907.06902) (2019): 18 methods, 7 that ran, 30 days, and what counted as repeatable.
+- DVC, [Get Started: Data Pipelines](https://dvc.org/doc/start/data-pipelines/data-pipelines): stages, dvc.yaml, dvc.lock and dvc repro.
+- [The manual page for make](https://man7.org/linux/man-pages/man1/make.1.html): the older tool, and how it goes by the time a file was last changed.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The runs and the times are ours.
+</Sources>

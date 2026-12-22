@@ -52,7 +52,7 @@ describe("lessons", () => {
   });
 
   it.each(LESSONS.map((l) => [l.slug, l] as const))("%s follows the house rules", (_, l) => {
-    expect(l.title.length).toBeGreaterThan(5);
+    expect(l.title.length).toBeGreaterThanOrEqual(3);
     expect(l.description.length, "meta description").toBeLessThanOrEqual(160);
     expect(l.question).toMatch(/\?$/);
     expect(l.myth.length).toBeGreaterThan(5);

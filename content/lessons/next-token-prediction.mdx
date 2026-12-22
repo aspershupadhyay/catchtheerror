@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "next-token-prediction",
+  title: "Next-token prediction",
+  description:
+    "A language model only ever picks one more piece of text. Watch GPT-2 do it eight times and talk itself into Jurassic Park, then see where answers come from.",
+  seo: "Next-token prediction: how ChatGPT writes an answer",
+  question: "If a model only predicts the next word, where do whole answers come from?",
+  answer:
+    "From a loop. The model gives a chance to every token that could come next, one gets picked and added to the end, and the model reads the whole lot again. It answers you because, in the text it learned from, what follows a question like yours is usually an answer.",
+  learn: [
+    "write the loop that turns a guesser into a writer",
+    "phrase a prompt so that the likeliest next piece is the one you want",
+    "work out why a reply contradicts itself, or stops halfway",
+  ],
+  template: "idea",
+  myth: "It picks one word at a time, so it can’t be planning ahead.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "The next token",
+  cover: { art: "route", tone: "butter", title: "What’s next?", kicker: "one piece at a time" },
+};
+
+<Story when="14 February 2019" source="OpenAI" href="https://openai.com/index/better-language-models/">
+OpenAI typed two made-up sentences into a new program: scientists had found a herd of unicorns in the Andes, and the unicorns spoke perfect English. The program wrote the rest of the news story. It had a biologist called Dr. Jorge Pérez, his quotes, a valley with a fountain, and a theory about aliens.
+
+It also gave the unicorns “their distinctive horn” in one sentence and four horns in the next. The program was GPT-2, and it had been trained, OpenAI said, “simply to predict the next word”.
+</Story>
+
+A scientist with a name, a theory and something to say is a lot more than a word. How does a thing that only guesses the next one get to a whole page?
+
+<Guess
+  question="We gave GPT-2 the words “The largest dinosaur that ever lived was”, and each time took its favourite next piece. It has got as far as “…a dinosaur that lived in the Jurassic”. What does it say next?"
+  options={["period", "Park", "sea"]}
+  answer={1}
+  explain="Park gets 37%, against 13% for period and 11% for Period with a capital. It learned from eight million web pages, and the film seems to come up more than the rocks."
+/>
+
+## One piece, then read it all again
+
+This is the same loop you built for dinosaur names, with a much bigger guesser in it. Follow one sentence round.
+
+<Flow
+  label="Twice round the loop"
+  lanes={["The text so far", "The model", "The pick"]}
+  steps={[
+    { from: 0, to: 1, says: "…that ever lived was" },
+    { from: 1, to: 2, says: "50,257 chances" },
+    { from: 2, to: 0, says: "a" },
+    { from: 0, to: 1, says: "…that ever lived was a" },
+    { from: 1, to: 2, says: "50,257 new chances" },
+    { from: 2, to: 0, says: "dinosaur" },
+  ]}
+  caption="One chance for each token it knows, every time. GPT-2 can’t tell which words were yours and which were its own."
+/>
+
+It stops when it picks a special token that means “the end”, or when somebody’s limit cuts it off. A 300-token reply is 300 trips round. That’s why chatbots write their answers out bit by bit: you’re watching the loop.
+
+## How it ended up in Jurassic Park
+
+These are GPT-2’s real chances, at four of those trips. Nothing here is random yet. It takes the top one every time.
+
+<Steps label="GPT-2 writes about the largest dinosaur">
+<Step title="“The largest dinosaur that ever lived was…”">
+<Bars label="Next piece" unit="%" to={40} note="Wide open. The favourite is hardly a favourite." rows={[{ label: "a", value: 13.2 }, { label: "found", value: 9.8 }, { label: "the", value: 7.4 }, { label: "about", value: 4.9 }]} />
+</Step>
+<Step title="“…ever lived was a…”">
+<Bars label="Next piece" unit="%" to={40} note="Anything could follow, so 3.5% is enough to win. It’s about to say that a dinosaur was a dinosaur." rows={[{ label: "dinosaur", value: 3.5 }, { label: "giant", value: 3.2 }, { label: "massive", value: 2.1 }, { label: "small", value: 1.5 }]} />
+</Step>
+<Step title="“…was a dinosaur that lived in the…”">
+<Bars label="Next piece" unit="%" to={40} note="The sentence has narrowed. One word stands out, and it’s a sensible one." rows={[{ label: "Jurassic", value: 13.1 }, { label: "same", value: 2.9 }, { label: "middle", value: 2.3 }]} />
+</Step>
+<Step title="“…that lived in the Jurassic…”">
+<Bars label="Next piece" unit="%" to={40} note="And there it goes. It can’t rub anything out, so the next trip starts from Jurassic Park." rows={[{ label: "Park", value: 36.9 }, { label: "period", value: 12.8 }, { label: "Period", value: 10.6 }, { label: "World", value: 4.7 }]} />
+</Step>
+</Steps>
+
+You can run it yourself. The loop is four lines.
+
+```python file=loop.py mark=8-11
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+cut = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2")
+
+text = cut.encode("The largest dinosaur that ever lived was")
+for trip in range(8):
+    scores = model(torch.tensor([text])).logits[0, -1]
+    chances = scores.softmax(dim=-1)
+    text.append(chances.argmax().item())
+    print(f"{chances.max():.1%} {cut.decode(text[-1])}")
+```
+
+```output
+13.2%  a
+3.5%  dinosaur
+25.6%  that
+22.3%  lived
+23.9%  in
+38.9%  the
+13.1%  Jurassic
+36.9%  Park
+```
+
+## So who’s answering the question?
+
+Nobody asked GPT-2 to answer anything. It carries on from where the text stops, in whatever way text like that usually carries on. So if you want an answer, you have to write something that an answer would come after.
+
+<Bars
+  label="Chance that GPT-2’s next word is “Paris”"
+  rows={[
+    { label: "just the question", value: 0.5 },
+    { label: "a sentence", value: 3.2 },
+    { label: "an example first", value: 56.3 },
+  ]}
+  unit="%"
+  to={100}
+  note="It knew all along. It didn’t know you wanted it to say so."
+  caption="The three texts were “What is the capital of France?”, “The capital of France is”, and a line asking for the capital of Japan with the answer Tokyo, followed by the same question about France."
+  source="GPT-2 small, run by us"
+/>
+
+GPT-2’s makers used this. To get a summary, they pasted in an article and typed “TL;DR:” after it, because on the web that’s what a summary comes after. ChatGPT works the same way underneath. Your message is slotted into something that reads like a script, with a line for you and a line for the assistant, and the model writes what the assistant says next. It has also been [trained further](/learn/ai/learning-from-human-feedback) on what a good reply looks like.
+
+<Key>The model picks one token, adds it to the text, and reads the whole text again. An answer is what you get when an answer is the likeliest thing to come next.</Key>
+
+<Mistake title="“It picks one word at a time, so it can’t be planning ahead.”">
+It *writes* one at a time. What goes on inside while it chooses is another matter. In 2025, researchers at Anthropic looked inside one of their models as it finished a rhyme: “He saw a carrot and had to grab it”. They found it had *rabbit* lined up before it wrote the first word of the next line, and then wrote a line that would get there. To guess well what comes next, it helps to have an idea where you’re going.
+</Mistake>
+
+What it can’t do is go back. Each piece it picks is part of the text from then on, and it carries on from its own mistakes as if you’d written them. That’s how a unicorn ends up with four horns. Over a long job it’s a [bigger problem](/learn/ai/compounding-errors).
+
+<AtWork>
+Sooner or later your program will ask a model for a tidy bit of data and get half of it back, cut off in the middle of a line. The first guess is always that the model got confused. Look at the reason it stopped, which comes back with every reply. If it says the length limit was reached, nothing went wrong: somebody capped the number of trips round the loop, and it ran out. Raise the limit before you rewrite the prompt.
+</AtWork>
+
+<Quiz
+  question="You ask a model, “Is 91 a prime number? Say yes or no, then explain.” It replies, “Yes. To check: 91 = 7 × 13, so it isn’t prime.” What happened?"
+  options={[
+    "It changed its mind to please you",
+    "It had to pick “Yes” before any of the working was on the page",
+    "It doesn’t know what a prime number is",
+  ]}
+  answer={1}
+  explain="The first word came from the question alone. By the time it had written 7 × 13, there was more to go on, but “Yes” was already said. Ask for the working first and the answer last, and the answer gets to read the working."
+/>
+
+<Sources>
+- OpenAI, [Better language models and their implications](https://openai.com/index/better-language-models/) (2019): GPT-2, the eight million pages and the one thing it was trained to do.
+- Alec Radford and others, [Language Models are Unsupervised Multitask Learners](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) (2019): the whole unicorn story, in table 13. They tried ten times and printed the best one. The TL;DR trick is there too.
+- Jack Lindsey and others, [On the Biology of a Large Language Model](https://transformer-circuits.pub/2025/attribution-graphs/biology.html) (2025): the carrot, the rabbit and the planning.
+- Anthropic, [Handling stop reasons](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons): what comes back when the length limit is hit. Other providers send something like it.
+</Sources>

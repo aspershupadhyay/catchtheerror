@@ -1,0 +1,156 @@
+export const meta = {
+  slug: "hadamard-product",
+  title: "Elementwise (Hadamard) product",
+  description:
+    "There are two ways to multiply two grids, and mixing them up often gives no error. See both on the same numbers, and learn which one your code should be using.",
+  seo: "Elementwise vs matrix multiplication: * or @ in PyTorch",
+  question: "When do you multiply two grids number by number, and when don’t you?",
+  answer:
+    "Multiply number by number when each value has its own dial: to hide some, fade some or let some through. Use a matrix multiply when every output has to look at every input, as in a layer of neurons. In Python the first is * and the second is @.",
+  learn: [
+    "tell the two multiplications apart at a glance",
+    "use a mask to switch off the parts you don’t want",
+    "test your code so that mixing them up can’t hide",
+  ],
+  template: "idea",
+  myth: "To multiply two grids, you multiply the numbers in the same places.",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "Elementwise",
+  cover: { art: "pieces", tone: "lilac", title: "* or @", kicker: "two ways to multiply" },
+};
+
+<Story when="7 April 2014" source="PEP 465, the proposal" href="https://peps.python.org/pep-0465/">
+For nearly twenty years, people who do maths in Python had been arguing about an asterisk. There are two useful ways to multiply two grids of numbers, and there was one star. In the main library, what `*` did depended on which kind of grid you were holding, so the same line of code could give two different answers.
+
+Nathaniel Smith wrote a proposal to give the other multiplication its own sign: `@`. A month of jokes and arguments followed. Then Guido van Rossum, who made Python, ended it in one line. “I’m now accepting the PEP, so you all can stop joking around.”
+</Story>
+
+The `@` is the [matrix multiply](/learn/ai/matrices) from the last lesson. The star is the other one, and it’s the one you’d have invented yourself. Do you know which you’re getting?
+
+<Guess
+  question="In Python, a = [[1, 2], [3, 4]] and b = [[5, 6], [7, 8]], both as PyTorch grids. You write a * b. What’s in the top left corner?"
+  options={["5", "19", "An error, because you need @"]}
+  answer={0}
+  explain="The star takes the numbers in the same place: 1 × 5. If you’d written a @ b you’d get 19, which is 1 × 5 + 2 × 7. Both run and both give you a 2 by 2 grid, and that’s where the trouble starts."
+/>
+
+## Same grids, two answers
+
+The first one lays one grid on top of the other and multiplies whatever touches. Its full name is the **Hadamard product**, most people say **elementwise**, and on paper it’s a circle with a dot in it.
+
+<Combine
+  label="Elementwise: a * b"
+  a={[[1, 2], [3, 4]]}
+  b={[[5, 6], [7, 8]]}
+  op="times"
+  names={["a", "b", "a * b"]}
+  caption="Tap any answer. Two numbers went in, and nothing else in either grid had a say."
+/>
+
+<Combine
+  label="Matrix multiply: a @ b"
+  a={[[1, 2], [3, 4]]}
+  b={[[5, 6], [7, 8]]}
+  op="dot"
+  names={["a", "b", "a @ b"]}
+  caption="Now each answer needs a whole row and a whole column. Change one number in a, and a whole row of answers moves."
+/>
+
+That’s the real difference. Elementwise keeps everything in its own lane. A matrix multiply mixes.
+
+## A torch in the dark
+
+Keeping to your own lane is just what you want when every number needs its own dial. A picture is a grid. Make a second grid of the same size, with 1 where you want to see and 0 where you don’t. Multiply them.
+
+<Photos
+  label="Every pixel times its own dial"
+  items={[
+    { src: "/lessons/hadamard-product-picture.webp", alt: "A pink cartoon Tyrannosaurus in front of a big pale sun, with palm trees behind", w: 480, h: 480, note: "the picture" },
+    { src: "/lessons/hadamard-product-mask.webp", alt: "A black square with one soft-edged white circle on the left", w: 480, h: 480, note: "the mask, from 0 to 1" },
+    { src: "/lessons/hadamard-product-product.webp", alt: "The same picture in darkness, with only the dinosaur’s head showing inside a circle", w: 480, h: 480, note: "picture * mask" },
+  ]}
+  caption="Anything times 0 is black, anything times 1 is left alone, and the grey rim of the circle is somewhere between."
+/>
+
+A grid of dials like that is called a **mask** when it’s fixed, and a **gate** when the network sets it as it goes. The LSTM is a design from 1997 that did a lot of the world’s speech recognition and translation before today’s models came along. Since 2000 it has forgotten things this way: at every word it works out a dial for each number in its memory. Near 1 it keeps the number, and near 0 it lets it go.
+
+<Grid
+  label="A memory passing through a gate"
+  grids={[
+    { name: "memory", rows: [[0.9, -0.4, 0.7, 0.2]], as: "heat", digits: 1 },
+    { name: "gate", rows: [[1, 0, 0.5, 1]], as: "heat", digits: 1 },
+    { name: "what’s left", rows: [[0.9, 0, 0.35, 0.2]], as: "heat", digits: 2 },
+  ]}
+  signs={["⊙", "="]}
+  caption="Made-up numbers, to show the idea. The second is forgotten, the third fades, and the others go on."
+/>
+
+Our own AI can use one. After TYR it might decide to stop, and nobody wants a dinosaur called Tyr. Multiply its 27 chances by a mask with a 0 at “stop”, share out what’s left so it adds up to 1 again, and it has to carry on.
+
+## The bug that doesn’t complain
+
+A layer needs `@`. Suppose you type a star. Here are three names with three facts each, and a layer of three neurons.
+
+```python file=star.py mark=8
+import torch
+
+names = torch.tensor([[0.2, 0, 0], [0.8, 1, 0], [1.3, 1, 1]])
+layer = torch.tensor([[-1.0, 4.8, 0.3],
+                      [0.1, 2.6, 0.9],
+                      [0.5, 0.8, 0.2]])
+
+print((names @ layer).numpy().round(1))
+print((names * layer).numpy().round(1))
+
+try:
+    names[:2] * layer  # the same mistake, with two names
+except RuntimeError as error:
+    print(error)
+```
+
+```output
+[[-0.2  1.   0.1]
+ [-0.7  6.4  1.1]
+ [-0.7  9.6  1.5]]
+[[-0.2  0.   0. ]
+ [ 0.1  2.6  0. ]
+ [ 0.6  0.8  0.2]]
+The size of tensor a (2) must match the size of tensor b (3) at non-singleton dimension 0
+```
+
+Three names, three facts, three neurons: everything is 3 by 3, so both lines run and both give you a grid of the right shape. The second one is nonsense. You could train on that for a week and only notice that it isn’t learning much.
+
+With two names it stops at once. The mistake was always there, and the sizes were hiding it.
+
+<Key>Use * when each number has its own dial, and @ when every output has to look at every input.</Key>
+
+<Mistake title="“To multiply two grids, you multiply the numbers in the same places.”">
+It’s what anybody would guess, and it’s a real operation with a real use. But a layer of neurons, and nearly every formula in a paper with two capital letters side by side, means the other one. When you copy a formula into code, *AB* becomes `A @ B`, and only a ⊙ becomes a star.
+</Mistake>
+
+<AtWork>
+When you test a piece of a model, never make two sizes the same. Use a batch of 5, with 7 inputs and 11 neurons. If you mix up `*` and `@`, or forget to turn a grid on its side, odd numbers like those refuse to fit and the code stops on the right line. With 8, 8 and 8 it runs happily and is wrong.
+
+Every other language has made its own choice. In MATLAB and Julia the plain star is the matrix multiply, and elementwise is `.*`, so check before you copy anything across.
+</AtWork>
+
+<Quiz
+  question="You have a sentence of 6 words, each turned into 64 numbers. Some of the 6 are only padding, to make all the sentences the same length. You want the padding to count for nothing. What do you do?"
+  options={[
+    "Multiply the 6 rows by a list of ones and zeros, with *",
+    "Multiply by a 64 by 64 grid, with @",
+    "Delete the numbers that look small",
+  ]}
+  answer={0}
+  explain="Each word gets one dial: 1 for real, 0 for padding. No word should affect any other, so nothing should mix, and that means the star. It’s the same line you saw in the dinosaur search, where the padding was multiplied away before the average."
+/>
+
+<Sources>
+- Nathaniel Smith, [PEP 465: A dedicated infix operator for matrix multiplication](https://peps.python.org/pep-0465/) (2014): the nearly twenty years, the two kinds of grid, and what other languages do.
+- Guido van Rossum, [message to python-dev](https://mail.python.org/archives/list/python-dev@python.org/message/D63NDWHPF7OC2Z455MPHOW6QLLSNQUJ5/) (7 April 2014): the line that ended it.
+- Sepp Hochreiter and Jürgen Schmidhuber, [Long Short-Term Memory](https://doi.org/10.1162/neco.1997.9.8.1735) (1997): the first network built round gates.
+- Aston Zhang and others, [Dive into Deep Learning: Long Short-Term Memory](https://d2l.ai/chapter_recurrent-modern/lstm.html): the gates as elementwise products, and who added the one that forgets (Felix Gers and others, in 2000).
+- PyTorch, [torch.mul](https://docs.pytorch.org/docs/stable/generated/torch.mul.html): what the star does.
+</Sources>

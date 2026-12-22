@@ -1,0 +1,201 @@
+export const meta = {
+  slug: "feeding-data",
+  title: "Feeding data to a model",
+  description:
+    "Train on files far bigger than your memory: read a little, use it, let it go. Build the pipeline in TensorFlow and see why a small shuffle barely shuffles.",
+  seo: "tf.data explained: train on data bigger than memory",
+  question: "How do you train on more data than fits in memory?",
+  answer:
+    "Leave it on the disk and read a small batch at a time. While the network learns from one batch, get the next one ready, so it never waits. Mix the order well first, because a network that sees its examples sorted learns worse.",
+  learn: [
+    "read a file of any size without filling your memory",
+    "stop a network waiting for its next batch",
+    "tell when a shuffle isn’t really shuffling",
+  ],
+  template: "build",
+  myth: "I added a shuffle, so my data is shuffled.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Feeding data",
+  cover: { art: "route", tone: "butter", title: "Feeding data", kicker: "one mouthful at a time" },
+};
+
+<Story when="One month in 2020" source="Google’s paper on tf.data" href="https://arxiv.org/abs/2101.12127">
+Google starts millions of training runs every month. For one of those months, its engineers measured what all that hardware was doing with its time.
+
+Everybody knew that training a network takes a lot of computing. They were asking about the step before it: opening files, unpacking photos, cutting up text and handing it all over. It’s the part nobody boasts about.
+</Story>
+
+You need that step as soon as your data is bigger than your computer’s memory, and serious data nearly always is. In that same month, 96% of Google’s training power went to runs that read more than a terabyte each.
+
+<Guess
+  question="Of all the computing those millions of runs used, how much went on getting the data ready?"
+  min={0}
+  max={100}
+  answer={30}
+  unit="%"
+  explain="Nearly a third of the bill, before anything had been learned from it. One run in five spent more than a third of its own time that way."
+/>
+
+## Read a little, use it, let it go
+
+You can load a file, or you can let it run past you like water through a pipe. We did both with a gigabyte of numbers, and looked at how much extra memory each one took.
+
+<Bars
+  label="Extra memory for a 1,024 MB file"
+  rows={[
+    { label: "Load it all", value: 1028 },
+    { label: "256 rows at a time", value: 18 },
+  ]}
+  unit=" MB"
+  digits={0}
+  caption="Same file, same answer at the end. Make the file ten times bigger and the first bar grows ten times. The second stays where it is."
+  source="measured with TensorFlow 2.22 on Linux"
+/>
+
+In TensorFlow the pipe is called `tf.data`. You build it from small steps, and each one only holds what it’s working on. Tap through ours, which feeds the dinosaur names to the network that guesses the next letter.
+
+<Blocks
+  label="From a file to a network"
+  open={3}
+  parts={[
+    { name: "dinosaurs.txt", note: "Stays on the disk. It could be 1,280 names or a billion: nothing after this line would change." },
+    { name: "Read a line", note: "Hands over one name, then forgets it." },
+    { name: "Cut it up", note: "Turns one name into several examples: three letters, and the one that comes next." },
+    { name: "Shuffle", note: "The only step that holds a lot. It keeps a tubful, hands out one at random, and tops itself up from above. How big the tub is matters more than it looks.", key: true },
+    { name: "Batch", note: "Waits until it has 128, then passes them on as one block of numbers." },
+    { name: "Prefetch", note: "Keeps the next batch or two ready, so the network never has to ask and wait." },
+    { name: "The network", note: "Takes a batch, learns from it, and lets it go." },
+  ]}
+  caption="Nothing moves until a batch is asked for. Then every step does just enough work to make one."
+/>
+
+The code is the same list, in the same order:
+
+```python file=feed.py mark=13-17
+import tensorflow as tf
+
+def examples(i, name):
+    raw = tf.io.decode_raw(name, "uint8")
+    codes = tf.cast(raw, "int32") - 96      # a is 1, z is 26
+    row = tf.concat([[0, 0, 0], codes, [0]], 0)
+    fours = tf.signal.frame(row, 4, 1)      # every run of four
+    pairs = (fours[:, :3], fours[:, 3])
+    return tf.data.Dataset.from_tensor_slices(pairs)
+
+lines = tf.data.TextLineDataset("dinosaurs.txt").enumerate()
+seen = lines.filter(lambda i, name: i % 10 != 9)
+train = (seen
+    .flat_map(examples)
+    .shuffle(20_000, seed=1)
+    .batch(128)
+    .prefetch(tf.data.AUTOTUNE))
+
+x, y = next(iter(train))
+print(x.shape, y.shape)
+```
+
+```output
+(128, 3) (128,)
+```
+
+`AUTOTUNE` lets TensorFlow work out how many batches to keep ready. And look at how the hidden names are kept out: every tenth line is skipped as it goes by, so there’s never a full list to split.
+
+Give the pipe to Keras where you’d normally give it the data:
+
+```python file=train.py after=feed.py mark=17
+import keras
+
+keras.utils.set_random_seed(1)
+hidden = lines.filter(lambda i, name: i % 10 == 9)
+test = hidden.flat_map(examples).batch(512)
+
+model = keras.Sequential([
+    keras.layers.Embedding(27, 8),
+    keras.layers.Flatten(),
+    keras.layers.Dense(64, activation="tanh"),
+    keras.layers.Dense(27),
+])
+model.compile(
+    optimizer=keras.optimizers.Adam(0.005),
+    loss=keras.losses.SparseCategoricalCrossentropy(True),
+)
+model.fit(train, epochs=5, verbose=0)
+loss = model.evaluate(test, verbose=0)
+print(f"loss on hidden names: {loss:.1f}")
+```
+
+```output
+loss on hidden names: 2.0
+```
+
+Five times through the names, and it’s level with the best that [counting](/learn/ai/loss) could do.
+
+## Don’t make the network wait
+
+A plain loop fetches a batch, trains on it, then fetches the next. While it fetches, the network does nothing. We timed that with a slow disk (a pause of 60 milliseconds for each batch) and a small picture network that really trained, then did it again with `prefetch`.
+
+<Schedule
+  label="Fetching and training, with and without prefetch"
+  unit="ms"
+  rows={[
+    { name: "Plain: fetch", spans: [{ from: 0, to: 63, says: "1" }, { from: 144, to: 207, says: "2" }, { from: 280, to: 343, says: "3" }, { from: 412, to: 475, says: "4" }, { from: 537, to: 603, says: "5" }] },
+    { name: "Plain: train", spans: [{ from: 63, to: 144, says: "1", is: "key" }, { from: 207, to: 280, says: "2", is: "key" }, { from: 343, to: 412, says: "3", is: "key" }, { from: 475, to: 537, says: "4", is: "key" }, { from: 603, to: 680, says: "5", is: "key" }] },
+    { name: "Prefetch: fetch", spans: [{ from: 0, to: 63, says: "1" }, { from: 64, to: 151, says: "2" }, { from: 152, to: 215, says: "3" }, { from: 216, to: 291, says: "4" }, { from: 292, to: 352, says: "5" }, { from: 367, to: 427, says: "6" }, { from: 431, to: 507, says: "7" }] },
+    { name: "Prefetch: train", spans: [{ from: 64, to: 153, says: "1", is: "key" }, { from: 154, to: 248, says: "2", is: "key" }, { from: 248, to: 353, says: "3", is: "key" }, { from: 353, to: 429, says: "4", is: "key" }, { from: 429, to: 516, says: "5", is: "key" }, { from: 523, to: 620, says: "6", is: "key" }] },
+  ]}
+  caption="Measured on two CPU cores that also had other work to do. The plain loop spends half its life waiting. With prefetch, batch 2 is on its way while the network’s still on batch 1, and there are almost no gaps."
+/>
+
+Google did the same to a real run: a picture network called ResNet-50, learning from more than a million photos. First every step waited for the one before. Then the steps overlapped, with several photos being unpacked at once, and training finished 10.4 times sooner. The network was the same one.
+
+If fetching is still slower than training, prefetch only shrinks the gap. Then you want several photos unpacked at the same time: give `map` the option `num_parallel_calls=tf.data.AUTOTUNE`.
+
+<Key>Leave the data on disk, let it flow past in small batches, and always have the next one ready.</Key>
+
+## A shuffle only mixes what it’s holding
+
+Our file is in alphabetical order. Feed it in like that, and the network spends its first minutes thinking every dinosaur starts with an A. So we shuffle. But a shuffle in a pipe can’t reach the whole file, only the names in its tub.
+
+<Knob
+  label="How well are the names mixed?"
+  knob="Names in the tub"
+  start={1}
+  stops={[
+    { at: "1", data: [[0.0,0],[0.2,20],[0.4,40],[0.6,60],[0.8,80],[1.0,100],[1.2,120],[1.4,140],[1.6,160],[1.8,180],[2.0,200],[2.2,220],[2.4,240],[2.6,260],[2.8,280],[3.0,300],[3.2,320],[3.4,340],[3.6,360],[3.8,380],[4.0,400],[4.2,420],[4.4,440],[4.6,460],[4.8,480],[5.0,500],[5.2,520],[5.4,540],[5.6,560],[5.8,580],[6.0,600],[6.2,620],[6.4,640],[6.6,660],[6.8,680],[7.0,700],[7.2,720],[7.4,740],[7.6,760],[7.8,780],[8.0,800],[8.2,820],[8.4,840],[8.6,860],[8.8,880],[9.0,900],[9.2,920],[9.4,940],[9.6,960],[9.8,980],[10.0,1000],[10.2,1020],[10.4,1040],[10.6,1060],[10.8,1080],[11.0,1100],[11.2,1120],[11.4,1140],[11.6,1160],[11.8,1180],[12.0,1200],[12.2,1220],[12.4,1240],[12.6,1260]], says: "It only ever holds one name, so they come out in the order they went in: Aardonyx, Abdarainurus, Abditosaurus." },
+    { at: "50", data: [[0.0,17],[0.2,64],[0.4,27],[0.6,72],[0.8,95],[1.0,130],[1.2,147],[1.4,126],[1.6,8],[1.8,220],[2.0,165],[2.2,136],[2.4,287],[2.6,263],[2.8,269],[3.0,307],[3.2,369],[3.4,389],[3.6,390],[3.8,406],[4.0,409],[4.2,462],[4.4,402],[4.6,460],[4.8,377],[5.0,540],[5.2,568],[5.4,416],[5.6,468],[5.8,616],[6.0,641],[6.2,639],[6.4,631],[6.6,699],[6.8,680],[7.0,744],[7.2,729],[7.4,753],[7.6,805],[7.8,802],[8.0,747],[8.2,804],[8.4,792],[8.6,783],[8.8,929],[9.0,902],[9.2,914],[9.4,862],[9.6,989],[9.8,940],[10.0,1038],[10.2,1053],[10.4,1068],[10.6,1101],[10.8,1037],[11.0,1106],[11.2,1048],[11.4,1107],[11.6,1209],[11.8,1148],[12.0,1249],[12.2,1204],[12.4,1250],[12.6,1219]], says: "Rough at the edges, but it’s still the alphabet. The first 64 names out all start with A." },
+    { at: "300", data: [[0.0,17],[0.2,214],[0.4,209],[0.6,172],[0.8,14],[1.0,280],[1.2,297],[1.4,16],[1.6,366],[1.8,470],[2.0,414],[2.2,451],[2.4,437],[2.6,263],[2.8,352],[3.0,457],[3.2,469],[3.4,639],[3.6,28],[3.8,506],[4.0,559],[4.2,662],[4.4,626],[4.6,344],[4.8,509],[5.0,434],[5.2,339],[5.4,820],[5.6,376],[5.8,866],[6.0,741],[6.2,839],[6.4,890],[6.6,538],[6.8,830],[7.0,894],[7.2,396],[7.4,612],[7.6,1055],[7.8,1052],[8.0,1005],[8.2,69],[8.4,1007],[8.6,1063],[8.8,1079],[9.0,780],[9.2,822],[9.4,1214],[9.6,168],[9.8,1190],[10.0,1168],[10.2,1015],[10.4,1188],[10.6,1081],[10.8,1150],[11.0,1003],[11.2,1126],[11.4,1211],[11.6,1259],[11.8,959],[12.0,1016],[12.2,984],[12.4,1206],[12.6,537]], says: "Better, and still going uphill. The first 64 names start with four different letters. Zuul can’t turn up until near the end." },
+    { at: "1280", data: [[0.0,237],[0.2,994],[0.4,409],[0.6,512],[0.8,295],[1.0,220],[1.2,637],[1.4,1221],[1.6,154],[1.8,66],[2.0,594],[2.2,68],[2.4,317],[2.6,443],[2.8,752],[3.0,1197],[3.2,1129],[3.4,74],[3.6,690],[3.8,506],[4.0,979],[4.2,842],[4.4,806],[4.6,880],[4.8,609],[5.0,940],[5.2,1038],[5.4,960],[5.6,679],[5.8,271],[6.0,1021],[6.2,412],[6.4,750],[6.6,291],[6.8,76],[7.0,43],[7.2,939],[7.4,753],[7.6,1175],[7.8,86],[8.0,1185],[8.2,826],[8.4,1187],[8.6,332],[8.8,167],[9.0,952],[9.2,1073],[9.4,330],[9.6,415],[9.8,341],[10.0,328],[10.2,1015],[10.4,344],[10.6,714],[10.8,3],[11.0,115],[11.2,496],[11.4,316],[11.6,856],[11.8,108],[12.0,556],[12.2,894],[12.4,1206],[12.6,314]], says: "Room for every name, so any of them can come first: Cetiosauriscus, Yunmenglong, Istiorachis. The first 64 start with 21 different letters." }
+  ]}
+  x="order they come out, in hundreds"
+  y="place in the file"
+  caption="Every 20th name out of 1,280. A well-mixed file has no slope: at any moment, a name from anywhere could be next."
+/>
+
+It costs something real. We trained the network above for five rounds with a tub of 500 examples, about 40 names, and got a loss of 2.12 on the hidden names. With every example in the tub it was 2.02.
+
+<Mistake title="“I added a shuffle, so my data is shuffled.”">
+In most tools, shuffling means all of it, so it’s natural to read `.shuffle(500)` that way. The number is the size of the tub. TensorFlow’s own guide says that for a perfect shuffle it has to be as big as the data.
+</Mistake>
+
+<AtWork>
+What if the data is photos, and a tub of 100,000 photos doesn’t fit either? Shuffle the file names. A list of a million names is tiny, so you can mix it completely, and only then open the photos in that order.
+
+In PyTorch the whole pipe is one thing, the `DataLoader`. Setting `num_workers` to 2 or more is its way of preparing batches in advance, and it’s 0 until you change it. That’s worth checking on any project you join.
+</AtWork>
+
+<Quiz
+  question="A folder has 5,000 cat photos, then 5,000 dog photos. Your pipe has .shuffle(1000). What’s in the first batch?"
+  options={["About half cats and half dogs", "Only cats", "Mostly cats, with a few dogs"]}
+  answer={1}
+  explain="The tub starts with the first 1,000 photos, all cats. The first dog can’t even get in until 4,001 cats have left. By then the network is very sure that everything is a cat."
+/>
+
+<Sources>
+- Derek Murray, Jiří Šimša, Ana Klimovic and Ihor Indyk, [tf.data: A Machine Learning Data Processing Framework](https://arxiv.org/abs/2101.12127) (2021): the month of measurements, the 30%, the terabytes, and the 10.4 times on ResNet-50.
+- TensorFlow, [Better performance with the tf.data API](https://www.tensorflow.org/guide/data_performance): prefetch and parallel map, with pictures of what overlaps.
+- TensorFlow, [tf.data.Dataset](https://www.tensorflow.org/api_docs/python/tf/data/Dataset#shuffle): what the number in shuffle means.
+- PyTorch, [torch.utils.data](https://docs.pytorch.org/docs/stable/data.html): DataLoader, and what num_workers does.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names. CC BY 4.0. The memory, the timings and the losses are ours.
+</Sources>

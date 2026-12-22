@@ -1,0 +1,173 @@
+export const meta = {
+  slug: "chain-rule",
+  title: "The chain rule",
+  description:
+    "When one step feeds the next, the slopes multiply. See it in a 2,000-year-old machine full of gears, then in a small AI, where nearly everything cancels out.",
+  seo: "The chain rule explained with gears and a small AI",
+  question: "How does a small change ripple through a chain of steps?",
+  answer:
+    "Each step stretches or shrinks the change by its own slope and passes it on. So the slope of the whole chain is the slopes of the steps multiplied together, each one measured where that step really is.",
+  learn: [
+    "find the slope of a long calculation one step at a time",
+    "say why one weak link can stop a network learning",
+    "work out how wrong a score is with one subtraction",
+  ],
+  template: "idea",
+  myth: "Every step adds its own bit, so one dead step hardly matters.",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "The chain rule",
+  cover: { art: "rings", tone: "rose", title: "The chain rule", kicker: "turn one, turn them all" },
+};
+
+<Story when="May 1902" source="Alexander Jones, American Philosophical Society" href="https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf">
+Spyridon Stais, once a maths teacher, was visiting the archaeological museum in Athens. Among the scraps of bronze from an ancient shipwreck he noticed two corroded lumps. They had gear wheels in them. Nobody knew that anyone had made such a thing two thousand years ago.
+
+It’s called the Antikythera mechanism, after the island. In 2006 a team published X-ray scans of its insides and counted the teeth. One row of wheels turns a pointer for the Moon. When the first wheel has gone round once, for a year, the last one has gone round 13.37 times. That’s how often the Moon circles the sky in a year, measured against the stars.
+</Story>
+
+No single pair of wheels in there does 13.37. Three ordinary pairs do it together, and the way they do it is the rule that every neural network learns by.
+
+<Guess
+  question="Take a simpler machine. The first pair of wheels speeds things up 2 times, the second pair 3 times and the third pair 4 times. You turn the first wheel once. How often does the last one go round?"
+  options={["4 times, the last pair decides", "9 times", "24 times"]}
+  answer={2}
+  explain="2 × 3 × 4 is 24. Nine is what you get by adding, and it’s the natural guess. But the second pair isn’t speeding up your turn. It’s speeding up what the first pair already sped up."
+/>
+
+## Follow one turn through the wheels
+
+<Blocks
+  label="From the year to the Moon"
+  parts={[
+    { name: "You turn it once", note: "One turn is one year. This wheel has 64 teeth." },
+    { name: "× 1.68", note: "64 teeth push a wheel of 38. 64 ÷ 38 is 1.68, so for each turn of yours it goes round 1.68 times." },
+    { name: "× 2", note: "On the same axle sits a wheel of 48, pushing one of 24. Each turn becomes two. Running total: 3.37." },
+    { name: "× 3.97", note: "On that axle there’s a big wheel of 127, pushing one of 32. Each turn becomes nearly four." },
+    { name: "13.37 turns", note: "1.68 × 2 × 3.97. In fractions it’s exactly 254 ÷ 19, because the Moon goes round 254 times in almost exactly 19 years, and whoever built this knew it." },
+  ]}
+  open={1}
+  caption="Tap each step. You never need to understand the whole machine at once, only how each pair passes on what it gets."
+/>
+
+Swap “turns” for “tiny changes” and you’ve got the **chain rule**. If a step doubles any small change that comes in, its [slope](/learn/ai/derivatives) is 2. Put steps in a row and their slopes multiply.
+
+<Formula
+  tex="\frac{dy}{dx} = \class{k1}{\frac{dy}{du}} \times \class{k2}{\frac{du}{dx}}"
+  keys={[
+    "How much the last thing moves for each bit the middle thing moves.",
+    "How much the middle thing moves for each bit you move the first.",
+  ]}
+/>
+
+It looks as if the *du* on the bottom of one cancels the *du* on the top of the other, and that’s a fine way to remember it.
+
+## Our AI is a chain too
+
+A score goes in, a loss comes out, and there are three steps between them. Say the right answer is S, and our AI hasn’t learned anything yet, so every score is 0.
+
+<DataTable
+  cols={["Step", "Gives", "Its slope there"]}
+  rows={[
+    ["The score", "0", "start here"],
+    ["Stretch it: e to the score", "1", "1"],
+    ["Share it: divide by the total of 27", "0.037", "0.0357"],
+    ["Surprise: minus the logarithm", "3.296", "−27"],
+  ]}
+  total={["All the way through", "", "−0.963"]}
+  caption="1 × 0.0357 × −27 is −0.963. The first and last slopes are on the postcard in Derivative rules. The middle one is 26 ÷ 27²: a bigger S takes more of the total, and makes the total bigger too."
+/>
+
+That’s one way a slope differs from a gear. A wheel with 38 teeth always has 38 teeth. The slope of a curve depends on where you’re standing, so you have to go down the middle column first, and only then can you fill in the last one.
+
+Check it here. At a score of 0 the slope should be −0.96. Then move along, and compare the slope with the chance.
+
+<Slope
+  label="The whole chain as one curve"
+  f="-ln(exp(x)/(exp(x)+26))"
+  from={-2}
+  to={8}
+  at={0}
+  x="the score it gives S"
+  y="loss, when S is right"
+  caption="At a score of 2 the AI gives S a 22% chance, and the slope is −0.78. At 4 it’s 68%, and the slope is −0.32. See it yet?"
+/>
+
+The slope is always the chance minus 1. All those powers and fractions and logarithms cancel, and what’s left is one subtraction: the chance it gave, take away the truth. It works for the wrong letters as well. There the truth is 0, so the slope is just the chance they were given, and they get pushed down.
+
+```python file=chain.py mark=14
+from math import exp, log
+
+# each step gives back its value and its slope
+steps = [
+    lambda score: (exp(score), exp(score)),
+    lambda s: (s / (s + 26), 26 / (s + 26) ** 2),
+    lambda chance: (-log(chance), -1 / chance),
+]
+
+def run(x):
+    slope = 1
+    for step in steps:
+        x, here = step(x)
+        slope = slope * here
+    return x, slope
+
+for score in [0, 2, 4]:
+    loss, slope = run(score)
+    nudged = (run(score + 1e-6)[0] - loss) / 1e-6
+    print(f"{score}: {slope:.3f} and {nudged:.3f}")
+```
+
+```output
+0: -0.963 and -0.963
+2: -0.779 and -0.779
+4: -0.323 and -0.323
+```
+
+<Key>In a chain, slopes multiply. Work out each step’s slope where that step really is, and multiply them all.</Key>
+
+## Twenty links is a long way
+
+Multiplying has a dark side. If each step passes on a bit less than it got, not much arrives at the far end. Turn the knob and see what twenty steps do to a change of 1.
+
+<Knob
+  label="What’s left of a change of 1"
+  knob="Every step has a slope of"
+  start={1}
+  stops={[
+    { at: "0.5", data: [[0, 1], [2, 0.25], [4, 0.062], [6, 0.016], [8, 0.004], [10, 0.001], [12, 0], [14, 0], [16, 0], [18, 0], [20, 0]], says: "After 20 steps, one millionth is left. The front of the chain will never hear about it." },
+    { at: "0.9", data: [[0, 1], [2, 0.81], [4, 0.656], [6, 0.531], [8, 0.43], [10, 0.349], [12, 0.282], [14, 0.229], [16, 0.185], [18, 0.15], [20, 0.122]], says: "It looks harmless, and still loses 88% on the way." },
+    { at: "1", data: [[0, 1], [2, 1], [4, 1], [6, 1], [8, 1], [10, 1], [12, 1], [14, 1], [16, 1], [18, 1], [20, 1]], says: "Everything gets through. Network builders work hard to stay near here." },
+    { at: "1.1", data: [[0, 1], [2, 1.21], [4, 1.464], [6, 1.772], [8, 2.144], [10, 2.594], [12, 3.138], [14, 3.797], [16, 4.595], [18, 5.56], [20, 6.727]], says: "Now it grows, off the top of the picture. After 20 steps it’s 6.7 times what it was, and after 100 it would be 13,781 times." },
+  ]}
+  x="steps"
+  y="what’s left"
+  from={0}
+  to={2}
+  caption="People call these vanishing and exploding gradients. For years they were the reason deep networks wouldn’t train."
+/>
+
+<Mistake title="“Every step adds its own bit, so one dead step hardly matters.”">
+If slopes added up, you could lose one and barely notice. They multiply, so a single zero wipes out everything behind it. A network can have a thousand healthy steps and learn nothing, because one in the middle has gone flat.
+</Mistake>
+
+<AtWork>
+Anybody who works with chained rates uses this without the name: a price per kilo, kilos per box, boxes per lorry. When it goes wrong, it’s usually because one rate is upside down.
+
+So write the units next to every slope: loss for each point of chance, chance for each point of score. Multiply, and the middle ones should cancel. If they don’t, you’ve got a fraction the wrong way up, and you’ve found it before running anything.
+</AtWork>
+
+<Quiz
+  question="Turning dial A up by 1 lowers B by 0.5. Raising B by 1 raises the loss by 4. You turn A up by 0.1. What happens to the loss?"
+  options={["It goes up by about 0.2", "It goes up by about 0.35", "It goes down by about 0.2"]}
+  answer={2}
+  explain="The slopes are −0.5 and 4, so the chain has a slope of −2. A nudge of 0.1 moves the loss by about −0.2. The minus sign travels through the chain like any other number."
+/>
+
+<Sources>
+- Alexander Jones, [“Like Opening a Pyramid and Finding an Atomic Bomb”](https://www.dpma.de/fileadmin/user_upload/Dokumente/Entdecken/Meilensteine/Computer-Pioniere/Antikythera-Mechanismus/alexanderjonesinproceedingsoftheamericanphilosophicalsociety09-2018.pdf) (2018): who found it, when, and the 254 to 19. He also explains why most accounts name the wrong man.
+- Tony Freeth and others, [Decoding the ancient Greek astronomical calculator known as the Antikythera Mechanism](https://doi.org/10.1038/nature05357) (2006): the scans, and the number of teeth on each wheel, in figure 5.
+- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning, section 6.5.2: Chain Rule of Calculus](https://www.deeplearningbook.org/contents/mlp.html) (2016): the rule as networks use it.
+- Xavier Glorot and Yoshua Bengio, [Understanding the difficulty of training deep feedforward neural networks](https://proceedings.mlr.press/v9/glorot10a.html) (2010): why slopes should stay near 1 from layer to layer.
+</Sources>

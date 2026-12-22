@@ -12,13 +12,20 @@ import type { Plan } from "@/lib/plan";
 const t = copy.library;
 const SHOWN = 4;
 
-/** The parts of a course as a strip of its rock, top to bottom, with a yellow mark for every lesson that's ready. */
+/** How many of its lessons can be read today. */
+const readyOf = (p: Plan) => fill(p.ready === p.total ? t.all : t.ready, { ready: p.ready, total: p.total });
+
+/**
+ * The parts of a course as a strip of its rock, top to bottom, with a yellow mark for every lesson that's ready. A
+ * finished course has nothing to tell apart, so its strip is only the rock.
+ */
 export function Strip({ plan }: { plan: Plan }) {
+  const marks = plan.ready < plan.total;
   return (
     <div className="strip" aria-hidden="true">
       {plan.layers.map((l) => (
         <i key={l.id} style={{ "--c": l.rock.bg } as CSSProperties}>
-          {l.lessons.map((x) => (x.href ? <b key={x.title} /> : null))}
+          {marks ? l.lessons.map((x) => (x.href ? <b key={x.title} /> : null)) : null}
         </i>
       ))}
     </div>
@@ -58,7 +65,7 @@ export function CourseBand({ plan: p, i = 0, field = true }: { plan: Plan; i?: n
         <figure>
           <Animal name={p.dino} />
           <Strip plan={p} />
-          <figcaption>{fill(t.ready, { ready: p.ready, total: p.total })}</figcaption>
+          <figcaption>{readyOf(p)}</figcaption>
         </figure>
       </div>
     </article>
@@ -78,7 +85,7 @@ export function CourseRows({ plans, field = false }: { plans: readonly Plan[]; /
             </h3>
             <p>{p.tagline}</p>
           </div>
-          <p className="n">{fill(p.open ? t.ready : t.planned, { ready: p.ready, total: p.total })}</p>
+          <p className="n">{p.open ? readyOf(p) : fill(t.planned, { total: p.total })}</p>
         </li>
       ))}
     </ul>

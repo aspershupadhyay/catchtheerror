@@ -9,7 +9,7 @@ const EVENT = "cte:progress";
 function read(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 200) : [];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 5000) : [];
   } catch {
     return [];
   }

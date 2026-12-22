@@ -1,0 +1,193 @@
+export const meta = {
+  slug: "context-windows",
+  title: "Context windows",
+  description:
+    "A chatbot remembers nothing between messages. It reads the whole chat again each time, until the chat no longer fits. See what falls out, and what to do.",
+  seo: "Context windows explained: why ChatGPT forgets",
+  question: "Why does a model forget what you said an hour ago?",
+  answer:
+    "It never remembered it. Every time you press send, the app gives the model the whole conversation to read from the start. The most it can take in at once is its context window, and when a chat grows past that, the oldest part gets left out.",
+  learn: [
+    "work out how much a long chat makes a model read",
+    "tell when something has fallen out of the window",
+    "put the important part where the model will use it",
+  ],
+  template: "idea",
+  myth: "It remembers what I told it.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Context windows",
+  cover: { art: "page", tone: "lilac", title: "Context", kicker: "how much it reads at once" },
+};
+
+<Story when="17 February 2023" source="Microsoft’s Bing blog" href="https://blogs.bing.com/search/2023/2/The-new-Bing-Edge-Updates-to-Chat/">
+Ten days after Microsoft put a chatbot in its search engine, it announced a limit: five questions, and then you had to start again. People who’d talked to it for hours were posting chats in which it argued, sulked and, in one case, declared its love for a journalist.
+
+“Very long chat sessions can confuse the underlying chat model,” Microsoft explained. There was a small picture of a broom next to the box you typed in. You clicked it, and everything you’d said was swept away.
+</Story>
+
+Why would sweeping up help? If you were confusing a person, you’d explain. You wouldn’t make them forget you.
+
+<Guess
+  question="You have a chat of 20 turns. Each time, you type 50 tokens and get 250 back, so there are 6,000 on the screen at the end. How many tokens has the model read by then?"
+  min={1000}
+  max={100000}
+  start={6000}
+  answer={58000}
+  explain="At your twentieth question it reads the other nineteen again, and all nineteen answers. It read them for the nineteenth, too. Each turn costs more than the last."
+/>
+
+## Every message starts from nothing
+
+A model is a [function](/learn/ai/functions). Text goes in, chances come out, and nothing inside it has changed. So when you type “and for four people?”, those four words would mean nothing to it. The app has kept the conversation, and it sends the lot, from the beginning, every single time.
+
+<Flow
+  label="Three turns of one chat"
+  lanes={["You", "The app", "The model"]}
+  steps={[
+    { from: 0, to: 1, says: "Plan a dinner" },
+    { from: 1, to: 2, says: "1 message" },
+    { from: 2, to: 1, says: "A big pie?" },
+    { from: 0, to: 1, says: "Lovely" },
+    { from: 1, to: 2, says: "all 3 again" },
+    { from: 2, to: 1, says: "And pudding?" },
+    { from: 0, to: 1, says: "Yes please" },
+    { from: 1, to: 2, says: "all 5 again" },
+  ]}
+  caption="The model gets a longer and longer script, and reads it from the top. Double the length of a chat and the reading goes up about four times. Many providers charge less for text they’ve just read, but it still counts."
+/>
+
+The most a model can take in at once, your text and its reply together, is its **context window**. GPT-2’s was 1,024 tokens, about two pages. In December 2026 many of the big models take a million.
+
+## What falls out
+
+The edge is sharp. We told GPT-2, “The password is banana”, gave it a stretch of Darwin to read, and then wrote “The password is” and looked at the chance it gave to *banana*.
+
+<LineChart
+  label="Does it still know the password?"
+  data={[[50, 52.1], [100, 58.4], [200, 76.2], [400, 72.6], [600, 57.7], [800, 55.5], [900, 54], [1012, 58.7], [1016, 54.1], [1018, 0], [1100, 0]]}
+  x="tokens of Darwin in between"
+  y="chance of “banana”, %"
+  from={0}
+  to={100}
+  digits={0}
+  note={{ at: 1018, text: "Gone" }}
+  source="GPT-2 small, run by us. The average of five passages from The Voyage of the Beagle"
+  caption="With 1,016 tokens in the way, the password was still in the window and banana got 54%. With 1,018 it got 0.0%."
+/>
+
+When a chat outgrows the window, something has to go. The simplest rule is to drop the oldest messages. Here’s that rule, and a made-up chat about dinner. The window is tiny so that you can see it happen.
+
+```python file=window.py mark=16-21
+from transformers import AutoTokenizer
+
+cut = AutoTokenizer.from_pretrained("gpt2")
+chat = [
+    "You: I'm allergic to nuts. Can you plan a dinner for six?",
+    "AI: Of course. Do you want something hot or cold?",
+    "You: Hot. It's been raining all week.",
+    "AI: Then a big mushroom pie, with roast carrots.",
+    "You: Lovely. My aunt will bring the wine.",
+    "AI: Good. That leaves pudding.",
+    "You: Yes! What should we have?",
+]
+
+def fit(messages, room):
+    kept = []
+    for message in reversed(messages):    # newest first
+        room -= len(cut.encode(message))
+        if room < 0:
+            break
+        kept.insert(0, message)
+    return kept
+
+for message in fit(chat, room=60):
+    print(message)
+```
+
+```output
+You: Hot. It's been raining all week.
+AI: Then a big mushroom pie, with roast carrots.
+You: Lovely. My aunt will bring the wine.
+AI: Good. That leaves pudding.
+You: Yes! What should we have?
+```
+
+That’s all the model gets to see when it’s asked for a pudding. Here’s when each message went missing:
+
+<Schedule
+  label="Who’s still in the window, turn by turn"
+  unit="messages"
+  rows={[
+    { name: "allergic to nuts", spans: [{ from: 0, to: 4, is: "key", says: "in" }, { from: 4, to: 7, is: "bad", says: "gone" }] },
+    { name: "hot or cold?", spans: [{ from: 1, to: 6, says: "in" }, { from: 6, to: 7, is: "bad", says: "gone" }] },
+    { name: "hot, raining", spans: [{ from: 2, to: 7, says: "in" }] },
+    { name: "mushroom pie", spans: [{ from: 3, to: 7, says: "in" }] },
+    { name: "aunt, wine", spans: [{ from: 4, to: 7, says: "in" }] },
+    { name: "pudding next", spans: [{ from: 5, to: 7, says: "in" }] },
+    { name: "what pudding?", spans: [{ from: 6, to: 7, says: "in" }] },
+  ]}
+  caption="The same chat and the same window of 60 tokens. The allergy disappears when the fifth message arrives, and nothing tells you."
+/>
+
+<Proof>
+<Slip says="How about a {walnut} tart?" note="It isn’t being careless. The page it’s reading doesn’t mention nuts." />
+</Proof>
+
+<Mistake title="“It remembers what I told it.”">
+It looks that way, because it answers as if it did. The remembering is done by the app, which keeps your chat and hands it over each time. When a chatbot has a “memory” that lasts between chats, it’s the same trick: a few notes about you, saved somewhere and slipped into the window before you start.
+</Mistake>
+
+<Key>A model knows two things: what it learned in training, and what’s in the window right now.</Key>
+
+## It can be in there and still get missed
+
+Fitting isn’t the same as being used. In 2023, researchers gave a model twenty documents and a question. One document had the answer, and all they changed was where in the pile it was.
+
+<LineChart
+  label="Right answers, by where the answer was"
+  data={[[1, 75.8], [5, 57.2], [10, 53.8], [15, 55.4], [20, 63.2]]}
+  x="place in the pile of twenty"
+  y="right answers, %"
+  from={50}
+  to={80}
+  digits={0}
+  source="Liu and others, Lost in the Middle, table 6. The model is GPT-3.5-Turbo"
+  caption="With no documents at all it got 56.1%. So with the answer in the middle, twenty documents were worse than none."
+/>
+
+Newer models are much better at finding one sentence in a long text. They haven’t got over it, though. In 2025 a team tested 18 of them on easy jobs made longer and longer, and all of them got less reliable as the text grew. That’s part of what went wrong with Bing: after hours of argument, the window was full of argument. Microsoft said the model tended to answer in whatever tone it was spoken to.
+
+## What apps do about it
+
+- **Drop the oldest.** Cheap, and it’s how you lose the nuts.
+- **Write a summary** and swap it for the old messages. The chat goes on for ever, and whatever the summary left out is gone.
+- **Pin what matters.** The instructions and the allergy go in every time, whatever else has to leave.
+- **Look it up.** Keep everything outside and search it for the few pieces this question needs, usually with [embeddings](/learn/ai/embeddings).
+
+<AtWork>
+When a chat with an AI starts going wrong, people argue with it. Every correction adds more to the window, and the wrong answer is still sitting there to be copied. It’s quicker to sweep up: open a new chat, paste in the parts that were right, and say what you want at the end.
+
+If you’re building the thing, log how many tokens go in with each request. When somebody reports that it forgot something, that number tells you whether it was dropped or missed, and those have different cures.
+</AtWork>
+
+<Quiz
+  question="You paste a 60-page contract into a chat and ask about page 2. The answer’s good. After an hour of other questions, you ask about page 2 again and it makes something up. What’s the likeliest reason?"
+  options={[
+    "The model got tired",
+    "The start of the chat, contract included, no longer fits and was dropped",
+    "Your later questions changed what the model learned about the contract",
+  ]}
+  answer={1}
+  explain="It never learned anything about the contract. It read it each time, until the chat was too long and the oldest part went. Paste in page 2 again and the good answer will come back."
+/>
+
+<Sources>
+- Microsoft, [Updates to Chat](https://blogs.bing.com/search/2023/2/The-new-Bing-Edge-Updates-to-Chat/) and [Learning from our first week](https://blogs.bing.com/search/2023/2/The-new-Bing-Edge-Learning-from-our-first-week/) (2023): the limit, the broom, and what long chats did. [The Verge](https://www.theverge.com/2023/2/17/23604906/microsoft-bing-ai-chat-limits-conversations) has the love.
+- Nelson Liu and others, [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172) (2023): the twenty documents.
+- Kelly Hong, Anton Troynikov and Jeff Huber, [Context Rot](https://www.trychroma.com/research/context-rot) (2025): 18 newer models, and what longer text did to them.
+- Anthropic, [Context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows): the million tokens, and dropping the oldest first.
+- Charles Darwin, [The Voyage of the Beagle](https://www.gutenberg.org/ebooks/944) (1839): what we put between GPT-2 and the banana.
+- Alec Radford and others, [Language Models are Unsupervised Multitask Learners](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) (2019): GPT-2’s 1,024.
+</Sources>

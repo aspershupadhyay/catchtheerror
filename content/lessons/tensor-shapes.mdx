@@ -1,0 +1,207 @@
+export const meta = {
+  slug: "tensor-shapes",
+  title: "Tensor shapes",
+  description:
+    "Follow a batch of names through a network by its shapes, learn to read PyTorch’s most common error, and meet the shape bug that never complains.",
+  seo: "Tensor shapes: how to read PyTorch shape errors",
+  question: "Why do most bugs in AI code come down to shapes?",
+  answer:
+    "Most don’t, but it’s the kind people ask about most, because a wrong shape stops the program. Say what each side of a tensor is counting and you can usually see the fault in a minute. The dangerous ones are the shapes that fit when they shouldn’t.",
+  learn: [
+    "say what every side of a tensor is counting",
+    "read a shape error and go straight to the line that caused it",
+    "choose test sizes that make silent mistakes loud",
+  ],
+  template: "idea",
+  myth: "If it runs, the shapes must be right.",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-22",
+  short: "Shapes",
+  cover: { art: "network", tone: "sage", title: "(256, 3, 8)", kicker: "what is each side counting?" },
+};
+
+<Story when="October 2019" source="Humbatova and others, on faults in deep learning" href="https://arxiv.org/abs/1910.11015">
+Researchers in Lugano, Switzerland, wanted to know what really goes wrong when people build AI. They went through 1,059 questions, bug reports and fixes that people had posted online. Then they interviewed 20 researchers and engineers and asked them.
+
+They got two different answers. Online, the commonest fault of all was a tensor with the wrong shape. In the interviews, shapes didn’t make the top five.
+</Story>
+
+Both can be true, and by the end of this page you’ll see how. It starts with a mistake that you can make in one character.
+
+<Guess
+  question="A tensor holds scores for 256 names and 27 symbols, shape (256, 27). You mean to turn each name’s scores into chances, but you point softmax at the wrong side. What does PyTorch do?"
+  options={["Stops with an error", "Carries on, with a warning", "Carries on and says nothing"]}
+  answer={2}
+  explain="What comes out has the shape (256, 27), exactly as you expected, and every number in it is wrong. PyTorch checks that shapes fit together. It has no idea what you meant them to be."
+/>
+
+## Say what each side is counting
+
+A **shape** is a list of counts. The skill is knowing what’s being counted. Here’s our names network from part four, with 256 examples going through it at once. Tap each layer and check that you could name every number.
+
+<Blocks
+  label="The names network, by its shapes"
+  parts={[
+    { name: "letters (256, 3)", note: "256 examples. For each, the 3 letters that came before, as numbers from 0 to 26." },
+    { name: "embedding (256, 3, 8)", note: "Each letter was swapped for 8 numbers, so a new side has appeared at the end." },
+    { name: "flatten (256, 24)", note: "The 3 letters’ numbers are laid end to end, and 3 × 8 is 24. Nothing was added or lost.", key: true },
+    { name: "neurons (256, 64)", note: "64 neurons, and each has looked at all 24 numbers." },
+    { name: "scores (256, 27)", note: "A score for each of the 27 symbols, for each example." },
+    { name: "loss ()", note: "Everything has been boiled down to one number, so there are no sides left." },
+  ]}
+  caption="The 256 rides along untouched until the very end. If the first side ever changes halfway through a network, something has gone wrong."
+/>
+
+You don’t have to work these out in your head. This prints them for any stack of layers:
+
+```python file=walk.py mark=10-11
+import torch
+from torch import nn
+
+layers = [
+    nn.Embedding(27, 8), nn.Flatten(),
+    nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27),
+]
+x = torch.randint(0, 27, (256, 3))
+for layer in layers:
+    x = layer(x)
+    print(f"{type(layer).__name__:10}", tuple(x.shape))
+```
+
+```output
+Embedding  (256, 3, 8)
+Flatten    (256, 24)
+Linear     (256, 64)
+Tanh       (256, 64)
+Linear     (256, 27)
+```
+
+## The error already tells you where to look
+
+Take out the `Flatten` and you get the error that everybody meets in their first week.
+
+```python file=broken.py mark=6
+import torch
+from torch import nn
+
+x = nn.Embedding(27, 8)(torch.randint(0, 27, (256, 3)))
+try:
+    nn.Linear(24, 64)(x)
+except RuntimeError as e:
+    print(e)
+```
+
+```output
+addmm: mat1 and mat2 shapes cannot be multiplied (768x8 and 24x64)
+```
+
+It looks like noise. Everything you need is at the end, in the brackets: 768x8 and 24x64. Cut it up.
+
+<Pieces
+  label="What it’s trying to say"
+  rows={[
+    { cut: ["768", "x", "8"], note: "what you sent: 256 × 3 letters, 8 numbers each" },
+    { cut: ["24", "x", "64"], note: "the layer: takes 24 numbers, gives 64" },
+    { cut: ["8", "≠", "24"], note: "the two in the middle have to match" },
+  ]}
+  caption="The layer wanted 24 numbers for each example and it was handed 8. So ask who should have made them into 24. That’s Flatten."
+/>
+
+The 768 throws people, because it isn’t anywhere in the code. When a tensor has more than two sides, the error squashes all but the last into one. If a number in an error looks strange, try dividing it by your batch size.
+
+## The shape that fits and is still wrong
+
+An error costs you five minutes. This is the one that costs you days. Two names, three symbols, made-up scores:
+
+```python file=quiet.py mark=7
+import torch
+
+scores = torch.tensor([[2.0, 1.0, 0.0],
+                       [0.0, 1.0, 3.0]])
+
+right = scores.softmax(dim=1)
+wrong = scores.softmax(dim=0)
+
+print(right.shape == wrong.shape)
+print(right.sum(1), wrong.sum(1))
+```
+
+```output
+True
+tensor([1.0000, 1.0000]) tensor([1.4282, 1.5718])
+```
+
+<Grid
+  label="The same scores, turned into chances along each side"
+  grids={[
+    { name: "scores", top: ["a", "e", "o"], side: ["name 1", "name 2"], rows: [[2, 1, 0], [0, 1, 3]] },
+    { name: "dim=1", top: ["a", "e", "o"], rows: [[0.67, 0.24, 0.09], [0.04, 0.11, 0.84]], as: "heat", range: [0, 1] },
+    { name: "dim=0", top: ["a", "e", "o"], rows: [[0.88, 0.5, 0.05], [0.12, 0.5, 0.95]], as: "heat", range: [0, 1] },
+  ]}
+  caption="With dim=1 each row adds up to 1: one name’s chances. With dim=0 each column does, so two names that have nothing to do with each other are fighting over an A."
+/>
+
+`dim` is the side you’re travelling along, counted from 0. For a sum it’s also the side that disappears: `(256, 27)` summed over `dim=1` leaves `(256)`, one total for each name. If you can’t say what should be left, you’re not ready to write the number.
+
+<Key>A shape is a list of counts. If you can say what each one counts, you can find the bug, including the one PyTorch can’t see.</Key>
+
+<Mistake title="“If it runs, the shapes must be right.”">
+It runs because the shapes fit. Swap two sides that happen to be the same length, or average over names when you meant symbols, and they’ll fit perfectly. The program finishes, the loss even goes down a bit, and you start blaming the data.
+</Mistake>
+
+## So are most bugs about shapes?
+
+No, and the study shows how the idea got around. This is how often each kind of fault came up in the two places they looked.
+
+<Bars
+  label="In what people posted online"
+  rows={[
+    { label: "tensor’s shape", value: 21 },
+    { label: "input’s shape", value: 16 },
+    { label: "data not prepared", value: 11 },
+    { label: "wrong call", value: 10 },
+    { label: "argument’s shape", value: 6 },
+  ]}
+  digits={0}
+  note="Three of the five are shapes."
+/>
+
+<Bars
+  label="In interviews with 20 people"
+  rows={[
+    { label: "data not prepared", value: 22 },
+    { label: "network design", value: 15 },
+    { label: "data prepared badly", value: 15 },
+    { label: "not enough data", value: 14 },
+    { label: "wrong labels", value: 12 },
+  ]}
+  digits={0}
+  note="None of these are."
+  source="Humbatova and others, 2020, section 4.2. The names are ours, shortened."
+/>
+
+A wrong shape stops you dead at your desk with a message you can paste into a search box, so that’s what gets posted. Bad data lets you finish. When the team checked with 21 more people, most who’d met the shape bug called it little work to fix, and nobody called it a lot. For bad training data, 78% called it a lot.
+
+<AtWork>
+People who’ve been burnt write the shape at the end of the line, as a comment: `x = embed(letters)  # (batch, letters, 8)`. It’s the first thing they read when something breaks, and the first thing they check in somebody else’s code.
+
+When you test a network, give every side a different size. Five names, three letters, eight numbers. If you test with a batch of 8 and 8 numbers per letter, a mix-up between the two fits and you’ll never hear about it. With 5 and 8, it crashes on the spot, and that’s what you want.
+</AtWork>
+
+<Quiz
+  question="losses has the shape (256, 12): 256 names, up to 12 letters each. You want one average loss for each name. Which one, and what’s left?"
+  options={[
+    "`losses.mean(dim=0)`, which leaves (12)",
+    "`losses.mean(dim=1)`, which leaves (256)",
+    "`losses.mean()`, which leaves (256, 1)",
+  ]}
+  answer={1}
+  explain="You travel along the letters, so that’s the side that goes. The first answer runs too, and gives one average for each position in the name: how hard first letters are, how hard second letters are. It’s a useful thing to look at when you meant to ask for it."
+/>
+
+<Sources>
+- Nargiz Humbatova and others, [Taxonomy of Real Faults in Deep Learning Systems](https://arxiv.org/abs/1910.11015) (2020): the 1,059 posts, the interviews, both top fives, and how much work each kind was to fix.
+- Dangwei Wu, Beijun Shen and Yuting Chen, [An Empirical Study on Tensor Shape Faults in Deep Learning Systems](https://arxiv.org/abs/2106.02887) (2021): 146 real programs that crashed on a shape, taken apart.
+- PyTorch, [torch.softmax](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.softmax.html): what dim means.
+</Sources>

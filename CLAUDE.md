@@ -22,7 +22,8 @@ scale, colour as a system, no card grids, nothing hardcoded, verify at every wid
 - Content: `content/library.json` (fields, goals, course order), `content/courses/`, `content/lessons/`, `lib/glossary.ts`;
   read through `lib/plan.ts` and `lib/courses.ts`; checked by `lib/content-schema.ts`. How it's shaped: `CURRICULUM.md`.
 - Lessons: the kinds and their parts are `TEMPLATES`, the blocks are `BLOCKS`, both in `lib/lesson-rules.ts`; drawn by
-  `components/mdx/`, `styles/kit.css`. A new block needs a plain-text version in `lib/markdown.ts`.
+  `components/mdx/`, `styles/kit.css`. A new block needs a plain-text version in `lib/markdown.ts`. How to write one:
+  `docs/writing-lessons.md`; `scripts/check-lesson.mjs` and `scripts/run-code.py` check it.
 - Being found: `lib/seo.ts`, `app/sitemap.ts`, `app/llms.txt/`, `scripts/text.mjs`, `scripts/indexnow.mjs`.
 - Admin (Studio) and MCP server: `docs/admin.md`, `worker/`, `app/admin/`.
 - Checks: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`.

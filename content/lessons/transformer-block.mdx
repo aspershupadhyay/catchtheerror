@@ -1,0 +1,178 @@
+export const meta = {
+  slug: "transformer-block",
+  title: "The transformer block",
+  description:
+    "See what’s in one block, count where the numbers are, and watch GPT-2 change its mind from “blueberry” to “blue whale” as it goes through twelve of them.",
+  seo: "What’s inside a transformer block, with a real GPT-2 example",
+  question: "What’s inside one layer of a transformer?",
+  answer:
+    "Two parts. In the first, attention, the words look at each other. In the second, a small network, each word works on what it found, alone. Both add their result to what was already there, and a model is that same block stacked: 12 times in the smallest GPT-2, 48 in the biggest.",
+  learn: [
+    "name every part of a transformer block and what it’s for",
+    "write one in about 20 lines of PyTorch",
+    "estimate a model’s size from two numbers on its page",
+  ],
+  template: "idea",
+  myth: "Each layer works out a new answer and passes it on.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "The block",
+  cover: { art: "stack", tone: "lilac", title: "The block", kicker: "one design, stacked" },
+};
+
+<Story when="12 June 2017" source="Attention Is All You Need" href="https://arxiv.org/abs/1706.03762">
+Eight people put a paper online about translating English into German and French. Their program had trained for three and a half days on eight graphics cards. A footnote says they’d all done as much as each other, so the order of the names is random, and then lists who built what.
+
+On page 3 there’s a drawing of a box with “N×” written beside it: make one of these, then stack it. They stacked six. The smallest GPT-2 has twelve and the biggest has 48. Nearly every language model you’ve heard of is that box, over and over.
+</Story>
+
+You’ve met almost everything inside it by now. This is how it fits together, and why the title of the paper isn’t quite true.
+
+<Guess
+  question="Take one block of GPT-2 and count the numbers it has learned. What share of them is in the attention part?"
+  min={0}
+  max={100}
+  start={80}
+  unit="%"
+  answer={33}
+  explain="A third. The other two thirds are in a plain network with one hidden layer, the kind you built in part four. We’ll count them below."
+/>
+
+## The box
+
+Tap the parts. Everything goes from top to bottom, for every word in the text at once.
+
+<Blocks
+  label="One block of GPT-2"
+  open={2}
+  parts={[
+    { name: "Words in", note: "768 numbers for each word, from the block above. In the first block they come straight from the embedding table and the position table." },
+    { name: "Norm", note: "Keeps the numbers in a sensible range, so that nothing blows up twelve blocks later." },
+    { name: "Attention", note: "The words look at each other and take in what they need. It’s the only place in the whole block where one word finds out about another.", key: true },
+    { name: "Add", note: "What attention found is added to what came in. Nothing gets thrown away." },
+    { name: "Norm", note: "The same tidying up as before, ahead of the second half." },
+    { name: "Small network", note: "Each word goes through on its own: from 768 numbers up to 3,072, a bend, and back to 768. It’s usually called the MLP, or the feed-forward layer." },
+    { name: "Add", note: "Added again, and the block is done." },
+    { name: "Words out", note: "768 numbers for each word, the same shape as they went in. That’s why you can stack them." },
+  ]}
+  skips={[{ from: 0, to: 3 }, { from: 3, to: 6 }]}
+  loop={{ from: 1, to: 6, says: "12 times" }}
+  caption="The 2017 drawing puts each norm after the adding. GPT-2 moved them in front, because deep stacks train better that way, and nearly everybody has kept them there."
+/>
+
+So there are two moves. First the words talk to each other. Then each goes off and thinks about what it heard. It’s [attention](/learn/ai/multi-head-attention) that gets the attention, but people who look for where a model keeps its facts tend to find them in the second half.
+
+## Watch it change its mind
+
+The lines that go round the sides are the part people forget. They mean that a word’s numbers are a running total. Each block reads the total, works something out and adds it on.
+
+So you can stop anywhere on the way down and ask: if this were the end, what would you say? We gave GPT-2 “The largest animal in the ocean is the blue” and asked it after every block.
+
+<DataTable
+  cols={["After block", "Its best guess", "Chance"]}
+  rows={[
+    ["0", "blue", "100%"],
+    ["1", "blue", "54.2%"],
+    ["2", "color", "44.8%"],
+    ["4", "berry", "33.5%"],
+    ["6", "berry", "53.9%"],
+    ["8", "whale", "48.0%"],
+    ["10", "whale", "80.3%"],
+    ["11", "whale", "98.5%"],
+    ["12", "whale", "59.7%"],
+  ]}
+  bar={2}
+  mark={5}
+  caption="GPT-2 small, run by us. Before any block has touched it, the model can only repeat the last word. Then it thinks of colours (it spells like an American), then of blueberries, and it’s two thirds of the way down before anybody mentions the sea."
+/>
+
+At block 8 it was close: 48% for whale and 40% for berry. *Largest*, *animal* and *ocean* are all in the sentence, and it takes that many rounds of looking before they win.
+
+<Mistake title="“Each layer works out a new answer and passes it on.”">
+That’s a factory line, and it’s how older networks worked. Here nothing is replaced. Each block can only add to the total, and it’s free to add next to nothing. It’s called a **skip connection**, it came from image networks, and it’s what lets people train stacks this deep.
+</Mistake>
+
+<Key>In each block the words look at each other, then each thinks alone, and both results are added to a running total.</Key>
+
+## Write one
+
+```python file=block.py mark=21-23
+from torch import nn
+attend = nn.functional.scaled_dot_product_attention
+
+class Block(nn.Module):
+    def __init__(self, size=768, heads=12):
+        super().__init__()
+        self.heads = heads
+        self.norm1 = nn.LayerNorm(size)
+        self.make = nn.Linear(size, 3 * size)
+        self.join = nn.Linear(size, size)
+        self.norm2 = nn.LayerNorm(size)
+        self.network = nn.Sequential(nn.Linear(size, 4 * size),
+            nn.GELU(), nn.Linear(4 * size, size))
+
+    def attention(self, x):
+        texts, words, size = x.shape
+        qkv = self.make(x).view(texts, words, 3, self.heads, -1)
+        mix = attend(*qkv.permute(2, 0, 3, 1, 4), is_causal=True)
+        return self.join(mix.transpose(1, 2).reshape(x.shape))
+
+    def forward(self, x):
+        x = x + self.attention(self.norm1(x))
+        return x + self.network(self.norm2(x))
+```
+
+The last three lines are the drawing. Now count what’s in it, and check it against the real thing.
+
+```python after=block.py
+from transformers import GPT2Model
+
+def count(part):
+    return sum(p.numel() for p in part.parameters())
+
+b = Block()
+print("attention:    ", count(b.make) + count(b.join))
+print("small network:", count(b.network))
+print("norms:        ", count(b.norm1) + count(b.norm2))
+real = GPT2Model.from_pretrained("gpt2").h[0]
+print("same as GPT-2:", count(b) == count(real))
+```
+
+```output
+attention:     2362368
+small network: 4722432
+norms:         3072
+same as GPT-2: True
+```
+
+That’s 7.1 million numbers in a block, and two thirds of them are in the half that isn’t in the title.
+
+## What’s changed since
+
+Less than you’d think. In the newest open models the norm is [simpler](/learn/ai/normalization), the bend is [a different shape](/learn/ai/activation-functions), positions are put in by [turning](/learn/ai/positional-encoding), and the small network is sometimes [a crowd of them](/learn/ai/mixture-of-experts) with only a few awake at a time. The two moves and the running total are where they were in 2017.
+
+<AtWork>
+You’ll want to know if a model fits on your machine before you spend an hour downloading it. Its page gives you the width (numbers for each word) and the number of layers. For a block like this one, multiply 12 by the width squared, then by the layers. GPT-2 is 12 × 768 × 768 × 12, or 85 million, and the word table adds 39 million more.
+
+It holds up on newer ones. Qwen3-8B is 4,096 wide with 36 layers, so 12 × 4,096 × 4,096 × 36 is 7.2 billion. Its word tables bring it to about 8, and that’s the 8 in the name.
+</AtWork>
+
+<Quiz
+  question="You want to spread one block over several computers, with each word on its own machine and no talking between them. Which part would still work?"
+  options={[
+    "Attention",
+    "The small network",
+    "Neither, because the words depend on each other",
+  ]}
+  answer={1}
+  explain="The small network does each word on its own and never looks sideways. Attention is the one step where words have to meet, and that’s why it’s the expensive part when a text gets long."
+/>
+
+<Sources>
+- Ashish Vaswani and others, [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (2017): the drawing, the footnote and the eight graphics cards.
+- Alec Radford and others, [Language Models are Unsupervised Multitask Learners](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) (2019): GPT-2, and moving the norms, in section 2.3.
+- nostalgebraist, [interpreting GPT: the logit lens](https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens) (2020): asking a model for its guess halfway.
+- Qwen, [Qwen3-8B’s config file](https://huggingface.co/Qwen/Qwen3-8B/blob/main/config.json): the width and the layers.
+- Mor Geva, Roei Schuster, Jonathan Berant and Omer Levy, [Transformer Feed-Forward Layers Are Key-Value Memories](https://arxiv.org/abs/2012.14913) (2021): the two thirds, and what’s kept there.
+</Sources>

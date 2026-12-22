@@ -1,7 +1,9 @@
 import { Children, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
-import { highlight } from "sugar-high";
+import { highlight, type LanguageName } from "sugar-high";
 import Copy from "@/components/mdx/Copy";
 import CodeTabsClient from "@/components/mdx/kit/CodeTabsClient";
+import copy from "@/content/dig.json";
+import { fill } from "@/lib/dig/words";
 import { fenceMeta, lineSet } from "@/lib/mdx/kit";
 
 // Code blocks are highlighted at build time (no highlighter shipped to the browser). sugar-high escapes the source
@@ -9,6 +11,7 @@ import { fenceMeta, lineSet } from "@/lib/mdx/kit";
 //
 // A fence can carry options after its language (lib/mdx/rehype-code-meta.mjs keeps them):
 //   ```python file=softmax.py mark=4      a file name, and lines to light
+//   ```python file=play.py after=learn.py  carries on from an earlier box, and says so: on its own it wouldn't run
 //   ```output                              the result of the block above, joined to it
 //   ```diff                                + and - lines shown as added and removed
 //   ```console                             $ lines are commands (Copy takes only those), the rest is what came back
@@ -43,6 +46,25 @@ const NAMES: Record<string, string> = {
   css: "CSS",
 };
 
+// what each language is called by the highlighter: a # starts a comment in Python, and a // doesn't
+const GRAMMAR: Record<string, LanguageName> = {
+  py: "python",
+  python: "python",
+  js: "javascript",
+  ts: "typescript",
+  tsx: "typescript",
+  bash: "shell",
+  sh: "shell",
+  json: "json",
+  html: "html",
+  css: "css",
+  yaml: "yaml",
+  yml: "yaml",
+  toml: "toml",
+  dockerfile: "dockerfile",
+  sql: "sql",
+};
+
 /** What a fence holds: its language, source and options. */
 export function fence(code: CodeEl | undefined) {
   const lang = code?.props?.className?.replace(/^language-/, "") ?? "";
@@ -52,15 +74,15 @@ export function fence(code: CodeEl | undefined) {
 }
 
 /** The source as HTML, one entry per line. sugar-high wraps each line in a balanced <span class="sh__line">. */
-const shLines = (src: string, plain: boolean) =>
+const shLines = (src: string, plain: boolean, lang = "") =>
   plain
     ? escape(src).split("\n")
-    : highlight(src)
+    : highlight(src, { lang: GRAMMAR[lang] })
         .split("\n")
         .map((l) => l.replace(/^<span class="sh__line">/, "").replace(/<\/span>$/, ""));
 
 /** One <span class="line"> per source line, so lines can be numbered and lit. */
-const lines = (ls: string[], cls: (i: number) => string) => ls.map((l, i) => `<span class="line${cls(i)}">${l || " "}</span>`).join("");
+const lines = (ls: string[], cls: (i: number) => string) => ls.map((l, i) => `<span class="line${cls(i)}">${/^(<[^>]*>)*$/.test(l) ? " " : l}</span>`).join("");
 
 function render({ lang, src, meta }: ReturnType<typeof fence>) {
   if (lang === "console" || lang === "terminal") {
@@ -83,7 +105,7 @@ function render({ lang, src, meta }: ReturnType<typeof fence>) {
     const marks = ls.map((l) => (l.startsWith("+") ? " add" : l.startsWith("-") ? " del" : ""));
     const body = ls.map((l) => (/^[+\- ]/.test(l) ? l.slice(1) : l)).join("\n");
     const lang2 = meta.lang ?? "";
-    const html = lines(shLines(body, !lang2 || PLAIN.has(lang2)), (i) => marks[i]);
+    const html = lines(shLines(body, !lang2 || PLAIN.has(lang2), lang2), (i) => marks[i]);
     return {
       html,
       copy: ls
@@ -95,7 +117,7 @@ function render({ lang, src, meta }: ReturnType<typeof fence>) {
   }
   const lit = lineSet(meta.mark);
   return {
-    html: lines(shLines(src, PLAIN.has(lang)), (i) => (lit.has(i + 1) ? " mark" : "")),
+    html: lines(shLines(src, PLAIN.has(lang), lang), (i) => (lit.has(i + 1) ? " mark" : "")),
     copy: null,
     kind: PLAIN.has(lang) ? "plain" : "code",
   };
@@ -118,22 +140,25 @@ export function Output({ src, label = "Output" }: { src: string; label?: string 
   return (
     <div className="code-out flex gap-4 border-t border-white/10 px-5 py-3 font-mono text-code">
       <span className="flex-none pt-px text-2xs uppercase tracking-[0.08em] text-code-faint">{label}</span>
-      <samp className="min-w-0 overflow-x-auto whitespace-pre text-code-out">{src}</samp>
+      {/* focusable for the same reason as the code: a keyboard can scroll a long line */}
+      <samp tabIndex={0} className="min-w-0 overflow-x-auto whitespace-pre text-code-out">{src}</samp>
     </div>
   );
 }
 
-function Bar({ label, lang, copy, children }: { label: string; lang?: string; copy?: string | null; children?: ReactNode }) {
+function Bar({ label, lang, after, copy: text, children }: { label: string; lang?: string; /** the box this one carries on from */ after?: string; copy?: string | null; children?: ReactNode }) {
+  const more = after ? fill(copy.kit.code.below, { file: after }) : lang && lang !== label ? lang : null;
   return (
-    <figcaption className="flex h-10 items-center gap-3 border-b border-white/10 pl-4 pr-1.5">
+    <figcaption className="flex min-h-10 items-center gap-3 border-b border-white/10 py-1 pl-4 pr-1.5">
       {children ?? (
-        <span className="inline-flex min-w-0 items-center gap-2 font-mono text-2xs text-code-ink">
-          <span className="truncate">{label}</span>
-          {lang && lang !== label ? <span className="text-code-faint">· {lang}</span> : null}
+        // the file's name comes first: on a phone, what's said about it goes on a line of its own rather than squeeze it
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 font-mono text-2xs text-code-ink">
+          <span className="max-w-full truncate">{label}</span>
+          {more ? <span className="max-w-full truncate text-code-faint">· {more}</span> : null}
         </span>
       )}
       <span className="ml-auto flex-none">
-        <Copy text={copy ?? undefined} />
+        <Copy text={text ?? undefined} />
       </span>
     </figcaption>
   );
@@ -146,7 +171,7 @@ export function Pre({ children }: ComponentProps<"pre">) {
   const label = f.lang === "console" || f.lang === "terminal" ? (f.meta.title ?? "Terminal") : codeLabel(f);
   return (
     <figure className="code" data-kind={r.kind}>
-      <Bar label={label} lang={f.meta.file ? NAMES[f.lang] : undefined} copy={r.copy} />
+      <Bar label={label} lang={f.meta.file ? NAMES[f.lang] : undefined} after={f.meta.after} copy={r.copy} />
       <CodeBody f={f} />
     </figure>
   );
@@ -174,7 +199,7 @@ export function CodeTabs({ children }: { children: ReactNode }) {
     <CodeTabsClient
       labels={tabs.map((t) => ({
         label: t.label,
-        sub: t.f.meta.file ? NAMES[t.f.lang] : undefined,
+        sub: t.f.meta.after ? fill(copy.kit.code.below, { file: t.f.meta.after }) : t.f.meta.file ? NAMES[t.f.lang] : undefined,
       }))}
       copies={tabs.map((t) => render(t.f).copy ?? null)}
       panels={tabs.map((t, i) => (

@@ -1,0 +1,217 @@
+export const meta = {
+  slug: "fine-tuning-settings",
+  title: "Fine-tuning settings",
+  description:
+    "Step size and when to stop matter most. Teach a tiny network 6 + 2 and watch it forget 6 + 1, then find the settings that let our small AI keep both.",
+  seo: "Fine-tuning settings: learning rate, epochs and forgetting",
+  question: "Which settings matter most when you fine-tune?",
+  answer:
+    "How big each step is, and when you stop. Both decide how hard you push a model that already knows something, and pushing too hard makes it memorise your examples and forget the rest. Use a small step size, save copies as you go, and keep the one that does best on examples it hasn’t seen.",
+  learn: [
+    "read two curves and pick the moment to stop",
+    "choose a first step size, with and without LoRA",
+    "stop a model forgetting what it already knew",
+  ],
+  template: "idea",
+  myth: "Train for as long as you can afford to.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Settings",
+  cover: { art: "decay", tone: "sage", title: "How hard to push", kicker: "small steps, and stop early" },
+};
+
+<Story when="1989" source="Michael McCloskey and Neal Cohen, Johns Hopkins University" href="https://www.andywills.info/hbab/mccloskeycohen.pdf">
+Two psychologists taught a small network to add one: 1 + 1, 2 + 1, all the way up to 9 + 1. They went over it until it got every sum right. Then they taught it to add two, the way you might with a child.
+
+They showed it the twos once. Now it could only do 57% of the ones. They showed it the twos again, and it was down to 30%. That much forgetting, they wrote, seemed “more like retrograde amnesia”.
+</Story>
+
+A fine-tune is that second lesson. The model arrives knowing a great deal, you teach it one more thing, and nothing tells it to hold on to the rest. Most of the settings are about how hard you push.
+
+<Guess
+  question="Once their network had learned the twos, they asked it 6 + 1 again. What did it say?"
+  options={["7, now and then", "8", "Nonsense, a different number each time"]}
+  answer={1}
+  explain="8, and it wasn’t alone. It treated nearly every old sum as a new one: 5 + 1 is 7, 6 + 1 is 8. It hadn’t gone blank. It had learned “the answer is two more” and applied it to everybody."
+/>
+
+## Do it yourself in ten seconds
+
+This is the same experiment on a network with 50 neurons in the middle. The first block sets it up.
+
+```python file=ones.py
+import torch
+from torch import nn
+
+torch.set_num_threads(1)  # quicker, for sums this small
+torch.manual_seed(0)
+sums = [(a, b) for a in range(1, 10) for b in range(1, 10)]
+ones = [q for q in sums if 1 in q]
+twos = [q for q in sums if 2 in q]
+old = [q for q in ones if 2 not in q]
+
+net = nn.Sequential(
+    nn.Linear(20, 50), nn.Tanh(), nn.Linear(50, 19))
+opt = torch.optim.SGD(net.parameters(), lr=0.5)
+
+def answers(sums):
+    x = torch.zeros(len(sums), 20)
+    for i, (a, b) in enumerate(sums):
+        x[i, a] = x[i, 10 + b] = 1  # one light for each number
+    return net(x)
+
+def teach(sums, times):
+    truth = torch.tensor([a + b for a, b in sums])
+    for _ in range(times):
+        opt.zero_grad()
+        nn.functional.cross_entropy(answers(sums), truth).backward()
+        opt.step()
+```
+
+Then the twos, stopping every ten rounds to test it on the ones it isn’t being shown any more:
+
+```python file=twos.py after=ones.py mark=11
+def right(sums):
+    said = answers(sums).argmax(1).tolist()
+    hits = sum(s == a + b for s, (a, b) in zip(said, sums))
+    return hits / len(sums)
+
+teach(ones, 300)
+print("rounds  ones  twos  6 + 1")
+for rounds in range(0, 101, 10):
+    six = answers([(6, 1)]).argmax()
+    print(f"{rounds:6}  {right(old):4.0%}  {right(twos):4.0%}  {six}")
+    teach(twos, 10)
+```
+
+```output
+rounds  ones  twos  6 + 1
+     0  100%   12%  7
+    10   87%   12%  7
+    20   20%   94%  8
+    30   20%  100%  8
+    40   20%  100%  8
+    50   20%  100%  8
+    60   13%  100%  8
+    70    0%  100%  8
+    80    0%  100%  8
+    90    0%  100%  8
+   100    0%  100%  8
+```
+
+Thirty-seven years on, in a library that didn’t exist, it gives the same wrong answer.
+
+## Watch both curves
+
+Here’s our small GPT learning 1,152 dinosaurs. It had read 88,331 other animals first. The blue line is the thing we’re teaching. The dashed one is what it already knew.
+
+<LineChart
+  label="Learning dinosaurs, losing everything else"
+  series={[
+    { name: "hidden dinosaurs", data: [[0, 1.875], [25, 1.718], [50, 1.623], [75, 1.593], [100, 1.576], [125, 1.571], [150, 1.576], [175, 1.57], [200, 1.576], [225, 1.585], [250, 1.583], [275, 1.591], [300, 1.595], [325, 1.604], [350, 1.607], [375, 1.613], [400, 1.615]] },
+    { name: "other animals", data: [[0, 1.708], [25, 1.735], [50, 1.824], [75, 1.862], [100, 1.896], [125, 1.915], [150, 1.956], [175, 1.972], [200, 1.989], [225, 2.013], [250, 2.025], [275, 2.053], [300, 2.059], [325, 2.067], [350, 2.082], [375, 2.087], [400, 2.091]] },
+  ]}
+  x="training steps"
+  y="loss"
+  from={1.4}
+  to={2.2}
+  note={{ at: 175, text: "Best: 1.570" }}
+  caption="Lower is better. 64 names a step, so 18 steps is once through the list."
+/>
+
+Two things go wrong, at different times. From about step 125 the dinosaurs stop getting better, and after 200 they get worse: it’s memorising the list. That one you’d spot. But the other animals were getting worse from the first step, and if you only measured dinosaurs you’d never know.
+
+So the setting that matters most isn’t set before you start. Save a copy every so often, and keep the one that does best on examples it hasn’t seen.
+
+## How big is each step?
+
+The [learning rate](/learn/ai/learning-rate) matters more here than it did in training from nothing, because now there’s something to break. Turn it and see.
+
+<Knob
+  label="The same fine-tune at five step sizes"
+  knob="Learning rate"
+  start={2}
+  stops={[
+    { at: "0.00005", data: [[0, 1.875], [20, 1.859], [40, 1.819], [60, 1.774], [80, 1.741], [100, 1.719], [120, 1.702], [140, 1.689], [160, 1.678], [180, 1.669], [200, 1.662], [220, 1.656], [240, 1.651], [260, 1.646], [280, 1.643], [300, 1.639], [320, 1.636], [340, 1.634], [360, 1.632], [380, 1.631], [400, 1.63]], says: "Too careful. After 400 steps it’s at 1.630 and still creeping down. It’s forgotten the least, 1.81 on other animals." },
+    { at: "0.00020", data: [[0, 1.875], [20, 1.816], [40, 1.718], [60, 1.66], [80, 1.631], [100, 1.615], [120, 1.604], [140, 1.594], [160, 1.587], [180, 1.58], [200, 1.578], [220, 1.576], [240, 1.573], [260, 1.569], [280, 1.566], [300, 1.563], [320, 1.561], [340, 1.56], [360, 1.559], [380, 1.559], [400, 1.559]], says: "The best score we got, 1.559, and it hasn’t started to rise. Other animals: 1.92." },
+    { at: "0.00050", data: [[0, 1.875], [20, 1.754], [40, 1.647], [60, 1.608], [80, 1.584], [100, 1.575], [120, 1.572], [140, 1.569], [160, 1.575], [180, 1.574], [200, 1.58], [220, 1.587], [240, 1.594], [260, 1.589], [280, 1.59], [300, 1.594], [320, 1.594], [340, 1.596], [360, 1.6], [380, 1.604], [400, 1.606]], says: "Quicker: 1.569 by step 140, then slowly worse. Stop there and it’s nearly as good. Other animals: 1.96." },
+    { at: "0.00200", data: [[0, 1.875], [20, 1.651], [40, 1.595], [60, 1.606], [80, 1.623], [100, 1.65], [120, 1.673], [140, 1.708], [160, 1.753], [180, 1.773], [200, 1.822], [220, 1.845], [240, 1.901], [260, 1.883], [280, 1.917], [300, 1.931], [320, 1.952], [340, 1.976], [360, 2.01], [380, 2.025], [400, 2.037]], says: "Best at step 40, and only 1.595. Leave it to the end and half the names it writes are copied straight from the list." },
+    { at: "0.01000", data: [[0, 1.875], [20, 1.624], [40, 1.696], [60, 1.747], [80, 1.778], [100, 1.873], [120, 1.812], [140, 1.847], [160, 1.933], [180, 1.94], [200, 1.946], [220, 2.011], [240, 2.005], [260, 2.084], [280, 2.12], [300, 2.135], [320, 2.158], [340, 2.213], [360, 2.282], [380, 2.27], [400, 2.289]], says: "Best at step 20. By the end 7 names in 10 are copies, and on other animals it scores 3.79. Knowing nothing at all scores 3.30." },
+  ]}
+  x="training steps"
+  y="loss on hidden dinosaurs"
+  from={1.5}
+  to={2.2}
+  caption="Lower is better. Everything else is the same in all five. Before fine-tuning, other animals scored 1.74 on the sample used here."
+/>
+
+A bigger step gets you there sooner and leaves you less time to notice you’ve passed it. When in doubt, go smaller and wait.
+
+[LoRA](/learn/ai/lora) changes the number. It trains thin grids that begin at zero, so each step has to be larger to have the same effect. When Thinking Machines tried every size in September 2025, LoRA’s best was about ten times full fine-tuning’s. You can see that gap in two recipes people published for models of the same size:
+
+<DataTable
+  cols={["", "LIMA", "Guanaco"]}
+  rows={[
+    ["What was trained", "all 65 billion", "a LoRA beside them"],
+    ["Learning rate", "0.00001", "0.0001"],
+    ["Examples", "1,000", "9,209"],
+    ["Examples in a step", "32", "16"],
+    ["Times through the list", "15, kept a copy from 5 to 10", "about 3"],
+  ]}
+  mark={1}
+  caption="Start from numbers like these, from somebody with a model your size, and change one thing at a time."
+/>
+
+Two you can worry about less. The rank of a LoRA hardly mattered in the QLoRA team’s tests, or in the later ones, as long as there’s room for what you’re teaching. And put the LoRA beside every layer. Doing only the attention layers, which was the first advice, comes out worse.
+
+## Keep showing it the old things
+
+The psychologists’ network forgot the ones because nobody showed it any. So show it some. In each step, we slipped in a few of the animals it had already read:
+
+<DataTable
+  cols={["What it trained on", "Dinosaurs", "Other animals"]}
+  rows={[
+    ["Nothing yet", "1.875", "1.708"],
+    ["Dinosaurs only", "1.568", "1.924"],
+    ["One other animal for every three", "1.565", "1.849"],
+    ["One other animal for each dinosaur", "1.594", "1.794"],
+  ]}
+  mark={2}
+  caption="Loss, so lower is better. Each row is the copy that did best on hidden dinosaurs."
+/>
+
+One in four cost nothing on dinosaurs and saved a third of the damage. Half and half saved more than that and started to cost. Real teams do the same with a few general questions among the special ones.
+
+<Key>You’re pushing on something that already works. Push gently, watch what it knew before as well as what it’s learning, and stop at the best copy.</Key>
+
+<Mistake title="“Train for as long as you can afford to.”">
+That’s good advice for a model that knows nothing, with the internet to read. A fine-tune has a short list and goes round it again and again. By the tenth time there’s little left to learn from it but the exact words.
+</Mistake>
+
+One warning about “best”. The LIMA team found that after a while the loss on held-back examples went up while the answers themselves went on improving, so they chose their copy by reading what it wrote. Loss is the first thing to look at. For a chatbot it isn’t the last.
+
+<AtWork>
+Fine-tuning runs are short, so do several. A usual first afternoon is three learning rates, each three times apart, with a copy saved every fifty steps. Then one table: the score on the job, and the score on a handful of things the model could do before.
+
+Run the first one on twenty examples only, for long enough to learn them by heart. If it can’t even do that, the settings aren’t your problem. The data isn’t reaching the model.
+</AtWork>
+
+<Quiz
+  question="You fine-tune a model on 800 legal letters. The score on held-back letters is best at step 60 and hasn’t moved much by step 300. Which copy do you keep?"
+  options={[
+    "Step 300, because it had five times the training",
+    "Step 60",
+    "It makes no difference",
+  ]}
+  answer={1}
+  explain="On letters they’re level. On everything else, step 300 has had 240 more steps to forget. When two copies are as good at the job, take the one that’s been pushed less."
+/>
+
+<Sources>
+- Michael McCloskey and Neal Cohen, [Catastrophic Interference in Connectionist Networks](https://www.andywills.info/hbab/mccloskeycohen.pdf) (1989): the ones, the twos, and the 57% and 30%.
+- John Schulman and others, [LoRA Without Regret](https://thinkingmachines.ai/blog/lora/) (2025): the ten times, which layers to cover, and how much the rank matters.
+- Chunting Zhou and others, [LIMA: Less Is More for Alignment](https://arxiv.org/abs/2305.11206) (2023): its settings, and choosing a copy by reading.
+- Tim Dettmers and others, [QLoRA](https://arxiv.org/abs/2305.14314) (2023): Guanaco’s settings, in table 9.
+- Paleobiology Database, [genus names](https://paleobiodb.org): the animals. CC BY 4.0. The runs are ours.
+</Sources>

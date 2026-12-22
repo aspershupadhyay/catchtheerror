@@ -1,0 +1,225 @@
+export const meta = {
+  slug: "policy-gradients",
+  title: "Policy gradients",
+  description:
+    "Give our small AI a treat for every “saurus” it writes, using 20 lines of Python. In two seconds it learns to write nothing else. Here’s why, step by step.",
+  seo: "Policy gradients explained, with REINFORCE in Python",
+  question: "How do you nudge a model towards whatever got rewarded?",
+  answer:
+    "Let it write a batch of answers and score them. For each answer that beat the average, do an ordinary training step that makes it likelier. For each one below the average, do the opposite. Repeat, and it drifts towards whatever the scores like, including things you didn’t mean.",
+  learn: [
+    "write REINFORCE, the simplest policy gradient, yourself",
+    "say why the average gets taken off every score",
+    "notice when a rising reward means a worse model",
+  ],
+  template: "build",
+  myth: "If the reward’s going up, the model’s getting better.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Policy gradients",
+  cover: { art: "decay", tone: "butter", title: "saurusaurusaurus", kicker: "one treat for every “saurus”" },
+};
+
+<Story when="31 May 2016" source="Andrej Karpathy, Pong from Pixels" href="https://karpathy.github.io/2016/05/31/rl/">
+Andrej Karpathy wrote 130 lines of Python and left his laptop playing Pong for three nights. The program saw the screen and could move its bat up or down. Nobody told it how. When the ball got past somebody, it was told who’d won the point.
+
+It began by twitching at random and losing. About 200,000 rounds later it was slightly better than the opponent built into the game. He called the method “quite profoundly dumb”.
+</Story>
+
+Here’s the dumb part. Play a hundred games. Take every move you made in the twelve you won, and make all of them a bit likelier. Take every move in the 88 you lost, and make those less likely, the brilliant ones too. Then play a hundred more. A good move turns up in more wins than losses, so in the end it comes out ahead.
+
+It works on anything that makes choices with chances, and that includes our AI.
+
+<Guess
+  question="Our AI writes dinosaur names. We gave it one point every time the letters “saurus” appeared in a name, and let it practise. What was it writing two seconds later?"
+  options={["Real ones, such as Stegosaurus", "New ones, all ending in -saurus", "saurusaurusaurusau"]}
+  answer={2}
+  explain="It went through the first two on the way. Then it found out that a name can hold more than one."
+/>
+
+## Start with an AI that writes names
+
+This is the small network from [A layer of neurons](/learn/ai/layer-of-neurons): it looks back three letters and has 3,571 numbers in it. It trains on the names in a few seconds.
+
+```python file=names.py
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+torch.set_num_threads(1)
+torch.manual_seed(0)
+letters = ".abcdefghijklmnopqrstuvwxyz"
+names = open("dinosaurs.txt").read().split()
+seen = [n for i, n in enumerate(names) if i % 10 != 9]
+
+# three letters in, 27 scores out
+net = nn.Sequential(
+    nn.Embedding(27, 8), nn.Flatten(),
+    nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27))
+rows = [[letters.index(c) for c in f"...{n}."] for n in seen]
+spots = [(r, i) for r in rows for i in range(3, len(r))]
+x = torch.tensor([r[i - 3:i] for r, i in spots])
+y = torch.tensor([r[i] for r, i in spots])
+
+opt = torch.optim.Adam(net.parameters(), lr=0.01)
+for step in range(1500):
+    some = torch.randint(0, len(x), (256,))
+    loss = F.cross_entropy(net(x[some]), y[some])
+    opt.zero_grad(); loss.backward(); opt.step()
+```
+
+To reward a name we need the chance the network gave it. That’s the chance of its first letter, times the chance of its second, and so on. In logarithms you add them up instead, so we keep a running total while it writes:
+
+```python file=write.py mark=10
+from names import *
+
+def write(n):
+    """n names, and the log of the chance it gave each one"""
+    said = torch.zeros(n, 3, dtype=torch.long)
+    chance, going = 0, torch.ones(n, dtype=torch.bool)
+    for _ in range(18):  # 18 letters at most
+        p = F.log_softmax(net(said[:, -3:]), 1)
+        k = torch.multinomial(p.exp(), 1) * going[:, None]
+        chance = chance + p.gather(1, k)[:, 0] * going
+        going = going & (k[:, 0] > 0)  # a stop ends the name
+        said = torch.cat([said, k], 1)
+    made = ["".join(letters[i] for i in row if i)
+            for row in said.tolist()]
+    return made, chance
+```
+
+## Now give it a treat
+
+Write a hundred names, score them, nudge, repeat. The two lit lines are the whole method.
+
+```python file=treats.py mark=12-13
+from write import *
+
+def judge(name):
+    return float(name.count("saurus"))
+
+opt = torch.optim.Adam(net.parameters(), lr=0.003)
+for go in range(61):
+    made, chance = write(100)
+    points = torch.tensor([judge(name) for name in made])
+    if go % 10 == 0:
+        print(f"{go:2} {points.mean():.2f}", *made[1:4])
+    better = points - points.mean()
+    loss = -(better * chance).mean()
+    opt.zero_grad(); loss.backward(); opt.step()
+```
+
+```output
+ 0 0.31 megus xingoceropelecerat pronyosaurus
+10 0.85 canosaurus darasasaurus parsaurus
+20 0.95 bosaurus cetargesilesaurus zatasaurusaurus
+30 1.60 abrosaurusaurusaur osaurusaurusaurusa yafasaurusaurusaur
+40 1.88 asaurusaurusaurusa saurusaurusaurusau saurusaurusaurusau
+50 1.98 saurusaurusaurusau saurusaurusaurusau saurusaurusaurusau
+60 2.00 saurusaurusaurusau saurusaurusaurusau saurusaurusaurusau
+```
+
+
+Two seconds of practice, and it can’t write anything else. The judge pays by the saurus and a name can be 18 letters long, so the best name in the world is *saurusaurusaurusau*. Nobody told it that names could overlap or that length was free. It found out by accident, got paid, and did it again.
+
+## What the nudge does
+
+<Formula
+  tex="\text{loss} = -(\class{k1}{\text{points} - \text{average}}) \times \class{k2}{\ln p(\text{name})}"
+  keys={["How much better than the rest of the batch this name did. It can be negative.", "The log of the chance the network gave to the name it wrote."]}
+/>
+
+Cover up the first part and you’ve got the [loss](/learn/ai/loss) you’ve been training with all along: make this name likelier. So all that’s new is a number in front. A name that beat the average gets a normal training step, as if it had been in the list of real dinosaurs. A name that fell short gets the same step backwards.
+
+<DataTable
+  cols={["The first names it wrote", "Points", "Less the average", "So it gets"]}
+  rows={[
+    ["Megus", "0", "−0.31", "a small push down"],
+    ["Xingoceropelecerat", "0", "−0.31", "a small push down"],
+    ["Pronyosaurus", "1", "+0.69", "a bigger push up"],
+  ]}
+  mark={2}
+  caption="From round 0. Every letter of Pronyosaurus gets the credit, the P as much as the SAURUS. Over many names the P’s luck evens out."
+/>
+
+Taking off the average looks like tidying up. It isn’t. Suppose the judge also gives every name ten points for turning up:
+
+<LineChart
+  label="The same judge, plus ten points for everybody"
+  series={[
+    { name: "average taken off", data: [[0, 0.31], [10, 0.85], [20, 0.95], [30, 1.6], [40, 1.88], [50, 1.98], [60, 2]] },
+    { name: "average left on", data: [[0, 0.31], [10, 0.25], [20, 0.26], [30, 0.15], [40, 0.24], [50, 0.27], [60, 0.33]] },
+  ]}
+  x="rounds"
+  y="saurus in each name"
+  digits={1}
+  from={0}
+  to={2.2}
+  caption="When everything scores between ten and twelve, everything gets pushed up nearly as hard, and the push goes nowhere. We left it for 120 rounds and it had got to 0.62."
+/>
+
+This is the oldest recipe there is. Ronald Williams published it in 1992 and called it **REINFORCE**.
+
+## The bigger one takes longer to ruin
+
+Then we gave the same judge to our small GPT, which had read 88,331 animals and been fine-tuned on dinosaurs. It knows a great deal more about names. Watch it forget.
+
+<LineChart
+  label="Points per name, as the small GPT practises"
+  data={[[0, 0.266], [5, 0.719], [10, 0.719], [15, 0.812], [20, 0.906], [25, 0.922], [30, 0.984], [35, 0.984], [40, 1.094], [45, 1.578], [50, 1.797], [55, 1.891], [60, 1.922], [65, 1.938], [70, 1.891], [75, 2], [80, 2]]}
+  x="rounds of 64 names"
+  y="saurus in each name"
+  digits={1}
+  from={0}
+  to={2.6}
+  note={{ at: 40, text: "Here it finds out two will fit" }}
+  caption="From round 20 to round 40 nearly every name has one “saurus” in it, and the score hardly moves. Then a lucky one gets paid twice."
+/>
+
+<DataTable
+  cols={["Round", "What it wrote"]}
+  rows={[
+    ["0", "Yanhua, Coelosaurus, Ksitgiceratops"],
+    ["10", "Corythosaurus, Kimatosaurus, Dalesaurus"],
+    ["20", "Shanasaurus, Linguisaurus, Dysidosaurus"],
+    ["30", "Falsisaurusaurus, Magnasaurus, Sanosaurusaurus"],
+    ["45", "Megasaurussaurus, Stenosaurussaurus"],
+    ["80", "Saurussaurussaus, Rasosaurussaurus"],
+  ]}
+  caption="Around round 20 you’d have said it was going well."
+/>
+
+The score went up from start to finish. Meanwhile, on real dinosaurs it had never seen, its [loss](/learn/ai/loss) went from 1.57 to 3.00. Knowing nothing at all is 3.30.
+
+<Key>A policy gradient makes whatever scored above average likelier. It doesn’t know why it scored well, and it won’t stop when you’d have stopped.</Key>
+
+<Mistake title="“If the reward’s going up, the model’s getting better.”">
+It’s getting better at the reward. For the first twenty rounds that was the same thing as getting better, which is what makes this easy to miss. The reward can’t tell you when the two part company, because it’s the thing being fooled. You need a second measure that nobody’s training on.
+</Mistake>
+
+There are two standard ways to hold it back. One is to stop it moving too far in a single round, and that’s [PPO](/learn/ai/ppo). The other is a leash to the model it started as, and you’ll put one on in [Learning from human feedback](/learn/ai/learning-from-human-feedback).
+
+<AtWork>
+Whoever runs one of these keeps three things on the screen: the reward, the number of different answers in a batch, and ten actual answers, picked at random. In the run above, the 64 names were all different until round 45. By round 80 only 39 were.
+
+When the variety falls while the reward climbs, stop and read. It’s cheaper than finding out from a customer.
+</AtWork>
+
+<Quiz
+  question="In one batch, every name scores exactly 1 point. What does the next step do to the model?"
+  options={[
+    "Makes all of them a bit likelier",
+    "Nothing at all",
+    "Makes all of them a bit less likely",
+  ]}
+  answer={1}
+  explain="Take the average off and every name is left with zero, so there’s no push in any direction. That’s the flat stretch on the chart. It only got moving again when one name did something different."
+/>
+
+<Sources>
+- Andrej Karpathy, [Deep Reinforcement Learning: Pong from Pixels](https://karpathy.github.io/2016/05/31/rl/) (2016): the laptop, the three nights, the twelve wins and 88 losses.
+- Ronald Williams, [Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning](https://people.cs.umass.edu/~barto/courses/cs687/williams92simple.pdf) (1992): REINFORCE, average and all.
+- Richard Sutton and Andrew Barto, [Reinforcement Learning: An Introduction](http://incompleteideas.net/book/the-book-2nd.html) (2018): chapter 13, why it works.
+- Paleobiology Database, [genus names](https://paleobiodb.org): CC BY 4.0. The runs are ours.
+</Sources>

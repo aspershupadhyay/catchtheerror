@@ -1,0 +1,189 @@
+export const meta = {
+  slug: "reading-a-models-design",
+  title: "Reading a new model’s design",
+  description:
+    "Take apart a model nobody has explained to you: read its config.json, draw it, count every number, and check the count against the weight files themselves.",
+  seo: "How to read a model’s design from its config.json",
+  question: "How do you take apart a model nobody has explained to you?",
+  answer:
+    "Open config.json, which gives every size. Draw one layer and the stack. Count each part with a little multiplication. Then read the header of the weight file, which lists every piece and its shape, and check that the two agree. Whatever doesn’t agree is where to look next.",
+  learn: [
+    "find the sizes that matter in a config.json",
+    "count a model’s numbers part by part",
+    "check the count against the weight file without downloading it",
+  ],
+  template: "build",
+  myth: "You need the paper to understand a model.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Reading a design",
+  cover: { art: "branch", tone: "lilac", title: "Reading a model’s design", kicker: "config, drawing, count, check" },
+};
+
+<Story when="25 December 2024" source="Simon Willison’s note on DeepSeek-V3-Base" href="https://simonwillison.net/2024/Dec/25/deepseek-v3/">
+On Christmas Day, a new model from DeepSeek appeared on Hugging Face. There was no announcement and no model card, the page that says what a model is. Just files.
+
+Simon Willison wrote it up that day anyway. From what was there he could say it had 685 billion numbers and took 687.9 GB on disk, and that it was a mixture of experts with 256 experts, using 8 for each token. The technical report came two days later. By then, anyone who knew where to look already knew the shape of the thing.
+</Story>
+
+How do you take apart a model nobody has explained to you? The same way, with two files and some multiplication. We’ll do it on a small open model, SmolLM2-135M, so every number can be checked.
+
+<Guess
+  question="SmolLM2-135M has 135 million numbers. What share of them are in its attention, the part transformers are famous for?"
+  min={0}
+  max={100}
+  start={50}
+  answer={20}
+  unit="%"
+  explain="About 20%. Most of a model like this, 59%, is in its feed-forward blocks, and another 21% is its word list. Attention is the clever part, but not the big one."
+/>
+
+## The method
+
+<Steps label="Taking a model apart">
+<Step title="Open config.json">
+Every model on Hugging Face has one. The keys that set the sizes are hidden_size (the width), num_hidden_layers, num_attention_heads, num_key_value_heads, intermediate_size (the feed-forward block), vocab_size and tie_word_embeddings. A mixture of experts adds how many experts, and how many each token uses.
+</Step>
+<Step title="Find the code that runs it">
+The config’s architectures line names a class, such as LlamaForCausalLM. Its code in the transformers library is the true description of the order things happen in, whatever any blog post says.
+</Step>
+<Step title="Draw one layer, then the stack">
+Attention, then a feed-forward block, each with a norm in front and a shortcut round it. Then the word list at the bottom and the top.
+</Step>
+<Step title="Count each part">
+Each grid of numbers is its height times its width. Add them up for one layer, multiply by the layers, add the word list once or twice.
+</Step>
+<Step title="Check against the file">
+The first few kilobytes of a .safetensors file list every piece by name, with its shape. You can read them without downloading the rest.
+</Step>
+<Step title="Look at what doesn’t fit">
+A piece you didn’t expect, or a count that’s off, is where the interesting part is. In [Inside Qwen 3](/learn/ai/inside-qwen-3), it was a spare copy of the word list.
+</Step>
+</Steps>
+
+## From config to count
+
+Here’s SmolLM2-135M’s config, read straight from Hugging Face, and the count:
+
+```python file=count.py
+import json
+from urllib.request import urlopen
+
+repo = "https://huggingface.co/HuggingFaceTB/SmolLM2-135M"
+c = json.load(urlopen(repo + "/raw/main/config.json"))
+d, L = c["hidden_size"], c["num_hidden_layers"]
+heads, kv = c["num_attention_heads"], c["num_key_value_heads"]
+hd = d // heads
+
+parts = {
+    "word list": c["vocab_size"] * d,
+    "attention": L * (2 * d * heads * hd + 2 * d * kv * hd),
+    "feed-forward": L * 3 * d * c["intermediate_size"],
+    "norms": L * 2 * d + d,
+}
+if not c["tie_word_embeddings"]:
+    parts["word list"] *= 2
+total = sum(parts.values())
+for name, n in parts.items():
+    print(f"{name:>12}: {n:>11,}  {n / total:6.1%}")
+print(f"{'total':>12}: {total:>11,}")
+```
+
+```output
+   word list:  28,311,552   21.0%
+   attention:  26,542,080   19.7%
+feed-forward:  79,626,240   59.2%
+       norms:      35,136    0.0%
+       total: 134,515,008
+```
+
+Each attention layer has four grids: the queries and the output are 576 by 576, and the keys and values are smaller, because 9 heads share 3 sets of them. Each feed-forward block has three grids, 576 by 1,536. The word list is used twice, to read tokens in and to score the next one, but stored once.
+
+That gives a drawing:
+
+<Blocks
+  label="SmolLM2-135M, from its config"
+  parts={[
+    { name: "Word list", note: "49,152 tokens, 576 numbers each. 21% of the model." },
+    { name: "Attention", note: "9 heads of 64 numbers, sharing 3 sets of keys and values. A norm in front, a shortcut round it." },
+    { name: "Feed-forward", note: "Three grids, 576 by 1,536: two to widen, one to bring it back. 59% of the model.", key: true },
+    { name: "Scores for the next token", note: "The same word list, used the other way round." },
+  ]}
+  loop={{ from: 1, to: 2, says: "30 times" }}
+  caption="Worked out from config.json alone. The code that runs it, LlamaForCausalLM, gives the order."
+/>
+
+## Check it against the file
+
+Now the real count. This reads only the header of the 270 MB weight file, about 30 KB, and adds up every shape in it:
+
+```python file=header.py
+import json, math, struct
+from urllib.request import Request, urlopen
+
+url = ("https://huggingface.co/HuggingFaceTB/SmolLM2-135M"
+       "/resolve/main/model.safetensors")
+def read(start, end):
+    ask = Request(url, headers={"Range": f"bytes={start}-{end}"})
+    return urlopen(ask).read()
+
+size = struct.unpack("<Q", read(0, 7))[0]
+header = json.loads(read(8, 7 + size))
+header.pop("__metadata__", None)
+
+parts = {}
+for name, info in header.items():
+    kind = name.split(".")[-2]
+    parts[kind] = parts.get(kind, 0) + math.prod(info["shape"])
+print(len(header), "pieces,", f"{sum(parts.values()):,} numbers")
+for kind, n in sorted(parts.items(), key=lambda p: -p[1]):
+    print(f"{kind:>24}: {n:>11,}")
+```
+
+```output
+272 pieces, 134,515,008 numbers
+            embed_tokens:  28,311,552
+               down_proj:  26,542,080
+               gate_proj:  26,542,080
+                 up_proj:  26,542,080
+                  o_proj:   9,953,280
+                  q_proj:   9,953,280
+                  k_proj:   3,317,760
+                  v_proj:   3,317,760
+         input_layernorm:      17,280
+post_attention_layernorm:      17,280
+                    norm:         576
+```
+
+272 pieces, 134,515,008 numbers: the same as our count, to the last one. Each kind of piece matches too. There’s no separate output grid, which confirms that the word list is shared.
+
+<Key>A config gives you every size, and the file header gives you every piece. When your count from one matches the other, you understand the model’s shape.</Key>
+
+Our own small GPT comes apart the same way. Its settings, a width of 96, 3 layers and 18 positions, give 342,651 numbers, and PyTorch agrees. But its word list is 27 symbols, so it’s under 2% of the model, where SmolLM2’s is 21%. The bigger the vocabulary and the smaller the model, the more of it goes on knowing which tokens exist.
+
+<Mistake title="“You need the paper to understand a model.”">
+The paper tells you why, and what the makers want you to think. The config and the weights tell you what. Willison had the shape of DeepSeek V3 two days before the paper, and a count from the files is how you catch a name that rounds or a claim that doesn’t add up. Read the paper too, for what the files can’t show: the data, the training, the reasons.
+</Mistake>
+
+<AtWork>
+When a new open model comes out, engineers who have to run it read the config first. The width, layers and key-value heads set the memory for each token of a conversation. The total sets the memory for the weights. The experts per token set the speed. All of it is there before anyone has written a word about the model.
+</AtWork>
+
+<Quiz
+  question="Your count from the config comes out 155 million short of the number of numbers in the file. What’s the first thing to look for?"
+  options={[
+    "A word list stored twice, or another piece you didn’t count",
+    "A mistake in the file",
+    "Rounding in the model’s name",
+  ]}
+  answer={0}
+  explain="List the pieces in the header and match each to your count. A gap the size of one word list, vocabulary times width, is a common one. It’s what happened with Qwen3-0.6B."
+/>
+
+<Sources>
+- Simon Willison, [deepseek-ai/DeepSeek-V3-Base](https://simonwillison.net/2024/Dec/25/deepseek-v3/) (2024): no model card, 685 billion numbers, 687.9 GB, 256 experts.
+- Hugging Face, [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M) (2024): the config.json and the weight file read here.
+- Hugging Face, [the safetensors format](https://huggingface.co/docs/safetensors/index): a header of names and shapes, then the numbers.
+- Hugging Face, [Llama in the transformers documentation](https://huggingface.co/docs/transformers/model_doc/llama): the LlamaForCausalLM class, whose code gives the order the parts run in.
+</Sources>

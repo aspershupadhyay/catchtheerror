@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { domain, num, overlapNote, pct, ticks, type Score } from "@/lib/mdx/kit";
+import { byX, domain, num, overlapNote, pct, ticks, type Score } from "@/lib/mdx/kit";
 
 // Charts drawn at build time: no chart library in the browser. Lines are SVG stretched to the box (strokes keep their
 // width), while every label is HTML placed by percentage, so text stays at reading size on a phone. Each chart carries
@@ -62,6 +62,8 @@ function SrTable({ head, rows }: { head: string[]; rows: (string | number)[][] }
 }
 
 type Series = { name: string; data: [number, number][] };
+/** each line after the first has a dash of its own: long, dots, then long and dot */
+const DASH = ["4 4", "0.5 5", "12 5", "12 4 0.5 4"];
 
 /** A line chart: one line in the course colour (more in grey), and one note on the moment that matters. */
 export function LineChart({
@@ -114,7 +116,9 @@ export function LineChart({
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2" aria-hidden="true">
           {all.map((s, i) => (
             <span key={s.name} className="inline-flex items-center gap-1.5">
-              <i className={`h-0.5 w-4 rounded ${i === 0 ? "bg-tone-vivid" : "bg-ink-2"}`} />
+              <svg width="30" height="4" className="flex-none" aria-hidden="true">
+                <line x1="1" x2="29" y1="2" y2="2" className={i === 0 ? "stroke-tone-vivid" : "stroke-ink-2"} strokeWidth={i === 0 ? 3 : 2} strokeDasharray={i ? DASH[(i - 1) % 4] : undefined} strokeLinecap="round" />
+              </svg>
               {s.name}
             </span>
           ))}
@@ -144,8 +148,8 @@ export function LineChart({
                     points={s.data.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")}
                     fill="none"
                     className={first ? "stroke-tone-vivid" : "stroke-ink-2"}
-                    strokeWidth={first ? 2 : 1.5}
-                    strokeDasharray={first ? undefined : "4 4"}
+                    strokeWidth={first ? 2.5 : 1.75}
+                    strokeDasharray={first ? undefined : DASH[(all.length - 2 - ri) % 4]}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                     vectorEffect="non-scaling-stroke"
@@ -172,8 +176,8 @@ export function LineChart({
                 style={{ left: `${X(hit[0])}%`, top: `${Y(hit[1])}%` }}
               />
               <span
-                className={`absolute top-1 max-w-[46%] rounded-[6px] bg-ink px-2 py-1 text-xs leading-snug text-desk ${right ? "-translate-x-full -ml-2.5" : "ml-2.5"}`}
-                style={{ left: `${X(hit[0])}%` }}
+                className={`absolute top-1 max-w-[60%] rounded-[6px] bg-ink px-2 py-1 text-xs leading-snug text-desk ${right ? "mr-2.5" : "ml-2.5"}`}
+                style={right ? { right: `${100 - X(hit[0])}%` } : { left: `${X(hit[0])}%` }}
               >
                 {note.text}
               </span>
@@ -195,7 +199,7 @@ export function LineChart({
         <span />
         <p className="mt-1 text-right text-2xs text-muted">{x} →</p>
       </div>
-      <SrTable head={[x, ...all.map((s) => s.name)]} rows={main.map((p, i) => [p[0], ...all.map((s) => s.data[i]?.[1] ?? "")])} />
+      <SrTable head={[x, ...all.map((s) => s.name)]} rows={byX(all).map((r) => r.map((v) => v ?? ""))} />
     </Frame>
   );
 }
@@ -203,6 +207,7 @@ export function LineChart({
 /**
  * Bars: a score per row, longest in the course colour. With `ci` on the rows, each bar carries its error range and the
  * chart says in words whether the lead is real (overlapNote). `unit` follows the number, `from` and `to` fix the scale.
+ * best="low" lights the shortest, for times, costs and losses.
  */
 export function Bars({
   rows,
@@ -215,7 +220,9 @@ export function Bars({
   source,
   example,
   label = "Scores",
+  best = "high",
 }: {
+  best?: "high" | "low";
   rows: Score[];
   unit?: string;
   digits?: number;
@@ -229,7 +236,7 @@ export function Bars({
 }) {
   if (!rows.length) throw new Error("Bars needs rows");
   const d: [number, number] = [from, to ?? Math.max(...rows.map((r) => r.value + (r.ci ?? 0)))];
-  const top = Math.max(...rows.map((r) => r.value));
+  const top = Math[best === "low" ? "min" : "max"](...rows.map((r) => r.value));
   const verdict = note ?? overlapNote(rows);
 
   return (
@@ -239,7 +246,7 @@ export function Bars({
           const lead = r.value === top;
           return (
             <div key={r.label} className="contents">
-              <span className={`max-w-[9rem] truncate text-sm ${lead ? "font-medium text-ink" : "text-ink-2"}`}>{r.label}</span>
+              <span className={`max-w-[8.5rem] text-sm sm:max-w-[13rem] leading-tight text-balance ${lead ? "font-medium text-ink" : "text-ink-2"}`}>{r.label}</span>
               <span className="relative h-3 rounded-full bg-sheet-2 ring-1 ring-line ring-inset">
                 <span
                   className={`absolute inset-y-0 left-0 rounded-full ${lead ? "bg-tone-vivid" : "bg-tone-edge"}`}
@@ -292,7 +299,7 @@ export function DataTable({
   total?: (string | number)[];
   caption?: ReactNode;
 }) {
-  const isNum = (v: string | number) => typeof v === "number" || /^[−-]?[\d.,]+\s?%?$/.test(String(v).trim());
+  const isNum = (v: string | number) => typeof v === "number" || /^[+−-]?[$€£]?[\d.,]+\s?%?$/.test(String(v).trim());
   const numeric = cols.map((_, j) => rows.every((r) => isNum(r[j] ?? "")));
   const cell = (v: string | number, j: number) => (typeof v === "number" ? num(v, Number.isInteger(v) ? 0 : 2) : v);
   return (
@@ -310,7 +317,7 @@ export function DataTable({
                 <th
                   key={c}
                   scope="col"
-                  className={`border-b border-line px-4 py-2.5 label ${numeric[j] ? "text-right" : "text-left"}`}
+                  className={`border-b border-line px-3 py-2.5 label sm:px-4 ${numeric[j] ? "text-right" : "text-left"}`}
                 >
                   {c}
                 </th>
@@ -325,7 +332,7 @@ export function DataTable({
                   return (
                     <td
                       key={j}
-                      className={`whitespace-nowrap border-b border-line px-4 py-2.5 ${numeric[j] ? "text-right tabular-nums text-ink" : "text-ink"} ${i === mark && j === 0 ? "font-medium" : ""}`}
+                      className={`border-b border-line px-3 py-2.5 sm:px-4 ${numeric[j] || String(v).length < 11 ? "whitespace-nowrap" : ""} ${numeric[j] ? "text-right tabular-nums text-ink" : "text-ink"} ${i === mark && j === 0 ? "font-medium" : ""}`}
                     >
                       {j === bar && Number.isFinite(p) ? (
                         <span className="inline-flex items-center justify-end gap-2.5">
@@ -352,7 +359,7 @@ export function DataTable({
             <tfoot>
               <tr>
                 {total.map((v, j) => (
-                  <td key={j} className={`px-4 py-2.5 font-medium text-ink ${numeric[j] ? "text-right tabular-nums" : ""}`}>
+                  <td key={j} className={`px-3 py-2.5 font-medium text-ink sm:px-4 ${numeric[j] ? "text-right tabular-nums" : ""}`}>
                     {cell(v, j)}
                   </td>
                 ))}

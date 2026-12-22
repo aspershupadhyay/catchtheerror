@@ -1,0 +1,194 @@
+export const meta = {
+  slug: "positional-encoding",
+  title: "Positional encoding",
+  description:
+    "Attention can’t tell “dog bites man” from “man bites dog” until you mark where each word sits. Two ways to do it, and the two lines that stretched a model.",
+  seo: "Positional encoding explained: how AI knows word order",
+  question: "How does a model tell “dog bites man” from “man bites dog”?",
+  answer:
+    "On its own, it can’t: attention treats a sentence like a bag of words. So every word gets a mark that says where it is. Older models add a list of numbers for each place, and most newer ones turn each word’s numbers by an angle that grows with its place.",
+  learn: [
+    "show that attention can’t see word order",
+    "explain what a model like Llama does to its queries and keys",
+    "stretch how far a model can read, and know what that costs",
+  ],
+  template: "idea",
+  myth: "It reads from left to right, so of course it knows the order.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Word order",
+  cover: { art: "rings", tone: "sky", title: "Position", kicker: "who bit whom" },
+};
+
+<Story when="June 2023" source="kaiokendev’s notes" href="https://kaiokendev.github.io/til#extending-context-to-8k">
+A hobbyist who goes by kaiokendev was training a language model as a side project. The model it was built on could read 2,048 tokens and no more. Past that it broke down, and the usual answer was a great deal more training.
+
+After a month of reading papers and trying things, kaiokendev had it reading four times as far, and said how on a blog. A week later Meta published the same idea, with a note: “right before our release”, they’d been told that somebody had got there already.
+</Story>
+
+To see what the trick was, you need to know something odd about [attention](/learn/ai/attention). It has no idea what order the words are in.
+
+<Guess
+  question="kaiokendev wanted the model to read four times as far. How many lines of code had to change?"
+  min={1}
+  max={200}
+  start={50}
+  answer={2}
+  explain="One sets a number to a quarter. The other multiplies every word’s position by it. “While it only takes 2 lines to implement,” the post says, “it took me over a month of poring over papers and articles to figure out these two lines are all we need to change.”"
+/>
+
+## Shuffle the words and nothing happens
+
+Attention compares each word with every other and mixes them. Nowhere in [the sums](/learn/ai/self-attention-by-hand) is there anything about who’s first. So here are two sentences with very different news in them, and what attention makes of *dog* in each. Then we do it again after adding a list of random numbers for each place in the sentence.
+
+```python file=order.py mark=8
+import torch
+
+torch.manual_seed(0)
+words = {w: torch.randn(8) for w in ["dog", "bites", "man"]}
+query, key, value = torch.randn(3, 8, 8) / 2
+
+def attend(sentence, places):
+    x = torch.stack([words[w] for w in sentence]) + places
+    scores = (x @ query) @ (x @ key).T / 8 ** 0.5
+    return scores.softmax(dim=-1) @ (x @ value)
+
+for places in [0, torch.randn(3, 8)]:
+    biter = attend(["dog", "bites", "man"], places)[0]
+    bitten = attend(["man", "bites", "dog"], places)[2]
+    change = (biter - bitten).abs().max().item()
+    print(f"the dog changes by {change:.2f}")
+```
+
+```output
+the dog changes by 0.00
+the dog changes by 3.16
+```
+
+Without places, the dog that bites and the dog that gets bitten are the same dog, to the last digit.
+
+<Mistake title="“It reads from left to right, so of course it knows the order.”">
+It writes from left to right. It reads everything at once, and that’s why it’s fast. There’s one leak: in a model that hides the words ahead, the first word sees one word and the tenth sees ten, and researchers have found that some models trained with no positions at all work out roughly where they are from that. Hardly anybody relies on it.
+</Mistake>
+
+## Answer one: a list for every seat
+
+That’s what we just did, and it’s what GPT-2 does. It has a second table next to its [embeddings](/learn/ai/embeddings), with a row for each place: 1,024 rows of 768 numbers. The word’s row and the place’s row are added together. Both tables start out random and get trained.
+
+Pick a place, and see how alike all the others are to it.
+
+<Knob
+  label="What GPT-2 thinks of its own seat numbers"
+  knob="The place you’re at"
+  start={2}
+  stops={[
+    { at: "100", says: "Place 100 looks like 99 and 101, a bit less like 120, and nothing like 256.", data: [[0, 0.30], [32, 0.39], [64, 0.82], [96, 1.00], [100, 1.00], [128, 0.91], [160, 0.68], [192, 0.42], [224, 0.16], [256, -0.06], [288, -0.20], [320, -0.25], [352, -0.22], [384, -0.14], [416, -0.02], [448, 0.11], [480, 0.24], [512, 0.35], [544, 0.43], [576, 0.47], [608, 0.46], [640, 0.40], [672, 0.29], [704, 0.13], [736, -0.06], [768, -0.26], [800, -0.47], [832, -0.65], [864, -0.76], [896, -0.81], [928, -0.77], [960, -0.64], [992, -0.45], [1023, -0.03]] },
+    { at: "300", says: "The peak has moved along. Nobody told GPT-2 that 300 comes between 299 and 301.", data: [[0, 0.08], [32, 0.40], [64, -0.01], [96, -0.22], [128, -0.16], [160, 0.05], [192, 0.35], [224, 0.64], [256, 0.87], [288, 0.99], [300, 1.00], [320, 0.97], [352, 0.84], [384, 0.63], [416, 0.37], [448, 0.11], [480, -0.15], [512, -0.39], [544, -0.58], [576, -0.73], [608, -0.80], [640, -0.77], [672, -0.67], [704, -0.52], [736, -0.33], [768, -0.11], [800, 0.12], [832, 0.31], [864, 0.44], [896, 0.42], [928, 0.24], [960, -0.06], [992, -0.43], [1023, -0.02]] },
+    { at: "500", says: "The same shape again, wherever you are.", data: [[0, 0.06], [32, 0.16], [64, 0.48], [96, 0.34], [128, 0.05], [160, -0.28], [192, -0.53], [224, -0.64], [256, -0.56], [288, -0.38], [320, -0.14], [352, 0.13], [384, 0.41], [416, 0.66], [448, 0.86], [480, 0.98], [500, 1.00], [512, 0.99], [544, 0.90], [576, 0.74], [608, 0.52], [640, 0.27], [672, 0.02], [704, -0.24], [736, -0.49], [768, -0.69], [800, -0.80], [832, -0.77], [864, -0.61], [896, -0.37], [928, -0.07], [960, 0.21], [992, 0.35], [1023, -0.01]] },
+    { at: "700", says: "Look at the waves on either side. They come from numbers that go up and down as you move along.", data: [[0, -0.09], [32, -0.58], [64, -0.29], [96, 0.11], [128, 0.41], [160, 0.49], [192, 0.34], [224, 0.09], [256, -0.18], [288, -0.45], [320, -0.68], [352, -0.82], [384, -0.86], [416, -0.78], [448, -0.59], [480, -0.36], [512, -0.11], [544, 0.14], [576, 0.39], [608, 0.63], [640, 0.83], [672, 0.96], [700, 1.00], [704, 1.00], [736, 0.93], [768, 0.76], [800, 0.52], [832, 0.25], [864, -0.04], [896, -0.28], [928, -0.40], [960, -0.34], [992, -0.05], [1023, 0.02]] },
+    { at: "900", says: "Near the end of the table. After 1,023 there’s nothing: no more rows.", data: [[0, -0.17], [32, -0.24], [64, -0.57], [96, -0.79], [128, -0.79], [160, -0.59], [192, -0.33], [224, -0.07], [256, 0.16], [288, 0.35], [320, 0.45], [352, 0.42], [384, 0.30], [416, 0.13], [448, -0.05], [480, -0.23], [512, -0.38], [544, -0.51], [576, -0.60], [608, -0.64], [640, -0.58], [672, -0.47], [704, -0.28], [736, -0.04], [768, 0.21], [800, 0.48], [832, 0.72], [864, 0.91], [896, 1.00], [900, 1.00], [928, 0.94], [960, 0.76], [992, 0.49], [1023, 0.01]] },
+  ]}
+  x="every other place"
+  y="how alike (1 is the same)"
+  from={-1}
+  to={1}
+  source="GPT-2 small’s position table, compared by us with cosine similarity"
+  caption="The table began as noise. From reading alone, it found out that places come in a line, and that near ones have more to do with each other."
+/>
+
+The trouble is the end of the table. A model with 1,024 rows can’t read word number 1,025, because there’s nothing to look up.
+
+## Answer two: turn it like a clock hand
+
+Take two of a word’s numbers and draw them as an arrow. Now turn the arrow a little for each place along: the first word by one step, the second by two, and so on. Do it to the queries and the keys, and then let attention compare them as usual.
+
+What does that do to a dot product? Try it. Turn both arrows by the same amount, a quarter of the way round: drag *dog* to [−1, 3] and *bites* to [−3, 1].
+
+<Arrows
+  label="Turn both by the same amount"
+  a={[3, 1]}
+  b={[1, 3]}
+  names={["dog", "bites"]}
+  show="dot"
+  caption="It was 6 before and it’s 6 after. If both arrows turn together, nothing changes. Only the gap between them counts."
+/>
+
+So the score between two words depends on how far apart they are, wherever they are. *Dog* and *bites* side by side at the start of a book score the same as side by side on page 90. This is **RoPE**, for rotary position embedding, and it’s in Llama, Qwen, DeepSeek and most other open models.
+
+One arrow isn’t enough, because after a full turn it’s back where it started. So each pair of numbers gets its own speed, like the hands of a clock. The quick ones tell near places apart and the slow ones tell far ones apart.
+
+```python file=rope.py mark=5-6
+import torch
+
+def turn(x, place):
+    hands = len(x) // 2
+    speed = 10_000 ** (-torch.arange(hands) / hands)
+    angle = place * speed
+    a, b = x[:hands], x[hands:]
+    return torch.cat([a * angle.cos() - b * angle.sin(),
+                      a * angle.sin() + b * angle.cos()])
+
+torch.manual_seed(1)
+dog, bites = torch.randn(2, 64)
+for p, q in [(1, 2), (1001, 1002), (1, 9)]:
+    score = turn(dog, p) @ turn(bites, q)
+    print(f"places {p} and {q}: {score:.2f}")
+```
+
+```output
+places 1 and 2: -10.31
+places 1001 and 1002: -10.31
+places 1 and 9: -14.61
+```
+
+<Key>Attention can’t see order, so position has to be put in. Turn each word by its place, and the score between two words depends on the distance between them.</Key>
+
+## The two lines
+
+Now the trick. A model that has only ever read 2,048 tokens has never met an arrow turned by 5,000 steps, and it panics. But there’s no rule that says a step has to be a whole one. Multiply every place by a quarter, and word 5,000 is turned like word 1,250, somewhere it knows well.
+
+We tried it on Pythia, a small model that was trained on 2,048 tokens. It read 6,144 tokens of Charles Darwin, first as it is and then with every step cut to a quarter.
+
+<LineChart
+  label="How lost it is, as it reads on"
+  series={[
+    { name: "steps cut to a quarter", data: [[128, 4.74], [384, 4.94], [640, 4.74], [896, 4.72], [1152, 4.75], [1408, 4.93], [1664, 4.9], [1920, 4.89], [2176, 4.79], [2432, 4.87], [2688, 4.72], [2944, 4.87], [3200, 5.11], [3456, 5.08], [3712, 4.95], [3968, 4.76], [4224, 4.74], [4480, 4.84], [4736, 4.87], [4992, 4.71], [5248, 4.97], [5504, 4.93], [5760, 4.85]] },
+    { name: "as it is", data: [[128, 3.96], [384, 4.05], [640, 3.76], [896, 3.8], [1152, 3.67], [1408, 3.9], [1664, 3.82], [1920, 3.94], [2176, 3.89], [2432, 3.87], [2688, 3.75], [2944, 4.27], [3200, 5.02], [3456, 5.43], [3712, 6.7], [3968, 6.15], [4224, 6.25], [4480, 6.76], [4736, 6.85], [4992, 7.62], [5248, 7.63], [5504, 7.64], [5760, 7.22]] },
+  ]}
+  x="tokens read so far"
+  y="loss"
+  digits={0}
+  from={3}
+  to={8}
+  source="Pythia 70M, run by us. The average over three passages from The Voyage of the Beagle"
+/>
+
+Left alone, it copes for a while past the 2,048 it was trained on, and at around 3,000 it falls to pieces. A [loss](/learn/ai/loss) of 7.6 is as unsure as picking between 2,000 words. Squeezed, it holds level to the end.
+
+Look at the left side, though. Squeezed, it’s worse at everything it used to be good at, 4.8 where it had been 3.9, because places next to each other now look nearly the same. So people squeeze first and then train a little more, to let the model get used to it. kaiokendev did it with about 1,200 examples.
+
+<AtWork>
+When you download a model with a long context, look in its config file for `rope_scaling` or `rope_parameters`. That’s the same idea: how the places were squeezed, and by how much.
+
+It has to be the same when you use the model as it was when it was trained. If somebody fine-tuned a model with squeezed places and you load it without them, nothing crashes and the answers are nonsense. Check it before you blame the training.
+</AtWork>
+
+<Quiz
+  question="Why did a quarter of a step work with turning, when it wouldn’t with GPT-2’s table?"
+  options={[
+    "Tables are too slow to look things up in",
+    "You can turn an arrow by a quarter of a step, but there’s no row 0.25 in a table",
+    "GPT-2 doesn’t use positions",
+  ]}
+  answer={1}
+  explain="An angle can be anything. A table only has the rows it was trained with, so for the places in between you’d have to make rows up."
+/>
+
+<Sources>
+- kaiokendev, [Things I’m Learning While Training SuperHOT](https://kaiokendev.github.io/til#extending-context-to-8k) (2023): the two lines, and the month before them.
+- Shouyuan Chen and others at Meta, [Extending Context Window of Large Language Models via Positional Interpolation](https://arxiv.org/abs/2306.15595) (2023): the same idea, tested on models of up to 65 billion numbers, with the note on page 2.
+- Jianlin Su and others, [RoFormer: Enhanced Transformer with Rotary Position Embedding](https://arxiv.org/abs/2104.09864) (2021): where turning comes from.
+- Adi Haviv and others, [Transformer Language Models without Positional Encodings Still Learn Positional Information](https://arxiv.org/abs/2203.16634) (2022): the leak.
+- EleutherAI, [Pythia 70M](https://huggingface.co/EleutherAI/pythia-70m), and OpenAI, [GPT-2 small](https://huggingface.co/openai-community/gpt2): the two models we tested.
+</Sources>

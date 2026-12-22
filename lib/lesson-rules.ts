@@ -6,7 +6,11 @@
 export const LABS = ["CompoundingCalc", "TokenCost", "LeadCheck", "UrlAnatomy", "BlastRadius", "TemperatureDial"] as const;
 
 /** Visual blocks from the lesson kit (components/mdx/kit): each counts as something to look at or touch. */
-export const VISUALS = ["Flow", "Runs", "Pieces", "LineChart", "Bars", "DataTable", "Formula", "Steps", "Compare", "Stats", "CodeTabs"] as const;
+export const VISUALS = [
+  "Flow", "Runs", "Pieces", "LineChart", "Bars", "DataTable", "Formula", "Steps", "Compare", "Stats", "CodeTabs",
+  "Grid", "Combine", "Reshape", "Slope", "Descend", "Arrows", "Neuron", "Network", "Convolve", "Attend", "Sampler", "Space",
+  "Blocks", "Schedule", "Timeline", "Learner", "Knob", "Bits", "Photos", "Wager",
+] as const;
 
 /** Everything a lesson's text can contain beyond plain Markdown, with a snippet to insert. */
 export const BLOCKS = [
@@ -112,7 +116,7 @@ export const BLOCKS = [
   {
     name: "Score bars",
     tag: "Bars",
-    use: "Scores side by side. Give each row a ci (its ± error range) and the chart says in words whether the lead is real.",
+    use: "Scores side by side. Give each row a ci (its ± error range) and the chart says in words whether the lead is real. best=\"low\" lights the shortest bar, for times, costs and losses.",
     snippet:
       '<Bars\n  rows={[\n    { label: "Model A", value: 71.2, ci: 2.1 },\n    { label: "Model B", value: 69.8, ci: 2.3 },\n  ]}\n  unit="%"\n  caption="What was measured."\n  source="Where the scores come from"\n/>\n\n',
   },
@@ -122,6 +126,136 @@ export const BLOCKS = [
     use: 'Maths, typeset. Wrap parts in \\class{k1}{…} or \\class{k2}{…} to colour them, and explain each in keys, in order. <M tex="…" /> puts maths inside a sentence.',
     snippet:
       '<Formula\n  tex="y = \\class{k1}{a} x + \\class{k2}{b}"\n  keys={["What the first coloured part means.", "What the second means."]}\n/>\n\n',
+  },
+  {
+    name: "Numbers in a grid",
+    tag: "Grid",
+    use: 'A matrix, a table of shares, or a small picture made of pixels. Several stand in a row with signs between them. as: "numbers", "heat" (colour says how big) or "pixels". mark lights "row 1", "col 0" or "0,2", counted from 0.',
+    snippet:
+      '<Grid\n  label="What the grid holds"\n  grids={[\n    { name: "scores", top: ["a", "b"], side: ["x", "y"], rows: [[0.9, 0.1], [0.4, 0.6]], as: "heat", mark: ["row 0"] },\n  ]}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "Make a grid from two",
+    tag: "Combine",
+    use: 'Two small grids and the one they make, cell by cell. Tap a cell to see its sum. op: "dot" is a matrix multiply; "times" and "plus" go cell by cell and repeat a single row or column to fit (broadcasting).',
+    snippet:
+      '<Combine\n  label="Rows times columns"\n  a={[[1, 2], [3, 4]]}\n  b={[[5, 6], [7, 8]]}\n  op="dot"\n  names={["a", "b", "a × b"]}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "Same numbers, new shape",
+    tag: "Reshape",
+    use: "Squares that glide between shapes: reshape, transpose, indexing, stacking. Each view has its code and shape; cells says which original number sits in each place (reading order), pick lights some and fades the others. Up to three sides.",
+    snippet:
+      '<Reshape\n  label="Six numbers, three shapes"\n  values={[1, 2, 3, 4, 5, 6]}\n  views={[\n    { code: "x", shape: [6] },\n    { code: "x.reshape(2, 3)", shape: [2, 3], says: "Same order, new rows." },\n    { code: "x.reshape(2, 3).T", shape: [3, 2], cells: [0, 3, 1, 4, 2, 5], says: "Now they really move." },\n  ]}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "Walk along a curve",
+    tag: "Slope",
+    use: 'A curve with a line that touches it, and its slope. f is a formula in x as text: "x^2 - 3x", "sigmoid(x)", "exp(-x)", "ln(x)", "max(0, x)". Add gap (such as 2) to show the slope as two points coming together, or show="height" to only read the curve off.',
+    snippet: '<Slope label="How steep is it here?" f="x^2" from={-3} to={3} at={1.5} caption="What to notice." />\n\n',
+  },
+  {
+    name: "Roll downhill",
+    tag: "Descend",
+    use: "Gradient descent on a curve, worked out live. The reader sets the size of a step (rates is its smallest and largest) and lets it go. momentum is optional, 0 to 0.95.",
+    snippet: '<Descend label="Find the bottom" f="x^2 + 1" from={-4} to={4} start={-3.5} rate={0.1} rates={[0.01, 1.1]} steps={20} x="weight" y="loss" caption="What to notice." />\n\n',
+  },
+  {
+    name: "Arrows you can drag",
+    tag: "Arrows",
+    use: 'One or two arrows on squared paper. show: "dot" (how alike they are), "length" (L1 and L2) or "sum".',
+    snippet: '<Arrows label="How alike are they?" a={[3, 1]} b={[1, 3]} names={["a", "b"]} show="dot" caption="What to notice." />\n\n',
+  },
+  {
+    name: "One neuron",
+    tag: "Neuron",
+    use: 'Inputs times weights, added up and bent, with a slider for each weight. bend: "none", "relu", "sigmoid" or "tanh". says is what a low and a high answer mean.',
+    snippet:
+      '<Neuron\n  label="Should you take an umbrella?"\n  inputs={[{ name: "clouds", value: 0.8, weight: 2 }, { name: "sun", value: 0.3, weight: -1.5 }]}\n  bias={-0.5}\n  bend="sigmoid"\n  says={["Leave it at home.", "Take it."]}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "Layers of neurons",
+    tag: "Network",
+    use: "A network with a signal running through it. back sends the blame back the other way in red. off switches some circles off; says writes in them.",
+    snippet: '<Network label="From pixels to an answer" layers={[{ name: "pixels", n: 784 }, { name: "hidden", n: 5 }, { name: "digits", n: 10 }]} back caption="What to notice." />\n\n',
+  },
+  {
+    name: "Slide a window",
+    tag: "Convolve",
+    use: "A convolution, live: a small grid of weights slid over a picture. image is rows of digits, 0 (paper) to 9 (ink), up to about 16 by 16.",
+    snippet:
+      '<Convolve\n  label="Looking for edges"\n  image={["00000000", "00999900", "00900900", "00900900", "00999900", "00000000"]}\n  kernels={[\n    { name: "upright edges", grid: [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]] },\n    { name: "level edges", grid: [[-1, -1, -1], [0, 0, 0], [1, 1, 1]] },\n  ]}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "Who looks at whom",
+    tag: "Attend",
+    use: "Attention between words: tap one to see what it looks at. Each row of rows is one word's shares and adds up to 1. Use a real model's numbers and name it in source, or say the numbers are made up.",
+    snippet:
+      '<Attend\n  label="Tap a word"\n  words={["the", "cat", "sat"]}\n  heads={[{ name: "head 1", rows: [[1, 0, 0], [0.6, 0.4, 0], [0.1, 0.7, 0.2]] }]}\n  start={2}\n  caption="Made-up numbers, to show the idea."\n/>\n\n',
+  },
+  {
+    name: "Pick the next word",
+    tag: "Sampler",
+    use: "A prompt, the scores for what could come next, and the three settings that change the odds: temperature, top-k and top-p.",
+    snippet: '<Sampler label="Roll the dice" prompt="The cat sat on the" words={["mat", "floor", "sofa", "moon"]} scores={[3.2, 2.1, 1.6, -0.5]} caption="What to notice." />\n\n',
+  },
+  {
+    name: "What a wrong guess costs",
+    tag: "Wager",
+    use: "The reader sets how likely each option is, and sees the extra surprise they pay for not matching the truth: cross-entropy, entropy and KL divergence in one. truth is how often each really happens. unit is bits or nats.",
+    snippet: '<Wager label="Guess the shares" options={["S", "R", "anything else"]} truth={[44, 38, 18]} caption="What to notice." />\n\n',
+  },
+  {
+    name: "Near means alike",
+    tag: "Space",
+    use: "A map of things where close means similar: embeddings, clusters. Tap one to see its nearest. Up to about 24, with up to five groups. Say where the positions come from.",
+    snippet:
+      '<Space\n  label="Six words on a map"\n  points={[\n    { name: "cat", at: [1, 1], group: 0 },\n    { name: "dog", at: [1.4, 1.3], group: 0 },\n    { name: "car", at: [4, 3.5], group: 1 },\n    { name: "bus", at: [4.4, 3], group: 1 },\n  ]}\n  groups={["animals", "vehicles"]}\n  near={1}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "How it's built",
+    tag: "Blocks",
+    use: "The parts of a thing from top to bottom, each with a note to tap. A list inside parts stands side by side. skips go round some parts, loop goes back up; from and to count the rows from 0. key marks the part this lesson is about.",
+    snippet:
+      '<Blocks\n  label="Inside one layer"\n  parts={[\n    { name: "Numbers in", note: "What arrives." },\n    { name: "Attention", note: "What this part does.", key: true },\n    [{ name: "Left", note: "One way." }, { name: "Right", note: "The other." }],\n    { name: "Numbers out", note: "What leaves." },\n  ]}\n  skips={[{ from: 0, to: 2 }]}\n  loop={{ from: 1, to: 3, says: "12 times" }}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "What runs when",
+    tag: "Schedule",
+    use: 'Who is busy when, as bars on a shared clock: waiting for data, several requests at once, one version replacing another. is: "work", "wait", "key" or "bad". Say if the times are measured or only to show the idea.',
+    snippet:
+      '<Schedule\n  label="One after the other, or both at once"\n  unit="s"\n  rows={[\n    { name: "Reading", spans: [{ from: 0, to: 3, says: "batch 1" }, { from: 6, to: 9, says: "batch 2" }] },\n    { name: "Training", spans: [{ from: 0, to: 3, is: "wait", says: "waits" }, { from: 3, to: 6, says: "batch 1", is: "key" }] },\n  ]}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "What happened, in order",
+    tag: "Timeline",
+    use: "Real events with their times: an outage, how an idea developed. bad marks the moment it went wrong. The dates need a source.",
+    snippet: '<Timeline\n  label="How it went"\n  rows={[\n    { when: "14:27", what: "The change goes out." },\n    { when: "14:31", what: "The first alarm.", bad: true },\n  ]}\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "Learning from rewards",
+    tag: "Learner",
+    use: "A dinosaur learning its way to dinner by Q-learning, live. The map is rows of S (start), . (ground), # (rock), x (tar) and o (dinner).",
+    snippet: '<Learner label="Teach it with dinner" map={["...o", ".#.x", "S..."]} explore={20} caption="What to notice." />\n\n',
+  },
+  {
+    name: "Turn one thing",
+    tag: "Knob",
+    use: "A line that changes as the reader turns one setting. Each stop holds the line worked out for that setting: run it, don't sketch it. base is a line that stays put, such as the raw numbers; dots is a cloud of points.",
+    snippet:
+      '<Knob\n  label="More smoothing, more lag"\n  knob="Smoothing"\n  stops={[\n    { at: "0", data: [[0, 1], [1, 3], [2, 2]], says: "What this setting does." },\n    { at: "0.9", data: [[0, 1], [1, 1.2], [2, 1.3]], says: "And this one." },\n  ]}\n  x="step"\n  y="loss"\n  caption="What to notice."\n/>\n\n',
+  },
+  {
+    name: "A number in bits",
+    tag: "Bits",
+    use: 'Type a number and see what is left of it in fewer bits. formats: "fp32", "bf16", "fp16", "int8", "int4". range is the biggest number the integers have to hold.',
+    snippet: '<Bits label="What’s left of a number" value={0.1} formats={["fp32", "bf16", "fp16"]} caption="What to notice." />\n\n',
+  },
+  {
+    name: "Pictures",
+    tag: "Photos",
+    use: "What a program was given and what it made, side by side. The files go in public/lessons/. Each needs alt text and its size. pixels keeps tiny ones sharp.",
+    snippet: '<Photos label="Before and after" items={[{ src: "/lessons/placeholder.webp", alt: "What the picture shows", w: 224, h: 224, note: "What it is" }]} caption="What to notice." />\n\n',
   },
   {
     name: "Step-through",

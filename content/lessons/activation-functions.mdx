@@ -1,0 +1,180 @@
+export const meta = {
+  slug: "activation-functions",
+  title: "Activation functions",
+  description:
+    "Take the bend out of a deep network and it becomes a single straight line. Trace a dinosaur with 1, 4 and 16 bends, then see what ReLU, SiLU and SwiGLU do.",
+  seo: "Activation functions: why networks need ReLU and SwiGLU",
+  question: "Why does a network need a bend in it, and why do newer ones use SwiGLU?",
+  answer:
+    "Layers that only multiply and add collapse into one layer, however many you stack. A bend between them stops that, and lets each neuron turn a corner somewhere new. SwiGLU adds a gate to the bend. It trains big language models slightly better, and nobody has fully explained why.",
+  learn: [
+    "prove that two layers without a bend are one layer",
+    "say what each extra neuron lets a network draw",
+    "write SwiGLU, and know when it’s worth having",
+  ],
+  template: "idea",
+  myth: "More layers always make a network more powerful.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Activations",
+  cover: { art: "page", tone: "clay", title: "Activations", kicker: "one small bend" },
+};
+
+<Story when="12 February 2020" source="GLU Variants Improve Transformer" href="https://arxiv.org/abs/2002.05202">
+Noam Shazeer, one of the inventors of the design behind ChatGPT, put a five-page paper online. He had swapped one small part of a language model for seven others, one at a time, and measured what happened. Some of them came out better.
+
+Then he had to say why. His conclusion reads: “We offer no explanation as to why these architectures seem to work; we attribute their success, as all else, to divine benevolence.” Meta used one of them in its Llama models all the same.
+</Story>
+
+The small part is the **activation function**. It’s the bend a neuron’s answer goes through on its way out, such as the `Tanh` in [our network](/learn/ai/layer-of-neurons). It has no weights and learns nothing. So what is it for?
+
+<Guess
+  question="You stack 100 layers of neurons, and leave out the bend between them. What can that network do that a single layer can’t?"
+  options={["Nothing at all", "About 100 times as much", "A bit more, since it has more weights"]}
+  answer={0}
+  explain="Every layer turns straight lines into other straight lines. Do that a hundred times and you still have a straight line, and one layer could have drawn it."
+/>
+
+## Without a bend, two layers are one
+
+You can check it in a few lines. If a layer only multiplies by a grid of weights, two layers multiply by two grids. But you’re free to multiply the two grids together first, and then you have one.
+
+```python file=flat.py mark=8
+import torch
+
+torch.manual_seed(0)
+x = torch.randn(5, 3)
+first, second = torch.randn(3, 64), torch.randn(64, 2)
+
+two_layers = (x @ first) @ second
+one_layer = x @ (first @ second)
+print(torch.allclose(two_layers, one_layer, atol=1e-4))
+
+bent = torch.relu(x @ first) @ second
+print(torch.allclose(bent, one_layer, atol=1e-4))
+```
+
+```output
+True
+False
+```
+
+`first @ second` is a grid of 3 by 2. All 320 weights did the work of six. Put a bend between them and the trick stops working, which is what we want.
+
+We tried it on our AI too. With the `Tanh` it scored 1.86 on names it had never seen. Without it, the same 3,571 numbers and the same training gave 2.08. That’s worse than counting letters.
+
+## Each neuron adds a corner
+
+The plainest bend is **ReLU**: if the number is below zero, make it zero, and otherwise leave it alone. Drawn as a line, it’s flat and then it goes up. One corner. A layer of them adds up their corners, so the more neurons you have, the more places the line can turn.
+
+This is somebody from our front page. We traced its back from the tip of the tail to the nose, and asked small networks to draw it.
+
+<Photos
+  label="The model"
+  items={[{ src: "/lessons/activation-functions-dinosaur.webp", alt: "A green cartoon dinosaur with a long tail on the left, a rounded back, and a long neck rising to a head on the right", w: 740, h: 470 }]}
+/>
+
+<Knob
+  label="Draw its back"
+  knob="ReLU neurons"
+  start={2}
+  dots={[[0.0,0.0],[0.14,0.12],[0.28,0.19],[0.42,0.26],[0.57,0.33],[0.71,0.39],[0.85,0.46],[0.99,0.53],[1.13,0.6],[1.27,0.67],[1.41,0.75],[1.55,0.84],[1.7,0.93],[1.84,1.04],[1.98,1.14],[2.12,1.23],[2.26,1.32],[2.4,1.4],[2.54,1.51],[2.69,1.6],[2.83,1.68],[2.97,1.79],[3.11,1.86],[3.25,1.95],[3.39,2.04],[3.53,2.11],[3.67,2.18],[3.82,2.25],[3.96,2.3],[4.1,2.35],[4.24,2.39],[4.38,2.42],[4.52,2.46],[4.66,2.49],[4.81,2.51],[4.95,2.51],[5.09,2.51],[5.23,2.51],[5.37,2.51],[5.51,2.49],[5.65,2.47],[5.8,2.44],[5.94,2.4],[6.08,2.37],[6.22,2.37],[6.36,2.46],[6.5,2.56],[6.64,2.68],[6.78,2.84],[6.93,3.0],[7.07,3.23],[7.21,3.58],[7.35,3.96],[7.49,4.3],[7.63,4.56],[7.77,4.81],[7.92,5.04],[8.06,5.26],[8.2,5.39],[8.34,5.54],[8.48,5.63],[8.62,5.65],[8.76,5.65],[8.9,5.63],[9.05,5.63],[9.19,5.61],[9.33,5.6],[9.47,5.54],[9.61,5.42],[9.75,5.39],[9.89,5.3]]}
+  stops={[
+    { at: "none", data: [[0.0,-0.14],[9.96,5.61]], says: "No bend, so any number of layers gives you this. It’s out by 0.37 on average, on a dinosaur 10 long." },
+    { at: "1", data: [[0.0,-0.15],[9.47,5.35],[9.54,5.37],[9.96,5.37]], says: "One corner, and the best place it could find for it was near the nose. Hardly any help." },
+    { at: "2", data: [[0.0,0.33],[6.93,3.13],[7.0,3.19],[8.13,5.48],[8.2,5.54],[9.96,5.54]], says: "Two corners. There’s a tail, a neck and a flat head. Out by 0.19." },
+    { at: "4", data: [[0.0,-0.03],[4.1,2.42],[6.57,2.5],[6.64,2.57],[8.27,5.65],[8.34,5.7],[9.26,5.53],[9.96,5.37]], says: "Four, and you’d know it anywhere. Out by 0.05." },
+    { at: "8", data: [[0.0,-0.02],[4.17,2.45],[4.24,2.47],[6.5,2.45],[6.57,2.51],[7.0,3.19],[7.07,3.32],[7.77,4.84],[7.84,4.94],[8.27,5.5],[8.34,5.55],[8.9,5.71],[9.96,5.29]], says: "Twice the neurons, and only a little better: 0.04. Training doesn’t always put them where they’d help most." },
+    { at: "16", data: [[0.0,0.04],[1.27,0.67],[3.18,1.92],[3.89,2.28],[3.96,2.31],[4.73,2.51],[5.44,2.51],[6.15,2.36],[6.22,2.38],[6.36,2.45],[6.86,2.9],[6.93,2.99],[7.0,3.12],[7.07,3.27],[7.56,4.44],[7.99,5.16],[8.06,5.26],[8.34,5.54],[8.41,5.58],[8.9,5.69],[8.98,5.7],[9.96,5.29]], says: "Out by 0.01. You can’t see the corners any more." },
+  ]}
+  x="tail to nose"
+  y="height"
+  caption="Each line is a real network with one hidden layer, trained on the dots. We tried 24 random starts for each size and kept the best."
+/>
+
+This is what people mean when they say a network can learn any shape. It’s straight lines all the way, with enough corners in the right places.
+
+<Key>Without a bend, every layer you add melts into the one before. The bend is what makes depth worth having.</Key>
+
+<Mistake title="“More layers always make a network more powerful.”">
+Only with something between them. `nn.Linear` in PyTorch doesn’t include a bend, so ten of them in a row are one layer that takes ten times as long. It runs, it trains, the score even improves for a while. Nothing tells you that nine of them are passengers.
+</Mistake>
+
+## What’s wrong with ReLU?
+
+Below zero it’s flat. [Backpropagation](/learn/ai/backpropagation) needs a slope to send the blame through, and a flat line has none. If a neuron ends up below zero for every example, no blame reaches it, and it never changes again.
+
+So people tried rounder ones. This is **SiLU**, also called Swish: *x* times the sigmoid of *x*.
+
+<Slope
+  label="A ReLU with the corner sanded off"
+  f="silu(x)"
+  from={-6}
+  to={6}
+  at={-3}
+  x="what the neuron added up to"
+  y="what it passes on"
+  caption="Far to the right it’s nearly a straight line, like ReLU. On the left there’s still a little slope, so a neuron down there can find its way back."
+/>
+
+**SwiGLU** goes one step further. It runs the input through two layers side by side. One of them goes through SiLU and becomes a gate, and the gate is [multiplied number by number](/learn/ai/hadamard-product) with the other. So each neuron decides what to say, and separately how much of it to let out.
+
+```python file=swiglu.py mark=12
+import torch
+from torch import nn
+from torch.nn.functional import silu
+
+class SwiGLU(nn.Module):
+    def __init__(self, size, hidden):
+        super().__init__()
+        self.gate, self.value = [
+            nn.Linear(size, hidden, bias=False) for _ in range(2)]
+        self.out = nn.Linear(hidden, size, bias=False)
+    def forward(self, x):
+        return self.out(silu(self.gate(x)) * self.value(x))
+
+print(SwiGLU(8, 21)(torch.randn(1, 8)).shape)
+```
+
+```output
+torch.Size([1, 8])
+```
+
+Is it worth it? In Shazeer’s paper the loss of a large model went from 1.677 with ReLU to 1.636 with SwiGLU, for the same number of weights. On a model that costs millions to train, that’s a lot for a two-line change. On ours it did nothing for us:
+
+<DataTable
+  cols={["The bend", "Score on hidden names"]}
+  rows={[
+    ["None", "2.08"],
+    ["Tanh", "1.85"],
+    ["ReLU", "1.87"],
+    ["SiLU", "1.88"],
+    ["SwiGLU", "1.89"],
+  ]}
+  mark={0}
+  caption="Our network with each bend, about 3,570 numbers every time. Each score is the average of four runs, and the runs differ by up to 0.04, so the last four are a tie. Lower is better."
+/>
+
+Having a bend matters enormously. Which bend you have matters a little, and only when everything else is big and tuned.
+
+<AtWork>
+When a new network won’t learn, look for two things before you touch the learning rate. Is there an activation between every pair of layers? And did one slip in after the *last* layer? A ReLU there turns every negative score into 0, so the model can’t say that anything is unlikely. PyTorch will let you do either.
+
+As for choosing: use what the best models of your kind use, and spend your afternoon on the data. For language models that’s SwiGLU today. For most other things ReLU is still a sensible start.
+</AtWork>
+
+<Quiz
+  question="You want a network with one hidden layer of ReLUs to draw a line that goes up, then down, then up again. What’s the fewest corners it needs?"
+  options={["1", "2", "3"]}
+  answer={1}
+  explain="One corner for each change of direction. In practice you’d give it several more. When we let a network with three draw our dinosaur, it did no better than the one with two: the third corner had wandered off past the tail and stayed there."
+/>
+
+<Sources>
+- Noam Shazeer, [GLU Variants Improve Transformer](https://arxiv.org/abs/2002.05202) (2020): the seven swaps, the scores in table 1, and the explanation.
+- Hugo Touvron and others, [LLaMA: Open and Efficient Foundation Language Models](https://arxiv.org/abs/2302.13971) (2023): “We replace the ReLU non-linearity by the SwiGLU activation function”.
+- Prajit Ramachandran, Barret Zoph and Quoc Le, [Searching for Activation Functions](https://arxiv.org/abs/1710.05941) (2017): where Swish got its name, found by letting a computer try them.
+- Aston Zhang and others, [Dive into Deep Learning: Multilayer Perceptrons](https://d2l.ai/chapter_multilayer-perceptrons/mlp.html): why layers without a bend collapse, with the algebra.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names. CC BY 4.0. We ran the comparison and the drawings.
+</Sources>

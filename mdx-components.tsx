@@ -11,6 +11,24 @@ import { Guess } from "@/components/mdx/kit/Guess";
 import { Flow, Pieces, Runs } from "@/components/mdx/kit/Motion";
 import { AtWork, Story } from "@/components/mdx/kit/Story";
 import { Formula, M } from "@/components/mdx/kit/Formula";
+import { Grid } from "@/components/mdx/kit/Grid";
+import { Photos, Schedule, Timeline } from "@/components/mdx/kit/Still";
+import { Arrows } from "@/components/mdx/kit/tools/Arrows";
+import { Attend } from "@/components/mdx/kit/tools/Attend";
+import { Bits } from "@/components/mdx/kit/tools/Bits";
+import { Blocks } from "@/components/mdx/kit/tools/Blocks";
+import { Combine } from "@/components/mdx/kit/tools/Combine";
+import { Convolve } from "@/components/mdx/kit/tools/Convolve";
+import { Descend } from "@/components/mdx/kit/tools/Descend";
+import { Knob } from "@/components/mdx/kit/tools/Knob";
+import { Learner } from "@/components/mdx/kit/tools/Learner";
+import { Network } from "@/components/mdx/kit/tools/Network";
+import { Neuron } from "@/components/mdx/kit/tools/Neuron";
+import { Reshape } from "@/components/mdx/kit/tools/Reshape";
+import { Sampler } from "@/components/mdx/kit/tools/Sampler";
+import { Slope } from "@/components/mdx/kit/tools/Slope";
+import { Space } from "@/components/mdx/kit/tools/Space";
+import { Wager } from "@/components/mdx/kit/tools/Wager";
 import { Checkpoint, Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
 import { Def, Term } from "@/components/mdx/kit/Term";
 
@@ -96,6 +114,26 @@ const components: MDXComponents = {
   Checkpoint,
   Term,
   Def,
+  Grid,
+  Combine,
+  Reshape,
+  Slope,
+  Descend,
+  Arrows,
+  Neuron,
+  Network,
+  Convolve,
+  Attend,
+  Sampler,
+  Wager,
+  Space,
+  Blocks,
+  Schedule,
+  Timeline,
+  Learner,
+  Knob,
+  Bits,
+  Photos,
   TemperatureDial,
   CompoundingCalc,
   TokenCost,

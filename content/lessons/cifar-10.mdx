@@ -1,0 +1,227 @@
+export const meta = {
+  slug: "cifar-10",
+  title: "Classifying CIFAR-10 photos",
+  description:
+    "The network that read 97% of digits gets half of these photos wrong. Build one that does better, then find out why it thinks a stuffed dinosaur is a bird.",
+  seo: "CIFAR-10 in PyTorch: from handwritten digits to photos",
+  question: "What gets harder when digits become real photos?",
+  answer:
+    "Nearly everything a digit keeps still. In a photo the light, the background, the angle and the colour all change while the answer stays the same, and two birds can have less in common than a bird and a plane. So you need more filters, more layers and a lot more examples, and it still gets some wrong.",
+  learn: [
+    "train a network on real photos and score it honestly",
+    "get more out of the photos you’ve already got",
+    "read a network’s mistakes, and not only its score",
+  ],
+  template: "build",
+  myth: "80% right means it knows what these things look like.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "CIFAR-10",
+  cover: { art: "pieces", tone: "sky", title: "CIFAR-10", kicker: "60,000 very small photos" },
+};
+
+<Story when="July 2020" source="The Register" href="https://www.theregister.com/2020/07/01/mit_dataset_removed/">
+MIT took one of the biggest sets of pictures in AI off the internet, and asked everybody who had a copy to delete it. It held 80 million of them. A program had gone through a list of nouns, typed each one into search engines, and kept what came back. Nobody had looked at them. Two researchers finally did, and found slurs used as labels.
+
+The people who’d made it couldn’t clean it up. There were too many pictures, and each was only 32 dots by 32, so it was hard to tell what was in them.
+</Story>
+
+Eleven years earlier, Alex Krizhevsky in Toronto had taken 60,000 pictures out of that same pile. He paid students to go through them one at a time and throw out everything that wasn’t what it said it was, and then he checked their work. That set is called **CIFAR-10**. It’s still up, and it’s where many people train their first network on photos.
+
+It has ten kinds of thing in it: planes, cars, birds, cats, deer, dogs, frogs, horses, ships and trucks. And they’re very small.
+
+<Photos
+  label="What 32 dots by 32 looks like"
+  pixels
+  items={[
+    { src: "/lessons/cifar-10-wolf.webp", alt: "A blocky, blurred picture in which a grey wolf can just be made out on brown grass beside a dark tree", w: 32, h: 32, note: "A wolf in Yellowstone" },
+    { src: "/lessons/cifar-10-toy.webp", alt: "A blocky, blurred picture of a green stuffed toy dinosaur in front of white equipment", w: 32, h: 32, note: "A stuffed dinosaur, on the Space Station" },
+    { src: "/lessons/cifar-10-trex.webp", alt: "A blocky pink T. rex in front of a pale moon and green palm trees", w: 32, h: 32, note: "One of ours" },
+  ]}
+  caption="These three aren’t in CIFAR-10. We shrank them to its size, and they’ll be back later on."
+  source="National Park Service and NASA (public domain)"
+/>
+
+<Guess
+  question="The little network from Convolutions got 97% of handwritten digits right after one lap of training. Give the same network these photos, and one lap. What does it get?"
+  min={0}
+  max={100}
+  start={97}
+  unit="%"
+  answer={50}
+  explain="Half. (Guessing gets you 10%.) Let it go round four more times and it reaches 64%. It isn’t broken. It was built for ink on paper."
+/>
+
+## What a digit never does
+
+A seven is always dark on light, always upright and always about the same size. A bird is a sparrow on a twig, or an ostrich, or half a gull against a grey sky. Between two photos of birds the colours change, the light changes, the angle changes and everything behind them changes. The only thing that’s the same is the word.
+
+A digit network can get a long way by asking *is there ink here?* On a photo, there’s always something there. It has to learn which things matter, and it needs room to do that and a lot of photos to do it from.
+
+```python file=photos.py
+import numpy as np
+import torch
+from datasets import load_dataset
+
+data = load_dataset("uoft-cs/cifar10")
+names = data["train"].features["label"].names
+
+def load(part):
+    photos = np.stack([np.asarray(p) for p in data[part]["img"]])
+    x = torch.tensor(photos).permute(0, 3, 1, 2) / 255
+    return (x - 0.47) / 0.25, torch.tensor(data[part]["label"])
+
+x, y = load("train")
+test_x, test_y = load("test")
+print(x.shape)
+```
+
+```output
+torch.Size([50000, 3, 32, 32])
+```
+
+Three numbers for every dot now: red, green and blue.
+
+## A network with more to say
+
+Same idea as [before](/learn/ai/convolutions), windows on top of windows, with two changes. There are more filters, starting at 32 and doubling each time the picture shrinks. And between the layers there’s a [batch norm](/learn/ai/normalization), which keeps the numbers in range so that it can learn in big steps.
+
+```python file=train.py after=photos.py mark=3-5
+from torch import nn
+
+def step(a, b):
+    return [nn.Conv2d(a, b, 3, padding=1), nn.BatchNorm2d(b),
+            nn.ReLU(), nn.MaxPool2d(2)]
+
+torch.manual_seed(0)
+net = nn.Sequential(*step(3, 32), *step(32, 64), *step(64, 128),
+                    nn.Flatten(), nn.Linear(128 * 4 * 4, 10))
+adam = torch.optim.AdamW(net.parameters(), lr=0.005)
+rate = torch.optim.lr_scheduler.OneCycleLR(  # up, then down
+    adam, 0.005, total_steps=391)
+for some in torch.randperm(50000).split(128):
+    loss = nn.functional.cross_entropy(net(x[some]), y[some])
+    adam.zero_grad()
+    loss.backward()
+    adam.step()
+    rate.step()
+
+net.eval()
+with torch.no_grad():
+    said = torch.cat([net(p).argmax(1) for p in test_x.split(500)])
+right = said == test_y
+print(f"{right.float().mean():.0%} right")
+for i in (1, 3):
+    print(f"  {names[i]}: {right[test_y == i].float().mean():.0%}")
+```
+
+```output
+71% right
+  automobile: 81%
+  cat: 51%
+```
+
+One lap takes about a minute on an ordinary computer. Then we went on, one change at a time:
+
+<Bars
+  label="Photos right, out of 100"
+  rows={[
+    { label: "Digit network, 1 lap", value: 49.7 },
+    { label: "Digit network, 5 laps", value: 63.7 },
+    { label: "Bigger, 1 lap", value: 71 },
+    { label: "Bigger, 5 laps", value: 80 },
+    { label: "A person", value: 94 },
+  ]}
+  unit="%"
+  digits={0}
+  to={100}
+  caption="10,000 new photos each time. The person is Andrej Karpathy, who sat down in 2011 and did 400 of them by hand. The best networks have since passed him, with hundreds of times as many numbers as ours."
+/>
+
+## More photos for nothing
+
+A cat facing left is still a cat when it faces right. So flip half of the photos as they go past, and slide them a few dots in any direction, and the network never sees quite the same picture twice. That’s called **augmentation**, and everybody will tell you to do it.
+
+We did, and it made no difference: 80.0% without it and 80.2% with. In five laps of 50,000 photos the network hadn’t seen any of them often enough to learn it by heart, so there was nothing to cure. Then we took nine tenths of the photos away.
+
+<LineChart
+  label="With only 5,000 photos to learn from"
+  series={[
+    { name: "flipped and moved", data: [[5, 47], [10, 57.2], [15, 62.5], [20, 67.9], [25, 70.9], [30, 73.3], [35, 74.1], [40, 74.9]] },
+    { name: "as they are", data: [[5, 43.3], [10, 55.9], [15, 62.9], [20, 64.7], [25, 65], [30, 65], [35, 65.1], [40, 65.1]] },
+  ]}
+  x="laps"
+  y="% right"
+  digits={0}
+  from={40}
+  to={80}
+  note={{ at: 20, text: "Knows its photos by heart, and stops" }}
+  caption="Ten points, from photos we already had. (Don’t do it to digits: a flipped 2 isn’t a 2.)"
+/>
+
+<Key>A digit always looks like itself. A photo changes in every way except the one you care about, and the network has to see enough of them to find out which way that is.</Key>
+
+## Ask what it called the cats
+
+80% is one number for ten different jobs. It gets 93 cars in 100. Of the cats, it gets 57. This is what it said about all 1,000 of them:
+
+<Bars
+  label="1,000 cats, according to our best network"
+  rows={[
+    { label: "cat", value: 567 },
+    { label: "dog", value: 178 },
+    { label: "bird", value: 71 },
+    { label: "frog", value: 58 },
+    { label: "deer", value: 49 },
+    { label: "plane", value: 27 },
+    { label: "horse", value: 26 },
+    { label: "truck, ship or car", value: 24 },
+  ]}
+  digits={0}
+  caption="We can only guess at the 27 planes. Perhaps a cat stretched out on a pale blue sofa."
+/>
+
+You can also change the photos and see what it minds. Take the colour out and it drops from 80% to 72%. Halve the light, 69%. Turn them upside down, 39%. A person would hardly notice the first two.
+
+Then we showed it our three. It has ten words, and it has to use one of them.
+
+<DataTable
+  cols={["We showed it", "It said", "How sure"]}
+  rows={[
+    ["The wolf", "ship", "32%"],
+    ["The stuffed dinosaur", "bird", "73%"],
+    ["Our T. rex", "plane", "56%"],
+  ]}
+  mark={1}
+  caption="On the second one, scientists would back it up: birds are the dinosaurs that are left."
+/>
+
+<Mistake title="“80% right means it knows what these things look like.”">
+It means it can sort these ten kinds, in photos like these, 80 times in 100. In 2018, researchers at Berkeley and MIT collected new photos from the same old pile, as close as they could get to the original ones, and tried 30 networks on them. Every one of them dropped, most by between 4 and 10 points. The photos weren’t harder. They were only different ones.
+</Mistake>
+
+<AtWork>
+Before you train on a set of photos, spend half an hour scrolling through it. Look at 200 from each kind, with the labels showing. You’ll find wrong labels, drawings where there should be photos, and the same picture twice. Even CIFAR-10, which had been checked by hand, turned out to have near-copies of its test photos in the training set: about 3 in every 100.
+
+Then print the mistakes, and not only the score. If your worst two kinds keep getting mixed up with each other, the cheapest thing you can do is go and take more photos of those two.
+</AtWork>
+
+<Quiz
+  question="You’re sorting photos of road signs, and somebody suggests flipping half of them left to right to get more out of the set. What do you say?"
+  options={[
+    "Good idea, it’s free data",
+    "No: a flipped “turn left” means turn right",
+    "Only if they’re in colour",
+  ]}
+  answer={1}
+  explain="Augmentation is a promise that the change doesn’t alter the answer. It’s true for cats and it’s false for arrows, letters and most signs. Making them a bit darker, or sliding them over by a few dots, would be fine."
+/>
+
+<Sources>
+- Katyanna Quach, The Register, [MIT apologizes, permanently pulls offline huge dataset](https://www.theregister.com/2020/07/01/mit_dataset_removed/) (2020), and the paper that started it: Vinay Prabhu and Abeba Birhane, [Large image datasets](https://arxiv.org/abs/2006.16923) (2020).
+- Alex Krizhevsky, [Learning Multiple Layers of Features from Tiny Images](https://www.cs.toronto.edu/~kriz/learning-features-2009-TR.pdf) (2009): the students, what they threw out, and [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) itself.
+- Andrej Karpathy, [Lessons learned from manually classifying CIFAR-10](http://karpathy.github.io/2011/04/27/manually-classifying-cifar10/) (2011): the 94%.
+- Benjamin Recht and others, [Do CIFAR-10 Classifiers Generalize to CIFAR-10?](https://arxiv.org/abs/1806.00451) (2018): new photos, the same way.
+- Björn Barz and Joachim Denzler, [Do We Train on Test Data? Purging CIFAR of Near-Duplicates](https://arxiv.org/abs/1902.00423) (2020): the near-copies. The networks and their scores are ours.
+</Sources>

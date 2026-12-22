@@ -1,0 +1,163 @@
+export const meta = {
+  slug: "vector-norms",
+  title: "Vector norms (L1 and L2)",
+  description:
+    "Two honest answers to “how big is this list of numbers?”. Walk both, watch one of them rebuild a hidden signal, then use them to clip and shrink a model.",
+  seo: "L1 and L2 norms explained, with clipping and weight decay",
+  question: "How big is a vector, and why are there two common answers?",
+  answer:
+    "L2 is the straight line from start to end: square, add, take the root. L1 is the walk along the streets: add up the sizes. They differ in what they mind. L2 mostly notices the biggest number, and L1 counts every bit the same, so keeping L1 small pushes numbers all the way to zero.",
+  learn: [
+    "work out both sizes of a vector",
+    "pick the one that fits what you’re worried about",
+    "stop one wild training step from wrecking a model",
+  ],
+  template: "idea",
+  myth: "The length of a vector is how many numbers are in it.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "L1 and L2",
+  cover: { art: "route", tone: "sage", title: "L1 and L2", kicker: "two ways to say how big" },
+};
+
+<Story when="2009" source="David Donoho’s briefing to the US Congress" href="https://legacy.slmath.org/system/cms/files/575/files/original/Donoho-Briefing-June2017.pdf">
+To get a clear picture from an MRI scanner you have to lie still for minutes. Small children can’t, so they’re often put to sleep for it.
+
+At Stanford’s children’s hospital, doctors and engineers tried something that sounds like cheating. They measured only a fraction of what the picture needed and let a computer fill in the rest. A scan that took eight minutes took 70 seconds, and the pictures were still good enough to work from. In 2017 two scanners built on the idea were approved for American hospitals.
+</Story>
+
+The computer had many ways to fill in the gaps, all of which fitted the measurements. It picked the *smallest*. And that only works if you use the right one of two ways to measure how big a list of numbers is.
+
+<Guess
+  question="In a city laid out in squares, you walk 3 blocks east and then 4 blocks north. How far away are you now?"
+  options={["5 blocks", "7 blocks", "Both, it depends what you’re asking"]}
+  answer={2}
+  explain="A bird would say 5 and a taxi driver would say 7, and both are right. The bird’s answer is called L2 and the taxi’s is L1. Every vector has both."
+/>
+
+## The bird and the taxi
+
+The size of a vector is called its **norm**. Drag the end of the arrow and watch the two of them.
+
+<Arrows
+  label="How long is it?"
+  a={[3, 4]}
+  names={["v"]}
+  show="length"
+  caption="Try to make the two the same. It only works when the arrow lies along one street. Then find where they’re furthest apart."
+/>
+
+<Formula
+  tex="\begin{aligned} \class{k1}{L_1} &= |x_1| + |x_2| + \dots \\[14pt] \class{k2}{L_2} &= \sqrt{x_1^2 + x_2^2 + \dots} \end{aligned}"
+  keys={["The taxi. Drop the minus signs and add up.", "The bird. It’s Pythagoras, with as many sides as you like."]}
+/>
+
+On a list with thousands of numbers there’s no map to look at, but the difference stays. Squaring makes big numbers huge and small ones tiny. So L2 mostly tells you about the biggest numbers in the list, and L1 counts every bit the same, wherever it sits.
+
+<DataTable
+  cols={["The list", "L1", "L2"]}
+  rows={[
+    ["[6, 0, 0, 0]", "6", "6"],
+    ["[3, 3, 0, 0]", "6", "4.24"],
+    ["[1.5, 1.5, 1.5, 1.5]", "6", "3"],
+  ]}
+  caption="The same six, piled up or spread out. The taxi doesn’t care. The bird thinks the spread-out one is half the size."
+/>
+
+## Ask for the smallest, and they disagree
+
+Now the scanner’s problem, made small. We hid a list of 24 numbers in which only three weren’t zero. Then we gave away 12 facts about it, each one a random mix of all 24. That’s half of what you’d need to work it out, so endless lists fit the facts. Take the smallest one that does.
+
+<LineChart
+  label="Two lists that fit all twelve facts"
+  series={[
+    { name: "smallest L1, and the hidden list", data: [[1, 0], [2, 3], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0], [9, 0], [10, 0], [11, 2], [12, 0], [13, 0], [14, 0], [15, 0], [16, 0], [17, 0], [18, 0], [19, 0], [20, 0], [21, 0], [22, 3], [23, 0], [24, 0]] },
+    { name: "smallest L2", data: [[1, 0.03], [2, 1.36], [3, -0.17], [4, 0.63], [5, -0.62], [6, -0.75], [7, 0.07], [8, -0.12], [9, 0.05], [10, -0.46], [11, 2.12], [12, 0.06], [13, -0.31], [14, 0.64], [15, -0.47], [16, 0.08], [17, 0.7], [18, -0.89], [19, 0.27], [20, -0.47], [21, -0.25], [22, 1.76], [23, 0.39], [24, 0.16]] },
+  ]}
+  x="place in the list"
+  y="value"
+  digits={0}
+  caption="The list with the smallest L1 is the hidden one, exactly. The list with the smallest L2 has a bit of everything in it, everywhere. We tried 200 hidden lists, and L1 got 179 of them exactly right."
+/>
+
+L2 likes to share a job out, because lots of small numbers look cheap once they’re squared. L1 sees no saving in sharing, so it leaves most places at zero and uses a few. A picture of the inside of a body is like that too, once it’s written the right way: mostly zeros, and a few numbers that matter. In 2004 Emmanuel Candès, Justin Romberg and Terence Tao showed that when that’s so, and you’ve measured enough, the smallest L1 gives you the picture itself, down to the last number.
+
+<Key>L2 is the straight line, and it minds the biggest number. L1 is the walk, and it would rather have zeros than crumbs.</Key>
+
+## Both of them train models
+
+L2 catches runaways. Now and then a batch of odd examples gives a [gradient](/learn/ai/gradients) with an enormous number in it, and one step undoes a day’s work. So before each step you measure the whole gradient, and if it’s too long you shrink it to a limit.
+
+```python file=clip.py mark=8-9
+import torch
+
+gradient = torch.tensor([0.3, -0.1, 12.0, 0.4])
+l1 = gradient.abs().sum()
+l2 = gradient.pow(2).sum().sqrt()
+print(f"L1 {l1:.2f}, L2 {l2:.2f}, len() {len(gradient)}")
+
+limit = 1.0
+clipped = gradient * min(1, limit / l2)
+print("clipped:", clipped.numpy().round(3))
+print(f"L2 now {clipped.norm():.2f}")
+```
+
+```output
+L1 12.80, L2 12.01, len() 4
+clipped: [ 0.025 -0.008  0.999  0.033]
+L2 now 1.00
+```
+
+It points the same way as before, and it can’t do as much harm. This is called **clipping**, and GPT-3 was trained with the limit you see here, 1.0.
+
+Either can keep weights small. Big weights often mean that a model has bent itself round a few examples, so people add a gentle pull towards zero on every step. The two norms pull differently.
+
+```python file=pull.py mark=6-7
+import torch
+
+l2_way = torch.tensor([3.0, 1.0, 0.2])
+l1_way = l2_way.clone()
+for step in range(20):
+    l2_way = l2_way - 0.05 * l2_way  # a share of what is left
+    l1_way = l1_way.sign() * (l1_way.abs() - 0.05).clamp(min=0)
+
+print("L2:", l2_way.numpy().round(2))
+print("L1:", l1_way.numpy().round(2))
+```
+
+```output
+L2: [1.08 0.36 0.07]
+L1: [2. 0. 0.]
+```
+
+L2 takes 5% of whatever is there, so a small weight is hardly touched and never quite gets to zero. L1 takes 0.05 from everybody, and the small ones are gone. L2’s version is **weight decay**, and nearly every big model uses it. L1’s is for when you want most of the weights to be zero, so that you can see which few inputs count.
+
+<Mistake title="“The length of a vector is how many numbers are in it.”">
+Blame the word. In Python, `len()` really does count the numbers, and people say “a vector of length 768” when they mean that. A norm is the other thing: how far the arrow reaches. The gradient above has a `len()` of 4 and an L2 length of 12.01, and only one of those tells you there’s trouble coming.
+</Mistake>
+
+<AtWork>
+PyTorch’s `clip_grad_norm_` does the clipping for you, and it hands back a number that most people throw away: the L2 norm from *before* it clipped. Keep it. Plot it next to the loss.
+
+On a healthy run it wanders about. A sudden jump to ten times the usual tells you which batch to go and read, and it’s nearly always something silly, such as a file of a million spaces. If it’s over the limit on every single step, your limit is really a smaller learning rate in disguise.
+</AtWork>
+
+<Quiz
+  question="Two gradients both have an L1 of 10. The first has an L2 of 9, and the second has an L2 of 0.5. What do you know?"
+  options={[
+    "The first has one number doing nearly all the pushing",
+    "The second has a mistake in it, since they should match",
+    "The first has more numbers in it",
+  ]}
+  answer={0}
+  explain="The two norms only come close when almost everything sits in one place. An L2 that’s twenty times smaller than the L1 means the push is spread over hundreds of numbers. Dividing one by the other is a quick way to see if something is lopsided."
+/>
+
+<Sources>
+- David Donoho, [From Blackboard to Bedside](https://legacy.slmath.org/system/cms/files/575/files/original/Donoho-Briefing-June2017.pdf) (2017): eight minutes to 70 seconds, and the scanners from Siemens and GE.
+- Shreyas Vasanawala and others, [Improved pediatric MR imaging with compressed sensing](https://pmc.ncbi.nlm.nih.gov/articles/PMC2909438/) (2010): the Stanford study, with 34 patients aged up to 17.
+- Emmanuel Candès, Justin Romberg and Terence Tao, [Robust uncertainty principles](https://arxiv.org/abs/math/0409186) (2004): why the smallest answer can be the exact one.
+- Tom Brown and others, [Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165) (2020): GPT-3, trained with its gradient clipped at 1.0.
+- PyTorch, [torch.nn.utils.clip_grad_norm_](https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html): what it does, and what it hands back.
+</Sources>

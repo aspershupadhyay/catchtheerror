@@ -1,0 +1,162 @@
+export const meta = {
+  slug: "scaling-laws",
+  title: "Scaling laws",
+  description:
+    "Spend ten times more on training and the loss falls by a predictable step. We measure it on our own small AI, then look at where the rule bends.",
+  seo: "Scaling laws explained: model size, data and compute",
+  question: "Why do bigger models keep getting better, and when does that stop?",
+  answer:
+    "For a fixed amount of computing there is a best size of model: too big and it can’t read enough, too small and it can’t hold what it reads. Spend more and the best size grows, and the loss falls by about the same step each time you multiply the spending by ten, a little less each time.",
+  learn: [
+    "split a training budget between a bigger model and more reading",
+    "read a loss against a budget on a log scale",
+    "say why companies train small models far past the ‘best’ point",
+  ],
+  template: "idea",
+  myth: "A bigger model is always a better model.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Scaling laws",
+  cover: { art: "decay", tone: "butter", title: "Scaling laws", kicker: "ten times the bill, one step down" },
+};
+
+<Story when="29 March 2022" source="DeepMind’s Chinchilla paper" href="https://arxiv.org/abs/2203.15556">
+DeepMind had a language model called Gopher, with 280 billion numbers in it. Like most big models of the time, it had read about 300 billion tokens. Then Jordan Hoffmann and his colleagues trained another with the same amount of computing, and spent it differently: a model a quarter of the size, reading nearly five times as much.
+
+They called it Chinchilla. On a test of 57 school and university subjects, Gopher got 60.0% right and Chinchilla got 67.6%. And because it was a quarter of the size, it cost about a quarter as much to run every time anybody used it.
+</Story>
+
+So the smaller model won. That’s strange if bigger means better, and it isn’t strange at all once you see what a training budget buys.
+
+<Guess
+  question="Your budget for training a model goes up ten times. To spend it as well as possible, how many times bigger should the model get?"
+  min={1}
+  max={10}
+  start={10}
+  answer={3}
+  unit="×"
+  explain="About 3. The rest goes on reading about 3 times as much, and 3 × 3 is about 10. In 2020, OpenAI’s answer was 5.5 times bigger and only 1.8 times more reading. Chinchilla showed that read too little."
+/>
+
+## One bill, many ways to spend it
+
+Every number in a model does a little sum for every letter or token it reads. So the cost of training is roughly the numbers in the model times the amount it reads. For a big model you multiply by 6, because each number does about six sums for each token there and back. With the same bill, you can have a big model that reads a little or a small one that reads a lot.
+
+We tried it. We gave our small AI a fixed bill and spent it four or five ways, from a model with 2,363 numbers reading as many animal names as the bill allowed, to one with 406,043 numbers that could only afford a few hundred. Then we scored each on the 128 hidden dinosaurs. Turn the bill up:
+
+<Knob
+  label="Spend one bill several ways"
+  knob="The bill: numbers × names read"
+  start={0}
+  stops={[
+    { at: "100 million", data: [[3.37, 2.383], [3.89, 2.4], [4.44, 2.464], [5.02, 2.491]], says: "Best: the smallest model, 2,363 numbers, reading 42,000 names. It scores 2.383." },
+    { at: "300 million", data: [[3.37, 2.301], [3.89, 2.32], [4.44, 2.402], [5.02, 2.38], [5.61, 2.507]], says: "Still the smallest, at 2.301. The biggest can only afford 768 names, and does worse than counting pairs of letters." },
+    { at: "1 billion", data: [[3.37, 2.258], [3.89, 2.153], [4.44, 2.161], [5.02, 2.295], [5.61, 2.431]], says: "Now the smallest is too small. Best: 7,771 numbers reading 129,000 names, 2.153." },
+    { at: "3 billion", data: [[3.89, 2.089], [4.44, 2.054], [5.02, 2.124], [5.61, 2.313]], says: "Best: 27,803 numbers reading 108,000 names, 2.054." },
+    { at: "10 billion", data: [[4.44, 1.997], [5.02, 1.994], [5.61, 2.111], [6.2, 2.342]], says: "The bottom has moved again, to 104,731 numbers reading 95,000 names: 1.994. The 1.6-million-number model reads 6,272 names and scores 2.342." },
+  ]}
+  x="numbers in the model, as a power of ten (4 is 10,000)"
+  y="loss on hidden dinosaurs"
+  from={1.9}
+  to={2.55}
+  caption="Each point is one model, trained once with the whole bill. Left is small and well read, right is big and hardly read. The smaller ones were too slow to train at the biggest bills, so they’re missing."
+/>
+
+Two things happen as the bill goes up. Every model gets better. And the lowest point moves right: the more you can spend, the bigger the model you should spend it on.
+
+## Every tenfold buys a step down
+
+Take the best score at each bill and put the bills on a scale where each step is ten times the last. Every tenfold buys a step down:
+
+<LineChart
+  label="The best score at each bill"
+  data={[[8, 2.383], [8.5, 2.301], [9, 2.153], [9.5, 2.054], [10, 1.994], [11.4, 1.875]]}
+  x="the bill, as a power of ten (9 is a billion)"
+  y="loss"
+  digits={2}
+  from={1.8}
+  to={2.45}
+  note={{ at: 11.4, text: "The six-minute model from Pretraining" }}
+  caption="Each step to the right is ten times the bill. The last point is the bigger model from Pretraining, a slightly different shape, read for six minutes. The steps down are getting smaller."
+/>
+
+That pattern is a **scaling law**: loss falls in a smooth, predictable way as the bill grows, with a slightly smaller step each time. Smooth is the useful part. You can train a few small models, measure the curve, and say what a model you can’t yet afford will score. That’s how Chinchilla was planned: more than 400 smaller models first, then one big one.
+
+The same sum works for big models. Here’s Chinchilla’s formula, with the numbers in it as Epoch AI worked them out again in 2024 after finding a mistake in the original fit. Loss falls with more numbers *and* with more tokens read, and never below a floor.
+
+```python file=chinchilla.py mark=5-6
+E, A, B = 1.8172, 482.01, 2085.43
+a, b = 0.3478, 0.3658
+
+def loss(numbers, tokens):
+    return E + A / numbers**a + B / tokens**b
+
+for name, n, d in [("Gopher", 280e9, 300e9),
+                   ("Chinchilla", 70e9, 1.4e12)]:
+    bill = 6 * n * d
+    print(f"{name}: bill {bill:.1e}, loss {loss(n, d):.3f}")
+
+bill = 6 * 280e9 * 300e9
+sizes = [10**(9 + i / 100) for i in range(300)]
+best = min(sizes, key=lambda n: loss(n, bill / 6 / n))
+tokens = bill / 6 / best
+print(f"best: {best / 1e9:.0f} billion numbers,",
+      f"{tokens / best:.0f} tokens each,",
+      f"loss {loss(best, tokens):.3f}")
+```
+
+```output
+Gopher: bill 5.0e+23, loss 2.000
+Chinchilla: bill 5.9e+23, loss 1.974
+best: 68 billion numbers, 18 tokens each, loss 1.978
+```
+
+Spending Gopher’s bill the Chinchilla way gives a lower loss, and the best split for that bill is a model the size of Chinchilla, reading about 18 tokens for every number in it. People round that to 20.
+
+<Key>For a fixed bill there’s a best size of model. Raise the bill and the best model gets bigger and better, by a steady step for every tenfold, and a slightly smaller step each time.</Key>
+
+<Mistake title="“A bigger model is always a better model.”">
+For the same amount of reading, it usually is, and that’s the reasonable part. For the same bill, it isn’t. Our model with 406,043 numbers lost to one with 7,771 numbers because it could only afford a few thousand names. Gopher lost to Chinchilla for the same reason.
+</Mistake>
+
+## Where it bends
+
+The formula’s 1.817 is a floor. It’s what would be left for a perfect model, because some of what comes next in any text can’t be known from what came before. Our dinosaurs have a floor too: no model can know which name a palaeontologist will pick next. Each tenfold buys a smaller step down towards it.
+
+People who are good at this disagree about the rest.
+
+Nobody trains at the “best” point any more. Chinchilla’s rule finds the cheapest model to *train*. But a model is trained once and used millions of times, and a small one is cheaper to use. Meta’s Llama 3 with 8 billion numbers read over 15 trillion tokens, about 75 times what the rule says, and Meta wrote that it was still getting better at the end.
+
+Text is running out. Epoch AI reckons there are about 300 trillion tokens of good public text, and that at the rate training is growing, models will have read all of it somewhere between 2026 and 2032.
+
+And some think this way of scaling is running down. In November 2025 Ilya Sutskever, who co-founded OpenAI and was its chief scientist, said “from 2020 to 2025, it was the age of scaling”, and that a hundred times more of the same wouldn’t change everything. Epoch AI reckons OpenAI trained GPT-5 with less computing than GPT-4.5, and put the effort into the training that comes after the reading. Even so, Epoch’s figures, read in December 2026, still have the biggest training runs growing about five times a year.
+
+<AtWork>
+Before a big run, a small team trains a few dozen small models at three or four bills, finds the lowest point for each, and fits a line through them. That line says how big the real model should be and roughly what it will score. If the big run comes in above the line, something went wrong, and you know before the benchmarks do.
+
+One tip that saves a week: give every small run a learning rate schedule that ends when that run ends. The 2020 OpenAI study used one schedule for every length, which made short runs look worse than they were. Chinchilla’s authors give that as one reason the two came out different.
+</AtWork>
+
+<Quiz
+  question="You have a fixed budget. Your model is far bigger than the rule suggests for it, and it can only afford to read a little. What’s the cheapest way to a lower loss?"
+  options={[
+    "Make it bigger still",
+    "Make it smaller and let it read more with the same budget",
+    "Keep it as it is and stop training earlier",
+  ]}
+  answer={1}
+  explain="Past the bottom of the valley, every extra number takes reading away from the others. Moving back down the curve towards the best size, with the same bill, lowers the loss for free."
+/>
+
+<Sources>
+- Jordan Hoffmann and others, [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556) (2022): Chinchilla against Gopher, the 400 small models, 67.6% against 60.0%, and what they said about Kaplan’s schedules.
+- Jared Kaplan and others, [Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361) (2020): the first big study, and its advice to grow the model faster than the reading.
+- Tamay Besiroglu and others, [Chinchilla Scaling: A replication attempt](https://arxiv.org/abs/2404.10102) (2024): the fixed formula we use.
+- Meta, [Introducing Meta Llama 3](https://ai.meta.com/blog/meta-llama-3/) (2024): 15 trillion tokens for 8 billion numbers, still improving.
+- Pablo Villalobos and others, [Will we run out of data?](https://epoch.ai/blog/will-we-run-out-of-data-limits-of-llm-scaling-based-on-human-generated-data) (Epoch AI, 2024): 300 trillion tokens, used up between 2026 and 2032.
+- Dwarkesh Patel, [Ilya Sutskever: We’re moving from the age of scaling to the age of research](https://www.dwarkesh.com/p/ilya-sutskever-2) (25 November 2025).
+- Yafah Edelman and others, [Why GPT-5 used less training compute than GPT-4.5](https://epoch.ai/gradient-updates/why-gpt5-used-less-training-compute-than-gpt45-but-gpt6-probably-wont) (Epoch AI, 2025).
+- Epoch AI, [Trends in AI](https://epoch.ai/trends): training computing growing about five times a year since 2020. Read in December 2026.
+- Our sweep: the course’s small GPT with two layers, 22 models trained on the 88,331 animal names, one run each, at the same learning rate. Scored on the 128 hidden dinosaurs.
+</Sources>
