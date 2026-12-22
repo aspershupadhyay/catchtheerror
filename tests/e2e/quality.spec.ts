@@ -15,13 +15,17 @@ for (const path of KEY) {
       await page.goto(path, { waitUntil: "networkidle" });
       const m = await page.evaluate(() => {
         const h1 = document.querySelector("h1")!.getBoundingClientRect();
-        const header = document.querySelector("header")!.getBoundingClientRect();
-        return { overflow: document.documentElement.scrollWidth - innerWidth, h1Left: h1.left, h1Right: h1.right, header: header.width };
+        const header = document.querySelector("header")!;
+        const links = [...header.querySelectorAll("a, button")].map((a) => a.getBoundingClientRect().right);
+        const edge = innerWidth - parseFloat(getComputedStyle(header).paddingRight);
+        return { overflow: document.documentElement.scrollWidth - innerWidth, h1Left: h1.left, h1Right: h1.right, header: header.getBoundingClientRect().width, past: Math.max(...links) - edge };
       });
       expect(m.overflow, `${width}px scrolls sideways`).toBeLessThanOrEqual(0);
       expect(m.h1Left, `${width}px: title starts off screen`).toBeGreaterThanOrEqual(0);
       expect(m.h1Right, `${width}px: title runs off screen`).toBeLessThanOrEqual(width);
       expect(m.header, `${width}px: header`).toBeGreaterThan(0);
+      // machines draw letters a hair wider or narrower, so touching the edge of the screen isn't good enough
+      expect(m.past, `${width}px: the menu runs into the margin`).toBeLessThanOrEqual(1);
     }
   });
 
