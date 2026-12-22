@@ -269,7 +269,7 @@ export function drawDino(g: CanvasRenderingContext2D, s: Dino, x: number, y: num
   // colour, markings and dotted shade, kept inside the body
   const m = g.getTransform();
   const side = Math.ceil(Math.abs(m.d) * 8.4), ox = Math.round(m.e - side / 2), oy = Math.round(m.f - side * 0.72);
-  if (layer.width < side) layer.width = layer.height = side;
+  if (Math.min(layer.width, layer.height) < side) layer.width = layer.height = side; // a new canvas is 300 by 150
   const b = layer.getContext("2d")!;
   b.setTransform(1, 0, 0, 1, 0, 0);
   b.globalCompositeOperation = "source-over";

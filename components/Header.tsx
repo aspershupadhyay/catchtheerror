@@ -13,7 +13,7 @@ import { NAV, SITE } from "@/lib/site";
 
 // The top of every page, drawn straight onto whatever's there: no bar, no background, and it scrolls away. On a lesson
 // you play, the menu gives way to where you are and the way to the notes. Phones find search and the theme in the
-// footer. Search opens from anywhere with ⌘K, "/" or the cte:search event.
+// footer, or in the list of lessons beside one you read. Search opens from anywhere with ⌘K, "/" or the cte:search event.
 
 export default function Header({ played }: { played: PlayedLessons }) {
   const path = usePathname().replace(/\/$/, "") || "/";

@@ -1,7 +1,7 @@
 import { EMAIL } from "@/components/Legal";
 import { Wordmark } from "@/components/Logo";
 import Link from "@/components/SmartLink";
-import { SearchButton, ThemeChoices } from "@/components/ThemeSwitch";
+import { PhoneTools } from "@/components/ThemeSwitch";
 import { CHANNELS, FOOTER, SITE } from "@/lib/site";
 
 // The bottom of every page: who we are, everywhere else to go, and the name with its mistake in it. Its words and links
@@ -28,10 +28,7 @@ export default function Footer() {
           </li>
         </ul>
       </nav>
-      <div className="phone">
-        <SearchButton />
-        <ThemeChoices />
-      </div>
+      <PhoneTools />
       <p className="fine">{FOOTER.fine}</p>
       <p className="fine">
         © {new Date().getFullYear()} {SITE.name}

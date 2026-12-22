@@ -22,7 +22,10 @@ const skyOf = (k: Sky, dark: boolean): Country => {
   return { sky: dim(p.sky), far: dim(p.far), hill: dim(p.hill), tree: dim(p.tree), sun: "#f4ecd2", ground: "#504966", ...DARK[k] };
 };
 
-export function paintLand(k: Sky, W: number, H: number, gy: number, dpr: number, dark: boolean) {
+/** where the words over the picture end, so the moon and the volcano can keep clear of them */
+export type Words = { right: number; bottom: number };
+
+export function paintLand(k: Sky, W: number, H: number, gy: number, dpr: number, dark: boolean, words: Words) {
   const P = skyOf(k, dark), c = document.createElement("canvas");
   c.width = W * dpr; c.height = H * dpr;
   const g = c.getContext("2d")!, r = seeded(hash(k + "land"));
@@ -31,14 +34,27 @@ export function paintLand(k: Sky, W: number, H: number, gy: number, dpr: number,
   g.fillStyle = P.sky; g.fillRect(0, 0, W, H);
   const M = Math.min(W, H * 1.2);
   // sun or moon, with a printed ring of dots
-  const sx = W * (W > 800 ? 0.67 : 0.74), sy = gy * (W > 800 ? 0.42 : 0.6), sr = M * (dark ? 0.12 : 0.24);
+  const small = W <= 800, sr = M * (dark ? (small ? 0.1 : 0.12) : 0.24);
+  let sx = W * (small ? 0.74 : 0.67), sy = gy * (small ? 0.6 : 0.42);
+  // night words are the moon's own colour, so it moves over, or sets behind the hills
+  if (dark && small) sy = Math.min(Math.max(sy, words.bottom + sr + 12), gy);
+  else if (dark) {
+    sx = Math.min(Math.max(sx, words.right + sr + 24), W - sr - 12);
+    sy = Math.max(sy, 84 + sr); // under the menu
+  }
   g.fillStyle = P.sun; g.beginPath(); g.arc(sx, sy, sr, 0, 7); g.fill();
-  if (dark) { g.fillStyle = P.sky; g.beginPath(); g.arc(sx - sr * 0.42, sy - sr * 0.2, sr * 0.86, 0, 7); g.fill(); g.fillStyle = P.sun; for (let i = 0; i < W / 16; i++) { g.beginPath(); g.arc(r() * W, r() * gy * 0.85, 0.6 + r() * 1.3, 0, 7); g.fill(); } }
+  if (dark) { g.fillStyle = P.sky; g.beginPath(); g.arc(sx - sr * 0.42, sy - sr * 0.2, sr * 0.86, 0, 7); g.fill(); g.fillStyle = P.sun; 
+    for (let i = 0; i < W / 16; i++) {
+      const x = r() * W, y = r() * gy * 0.85, q = 0.6 + r() * 1.3;
+      if (x < words.right + 8 && y < words.bottom + 6) continue; // a star between two words is a full stop
+      g.beginPath(); g.arc(x, y, q, 0, 7); g.fill();
+    }
+  }
   // dots thicken towards the horizon
   g.fillStyle = P.far;
   for (let row = 0, y = gy; row < 26; row++, y -= 9) { const q = 4.6 * (1 - row / 26) ** 1.1; g.beginPath(); for (let x = row % 2 ? 0 : 5.5; x < W + 6; x += 11) { g.moveTo(x + q, y); g.arc(x, y, q, 0, 7); } g.fill(); }
   // volcano, smoking a little
-  const vx = W * (W > 800 ? 0.46 : 0.2), vh = gy * 0.36, vw = M * 0.4;
+  const vx = W * (small ? 0.2 : 0.46), vh = small ? Math.max(gy * 0.12, Math.min(gy * 0.36, gy - words.bottom - 12)) : gy * 0.36, vw = M * 0.4;
   g.fillStyle = P.far; g.beginPath(); g.moveTo(vx - vw, gy + 20); g.bezierCurveTo(vx - vw * 0.4, gy - vh * 0.3, vx - vw * 0.24, gy - vh * 0.75, vx - vw * 0.13, gy - vh); g.lineTo(vx - vw * 0.05, gy - vh * 0.95); g.lineTo(vx + vw * 0.03, gy - vh * 1.01); g.lineTo(vx + vw * 0.12, gy - vh * 0.97); g.bezierCurveTo(vx + vw * 0.25, gy - vh * 0.7, vx + vw * 0.5, gy - vh * 0.25, vx + vw * 1.1, gy + 20); g.fill();
   g.fillStyle = P.hill; g.beginPath(); g.moveTo(vx + vw * 0.03, gy - vh * 1.01); g.lineTo(vx + vw * 0.12, gy - vh * 0.97); g.bezierCurveTo(vx + vw * 0.25, gy - vh * 0.7, vx + vw * 0.5, gy - vh * 0.25, vx + vw * 1.1, gy + 20); g.lineTo(vx + vw * 0.45, gy + 20); g.bezierCurveTo(vx + vw * 0.3, gy - vh * 0.2, vx + vw * 0.02, gy - vh * 0.35, vx + vw * 0.03, gy - vh * 1.01); g.fill();
   // hills
@@ -56,8 +72,10 @@ export function paintLand(k: Sky, W: number, H: number, gy: number, dpr: number,
     }
   };
   const p = Math.min(M * 0.3, gy * 0.56), quiet = k === "memory" || k === "end";
-  if (W > 800) { palm(W * 0.955, gy + 12, p * 1.05, -0.16, P.tree); palm(W * 0.885, gy + 8, p * 0.62, 0.1, P.tree); if (!quiet) palm(W * 0.03, gy + 10, p * 0.5, 0.12, P.tree); }
-  else { palm(W * 0.95, gy + 8, p * 0.62, -0.14, P.tree); if (!quiet) palm(W * 0.05, gy + 6, p * 0.42, 0.1, P.tree); }
+  // the one on the left only grows where there's room for it under the words and the button
+  const left = !quiet && gy - p * (small ? 0.55 : 0.66) > (small ? words.bottom : Math.max(words.bottom, 320));
+  if (!small) { palm(W * 0.955, gy + 12, p * 1.05, -0.16, P.tree); palm(W * 0.885, gy + 8, p * 0.62, 0.1, P.tree); if (left) palm(W * 0.03, gy + 10, p * 0.5, 0.12, P.tree); }
+  else { palm(W * 0.95, gy + 8, p * 0.62, -0.14, P.tree); if (left) palm(W * 0.05, gy + 6, p * 0.42, 0.1, P.tree); }
   // the ground
   g.fillStyle = P.ground; g.beginPath(); g.moveTo(0, gy + 8); for (let x = 0; x <= W + 40; x += 40) g.quadraticCurveTo(x + 20, gy + Math.sin(x * 0.013 + 1) * 6 - 2, x + 40, gy + 4 + Math.sin((x + 40) * 0.011) * 5); g.lineTo(W, H); g.lineTo(0, H); g.fill();
   g.strokeStyle = mix(P.ground, P.tree, 0.34); g.lineWidth = 2; g.lineCap = "round";

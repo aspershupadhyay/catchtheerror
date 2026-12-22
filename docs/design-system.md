@@ -124,7 +124,11 @@ else. Only Newsreader's upright file is preloaded; its italic loads only on a pa
   The notes under it are short, on sand, with the AI's slips beside them. A name typed before the game has loaded is
   kept, and hatches when it arrives.
 - **Words** (`/glossary`), **About**, **Logo** (`/brand`) and the page that doesn't exist each have their own scene.
-- **Phones** find search and the light switch in the footer, so the bar only holds the name and three words.
+- **Phones** find search and the light switch in the footer, so the bar only holds the name and three words. On a lesson
+  you read, they're also under the list of lessons (`PhoneTools`).
+- **Words come first in a picture.** `paintLand` is told where they end: at night the moon moves out from behind them, no
+  star lands between two words, and the volcano, the palm on the left and the winch stay clear of them. When a window is
+  too short for two rows of animals, lesson three shows one row at full size.
 
 Copy for all of these is in `content/game.json`, `content/dig.json` and `content/site.json`.
 

@@ -12,6 +12,7 @@ import { EMAIL } from "@/components/Legal";
 import Reader from "@/components/reader/Reader";
 import SiteChrome, { SkipLink } from "@/components/SiteChrome";
 import Link from "@/components/SmartLink";
+import { PhoneTools } from "@/components/ThemeSwitch";
 import copy from "@/content/dig.json";
 import { toneVars } from "@/lib/color";
 import { courseBySlug, LESSONS, type Lesson } from "@/lib/courses";
@@ -129,7 +130,12 @@ function Chapter({ l }: { l: Lesson }) {
       <Reader
         data={{ current: l.slug, title: l.title }}
         style={toneVars(c.tone)}
-        sidebar={<Curriculum title={c.title} href={c.href} layers={rail} current={l.slug} />}
+        sidebar={
+          <>
+            <Curriculum title={c.title} href={c.href} layers={rail} current={l.slug} />
+            <PhoneTools />
+          </>
+        }
         band={
           <header className="rd-band" style={band}>
             <div>

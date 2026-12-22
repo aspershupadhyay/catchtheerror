@@ -37,7 +37,7 @@ type Actor = {
 type Button = [label: string, press: () => void, quiet?: boolean];
 
 /** you, carried from the home page through the lessons without leaving this tab */
-const me: { who: string; past: (Hatched | undefined)[] } = { who: "", past: [] };
+const me: { who: string; past: (Hatched | undefined)[]; back: number } = { who: "", past: [], back: 3 };
 
 export function startGame(
   root: HTMLElement,
@@ -63,6 +63,7 @@ export function startGame(
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, calm ? Math.min(ms, 60) : ms));
   let W = 0, H = 0, gy = 0, dpr = 1, raf = 0, run = 0, chew = 0;
   let land: HTMLCanvasElement | null = null;
+  let clearTo = 0; // how far down the words came when the country was painted
   let sky: Sky = o.scene;
   let look: number[] | null = null;
   let actors: Actor[] = [];
@@ -86,29 +87,33 @@ export function startGame(
     gy = Math.round(H * at[wide() ? 0 : 1]);
     // the last picture needs room for four of you under the words
     if (!wide() && sky === "end") gy = Math.max(gy, Math.round(under() + 74));
-    land = paintLand(sky, W, H, gy, dpr, isDark());
+    clearTo = under();
+    land = paintLand(sky, W, H, gy, dpr, isDark(), { right: P.getBoundingClientRect().right - root.getBoundingClientRect().left, bottom: clearTo });
     place();
     if (nameEl.childElementCount) fit();
   }
   /** where everybody stands */
   function place() {
     if (sky === "memory") {
-      const cols = wide() ? 4 : 2, rows = Math.ceil(actors.length / cols), first = gy + (wide() ? 84 : 60), last = H - (wide() ? 258 : 262);
-      const u = wide() ? Math.min(W / 33, (last - first) / 3.3, 44) : Math.min(W / 13.6, (last - first) / 9, 28);
+      const { first, last, single } = sand();
+      const cols = single ? actors.length : wide() ? 4 : 2, rows = Math.ceil(actors.length / cols);
+      const u = wide() ? Math.min(W / 33, 44) : Math.min(W / 13.6, 28), tall = single ? last - under() - 12 : (last - first) / Math.max(1, rows - 1) - 34;
       actors.forEach((a, i) => {
         const row = Math.floor(i / cols);
         a.x = (W * ((i % cols) + 0.5 + (wide() ? (row % 2 ? 0.05 : -0.05) : 0))) / cols;
-        a.y = first + (rows > 1 ? (row * (last - first)) / (rows - 1) : 0);
-        a.u = Math.min(u, ((last - first) / Math.max(1, rows - 1) - 34) / ((a.s.tall + a.s.up) * a.s.size));
+        a.y = single ? last : first + (rows > 1 ? (row * (last - first)) / (rows - 1) : 0);
+        a.u = Math.min(u, tall / ((a.s.tall + a.s.up) * a.s.size));
       });
     } else if (sky === "end") {
-      const skip = 4 - actors.length;
+      const skip = 4 - actors.length, below = act.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 10;
       actors.forEach((a, i) => {
         const k = i + skip;
         if (wide()) {
           a.x = W * [0.12, 0.32, 0.555, 0.81][k];
           a.y = gy + 62;
           a.u = Math.min(W * [0.036, 0.04, 0.046, 0.058][k], H * [0.062, 0.07, 0.08, 0.1][k], (gy * [0.4, 0.45, 0.5, 0.86][k]) / (a.s.tall * a.s.size * 0.94));
+          // the first two stand under the buttons
+          if (k < 2) a.u = Math.min(a.u, Math.max(16, (a.y - below) / ((a.s.tall + a.s.up) * a.s.size)));
         } else {
           a.x = W * (i % 2 ? 0.74 : 0.27);
           a.y = gy + 52 + Math.floor(i / 2) * Math.min(178, H - gy - 185);
@@ -123,6 +128,13 @@ export function startGame(
         a.u = Math.min(wide() ? W * 0.085 : W / 5.7, Math.max(24, room / Math.max(wide() ? 4.3 : 3.9, a.s.tall * a.s.size * 0.94 + 0.25)));
       }
     }
+    // nobody's nose or tail goes over the edge
+    for (const a of actors) a.u = Math.min(a.u, (Math.min(a.x, W - a.x) - 8) / (((a.s.box[1] - a.s.box[0]) / 2) * a.s.size * 0.94));
+  }
+  /** the sand between the horizon and the slider. Two rows of animals need room; a short window gets one, along the bottom */
+  function sand() {
+    const first = gy + (wide() ? 84 : 60), last = H - (wide() ? 258 : 262);
+    return { first, last, single: last - first < (wide() ? 150 : 96) };
   }
   function frame() {
     raf = requestAnimationFrame(frame);
@@ -224,7 +236,9 @@ export function startGame(
   function say(title: string, text = "") {
     H1.textContent = title;
     P.textContent = text;
-    if (land) place();
+    if (!land) return;
+    if (!wide() && under() > clearTo + 1) layout();
+    else place();
   }
   function buttons(...list: Button[]) {
     act.replaceChildren(
@@ -265,7 +279,7 @@ export function startGame(
   }
 
   const creature = (add: string, unfinished = false) => spec(plain(me.who) + add, { unfinished, from: plain(me.who).length, who: me.who.toLowerCase() });
-  /** writes your name letter by letter, then hatches you */
+  /** writes your name letter by letter, then hatches you. `level` is how it picks: -1 from a hat, 0 by how common a letter is, or how many letters it looks back */
   async function hatch(level: number, my: number): Promise<Hatched | null> {
     let add = carryOn(me.who, level);
     // the first two have to show the problem, so a lucky draw goes back in the hat
@@ -276,7 +290,7 @@ export function startGame(
       return level === 0 && (mess < 0.3 || mess > 0.75 || !check(start + add, start.length).bad.some(Boolean));
     };
     for (let i = 0; i < 60 && tooGood(); i++) add = carryOn(me.who, level);
-    for (let i = 0; i < 200 && level === 3 && (REAL.has(start + add) || creature(add).mess > 0); i++) add = carryOn(me.who, level);
+    for (let i = 0; i < 200 && level > 1 && (REAL.has(start + add) || creature(add).mess > 0); i++) add = carryOn(me.who, level);
     act.replaceChildren();
     const s = creature(add), a = actor({ s, egg: now(), hatch: now() + 99, look: null });
     actors = [a];
@@ -446,7 +460,7 @@ export function startGame(
       clear();
       mem.hidden = false;
       say(c.title, c.text);
-      const range = mem.querySelector<HTMLInputElement>("input")!, sees = $(".st-sees"), backs = mem.querySelector("label")!, n = wide() ? 8 : H < 720 ? 4 : 6;
+      const range = mem.querySelector<HTMLInputElement>("input")!, sees = $(".st-sees"), backs = mem.querySelector("label")!, { single } = sand(), n = single ? (wide() ? 4 : 2) : wide() ? 8 : H < 720 ? 4 : 6;
       const copies = (k: number) => {
         let c = 0;
         for (let i = 0; i < 400; i++) c += Number(REAL.has(invent(k)));
@@ -475,12 +489,13 @@ export function startGame(
           mem.classList.add("nope");
           return;
         }
+        me.back = k;
         mem.hidden = true;
         root.dataset.solo = "";
         sky = "home";
         layout();
         say(c.last, fill(c.writing, { n: k }));
-        const out = await hatch(3, my);
+        const out = await hatch(k, my);
         if (!out) return;
         me.past[3] = out;
         keepYou({ name: plain(me.who) + out.add, from: plain(me.who).length, who: me.who.toLowerCase() });
@@ -513,7 +528,7 @@ export function startGame(
       copy.again,
       async () => {
         say(copy.wait, copy.same);
-        const out = await hatch([0, 0, 1, 3][fix], run);
+        const out = await hatch([0, 0, 1, me.back][fix], run);
         if (!out) return;
         me.past[fix] = out;
         if (fix === 3) keepYou({ name: plain(me.who) + out.add, from: plain(me.who).length, who: me.who.toLowerCase() });
@@ -589,7 +604,7 @@ export function startGame(
   }
 
   // ------------------------------------------------------------------------------------------- starting and stopping
-  function go(scene: Sky) {
+  function go(scene: Sky, arriving = false) {
     run++;
     food = [];
     blocks.hidden = true;
@@ -600,8 +615,10 @@ export function startGame(
     layout();
     SCENES[scene](run);
     layout();
+    // on arrival, somebody may already be on their way down to the notes: leave them to it
+    if (arriving && (location.hash || scrollY > 0)) return;
     if (scene !== "home") {
-      scrollTo({ top: 0, behavior: "instant" });
+      if (!arriving) scrollTo({ top: 0, behavior: "instant" });
       H1.focus({ preventScroll: true });
     }
   }
@@ -677,7 +694,7 @@ export function startGame(
       })();
     me.past.length = before + 1;
   }
-  go(o.scene);
+  go(o.scene, true);
   // from here the game has the form. Somebody may have been quicker than the download (lib/theme.ts holds an early
   // press): their egg appears, and it hatches if they'd asked it to
   if (form && input) {
