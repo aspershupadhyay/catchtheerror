@@ -160,20 +160,38 @@ test("your name never leaves the browser", async ({ page }) => {
 test("lesson 3: the dinosaurs are there to look at in a short window", async ({ page, isMobile }) => {
   test.skip(isMobile, "sets its own window");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  // the animals are made up at random, and now and then one is born flat: the same ones every time, so luck has no say
+  await page.addInitScript(() => {
+    let n = 7;
+    Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  });
   for (const [width, height] of [[1366, 650], [1024, 640], [1280, 720], [1440, 900], [375, 640], [320, 568]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/learn/ai/how-far-back");
     await expect(page.locator(".st-mem")).toBeVisible();
-    // count the pixels of ink (every animal is drawn with an outline) on the sand and just above it, away from the words
-    const ink = () =>
+    // how tall the shortest one stands: in each column of the sand, the longest unbroken run of rows with an outline in it
+    const shortest = () =>
       page.locator(".st-land").evaluate((cv: HTMLCanvasElement) => {
-        const say = document.querySelector(".st-say")!.getBoundingClientRect().bottom, k = cv.width / cv.clientWidth;
-        const top = Math.round((say + 4) * k), d = cv.getContext("2d")!.getImageData(0, top, cv.width, Math.round((cv.clientHeight - 230) * k) - top).data;
-        let n = 0;
-        for (let i = 0; i < d.length; i += 4) n += +(d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 40);
-        return n / k / k;
+        const say = document.querySelector(".st-say")!.getBoundingClientRect().bottom, k = cv.width / cv.clientWidth, W = cv.width;
+        const top = Math.round((say + 4) * k), H = Math.round((cv.clientHeight - 230) * k) - top, d = cv.getContext("2d")!.getImageData(0, top, W, H).data;
+        const cols = cv.clientWidth > 800 ? 4 : 2;
+        const tallest = Array.from({ length: cols }, (_, c) => {
+          let best = 0, run = 0;
+          for (let y = 0; y < H; y++) {
+            let ink = false;
+            for (let x = Math.floor((W * c) / cols); x < (W * (c + 1)) / cols && !ink; x++) {
+              const i = (y * W + x) * 4;
+              ink = d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 90;
+            }
+            run = ink ? run + 1 : 0;
+            best = Math.max(best, run);
+          }
+          return best / k;
+        });
+        return Math.min(...tallest);
       });
-    await expect.poll(ink, { message: `${width}x${height}: hardly any dinosaur to see` }).toBeGreaterThan(width > 800 ? 3200 : 900);
+    // squashed ones came out at 13 to 40 pixels
+    await expect.poll(shortest, { message: `${width}x${height}: too small to look at` }).toBeGreaterThan(width > 800 ? 60 : 45);
   }
 });
 
