@@ -73,7 +73,29 @@ test("the course: every layer and every lesson, saying which are ready", async (
   const last = layers.last();
   await expect(last.locator("details")).not.toHaveAttribute("open", /.*/);
   await last.locator("summary").click();
-  await expect(last.getByText(dig.course.planned).first()).toBeVisible();
+  await expect(last.locator("details li").first()).toBeVisible();
+  const unwritten = plan.modules.reduce((n, m) => n + m.lessons.length - ready(m), 0);
+  await expect(layers.locator("details li").filter({ hasText: dig.course.planned })).toHaveCount(unwritten);
+});
+
+test("a course that isn't written yet says so on every lesson", async ({ page }) => {
+  await page.goto("/learn/python");
+  const lessons = page.locator(".layer details li");
+  const n = await lessons.count();
+  expect(n).toBeGreaterThan(5);
+  await expect(lessons.filter({ hasText: dig.course.planned })).toHaveCount(n);
+  await expect(lessons.locator("a")).toHaveCount(0);
+});
+
+test("the course: the list at the top goes to a part and opens it", async ({ page }) => {
+  await page.goto("/learn/ai");
+  const parts = page.locator(".parts a");
+  await expect(parts).toHaveCount(plan.modules.length);
+  const k = 8;
+  await parts.nth(k).click();
+  const layer = page.locator(`#layer-${k + 1}`);
+  await expect(layer.locator("details")).toHaveAttribute("open", /.*/);
+  await expect(layer.getByRole("heading", { name: plan.modules[k].title })).toBeInViewport();
 });
 
 test("the course: the button at the top goes to the next lesson you haven't done", async ({ page }) => {

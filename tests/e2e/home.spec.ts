@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import dig from "../../content/dig.json" with { type: "json" };
 import library from "../../content/library.json" with { type: "json" };
 import snapshot from "../../content/snapshot.json" with { type: "json" };
+import { fill } from "../../lib/dig/words";
 
 // The home page and the courses page: what this is, what there is to learn, and what's ready. Checked against the
 // content files, so a new course, field or goal needs nothing changed here.
@@ -25,8 +26,11 @@ test("home: every course is there, with what's ready and what isn't", async ({ p
   await expect(bands).toHaveCount(open.length);
   for (const [i, c] of open.entries()) {
     await expect(bands.nth(i).getByRole("heading")).toHaveText(c.title);
-    await expect(bands.nth(i).locator("figcaption")).toContainText(`${ready(c)} of ${c.modules.flatMap((m) => m.lessons).length}`);
-    await expect(bands.nth(i).locator(".strip b")).toHaveCount(ready(c));
+    // a finished course says so, and only an unfinished one marks which lessons are ready
+    const total = c.modules.flatMap((m) => m.lessons).length;
+    const whole = ready(c) === total;
+    await expect(bands.nth(i).locator("figcaption")).toHaveText(fill(whole ? dig.library.all : dig.library.ready, { ready: ready(c), total }));
+    await expect(bands.nth(i).locator(".strip b")).toHaveCount(whole ? 0 : ready(c));
     await expect(bands.nth(i).getByRole("link", { name: new RegExp(`^${dig.library.go}`) })).toHaveAttribute("href", `/learn/${c.slug}`);
   }
   const rows = page.locator(".soon .rows > li");

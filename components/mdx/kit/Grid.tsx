@@ -105,7 +105,7 @@ export function Grid({ label, grids, signs = [], caption, source }: { label: str
       <div className="kit-top">
         <p>{label}</p>
       </div>
-      <div className="grids" tabIndex={0} role="group" aria-label={label}>
+      <div className="grids" data-alone={(grids.length === 1 && grids[0].as === "pixels") || undefined} tabIndex={0} role="group" aria-label={label}>
         {grids.map((g, i) => (
           <div key={i} className="contents">
             {i && signs[i - 1] ? <span className="sign">{signs[i - 1]}</span> : null}
