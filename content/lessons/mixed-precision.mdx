@@ -37,7 +37,7 @@ Training a model means the same squeeze, billions of times a second. Numbers kep
 
 ## What fp32, fp16 and bf16 each give up
 
-A computer keeps a number like scientific notation in binary: a sign, a power of two (the **exponent**), and the digits that go in front of it (the **fraction**). More exponent bits reach further, to huge and tiny numbers. More fraction bits keep more digits. Sixteen bits can’t have both, so the two 16-bit formats split them differently. Type a number and see:
+The fp stands for **floating point**, the way a computer keeps a number, like scientific notation in binary: a sign, a power of two (the **exponent**), and the digits that go in front of it (the **fraction**). More exponent bits reach further, to huge and tiny numbers. More fraction bits keep more digits. Sixteen bits can’t have both, so the two 16-bit formats split them differently. Type a number and see:
 
 <Bits
   label="What’s left of your number"
@@ -80,11 +80,11 @@ print(float(one + 0.001), float(one.half() + 0.001))
 1.0 1.0009765625
 ```
 
-The first line is Ariane: too big, and fp16 gives up and says infinity. One infinity in a training run soon turns every number it touches into nonsense. The second is the opposite: a gradient smaller than about 0.00000006 becomes exactly zero in fp16, and the weight it belonged to stops learning. In a speech model trained by NVIDIA and Baidu, about 5% of the gradients were that small.
+The first line is Ariane, and it’s called **overflow**: the number is too big, and fp16 gives up and says infinity. One infinity in a training run soon turns every number it touches into nonsense. The second is the opposite, **underflow**. The smallest number fp16 can hold is about 0.00000006. A gradient less than half that size becomes exactly zero, and the weight it belonged to stops learning. In a speech model trained by NVIDIA and Baidu, about 5% of the gradients were below fp16’s smallest number.
 
 The third is the one from the guess. Each update is tiny next to the weight it’s added to, and in bf16 a lot of them round away. We checked our own small GPT: if each of its weights were nudged by 0.0001, a usual size for a step, 77% of the nudges would vanish in bf16.
 
-<Key>Do the big multiplications in 16 bits, and keep the weights themselves, and the sums that add them up, in 32.</Key>
+<Key>Do the big multiplications in 16 bits. Keep the weights, and any sum over a lot of numbers, in 32.</Key>
 
 ## Keep the weights in 32 bits
 
@@ -146,17 +146,17 @@ Then we tried it on our small GPT, fine-tuning it on the dinosaurs for 150 steps
 />
 
 <Mistake title="“Fewer bits means a worse model.”">
-It sounds right, because 16 bits really do hold less. But a model’s weights are a blur of millions of small pushes, and the noise of picking a different batch is far bigger than the rounding. What matters is where the bits are cut. Cut them in the multiplications and nothing is lost. Cut them in the master copy, or let a number fall off the end of the range, and you lose what you came for.
+It sounds right, because 16 bits really do hold less. But a model’s weights are a blur of millions of small pushes, and the noise of picking a different batch is far bigger than the rounding. What matters is where the bits are cut. Cut them in the multiplications and, in our run, it made no difference to three decimals. Cut them in the master copy, or let a number fall off the end of the range, and you lose what you came for.
 </Mistake>
 
-With fp16 there’s one more step, because of its short range: multiply the loss by a big number (PyTorch starts at 65,536) before working out the gradients, so the small ones land inside the range, then divide them back before the update. PyTorch’s GradScaler does it, and lowers the number by itself whenever an infinity turns up. bf16 has fp32’s range, so it doesn’t need it.
+With fp16 there’s one more step, because of its short range. It’s called **loss scaling**: multiply the loss by a big number (PyTorch starts at 65,536) before working out the gradients, so the small ones land inside the range, then divide them back before the update. PyTorch’s GradScaler does it, and lowers the number by itself whenever an infinity turns up. bf16 has fp32’s range, so it doesn’t need it.
 
 It hasn’t stopped at 16. [DeepSeek V3](/learn/ai/inside-deepseek-v3) was trained with most multiplications in 8 bits, and in September 2025 NVIDIA described training a model with 12 billion numbers on 10 trillion tokens in 4.
 
 <AtWork>
 Turning on mixed precision is often the first thing an engineer does when a training job is too slow or doesn’t fit on the card. Activations, the numbers saved for the backward pass, are most of the memory, and they halve.
 
-Before you trust it, do what we did: run 200 steps both ways from the same seed and compare the losses. They should agree to two decimals. If they don’t, look for a sum done in 16 bits by hand, outside autocast.
+Before you trust it, do what we did: run 150 steps both ways from the same seed and compare the losses. They should agree to two decimals. If they don’t, look for a sum done in 16 bits by hand, outside autocast.
 </AtWork>
 
 <Quiz

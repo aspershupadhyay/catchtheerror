@@ -2,7 +2,7 @@ export const meta = {
   slug: "multi-head-attention",
   title: "Why transformers use several attention heads",
   description:
-    "Three parts of one real model read the same sentence at the same moment and see three different things. Switch between them, then switch some of them off.",
+    "Three parts of one real model read the same sentence at the same moment and see three different things. Switch between them, then see what happens without some.",
   question: "Why read a sentence several ways at once?",
   answer:
     "One head gives each word a single set of shares, so it can only look for one thing at a time. With several heads, each on its own slice of the numbers, a word can look at its neighbour, its verb and the thing it stands for all at once, for the same amount of work.",
@@ -99,13 +99,13 @@ These are three of the twelve heads in the fourth layer of BERT. They all read t
     },
   ]}
   start={7}
-  source="BERT base, layer 4, heads 6, 10 and 11, run by us"
+  source="BERT base, layer 4, heads 6, 10 and 11, counting from 1, run by us"
   caption="The names are ours. The model only numbers them. Many words look at the start or end mark, which is what a head does when it finds nothing it wants."
 />
 
 The first is nearly boring: for most words you pick, it looks at the one before. The second joins *the* to its noun (96% for “the plants”) and *were* to “hungry” (98%). The third is working out who “they” are, and puts two thirds of its attention on the dinosaurs.
 
-Nobody gave them those jobs. They began as random numbers, and training rewarded each of them for being useful in some way the others weren’t.
+Nobody gave them those jobs. They began as random numbers, and training nudged each one towards whatever made the whole model’s guesses better.
 
 ## Why one head can’t do it all
 
@@ -133,7 +133,7 @@ Here’s the cutting, small enough to watch: two words with six numbers each, an
   caption="No sums in any of this. The numbers only change places."
 />
 
-In a real layer, the queries, keys and values are all cut like this, and one last grid mixes the joined-up answer so that the heads’ findings can meet.
+In a real layer, the queries, keys and values are all cut like this, and one last grid mixes the joined-up answer so that the heads’ findings can meet. In the code, `permute` moves the heads to the front, so each one is worked out separately.
 
 ```python file=heads.py mark=11-13,15
 import torch
@@ -170,9 +170,9 @@ The last two lines are the mistake above, settled: 2,362,368 numbers to learn ei
 
 <Key>Each head can look for one thing. Several heads, each on a slice of the numbers, let a word look in several places at once for the price of one.</Key>
 
-## Which heads matter most?
+## Some heads matter far more than others
 
-We did the same to GPT-2, which also has 144 heads. We switched off each one alone and measured how much worse it got at predicting pages of Charles Darwin. Then we turned them off together, least useful first, and scored it on pages we hadn’t used for the sorting.
+Switching off parts of a trained model is called **pruning**. We did it to GPT-2, which also has 144 heads. We switched off each one alone and measured how much worse it got at predicting pages of Charles Darwin. Then we turned them off together, least useful first, and scored it on pages we hadn’t used for the sorting.
 
 <LineChart
   label="GPT-2 with heads switched off"
@@ -190,7 +190,7 @@ Switched off alone, 92 of the 144 heads changed the [loss](/learn/ai/loss) by le
 They’re not equal, either. The one that hurt most is head 11 in the very first layer: without it, the loss jumps by 2.2. Why would training leave spares lying around? The three researchers looked at that too. In the first rounds of training all the heads matter about the same. A few rounds later some have pulled ahead, and the rest never catch up.
 
 <AtWork>
-A model’s config file, the list of settings that comes with it, says how many heads it has: `num_attention_heads`. Next to it you’ll often find `num_key_value_heads`, and it’s smaller. Those models let several heads share one set of keys and values, which saves a lot of memory when a chat gets long. If you’re choosing a model to run on your own machine, a low number there is good news.
+A model’s config file, the list of settings that comes with it, says how many heads it has: `num_attention_heads`. Next to it you’ll often find `num_key_value_heads`, and it’s smaller. Those models let several heads share one set of keys and values. It’s called **grouped-query attention**, and it saves a lot of memory when a chat gets long. If you’re choosing a model to run on your own machine, a low number there is good news.
 
 Look for `head_dim` before you do any dividing. Qwen3-8B has 32 heads and 4,096 numbers for each word, so you’d work out 128 and be right. Its little brother with 0.6B has 16 heads and 1,024 numbers, and its heads are 128 as well, not 64.
 </AtWork>
