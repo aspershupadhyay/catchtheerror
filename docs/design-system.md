@@ -118,7 +118,7 @@ preloaded; its italic loads only on a page that sets italic text.
 
 ## Space and shape
 
-- Every page is a column 1200px wide in the middle of the window (`--column`), with a gutter of 20 to 64px once the window
+- Every page is a column 1200px wide in the middle of the window (`--column`), with a gutter of 18 to 64px once the window
   is narrower than that. Only colour and pictures run past it. The logo, the title, the words on every band and the footer
   all start on its left edge, and animals stand inside it (`column` in `components/dig/pictures.ts`). Layers of a course
   start one lane in, beside the rope.
