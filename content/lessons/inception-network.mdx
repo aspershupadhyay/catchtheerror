@@ -1,0 +1,187 @@
+export const meta = {
+  slug: "inception-network",
+  title: "The Inception network",
+  description:
+    "What if you can’t decide how big a network’s windows should be? Use three sizes at once. Then see the cheap trick that paid for it, and outlived it.",
+  seo: "The Inception network and 1×1 convolutions explained",
+  question: "What if a network looks at every size at once?",
+  answer:
+    "Then you don’t have to guess how big things will be. An Inception block slides small, medium and large windows over the same maps and lays the results side by side. That would cost a fortune, so it first squeezes the maps down with windows one dot wide, and that squeeze is the part nearly everybody still uses.",
+  learn: [
+    "say what a window one dot wide is for",
+    "count what a layer costs before you build it",
+    "build an Inception block in PyTorch",
+  ],
+  template: "idea",
+  myth: "It won because it looks at several sizes at once.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Inception",
+  cover: { art: "branch", tone: "lilac", title: "Inception", kicker: "every size at once" },
+};
+
+<Story when="17 September 2014" source="Going deeper with convolutions" href="https://arxiv.org/abs/1409.4842">
+A team at Google published the network that had just won the year’s biggest contest for naming what’s in a photo. It was 22 layers deep. The one that had won two years before was eight layers deep, and the paper says theirs had twelve times fewer numbers in it.
+
+They’d called the design Inception. If you want to know why, turn to the back of the paper and look up reference number one.
+</Story>
+
+<Guess
+  question="What’s the very first reference in the paper?"
+  options={["A study of how the eye works", "A page on Know Your Meme", "Their own paper from the year before"]}
+  answer={1}
+  explain="“We need to go deeper”, the joke that came out of the film *Inception*. They’d looked it up on 15 September, and say so. It’s a proper reference, because that’s where the name came from."
+/>
+
+It’s a good joke, and it’s half the story. Making a network deeper was the easy part to say. Paying for it was the hard part.
+
+## How big should the window be?
+
+When you built a [convolution](/learn/ai/convolutions), you had to pick the size of the window: 3 dots across, or 5, or 7. Somebody chose those numbers. But a dog’s eye might be five dots wide in one photo and fifty in the next.
+
+Inception’s answer is not to choose. Slide windows of several sizes over the same maps, and lay everything they find side by side. The next layer can take its pick.
+
+<Blocks
+  label="One Inception block, the first of nine"
+  open={2}
+  parts={[
+    { name: "192 maps come in", note: "Each is a picture 28 dots across of where one thing was found. The block is going to look at all 192 at once." },
+    [
+      { name: "1 × 1", note: "64 filters that only look at one place. They mix the maps, and ignore the neighbours." },
+      { name: "Squeeze, 3 × 3", key: true, note: "First 192 maps get boiled down to 96. Then 128 filters look at patches 3 across. The squeeze is what makes this affordable." },
+      { name: "Squeeze, 5 × 5", key: true, note: "Boiled down much harder, to 16. Then 32 filters look at patches 5 across. Big windows are dear, so there are fewer." },
+      { name: "Best of 3 × 3", note: "No filters at all: for each map, keep the strongest answer nearby. Then squeeze 192 maps to 32." },
+    ],
+    { name: "256 maps come out", note: "64 + 128 + 32 + 32, stacked up like a deck of cards. All of them are still 28 dots across, so they fit." },
+  ]}
+  caption="Tap a part. The sizes are the real ones, from the paper’s table. The whole network is nine of these with a few plain layers before them."
+/>
+
+## A window one dot wide
+
+Three of those four ways start or end with a **1 × 1 convolution**, and it sounds like a mistake. A window one dot wide can’t see an edge. It can’t see a neighbour. What’s it looking at?
+
+Down through the stack. At any one place in the picture there are 192 numbers, one from each map: a bit of edge, some yellow, no fur. A 1 × 1 filter adds those up with its own weights and gives you one number. Sixteen filters give you sixteen. So 192 opinions about that place become 16.
+
+<Combine
+  label="Four maps become two, at one place"
+  a={[[3, 0, 2, 1]]}
+  b={[[1, 0], [0, 1], [1, 0], [0, 2]]}
+  op="dot"
+  names={["this place, in four maps", "two filters", "in two maps"]}
+  caption="Made-up numbers. Tap an answer to see its sum. It’s an ordinary little layer of neurons, run at every place in the picture."
+/>
+
+You do lose something. But if two of the maps nearly always light up together, you didn’t need both.
+
+## What the squeeze pays for
+
+Now count. A filter 5 dots across over 192 maps has 5 × 5 × 192 numbers in it, and it has to do that many multiplications at each of the 784 places it stops. Here’s that block with and without the squeezing:
+
+```python file=count.py mark=12-14
+from torch import nn
+
+def numbers(*layers):
+    return sum(p.numel() for x in layers for p in x.parameters())
+
+def window(come, go, size):
+    return nn.Conv2d(come, go, size, padding=size // 2, bias=False)
+
+straight = [window(192, 64, 1), window(192, 128, 3),
+            window(192, 32, 5)]
+squeezed = [window(192, 64, 1),
+            window(192, 96, 1), window(96, 128, 3),
+            window(192, 16, 1), window(16, 32, 5),
+            window(192, 32, 1)]
+for name, way in ("straight in", straight), ("squeezed", squeezed):
+    n = numbers(*way)
+    print(f"{name}: {n:,} numbers, {n * 28 * 28 / 1e6:.0f} million sums")
+```
+
+```output
+straight in: 387,072 numbers, 303 million sums
+squeezed: 163,328 numbers, 128 million sums
+```
+
+Look at the 5 × 5s on their own. Straight in, 32 of them need 153,600 numbers. Squeeze to 16 maps first and it’s 15,872, and that includes the squeeze. Ten times less, for one extra line.
+
+And as a block you can use:
+
+```python file=block.py mark=14-17
+import torch
+from torch import nn
+
+def window(come, go, size):
+    return nn.Sequential(
+        nn.Conv2d(come, go, size, padding=size // 2), nn.ReLU())
+
+class Inception(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.ones = window(192, 64, 1)
+        self.threes = nn.Sequential(
+            window(192, 96, 1), window(96, 128, 3))
+        self.fives = nn.Sequential(
+            window(192, 16, 1), window(16, 32, 5))
+        self.best = nn.Sequential(
+            nn.MaxPool2d(3, stride=1, padding=1), window(192, 32, 1))
+
+    def forward(self, x):
+        ways = [self.ones, self.threes, self.fives, self.best]
+        return torch.cat([way(x) for way in ways], dim=1)
+
+x = torch.randn(1, 192, 28, 28)
+print(Inception()(x).shape)
+```
+
+```output
+torch.Size([1, 256, 28, 28])
+```
+
+<Key>A window one dot wide can’t see shapes. It boils many maps down to a few, so that the windows that can see shapes have less to wade through.</Key>
+
+## Does it work?
+
+We built three small networks for [CIFAR-10’s photos](/learn/ai/cifar-10). They’re the same shape, with four of these blocks each, and what’s in the blocks is all that’s different. One lap of training, twice each.
+
+<DataTable
+  cols={["In each block", "Million sums a photo", "Photos right"]}
+  rows={[
+    ["Only 3 × 3", "65", "68%"],
+    ["1, 3 and 5 at once", "79", "70%"],
+    ["The same, squeezed first", "25", "70%"],
+  ]}
+  mark={2}
+  caption="Every size at once was slightly better, and dearer. Squeezed first, it’s as good and does less than a third of the work."
+/>
+
+<Mistake title="“It won because it looks at several sizes at once.”">
+It’s what everybody remembers, and it may be true. The authors weren’t sure. It’s “still questionable”, their paper says, whether the network is good for the reasons it was designed that way. We tried it on digits blown up and shrunk to five different sizes. A network with only small windows got 71%. One with a mixture got 81%. One with only large windows got 87%, and cost more than twice as much to run as the mixture.
+</Mistake>
+
+Look at what people kept. A year later the same group threw out the 5 × 5 windows and used two layers of 3 × 3 in their place, because two small windows in a row see as far as one big one and cost less. ResNet, which came out the same month and is still one of the most used image networks there is, has a single window size nearly all the way through. But in the version with 50 layers, 36 of its 53 convolutions are one dot wide. Squeeze, look, unsqueeze, sixteen times over.
+
+<AtWork>
+If a network is too slow, count before you change anything. Print the sums for each layer, height × width × numbers in the filters. Usually one or two layers are doing most of the work, and they’re rarely the ones with the most numbers in them: an early layer has a small filter and a huge picture to slide it over.
+
+Then try a squeeze in front of the dearest one. Halve the maps, train again and look at the score. If it hasn’t moved, halve them once more.
+</AtWork>
+
+<Quiz
+  question="A layer takes 256 maps and has 256 filters, 3 across. You swap it for three layers: squeeze to 64 maps, 64 filters 3 across, then back out to 256. How many numbers has it got now?"
+  options={[
+    "More, because there are three layers",
+    "About the same",
+    "About 8 times fewer",
+  ]}
+  answer={2}
+  explain="Before: 256 × 256 × 9, about 590,000. After: 256 × 64, then 64 × 64 × 9, then 64 × 256, and that’s about 70,000. It’s the block that ResNet-50 is made of."
+/>
+
+<Sources>
+- Christian Szegedy and others, [Going deeper with convolutions](https://arxiv.org/abs/1409.4842) (2014): the block, its sizes, the twelve times, the doubt and the joke.
+- Min Lin, Qiang Chen and Shuicheng Yan, [Network In Network](https://arxiv.org/abs/1312.4400) (2013): where the one-dot windows came from.
+- Christian Szegedy and others, [Rethinking the Inception Architecture](https://arxiv.org/abs/1512.00567) (December 2015): two 3 × 3s for a 5 × 5.
+- Kaiming He and others, [Deep Residual Learning](https://arxiv.org/abs/1512.03385) (December 2015): squeeze, look, unsqueeze. We counted the 36. The tests on photos and digits are ours.
+</Sources>

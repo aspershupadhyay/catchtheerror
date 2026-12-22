@@ -8,7 +8,7 @@ Every ```python block is run on its own, top to bottom, in one folder per lesson
 that name first, so a later block can `import model`. Options after the language:
 
     run=no        can't be run here (a graphics card, a cloud account, a key). The lesson has to say so
-    after=a.py    the code of a.py goes in front of this one, and what a.py prints is left out
+    after=a.py    the code of a.py (and of whatever that comes after) goes in front of this one, and what it prints is left out
     loose         the numbers differ from one machine to the next (times, sizes on disk): only check that it runs
 
 The files in public/lessons/ are there too, so open("dinosaurs.txt") and Image.open("a-picture.webp") work. Needs the packages the lessons use, so
@@ -39,13 +39,14 @@ def lesson(slug, write):
     for f in (ROOT / "public/lessons").iterdir():
         if f.suffix == ".txt" or f.name.startswith(slug) or f'"{f.name}"' in text:
             shutil.copy(f, room)
-    files, bad, edits, ran = {}, 0, [], 0
+    files, before, bad, edits, ran = {}, {}, 0, [], 0
     for i, (m, lang, meta, src) in enumerate(blocks):
         if lang not in ("python", "py"):
             continue
         name = option(meta, "file")
         if name:
             files[name] = src
+            before[name] = option(meta, "after")
             (room / name).parent.mkdir(parents=True, exist_ok=True)
             (room / name).write_text(src, encoding="utf8")
         if option(meta, "run") == "no":
@@ -57,7 +58,12 @@ def lesson(slug, write):
             print(f"✗ {slug}: after={first}, but no block above has that name")
             bad += 1
             continue
-        code = (files[first] + f"\nprint({MARK!r}, flush=True)\n" if first else "") + src
+        # a.py may itself come after something: put the whole chain in front
+        chain, step = [], first
+        while step in files and files[step] not in chain:
+            chain.insert(0, files[step])
+            step = before[step]
+        code = ("\n".join(chain) + f"\nprint({MARK!r}, flush=True)\n" if first else "") + src
         (room / "_run.py").write_text(code, encoding="utf8")
         t = time.time()
         env = {**os.environ, "OMP_NUM_THREADS": "2", "TF_CPP_MIN_LOG_LEVEL": "3", "TF_ENABLE_ONEDNN_OPTS": "0", "PYTHONWARNINGS": "ignore", "TQDM_DISABLE": "1", "HF_HUB_DISABLE_PROGRESS_BARS": "1", "TRANSFORMERS_VERBOSITY": "error"}

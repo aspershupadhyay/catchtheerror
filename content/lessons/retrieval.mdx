@@ -102,8 +102,9 @@ def find(question, best=2):
 ```python file=look.py
 from search import find
 
-for question in ["Can my poodle come in?", "I want my money back.",
-                 "Where can I eat my sandwich?", "Is there a car park?"]:
+for question in [
+        "Can my poodle come in?", "I want my money back.",
+        "Where can I eat my sandwich?", "Is there a car park?"]:
     print(question)
     for score, line in find(question):
         print(f"  {score:.2f} {line}")
@@ -134,7 +135,7 @@ Is there a car park?
     { name: "card only", at: [-0.5, -0.14], group: 0 },
     { name: "one-day ticket", at: [-0.26, -0.26], group: 0 },
     { name: "photos", at: [0.66, 0.28], group: 0 },
-    { name: "Triceratops leg", at: [0.68, -0.25], group: 0 },
+    { name: "the leg", at: [0.68, -0.25], group: 0 },
     { name: "dogs", at: [0.28, 0.59], group: 0 },
     { name: "lockers", at: [-0.18, 0.63], group: 0 },
     { name: "water and food", at: [-0.55, 0.17], group: 0 },
@@ -142,7 +143,7 @@ Is there a car park?
     { name: "visitors’ book", at: [0.39, -0.09], group: 1 },
     { name: "my poodle?", at: [0.21, 0.37], group: 2 },
     { name: "my money back?", at: [-0.26, -0.64], group: 2 },
-    { name: "my sandwich?", at: [0.31, -0.29], group: 2 },
+    { name: "a sandwich?", at: [0.31, -0.29], group: 2 },
     { name: "a car park?", at: [-0.07, 0.15], group: 2 },
   ]}
   groups={["the rules", "the visitors’ book", "questions"]}
@@ -155,7 +156,7 @@ Is there a car park?
 
 Now paste what it found into the prompt and ask. The answering model is a small open one that runs on a laptop.
 
-```python file=answer.py mark=12-13
+```python file=answer.py mark=13-14
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from search import find
 
@@ -166,26 +167,30 @@ job = ("You answer visitors to the Bone Hall, a museum. "
        "Answer in one short sentence.")
 
 def answer(question, floor=0):
-    lines = [f"- {text}" for s, text in find(question) if s >= floor]
+    lines = [f"- {text}" for score, text in find(question)
+             if score >= floor]
     if not lines:
         return "Sorry, I can't find that in our notes."
-    ask = "\n".join(["Our notes say:", *lines, "", "Using only these "
-                     f"notes, answer the visitor: {question}"])
+    ask = "\n".join([
+        "Our notes say:", *lines, "", "Using only these notes, "
+        f"answer the visitor: {question}"])
     chat = tok.apply_chat_template(
         [{"role": "system", "content": job},
          {"role": "user", "content": ask}],
         add_generation_prompt=True, tokenize=False)
     inputs = tok(chat, return_tensors="pt")
-    out = model.generate(**inputs, do_sample=False, max_new_tokens=30)
+    out = model.generate(**inputs, do_sample=False,
+                         max_new_tokens=30)
     return tok.decode(out[0, inputs.input_ids.shape[1]:],
                       skip_special_tokens=True)
 ```
 
-```python file=try_it.py mark=9-10,13
+```python file=try_it.py mark=10-11,14
 import search
 from answer import answer
 
-questions = ["Can my poodle come in?", "Where can I eat my sandwich?",
+questions = ["Can my poodle come in?",
+             "Where can I eat my sandwich?",
              "Is there a car park?"]
 for q in questions:
     print(answer(q))

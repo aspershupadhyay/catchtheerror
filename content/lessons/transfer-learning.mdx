@@ -1,0 +1,206 @@
+export const meta = {
+  slug: "transfer-learning",
+  title: "Transfer learning",
+  description:
+    "Ten photos of each flower is hopeless for a new network and plenty for a borrowed one. Swap one layer, train it in a second, and see what borrowing is worth.",
+  seo: "Transfer learning in PyTorch with ten photos of each kind",
+  question: "How do you borrow what another network already knows?",
+  answer:
+    "Take a network that has already learned to recognise things, cut off its last layer, and put a small new one in its place. The rest has learned to see edges, textures and shapes, and those are useful for nearly any photo. Only the new layer needs training, so a handful of examples and a few seconds will do.",
+  learn: [
+    "borrow a trained network and teach it something new in seconds",
+    "measure what borrowing was worth, against starting from nothing",
+    "avoid the mistake that ruins it without an error",
+  ],
+  template: "build",
+  myth: "You need thousands of photos to train a network.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Transfer learning",
+  cover: { art: "exchange", tone: "sage", title: "Borrowed eyes", kicker: "ten photos will do" },
+};
+
+<Story when="25 January 2017" source="Esteva and others, in Nature" href="https://www.nature.com/articles/nature21056">
+A network at Stanford looked at photos of moles and rashes and said which were cancer. Beside it, 21 skin doctors looked at the same photos. On both of the tests they were given, the network did as well as the doctors.
+
+It hadn’t started out in medicine. Before it saw any skin it had learned to tell 1,000 everyday things apart, from 1.28 million photos of teapots, dogs, lorries and the like. Then it was shown 129,450 photos of skin.
+</Story>
+
+What use is a teapot to a skin doctor? None. But to tell a teapot from a kettle you have to be able to see an edge, a curve, a shine, a rough patch and a smooth one. That took a million photos to learn, and it isn’t about teapots at all. Reusing it for something else is called **transfer learning**.
+
+<Guess
+  question="We’ve got ten photos each of five kinds of flower, 50 in all. A new network that trains on those gets 54 out of 100 new photos right. How many does a borrowed one get?"
+  min={0}
+  max={100}
+  start={54}
+  answer={77}
+  explain="77, and it trained for about a second. With 50 photos, the new one is still working out what an edge is."
+/>
+
+## The photos
+
+There are 3,670 of them, taken by all sorts of people and free to use. Before you decide that ten of each ought to be enough, look at three that all have the same label:
+
+<Photos
+  label="Dandelion, dandelion, dandelion"
+  items={[
+    { src: "/lessons/transfer-learning-yellow.webp", alt: "A bright yellow dandelion flower against a pale grey background", w: 240, h: 240, note: "In flower" },
+    { src: "/lessons/transfer-learning-white.webp", alt: "A round white dandelion seed head against green grass", w: 240, h: 240, note: "A week later" },
+    { src: "/lessons/transfer-learning-bee.webp", alt: "A close-up of a bee’s face, covering most of a yellow flower", w: 240, h: 240, note: "Somewhere behind the bee" },
+  ]}
+  caption="All three are among the ten that we trained on."
+  source="Basheer Tome, Manu and Jean-Raphaël Guillaumin on Flickr (CC BY 2.0)"
+/>
+
+```python file=flowers.py
+import tarfile
+import urllib.request
+from pathlib import Path
+from torchvision import datasets, models
+
+where = ("https://storage.googleapis.com/download.tensorflow.org"
+         "/example_images/flower_photos.tgz")
+if not Path("flower_photos").exists():
+    file, _ = urllib.request.urlretrieve(where)
+    tarfile.open(file).extractall(filter="data")
+
+kind = models.ResNet18_Weights.DEFAULT
+photos = datasets.ImageFolder("flower_photos", kind.transforms())
+print(len(photos), photos.classes)
+```
+
+```output
+3670 ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips']
+```
+
+`kind.transforms()` cuts and scales each photo exactly as the borrowed network is used to. Keep an eye on that. It comes back later.
+
+## Take its last layer off
+
+ResNet-18 has 11.7 million numbers in it. At the end there’s a layer that turns what it noticed into scores for its 1,000 things. We don’t need those, so off it comes.
+
+<Blocks
+  label="A borrowed network with a new job"
+  open={1}
+  parts={[
+    { name: "A photo", note: "224 dots across, as it’s used to." },
+    { name: "Borrowed: 17 layers", note: "11.2 million numbers, and we don’t touch one of them. They turn any photo into a list of 512 numbers: how much edge, how much fur, how much yellow, and hundreds of things nobody has a name for." },
+    { name: "New: one layer", key: true, note: "512 numbers in, 5 scores out. That’s 2,565 numbers to train, and it starts from random." },
+    { name: "Daisy, dandelion, rose, sunflower or tulip", note: "The biggest score wins." },
+  ]}
+  caption="The part we train is less than a four-thousandth of the whole. It’s one row of ordinary neurons."
+/>
+
+And because the borrowed part never changes, it will say the same thing about a photo every time. So each photo only has to go through it once. Keep the 512 numbers and throw away the photo.
+
+```python file=borrow.py after=flowers.py mark=5
+import torch
+from torch import nn
+
+net = models.resnet18(weights=kind).eval()
+net.fc = nn.Identity()  # take its last layer off
+
+def look(which):
+    with torch.no_grad():
+        return net(torch.stack([photos[i][0] for i in which]))
+
+torch.manual_seed(1)
+kinds = torch.tensor(photos.targets)
+mixed = [torch.where(kinds == k)[0][torch.randperm(600)]
+         for k in range(5)]
+few = torch.cat([m[:10] for m in mixed])     # ten of each
+new = torch.cat([m[10:60] for m in mixed])   # fifty others
+seen, unseen = look(few), look(new)
+print(seen.shape)
+```
+
+```output
+torch.Size([50, 512])
+```
+
+Fifty rows of 512 numbers. That’s the whole training set now, and training on it is nothing:
+
+```python file=last.py after=borrow.py
+last = nn.Linear(512, 5)
+adam = torch.optim.AdamW(last.parameters(), lr=0.003)
+for step in range(300):
+    loss = nn.functional.cross_entropy(last(seen), kinds[few])
+    adam.zero_grad()
+    loss.backward()
+    adam.step()
+
+right = last(unseen).argmax(1) == kinds[new]
+print(f"{right.float().mean():.0%} of new photos")
+```
+
+```output
+75% of new photos
+```
+
+Most of the wait was the photos going through. The training itself was over in about a second. (Which ten you happen to pick matters. Over five different tens, we got 77 on average.)
+
+## What was that worth?
+
+We gave both kinds of network more and more photos. The new one is a small network of the sort you built for [CIFAR-10](/learn/ai/cifar-10), trained for 400 steps every time.
+
+<LineChart
+  label="New flowers right, out of 100"
+  series={[
+    { name: "borrowed", data: [[5, 69.2], [10, 76.9], [20, 80.6], [50, 85.3], [100, 86.9], [200, 88]] },
+    { name: "from nothing", data: [[5, 51.1], [10, 54.5], [20, 59.6], [50, 63.5], [100, 71.4], [200, 72.4]] },
+  ]}
+  x="photos of each kind"
+  y="right"
+  digits={0}
+  from={0}
+  to={100}
+  caption="Tested on 100 others of each kind. With ten of each, the borrowed one is already past where the new one gets with 200."
+/>
+
+Is it what the network learned that helps, or only the way it’s built? You can check. Take the same ResNet, fill it with random numbers and borrow *that*. With ten photos of each it gets 38. So it’s the learning.
+
+<Key>A trained network has two halves: seeing, and naming. Keep the seeing, and teach it new names.</Key>
+
+## When it’s worth less
+
+It depends on how far you are from what it has seen. Flowers are close to home. (One of its 1,000 things is a daisy.) So we tried something it had certainly never been shown: photos of fields, rivers and factories, taken from a satellite.
+
+<DataTable
+  cols={["Ten photos of each", "From nothing", "Borrowed", "Gain"]}
+  rows={[
+    ["Five kinds of flower", "54%", "77%", "+23"],
+    ["Ten kinds of land, from space", "68%", "76%", "+8"],
+  ]}
+  caption="It still helps. But a forest seen from orbit is a green square, and you don’t need a million photos to learn green."
+/>
+
+And borrowed eyes have their own blind spots. In 2022 another Stanford group tested an algorithm built like the one in the story on photos of 656 skin problems, chosen so that people with dark skin were properly represented. A score of 1 is perfect and 0.5 is tossing a coin. On its own photos it had scored 0.88. On these it got 0.56, and on dark skin 0.50.
+
+<Mistake title="“You need thousands of photos to train a network.”">
+Somebody does. They’ve been taken, and somebody else has paid for the training. What you need is enough to teach the last step, and enough *more*, kept back, to find out if it worked. If you’ve got 100 photos, don’t spend them all on training.
+</Mistake>
+
+<AtWork>
+When a borrowed network does badly for no reason, look at how the photos go in. We ran ours again and forgot to divide the pixels by 255. There was no error and it trained as usual, and it got 36 right where it should have had 75. It had learned from numbers between about −2 and 2, and we were shouting at it. Always use the transforms that came with the weights.
+
+Then start small. The last layer on its own takes an afternoon, photos included, and tells you if the job can be done. If it’s nearly good enough, let [more of the network change](/learn/ai/fine-tuning-images). That’s what they did at Stanford.
+</AtWork>
+
+<Quiz
+  question="You want to sort X-rays of hands, and you’ve only got 60. A colleague says a network trained on holiday photos can’t help, because it’s never seen an X-ray. What do you do?"
+  options={[
+    "Agree, and collect more X-rays before you start",
+    "Try it on 30, and keep 30 back to see how it does",
+    "Train on all 60, since you’ve got so few",
+  ]}
+  answer={1}
+  explain="They might be right: X-rays are a long way from holiday photos, and the gain may be small. It’s a couple of hours’ work to find out. But with nothing kept back you’d have a network and no idea if it works, and on something like this that’s worse than not having one."
+/>
+
+<Sources>
+- Andre Esteva and others, [Dermatologist-level classification of skin cancer with deep neural networks](https://www.nature.com/articles/nature21056) (2017): the 21 doctors. The 1.28 million photos are in the [full paper](https://cs.stanford.edu/people/esteva/home/assets/nature_skincancer.pdf).
+- Roxana Daneshjou and others, [Disparities in Dermatology AI Performance on a Diverse, Curated Clinical Image Set](https://arxiv.org/abs/2203.08807) (2022): 0.88, 0.56 and 0.50.
+- Jason Yosinski and others, [How transferable are features in deep neural networks?](https://arxiv.org/abs/1411.1792) (2014): early layers suit nearly anything, late ones belong to the job.
+- The TensorFlow team, [flower photos](https://storage.googleapis.com/download.tensorflow.org/example_images/flower_photos.tgz): CC BY, with everybody’s name in the file. The satellite photos are [EuroSAT](https://arxiv.org/abs/1709.00029). All the scores are ours.
+</Sources>

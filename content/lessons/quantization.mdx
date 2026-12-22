@@ -1,0 +1,186 @@
+export const meta = {
+  slug: "quantization",
+  title: "Quantization",
+  description:
+    "Round every number in a model to one of 15 values and it still works. Turn the bits down on our own AI until it breaks, then do the rounding by hand.",
+  seo: "Quantization explained: how big models fit on a laptop",
+  question: "How do models shrink enough to run on a laptop?",
+  answer:
+    "By storing each number in fewer bits. Pick a step size for every small group of numbers, and keep how many steps each one is instead of the number itself. At 8 bits you can’t tell the difference. Around 4 bits a model is a quarter of the size and nearly as good.",
+  learn: [
+    "round a row of a model’s numbers by hand, and back",
+    "work out in your head if a model fits your computer",
+    "pick from a list of files called things like Q4_K_M",
+  ],
+  template: "idea",
+  myth: "Half the bits, half as clever.",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Quantization",
+  cover: { art: "shares", tone: "rose", title: "4 bits", kicker: "and it still talks" },
+};
+
+<Story when="10 March 2023" source="Simon Willison, who tried it that night" href="https://simonwillison.net/2023/Mar/11/llama/">
+Meta had just given researchers a language model called LLaMA. Running something like that usually meant several graphics cards at $8,000 or more each. Then Georgi Gerganov, a programmer in Sofia, Bulgaria, put a small program online that ran it on a MacBook. “This was hacked in an evening,” his notes said. “I have no idea if it works correctly.”
+
+It worked. Within two days somebody had it going on a Raspberry Pi, a computer the size of a bank card. It took about ten seconds to think of each token.
+</Story>
+
+The trick was in his notes too: “4-bit quantization”. **Quantization** is rounding. You take each number in the model and make do with less of it. The question is how much you can throw away.
+
+<Guess
+  question="Each number in our dinosaur AI takes 32 bits. How few can you get away with before it writes rubbish?"
+  min={1}
+  max={32}
+  start={16}
+  unit=" bits"
+  answer={3}
+  explain="At 4 bits you’d struggle to spot the difference. At 3 it’s a bit worse and still writes dinosaurs. At 2 it falls apart. Three bits can only tell eight things apart, and that’s enough to come up with Angalosaurus."
+/>
+
+## Turn it down until it breaks
+
+Think of a ruler. With 32 bits its marks are so close together that you’d never see a gap. Take bits away and the marks spread out, and every number in the model has to move to the nearest one. This is our own small GPT, [fine-tuned](/learn/ai/fine-tuning-settings) on dinosaurs, with all its numbers moved.
+
+<Knob
+  label="Where the model’s numbers end up"
+  knob="Bits for each number"
+  start={3}
+  stops={[
+    { at: "32", data: [[-0.27, -0.27], [0.27, 0.27]], says: "32 bits. Score 1.567. It writes angalosaurus, anitacaris, mesaversaurus." },
+    { at: "8", data: [[-0.27, -0.27], [0.27, 0.27]], says: "8 bits, 255 marks on the ruler, too fine to draw. Score 1.567. Exactly the same names." },
+    { at: "5", data: [[-0.27, -0.27], [-0.261, -0.27], [-0.261, -0.252], [-0.243, -0.252], [-0.243, -0.234], [-0.225, -0.234], [-0.225, -0.216], [-0.207, -0.216], [-0.207, -0.198], [-0.189, -0.198], [-0.189, -0.18], [-0.171, -0.18], [-0.171, -0.162], [-0.153, -0.162], [-0.153, -0.144], [-0.135, -0.144], [-0.135, -0.126], [-0.117, -0.126], [-0.117, -0.108], [-0.099, -0.108], [-0.099, -0.09], [-0.081, -0.09], [-0.081, -0.072], [-0.063, -0.072], [-0.063, -0.054], [-0.045, -0.054], [-0.045, -0.036], [-0.027, -0.036], [-0.027, -0.018], [-0.009, -0.018], [-0.009, 0.0], [0.009, 0.0], [0.009, 0.018], [0.027, 0.018], [0.027, 0.036], [0.045, 0.036], [0.045, 0.054], [0.063, 0.054], [0.063, 0.072], [0.081, 0.072], [0.081, 0.09], [0.099, 0.09], [0.099, 0.108], [0.117, 0.108], [0.117, 0.126], [0.135, 0.126], [0.135, 0.144], [0.153, 0.144], [0.153, 0.162], [0.171, 0.162], [0.171, 0.18], [0.189, 0.18], [0.189, 0.198], [0.207, 0.198], [0.207, 0.216], [0.225, 0.216], [0.225, 0.234], [0.243, 0.234], [0.243, 0.252], [0.261, 0.252], [0.261, 0.27], [0.27, 0.27]], says: "5 bits, 31 marks. Score 1.570. Angalosaurus, anitacaris, mesaversaurus." },
+    { at: "4", data: [[-0.27, -0.27], [-0.251, -0.27], [-0.251, -0.231], [-0.212, -0.231], [-0.212, -0.193], [-0.174, -0.193], [-0.174, -0.154], [-0.135, -0.154], [-0.135, -0.116], [-0.096, -0.116], [-0.096, -0.077], [-0.058, -0.077], [-0.058, -0.039], [-0.019, -0.039], [-0.019, 0.0], [0.019, 0.0], [0.019, 0.039], [0.058, 0.039], [0.058, 0.077], [0.096, 0.077], [0.096, 0.116], [0.135, 0.116], [0.135, 0.154], [0.174, 0.154], [0.174, 0.193], [0.212, 0.193], [0.212, 0.231], [0.251, 0.231], [0.251, 0.27], [0.27, 0.27]], says: "4 bits, 15 marks. Score 1.575. Angalosaurus, anihacaris, mesaviraceratops." },
+    { at: "3", data: [[-0.27, -0.27], [-0.225, -0.27], [-0.225, -0.18], [-0.135, -0.18], [-0.135, -0.09], [-0.045, -0.09], [-0.045, 0.0], [0.045, 0.0], [0.045, 0.09], [0.135, 0.09], [0.135, 0.18], [0.225, 0.18], [0.225, 0.27], [0.27, 0.27]], says: "3 bits, 7 marks. Score 1.647. Angalosaurus, aerypteryx, meravorpelia." },
+    { at: "2", data: [[-0.27, -0.27], [-0.135, -0.27], [-0.135, 0.0], [0.135, 0.0], [0.135, 0.27], [0.27, 0.27]], says: "2 bits, 3 marks: down, nothing or up. Score 2.726. Anizagla, confeishicarougme, pavemptaiatenoda." }
+  ]}
+  base={{ name: "no rounding", data: [[-0.27, -0.27], [0.27, 0.27]] }}
+  x="the number before"
+  y="and after"
+  caption="Flat stretches are numbers that were different and aren’t any more. The names are the first three it writes, always from the same roll of the dice."
+/>
+
+*Angalosaurus* comes through all the way down to 3 bits. The others wobble first, and then they’re different animals.
+
+<LineChart
+  label="Our AI’s score as the bits go"
+  data={[[2, 2.726], [3, 1.647], [4, 1.575], [5, 1.570], [6, 1.570], [8, 1.567]]}
+  x="bits for each number"
+  y="loss, lower is better"
+  digits={1}
+  from={1.4}
+  to={3}
+  note={{ at: 4, text: "4 bits: 1.575, against 1.567 at 32" }}
+  caption="Flat, flat, flat, then a cliff. No idea at all would score 3.3."
+/>
+
+## Do it by hand
+
+Here are eight real numbers from inside it. Four bits gives you whole numbers from −7 to 7, if you leave one spare. So find the biggest number in the row, make that 7, and everything else falls into place.
+
+```python file=by_hand.py mark=3-4
+row = [-0.18, 0.09, -0.02, 0.06, -0.10, 0.11, 0.05, 0.27]
+
+step = max(abs(x) for x in row) / 7
+small = [round(x / step) for x in row]
+back = [round(n * step, 2) for n in small]
+
+print(f"one step is {step:.3f}")
+print("keep: ", small)
+print("later:", back)
+```
+
+```output
+one step is 0.039
+keep:  [-5, 2, -1, 2, -3, 3, 1, 7]
+later: [-0.19, 0.08, -0.04, 0.08, -0.12, 0.12, 0.04, 0.27]
+```
+
+You keep the small whole numbers and one step size. Later you multiply them back. Only the biggest comes back exactly right, and none of the others is out by more than half a step.
+
+Try your own. This row’s biggest number is 0.27, so anything past that gets squashed down to it:
+
+<Bits label="One number from that row" value={0.11} formats={["fp32", "int8", "int4"]} range={0.27} caption="The 32-bit version spends most of its bits on digits that never mattered. The 4-bit one lands on the nearest of 15 marks." />
+
+## The step size is the hard part
+
+One enormous number ruins a row. It sets the step, the marks go miles apart, and everybody else rounds to nothing. So good programs don’t use one step for the whole grid. They cut it into blocks, often of 32 numbers, and give each block its own.
+
+Here’s that on a real chat model with 135 million numbers. The lit line cuts it into blocks.
+
+```python file=shrink.py mark=12
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+name = "HuggingFaceTB/SmolLM2-135M-Instruct"
+tok = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name).float()
+grids = [p for p in model.parameters() if p.dim() == 2]
+full = [p.detach().clone() for p in grids]
+
+def shrink(grid, bits, block):
+    top = 2 ** (bits - 1) - 1
+    rows = grid.reshape(-1, block)
+    step = rows.abs().amax(1, keepdim=True) / top + 1e-12
+    return ((rows / step).round() * step).reshape(grid.shape)
+
+ask = tok.apply_chat_template(
+    [{"role": "user", "content": "What is a dinosaur?"}],
+    add_generation_prompt=True, return_tensors="pt", return_dict=True)
+for bits, block in [(8, 32), (4, 576), (4, 32), (3, 32)]:
+    for p, w in zip(grids, full):
+        p.data = shrink(w, bits, block)
+    out = model.generate(**ask, do_sample=False, max_new_tokens=14)
+    print(f"{bits} bits, a step for every {block} numbers:")
+    print("  ", tok.decode(out[0, ask["input_ids"].shape[1]:]))
+```
+
+```output
+8 bits, a step for every 32 numbers:
+   A dinosaur is a prehistoric creature that lived during the Mesozoic Era,
+4 bits, a step for every 576 numbers:
+   I am a creature, a creature, a creature, and a creature
+4 bits, a step for every 32 numbers:
+   Dinosaurs are a diverse group of animals that are often mistaken for dinosaurs
+3 bits, a step for every 32 numbers:
+   """"""""""""""
+```
+
+That first reply is the one it gives at full size, letter for letter. The second has the same bits as the third, and one step for each whole row of 576 numbers. It’s having some kind of breakdown. Smaller blocks get it talking in sentences again, though dinosaurs being mistaken for dinosaurs isn’t much of a fact. At 3 bits it types quotation marks until somebody stops it.
+
+The blocks aren’t free. Each one needs its step written down beside it, so a “4-bit” file really comes to about 4.5 bits a number. Proper tools also choose their steps more cleverly than our five lines do, and their 4 bits are better than ours.
+
+<Key>Store how many steps, and keep the step. Four bits is about as low as you can go before a model starts to forget how to talk.</Key>
+
+<Mistake title="“Half the bits, half as clever.”">
+It would be true if every digit mattered. Our AI went from 32 bits to 8 and its score didn’t change in the third decimal place. A model’s answer comes from thousands of small numbers added together, and the rounding errors go both ways and mostly cancel. That works until the steps are as big as the numbers themselves, and then it stops working all at once.
+</Mistake>
+
+In 2022, Tim Dettmers and Luke Zettlemoyer ran more than 35,000 tests on this with models of up to 176 billion numbers. If you have so many gigabytes and no more, they asked, do you want a small model kept carefully or a big one kept roughly? Nearly every time it was the big one, at 4 bits.
+
+<AtWork>
+Here’s the sum to do before you download anything. **Billions of numbers × bits ÷ 8 = gigabytes.** With 27 billion numbers at 16 bits that’s 54, and at 5 bits it’s 17. A real one, Qwen3.6-27B from April 2026, is 55.6 GB as it came out and 16.8 GB shrunk. Leave a few more free for [its notes](/learn/ai/serving-a-language-model).
+
+You’ll find a list of files with names like Q8_0, Q4_K_M and Q2_K. The digit after the Q is the bits, near enough. Start with Q4_K_M. If it makes slips, go up to Q5 or Q6 before you go looking for another model. And try it on [your own questions](/learn/ai/writing-evals), the hard ones included, because small talk isn’t what breaks first.
+</AtWork>
+
+<Quiz
+  question="You have 8 GB free. You can run a model with 7 billion numbers at 8 bits, or one with 14 billion at 4 bits. Which should you try first?"
+  options={[
+    "The 7 billion one, because its numbers are kept more exactly",
+    "The 14 billion one at 4 bits",
+    "Neither, because they won’t fit",
+  ]}
+  answer={1}
+  explain="They’re the same size, about 7 GB each. More numbers kept roughly usually beats fewer kept exactly, down to around 4 bits. At 3 bits it’s a gamble, and at 2 the bigger one would probably lose."
+/>
+
+<Sources>
+- Simon Willison, [Large language models are having their Stable Diffusion moment](https://simonwillison.net/2023/Mar/11/llama/) (2023): the first weekend of llama.cpp, Raspberry Pi included.
+- Simon Willison, [ggml.ai joins Hugging Face](https://simonwillison.net/2026/Feb/20/ggmlai-joins-hugging-face/) (2026): what Gerganov’s first notes said about the evening it took.
+- Simon Willison, [Qwen3.6-27B](https://simonwillison.net/2026/Apr/22/qwen36-27b/) (2026): the two file sizes.
+- Tim Dettmers and Luke Zettlemoyer, [The case for 4-bit precision: k-bit Inference Scaling Laws](https://arxiv.org/abs/2212.09720) (2022): the 35,000 tests, and why small blocks help.
+- Hugging Face, [GGUF](https://huggingface.co/docs/hub/en/gguf): what the letters and digits in the file names mean, block by block.
+- Hugging Face, [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct): the chat model we squashed. The dinosaur AI and its scores are ours.
+</Sources>
