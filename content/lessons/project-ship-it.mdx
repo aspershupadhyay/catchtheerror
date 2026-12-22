@@ -45,7 +45,7 @@ You can’t plan for that. You can have something online that’s easy to change
     { name: "One app, three tests", note: "It checks the question, asks the model, and says which version answered." },
     { name: "Two images", note: "The same app with a different model inside. The model travels with the code, so going back takes both back." },
     { name: "Three copies of version 1", note: "Kubernetes keeps it at three." },
-    { name: "One copy of version 2 beside them", note: "It gets one question in four until you’ve seen enough.", key: true },
+    { name: "One copy of version 2", note: "It runs beside the other three and gets one question in four, until you’ve seen enough.", key: true },
     { name: "Everyone on version 2", note: "One copy at a time, and nobody’s request is lost." },
     { name: "Counters and a bell", note: "What people type is counted, so you’ll hear when it stops looking like dinosaurs. That’s what brings you back to the top." },
   ]}
@@ -191,14 +191,16 @@ def test_it_refuses_what_it_cannot_read():
 
 ```console
 $ MODEL=v1 pytest -q
-3 passed in 1.71s
+3 passed in 1.74s
 $ MODEL=v2 pytest -q
-3 passed in 1.40s
+3 passed in 2.29s
 ```
 
 The second test is there because an earlier version of ours fell over on it. Every bug you meet from now on should leave a test like that behind.
 
 ## 3. Pack it, and put version 1 up
+
+The three lit lines put one model in each image. `requirements.txt` holds numpy, fastapi, uvicorn and prometheus-client, each with its exact version.
 
 ```dockerfile file=Dockerfile mark=5-7
 FROM python:3.14-slim
@@ -253,7 +255,7 @@ It’s online. That’s version 1 answering, and you can tell. `$SERVER` is the 
 
 ## 4. Let version 2 in beside it
 
-Copy `names.yaml` to `next.yaml`, leave off the part after the `---`, and change four lines:
+Copy `names.yaml` to `next.yaml`, leave off the part after the `---`, and change five lines:
 
 ```diff file=next.yaml
 -metadata: {name: names}
@@ -307,7 +309,7 @@ v2: 102 answers, 105 ms
 failed: 0
 ```
 
-A hundred answers, no failures, and no slower. (Most of that tenth of a second was our computer being busy.) If one in five had failed, as in [the deploys lesson](/learn/ai/automatic-deploys), you’d delete `next.yaml` here and a quarter of people would have had a bad few minutes.
+A hundred answers, no failures, and no slower. (Most of that tenth of a second was our computer being busy.) If one in five had failed, as in [the deploys lesson](/learn/ai/automatic-deploys), you’d take `next.yaml` away again here, and about one visitor in twenty would have seen an error.
 
 ## 5. Everyone over, and everyone back
 
@@ -315,7 +317,7 @@ A hundred answers, no failures, and no slower. (Most of that tenth of a second w
 $ kubectl set image deploy/names api=names:v2
 deployment.apps/names image updated
 $ kubectl delete -f next.yaml
-deployment.apps "names-next" deleted
+deployment.apps "names-next" deleted from default namespace
 $ kubectl rollout undo deploy/names
 deployment.apps/names rolled back
 ```

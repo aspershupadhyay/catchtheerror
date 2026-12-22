@@ -1,0 +1,183 @@
+export const meta = {
+  slug: "time-series-forecasting",
+  title: "Time-series forecasting",
+  description:
+    "Forecast real flu figures with a small Keras network, slide the forecast further ahead, and find the week where it stops being better than a calendar.",
+  seo: "Time-series forecasting in Keras, tested honestly",
+  question: "How far ahead can you forecast before it’s a guess?",
+  answer:
+    "As far as you still beat the laziest guesses: “same as now”, and “the usual for this time of year”. For weekly flu figures a small network is well ahead of both for about a month. By ten weeks, it’s no better than a calendar.",
+  learn: [
+    "test a forecast against the guesses that cost nothing",
+    "train a network to look several weeks ahead",
+    "spot a forecast that only looks good on a chart",
+  ],
+  template: "build",
+  myth: "The forecast line follows the real one, so it’s a good forecast.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "Time-series forecasting",
+  cover: { art: "decay", tone: "sage", title: "How far ahead?", kicker: "beat the lazy guess first" },
+};
+
+<Story when="February 2013" source="Lazer and others, The Parable of Google Flu" href="https://gking.harvard.edu/files/gking/files/0314policyforumff.pdf">
+Google had worked out how much flu there was from what people typed into its search box. It had 50 million search terms to choose from, and it was the best-known example of what big data could do. Then the science magazine *Nature* noticed it was reporting more than twice as many cases as the doctors were.
+
+Four researchers went back through its record. It had guessed too high in 100 of the last 108 weeks. And they found something that would have done better at telling you how much flu there was today: the doctors’ own figures from three weeks ago.
+</Story>
+
+That’s the first thing to ask of any forecast. Does it beat the laziest guess you can think of? You’re going to build one for the same flu figures, and see how far ahead it’s worth listening to.
+
+<Guess
+  question="We trained a small network on twelve years of weekly flu figures from the United States. How many weeks ahead can it look before a calendar, saying “the usual for this time of year”, does just as well?"
+  min={1}
+  max={52}
+  answer={10}
+  unit=" weeks"
+  explain="For the first month it’s well ahead. The gap closes a little every week, and by ten there’s nothing in it. What the network has learned about ten weeks’ time is, more or less, a calendar."
+/>
+
+## Two guesses that cost nothing
+
+The figures come from the American health service, the CDC: every week, out of everybody who saw a doctor, how many had a fever with a cough or a sore throat. It’s usually between 1 and 5 in a hundred. Download them, and score both lazy guesses.
+
+```python file=flu.py mark=13-14,20-21
+import json
+import urllib.request
+import numpy as np
+
+URL = ("https://api.delphi.cmu.edu/epidata/fluview/"
+       "?regions=nat&epiweeks=200340-202007")
+rows = json.load(urllib.request.urlopen(URL))["epidata"]
+share = np.array([row["wili"] for row in rows])
+week = np.array([row["epiweek"] % 100 for row in rows])
+
+new = 620                  # learn from the weeks before this one
+past, when = share[:new], week[:new]
+usual = np.array([past[when == w].mean() for w in range(1, 54)])
+usual = usual[week - 1]
+
+def miss(guess):
+    return abs(guess - share[new:]).mean()
+
+print("weeks   same as now   usual")
+for ahead in [1, 2, 3, 4, 6, 8, 10]:
+    now = share[new - ahead:-ahead]
+    print(f"{ahead:5} {miss(now):13.2f} {miss(usual[new:]):7.2f}")
+```
+
+```output
+X
+```
+
+The numbers are how far out each guess was, on average, in the same units as the figures. “Same as now” is very hard to beat for a week or two and hopeless after a month. “The usual” is out by 0.60 however far ahead you ask, because a calendar doesn’t care.
+
+Those are your two bars to clear. Anything that can’t is worse than free.
+
+## Now the network
+
+It gets the last ten weeks and the time of year, and answers with the next twelve weeks all at once. The time of year goes in as a point on a circle, so that late December is next to early January.
+
+```python file=network.py after=flu.py mark=5-6,9
+import keras
+
+level = np.log(share)
+turn = 2 * np.pi * week / 52.2
+def seen(i):
+    return [*level[i - 9:i + 1], np.sin(turn[i]), np.cos(turn[i])]
+
+old = range(9, new - 12)
+x = np.array([seen(i) for i in old])
+y = np.array([level[i + 1:i + 13] - level[i] for i in old])
+
+keras.utils.set_random_seed(0)
+model = keras.Sequential([
+    keras.layers.Dense(64, "relu"), keras.layers.Dense(64, "relu"),
+    keras.layers.Dense(12)])
+model.compile("adam", "mae")
+model.fit(x, y, epochs=60, batch_size=64, verbose=0)
+
+for ahead in [1, 2, 3, 4, 6, 8, 10]:
+    start = range(new - ahead, len(share) - ahead)
+    x = np.array([seen(i) for i in start])
+    change = model.predict(x, verbose=0)[:, ahead - 1]
+    print(f"{ahead:2} ahead: {miss(share[start] * np.exp(change)):.2f}")
+```
+
+```output
+Y
+```
+
+<LineChart
+  label="How far out, for each week further ahead"
+  series={[
+    { name: "the network", data: [[1,0.17],[2,0.3],[3,0.36],[4,0.42],[5,0.46],[6,0.51],[7,0.53],[8,0.56],[9,0.58],[10,0.59],[11,0.6],[12,0.57]] },
+    { name: "same as now", data: [[1,0.22],[2,0.4],[3,0.55],[4,0.7],[5,0.83],[6,0.96],[7,1.1],[8,1.22],[9,1.33],[10,1.43],[11,1.51],[12,1.59]] },
+  ]}
+  x="weeks ahead"
+  y="average miss"
+  digits={1}
+  from={0}
+  to={1.6}
+  note={{ at: 10, text: "From here the calendar’s as good: 0.60" }}
+  caption="Tested on 235 weeks the network never trained on, from August 2015 to February 2020."
+  source="CDC ILINet through Carnegie Mellon’s Delphi group. The forecasts are ours"
+/>
+
+## What it looks like from the inside
+
+This is one of those winters, 2017 to 2018, and it was a bad one. The still line is what happened. The other one is what the network had said so many weeks before. Slide it further ahead.
+
+<Knob
+  label="The same winter, seen from further away"
+  knob="Said"
+  base={{ name: "what happened", data: [[0,1.3],[1,1.3],[2,1.3],[3,1.5],[4,1.7],[5,1.9],[6,2.1],[7,2.3],[8,2.3],[9,2.6],[10,3.4],[11,4.7],[12,5.7],[13,5.7],[14,5.9],[15,6.5],[16,7.2],[17,7.5],[18,7.4],[19,6.4],[20,5.0],[21,3.7],[22,3.2],[23,2.8],[24,2.5],[25,2.4],[26,2.1],[27,1.8],[28,1.6],[29,1.5],[30,1.5],[31,1.3],[32,1.2]] }}
+  stops={[
+    { at: "1 week ahead", data: [[0,1.3],[1,1.4],[2,1.4],[3,1.4],[4,1.6],[5,2.0],[6,2.2],[7,2.5],[8,2.8],[9,2.7],[10,3.0],[11,3.8],[12,5.0],[13,5.9],[14,5.8],[15,5.8],[16,6.2],[17,6.6],[18,6.8],[19,6.4],[20,5.4],[21,4.2],[22,3.2],[23,2.7],[24,2.4],[25,2.1],[26,2.1],[27,1.9],[28,1.6],[29,1.5],[30,1.5],[31,1.5],[32,1.3]], says: "Out by 0.3 on average this winter, and it looks superb. Look closer: it’s mostly last week’s line, moved along by one." },
+    { at: "2 weeks ahead", data: [[0,1.2],[1,1.3],[2,1.4],[3,1.5],[4,1.5],[5,1.8],[6,2.1],[7,2.4],[8,2.8],[9,3.2],[10,3.2],[11,3.5],[12,4.3],[13,5.0],[14,5.5],[15,5.3],[16,5.1],[17,5.2],[18,5.4],[19,5.3],[20,4.7],[21,3.9],[22,3.2],[23,2.5],[24,2.1],[25,1.9],[26,1.8],[27,1.8],[28,1.6],[29,1.5],[30,1.4],[31,1.4],[32,1.4]], says: "Out by 0.5. It sees the climb, and it has the top at 5.5% in place of 7.5%." },
+    { at: "4 weeks ahead", data: [[0,1.2],[1,1.3],[2,1.3],[3,1.4],[4,1.5],[5,1.6],[6,1.7],[7,2.0],[8,2.4],[9,2.7],[10,3.1],[11,3.4],[12,3.4],[13,3.6],[14,4.1],[15,4.5],[16,4.7],[17,4.3],[18,3.9],[19,3.8],[20,3.7],[21,3.3],[22,3.0],[23,2.6],[24,2.2],[25,1.8],[26,1.7],[27,1.6],[28,1.5],[29,1.6],[30,1.5],[31,1.4],[32,1.3]], says: "Out by 0.8. A month ahead, it knew a rise was coming and not how bad it would be." },
+    { at: "8 weeks ahead", data: [[0,1.2],[1,1.3],[2,1.4],[3,1.5],[4,1.6],[5,1.6],[6,1.7],[7,1.9],[8,2.1],[9,2.2],[10,2.4],[11,3.0],[12,3.5],[13,3.7],[14,3.9],[15,4.1],[16,4.0],[17,3.9],[18,3.7],[19,3.0],[20,2.7],[21,2.3],[22,2.1],[23,1.9],[24,1.7],[25,1.5],[26,1.3],[27,1.3],[28,1.2],[29,1.2],[30,1.1],[31,1.2],[32,1.2]], says: "Out by 1.1. Two months ahead, it draws an ordinary winter." },
+    { at: "12 weeks ahead", data: [[0,1.1],[1,1.2],[2,1.3],[3,1.4],[4,1.5],[5,1.6],[6,1.8],[7,1.9],[8,2.0],[9,2.1],[10,2.2],[11,2.6],[12,2.9],[13,3.2],[14,3.6],[15,4.2],[16,4.4],[17,4.2],[18,3.8],[19,3.4],[20,3.1],[21,2.7],[22,2.3],[23,2.1],[24,1.8],[25,1.6],[26,1.4],[27,1.4],[28,1.3],[29,1.1],[30,1.0],[31,1.0],[32,1.0]], says: "Out by 1.1. This is what most winters look like, and it’s all anybody could have told you in October." }
+  ]}
+  x="weeks since the start of October 2017"
+  y="% of doctor visits"
+  from={0}
+  to={8}
+  caption="It never says “a terrible winter”, because nothing in October looks like one. What fades as you slide is everything that made this year different."
+/>
+
+<Key>A forecast is worth what it adds to the lazy guess. Past the point where it adds nothing, you’re reading a calendar.</Key>
+
+<Mistake title="“The line follows the real one, so it’s a good forecast.”">
+At one week ahead nearly anything looks good on a chart. Copy last week’s figure and you get the same line, one step late, and nobody can see one step. Ours really is better, 0.17 against 0.22, but you’d never tell by looking. Ask for the number, and for the lazy guess’s number next to it.
+</Mistake>
+
+And it’s only good while the future is like the past. We stopped testing in February 2020 on purpose. The winter after that, with everybody at home, hardly had any flu: 1.2% of visits on average. The calendar was out by more than twice its usual miss.
+
+<Note>
+You can check this one. The latest figure as we write, for the week to 12 December 2026, is 4.5%. The same network, which has learned nothing since 2015, says 4.7, 4.5, 4.3 and 3.9 for the four weeks after. If it’s wrong, it’ll probably be too low. It has been, on average, in every winter since 2022.
+</Note>
+
+<AtWork>
+Somebody has to say how many meals to cook on Thursday, how many people to put on the night shift, or how much power a town will want at six o’clock. Put “same as last week” in the first line of the report, above your model, and leave it there. In 2018 a big forecasting contest had six entries that were purely machine learning, and only one of them beat a rule that simple.
+
+The bug to look for is a shuffled split. If the test weeks are scattered in among the training weeks, the network has seen the days on either side of every answer. Split by date: learn from the past, test on the future.
+</AtWork>
+
+<Quiz
+  question="Your model forecasts tomorrow’s electricity use with an average miss of 3%. Your boss is delighted. What do you say?"
+  options={[
+    "Thank you, 97% is excellent",
+    "What’s the miss if we just say “same as this day last week”?",
+    "Let’s see if a bigger model gets it to 2%",
+  ]}
+  answer={1}
+  explain="If the lazy guess misses by 6%, you’ve halved it. If it misses by 2.5%, you’ve built something worse than a copy of last week. Three per cent means nothing until you know."
+/>
+
+<Sources>
+- David Lazer, Ryan Kennedy, Gary King and Alessandro Vespignani, [The Parable of Google Flu: Traps in Big Data Analysis](https://gking.harvard.edu/files/gking/files/0314policyforumff.pdf) (2014): the 100 weeks out of 108, and three-week-old figures doing better.
+- US Centers for Disease Control and Prevention, weekly flu-like illness, from [Carnegie Mellon’s Delphi group](https://cmu-delphi.github.io/delphi-epidata/api/fluview.html). Public domain. We read it on 22 December 2026.
+- Spyros Makridakis, Evangelos Spiliotis and Vassilios Assimakopoulos, [The M4 Competition: Results, findings, conclusion and way forward](https://ideas.repec.org/a/eee/intfor/v34y2018i4p802-808.html) (2018): the six machine learning entries.
+</Sources>

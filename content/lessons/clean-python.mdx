@@ -27,20 +27,32 @@ Soon after the New York Stock Exchange opened, 212 customers’ orders reached t
 It cost Knight more than $460 million. The program was one they’d given up using in 2003. It was still there because nobody had deleted it.
 </Story>
 
-There’s something like that in our own script. Line 6 says `# names = names[:200]  # quicker`. Take away one `#`, and it quietly trains on 200 names instead of 1,280. It has a worse problem too, and you can find it by counting.
+There’s something like that in our own script, [dino.py](/learn/ai/git-for-models). Line 6 says `# names = names[:200]  # quicker`. Take away one `#`, and it quietly trains on 200 names instead of 1,280. It has a worse problem too, and you can find it by counting.
 
 <Guess
-  question="dino.py looks back three letters. You want it to look back five. How many places in the script do you have to change?"
+  question="`dino.py` looks back three letters. You want it to look back five. How many places in the script do you have to change?"
   min={1}
   max={10}
   start={5}
   answer={4}
-  explain="The three dots at the start of each name, the 3 where the loop begins, the 3 in the slice, and a 24. That last one is three letters times eight numbers each, and nothing in the script says so."
+  explain="The three dots at the start of each name, the 3 where the loop begins, the 3 in the slice, and a `24`. That last one is three letters times eight numbers each, and nothing in the script says so."
 />
 
 ## Miss one, and it looks like a triumph
 
-We tried it: all four changes, and then each way of forgetting one.
+Here they are, in the middle of the script:
+
+```python file=dino.py mark=2-4,7 run=no
+for i, n in enumerate(names):
+    t = "..." + n + "."
+    for j in range(3, len(t)):
+        a, b = [L.index(c) for c in t[j-3:j]], L.index(t[j])
+        # … a few lines later
+m = nn.Sequential(nn.Embedding(27, 8), nn.Flatten(),
+                  nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27))
+```
+
+We made all four changes and ran it. Then we ran it again for each way of forgetting one.
 
 <DataTable
   cols={["What you forgot", "What happened"]}
@@ -74,13 +86,13 @@ Lower is better, so 1.69 is the best score this network has ever had. It’s als
   caption="With only three dots in front, the loop starts at the third letter, so nobody asks about the first two. The average falls from 1.84 to 1.66."
 />
 
-The first letter is the hardest one in most names. The model skipped the worst question in the exam and got a better mark. There was no error and no warning, only a number going down, and anybody would have been pleased.
+On average the first letter is the hardest one to guess. The model skipped the worst question in the exam and got a better mark. There was no error and no warning, only a number going down, and anybody would have been pleased.
 
 ## Say it once
 
 The cure is to write “how far back” down in one place and have everything else work it out. First, names into numbers:
 
-```python file=letters.py mark=10-12
+```python file=letters.py mark=10,12-13
 import torch
 
 LETTERS = ".abcdefghijklmnopqrstuvwxyz"  # . starts and ends names
@@ -90,7 +102,8 @@ def examples(names, back):
     """Every few letters in these names, and what came next."""
     before, after = [], []
     for name in names:
-        codes = [LETTERS.index(c) for c in "." * back + name + "."]
+        text = "." * back + name + "."
+        codes = [LETTERS.index(c) for c in text]
         for i in range(back, len(codes)):
             before.append(codes[i - back:i])
             after.append(codes[i])
@@ -179,9 +192,9 @@ score 1.83
 
 <Checkpoint
   question="Somebody wants the model to hold 128 numbers in the middle instead of 64. How many places change?"
-  options={["One: hidden, wherever the model is made", "Two: both of the nn.Linear lines", "Three: the class, the training and the score"]}
+  options={["One: `hidden`, wherever the model is made", "Two: both of the `nn.Linear` lines", "Three: the class, the training and the score"]}
   answer={0}
-  explain="NamesModel(hidden=128). The two layers both read it, so they always match."
+  explain="`NamesModel(hidden=128)`. The two layers both read it, so they always match."
 />
 
 ## Ask it once, and keep asking
@@ -215,7 +228,7 @@ def test_a_new_model_is_as_lost_as_a_guess():
 ```console
 $ pytest -q
 ...                                                                      [100%]
-3 passed in 7.02s
+3 passed in 3.70s
 ```
 
 The lit one would have caught the 1.69. The first writes a tiny example out by hand, `rex`, so you can check it with your own eyes: 18 is R, 5 is E, 24 is X. The last is the trick from [Loss](/learn/ai/loss): a model that knows nothing should score about 3.3. Nobody has to remember to look for any of these again.

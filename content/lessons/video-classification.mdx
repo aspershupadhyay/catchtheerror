@@ -27,6 +27,8 @@ Andrej Karpathy and five others, from Stanford and Google, collected a million s
 They built several networks that took in a run of frames, so they could see how things moved, and gave them a month to train. For comparison they also trained one that saw a single still at a time, and had no idea it was in a film.
 </Story>
 
+The second kind was only there to be beaten. It’s worth guessing by how much, because the answer says a lot about what a network needs from a film.
+
 <Guess
   question="The network that only saw stills got the right sport for 59% of new videos. What did the best of the networks that saw movement get?"
   min={50}
@@ -42,7 +44,7 @@ It makes sense once you think about what’s in the picture. A pool, a lane rope
 
 <Blocks
   label="Two ways to read a film"
-  open={2}
+  open={1}
   parts={[
     { name: "Eight frames", note: "You hardly ever use them all. Karpathy’s team took 20 half-second clips from each video, out of five and a half minutes on average." },
     [
@@ -105,7 +107,7 @@ def films(n):
     return film, shape, way
 ```
 
-```python file=watch.py mark=12,19
+```python file=watch.py mark=13,20
 from torch import nn
 
 def reader(inputs):
@@ -117,7 +119,8 @@ class OneByOne(nn.Module):
         super().__init__()
         self.read = reader(12 * 12)
     def forward(self, film):
-        return self.read(film.flatten(0, 1)).view(-1, 8, 2).mean(1)
+        answers = self.read(film.flatten(0, 1)).view(-1, 8, 2)
+        return answers.mean(1)
 
 class InOrder(nn.Module):
     def __init__(self):
@@ -129,6 +132,7 @@ class InOrder(nn.Module):
 
 ```python file=ask.py
 import torch
+from torch.nn.functional import cross_entropy
 from film import films
 from watch import InOrder, OneByOne
 
@@ -144,7 +148,7 @@ for ask, y, new_y in [("which shape?", shape, new_shape),
         adam = torch.optim.Adam(net.parameters(), lr=0.003)
         for step in range(400):
             b = torch.randint(0, 2000, (50,))
-            loss = torch.nn.functional.cross_entropy(net(film[b]), y[b])
+            loss = cross_entropy(net(film[b]), y[b])
             adam.zero_grad()
             loss.backward()
             adam.step()
@@ -171,7 +175,7 @@ So before you build something that watches movement, find out if your question n
   label="New films right, out of 100"
   grids={[
     {
-      top: ["one at a time", "in order", "in order, shuffled"],
+      top: ["averaged", "in order", "shuffled"],
       side: ["which shape?", "which way?"],
       rows: [[100, 100, 62], [50, 100, 51]],
       as: "heat",
@@ -180,7 +184,7 @@ So before you build something that watches movement, find out if your question n
       mark: ["1,1"],
     },
   ]}
-  caption="Shuffling can’t hurt the averaging network. The other one falls to a coin toss on “which way?”, so it really was using the order. It gets worse at shapes too: it had learned to expect the block in certain places at certain times."
+  caption="The last column is the in-order network, given shuffled films. It falls to a coin toss on “which way?”, so it really was using the order. It gets worse at shapes too: it had learned to expect things in certain places at certain times. (Shuffling does nothing to the averaging network.)"
 />
 
 People did this to real videos. In 2017 a team at MIT compared averaging eight frames with a network that keeps them in order. On YouTube clips it hardly mattered. Then they tried a set where people had been paid to film themselves doing things like “moving something closer to something”.
@@ -196,7 +200,7 @@ People did this to real videos. In 2017 a team at MIT compared averaging eight f
   caption="Right first time, out of 101, 200 and 174 kinds of action. Only the last set needs you to know what came first."
 />
 
-<Key>One frame tells you what’s there. Only the order tells you what’s happening.</Key>
+<Key>A single frame tells you what’s there. If the answer depends on what came first, the network has to see the frames in order.</Key>
 
 <Mistake title="“A video model works by watching things move.”">
 It works by whatever gets the answer right in training. If a green pitch is enough to say “football”, it’ll look at the pitch, and it’ll say football about an empty pitch as well. The people behind the last set of clips had this in mind. They asked for several different actions with the same object, so that the object couldn’t give the answer away.

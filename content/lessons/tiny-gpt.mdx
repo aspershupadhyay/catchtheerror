@@ -1,0 +1,304 @@
+export const meta = {
+  slug: "tiny-gpt",
+  title: "Build a tiny GPT",
+  description:
+    "All the parts of ChatGPT’s design in about 110 lines: build it, train it on dinosaur names, let it write, and find out why being 30 times bigger didn’t help.",
+  seo: "Build a tiny GPT from scratch in PyTorch, on a laptop",
+  question: "Can you build a working language model in a few hundred lines?",
+  answer:
+    "Yes, in about 110 lines of PyTorch: turn letters into numbers, look them up in two tables, send them through a couple of transformer blocks, and score what comes next. It trains on an ordinary computer in a minute or so. The hard part is having enough for it to read.",
+  learn: [
+    "put a whole transformer together and train it",
+    "make it write, one letter at a time",
+    "tell when a model needs more reading, and when it needs more numbers",
+  ],
+  template: "build",
+  myth: "A bigger, cleverer model is always better.",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "A tiny GPT",
+  cover: { art: "pieces", tone: "clay", title: "Tiny GPT", kicker: "about 110 lines" },
+};
+
+<Story when="11 July 2024" source="Andrej Karpathy, llm.c" href="https://github.com/karpathy/llm.c/discussions/677">
+In 2019 the biggest GPT-2 was the work of a whole team, and at first OpenAI called it too risky to release. On this day Andrej Karpathy, who’d once worked there, trained his own from nothing. It took one rented machine with eight graphics cards, 24 hours, and $672.
+
+By 2026 a later project of his could do it for $48. And the model itself was never the long part. In his version, the file that describes it is about 300 lines.
+</Story>
+
+Yours will be shorter than that, and free. It’s the same design as GPT-2, only 1,200 times smaller than the smallest one, and it reads dinosaur names a letter at a time.
+
+<Guess
+  question="In part five, a small plain network with 3,571 numbers got a loss of 1.80 on the hidden dinosaur names. Your GPT has 104,731 numbers and everything you’ve learned in this part. At its best, what does it get?"
+  options={["Far better, around 1.2", "About the same, around 1.8", "Far worse, around 2.5"]}
+  answer={1}
+  explain="We ran it from three random starts and got 1.81, 1.81 and 1.82. Thirty times the size and a much better design, and it’s a draw. The rest of this lesson is how to build it, and then why."
+/>
+
+## The whole thing on one page
+
+<Blocks
+  label="Tiny GPT, and where its 104,731 numbers are"
+  open={3}
+  parts={[
+    { name: "Letters so far", note: "Each one as a number: 0 for the dot, then 1 to 26." },
+    [
+      { name: "Letter table", note: "27 rows of 64. A row for each letter, and one for the dot. 1,728 numbers." },
+      { name: "Place table", note: "18 rows of 64. A row for each place in the name. 1,152 numbers. The two rows are added together." },
+    ],
+    { name: "Block", note: "Attention with 4 heads, then a small network, each with its norm, and both added to the running total. 49,984 numbers.", key: true },
+    { name: "Block again", note: "The same design with 49,984 numbers of its own. By now each letter knows something about the ones before it, so this one can look for things the first couldn’t." },
+    { name: "Norm", note: "One last tidying up. 128 numbers." },
+    { name: "27 scores", note: "One for each letter that could come next, and one for the end of the name. 1,755 numbers." },
+  ]}
+  caption="It’s GPT-2 with the settings turned down: 64 numbers a letter where GPT-2 has 768, 4 heads for 12, and 2 blocks for 12."
+/>
+
+## Names into numbers
+
+Every name becomes a row of letters it can see and a row of letters it should have guessed. The second is the first moved along by one. The −1s fill the empty places at the end, and tell the loss to skip them.
+
+```python file=letters.py mark=13-14
+import torch
+
+names = open("dinosaurs.txt").read().split()
+hidden = names[9::10]
+seen = [n for i, n in enumerate(names) if i % 10 != 9]
+symbols = ".abcdefghijklmnopqrstuvwxyz"
+
+def rows(names, places=18):
+    before = torch.zeros(len(names), places, dtype=torch.long)
+    after = torch.full((len(names), places), -1)
+    for i, name in enumerate(names):
+        code = [symbols.index(c) for c in "." + name + "."]
+        before[i, :len(code) - 1] = torch.tensor(code[:-1])
+        after[i, :len(code) - 1] = torch.tensor(code[1:])
+    return before, after
+
+if __name__ == "__main__":
+    before, after = rows(["maiasaura"])
+    print(before[0, :11].tolist())
+    print(after[0, :11].tolist())
+```
+
+```output
+[0, 13, 1, 9, 1, 19, 1, 21, 18, 1, 0]
+[13, 1, 9, 1, 19, 1, 21, 18, 1, 0, -1]
+```
+
+One name of nine letters is ten questions, all asked at once: what comes after the dot, after *m*, after *ma*, and so on. The [mask](/learn/ai/self-attention-by-hand) stops each of them from peeking at the answer.
+
+## The block, and the model round it
+
+This is the [block](/learn/ai/transformer-block) you know, with one addition. **Dropout** switches off a random fifth of the numbers in every round of training, so that the model can’t lean too hard on any one of them.
+
+```python file=block.py mark=23-25
+from torch import nn
+attend = nn.functional.scaled_dot_product_attention
+
+class Block(nn.Module):
+    def __init__(self, size, heads, drop):
+        super().__init__()
+        self.heads, self.drop = heads, drop
+        self.norm1 = nn.LayerNorm(size)
+        self.make = nn.Linear(size, 3 * size)
+        self.join = nn.Linear(size, size)
+        self.norm2 = nn.LayerNorm(size)
+        self.network = nn.Sequential(nn.Linear(size, 4 * size),
+            nn.GELU(), nn.Linear(4 * size, size),
+            nn.Dropout(drop))
+
+    def attention(self, x):
+        names, places, size = x.shape
+        qkv = self.make(x).view(names, places, 3, self.heads, -1)
+        mixed = attend(*qkv.permute(2, 0, 3, 1, 4), is_causal=True,
+                       dropout_p=self.drop * self.training)
+        return self.join(mixed.transpose(1, 2).reshape(x.shape))
+
+    def forward(self, x):
+        x = x + self.attention(self.norm1(x))
+        return x + self.network(self.norm2(x))
+```
+
+```python file=model.py mark=16-18
+import torch
+from torch import nn
+from block import Block
+
+class TinyGPT(nn.Module):
+    def __init__(self, size=64, heads=4, blocks=2, drop=0.2):
+        super().__init__()
+        self.letter = nn.Embedding(27, size)
+        self.place = nn.Embedding(18, size)
+        self.blocks = nn.Sequential(
+            *[Block(size, heads, drop) for _ in range(blocks)])
+        self.norm = nn.LayerNorm(size)
+        self.scores = nn.Linear(size, 27)
+
+    def forward(self, codes):
+        places = torch.arange(codes.shape[1])
+        x = self.letter(codes) + self.place(places)
+        return self.scores(self.norm(self.blocks(x)))
+
+if __name__ == "__main__":
+    model = TinyGPT()
+    print(sum(p.numel() for p in model.parameters()), "numbers")
+```
+
+```output
+104731 numbers
+```
+
+## Train it
+
+It’s [the same loop as ever](/learn/ai/pytorch-workflow): guess, measure, nudge, with a rate that shrinks to nothing by the end. Each line it prints is the step, the loss on names it has read, and the loss on the 128 it hasn’t.
+
+```python file=train.py mark=21-24
+import torch
+from letters import hidden, rows, seen
+from model import TinyGPT
+
+torch.manual_seed(0)
+model = TinyGPT()
+adam = torch.optim.AdamW(model.parameters(), lr=0.003)
+slower = torch.optim.lr_scheduler.CosineAnnealingLR(adam, 400)
+read, new = rows(seen), rows(hidden)
+
+def loss(before, after):
+    return torch.nn.functional.cross_entropy(
+        model(before).transpose(1, 2), after, ignore_index=-1)
+
+for step in range(401):
+    if step % 50 == 0:
+        with torch.no_grad():
+            model.eval()
+            print(f"{step:3} {loss(*read):.2f} {loss(*new):.2f}")
+            model.train()
+    pick = torch.randint(len(seen), (128,))
+    adam.zero_grad()
+    loss(read[0][pick], read[1][pick]).backward()
+    adam.step(), slower.step()
+torch.save(model.state_dict(), "tiny.pt")
+```
+
+```output
+  0 3.55 3.55
+ 50 1.87 1.98
+100 1.71 1.87
+150 1.59 1.82
+200 1.50 1.82
+250 1.42 1.81
+300 1.38 1.82
+350 1.36 1.81
+400 1.35 1.81
+```
+
+It starts at 3.55, a bit worse than having no idea. Fifty steps later it has passed the best that counting could do, 2.020. Then the hidden names stop at about 1.81, while the ones it has read keep on falling. You’ve seen that gap before.
+
+<Bars
+  label="Loss on the hidden names"
+  best="low"
+  rows={[
+    { label: "best counting", value: 2.02 },
+    { label: "small network", value: 1.80 },
+    { label: "tiny GPT", value: 1.81 },
+  ]}
+  digits={2}
+  from={1}
+  to={2.2}
+  note="The GPT and the small network are level. Run them again and the order can swap."
+  caption="Lower is better. The network has 3,571 numbers and the GPT has 104,731. The bars start at 1, so the gap to counting looks bigger than it is."
+/>
+
+## Let it write
+
+```python file=write.py mark=10-15
+import torch
+from letters import names, symbols
+from model import TinyGPT
+
+model = TinyGPT().eval()
+model.load_state_dict(torch.load("tiny.pt"))
+
+def write():
+    codes = [0]
+    while len(codes) < 18:
+        scores = model(torch.tensor([codes]))[0, -1]
+        pick = torch.multinomial(scores.softmax(dim=0), 1).item()
+        if pick == 0:
+            break
+        codes.append(pick)
+    return "".join(symbols[c] for c in codes[1:])
+
+torch.manual_seed(0)
+new = [write() for _ in range(200)]
+for i in (0, 4):
+    print(*new[i:i + 4], sep=", ")
+print(sum(n in names for n in new), "of 200 are real dinosaurs")
+```
+
+```output
+tedononyknakurus, eryovenator, silipasaurus, udrongolesaurus, khulinglong, macherinos, mixisaurus, shrianophozon
+0 of 200 are real dinosaurs
+```
+
+Eight names, and not one of them ever belonged to anything. It invented all 200, and most would get past you in a museum. The endings are right, the vowels fall where they should, and it stops at a sensible length. You gave it nothing but a list.
+
+## Why isn’t it better?
+
+Count what it had to read. The 1,152 names come to 14,451 letters, and the model has 104,731 numbers. That’s seven dials for every letter. With that many you don’t need to work out how names are made. You can learn them by heart.
+
+We took the brakes off, no dropout and a longer run, and watched it do that.
+
+<LineChart
+  label="With no brakes"
+  series={[
+    { name: "names it has never seen", data: [[0, 3.554], [100, 1.89], [200, 1.942], [300, 2.206], [400, 2.63], [500, 2.913], [600, 3.115], [700, 3.215], [800, 3.269], [900, 3.307], [1000, 3.315]] },
+    { name: "names it has read", data: [[0, 3.546], [100, 1.663], [200, 1.347], [300, 1.063], [400, 0.838], [500, 0.695], [600, 0.64], [700, 0.618], [800, 0.598], [900, 0.587], [1000, 0.586]] },
+  ]}
+  x="step"
+  y="loss"
+  digits={1}
+  from={0}
+  to={4}
+  source="The same model with no dropout, 1,000 steps, run by us"
+  caption="After 100 steps the two part company. By the end it nearly knows its reading by heart, and on a new name it’s worse than a model that has no idea and says so (3.30)."
+/>
+
+Then we had that one write 200 names, just as the good one did. This time 161 of them were real dinosaurs. *Efraasia*, *Zuolong*, *Tethyshadros*: it wasn’t making anything up, it was handing back its reading.
+
+The small network hasn’t the room for that. With 3,571 numbers it has to find the pattern, because the names won’t fit.
+
+<Key>A bigger model can only pull ahead if there’s enough for it to read. If there isn’t, it uses the extra room to learn its reading by heart.</Key>
+
+<Mistake title="“A bigger, cleverer model is always better.”">
+People believe it because every famous model is bigger than the last. Each of those also read far more than the last. Hold the reading still, as we did, and size buys nothing.
+</Mistake>
+
+So the next thing to change is the reading. There are no more dinosaurs: 1,280 is all of them. But there are 88,000 other animals with names in the same funny half-Latin, and a model that has read those might know a thing or two before it meets its first dinosaur. That’s [pretraining](/learn/ai/pretraining).
+
+<AtWork>
+Before you start a long run on a new model, give it one tiny batch, twenty examples or so, and nothing else. Train until it knows them by heart. If the loss won’t fall, there’s a bug, and you’ve found it in a minute and not on Monday morning.
+
+This is the one time you want memorising. A model that can’t learn twenty names by heart isn’t going to learn anything from a million.
+</AtWork>
+
+<Quiz
+  question="You leave your tiny GPT training all night. In the morning, nearly every name it writes is a real dinosaur, spelled perfectly. Good news?"
+  options={[
+    "Yes, it has finally learned what dinosaur names look like",
+    "No, it’s repeating names it has read, and will do badly on ones it hasn’t",
+    "You can’t tell without a graphics card",
+  ]}
+  answer={1}
+  explain="A model that had learned the pattern would mostly invent names, because there are far more possible names than real ones. Check its loss on the hidden names and you’ll see it has shot up."
+/>
+
+<Sources>
+- Andrej Karpathy, [Let’s reproduce GPT-2 (1.6B): one 8XH100 node, 24 hours, $672, in llm.c](https://github.com/karpathy/llm.c/discussions/677) (2024), and [nanochat](https://github.com/karpathy/nanochat) (2026): the $672 and the $48.
+- Andrej Karpathy, [nanoGPT](https://github.com/karpathy/nanoGPT): a GPT-2 in a file of about 300 lines, and a good next thing to read.
+- Andrej Karpathy, [A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/) (2019): learning one batch by heart first.
+- Alec Radford and others, [Language Models are Unsupervised Multitask Learners](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) (2019): the design.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The scores are ours.
+</Sources>
