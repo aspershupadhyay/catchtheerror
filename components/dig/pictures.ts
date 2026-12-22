@@ -3,7 +3,7 @@ import { INK as DARKEST, type Rock } from "@/lib/dig/strata";
 import { boneAt, drawBones, type Paint } from "./bones";
 import { isCalm, isDark, onScheme, picture, sharp } from "./canvas";
 import { drawDino, INK, spec, type Dino } from "./dino";
-import { mix, paintLand, type Sky } from "./land";
+import { mix, paintLand, type Sky, type Words } from "./land";
 import { dinoOf, readYou, type You } from "./progress";
 
 // Every drawing outside the game: the skeletons in the rock, you at the bottom of the hole, the bucket, the word
@@ -96,12 +96,18 @@ export function bucket(cv: HTMLCanvasElement, you: () => You | null) {
     g.moveTo(16, h - 62);
     g.quadraticCurveTo(w / 2, -34, w - 16, h - 62);
     g.stroke();
-    const u = Math.min(104 / (s.tall * k), 28);
+    // placed by the head, whatever the rest is like: it looks over the edge, and leans back so the tail is down inside
+    const u = 15 / (s.head.r * k), U = u * k;
     g.save();
     g.beginPath();
-    g.rect(0, 18, w, h - 74);
+    g.moveTo(0, 18);
+    g.lineTo(w, 18);
+    g.lineTo(w - 14, h - 56);
+    g.lineTo(14, h - 56);
     g.clip();
-    drawDino(g, s, w / 2 - s.head.x * 1.02 * u * k, h - 4, u, 1.2, { still: true, line: 0.09, look: [w * 2, h * 2], noShadow: true });
+    g.translate(w / 2 - 4, h - 88);
+    g.rotate(-0.45);
+    drawDino(g, s, -s.head.x * U, -(s.head.y + s.by) * U, u, 1.2, { still: true, line: 2.4 / U, look: [w * 2, h * 2], noShadow: true });
     g.restore();
     g.lineJoin = "round";
     g.beginPath();
@@ -140,7 +146,7 @@ export function word(cv: HTMLCanvasElement, text: string) {
 // ------------------------------------------------------------------------------------------------ big pictures
 export type SceneName = "course" | "library" | "about" | "lost";
 type Actor = { s: Dino; x: number; y: number; u: number; flip?: boolean; walk?: boolean; look?: number[] };
-type Cast = { sky: Sky; ground: number; actors: (w: number, h: number, gy: number) => (Actor | ((g: CanvasRenderingContext2D) => void))[] };
+type Cast = { sky: Sky; ground: number; actors: (w: number, h: number, gy: number, words: Words) => (Actor | ((g: CanvasRenderingContext2D) => void))[] };
 
 /** the frame the bucket's rope hangs from, over the lane at the left of the course (styles/dig.css: .lane) */
 const winch = (x: number, y: number, h: number) => (g: CanvasRenderingContext2D) => {
@@ -177,11 +183,12 @@ const CASTS: Record<SceneName, Cast> = {
   course: {
     sky: "memory",
     ground: 0.8,
-    actors: (W, H, gy) => {
+    actors: (W, H, gy, words) => {
       const big = W > 800;
       const s = dinoOf(readYou());
+      const feet = Math.max(gy + 34, words.bottom + 90); // the winch stands clear of the button above it
       const u = big ? Math.min(W * 0.075, (gy - 60) / 5) : Math.min(W / 8.4, 42);
-      return [...(W >= 1100 ? [winch(lane(W), gy + 34, 98)] : []), { s, x: W * (big ? 0.72 : 0.6), y: gy + (big ? 40 : 26), u, flip: true, look: [0, H * 2] }];
+      return [...(W >= 1100 ? [winch(lane(W), feet, Math.min(98, feet - words.bottom - 14))] : []), { s, x: W * (big ? 0.72 : 0.6), y: gy + (big ? 40 : 26), u, flip: true, look: [0, H * 2] }];
     },
   },
   library: {
@@ -224,6 +231,13 @@ const CASTS: Record<SceneName, Cast> = {
   },
 };
 
+/** where the title and the line under it (or `which`) end, measured from the picture's own corner */
+function wordsOver(cv: HTMLCanvasElement, which = "h1, p"): Words {
+  const from = cv.getBoundingClientRect();
+  const ends = [...cv.parentElement!.querySelectorAll(which)].map((e) => e.getBoundingClientRect());
+  return { right: Math.max(0, ...ends.map((r) => r.right - from.left)), bottom: Math.max(0, ...ends.map((r) => r.bottom - from.top)) };
+}
+
 /** a painted country with animals in it, at the top of a page */
 export function scene(cv: HTMLCanvasElement, name: SceneName) {
   const { sky, ground, actors } = CASTS[name];
@@ -238,8 +252,8 @@ export function scene(cv: HTMLCanvasElement, name: SceneName) {
       if (now !== size) {
         size = now;
         const gy = Math.round(h * ground);
-        land = paintLand(sky, w, h, gy, sharp(), isDark());
-        cast = actors(w, h, gy);
+        land = paintLand(sky, w, h, gy, sharp(), isDark(), wordsOver(cv));
+        cast = actors(w, h, gy, wordsOver(cv, "h1, p, .go"));
       }
       g.drawImage(land!, 0, 0, w, h);
       for (const a of cast) {

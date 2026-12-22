@@ -53,8 +53,8 @@ export default function ThemeSwitch({ className = "" }: { className?: string }) 
   );
 }
 
-/** The same choice as three words, for the footer on phones. */
-export function ThemeChoices() {
+/** The same choice as three words. */
+function ThemeChoices() {
   const [theme, set] = useTheme();
   const opts: [Theme, string][] = [["light", "Light"], ["dark", "Dark"], ["system", "Auto"]];
   return (
@@ -68,10 +68,20 @@ export function ThemeChoices() {
   );
 }
 
-export function SearchButton() {
+function SearchButton() {
   return (
     <button type="button" className="underline" onClick={() => dispatchEvent(new Event("cte:search"))}>
       Search the site
     </button>
+  );
+}
+
+/** What the top of the page has no room for on a phone: in the footer, and in a lesson's list of lessons. */
+export function PhoneTools() {
+  return (
+    <div className="phone">
+      <SearchButton />
+      <ThemeChoices />
+    </div>
   );
 }
