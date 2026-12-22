@@ -79,7 +79,7 @@ const shLines = (src: string, plain: boolean, lang = "") =>
         .map((l) => l.replace(/^<span class="sh__line">/, "").replace(/<\/span>$/, ""));
 
 /** One <span class="line"> per source line, so lines can be numbered and lit. */
-const lines = (ls: string[], cls: (i: number) => string) => ls.map((l, i) => `<span class="line${cls(i)}">${l || " "}</span>`).join("");
+const lines = (ls: string[], cls: (i: number) => string) => ls.map((l, i) => `<span class="line${cls(i)}">${/^(<[^>]*>)*$/.test(l) ? " " : l}</span>`).join("");
 
 function render({ lang, src, meta }: ReturnType<typeof fence>) {
   if (lang === "console" || lang === "terminal") {
