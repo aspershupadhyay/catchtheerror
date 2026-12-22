@@ -1,0 +1,155 @@
+export const meta = {
+  slug: "singular-value-decomposition",
+  title: "Singular value decomposition",
+  description:
+    "Any grid of numbers is a stack of simple patterns, strongest first. Rebuild a dinosaur from 5 of its 480, and see what the first pattern in our AI had learned.",
+  seo: "SVD explained: finding the few patterns that matter",
+  question: "How do you find the few directions that matter in a big grid of numbers?",
+  answer:
+    "Singular value decomposition takes any grid apart into simple patterns, each made from one list for the rows and one for the columns, and sorts them by strength. Keep the strongest few and you have most of the grid in a fraction of the numbers.",
+  learn: [
+    "say what one pattern in a grid is made of",
+    "shrink a grid and measure what you lost",
+    "explain why a huge model can be adjusted with a tiny file",
+  ],
+  template: "idea",
+  myth: "To compress a grid, throw away its smallest numbers.",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-22",
+  short: "SVD",
+  cover: { art: "stack", tone: "rose", title: "SVD", kicker: "the patterns that matter" },
+};
+
+<Story when="11 December 2006" source="Simon Funk’s blog" href="https://sifter.org/~simon/journal/20061211.html">
+Netflix had put 100 million film ratings online and offered a prize to anybody who could guess the missing ones better than it could. Two months in, a man blogging as Simon Funk was tied for third place. So he did something odd for a man in a race. He wrote down how.
+
+“So yes, after reading this post, you too should be able to rank in the top ten or so,” he began. The ratings would fill a grid of 500,000 people by 17,000 films, 8.5 billion cells, nearly all of them empty. He had squeezed it down to 40 numbers for each person and 40 for each film.
+</Story>
+
+Forty numbers, for everything there is to know about your taste in films. It worked because taste isn’t 17,000 separate things. If you loved one loud film with explosions, that says a good deal about the next one. Big grids are often like that: far fewer ideas in them than numbers.
+
+<Guess
+  question="Our AI’s table of which letter follows which is 27 rows by 27 columns. You can take it apart into 27 simple patterns that add up to it exactly. If you keep the strongest ones, how many get you 90% of the table?"
+  min={1}
+  max={27}
+  start={14}
+  answer={4}
+  explain="Three get you 87%, and the fourth takes it to 93%. The other 23 share out what’s left. Letters in dinosaur names have fewer habits than you’d think."
+/>
+
+## A pattern is one row and one column
+
+Here’s the simplest grid there can be. Take one list for the rows and one for the columns, and multiply every pair.
+
+<Combine
+  label="Seven numbers make twelve"
+  a={[[1], [2], [3]]}
+  b={[[2, 0, 1, 4]]}
+  op="dot"
+  names={["for the rows", "for the columns", "the pattern"]}
+  caption="Every row is the same list, only stronger or weaker. If you know one row and the three strengths, you know the grid."
+/>
+
+Real grids aren’t that simple. But any grid at all can be written as a sum of patterns like this one, and **singular value decomposition**, or SVD, finds them for you. It gives the one that explains the most first, then the one that explains the most of what’s left, and so on. Each comes with a strength, its **singular value**.
+
+<Formula
+  tex="A = \class{k1}{s_1}\, \class{k2}{u_1 v_1^T} + \class{k1}{s_2}\, \class{k2}{u_2 v_2^T} + \dots"
+  keys={["The strengths, biggest first.", "The patterns: a list for the rows times a list for the columns."]}
+/>
+
+## A dinosaur in five patterns
+
+A picture is a grid too. This one is 480 by 480, so it has 480 patterns in it. Here it is with only its strongest, a few more each time.
+
+<Photos
+  label="Rebuilt from its strongest patterns"
+  items={[
+    { src: "/lessons/singular-value-decomposition-1.webp", alt: "A blur of soft vertical and horizontal bands in green, cream and pink, like tartan", w: 480, h: 480, note: "1 pattern, 0.4% of the numbers" },
+    { src: "/lessons/singular-value-decomposition-5.webp", alt: "Smeared blocks in which a pink dinosaur can just be made out in front of a pale sun", w: 480, h: 480, note: "5 patterns, 2.1%" },
+    { src: "/lessons/singular-value-decomposition-10.webp", alt: "A blurry but unmistakable pink Tyrannosaurus, with its eye, its mouth and its back leg", w: 480, h: 480, note: "10 patterns, 4.2%" },
+    { src: "/lessons/singular-value-decomposition-20.webp", alt: "A clear but grainy pink Tyrannosaurus with palm trees behind it", w: 480, h: 480, note: "20 patterns, 8.3%" },
+    { src: "/lessons/singular-value-decomposition-50.webp", alt: "The same Tyrannosaurus, almost perfect, with faint ripples in the sky", w: 480, h: 480, note: "50 patterns, 20.9%" },
+    { src: "/lessons/singular-value-decomposition-original.webp", alt: "The original drawing: a pink Tyrannosaurus in front of a pale sun, with palm trees", w: 480, h: 480, note: "all 480: the drawing itself" },
+  ]}
+  caption="One pattern is only stripes across stripes. By five there’s somebody there. The last 430 are fine detail. Done once for each of red, green and blue."
+/>
+
+The first picture tells you what a pattern is: stripes one way, stripes the other, and nothing else. Everything after it, the eye and the claws included, is more stripes on top.
+
+## What did our AI’s table know?
+
+Back to the [counts](/learn/ai/counting-letters) from the very start of the course: after each letter, how often each other letter came. PyTorch takes it apart in one line.
+
+```python file=patterns.py mark=12,15
+import torch
+
+names = open("dinosaurs.txt").read().split()
+abc = ".abcdefghijklmnopqrstuvwxyz"
+table = torch.zeros(27, 27, dtype=torch.float64)
+for i, name in enumerate(names):
+    if i % 10 == 9:
+        continue  # hidden, as always
+    for a, b in zip("." + name, name + "."):
+        table[abc.index(a), abc.index(b)] += 1
+
+rows, strength, columns = torch.linalg.svd(table)
+kept = strength.pow(2).cumsum(0) / strength.pow(2).sum()
+for k in [1, 2, 4, 10, 27]:
+    rebuilt = rows[:, :k] * strength[:k] @ columns[:k]
+    off = (rebuilt - table).abs().mean()
+    print(f"{k:2}: {kept[k - 1]:.1%} kept, cells out by {off:.1f}")
+```
+
+```output
+ 1: 42.4% kept, cells out by 18.6
+ 2: 70.7% kept, cells out by 14.4
+ 4: 92.7% kept, cells out by 8.5
+10: 99.6% kept, cells out by 2.6
+27: 100.0% kept, cells out by 0.0
+```
+
+Then we let the AI guess with each rebuilt table and scored it on the hidden names.
+
+<LineChart
+  label="Our AI’s score, using only the strongest patterns"
+  data={[[1, 2.879], [2, 2.687], [3, 2.636], [4, 2.487], [5, 2.393], [6, 2.363], [8, 2.317], [10, 2.298], [15, 2.259], [20, 2.254], [27, 2.253]]}
+  x="patterns kept"
+  y="loss"
+  digits={1}
+  from={2.2}
+  to={3}
+  note={{ at: 10, text: "10 of 27: 2.298" }}
+  caption="All 27 score 2.253, the number from the Loss lesson. Ten do nearly as well."
+/>
+
+Look at the left end. With one pattern it scores 2.88, almost what you get from counting letters and never looking back, 2.83. That’s no accident. We looked at the first pattern, and it’s more or less a list of which letters are common: S, A, U and R at the top, along with stopping. Nobody told it to start there. It’s simply the most useful thing you can say about dinosaur names if you can only say one.
+
+<Key>A big grid is a stack of simple patterns. SVD sorts them by strength, so you can keep the few that matter and know what you lost.</Key>
+
+<Mistake title="“To compress a grid, throw away its smallest numbers.”">
+A small number can be the only thing in its row that says anything. SVD doesn’t judge cells one at a time. It drops the weakest *patterns*, so every cell in the grid shifts a little and the shape of the whole survives. For a given number of patterns, nothing gets closer to the original.
+</Mistake>
+
+Funk’s way wasn’t the one in the textbooks. Ordinary SVD needs every cell filled in, and his grid was 99% holes. So he started with two lists of 0.1s, walked [downhill](/learn/ai/gradients) on the ratings he did have, and then began again on whatever was left. “Just because there are five hundred really complicated ways of computing singular value decompositions in the literature,” he wrote, “doesn’t mean there isn’t a really simple way too.”
+
+<AtWork>
+The best-known use today is adjusting huge models. Retraining one grid of 4,096 by 4,096 means changing 16.8 million numbers. A method called [LoRA](/learn/ai/lora) bets that the change you need is a simple one, and learns only a few patterns to add on top. With 16 of them that’s 131,072 numbers, less than 1%, and the file is small enough to email.
+
+If you’re choosing how many patterns to keep, for that or for anything else, print the strengths first. Sometimes there’s a cliff, and it tells you where to stop. If they slope away gently there isn’t a small answer, and it’s better to know before you start.
+</AtWork>
+
+<Quiz
+  question="A grid of 1,000 by 1,000 turns out to be exactly three patterns added together. How many numbers do you need to keep to rebuild it perfectly?"
+  options={["3", "About 6,000", "1,000,000"]}
+  answer={1}
+  explain="Each pattern is a list of 1,000 for the rows and a list of 1,000 for the columns. Three of those is 6,000, plus three strengths. The other 994,000 numbers in the grid were never telling you anything new."
+/>
+
+<Sources>
+- Simon Funk, [Netflix Update: Try This at Home](https://sifter.org/~simon/journal/20061211.html) (11 December 2006): the grid, the 40 numbers, and the method in full.
+- Carl Eckart and Gale Young, [The approximation of one matrix by another of lower rank](https://doi.org/10.1007/BF02288367) (1936): the proof that nothing gets closer.
+- Edward Hu and others, [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685) (2021): adjusting a big model with a few patterns.
+- PyTorch, [torch.linalg.svd](https://docs.pytorch.org/docs/stable/generated/torch.linalg.svd.html): the function used in the code.
+- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names. CC BY 4.0. The picture is from our own front page of the AI course.
+</Sources>

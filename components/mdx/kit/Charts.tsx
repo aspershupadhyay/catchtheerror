@@ -207,6 +207,7 @@ export function LineChart({
 /**
  * Bars: a score per row, longest in the course colour. With `ci` on the rows, each bar carries its error range and the
  * chart says in words whether the lead is real (overlapNote). `unit` follows the number, `from` and `to` fix the scale.
+ * best="low" lights the shortest, for times, costs and losses.
  */
 export function Bars({
   rows,
@@ -219,7 +220,9 @@ export function Bars({
   source,
   example,
   label = "Scores",
+  best = "high",
 }: {
+  best?: "high" | "low";
   rows: Score[];
   unit?: string;
   digits?: number;
@@ -233,7 +236,7 @@ export function Bars({
 }) {
   if (!rows.length) throw new Error("Bars needs rows");
   const d: [number, number] = [from, to ?? Math.max(...rows.map((r) => r.value + (r.ci ?? 0)))];
-  const top = Math.max(...rows.map((r) => r.value));
+  const top = Math[best === "low" ? "min" : "max"](...rows.map((r) => r.value));
   const verdict = note ?? overlapNote(rows);
 
   return (

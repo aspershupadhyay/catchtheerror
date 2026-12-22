@@ -116,7 +116,7 @@ export const BLOCKS = [
   {
     name: "Score bars",
     tag: "Bars",
-    use: "Scores side by side. Give each row a ci (its ± error range) and the chart says in words whether the lead is real.",
+    use: "Scores side by side. Give each row a ci (its ± error range) and the chart says in words whether the lead is real. best=\"low\" lights the shortest bar, for times, costs and losses.",
     snippet:
       '<Bars\n  rows={[\n    { label: "Model A", value: 71.2, ci: 2.1 },\n    { label: "Model B", value: 69.8, ci: 2.3 },\n  ]}\n  unit="%"\n  caption="What was measured."\n  source="Where the scores come from"\n/>\n\n',
   },

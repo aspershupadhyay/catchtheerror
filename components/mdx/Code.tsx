@@ -1,5 +1,5 @@
 import { Children, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
-import { highlight } from "sugar-high";
+import { highlight, type LanguageName } from "sugar-high";
 import Copy from "@/components/mdx/Copy";
 import CodeTabsClient from "@/components/mdx/kit/CodeTabsClient";
 import { fenceMeta, lineSet } from "@/lib/mdx/kit";
@@ -43,6 +43,25 @@ const NAMES: Record<string, string> = {
   css: "CSS",
 };
 
+// what each language is called by the highlighter: a # starts a comment in Python, and a // doesn't
+const GRAMMAR: Record<string, LanguageName> = {
+  py: "python",
+  python: "python",
+  js: "javascript",
+  ts: "typescript",
+  tsx: "typescript",
+  bash: "shell",
+  sh: "shell",
+  json: "json",
+  html: "html",
+  css: "css",
+  yaml: "yaml",
+  yml: "yaml",
+  toml: "toml",
+  dockerfile: "dockerfile",
+  sql: "sql",
+};
+
 /** What a fence holds: its language, source and options. */
 export function fence(code: CodeEl | undefined) {
   const lang = code?.props?.className?.replace(/^language-/, "") ?? "";
@@ -52,10 +71,10 @@ export function fence(code: CodeEl | undefined) {
 }
 
 /** The source as HTML, one entry per line. sugar-high wraps each line in a balanced <span class="sh__line">. */
-const shLines = (src: string, plain: boolean) =>
+const shLines = (src: string, plain: boolean, lang = "") =>
   plain
     ? escape(src).split("\n")
-    : highlight(src)
+    : highlight(src, { lang: GRAMMAR[lang] })
         .split("\n")
         .map((l) => l.replace(/^<span class="sh__line">/, "").replace(/<\/span>$/, ""));
 
@@ -83,7 +102,7 @@ function render({ lang, src, meta }: ReturnType<typeof fence>) {
     const marks = ls.map((l) => (l.startsWith("+") ? " add" : l.startsWith("-") ? " del" : ""));
     const body = ls.map((l) => (/^[+\- ]/.test(l) ? l.slice(1) : l)).join("\n");
     const lang2 = meta.lang ?? "";
-    const html = lines(shLines(body, !lang2 || PLAIN.has(lang2)), (i) => marks[i]);
+    const html = lines(shLines(body, !lang2 || PLAIN.has(lang2), lang2), (i) => marks[i]);
     return {
       html,
       copy: ls
@@ -95,7 +114,7 @@ function render({ lang, src, meta }: ReturnType<typeof fence>) {
   }
   const lit = lineSet(meta.mark);
   return {
-    html: lines(shLines(src, PLAIN.has(lang)), (i) => (lit.has(i + 1) ? " mark" : "")),
+    html: lines(shLines(src, PLAIN.has(lang), lang), (i) => (lit.has(i + 1) ? " mark" : "")),
     copy: null,
     kind: PLAIN.has(lang) ? "plain" : "code",
   };
