@@ -21,6 +21,10 @@ const rock = (bg: string): Rock => ({ bg, fg: contrastOf(bg, INK) >= contrastOf(
 /** one layer's rock on its own, counting down from 0, for a band that isn't in a course */
 export const rockAt = (depth: number) => rock(DOWN[depth]);
 
+/** a colour for a course's band in a list of courses: neighbours never match, and it comes round again after a while */
+const BANDS = [2, 10, 7, 4, 1, 9, 5, 11, 3, 8, 6];
+export const bandRock = (i: number) => rockAt(BANDS[i % BANDS.length]);
+
 /** a colour for every layer, in order: `sides[i]` says whether layer i is a side tunnel */
 export function strata(sides: readonly boolean[]): Rock[] {
   let down = 0;

@@ -24,7 +24,7 @@ export function Steps({ children, label = "Step-through" }: { children: ReactNod
   if (!s) return null;
   return (
     <section
-      className="kit rounded-lg inked px-5 py-5 sm:px-6"
+      className="kit inked px-5 py-5 sm:px-6"
       aria-label={label}
       aria-roledescription="step-through"
     >
@@ -96,7 +96,7 @@ export function Checkpoint({ question, options, answer, explain }: { question: s
     <section
       ref={ref}
       data-checkpoint
-      className="kit rounded-lg inked px-5 py-5 sm:px-6"
+      className="kit inked px-5 py-5 sm:px-6"
       aria-labelledby={`${id}-q`}
     >
       <p className="label">
@@ -175,7 +175,7 @@ export function TemperatureDial({ words, scores, start = 1 }: { words: string[];
   const MIN = 0.1;
   const MAX = 3;
   return (
-    <section className="calc kit rounded-lg inked px-5 py-5 sm:px-6" aria-label="Temperature dial">
+    <section className="calc kit inked px-5 py-5 sm:px-6" aria-label="Temperature dial">
       <p className="font-head text-ink">
         Drag the dial
       </p>

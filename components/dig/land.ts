@@ -36,8 +36,9 @@ export function paintLand(k: Sky, W: number, H: number, gy: number, dpr: number,
   // sun or moon, with a printed ring of dots
   const small = W <= 800, sr = M * (dark ? (small ? 0.1 : 0.12) : 0.24);
   let sx = W * (small ? 0.74 : 0.67), sy = gy * (small ? 0.6 : 0.42);
-  // night words are the moon's own colour, so it moves over, or sets behind the hills
-  if (dark && small) sy = Math.min(Math.max(sy, words.bottom + sr + 12), gy);
+  // night words are the moon's own colour, so it moves over, or sets behind the hills. On a phone there's no room
+  // beside the words for either of them, so they go under
+  if (small) sy = Math.min(Math.max(sy, words.bottom + sr + 12), gy);
   else if (dark) {
     sx = Math.min(Math.max(sx, words.right + sr + 24), W - sr - 12);
     sy = Math.max(sy, 84 + sr); // under the menu
@@ -52,7 +53,10 @@ export function paintLand(k: Sky, W: number, H: number, gy: number, dpr: number,
   }
   // dots thicken towards the horizon
   g.fillStyle = P.far;
-  for (let row = 0, y = gy; row < 26; row++, y -= 9) { const q = 4.6 * (1 - row / 26) ** 1.1; g.beginPath(); for (let x = row % 2 ? 0 : 5.5; x < W + 6; x += 11) { g.moveTo(x + q, y); g.arc(x, y, q, 0, 7); } g.fill(); }
+  g.strokeStyle = P.far; g.lineCap = "round";
+  g.setLineDash([0.01, 10.99]); // a row of dots is one dashed line: thousands of circles took a slow phone a tenth of a second
+  for (let row = 0, y = gy; row < 26; row++, y -= 9) { g.lineWidth = 9.2 * (1 - row / 26) ** 1.1; g.beginPath(); g.moveTo(row % 2 ? 0 : 5.5, y); g.lineTo(W + 6, y); g.stroke(); }
+  g.setLineDash([]);
   // volcano, smoking a little
   const vx = W * (small ? 0.2 : 0.46), vh = small ? Math.max(gy * 0.12, Math.min(gy * 0.36, gy - words.bottom - 12)) : gy * 0.36, vw = M * 0.4;
   g.fillStyle = P.far; g.beginPath(); g.moveTo(vx - vw, gy + 20); g.bezierCurveTo(vx - vw * 0.4, gy - vh * 0.3, vx - vw * 0.24, gy - vh * 0.75, vx - vw * 0.13, gy - vh); g.lineTo(vx - vw * 0.05, gy - vh * 0.95); g.lineTo(vx + vw * 0.03, gy - vh * 1.01); g.lineTo(vx + vw * 0.12, gy - vh * 0.97); g.bezierCurveTo(vx + vw * 0.25, gy - vh * 0.7, vx + vw * 0.5, gy - vh * 0.25, vx + vw * 1.1, gy + 20); g.fill();

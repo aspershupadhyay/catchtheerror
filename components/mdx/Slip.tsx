@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { SlipLine } from "@/components/dig/SlipLine";
 import Link from "@/components/SmartLink";
 import copy from "@/content/game.json";
-import { learn } from "@/lib/dig/brain";
-import { NAMES } from "@/lib/dig/names";
+import { counted, type Counted } from "@/lib/dig/counts";
 import { TERMS } from "@/lib/glossary";
 
 // The blocks a played lesson's notes are made of.
@@ -27,20 +26,9 @@ export function Proof({ children }: { children: ReactNode }) {
   return <aside className="proof" aria-label="What it wrote">{children}</aside>;
 }
 
-// <Count of="names" />: a number counted from the names our AI reads, so no lesson can type one that goes out of date.
-const all = NAMES.join("");
-const share = (list: ArrayLike<string>, letter: string) => (100 * Array.from(list).filter((x) => x === letter).length) / list.length;
-const COUNTS = {
-  names: () => NAMES.length,
-  letters: () => all.length,
-  /** % of all letters that are A */
-  a: () => share(all, "a"),
-  /** % of the letters after an H that are A */
-  ha: () => Math.round(share(learn(1).get("h")!.filter((x) => x !== "."), "a")),
-};
-export function Count({ of, round }: { of: keyof typeof COUNTS; round?: boolean }) {
-  if (!COUNTS[of]) throw new Error(`<Count of="${of}">: one of ${Object.keys(COUNTS).join(", ")}`);
-  return <>{COUNTS[of]().toLocaleString("en", { maximumFractionDigits: round ? 0 : 1 })}</>;
+// <Count of="names" />: a number counted from the names our AI reads (lib/dig/counts.ts).
+export function Count({ of, round }: { of: Counted; round?: boolean }) {
+  return <>{counted(of, round)}</>;
 }
 
 // <Word id="token">tokens</Word>: a link to the word's meaning. An id we don't have stops the build.

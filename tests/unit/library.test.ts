@@ -1,0 +1,122 @@
+import { readFileSync } from "node:fs";
+import * as jsx from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
+import { evaluate } from "@mdx-js/mdx";
+import { describe, expect, it } from "vitest";
+import sitemap from "@/app/sitemap";
+import { GET as llms } from "@/app/llms.txt/route";
+import copy from "@/content/dig.json";
+import snapshot from "@/content/snapshot.json";
+import { COURSES, LESSONS } from "@/lib/courses";
+import { lessonPart } from "@/lib/lesson-part";
+import { BLOCKS, LABS, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
+import { plainLesson, SAY } from "@/lib/markdown";
+import { FIELDS, GOALS, OPEN, PLANNED, PLANS, TOTALS } from "@/lib/plan";
+import { courseData, courseList, lessonData } from "@/lib/seo";
+import { absolute } from "@/lib/site";
+import { useMDXComponents } from "@/mdx-components";
+
+// The library as a visitor, a search engine and an AI assistant see it. None of these name a course, so they hold for
+// the next one too.
+
+describe("the library", () => {
+  it("puts every course in a field, and counts what's there", () => {
+    expect(FIELDS.flatMap((f) => f.courses).length).toBe(PLANS.length);
+    expect(OPEN.length + PLANNED.length).toBe(PLANS.length);
+    expect(TOTALS.ready).toBe(LESSONS.length);
+    expect(TOTALS.total).toBe(PLANS.flatMap((p) => p.layers.flatMap((l) => l.lessons)).length);
+    for (const f of FIELDS) expect(f.courses.map((c) => c.open), f.slug).toEqual([...f.courses.map((c) => c.open)].sort((a, b) => Number(b) - Number(a)));
+  });
+  it("opens a course with its first written lesson, and says so nowhere else", () => {
+    for (const p of PLANS) {
+      expect(p.open, p.slug).toBe(COURSES.some((c) => c.slug === p.slug));
+      expect(!!p.first?.href, p.slug).toBe(p.open);
+      expect(p.layers.every((l) => l.lessons.every((x) => !!x.href === !!x.slug)), p.slug).toBe(true);
+    }
+  });
+  it("leads every goal somewhere", () => {
+    for (const g of GOALS) expect(g.courses.length, g.slug).toBeGreaterThan(0);
+  });
+  it("shows a real question from a real lesson on the home page", () => {
+    const g = lessonPart<{ question: string; answer: number; explain: string }>(copy.home.sample, "Guess");
+    expect(g.question.length).toBeGreaterThan(10);
+    expect(typeof g.answer).toBe("number");
+    expect(g.explain.length).toBeGreaterThan(10);
+    expect(() => lessonPart(copy.home.sample, "Nope")).toThrow(/no <Nope/);
+  });
+});
+
+describe("search engines", () => {
+  const urls = sitemap().map((x) => x.url);
+  it("get every written lesson and open course, and no page that only has a plan", () => {
+    for (const l of LESSONS) expect(urls).toContain(absolute(l.href));
+    for (const p of OPEN) expect(urls).toContain(absolute(p.href));
+    for (const p of PLANNED) expect(urls).not.toContain(absolute(p.href));
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+  it("are told only about what's written", () => {
+    expect(courseList().itemListElement.map((x) => x.item.url)).toEqual(OPEN.map((p) => absolute(p.href)));
+    for (const p of PLANNED) expect(courseData(p)["@type"], p.slug).not.toBe("Course");
+    for (const l of LESSONS) {
+      const d = lessonData(l);
+      expect(d.mainEntity.acceptedAnswer.text).toBe(l.answer);
+      expect(d.headline.length, l.slug).toBeLessThanOrEqual(60);
+    }
+  });
+  it("see a different title and description for every lesson", () => {
+    for (const k of ["title", "description", "question", "answer"] as const) expect(new Set(LESSONS.map((l) => l[k])).size, k).toBe(LESSONS.length);
+    expect(new Set(LESSONS.map((l) => l.seo ?? l.title)).size).toBe(LESSONS.length);
+  });
+});
+
+describe("AI assistants", () => {
+  it("find every lesson in llms.txt, with its answer", async () => {
+    const text = await llms().text();
+    for (const l of LESSONS) {
+      expect(text).toContain(`${absolute(l.href)}.md`);
+      expect(text).toContain(l.answer);
+    }
+  });
+  it("can read every block a lesson can use", () => {
+    const html = /^[a-z]/;
+    const blocks = Object.keys(useMDXComponents()).filter((k) => !html.test(k));
+    for (const b of [...blocks, ...LABS]) expect(SAY[b], `<${b}> needs a plain-text version in lib/markdown.ts`).toBeTypeOf("function");
+    for (const b of BLOCKS) expect(() => plainLesson(b.snippet, absolute), b.name).not.toThrow();
+  });
+  it.each(Object.entries(snapshot.bodies))("get %s as clean Markdown", (slug, body) => {
+    const text = plainLesson(body, absolute);
+    const prose = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+    expect(prose).not.toMatch(/<\/?[A-Z]|undefined|\[object|\]\(\//);
+    expect(text).toContain("## Sources");
+    // nothing got lost: the headings are all there
+    expect(text.match(/^## /gm)!.length).toBe(body.match(/^## /gm)!.length + 1);
+    expect(readFileSync(`content/lessons/${slug}.mdx`, "utf8")).toContain(body.slice(0, 40));
+  });
+});
+
+describe("what the studio hands a writer", () => {
+  const render = async (mdx: string) => {
+    const { default: Content } = await evaluate(mdx, { ...jsx });
+    return renderToStaticMarkup(jsx.jsx(Content, { components: useMDXComponents() }));
+  };
+  it.each(BLOCKS.map((b) => [b.name, b.snippet] as const))("the %s block draws as it comes", async (_, snippet) => {
+    expect((await render(snippet)).length).toBeGreaterThan(20);
+  });
+  it.each(Object.keys(TEMPLATES) as TemplateName[])("an empty %s lesson draws from top to bottom", async (kind) => {
+    const html = await render(starter(kind));
+    for (const h of starter(kind).matchAll(/^## (.+)$/gm)) expect(html).toContain(h[1].replaceAll("'", "&#x27;"));
+  });
+});
+
+describe("a lesson as plain text", () => {
+  const plain = (s: string) => plainLesson(s, (p) => p);
+  it("leaves backticks alone, matched or not", () => {
+    for (const s of ["One ` on its own.", "An escaped \\` one.", "It ends in `", "``a ` b`` and `<Key>`.", "```\nnever closed"]) expect(plain(s)).toBe(s);
+  });
+  it("still reads the blocks after a stray backtick", () => {
+    expect(plain("A stray ` here.\n\n<Key>\nHold on to `this`.\n</Key>")).not.toContain("<Key>");
+  });
+  it("says so when a tag never ends, instead of looking for the end for ever", () => {
+    for (const s of ['<Guess question="never', "<Guess options={['never }"]) expect(() => plain(s)).toThrow(/never ends/);
+  });
+});

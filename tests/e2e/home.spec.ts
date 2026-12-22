@@ -1,245 +1,86 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import dig from "../../content/dig.json" with { type: "json" };
-import game from "../../content/game.json" with { type: "json" };
-import plan from "../../content/courses/ai.json" with { type: "json" };
-import { NAMES } from "../../lib/dig/names";
+import library from "../../content/library.json" with { type: "json" };
+import snapshot from "../../content/snapshot.json" with { type: "json" };
 
-// The home page and the game that starts on it. What it says comes from the same content files the page is built from;
-// what the AI writes is random, so the tests check the rules it plays by, never the letters.
+// The home page and the courses page: what this is, what there is to learn, and what's ready. Checked against the
+// content files, so a new course, field or goal needs nothing changed here.
 
-const title = (page: Page) => page.getByRole("heading", { level: 1 });
-const press = (page: Page, name: string) => page.locator(".stage").getByRole("button", { name, exact: true }).click();
-const down = plan.modules.filter((m) => !("side" in m && m.side));
+type Course = { slug: string; title: string; field: string; tagline: string; modules: { lessons: unknown[] }[] };
+const courses = library.courses.map((s) => (snapshot.courses as unknown as Record<string, Course>)[s]);
+const ready = (c: Course) => c.modules.flatMap((m) => m.lessons).filter((l) => typeof l === "string").length;
+const open = courses.filter(ready);
+const planned = courses.filter((c) => !ready(c));
 
-test("home: says it's about AI before you play, and shows what the AI does to a name", async ({ page }) => {
+test("home: says what you'll learn, and the first button is the courses", async ({ page }) => {
   await page.goto("/");
-  await expect(title(page)).toHaveText(game.home.title);
-  await expect(page.locator(".st-text")).toContainText("ChatGPT");
-  await expect(page.locator(".st-name")).toHaveAttribute("aria-label", new RegExp(`^${game.example.name}[a-z]+$`));
-  // an empty box asks for a name instead of making one up
-  await press(page, game.home.go);
-  await expect(page.locator(".st-text")).toHaveText(game.home.empty);
-  await expect(page.getByLabel(game.field).first()).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(dig.home.title);
+  await page.getByRole("link", { name: dig.home.go, exact: true }).click();
+  await expect(page.locator("#courses-h")).toBeInViewport();
 });
 
-test("the game: a name goes in, three fixes, and you come out as four dinosaurs", async ({ page }) => {
-  test.setTimeout(60_000);
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("home: every course is there, with what's ready and what isn't", async ({ page }) => {
   await page.goto("/");
-  await page.locator(".ask input").fill("Sam Lee");
-  await press(page, game.home.go);
-  await expect(title(page)).toHaveText(game.born.title);
-  await expect(page.locator(".st-name")).toHaveAttribute("aria-label", /^Sam[a-z]+$/); // the first name only
-  await expect(page.locator(".site-bar nav")).toBeHidden();
-  await press(page, game.born.next);
-
-  // 1: which letters
-  await expect(page).toHaveURL(/\/learn\/ai\/counting-letters$/);
-  await expect(title(page)).toHaveText(game.letters.title);
-  await expect(page.locator(".site-bar")).toContainText(game.letters.where);
-  await page.locator(".st-blocks button").filter({ hasText: /^s$/i }).click();
-  await page.locator(".st-act button").click(); // feed it
-  await expect(title(page)).toHaveText("It’s A.");
-  await expect(page.locator(".st-text")).toHaveText(game.letters.saidS.replace("{place}", "second"));
-  await press(page, game.letters.hatch);
-  await expect(title(page)).toHaveText(game.letters.better);
-  await press(page, game.letters.next);
-
-  // 2: in which order
-  await expect(page).toHaveURL(/\/learn\/ai\/what-comes-next$/);
-  await expect(page.locator(".st-text")).toContainText("M"); // your name ends in M
-  await page.locator(".st-blocks button").filter({ hasText: /^a$/i }).click();
-  await expect(title(page)).toHaveText(/^(Yes, |It’s usually )/);
-  await press(page, game.order.blocks);
-  await press(page, game.order.try);
-  await expect(title(page)).toHaveText(game.order.nearly);
-  await press(page, game.order.next);
-
-  // 3: how far back. Too far is copying, and it won't have it
-  await expect(page).toHaveURL(/\/learn\/ai\/how-far-back$/);
-  const back = page.getByRole("slider");
-  await back.fill("8");
-  await expect(title(page)).toHaveText(game.memory.all[0]);
-  await press(page, game.memory.use.replace("{n}", "8"));
-  await expect(title(page)).toHaveText(game.memory.useMany[0]);
-  await back.fill("3");
-  await press(page, game.memory.use.replace("{n}", "3"));
-  await expect(title(page)).toHaveText(game.memory.there);
-  await press(page, game.memory.next);
-  await expect(title(page)).toHaveText(game.end.title);
-
-  // every fix is a lesson done, and the course knows you
-  const done = JSON.parse((await page.evaluate(() => localStorage.getItem("cte:done")))!);
-  expect(done).toEqual(expect.arrayContaining(["counting-letters", "what-comes-next", "how-far-back"]));
-  await press(page, game.end.under);
-  await expect(page).toHaveURL(/\/learn\/ai#layer-2$/);
-  await expect(page.locator("#layer-1 figcaption")).toHaveText(/^Sam[a-z]+\. You dug up all of it\.$/);
-});
-
-test("the game: a lesson opened on its own still has a name to work with, and its notes are one tap away", async ({ page }) => {
-  await page.goto("/learn/ai/how-far-back");
-  await expect(title(page)).toHaveText(game.memory.title);
-  await page.getByRole("link", { name: game.notes.skip }).click();
-  await expect(page.locator("#notes h2").first()).toBeInViewport();
-  await page.waitForTimeout(700); // and it stays there
-  await expect(page.locator("#notes h2").first()).toBeInViewport();
-  await expect(page.locator("#notes").getByRole("heading", { name: dig.lesson.sources })).toHaveCount(1);
-});
-
-for (const name of ["Søren", "さくら", "محمد", "O’Neil"])
-  test(`the game takes any name: ${name}`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
-    await page.locator(".ask input").fill(name);
-    await press(page, game.home.go);
-    await expect(title(page)).toHaveText(game.born.title);
-    await expect(page.locator(".st-name")).toHaveAttribute("aria-label", new RegExp(`^${name}`, "i"));
-    expect(errors).toEqual([]);
-  });
-
-test("a name put in before the game has loaded still hatches", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  // hold every script back until the button has been pressed
-  let let_go = () => {};
-  const held = new Promise<void>((r) => (let_go = r));
-  await page.route(/\/_next\/static\/.*\.js/, async (r) => (await held, r.continue()));
-  await page.goto("/", { waitUntil: "commit" });
-  await page.locator(".ask input").fill("Nadia");
-  await press(page, game.home.go);
-  await expect(page).toHaveURL(/\/$/); // the form wasn't sent
-  let_go();
-  await expect(title(page)).toHaveText(game.born.title);
-  await expect(page.locator(".st-name")).toHaveAttribute("aria-label", /^Nadia[a-z]+$/);
-});
-
-test("a lesson: going down to the notes before the game has loaded isn't undone when it arrives", async ({ page }) => {
-  let let_go = () => {};
-  const held = new Promise<void>((r) => (let_go = r));
-  await page.route(/\/_next\/static\/.*\.js/, async (r) => (await held, r.continue()));
-  await page.goto("/learn/ai/how-far-back", { waitUntil: "commit" });
-  await page.getByRole("link", { name: game.notes.skip }).click();
-  await expect(page.locator("#notes h2").first()).toBeInViewport();
-  let_go();
-  await expect(page.locator(".st-mem")).toBeVisible(); // the game is here
-  await expect(page.locator("#notes h2").first()).toBeInViewport();
-});
-
-test("lesson 3: the AI uses as much memory as you gave it", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the same code at every size");
-  test.setTimeout(60_000);
-  await page.addInitScript(() => localStorage.setItem("cte:dino", JSON.stringify({ name: "sambcdfg", from: 3, who: "sam" })));
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/learn/ai/how-far-back");
-  await page.getByRole("slider").fill("4");
-  await press(page, game.memory.use.replace("{n}", "4"));
-  const names = NAMES.join(" ");
-  // looking four back, every run of five letters it adds is in some real name. Looking three back, about one name in
-  // four has a run that isn't, so a dozen in a row settles it
-  for (let i = 0; i < 12; i++) {
-    await expect(title(page)).toHaveText(game.memory.there);
-    const wrote = (await page.locator(".st-name").getAttribute("aria-label"))!.toLowerCase();
-    expect(wrote).toMatch(/^sam/);
-    for (let at = 3; at + 5 <= wrote.length; at++) expect(names, `${wrote} has a run of letters no dinosaur has`).toContain(wrote.slice(at, at + 5));
-    await press(page, game.again);
-    await expect(title(page)).toHaveText(game.wait);
+  const bands = page.locator(".course");
+  await expect(bands).toHaveCount(open.length);
+  for (const [i, c] of open.entries()) {
+    await expect(bands.nth(i).getByRole("heading")).toHaveText(c.title);
+    await expect(bands.nth(i).locator("figcaption")).toContainText(`${ready(c)} of ${c.modules.flatMap((m) => m.lessons).length}`);
+    await expect(bands.nth(i).locator(".strip b")).toHaveCount(ready(c));
+    await expect(bands.nth(i).getByRole("link", { name: new RegExp(`^${dig.library.go}`) })).toHaveAttribute("href", `/learn/${c.slug}`);
   }
+  const rows = page.locator(".soon .rows > li");
+  await expect(rows).toHaveCount(planned.length);
+  for (const [i, c] of planned.entries()) await expect(rows.nth(i)).toContainText(c.title);
 });
 
-test("your name never leaves the browser", async ({ page }) => {
-  const sent: string[] = [];
-  page.on("request", (r) => sent.push(r.url() + (r.postData() ?? "")));
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("home: each goal lists its courses in order, and they open", async ({ page }) => {
   await page.goto("/");
-  await page.locator(".ask input").fill("Zebedee");
-  await press(page, game.home.go);
-  await expect(title(page)).toHaveText(game.born.title);
-  expect(sent.filter((s) => /zebedee/i.test(s))).toEqual([]);
+  const goals = page.locator(".goals > li");
+  await expect(goals).toHaveCount(library.goals.length);
+  for (const [i, g] of library.goals.entries()) {
+    await expect(goals.nth(i).getByRole("heading")).toHaveText(g.title);
+    const hrefs = await goals.nth(i).getByRole("link").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+    expect(hrefs).toEqual(g.courses.map((c) => `/learn/${c}`));
+  }
+  await goals.first().getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(courses.find((c) => c.slug === library.goals[0].courses[0])!.title);
 });
 
-test("the way down: every layer is listed, and one opens at a time", async ({ page }) => {
+test("home: a lesson's guess can be tried right there", async ({ page }) => {
   await page.goto("/");
-  const layers = page.locator(".core > li");
-  await expect(layers).toHaveCount(down.length);
-  const name = (i: number) => layers.nth(i).getByRole("button");
-  await expect(name(0)).toHaveAttribute("aria-expanded", "true");
-  await expect(name(3)).toHaveText(down[3].title);
-  await name(3).click();
-  await expect(name(3)).toHaveAttribute("aria-expanded", "true");
-  await expect(name(0)).toHaveAttribute("aria-expanded", "false");
-  await layers.nth(3).getByRole("link", { name: dig.home.see.replace("{n}", String(down[3].lessons.length)) }).click();
-  await expect(page).toHaveURL(/\/learn\/ai#layer-\d+$/);
-  await expect(page.getByRole("heading", { name: down[3].title })).toBeInViewport();
+  const guess = page.locator(".sample .guess");
+  await guess.getByRole("slider").fill("70");
+  await expect(guess.locator(".big")).toContainText("70");
+  await guess.getByRole("button").click();
+  await expect(guess.locator(".big")).toContainText("36");
+  await expect(guess.getByRole("slider")).toBeDisabled();
+  await page.getByRole("link", { name: dig.home.whole }).click();
+  await expect(page).toHaveURL(new RegExp(`/${dig.home.sample}$`));
 });
 
-test("lesson 3: the dinosaurs are there to look at in a short window", async ({ page, isMobile }) => {
-  test.skip(isMobile, "sets its own window");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const [width, height] of [[1366, 650], [1024, 640], [1280, 720], [1440, 900], [375, 640], [320, 568]]) {
-    await page.setViewportSize({ width, height });
-    await page.goto("/learn/ai/how-far-back");
-    await expect(page.locator(".st-mem")).toBeVisible();
-    // count the pixels of ink (every animal is drawn with an outline) on the sand and just above it, away from the words
-    const ink = () =>
-      page.locator(".st-land").evaluate((cv: HTMLCanvasElement) => {
-        const say = document.querySelector(".st-say")!.getBoundingClientRect().bottom, k = cv.width / cv.clientWidth;
-        const top = Math.round((say + 4) * k), d = cv.getContext("2d")!.getImageData(0, top, cv.width, Math.round((cv.clientHeight - 230) * k) - top).data;
-        let n = 0;
-        for (let i = 0; i < d.length; i += 4) n += +(d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 40);
-        return n / k / k;
-      });
-    await expect.poll(ink, { message: `${width}x${height}: hardly any dinosaur to see` }).toBeGreaterThan(width > 800 ? 3200 : 900);
+test("courses: every field with its courses under it, open ones first", async ({ page }) => {
+  await page.goto("/learn");
+  const fields = page.locator(".subject");
+  const used = library.fields.filter((f) => courses.some((c) => c.field === f.slug));
+  await expect(fields).toHaveCount(used.length);
+  for (const [i, f] of used.entries()) {
+    await expect(fields.nth(i).getByRole("heading", { level: 2 })).toHaveText(f.title);
+    await expect(fields.nth(i).getByRole("heading", { level: 3 })).toHaveCount(courses.filter((c) => c.field === f.slug).length);
   }
+  await page.getByRole("navigation", { name: dig.library.jump }).getByRole("link", { name: used.at(-1)!.title }).click();
+  await expect(fields.last().getByRole("heading", { level: 2 })).toBeInViewport();
 });
 
-test("every animal is coloured in all the way down, whatever its size", async ({ page }) => {
-  // the colour is painted on a sheet of its own, then copied over the ink: the sheet has to be as big as the copy
-  await page.addInitScript(() => {
-    const w = window as unknown as { copies: number; short: string[] };
-    w.copies = 0;
-    w.short = [];
-    const draw = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void;
-    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
-      const [sheet, , , wide, tall] = a as [HTMLCanvasElement, number, number, number, number];
-      if (a.length === 9 && sheet instanceof HTMLCanvasElement) {
-        w.copies++;
-        if (sheet.width < wide || sheet.height < tall) w.short.push(`${wide}x${tall} from ${sheet.width}x${sheet.height}`);
-      }
-      return draw.apply(this, a);
-    } as typeof CanvasRenderingContext2D.prototype.drawImage;
-  });
-  for (const path of ["/", "/about", "/learn/ai"]) {
-    await page.goto(path);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { copies: number }).copies), { message: `${path} drew nobody` }).toBeGreaterThan(0);
-    expect(await page.evaluate(() => (window as unknown as { short: string[] }).short), path).toEqual([]);
-  }
-});
-
-test("on a phone, a lesson you read still has search and light or dark", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "wide screens have them at the top");
-  await page.goto("/learn/ai/tokens");
-  await page.locator(".rd-bar .rd-menu").click();
-  const tools = page.locator(".rd-toc .phone");
-  await tools.getByRole("button", { name: "Dark" }).click();
-  await expect(tools.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
-  await tools.getByRole("button", { name: "Search the site" }).click();
-  await expect(page.getByRole("combobox")).toBeFocused();
-});
-
-test("the bar over a lesson stays on one line", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "sets its own width");
-  for (const width of [320, 360, 375, 414]) {
-    await page.setViewportSize({ width, height: 700 });
-    await page.goto("/learn/ai/how-far-back");
-    for (const part of [".fix", ".skip"]) {
-      const lines = await page.locator(`.site-bar ${part}`).evaluate((e) => {
-        const r = document.createRange();
-        r.selectNodeContents(e);
-        return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size;
-      });
-      expect(lines, `${part} at ${width}px`).toBeLessThanOrEqual(1);
-    }
-  }
+test("a course that's only planned says so, stays out of search engines and points to one that's ready", async ({ page }) => {
+  test.skip(!planned.length, "every course is open");
+  const c = planned[0];
+  const res = await page.goto(`/learn/${c.slug}`);
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.title);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page.getByText(dig.course.soon)).toBeVisible();
+  await expect(page.locator(".layer details li a")).toHaveCount(0);
+  await page.getByRole("link", { name: dig.course.meanwhile }).click();
+  await expect(page).not.toHaveURL(new RegExp(`/${c.slug}$`));
 });

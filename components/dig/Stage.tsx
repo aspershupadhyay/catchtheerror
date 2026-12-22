@@ -6,19 +6,20 @@ import { setDone } from "@/components/learn/progress";
 import copy from "@/content/game.json";
 import type { Game } from "@/lib/content-schema";
 import { cap, fill } from "@/lib/dig/words";
-import type { GameLinks, Scene } from "./game";
+import { NAME_MAX } from "@/lib/dig/who";
+import type { GameLinks } from "./game";
 
-// The first screen of the home page and of each lesson you play. This is the markup and its first words, so the page
-// says what it's about before any code runs; components/dig/game.ts, loaded after, draws the country and plays the game
-// inside it.
+// The first screen of each lesson you play. This is the markup and its first words, so the page says what it teaches
+// before any code runs; components/dig/game.ts, loaded after, draws the country and plays the game inside it. The first
+// lesson opens by asking for your name.
 
-type Props = { scene: Scene; links: GameLinks; lessons: Record<Game, string> };
+type Props = { scene: Game; /** the lesson's title: what this is about */ topic: string; links: GameLinks; lessons: Record<Game, string> };
 
-export default function Stage({ scene, links, lessons }: Props) {
+export default function Stage({ scene, topic, links, lessons }: Props) {
   const root = useRef<HTMLElement>(null);
   const router = useRouter();
-  const home = scene === "home";
-  const first = home
+  const asks = scene === "letters";
+  const first = asks
     ? { title: copy.home.title, text: fill(copy.home.text, { name: copy.example.name }) }
     : { title: copy[scene].title, text: scene === "order" ? copy.order.start : copy[scene].text };
 
@@ -36,34 +37,37 @@ export default function Stage({ scene, links, lessons }: Props) {
           setDone(lessons[game], true);
           html.dataset.fixed = "";
         },
-        playing: (on) => html.classList.toggle("playing", on),
       });
     });
     return () => {
       gone = true;
       stop();
-      html.classList.remove("playing");
       delete html.dataset.fixed;
       delete html.dataset.scene;
     };
   }, [scene, links, lessons, router]);
 
   return (
-    <section ref={root} className="stage" data-scene={scene}>
+    <section ref={root} className="stage" data-scene={asks ? "home" : scene}>
       <canvas className="st-land" aria-hidden="true" />
-      <div className="st-say" aria-live="polite">
-        <h1 tabIndex={-1}>{first.title}</h1>
-        <p className="st-text">{first.text}</p>
+      <div className="st-say">
+        <h1>{topic}</h1>
+        <div aria-live="polite">
+          <h2 className="st-title" tabIndex={-1}>
+            {first.title}
+          </h2>
+          <p className="st-text">{first.text}</p>
+        </div>
       </div>
-      {home ? (
+      {asks ? (
         <form className="ask" autoComplete="off">
-          <input aria-label={copy.field} placeholder={copy.field} maxLength={18} autoCapitalize="words" spellCheck={false} enterKeyHint="go" />
+          <input aria-label={copy.field} placeholder={copy.field} maxLength={NAME_MAX} autoCapitalize="words" spellCheck={false} enterKeyHint="go" />
           <button className="go">{copy.home.go}</button>
         </form>
       ) : null}
       <div className="st-act" />
       <div className="st-deck">
-        <div className="st-name" role="img" aria-label={home ? cap(copy.example.name) + copy.example.letters : copy.field} />
+        <div className="st-name" role="img" aria-label={asks ? cap(copy.example.name) + copy.example.letters : copy.field} />
         <div className="st-blocks" hidden />
         <div className="st-mem" hidden>
           <div className="st-sees" aria-hidden="true" />

@@ -19,7 +19,7 @@ function Frame({
   children: ReactNode;
 }) {
   return (
-    <figure className="kit-figure rounded-lg inked px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5">
+    <figure className="kit-figure inked px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5">
       <p className="flex items-center gap-2 font-head text-ink">
         {label}
         {example ? <span className="ml-auto label">made-up numbers</span> : null}
@@ -114,7 +114,7 @@ export function LineChart({
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2" aria-hidden="true">
           {all.map((s, i) => (
             <span key={s.name} className="inline-flex items-center gap-1.5">
-              <i className={`h-0.5 w-4 rounded ${i === 0 ? "bg-tone-vivid" : "bg-faint"}`} />
+              <i className={`h-0.5 w-4 rounded ${i === 0 ? "bg-tone-vivid" : "bg-ink-2"}`} />
               {s.name}
             </span>
           ))}
@@ -143,7 +143,7 @@ export function LineChart({
                     key={s.name}
                     points={s.data.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")}
                     fill="none"
-                    className={first ? "stroke-tone-vivid" : "stroke-faint"}
+                    className={first ? "stroke-tone-vivid" : "stroke-ink-2"}
                     strokeWidth={first ? 2 : 1.5}
                     strokeDasharray={first ? undefined : "4 4"}
                     strokeLinejoin="round"
@@ -298,7 +298,7 @@ export function DataTable({
   return (
     <figure className="kit-figure">
       <div
-        className="overflow-x-auto rounded-lg inked"
+        className="overflow-x-auto inked"
         tabIndex={0}
         role="region"
         aria-label={typeof caption === "string" ? caption : "Table"}

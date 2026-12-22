@@ -18,11 +18,10 @@ import { toneVars } from "@/lib/color";
 import { courseBySlug, LESSONS, type Lesson } from "@/lib/courses";
 import { CREAM } from "@/lib/dig/strata";
 import { fill } from "@/lib/dig/words";
-import { day, isoDay } from "@/lib/format";
+import { day } from "@/lib/format";
 import { playedLessons } from "@/lib/nav";
 import { placeOf } from "@/lib/plan";
-import { breadcrumbs, graph } from "@/lib/seo";
-import { absolute, SITE } from "@/lib/site";
+import { breadcrumbs, graph, lessonData } from "@/lib/seo";
 
 type Props = { params: Promise<{ course: string; lesson: string }> };
 
@@ -37,19 +36,21 @@ const find = async (params: Props["params"]) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const l = await find(params);
   if (!l) return {};
+  const name = l.seo ?? l.title;
   return {
-    title: l.title,
+    title: name,
     description: l.description,
-    alternates: { canonical: l.href },
+    // the .md copy is written by scripts/text.mjs after the build
+    alternates: { canonical: l.href, types: { "text/markdown": `${l.href}.md` } },
     openGraph: {
       type: "article",
-      title: l.title,
+      title: name,
       description: l.description,
       url: l.href,
       publishedTime: l.published,
       modifiedTime: l.updated ?? l.published,
     },
-    twitter: { card: "summary_large_image", title: l.title, description: l.description },
+    twitter: { card: "summary_large_image", title: name, description: l.description },
   };
 }
 
@@ -85,17 +86,54 @@ function Wrong({ l }: { l: Lesson }) {
   );
 }
 
+/** what you'll be able to do, before you start */
+function Learn({ l }: { l: Lesson }) {
+  return (
+    <div className="learn">
+      <p>{fill(l.play ? t.played : t.learn, { n: l.minutes })}</p>
+      <ul className="ticks">
+        {l.learn.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** the answer in a sentence or two, for anybody who came for just that. Shut, so it doesn't spoil the guess */
+function Answer({ l }: { l: Lesson }) {
+  return (
+    <details id="answer" className="answer">
+      <summary>{t.answer}</summary>
+      <p>{l.answer}</p>
+    </details>
+  );
+}
+
+/** when it was written, who to tell, and the same lesson as plain text */
+function Foot({ l }: { l: Lesson }) {
+  return (
+    <>
+      {dated(l)}. <Wrong l={l} />
+      <br />
+      <a href={`${l.href}.md`}>{t.text}</a>
+    </>
+  );
+}
+
 function Played({ l, game }: { l: Lesson; game: NonNullable<Lesson["play"]> }) {
   const { Content } = l;
   const next = after(l);
   return (
     <SiteChrome>
-      <Stage key={l.slug} scene={game} links={PLAY_LINKS} lessons={PLAY_SLUGS} />
+      <Stage key={l.slug} scene={game} topic={l.title} links={PLAY_LINKS} lessons={PLAY_SLUGS} />
       <article id="notes" className="paper" aria-label={l.title}>
+        <Learn l={l} />
+        <Answer l={l} />
         <Content />
         <p className="small">
           <span>
-            {dated(l)}. <Wrong l={l} />
+            <Foot l={l} />
           </span>
         </p>
         <Link className="go next" href={next.href}>
@@ -151,10 +189,12 @@ function Chapter({ l }: { l: Lesson }) {
         }
       >
         <article id="rd-article" className="rd-article" aria-labelledby="lesson-title">
+          <Learn l={l} />
+          <Answer l={l} />
           <Content />
           <nav className="rd-end" aria-label="After this lesson">
             <p>
-              {dated(l)}. <Wrong l={l} />
+              <Foot l={l} />
             </p>
             <Link href={next.href} className="go">
               {next.label}
@@ -171,23 +211,7 @@ function LessonData({ l }: { l: Lesson }) {
   return (
     <JsonLd
       data={graph(
-        {
-          "@type": ["Article", "LearningResource"],
-          "@id": absolute(`${l.href}#lesson`),
-          headline: l.title,
-          description: l.description,
-          url: absolute(l.href),
-          datePublished: isoDay(l.published),
-          dateModified: isoDay(l.updated ?? l.published),
-          inLanguage: SITE.locale,
-          author: { "@id": absolute("/#org") },
-          publisher: { "@id": absolute("/#org") },
-          learningResourceType: "Lesson",
-          educationalLevel: l.level === "Starter" ? "Beginner" : "Intermediate",
-          timeRequired: `PT${l.minutes}M`,
-          isAccessibleForFree: true,
-          isPartOf: { "@id": absolute(`${c.href}#course`) },
-        },
+        lessonData(l),
         breadcrumbs([
           { name: "Home", path: "/" },
           { name: "Courses", path: "/learn" },

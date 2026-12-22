@@ -1,71 +1,62 @@
 import type { Metadata } from "next";
-import type { CSSProperties } from "react";
-import { Bones, Scene } from "@/components/dig/Pictures";
-import { Edge, rockVars } from "@/components/dig/Rock";
+import { Scene } from "@/components/dig/Pictures";
+import { Edge } from "@/components/dig/Rock";
 import JsonLd from "@/components/JsonLd";
-import Link from "@/components/SmartLink";
+import { CourseBand, CourseRows } from "@/components/library/Course";
 import copy from "@/content/dig.json";
-import { COURSES } from "@/lib/courses";
-import { fill } from "@/lib/dig/words";
-import { planOf } from "@/lib/plan";
-import { breadcrumbs, graph } from "@/lib/seo";
-import { absolute } from "@/lib/site";
+import { FIELDS, OPEN, PLANS } from "@/lib/plan";
+import { breadcrumbs, courseList, graph } from "@/lib/seo";
 
-// Every course with something in it to read, each as a hole you can climb into: its colours top to bottom, and the
-// first skeleton you'd meet.
+// Every course there is or will be, by subject. A course you can start gets a band, one that's planned gets a line.
+
+const t = copy.library;
 
 export const metadata: Metadata = {
-  title: "Every course",
-  description: `Free courses on how AI and the web work: ${COURSES.map((c) => c.title).join(", ")}. Every lesson is one question, answered in plain words.`,
+  title: t.meta,
+  description: `${t.lead} Ready now: ${OPEN.map((p) => p.title).join(" and ")}.`,
   alternates: { canonical: "/learn" },
 };
 
 export default function LearnPage() {
-  const t = copy.library;
+  let band = 0;
   return (
     <>
       <section className="sky">
-        <Scene name="library" />
+        <Scene name="library" dinos={PLANS.map((p) => p.dino)} />
         <div>
           <h1>{t.title}</h1>
           <p>{t.lead}</p>
         </div>
       </section>
-      <ol className="holes">
-        {COURSES.map((c, i) => {
-          const plan = planOf(c.slug);
-          // each course borrows the rock of a different layer, so no two bands are the same colour
-          const rock = plan.layers[Math.min(i * 2, plan.layers.length - 1)].rock;
-          const first = plan.layers[0];
-          return (
-            <li key={c.slug} style={rockVars(rock)} className="layer">
-              <Edge i={i} />
-              <div className="cave">
-                <div>
-                  <h2>{c.title}</h2>
-                  <div className="strip" aria-hidden="true">
-                    {plan.layers.map((l) => (
-                      <i key={l.id} style={{ "--c": l.rock.bg } as CSSProperties} />
-                    ))}
-                  </div>
-                  <p className="why">
-                    {c.tagline} {fill(t.ready, { ready: plan.ready, total: plan.total })}
-                  </p>
-                  <Link className="go" href={c.href}>
-                    {t.go}
-                  </Link>
-                </div>
-                <figure>
-                  <Bones rock={rock} dino={first.dino} lessons={first.lessons.map((x) => x.slug)} />
-                </figure>
-              </div>
+      <nav className="jump" aria-label={t.jump}>
+        <ul>
+          {FIELDS.map((f) => (
+            <li key={f.slug}>
+              <a href={`#${f.slug}`}>{f.title}</a>
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ul>
+      </nav>
+      {FIELDS.map((f, n) => {
+        const [open, planned] = [f.courses.filter((c) => c.open), f.courses.filter((c) => !c.open)];
+        return (
+          <section key={f.slug} id={f.slug} className="subject" aria-labelledby={`${f.slug}-h`}>
+            {/* the ground comes back over a course's rock the way the rock came up over it */}
+            {n && FIELDS[n - 1].courses.every((c) => c.open) ? <Edge i={n + 1} /> : null}
+            <h2 id={`${f.slug}-h`} className="band-h">
+              {f.title}
+            </h2>
+            <p className="lede">{f.blurb}</p>
+            {open.map((c) => (
+              <CourseBand key={c.slug} plan={c} i={band++} field={false} />
+            ))}
+            {planned.length ? <CourseRows plans={planned} /> : null}
+          </section>
+        );
+      })}
       <JsonLd
         data={graph(
-          { "@type": "ItemList", name: "Courses", itemListElement: COURSES.map((c, i) => ({ "@type": "ListItem", position: i + 1, url: absolute(c.href), name: c.title })) },
+          courseList(),
           breadcrumbs([
             { name: "Home", path: "/" },
             { name: "Courses", path: "/learn" },

@@ -19,7 +19,7 @@ export default function Quiz({ question, options, answer, explain }: { question:
     <form
       ref={form}
       data-checkpoint
-      className="quiz overflow-hidden rounded-lg inked"
+      className="quiz overflow-hidden inked"
       onSubmit={(e) => {
         e.preventDefault();
         if (picked === null) return;
@@ -33,7 +33,7 @@ export default function Quiz({ question, options, answer, explain }: { question:
       <fieldset className="min-w-0 px-5 pt-5 sm:px-6 sm:pt-6">
         <legend className="contents">
           <span className="label block">One last thing</span>
-          <span className="mt-2.5 block font-normal tracking-snug text-[1.25em] leading-snug text-ink">
+          <span className="ask">
             <Raised>{question}</Raised>
           </span>
         </legend>
@@ -44,12 +44,12 @@ export default function Quiz({ question, options, answer, explain }: { question:
             return (
               <label
                 key={o}
-                className={`group relative flex cursor-pointer items-start gap-3 rounded-md px-3.5 py-3 text-[0.94em] leading-snug ring-1 transition-[background-color,box-shadow] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${
+                className={`group relative flex cursor-pointer items-start gap-3 rounded-md px-3.5 py-3 text-[0.94em] leading-snug ring-2 ring-inset transition-[background-color,box-shadow] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue ${
                   isAnswer
-                    ? "bg-green-wash ring-green/40"
+                    ? "bg-green-wash ring-green"
                     : isMiss
-                      ? "bg-red-wash ring-red/40"
-                      : "ring-line hover:bg-sheet-2/60 has-[:checked]:bg-blue-wash has-[:checked]:ring-blue/40"
+                      ? "bg-red-wash ring-red"
+                      : "ring-line-2 hover:bg-sheet-2/60 has-[:checked]:bg-sheet-2 has-[:checked]:ring-ink"
                 }`}
               >
                 <input
@@ -83,11 +83,11 @@ export default function Quiz({ question, options, answer, explain }: { question:
           })}
         </div>
       </fieldset>
-      <div className="mt-5 flex flex-col gap-3 border-t border-line bg-sheet-2/50 px-5 py-4 sm:flex-row sm:items-start sm:px-6">
-        <button type="submit" className="btn btn-sm btn-ink flex-none" disabled={picked === null}>
+      <div className="mt-5 flex flex-col gap-3 px-5 pb-5 sm:flex-row sm:items-start sm:px-6 sm:pb-6">
+        <button type="submit" className="btn btn-ink flex-none disabled:bg-transparent disabled:text-ink-2 disabled:opacity-100 disabled:ring-2 disabled:ring-line-2 disabled:ring-inset" disabled={picked === null}>
           Check answer
         </button>
-        <p className="text-[0.9em] leading-relaxed text-ink-2 empty:hidden sm:pt-1.5" aria-live="polite">
+        <p className="text-[0.9em] leading-relaxed text-ink-2 empty:hidden sm:pt-2" aria-live="polite">
           {checked ? (
             <>
               <strong className={right ? "text-green" : "text-pen"}>{right ? "Correct. " : "Not quite. "}</strong>

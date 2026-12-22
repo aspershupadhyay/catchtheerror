@@ -3,6 +3,7 @@
 import {
   ArrowSquareOut,
   BookOpenText,
+  Books,
   Browser,
   CaretUpDown,
   ClockCounterClockwise,
@@ -102,6 +103,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         { href: "/admin", label: "Contents", icon: BookOpenText, count: lessons, match: isHome },
         { href: "/admin/review", label: "Review", icon: GitPullRequest, count: drafts || undefined, hot: drafts > 0 },
         ...(can(user, "editor") ? [{ href: "/admin/new-course", label: "New course", icon: PlusSquare }] : []),
+        { href: "/admin/library", label: "Fields and goals", icon: Books },
       ],
     },
     {

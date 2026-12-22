@@ -24,7 +24,7 @@ export function Mistake({ title, children }: { title: string; children: ReactNod
 
 export function Fix({ title = "Do this instead", children }: { title?: string; children: ReactNode }) {
   return (
-    <aside className="callout inked rounded-md px-5 py-4.5 sm:px-6" aria-label={title}>
+    <aside className="callout bar" aria-label={title}>
       <p className="inline-flex items-center gap-2 font-head text-green">
         <Icon name="check" size={18} /> {title}
       </p>
@@ -35,7 +35,7 @@ export function Fix({ title = "Do this instead", children }: { title?: string; c
 
 export function Note({ children }: { children: ReactNode }) {
   return (
-    <aside className="callout inked rounded-md px-5 py-4.5 sm:px-6" aria-label="Note">
+    <aside className="callout bar" aria-label="Note">
       <div className={body}>{children}</div>
     </aside>
   );
@@ -44,7 +44,7 @@ export function Note({ children }: { children: ReactNode }) {
 // The one idea to keep from a section: the only yellow thing in a lesson.
 export function Key({ children }: { children: ReactNode }) {
   return (
-    <aside className="key rounded-md bg-sticky px-5 py-4.5 font-head text-[1.08em] leading-normal text-paper-ink sm:px-6" aria-label="The idea">
+    <aside className="key bg-sticky px-5 py-4.5 font-head text-[1.08em] leading-normal text-paper-ink sm:px-6" aria-label="The idea">
       <p>{children}</p>
     </aside>
   );
@@ -62,7 +62,7 @@ export function Compare({ children }: { children: ReactNode }) {
 
 export function Side({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg inked px-5 py-4 nth-2:bg-tone-wash nth-2:ring-tone-edge">
+    <section className="inked px-5 py-4 nth-2:bg-tone-wash nth-2:ring-tone-edge">
       <p className="font-medium text-ink">{title}</p>
       <div className="mt-2 text-[0.94em] leading-relaxed text-ink-2 [&>*+*]:mt-2 [&_code]:text-ink">{children}</div>
     </section>
@@ -71,7 +71,7 @@ export function Side({ title, children }: { title: string; children: ReactNode }
 
 // Big numbers, only when the number is the point. Each names where it comes from.
 export function Stats({ children }: { children: ReactNode }) {
-  return <div className="kit grid grid-cols-2 gap-x-6 gap-y-5 rounded-lg inked px-5 py-5 sm:px-6">{children}</div>;
+  return <div className="kit grid grid-cols-2 gap-x-6 gap-y-5 inked px-5 py-5 sm:px-6">{children}</div>;
 }
 
 export function Stat({ value, label, source }: { value: ReactNode; label: ReactNode; source?: ReactNode }) {

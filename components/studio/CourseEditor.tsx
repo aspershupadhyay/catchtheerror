@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toneVars } from "@/lib/color";
 import {
   checkCourse,
+  OUTCOMES,
   PLAN_LIMITS,
   type CourseData,
   type CoverArt,
@@ -14,6 +15,7 @@ import {
   type Slot,
 } from "@/lib/content-schema";
 import { api, can, useLocation } from "./client";
+import { WordAnimal } from "@/components/dig/Pictures";
 import { ArtPicker, BookPreview, TonePicker } from "./BookPreview";
 import { useProblem } from "./Auth";
 import { PageHead, useStudio } from "./Shell";
@@ -32,23 +34,27 @@ import {
 
 // A course: its name and wording, its colour and cover, and its plan of parts and lessons. New (/admin/new-course) or
 // existing (/admin/course?slug=…), saving makes (or adds to) a draft; nothing is live until it's published from Review.
-// The form is three steps, and the book beside it is drawn from what you type, so you see the cover as it will print.
+// The form is four steps, and the book beside it is drawn from what you type, so you see the cover as it will print.
 
 const blank: CourseData = {
   slug: "",
+  field: "",
   title: "",
   short: "",
   tagline: "",
   description: "",
+  outcomes: ["", "", ""],
+  start: "",
   tone: "sky",
   cover: { art: "network" },
+  dino: "",
   modules: [{ title: "", blurb: "", lessons: [{ planned: "", question: "" }] }],
 };
 
 /** The layer with its extras changed. An empty one is left out of the file, so a plain part stays plain. */
-function layer(m: ModuleData, change: Pick<ModuleData, "says" | "dino" | "side">): ModuleData {
+function layer(m: ModuleData, change: Pick<ModuleData, "fault" | "says" | "dino" | "side">): ModuleData {
   const next = { ...m, ...change };
-  for (const k of ["says", "dino", "side"] as const) if (!next[k]) delete next[k];
+  for (const k of ["fault", "says", "dino", "side"] as const) if (!next[k]) delete next[k];
   return next;
 }
 
@@ -144,6 +150,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
           parts: course.modules.map((m) => ({
             title: m.title,
             blurb: m.blurb,
+            fault: m.fault,
             says: m.says,
             dino: m.dino,
             side: m.side,
@@ -208,6 +215,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
   const steps = [
     { id: "name", title: "Name it" },
     { id: "look", title: "Colour and cover" },
+    { id: "ends", title: "Where it gets you" },
     { id: "plan", title: "Sketch the plan" },
   ].map((st) => ({
     ...st,
@@ -247,7 +255,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
       </PageHead>
 
       <div className="mt-12 grid gap-12 border-t border-line pt-10 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-14">
-        {/* the book as it will print, the three steps, and the facts */}
+        {/* the book as it will print, the steps, and the facts */}
         <aside className="lg:sticky lg:top-[calc(var(--studio-top)+32px)] lg:self-start">
           <div className="relative grid place-items-center overflow-hidden rounded-lg bg-tone-wash px-8 pb-7 pt-9 shadow-[inset_0_0_0_1px_var(--color-line)] transition-colors duration-300">
             <span
@@ -320,6 +328,32 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
             lede="How the course reads on its page, in menus and in search results."
           >
             <Sheet>
+              <Row
+                label="Field"
+                hint={
+                  editor
+                    ? "The subject it’s listed under."
+                    : "Editors and owners move courses."
+                }
+              >
+                {(id, d) => (
+                  <Select
+                    id={id}
+                    value={course.field}
+                    onChange={(e) => set({ field: e.target.value })}
+                    disabled={!editor}
+                    aria-describedby={d}
+                    className="sm:max-w-[300px]"
+                  >
+                    {course.field ? null : <option value="">Choose one</option>}
+                    {ov.library.fields.map((f) => (
+                      <option key={f.slug} value={f.slug}>
+                        {f.title}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Row>
               <Row
                 label="Title"
                 hint="The course page’s heading."
@@ -460,7 +494,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
             title="Colour and cover"
             lede={
               editor
-                ? "The colour tints the course’s charts and tools. The drawing is its cover here in the studio; readers see the layers and their dinosaurs."
+                ? "The colour tints the course’s charts and tools. The drawing is its cover here in the studio; readers see the layers and the animals."
                 : "Editors and owners choose colours and covers."
             }
           >
@@ -484,12 +518,116 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                   />
                 )}
               </Row>
+              <Row
+                label="Its animal"
+                hint="One word, drawn from its spelling. Try a real dinosaur."
+              >
+                {(id, d) => (
+                  <div className="flex items-center gap-5">
+                    <Input
+                      id={id}
+                      value={course.dino}
+                      onChange={(e) =>
+                        set({
+                          dino: e.target.value
+                            .toLowerCase()
+                            .replace(/[^a-z]/g, "")
+                            .slice(0, 20),
+                        })
+                      }
+                      aria-describedby={d}
+                      placeholder="triceratops"
+                      className="max-w-[240px]"
+                    />
+                    {course.dino.length > 3 ? (
+                      <span className="[&>canvas]:h-[92px] [&>canvas]:w-[132px]">
+                        <WordAnimal key={course.dino} word={course.dino} />
+                      </span>
+                    ) : null}
+                  </div>
+                )}
+              </Row>
+            </Sheet>
+          </Step>
+
+          <Step
+            id="ends"
+            n={3}
+            title="Where it gets you"
+            lede="What somebody can do at the end, and what they need before they start. Say only what the lessons teach."
+          >
+            <Sheet>
+              <Row
+                label="By the end, you can"
+                hint={`${OUTCOMES[0]} to ${OUTCOMES[1]}, each finishing the sentence.`}
+              >
+                {(id, d) => (
+                  <div className="space-y-2">
+                    {course.outcomes.map((o, i) => (
+                      <div key={i} className="flex items-center gap-1">
+                        <Input
+                          id={i ? undefined : id}
+                          aria-label={i ? `By the end, you can, ${i + 1}` : undefined}
+                          aria-describedby={i ? undefined : d}
+                          value={o}
+                          maxLength={90}
+                          placeholder="write a query that joins two tables"
+                          onChange={(e) =>
+                            set({
+                              outcomes: course.outcomes.map((x, j) =>
+                                j === i ? e.target.value : x,
+                              ),
+                            })
+                          }
+                        />
+                        <IconButton
+                          label={`Remove ${i + 1}`}
+                          disabled={course.outcomes.length <= OUTCOMES[0]}
+                          onClick={() =>
+                            set({
+                              outcomes: course.outcomes.filter((_, j) => j !== i),
+                            })
+                          }
+                        >
+                          <X size={15} />
+                        </IconButton>
+                      </div>
+                    ))}
+                    <Button
+                      kind="quiet"
+                      size="sm"
+                      className="-ml-2.5"
+                      disabled={course.outcomes.length >= OUTCOMES[1]}
+                      onClick={() => set({ outcomes: [...course.outcomes, ""] })}
+                    >
+                      <Plus size={14} /> Add one
+                    </Button>
+                  </div>
+                )}
+              </Row>
+              <Row
+                label="What you need first"
+                hint="Before lesson one."
+                count={course.start.length}
+                max={160}
+              >
+                {(id, d) => (
+                  <Input
+                    id={id}
+                    value={course.start}
+                    onChange={(e) => set({ start: e.target.value })}
+                    aria-describedby={d}
+                    placeholder="Nothing. A browser is enough."
+                    className="pr-16"
+                  />
+                )}
+              </Row>
             </Sheet>
           </Step>
 
           <Step
             id="plan"
-            n={3}
+            n={4}
             title="Sketch the plan"
             lede={`1 to ${PLAN_LIMITS.parts} parts, 1 to ${PLAN_LIMITS.lessons} lessons each. A planned lesson is a short working title and the question it will answer.`}
           >
@@ -539,7 +677,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                     <div className="grid gap-3 px-5 pb-4 pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:px-6">
                       <Input
                         aria-label={`Part ${i + 1} title`}
-                        placeholder="Part title"
+                        placeholder="The topic, like Transformers"
                         value={m.title}
                         onChange={(e) =>
                           setModule(i, { ...m, title: e.target.value })
@@ -554,8 +692,16 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                         }
                       />
                       <Input
-                        aria-label={`Part ${i + 1}, what the AI says`}
-                        placeholder="What the AI says, with {the wrong part} in braces"
+                        aria-label={`Part ${i + 1}, what’s wrong until then`}
+                        placeholder="What you can’t do until then (optional)"
+                        value={m.fault ?? ""}
+                        onChange={(e) =>
+                          setModule(i, layer(m, { fault: e.target.value }))
+                        }
+                      />
+                      <Input
+                        aria-label={`Part ${i + 1}, how it goes wrong`}
+                        placeholder="How it goes wrong, {the mistake} in braces (optional)"
                         value={m.says ?? ""}
                         onChange={(e) =>
                           setModule(i, layer(m, { says: e.target.value }))
@@ -772,9 +918,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const stepOf = (problem: string) =>
   /^(part|a course has)/.test(problem)
     ? "plan"
-    : /^(tone|cover)/.test(problem)
+    : /^(tone|cover|its dinosaur)/.test(problem)
       ? "look"
-      : "name";
+      : /^what you/.test(problem)
+        ? "ends"
+        : "name";
 
 function Step({
   id,
@@ -795,7 +943,7 @@ function Step({
       aria-labelledby={`${id}-h`}
       className="scroll-mt-[calc(var(--studio-top)+24px)]"
     >
-      <p className="label">Step {n} of 3</p>
+      <p className="label">Step {n} of 4</p>
       <h2 id={`${id}-h`} className="head mt-1.5 text-h2">
         {title}
       </h2>

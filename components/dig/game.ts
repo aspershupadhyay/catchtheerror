@@ -2,18 +2,18 @@ import copy from "@/content/game.json";
 import type { Game } from "@/lib/content-schema";
 import { ABC, carryOn, check, invent, next, pick, plain, REAL } from "@/lib/dig/brain";
 import { NAMES } from "@/lib/dig/names";
+import { NAME_KEY } from "@/lib/dig/who";
 import { an, cap, fill, nth } from "@/lib/dig/words";
-import { isCalm, isDark, onScheme, seconds as now, sharp } from "./canvas";
-import { clamp, drawDino, INK, spec, type Dino } from "./dino";
+import { clock, isCalm, isDark, onScheme, seconds as now, sharp } from "./canvas";
+import { clamp, drawDino, INK, reach, spec, type Dino } from "./dino";
 import { drawEgg, drawShell, paintLand, type Sky } from "./land";
 import { keepYou, readYou } from "./progress";
 
-// The game on the home page and in the first three lessons. You give the AI your name, it finishes it badly, and you
-// hatch as whatever it wrote; each lesson fixes one thing and hatches you again. It draws on the canvas and fills in
+// The game in the first three lessons. The first one asks for your name, the AI finishes it badly, and you hatch as
+// whatever it wrote; each lesson teaches it one thing and hatches you again. It draws on the canvas and fills in
 // the markup of components/dig/Stage.tsx. What it says is in content/game.json; the AI is lib/dig/brain.ts.
 
-export type Scene = "home" | Game;
-export type GameLinks = Record<Game, string> & { home: string; course: string };
+export type GameLinks = Record<Game, string> & { course: string };
 type Hatched = { add: string; s: Dino };
 type Actor = {
   s: Dino;
@@ -36,18 +36,29 @@ type Actor = {
 };
 type Button = [label: string, press: () => void, quiet?: boolean];
 
-/** you, carried from the home page through the lessons without leaving this tab */
+/** you, carried through the lessons without leaving this tab */
 const me: { who: string; past: (Hatched | undefined)[]; back: number } = { who: "", past: [], back: 3 };
+
+/** the name typed on the home page, if that's where you've come from: used once, then forgotten */
+function broughtName() {
+  try {
+    const name = sessionStorage.getItem(NAME_KEY);
+    sessionStorage.removeItem(NAME_KEY);
+    return name ?? "";
+  } catch {
+    return "";
+  }
+}
 
 export function startGame(
   root: HTMLElement,
-  o: { scene: Scene; links: GameLinks; open: (href: string) => void; fixed: (game: Game) => void; playing: (on: boolean) => void },
+  o: { scene: Game; links: GameLinks; open: (href: string) => void; fixed: (game: Game) => void },
 ) {
   const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;
   const cv = $<HTMLCanvasElement>(".st-land");
   const g = cv.getContext("2d")!;
   const sayEl = $(".st-say");
-  const H1 = $("h1");
+  const TITLE = $(".st-title");
   const P = $(".st-text");
   const act = $(".st-act");
   const deck = $(".st-deck");
@@ -61,7 +72,15 @@ export function startGame(
   const { signal } = off;
   const calm = isCalm();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, calm ? Math.min(ms, 60) : ms));
-  let W = 0, H = 0, gy = 0, dpr = 1, raf = 0, run = 0, chew = 0;
+  let W = 0, H = 0, gy = 0, dpr = 1, raf = 0, run = 0, chew = 0, due = 0;
+  let whole = true; // the next drawing covers the whole stage, not only where the animals are
+  let who = ""; // who was drawn last, and where
+  // everybody breathes while something's going on, and rests when nothing has for a while
+  const life = clock();
+  const stir = () => {
+    life.stir();
+    if (!raf) raf = requestAnimationFrame(frame);
+  };
   let land: HTMLCanvasElement | null = null;
   let clearTo = 0; // how far down the words came when the country was painted
   let sky: Sky = o.scene;
@@ -91,6 +110,8 @@ export function startGame(
     land = paintLand(sky, W, H, gy, dpr, isDark(), { right: P.getBoundingClientRect().right - root.getBoundingClientRect().left, bottom: clearTo });
     place();
     if (nameEl.childElementCount) fit();
+    whole = true;
+    stir();
   }
   /** where everybody stands */
   function place() {
@@ -136,11 +157,30 @@ export function startGame(
     const first = gy + (wide() ? 84 : 60), last = H - (wide() ? 258 : 262);
     return { first, last, single: last - first < (wide() ? 150 : 96) };
   }
-  function frame() {
-    raf = requestAnimationFrame(frame);
-    if (document.hidden || !land || !root.clientWidth || root.getBoundingClientRect().bottom < 0) return;
-    const t = now();
+  /** something that has to be seen to the end: an egg, a stamp, names in the air, somebody leaving */
+  const busy = (t: number) => food.length > 0 || chew > 0.02 || actors.some((a) => a.leave || (a.egg && t - a.egg < 0.7) || (a.hatch && a.hatch - t < 9 && t < a.hatch + 1.2) || (a.stamp && t < a.stamp + 0.4));
+  function frame(at = performance.now()) {
+    raf = 0;
+    if (document.hidden || !root.clientWidth || root.getBoundingClientRect().bottom < 0) return;
+    const t = now(), on = busy(t);
+    if (!land || (!on && at < due)) return void (raf = requestAnimationFrame(frame));
+    if (on) life.stir(1);
+    const { time, speed, stopped } = life.tick();
+    const them = actors.map((a) => [a.s.name, a.label, a.x, a.y, a.u].join()).join(";");
+    if (them !== who) whole = true;
+    who = them;
+    const from = performance.now();
+    g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
+    if (!on && !whole) {
+      g.beginPath();
+      for (const a of actors) {
+        const { half, over, under: below } = reach(a.s, a.u);
+        g.rect(Math.floor((a.x - half) * dpr), Math.floor((a.y - over) * dpr), Math.ceil(2 * half * dpr), Math.ceil((over + below) * dpr));
+      }
+      g.clip();
+    }
+    whole = on; // once it's over, one more drawing clears up after it
     g.drawImage(land, 0, 0);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     chew *= 0.9;
@@ -161,7 +201,7 @@ export function startGame(
         continue;
       }
       const grow = a.hatch && !calm ? clamp((t - a.hatch) / 0.95) : 1;
-      drawDino(g, a.s, x, y, a.u, t, { still: calm, look: look ?? a.look, grow, flip: a.flip, walk: a.walk, chew: a.feed ? clamp(chew) : 0, line: a.u < 40 ? 0.075 : a.u < 60 ? 0.065 : 0.05 });
+      drawDino(g, a.s, x, y, a.u, time, { still: calm, rest: !speed, look: look ?? a.look, grow, flip: a.flip, walk: a.walk ? (calm ? 1 : speed) : 0, chew: a.feed ? clamp(chew) : 0, line: a.u < 40 ? 0.075 : a.u < 60 ? 0.065 : 0.05 });
       if (a.hatch) drawShell(g, a.s, a.x, a.y, a.u * 1.05, calm ? 1 : (t - a.hatch) / 0.8);
       if (a.label) named.push(a);
     }
@@ -197,6 +237,10 @@ export function startGame(
         return true;
       });
     }
+    g.restore();
+    // breathing doesn't need sixty drawings a second, and a slow phone gets fewer still
+    due = at + Math.max(33, (performance.now() - from) * 2.5) - 4;
+    if (on || !stopped) raf = requestAnimationFrame(frame);
   }
   /** a name under an animal, stamped when it's a real one */
   function tag(a: Actor, label: string, t: number) {
@@ -234,7 +278,7 @@ export function startGame(
 
   // ------------------------------------------------------------------------------------------- words and buttons
   function say(title: string, text = "") {
-    H1.textContent = title;
+    TITLE.textContent = title;
     P.textContent = text;
     if (!land) return;
     if (!wide() && under() > clearTo + 1) layout();
@@ -357,7 +401,7 @@ export function startGame(
     if (!out) return;
     me.past = [out];
     say(copy.born.title, copy.born.text);
-    buttons([copy.born.next, () => o.open(o.links.letters)], [copy.again, () => void born(++run), true]);
+    buttons([copy.born.next, () => go("letters")], [copy.again, () => void born(++run), true]);
   }
 
   const SCENES: Record<Sky, (my: number) => void> = {
@@ -518,7 +562,7 @@ export function startGame(
         const label = cap(me.who) + q.add;
         return [actor({ s: q.s, label: !wide() && label.length > 17 ? `${label.slice(0, 16)}…` : label, sub: c.labels[i], walk: true })];
       });
-      buttons([c.under, () => o.open(o.links.course)], [c.else, () => o.open(o.links.home), true]);
+      buttons([c.under, () => o.open(o.links.course)], [c.else, () => o.open(o.links.letters), true]);
     },
   };
 
@@ -619,7 +663,7 @@ export function startGame(
     if (arriving && (location.hash || scrollY > 0)) return;
     if (scene !== "home") {
       if (!arriving) scrollTo({ top: 0, behavior: "instant" });
-      H1.focus({ preventScroll: true });
+      TITLE.focus({ preventScroll: true });
     }
   }
   form?.addEventListener(
@@ -636,9 +680,8 @@ export function startGame(
       me.who = v.split(" ")[0];
       input.blur();
       root.dataset.scene = "born";
-      o.playing(true);
       scrollTo({ top: 0, behavior: "instant" });
-      H1.focus({ preventScroll: true });
+      TITLE.focus({ preventScroll: true });
       void born(++run);
     },
     { signal },
@@ -670,6 +713,12 @@ export function startGame(
     const r = root.getBoundingClientRect();
     look = [e.clientX - r.left, e.clientY - r.top];
   };
+  for (const e of ["pointermove", "pointerdown", "keydown", "input", "scroll"]) addEventListener(e, stir, { signal, passive: true });
+  document.addEventListener("visibilitychange", stir, { signal });
+  // whatever changes in the scene, its words or its buttons change too
+  const changes = new MutationObserver(stir);
+  changes.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
+  signal.addEventListener("abort", () => changes.disconnect());
   addEventListener("pointermove", watch, { signal, passive: true });
   addEventListener("pointerdown", watch, { signal, passive: true });
   let wait = 0;
@@ -681,8 +730,9 @@ export function startGame(
   size.observe(root);
   onScheme(layout, signal);
 
-  // a lesson opened on its own works out how you'd have come out of the ones before it
-  if (o.scene !== "home") {
+  // the first lesson starts by asking for a name. Any other, opened on its own, works out how you'd have come out of the
+  // ones before it
+  if (o.scene !== "letters") {
     me.who ||= cap(readYou()?.who ?? copy.example.name);
     const before = ["letters", "order", "memory"].indexOf(o.scene);
     for (let i = 0; i <= before; i++)
@@ -694,12 +744,14 @@ export function startGame(
       })();
     me.past.length = before + 1;
   }
-  go(o.scene, true);
+  go(o.scene === "letters" ? "home" : o.scene, true);
   // from here the game has the form. Somebody may have been quicker than the download (lib/theme.ts holds an early
   // press): their egg appears, and it hatches if they'd asked it to
   if (form && input) {
     form.dataset.on = "yes";
-    const asked = form.dataset.asked !== undefined;
+    const brought = broughtName();
+    if (brought) input.value = brought;
+    const asked = !!brought || form.dataset.asked !== undefined;
     delete form.dataset.asked;
     signal.addEventListener("abort", () => delete form.dataset.on);
     if (asked) form.requestSubmit();
@@ -707,7 +759,7 @@ export function startGame(
   }
   // the name is measured to fit, so measure again once the real letters are here
   if (!document.fonts.check("600 40px Newsreader")) void document.fonts.load("600 40px Newsreader").then(() => signal.aborted || !nameEl.childElementCount || fit());
-  frame();
+  stir();
 
   return () => {
     run++;

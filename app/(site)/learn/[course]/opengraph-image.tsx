@@ -1,12 +1,11 @@
-import { COURSES } from "@/lib/courses";
 import { C, og, OgWordmark, OG_SIZE } from "@/lib/og";
-import { planOf, wayDown } from "@/lib/plan";
+import { planOf, PLANS, wayDown } from "@/lib/plan";
 
 export const dynamic = "force-static";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 export const alt = "A free course from Catch the Error, drawn as layers of rock";
-export const generateStaticParams = () => COURSES.map((c) => ({ course: c.slug }));
+export const generateStaticParams = () => PLANS.map((p) => ({ course: p.slug }));
 
 // The hole, seen from the side: the course's name on the sand, and its layers underneath in their own colours.
 export default async function Image({ params }: { params: Promise<{ course: string }> }) {

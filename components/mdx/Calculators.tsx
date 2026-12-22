@@ -10,7 +10,7 @@ const pct = (x: number) => (x >= 0.1 ? (x * 100).toFixed(1) : (x * 100).toFixed(
 
 function Lab({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <div className="calc overflow-hidden rounded-lg inked" role="group" aria-labelledby={`${id}-t`}>
+    <div className="calc overflow-hidden inked" role="group" aria-labelledby={`${id}-t`}>
       <p className="px-5 pt-4 font-head text-ink sm:px-6" id={`${id}-t`}>
         {title}
       </p>

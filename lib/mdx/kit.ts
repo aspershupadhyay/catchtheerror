@@ -76,3 +76,11 @@ export function fenceMeta(meta = ""): Record<string, string> {
 
 /** Numbers as a lesson shows them: fixed decimals, a true minus sign. */
 export const num = (v: number, digits = 1) => v.toFixed(digits).replace(/^-/, "−");
+
+/** One go at a job, many times over: for each try, the step where it went wrong, or Infinity if it never did. */
+export type Run = number[];
+export const runOnce = (tries: number, steps: number, works: number, roll: () => number): Run =>
+  Array.from({ length: tries }, () => {
+    for (let s = 1; s <= steps; s++) if (roll() >= works) return s;
+    return Infinity;
+  });

@@ -38,7 +38,10 @@ export type Dino = {
 export type Look = {
   still?: boolean;
   flip?: boolean;
-  walk?: number | boolean;
+  /** how big its steps are: 1 is walking, 0 is standing, and it can be anywhere in between while it stops */
+  walk?: number;
+  /** at rest: whatever it's doing, its eyes are open */
+  rest?: boolean;
   look?: number[] | null;
   grow?: number;
   chew?: number;
@@ -148,16 +151,18 @@ export function smooth(p: P3[], n = 9): P3[] {
   out.push(p[p.length - 1]);
   return out;
 }
+/** a thick line that changes width along the way, painted in one go: a stroke for every bit of it costs twice as much */
 export function tube(g: CanvasRenderingContext2D, pts: P3[], grow: number, color: string) {
   g.strokeStyle = g.fillStyle = color;
   g.lineCap = "round";
+  g.beginPath();
   for (let i = 0; i < pts.length - 1; i++) {
-    g.lineWidth = 2 * Math.max(0.01, (pts[i][2] + pts[i + 1][2]) / 2 + grow);
-    g.beginPath();
-    g.moveTo(pts[i][0], pts[i][1]);
-    g.lineTo(pts[i + 1][0], pts[i + 1][1]);
-    g.stroke();
+    const a = pts[i], b = pts[i + 1], r = Math.max(0.01, (a[2] + b[2]) / 2 + grow), q = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    g.moveTo(b[0] + Math.sin(q) * r, b[1] - Math.cos(q) * r);
+    g.arc(b[0], b[1], r, q - Math.PI / 2, q + Math.PI / 2);
+    g.arc(a[0], a[1], r, q + Math.PI / 2, q + Math.PI * 1.5);
   }
+  g.fill();
 }
 export const blob = (g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, ry = r, rot = 0) => { g.fillStyle = color; g.beginPath(); g.ellipse(x, y, Math.max(0, r), Math.max(0, ry), rot, 0, 6.2832); g.fill(); };
 /** a filled shape with an ink edge; `pts` go round it, corners kept */
@@ -172,11 +177,16 @@ function shape(g: CanvasRenderingContext2D, pts: number[][], color: string, w: n
   g.fillStyle = color;
   g.fill();
 }
+/** how far an animal gets from where it stands, in pixels, with room for whatever's waving about */
+export const reach = (s: Dino, u: number) => {
+  const unit = u * s.size * 0.94;
+  return { half: Math.ceil(((s.box[1] - s.box[0]) / 2 + 1.1) * unit), over: Math.ceil((s.tall + s.up + 1.5) * unit), under: Math.ceil(0.6 * unit) };
+};
 let layer: HTMLCanvasElement | undefined;
 
 /**
  * draws `s` with its feet at (x, y), `u` pixels to one unit. t: seconds. o.grow: 0 to 1 while it hatches, o.look: where
- * its eyes go, o.walk: 0 to 1, o.flat: no moving line
+ * its eyes go
  */
 export function drawDino(g: CanvasRenderingContext2D, s: Dino, x: number, y: number, u: number, t = 0, o: Look = {}) {
   layer ??= document.createElement("canvas");
@@ -187,8 +197,9 @@ export function drawDino(g: CanvasRenderingContext2D, s: Dino, x: number, y: num
   const wob = (a: number) => (o.still ? 0 : (((Math.sin((a + s.seed) * 12.9898 + k * 78.233) * 43758.5453) % 1) - 0.0) * 0.028);
   const grow = o.grow ?? 1;
   const breathe = o.still ? 0 : Math.sin(t * 2.1 + s.seed) * 0.022;
-  const walk = o.walk ? t * 5.4 + s.seed : 0;
-  const bob = o.walk ? Math.abs(Math.sin(walk)) * 0.07 : 0;
+  const step = o.walk ?? 0;
+  const walk = t * 5.4 + s.seed;
+  const bob = Math.abs(Math.sin(walk)) * 0.07 * step;
   u *= s.size * 0.94;
   g.save();
   g.translate(x, y + s.by * u);
@@ -212,7 +223,7 @@ export function drawDino(g: CanvasRenderingContext2D, s: Dino, x: number, y: num
   const upper = [[...R(0, 0), hr], [...R(L * 0.55, 0.02), hr * (beak ? 0.6 : 0.72)], [...R(L, beak ? 0.16 : 0.06), hr * (beak ? 0.16 : 0.42)]];
   const lower = [[...R(0.02, H.r * 0.35), hr * 0.62], [...R(L * 0.5, H.r * 0.62 + open), hr * 0.34], [...R(L * 0.84, H.r * 0.66 + open * 1.6), hr * 0.2]];
   const legs = s.legs.map((l) => {
-    const st = o.walk ? Math.sin(walk + (l.near ? 0 : 3.14) + l.i * 1.6) : 0;
+    const st = Math.sin(walk + (l.near ? 0 : 3.14) + l.i * 1.6) * step;
     const e = clamp(grow * 1.8 - 0.55);
     const c = Math.cos(l.turn), n = Math.sin(l.turn);
     const by = l.turn ? 1.15 * l.len : -l.y; // down to the ground unless it's stuck on somewhere odd
@@ -288,9 +299,9 @@ export function drawDino(g: CanvasRenderingContext2D, s: Dino, x: number, y: num
   if (has("dome")) blob(b, ...R(-0.02, -H.r * 0.72), H.r * 0.95, belly, H.r * 0.6);
   // shade in dots, down the back and under the chin
   b.fillStyle = INK; b.globalAlpha = 0.5;
-  const step = 0.105;
+  const dot = 0.105;
   b.beginPath();
-  for (let i = 0; i < spine.length; i += 1) { const p = spine[i], n = up(i / (spine.length - 1)); for (let q = 0; q < 4; q++) { const gx = Math.round((p[0] - n[0] * p[2] * (1.0 - q * 0.17)) / step), gy = Math.round((p[1] - n[1] * p[2] * (1.0 - q * 0.17)) / step); const px = (gx + (gy % 2 ? 0.5 : 0)) * step, py = gy * step, rr = 0.034 - q * 0.0075; b.moveTo(px + rr, py); b.arc(px, py, rr, 0, 6.2832); } }
+  for (let i = 0; i < spine.length; i += 1) { const p = spine[i], n = up(i / (spine.length - 1)); for (let q = 0; q < 4; q++) { const gx = Math.round((p[0] - n[0] * p[2] * (1.0 - q * 0.17)) / dot), gy = Math.round((p[1] - n[1] * p[2] * (1.0 - q * 0.17)) / dot); const px = (gx + (gy % 2 ? 0.5 : 0)) * dot, py = gy * dot, rr = 0.034 - q * 0.0075; b.moveTo(px + rr, py); b.arc(px, py, rr, 0, 6.2832); } }
   b.fill(); b.globalAlpha = 1;
   b.globalCompositeOperation = "source-over";
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(layer, 0, 0, side, side, ox, oy, side, side); g.restore();
@@ -322,7 +333,7 @@ export function drawDino(g: CanvasRenderingContext2D, s: Dino, x: number, y: num
   const mouth = R(L * 0.9, H.r * 0.5);
   s.mouth = [x + mouth[0] * u * (o.flip ? -1 : 1), y + (mouth[1] + s.by) * u];
   const eye = (ex: number, ey: number, er: number, i: number) => {
-    const shut = !o.still && (t + s.blink + i * 0.7) % 4.6 < 0.13;
+    const shut = !o.still && !o.rest && (t + s.blink + i * 0.7) % 4.6 < 0.13;
     blob(g, ex, ey, er + w * 0.75, INK);
     if (shut) { blob(g, ex, ey, er, body); g.strokeStyle = INK; g.lineWidth = w * 0.8; g.beginPath(); g.moveTo(ex - er, ey); g.lineTo(ex + er, ey); g.stroke(); return; }
     blob(g, ex, ey, er, "#fffdf6");

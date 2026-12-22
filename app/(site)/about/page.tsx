@@ -7,7 +7,7 @@ import { EMAIL } from "@/components/Legal";
 import copy from "@/content/dig.json";
 import { rockAt } from "@/lib/dig/strata";
 import { fill } from "@/lib/dig/words";
-import { mainPlan } from "@/lib/plan";
+import { TOTALS } from "@/lib/plan";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
 
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function About() {
   const t = copy.about;
-  const { ready, total } = mainPlan();
+  const { ready, total } = TOTALS;
   return (
     <>
       <section className="sky far">

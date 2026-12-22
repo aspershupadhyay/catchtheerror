@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { houseRules, lessonStats } from "@/lib/lesson-rules";
+import { BLOCKS, houseRules, lessonStats, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
 import { parseLesson } from "@/lib/content-schema";
 import * as content from "@/worker/studio/content";
 import { checkPassword, hashPassword, normalizeRecovery, passwordProblem, recoveryCodes, totpAt, verifyTotp } from "@/worker/studio/crypto";
@@ -58,8 +58,24 @@ describe("house rules", () => {
   it("tells a thin lesson what's missing", () => {
     const rules = houseRules({ description: "x".repeat(200), minutes: 1 }, "Just one paragraph.");
     const failing = rules.filter((r) => !r.ok).map((r) => r.id);
-    expect(failing).toEqual(expect.arrayContaining(["description", "sections", "belief", "key", "quiz", "sources", "cover"]));
+    expect(failing).toEqual(expect.arrayContaining(["description", "sections", "belief", "key", "quiz", "sources", "cover", "story", "guess"]));
     expect(lessonStats("## A\n\n## B\n\n<Sources>\n- one [a](https://a.test)\n- two\n</Sources>")).toMatchObject({ sections: 2, sources: 2, links: 1 });
+  });
+});
+
+describe("lesson templates", () => {
+  const kinds = Object.keys(TEMPLATES) as TemplateName[];
+  it.each(kinds)("an empty %s lesson has every part, in order", (kind) => {
+    const failing = houseRules({ template: kind, minutes: 5, description: "x", cover: {} }, starter(kind))
+      .filter((r) => !r.ok)
+      .map((r) => r.id);
+    // what's left is the writing
+    expect(failing.filter((x) => !["sections", "belief", "examples"].includes(x))).toEqual([]);
+    expect(failing).toContain("examples");
+  });
+  it("notices parts in the wrong order", () => {
+    const [story, quiz] = [BLOCKS.find((b) => b.tag === "Story")!.snippet, BLOCKS.find((b) => b.tag === "Quiz")!.snippet];
+    expect(houseRules({ template: "idea" }, quiz + story).find((r) => r.id === "order")!.ok).toBe(false);
   });
 });
 
@@ -147,13 +163,17 @@ describe("content operations (against a fake GitHub)", () => {
       short: "Databases",
       tagline: "Tables, indexes and transactions, from the ground up.",
       description: "A free course on how databases store, find and protect your data, with diagrams and small experiments to run.",
+      field: "data",
+      outcomes: ["say what an index does", "read a query plan", "choose where to keep something"],
+      start: "Nothing. Having used a spreadsheet helps.",
+      dino: "stegosaurus",
       tone: "clay",
       art: "stack",
       position: 2,
     });
     expect(r.draft).toBe(1);
     const files = written(gh);
-    expect(JSON.parse(files["content/courses/databases.json"]!)).toMatchObject({ slug: "databases", tone: "clay", cover: { art: "stack" } });
+    expect(JSON.parse(files["content/courses/databases.json"]!)).toMatchObject({ slug: "databases", field: "data", dino: "stegosaurus", tone: "clay", cover: { art: "stack" } });
     expect(JSON.parse(files["content/library.json"]!).courses[1]).toBe("databases");
     expect(gh.prs[0].body).toContain("Nothing is live until this is published");
   });
@@ -170,9 +190,31 @@ describe("content operations (against a fake GitHub)", () => {
   });
 
   it("keeps colour and cover decisions to editors", async () => {
-    await expect(content.createCourse(env, writer, { title: "x", short: "x", tagline: "x", description: "x", tone: "sky", art: "plain" })).rejects.toThrow(/editor/);
+    await expect(content.createCourse(env, writer, { title: "x", short: "x", tagline: "x", description: "x", field: "ai", outcomes: [], start: "x", dino: "x", tone: "sky", art: "plain" })).rejects.toThrow(/editor/);
     await expect(content.setCover(env, writer, "web", { art: "stack" })).rejects.toThrow(/editor/);
+    await expect(content.updateLibrary(env, writer, { goals: [] })).rejects.toThrow(/editor/);
+    await expect(content.saveCourse(env, writer, "web", { ...snapshot.courses.web, field: "ai" } as never)).rejects.toThrow(/editor/);
     await expect(content.updateSite(env, { ...owner, role: "editor" }, { nav: [] })).rejects.toThrow(/owner/);
+  });
+
+  it("adds a field and a goal in one draft, and won't drop a field with courses in it", async () => {
+    const { fields, goals } = snapshot.library;
+    await content.updateLibrary(env, owner, {
+      fields: [...fields, { slug: "design", title: "Design", blurb: "Making things people can use." }],
+      goals: [...goals, { slug: "look-after-data", title: "Look after data", text: "You want to be the one who knows where it all is.", courses: ["sql", "security"] }],
+    });
+    const lib = JSON.parse(written(gh)["content/library.json"]!);
+    expect(lib.fields.at(-1).slug).toBe("design");
+    expect(lib.goals.at(-1).courses).toEqual(["sql", "security"]);
+    expect(lib.courses).toEqual(snapshot.library.courses);
+    await expect(content.updateLibrary(env, owner, { fields: fields.filter((f) => f.slug !== "ai") })).rejects.toThrow(/breaks the library/);
+  });
+
+  it("takes a removed course out of the goals it was in", async () => {
+    await content.deleteCourse(env, owner, "sql");
+    const lib = JSON.parse(written(gh)["content/library.json"]!);
+    expect(lib.courses).not.toContain("sql");
+    for (const g of lib.goals) expect(g.courses).not.toContain("sql");
   });
 
   it("refuses a change that would break the library", async () => {
@@ -188,12 +230,13 @@ describe("content operations (against a fake GitHub)", () => {
     await content.writeLesson(env, writer, {
       course: "web",
       part: 1,
-      meta: { title: planned.planned, short: "DNS", description: "How a name like example.com becomes an address your computer can reach, and why it is usually instant.", question: "How does a name become an address?", myth: "The browser finds sites by name.", minutes: 8, level: "Starter" },
+      meta: { title: planned.planned, short: "DNS", description: "How a name like example.com becomes an address your computer can reach, and why it is usually instant.", question: "How does a name become an address?", answer: "Your computer asks a DNS server, which looks the name up and sends back a number.", learn: ["say what DNS does", "work out when it’s the thing that broke"], template: "idea", seo: "", myth: "The browser finds sites by name.", minutes: 8, level: "Starter" },
       body,
     });
     const files = written(gh);
     const lesson = parseLesson(files["content/lessons/dns.mdx"]!);
-    expect(lesson.meta).toMatchObject({ slug: "dns", short: "DNS" });
+    expect(lesson.meta).toMatchObject({ slug: "dns", short: "DNS", template: "idea" });
+    expect(lesson.meta.seo, "an empty search title is left out").toBeUndefined();
     expect(JSON.parse(files["content/courses/web.json"]!).modules[0].lessons[1]).toBe("dns");
   });
 
@@ -242,7 +285,12 @@ describe("MCP server", () => {
     expect(w).toContain("write_lesson");
     expect(w).not.toContain("publish_draft");
     expect(w).not.toContain("create_course");
-    expect(o).toEqual(expect.arrayContaining(["create_course", "set_course_cover", "publish_draft", "update_site_settings", "invite_person"]));
+    expect(o).toEqual(expect.arrayContaining(["create_course", "set_course_cover", "update_library", "publish_draft", "update_site_settings", "invite_person"]));
+  });
+  it("tells Claude how each kind of lesson goes, with one to fill in", async () => {
+    const guide = JSON.parse((await rpc("w", "tools/call", { name: "writing_guide", arguments: {} })).body.result.content[0].text);
+    expect(Object.keys(guide.templates)).toEqual(["idea", "build", "case"]);
+    expect(guide.templates.case.start).toContain("<Story");
   });
   it("refuses a tool above the role, and a removed person outright", async () => {
     const r = await rpc("w", "tools/call", { name: "publish_draft", arguments: { number: 1, confirm: true } });
