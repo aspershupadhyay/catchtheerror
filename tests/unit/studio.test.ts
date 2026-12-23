@@ -425,6 +425,29 @@ ${"The number comes back and the page can open. ".repeat(8)} It starts with a <T
       expect((await call("check_lesson", { ...lesson, drawings: "[1]" })).said.error).toMatch(/drawings has to be an object/);
       expect((await call("check_lesson", { ...lesson, terms: "{}" })).said.error).toMatch(/terms has to be a list/);
     });
+    it("can have a sentence changed without sending the whole text again", async () => {
+      gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;
+      gh.branches.main["content/drawings/tokens.json"] = JSON.stringify(snapshot.drawings.tokens);
+      const was = "It gets the numbers, and nothing else.";
+      const r = await call("update_lesson", { slug: "tokens", edits: [{ find: was, put: "All it ever gets is $& the numbers." }] });
+      expect(r.isError, JSON.stringify(r.said)).toBeFalsy();
+      const now = written(gh)["content/lessons/tokens.mdx"]!;
+      expect(now).toContain("All it ever gets is $& the numbers.");
+      expect(now.length - `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`.length).toBeLessThan(40);
+      // words that aren't there, or are there more than once, change nothing at all
+      const no = await call("update_lesson", { slug: "tokens", edits: [{ find: was, put: "x" }, { find: "no such words", put: "y" }, { find: "the", put: "z" }] });
+      expect(no.isError).toBe(true);
+      expect(no.said.problems).toHaveLength(2);
+      expect(no.said.problems.join()).toMatch(/isn't in the text.*is in the text \d+ times/);
+    });
+    it("hears what a careful reader would, and says so without stopping anything", async () => {
+      gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;
+      gh.branches.main["content/drawings/tokens.json"] = JSON.stringify(snapshot.drawings.tokens);
+      const { said } = await call("check_lesson", { slug: "tokens", edits: [{ find: "It gets the numbers, and nothing else.", put: "Let’s dive in — it’s crucial." }] });
+      expect(said.problems).toEqual([]);
+      expect(said.voice.join()).toMatch(/long dash.*nobody says out loud.*filler/);
+      expect((await call("check_lesson", { slug: "tokens" })).said.voice).toEqual([]);
+    });
     it("can have one drawing changed later, and the others stay", async () => {
       const was = snapshot.drawings.tokens as unknown as Drawings;
       gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;

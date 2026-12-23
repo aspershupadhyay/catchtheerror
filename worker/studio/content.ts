@@ -1,3 +1,4 @@
+import { voice } from "@/lib/voice";
 import {
   COVER_ARTS,
   TONES,
@@ -129,6 +130,30 @@ export function checkWhole(meta: LessonMeta, body: string, drawings: Drawings, w
     ...checkDrawings(drawings, body, how),
     ...(drawings.hero && Array.isArray(meta.words) ? inOrder(meta.words, body) : []),
   ];
+}
+
+/** what a careful reader would hear in it (lib/voice.ts). Advice, for the next edit */
+const heard = (meta: LessonMeta, body: string) => {
+  const said = voice(meta, body);
+  return said.length ? { voice: said } : {};
+};
+
+/** a small change to a lesson's text: these exact words become those */
+export type Edit = { find: string; put: string };
+/** Makes small changes to a text, one after the other. Each has to be found exactly once, so it can never change the wrong place. */
+export function edited(body: string, edits?: readonly Edit[]): string {
+  const problems: string[] = [];
+  let out = body;
+  for (const { find, put } of edits ?? []) {
+    const n = typeof find === "string" && find ? out.split(find).length - 1 : 0;
+    const at = `“${String(find ?? "").slice(0, 70)}”`;
+    if (typeof put !== "string") problems.push(`${at}: say what to put there`);
+    else if (n === 0) problems.push(`${at} isn't in the text. Copy it exactly, with the curly quotes`);
+    else if (n > 1) problems.push(`${at} is in the text ${n} times. Give more of the words round it`);
+    else out = out.replace(find, () => put);
+  }
+  if (problems.length) throw new ContentError("Nothing was changed.", 422, problems);
+  return out;
 }
 
 /** A label that touches a box mustn't cost anybody the lesson they've just written: it's kept, and they're told what to put right. What
@@ -410,16 +435,16 @@ export async function writeLesson(env: Env, actor: Actor, a: { course: string; p
     },
     { ...s, courses: { ...s.courses, [a.course]: c }, lessons: new Set([...s.lessons, slug]) },
   );
-  return { ...kept, ...left };
+  return { ...kept, ...left, ...heard(meta, a.body) };
 }
 
-export async function updateLesson(env: Env, actor: Actor, slug: string, a: { meta?: Partial<LessonInput>; body?: string; draft?: number } & LessonExtras) {
+export async function updateLesson(env: Env, actor: Actor, slug: string, a: { meta?: Partial<LessonInput>; body?: string; edits?: Edit[]; draft?: number } & LessonExtras) {
   const { ref } = await base(env, a.draft);
   const src = await git.readFile(env, `content/lessons/${slug}.mdx`, ref);
   if (src === null) throw new ContentError(`There's no lesson called "${slug}".`, 404);
   const cur = parseLesson(src);
   const meta: LessonMeta = { ...cur.meta, ...(a.meta ?? {}), slug, published: cur.meta.published, updated: today() };
-  const body = a.body ?? cur.body;
+  const body = edited(a.body ?? cur.body, a.edits);
   const more = await extras(env, ref, slug, a);
   const check = (how?: { looks: boolean }) => checkWhole(meta, body, more.drawings, more.words, more.terms, how);
   const left = ready(check(), check({ looks: false }), "That change breaks the lesson's rules.");
@@ -427,10 +452,10 @@ export async function updateLesson(env: Env, actor: Actor, slug: string, a: { me
   const kept = await save(
     env,
     actor,
-    { kind: "lesson", slug, draft: a.draft, title: `Edit lesson: ${meta.title}`, summary: `Updates "${meta.title}"${a.body ? " (text and settings)" : " (settings)"}${came(a) ? `, with ${came(a)}` : ""}.`, files: { [`content/lessons/${slug}.mdx`]: `${metaBlock(meta)}\n${body.trim()}\n`, ...more.files } },
+    { kind: "lesson", slug, draft: a.draft, title: `Edit lesson: ${meta.title}`, summary: `Updates "${meta.title}"${a.body ? " (text and settings)" : a.edits?.length ? ` (${a.edits.length} small changes to the text)` : a.meta ? " (settings)" : ""}${came(a) ? `, with ${came(a)}` : ""}.`, files: { [`content/lessons/${slug}.mdx`]: `${metaBlock(meta)}\n${body.trim()}\n`, ...more.files } },
     s,
   );
-  return { ...kept, ...left };
+  return { ...kept, ...left, ...heard(meta, body) };
 }
 
 /** Adds words to the glossary, or changes what they mean, on their own. A lesson can bring its words with it. */

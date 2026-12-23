@@ -109,8 +109,10 @@ them as one draft. The order that works:
    standard.
 2. `preview_drawing` for each drawing. It answers with a picture, page and phone side by side, and with what's wrong with it: words off
    the sheet, words on top of each other, too small, too many colours.
-3. `check_lesson` with everything. It runs what the build runs, and saves nothing.
-4. `write_lesson`, or `update_lesson` with only what changes. Then a person looks at the draft and publishes it.
+3. `check_lesson` with everything. It runs what the build runs, and saves nothing. `voice` is what a careful reader would hear in the text
+   (`lib/voice.ts`): long dashes, filler, too many paragraphs that end on a quip.
+4. `write_lesson`, or `update_lesson` with only what changes: a sentence goes in `edits`, a drawing by its name. A label in the wrong
+   place doesn't stop it being saved, only being published. Then a person looks at the draft and publishes it.
 
 The Studio's lesson page does the same by hand: the Drawings panel draws as you type, and a word the glossary doesn't have can be
 explained right under the list.
