@@ -51,7 +51,7 @@ Inside a model, every word has 100% of its attention to share out between the wo
   from={0}
   to={100}
   digits={0}
-  caption="One word changed, and “it” looks somewhere else. Measured in one part of BERT, layer 9, head 11."
+  caption="One word changed, and “it” looks somewhere else. Measured in one part of BERT, layer 9, head 11, counting from 1."
 />
 
 ## How it works
@@ -68,7 +68,7 @@ Every word in the sentence brings three lists of numbers:
 
 Let’s use lists of only two numbers. The first is about being alive, and the second is about being able to bounce. We made these up so that the sums stay small.
 
-In “it was excited”, the word “it” is looking for something alive: its query is [3, 0]. Compare it with each key by multiplying matching numbers and adding them up. That gives a score.
+In “it was excited”, the word “it” is looking for something alive: its query is [3, 0]. Compare it with each key by multiplying matching numbers and adding them up. That’s called a [dot product](/learn/ai/dot-products), it’s written with a dot, and it gives a score.
 
 <DataTable
   cols={["Word", "Key", "Query · key", "Score", "Share"]}
@@ -79,10 +79,12 @@ In “it was excited”, the word “it” is looking for something alive: its q
   ]}
   bar={4}
   mark={0}
-  caption="The last step, from scores to shares of 100%, is called softmax. The shares are rounded."
+  caption="The higher the score, the bigger the share. The shares are rounded."
 />
 
-In “it was bouncing”, the query is [0, 3]. The keys haven’t changed, only the question has. Now the dog scores 0.6, *chased* scores 1.5 and the ball scores 3, and the ball gets 76%.
+The last step turns scores into shares of 100%. It’s called [softmax](/learn/ai/softmax). Take the number *e*, about 2.718, and raise it to each score. *e*³ is 20.1, and *e*⁰ is 1, twice. Together that’s 22.1, and 20.1 ÷ 22.1 is **91%**.
+
+In “it was bouncing”, the query is [0, 3]. Why does the same word ask a different question? A model does all this in many rounds. In an earlier round “it” already took something in from “bouncing”, and that changed what it’s looking for. The keys are the same as before. Now the dog scores 0.6, *chased* scores 1.5 and the ball scores 3, and the ball gets 76%.
 
 The last thing “it” does is take in the values: mostly the ball’s, and a little of everybody else’s. From here on, the model’s “it” carries the meaning of a ball.
 
@@ -92,6 +94,8 @@ The last thing “it” does is take in the values: mostly the ball’s, and a l
   tex="\text{attention} = \text{softmax}\left(\class{k1}{Q K^T}\right) \class{k2}{V}"
   keys={["Every query against every key: the scores.", "The values, taken in by their shares."]}
 />
+
+Q is all the queries together, K all the keys and V all the values. The small T turns K on its side, so that the sizes fit.
 
 Real models also divide the scores by a fixed number before the softmax, so that they don’t get too big. The rest is what you did by hand, for every word at once.
 
@@ -115,11 +119,11 @@ excited ['dog 91%', 'chased 5%', 'ball 5%']
 bouncing ['dog 7%', 'chased 17%', 'ball 76%']
 ```
 
-In a real model nobody writes the queries and keys. The model learns them from huge amounts of text, and the lists have dozens of numbers with no names.
+`keys @ query` works out the three scores at once, and `np.exp` raises *e* to each of them. In a real model nobody writes the queries and keys. The model learns them from huge amounts of text, and the lists have dozens of numbers with no names.
 
 ## Where it’s used
 
-- **Chatbots** use it for every word they read and write.
+- **Chatbots** use it for every word they read and write. Their words can only look back, at what’s already there.
 - **Translation** needs it to get “it” right. In French, a dog and a ball have different words for “it”.
 - **Photo models** use it between parts of a picture, so the ears of a dog can find its tail.
 
@@ -127,7 +131,7 @@ Nearly every large AI model is built on attention. The design around it is calle
 
 ## Common mistakes
 
-- **Thinking the model understands the sentence.** It has learned a habit. We tried “because it was playful”, which most people would say about the dog, and the model put 89% on the ball.
+- **Thinking it always looks at the right word.** We tried “because it was playful”, which most people would say about the dog, and this part of BERT put 89% on the ball.
 - **Reading the shares as an explanation.** They show where one part of the model looked. A big model has hundreds of these parts, and they don’t all look at the same thing.
 
 ## In short

@@ -68,19 +68,20 @@ export const FIRST: Record<string, Draw> = {
   },
   // a hillside from above: two slopes make one direction, and down is the other way
   gradients: (p, t) => {
-    const [cx, cy] = [126, 112];
-    [18, 40, 64, 90].forEach((r, i) => p.oval(cx, cy, r * 1.34, undefined, i ? "soft" : "ink", r));
+    // the lesson's own valley, x² + 2y², seen from above: rings √2 times as wide as they're tall, and the walker 3 east, 1 north
+    const [cx, cy, unit] = [126, 112, 27];
+    [18, 40, Math.sqrt(11 / 2) * unit, 79].forEach((r, i) => p.oval(cx, cy, r * Math.SQRT2, undefined, i ? "soft" : "ink", r));
     p.say("low", [cx, cy + 6], 17);
-    const [x, y] = [cx + 66, cy - 46];
-    p.arrow([x, y], [x + 44, y], "ink", 2);
-    p.arrow([x, y], [x, y - 54], "ink", 2);
-    p.arrow([x, y], [x + 44, y - 54], "red", 3);
-    p.arrow([x, y], [x - 38, y + 28], "blue", 3.6, 14);
+    const [x, y] = [cx + 3 * unit, cy - unit];
+    p.arrow([x, y], [x + 54, y], "ink", 2);
+    p.arrow([x, y], [x, y - 36], "ink", 2);
+    p.arrow([x, y], [x + 54, y - 36], "red", 3);
+    p.arrow([x, y], [x - 45, y + 30], "blue", 3.6, 14);
     p.oval(x, y, 6, "ink", "ink", 6, 2.4);
-    p.say("steepest way up", [x + 52, y - 42], 18, "red", "start");
-    p.say("so step", [288, 142], 19, "blue", "start");
-    p.say("this way", [288, 166], 19, "blue", "start");
-    p.swing([282, 144], [x - 20, y + 28], 12, "blue", 1.6);
+    p.say("steepest way up", [x + 46, y - 44], 17, "red", "start");
+    p.say("so step", [292, 150], 19, "blue", "start");
+    p.say("this way", [292, 174], 19, "blue", "start");
+    p.swing([286, 150], [x - 24, y + 26], 14, "blue", 1.6);
   },
   // three tables' orders at a café, and the price of each thing
   matrices: (p, t) => {

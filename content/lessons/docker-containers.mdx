@@ -38,7 +38,7 @@ This is what your friend sees:
 ```console
 $ python price.py
 Traceback (most recent call last):
-  File "/app/price.py", line 1, in <module>
+  File "/home/sam/taxi/price.py", line 1, in <module>
     from tabulate import tabulate
 ModuleNotFoundError: No module named 'tabulate'
 ```
@@ -69,7 +69,7 @@ CMD ["python", "price.py"]
   rows={[
     ["FROM", "Starts with a small Linux that already has Python 3.14"],
     ["WORKDIR", "Makes a folder called /app, and works in it"],
-    ["COPY", "Puts a file from your laptop into the box"],
+    ["COPY", "Puts a file from your laptop into the box. The dot means “here”, in /app"],
     ["RUN", "Does something while packing: here, installs tabulate"],
     ["CMD", "Says what to start when somebody opens the box"],
   ]}
@@ -87,11 +87,11 @@ station     5       13
 museum      2        7
 ```
 
-`docker build` follows the list and packs the box. `-t taxi:1` gives it a name and a version. `docker run` opens it, and `--rm` tidies up afterwards.
+`docker build` follows the list and packs the box. `-t taxi:1` gives it a name and a version. The dot at the end means “use the files in this folder”, and it’s easy to forget. `docker run` opens the box, and `--rm` tidies up afterwards.
 
 Two words you’ll hear all the time:
 
-- The packed box is an **image**. It’s a file, and it never changes.
+- The packed box is an **image**. It’s saved on your disk, and it never changes.
 - A running copy of it is a **container**. You can start a hundred containers from one image.
 
 It’s like a recipe on a printed card and the cakes you bake from it.
@@ -107,7 +107,7 @@ Our app is one tiny file, and the image is 195 MB. The rest is what your laptop 
     { name: "tabulate 0.9.0", note: "The library. The version is written down, so everybody gets the same one, next year too." },
     { name: "Python 3.14", note: "It came with the image we started from. It doesn’t matter which Python the other computer has, or if it has one." },
     { name: "A small Linux", note: "The files and tools that Python itself leans on." },
-    { name: "The computer’s own kernel", note: "The part of the system that talks to the hardware. It isn’t in the box. Every container borrows it from the computer it runs on, so it starts almost at once." },
+    { name: "The computer’s own kernel", note: "The part of the system that talks to the hardware. It isn’t in the box. Every container borrows it from the computer it runs on, so it starts almost at once. On a Mac or Windows, Docker runs a small Linux in the background and borrows that one’s." },
   ]}
   caption="Each line of the Dockerfile that changes something adds a layer on top of the last."
 />
@@ -122,18 +122,19 @@ That’s why the libraries are copied and installed first, and your own code com
 
 ## Send it to somebody
 
-Images are shared through a **registry**, a kind of shop for them. Docker Hub is the best known. With an account there, use your own name in front:
+Images are shared through a **registry**, a kind of shop for them. Docker Hub is the best known. With an account there, log in and put your own name in front:
 
 ```console
+$ docker login
 $ docker tag taxi:1 yourname/taxi:1
 $ docker push yourname/taxi:1
 ```
 
-Your friend types `docker run --rm yourname/taxi:1`. They don’t need Python, tabulate or your code. The same line works on a server.
+Your friend types `docker run --rm yourname/taxi:1`. They need Docker, and nothing else: no Python, no tabulate, none of your code. The same line works on a server. Anybody can download your image, unless you make it private.
 
 ## Where AI uses it
 
-An AI model needs a lot more than tabulate: the right PyTorch, the right driver for the graphics card, and a file with the model in it. Get one of them wrong and it won’t start. So nearly every model you use over the internet runs in a container, and when it gets busy, more copies are started from the same image.
+An AI model needs a lot more than tabulate: the right PyTorch, the right libraries for the graphics card, and a file with the model in it. Get one of them wrong and it won’t start. All of that goes in the box. Only the card’s driver stays outside, on the computer, like the kernel. So nearly every model you use over the internet runs in a container, and when it gets busy, more copies are started from the same image.
 
 ## Common mistakes
 
@@ -150,7 +151,7 @@ An AI model needs a lot more than tabulate: the right PyTorch, the right driver 
 ## Your turn
 
 <Try>
-A colleague changes the Dockerfile so that `COPY . .` comes right after `WORKDIR`, before the library is installed. It still works. What gets worse?
+A colleague changes the Dockerfile so that `COPY . .`, which copies the whole folder, comes right after `WORKDIR`, before the library is installed. It still works. What gets worse?
 
 <Answer>
 **Every rebuild.** Any change to any file now changes the third line, so everything after it is done again, and that includes installing the library.
@@ -176,6 +177,6 @@ $ docker build -t taxi:2 .
 $ docker run --rm taxi:2
 ```
 
-The park costs 17. Calling it version 2 means you still have version 1 if something goes wrong.
+The park costs **18**: 4 to start, and 2 × 7. Calling it version 2 means you still have version 1 if something goes wrong.
 </Answer>
 </Try>
