@@ -140,6 +140,12 @@ test("reader: the lesson's own words are at its end, each with its meaning", asy
     const text = await page.locator(".rd-article dfn[data-n]").evaluateAll((all) => all.map((e) => [(e as HTMLElement).dataset.n, (e as HTMLElement).dataset.t]));
     expect(text.length, path).toBeGreaterThan(0);
     for (const [n, term] of text) expect(list[Number(n) - 1], `${path}: number ${n}`).toBe(term);
+    // and the number is never alone at the start of a line, whatever the width
+    for (const width of [320, 360, 390, 412, 700, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const split = await page.locator(".rd-article dfn [data-no]").evaluateAll((all) => all.filter((e) => e.getClientRects().length > 1).map((e) => e.textContent));
+      expect(split, `${path} at ${width}px`).toEqual([]);
+    }
   }
 });
 
@@ -188,6 +194,16 @@ for (const [name, path, links] of [
     expect(first).toBeGreaterThanOrEqual(930);
     expect(first).toBeLessThan(1900);
     await expect(card.locator("svg path").first()).toBeAttached();
+    // and nothing it's inside of cuts it off: these would, though the card says it's visible
+    const cut = await card.evaluate((el) => {
+      const out: string[] = [];
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const c = getComputedStyle(p);
+        for (const [k, none] of [["maskImage", "none"], ["filter", "none"], ["transform", "none"], ["clipPath", "none"], ["contain", "none"]] as const) if (c[k] && c[k] !== none) out.push(`${p.className}: ${k} ${c[k]}`);
+      }
+      return out;
+    });
+    expect(cut).toEqual([]);
     expect(await after(2), "straight on to the next one").toBeLessThan(700);
     await page.mouse.move(2, 2);
     await expect(card).toHaveCount(0);
@@ -242,6 +258,21 @@ test("reader: a section tick jumps to its heading", async ({ page, isMobile }) =
   await expect.poll(() => page.locator(".rd-now").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).f)).toBeGreaterThan(0);
 });
 
+/** the word that's explained is still a word in its line, not laid over the lesson, and its meaning is on the screen near it */
+const expectStill = async (page: Page) => {
+  const word = (await page.locator("dfn.open").boundingBox())!;
+  expect(word.height).toBeLessThan(80);
+  expect(word.width).toBeLessThan(400);
+  const [note, view] = [(await page.locator("#rd-note").boundingBox())!, page.viewportSize()!];
+  expect(note.x).toBeGreaterThanOrEqual(0);
+  expect(note.x + note.width).toBeLessThanOrEqual(view.width);
+  expect(note.y).toBeGreaterThanOrEqual(0);
+  expect(note.y + note.height).toBeLessThanOrEqual(view.height);
+  expect(Math.abs(note.y - word.y)).toBeLessThan(220);
+  // beside the word or above or under it, never on it
+  expect(note.x >= word.x + word.width || note.y >= word.y + word.height - 2 || note.y + note.height <= word.y + 2).toBe(true);
+};
+
 test("reader: a tap on a word opens its meaning and leaves it open, until you tap somewhere else", async ({ page, isMobile }) => {
   test.skip(!isMobile, "for a finger");
   await page.goto("/learn/ai/tokens");
@@ -254,9 +285,24 @@ test("reader: a tap on a word opens its meaning and leaves it open, until you ta
     await page.waitForTimeout(400);
     await expect(note).toHaveClass(/\bon\b/);
     await expect(note).toContainText(says);
+    await expectStill(page);
   }
   await page.locator(".rd-article > p").nth(3).tap();
   await expect(note).not.toHaveClass(/\bon\b/);
+});
+
+test("reader: pointing at a word explains it, at every width, and stops when you leave", async ({ page, isMobile }) => {
+  test.skip(isMobile, "for a mouse");
+  for (const width of [900, 1024, 1180, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/learn/ai/tokens");
+    const word = page.locator(".rd-article dfn").first();
+    await word.hover();
+    await expect(page.locator("#rd-note")).toHaveClass(/\bon\b/);
+    await expectStill(page);
+    await page.mouse.move(4, 4);
+    await expect(page.locator("#rd-note")).toBeHidden();
+  }
 });
 
 test("reader: a word with a definition, explained beside it", async ({ page }) => {
@@ -267,6 +313,7 @@ test("reader: a word with a definition, explained beside it", async ({ page }) =
   const note = page.locator("#rd-note");
   await expect(note).toHaveClass(/\bon\b/);
   await expect(note).toContainText("Logit - ");
+  await expectStill(page);
   await expect(note).toContainText("raw score for one option");
   await expect(word).toHaveAttribute("aria-describedby", "rd-note");
   await page.keyboard.press("Escape");

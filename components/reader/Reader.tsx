@@ -72,7 +72,14 @@ export default function Reader({ data, head, sidebar, children }: Props) {
       const r = d.getClientRects()[0] ?? d.getBoundingClientRect();
       const c = a.getBoundingClientRect();
       const gap = innerWidth - c.right;
-      if (gap >= 200) {
+      const edge = root.current!.querySelector(".rd-page")!.getBoundingClientRect().right;
+      const side = innerWidth - edge >= 180; // room beside the sheet: a note in the margin, in the ruler's place
+      n.classList.toggle("side", side);
+      if (side) {
+        n.style.cssText = `left:${edge + 24}px;width:${Math.min(280, innerWidth - edge - 48)}px;top:0`;
+        n.style.top = `${Math.max(8, Math.min(innerHeight - n.offsetHeight - 8, r.top - 2))}px`;
+        setAway(true);
+      } else if (gap >= 200) {
         const w = Math.min(308, gap - 48);
         n.style.cssText = `left:${c.right + 24}px;width:${w}px;top:0`;
         n.style.top = `${Math.max(8, Math.min(innerHeight - n.offsetHeight - 8, r.top - 6))}px`;
@@ -80,7 +87,7 @@ export default function Reader({ data, head, sidebar, children }: Props) {
       } else {
         const w = Math.min(290, innerWidth - 32);
         n.style.cssText = `width:${w}px;left:${Math.max(16, Math.min(innerWidth - w - 16, r.left))}px;top:0`;
-        const below = r.bottom + 10;
+        const below = d.getBoundingClientRect().bottom + 10; // under its last line, if it breaks over two
         n.style.top = `${below + n.offsetHeight < innerHeight - 8 ? below : r.top - n.offsetHeight - 10}px`;
       }
       n.setAttribute("role", "tooltip");

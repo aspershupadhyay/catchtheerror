@@ -10,9 +10,13 @@ import { TERMS } from "@/lib/glossary";
 export function Term({ id, n, children }: { id: string; n?: number; children?: ReactNode }) {
   const t = TERMS.find((x) => x.id === id);
   if (!t) throw new Error(`<Term id="${id}">: no such glossary term (lib/glossary.ts)`);
+  // the number hangs on the last word, so a line never ends between the two
+  const says = children ?? t.term;
+  const [start, last] = n && typeof says === "string" ? /^(.*[\s-])?(\S+?)$/s.exec(says.trim())!.slice(1) : [says];
   return (
     <dfn tabIndex={0} data-n={n} data-t={t.term} data-d={t.def}>
-      {children ?? t.term}
+      {start}
+      {n ? <span data-no={n}>{last}</span> : null}
     </dfn>
   );
 }
