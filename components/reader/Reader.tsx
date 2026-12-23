@@ -224,16 +224,19 @@ export default function Reader({ data, head, sidebar, children }: Props) {
     if (saved && Number(saved) > DEFAULT_SIZE) resize(true);
   }, [resize, pickMute]);
 
+  const aim = useRef<{ at: number; until: number } | null>(null); // the section the arrows are on their way to
   const step = useCallback(
     (by: -1 | 1) => {
       const hs = [...(article()?.querySelectorAll<HTMLElement>("h2") ?? [])];
+      const go = (to: number) => {
+        aim.current = { at: to, until: performance.now() + 800 };
+        glide(to < 0 ? 0 : hs[to].getBoundingClientRect().top + scrollY - 72);
+      };
+      // pressed again while the page is still gliding: carry on from where it's going, not from where it happens to be
+      const going = aim.current && performance.now() < aim.current.until ? aim.current.at : null;
       // back: first to the start of the section you're in, if you're past it
-      const here = hs[sec.at];
-      if (by < 0 && here && here.getBoundingClientRect().top < HEAD) return glide(here.getBoundingClientRect().top + scrollY - 72);
-      const to = sec.at + by;
-      if (to < 0) return glide(0);
-      const h = hs[Math.min(hs.length - 1, to)];
-      if (h) glide(h.getBoundingClientRect().top + scrollY - 72);
+      if (going === null && by < 0 && hs[sec.at] && hs[sec.at].getBoundingClientRect().top < HEAD) return go(sec.at);
+      if (hs.length) go(Math.max(-1, Math.min(hs.length - 1, (going ?? sec.at) + by)));
     },
     [article, sec.at],
   );

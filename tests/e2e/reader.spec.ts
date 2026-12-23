@@ -295,6 +295,14 @@ test("reader: the arrows step through the sections, back to the top", async ({ p
   await expect.poll(() => top(0)).toBeGreaterThan(0);
   await bar.getByRole("button", { name: "Previous section" }).click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(5);
+  // pressed faster than the page can glide, none of them is lost
+  const next = bar.getByRole("button", { name: "Next section" });
+  await page.evaluate(() => scrollTo(0, document.querySelector(".rd-article h2")!.getBoundingClientRect().top + scrollY - 60));
+  await expect(next).toBeEnabled();
+  await page.waitForTimeout(300);
+  await next.evaluate((el: HTMLElement) => (el.click(), el.click()));
+  await expect.poll(() => top(2)).toBeLessThan(160);
+  expect(await top(2)).toBeGreaterThan(0);
 });
 
 test("reader: on a phone, the dock steps through the sections", async ({ page, isMobile }) => {
