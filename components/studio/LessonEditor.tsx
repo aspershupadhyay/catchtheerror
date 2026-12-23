@@ -142,7 +142,23 @@ export default function LessonEditor() {
     setBusy(true);
     clear();
     try {
-      const m = { title: meta.title, short: meta.short, description: meta.description, seo: meta.seo ?? "", question: meta.question, answer: meta.answer, learn: meta.learn, template: meta.template, minutes: Number(meta.minutes), level: meta.level, ...(meta.cover?.title ? { cover: meta.cover } : {}) };
+      // everything on the form. The type makes a new setting that's missing here an error, not an edit that quietly goes nowhere
+      const m: Omit<LessonMeta, "slug" | "published" | "updated"> = {
+        title: meta.title,
+        short: meta.short,
+        line: meta.line,
+        picture: meta.picture,
+        words: meta.words,
+        seo: meta.seo,
+        description: meta.description,
+        question: meta.question,
+        answer: meta.answer,
+        learn: meta.learn,
+        template: meta.template,
+        minutes: Number(meta.minutes),
+        level: meta.level,
+        ...(meta.cover?.title ? { cover: meta.cover } : {}),
+      };
       const r = isNew
         ? await api<{ draft: number }>("lesson/write", { course: where?.course.slug, part: where?.part, meta: { ...m, slug: meta.slug || undefined }, body, replace: where?.slot || undefined, draft: draft ?? undefined })
         : await api<{ draft: number }>("lesson/update", { slug, meta: m, body, draft: draft ?? undefined });

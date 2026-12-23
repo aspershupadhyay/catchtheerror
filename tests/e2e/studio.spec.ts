@@ -144,6 +144,20 @@ test.describe("the studio", () => {
     await expect(page.getByText(/to fix ·/)).toBeVisible();
   });
 
+  test("lesson editor: saving sends everything on the form", async ({ page }) => {
+    let sent: { slug?: string; meta: Record<string, unknown>; body?: string } | undefined;
+    await page.route("**/admin/api/lesson/update", async (route) => {
+      sent = route.request().postDataJSON();
+      await route.fulfill({ json: { draft: 8 } });
+    });
+    await page.goto("/admin/lesson?slug=http-basics");
+    await page.getByRole("textbox", { name: "The line under the title" }).fill("How a browser asks for a page, and what comes back.");
+    await page.getByRole("button", { name: /^Save draft/ }).click();
+    await expect.poll(() => sent?.slug).toBe("http-basics");
+    const { slug: _slug, published: _published, updated: _updated, cover: _cover, ...was } = snapshot.lessons["http-basics"] as Record<string, unknown>;
+    expect(sent!.meta).toMatchObject({ ...was, line: "How a browser asks for a page, and what comes back." });
+  });
+
   test("lesson editor: a new lesson starts as an empty one of its kind, and changing the kind changes it", async ({ page }) => {
     await page.goto("/admin/lesson?course=web&part=1");
     const text = page.getByRole("textbox", { name: "Lesson text (Markdown with blocks)" });
