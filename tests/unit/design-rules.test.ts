@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { contrast, HUES, oklchHex, toneHex } from "@/lib/color";
 import { SKETCHES, type Sketch } from "@/lib/content-schema";
 import { slim } from "@/lib/draw";
+import { covers, roomFor } from "@/lib/mdx/room";
 import { SHEET, sketch } from "@/lib/sketches";
 
 // The design rules in docs/design-system.md, enforced.
@@ -43,6 +44,26 @@ describe("design rules", () => {
     const css = globSync("styles/*.css").flatMap((f) => readFileSync(f, "utf8").split("\n").flatMap((l) => (/font-family: var\(--font-hand\)/.test(l) ? [`${f}: ${l.trim().split("{")[0]}`] : [])));
     // a figure's own words, a table's headings, a comparison's names, a big number, the replay button
     for (const rule of css) expect(rule).toMatch(/fig|text\[data-pen\]|\.sums th|\.compare|\.stats|\.again|\.tool-says b|\.runs-said b|\.step-name/);
+  });
+});
+
+describe("a chart's note", () => {
+  // lines a note could easily land on: rising, falling, a hill and a dip, with the note anywhere along them
+  const shapes: [string, (x: number) => number][] = [
+    ["rising", (x) => 100 - x],
+    ["falling", (x) => x],
+    ["a hill", (x) => 100 - 95 * Math.sin((x / 100) * Math.PI)],
+    ["a dip", (x) => 95 * Math.sin((x / 100) * Math.PI)],
+  ];
+  it.each(shapes)("keeps off the line when it's %s", (_, f) => {
+    const line = Array.from({ length: 51 }, (_, i): [number, number] => [i * 2, f(i * 2)]);
+    for (const at of [10, 30, 50, 70, 90]) {
+      const spot: [number, number] = [at, f(at)];
+      const usual = { left: at > 55, up: spot[1] > 46, far: 0 };
+      const now = covers(roomFor("Here it turns", spot, [line]), "Here it turns", spot, [line]);
+      expect(now).toBeLessThanOrEqual(covers(usual, "Here it turns", spot, [line]));
+      expect(now, `at ${at}`).toBeLessThan(80);
+    }
   });
 });
 

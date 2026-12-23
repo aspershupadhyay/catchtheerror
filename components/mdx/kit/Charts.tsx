@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { box as rect, corners, hatch, line, seedOf, type Pt } from "@/lib/draw";
 import { byX, domain, num, overlapNote, pct, type Score } from "@/lib/mdx/kit";
+import { roomFor } from "@/lib/mdx/room";
 import { Fig, PointAt, SrTable } from "./Fig";
 import { along, Key, PENS, Plot } from "./Plot";
 
@@ -47,6 +48,8 @@ export function LineChart({
     ),
   };
   const hit = note ? all[0].data.reduce((q, p) => (Math.abs(p[0] - note.at) < Math.abs(q[0] - note.at) ? p : q)) : null;
+  /** where a point is on the picture, in % from its top left */
+  const spot = (p: readonly [number, number]): Pt => [along(p[0], b.x), 100 - along(p[1], b.y)];
   return (
     <Fig label={label} aside={told(example)} caption={caption} credit={credit} className="chart">
       {all.length > 1 ? <Key names={all.map((s, i) => ({ name: s.name, as: PENS[i % 4] }))} /> : null}
@@ -54,8 +57,8 @@ export function LineChart({
       <Plot box={b} x={x} y={all.length > 1 ? "" : y} lines={all.map((s, i) => ({ points: s.data, as: PENS[i % 4] })).reverse()}>
         {hit && note ? (
           <>
-            <i className="plot-dot" style={{ left: `${along(hit[0], b.x)}%`, top: `${100 - along(hit[1], b.y)}%` }} />
-            <PointAt x={along(hit[0], b.x)} y={100 - along(hit[1], b.y)}>
+            <i className="plot-dot" style={{ left: `${spot(hit)[0]}%`, top: `${spot(hit)[1]}%` }} />
+            <PointAt x={spot(hit)[0]} y={spot(hit)[1]} to={roomFor(note.text, spot(hit), all.map((s) => s.data.map(spot)))}>
               {note.text}
             </PointAt>
           </>

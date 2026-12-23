@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { swing, type Pt } from "@/lib/draw";
+import type { Room } from "@/lib/mdx/room";
 
 // The template for everything drawn in a lesson: its name in handwriting, the drawing straight on the page, and what to
 // notice under it. No box. Charts, grids, photos and tools all come through here, so they look like one hand drew them.
@@ -35,13 +36,12 @@ export function Fig({ label, aside, caption, credit, className = "", children, r
   );
 }
 
-/** Words and an arrow from them to a spot, given in % of the drawing. They go to whichever side has the room. */
-export function PointAt({ x, y, children, seed = 3 }: { x: number; y: number; children: ReactNode; seed?: number }) {
-  const [left, up] = [x > 55, y > 46];
-  const from: Pt = [left ? -22 : 22, up ? -30 : 30];
+/** Words and an arrow from them to a spot, given in % of the drawing. `to` is where they go (roomFor in lib/mdx/room.ts). */
+export function PointAt({ x, y, children, to: { left, up, far } = { left: x > 55, up: y > 46, far: 0 }, seed = 3 }: { x: number; y: number; children: ReactNode; to?: Room; seed?: number }) {
+  const from: Pt = [left ? -22 : 22, up ? -30 - far : 30 + far];
   const to: Pt = [left ? -4 : 4, up ? -10 : 10];
   return (
-    <span className="point-at" style={{ left: `${x}%`, top: `${y}%` }} data-left={left || undefined} data-up={up || undefined}>
+    <span className="point-at" style={{ left: `${x}%`, top: `${y}%`, "--far": `${far}px` } as CSSProperties} data-left={left || undefined} data-up={up || undefined}>
       <svg aria-hidden="true">
         <path data-pen="ink" strokeWidth={1.6} d={swing(from, to, left === up ? -9 : 9, { seed, size: 8 })} />
       </svg>
