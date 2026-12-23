@@ -25,6 +25,14 @@ export const store = {
   },
 };
 
+/** Off is off, even where the browser won't let a page save anything: the choice is kept here, and saved if it can be. */
+let muted: boolean | null = null;
+export const isMuted = () => (muted ??= store.get("mute") === "1");
+export function setMuted(on: boolean) {
+  muted = on;
+  store.set("mute", on ? "1" : "0");
+}
+
 /** a small wooden room for the notes to ring in */
 function room(c: AudioContext) {
   const dry = c.createGain();
@@ -65,7 +73,7 @@ function note(c: AudioContext, hz: number, late: number, level: number, ring: nu
 
 /** Plays one sound, straight from a tap or a key (browsers allow it only then), unless sound is off. */
 export function play(name: Sound) {
-  if (store.get("mute") === "1") return;
+  if (isMuted()) return;
   try {
     ac ??= new AudioContext();
     out ??= room(ac);

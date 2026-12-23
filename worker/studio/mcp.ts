@@ -36,7 +36,7 @@ const draft = n("Continue an open draft (its number) instead of starting a new o
 const confirm = { type: "boolean", description: "Must be true. Ask the person to confirm in the chat before you set it." };
 const drawing = (description: string) => s(description, { enum: Object.keys(SKETCHES) });
 const partFields = {
-  sketch: drawing("The drawing beside this part on the course page. Left out, it has the course's own."),
+  sketch: drawing("The drawing beside this part on the course page. Left out, the part has none there, and the home page and share images use the course's."),
   side: { type: "boolean", description: "true if it's optional: worth doing, but the course goes on without it" },
 };
 const partSchema = {

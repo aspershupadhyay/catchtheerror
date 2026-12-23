@@ -149,7 +149,7 @@ async function state(env: Env, ref: string) {
   return { library, courses, lessons };
 }
 
-/** What a part can also have. A part with no drawing of its own shows the course's. */
+/** What a part can also have. A part with no drawing of its own borrows the course's where there has to be one: the home page and share images. */
 type Extras = Pick<ModuleData, "sketch" | "side">;
 const extrasOf = (p: Extras): Extras => ({ ...(p.sketch ? { sketch: p.sketch } : {}), ...(p.side ? { side: true } : {}) });
 

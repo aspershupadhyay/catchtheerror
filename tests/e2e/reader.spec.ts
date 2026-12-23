@@ -89,10 +89,10 @@ test("reader: the same lesson as plain text, for a machine or a notebook", async
   expect(await md.text()).toContain(lessons.softmax.answer);
 });
 
-test("reader: nothing makes a sound until something is tapped, and never for a scroll", async ({ page }) => {
+/** counts every note the page makes from now on */
+async function countNotes(page: Page) {
   await page.addInitScript(() => {
-    const made = ((window as unknown as { made: number }).made = 0);
-    void made;
+    (window as unknown as { made: number }).made = 0;
     const Real = AudioContext;
     window.AudioContext = class extends Real {
       createOscillator() {
@@ -101,7 +101,29 @@ test("reader: nothing makes a sound until something is tapped, and never for a s
       }
     };
   });
-  const notes = () => page.evaluate(() => (window as unknown as { made: number }).made);
+  return () => page.evaluate(() => (window as unknown as { made: number }).made);
+}
+
+test("reader: sound off is off, even in a browser that won't let a page save anything", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    });
+  });
+  const notes = await countNotes(page);
+  await page.goto("/learn/ai/tensor-puzzles");
+  const bar = page.locator(".rd-bar");
+  await bar.getByRole("button", { name: "Settings" }).click();
+  await bar.getByRole("button", { name: "Mute sounds" }).click();
+  const before = await notes();
+  await page.locator(".rd-article .fig button").first().click();
+  expect(await notes()).toBe(before);
+});
+
+test("reader: nothing makes a sound until something is tapped, and never for a scroll", async ({ page }) => {
+  const notes = await countNotes(page);
   await page.goto("/learn/ai/derivatives");
   await page.mouse.click(5, 5);
   await page.evaluate(async () => {

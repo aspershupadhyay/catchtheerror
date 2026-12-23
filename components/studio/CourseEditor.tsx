@@ -683,7 +683,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                       />
                       <div className="flex items-center gap-4 sm:col-span-2">
                         <Select aria-label={`Part ${i + 1}, its drawing`} value={m.sketch ?? ""} onChange={(e) => setModule(i, withExtras(m, { sketch: (e.target.value || undefined) as SketchName | undefined }))}>
-                          <option value="">The course’s own drawing</option>
+                          <option value="">None of its own</option>
                           {DRAWINGS}
                         </Select>
                         <label className="flex min-h-11 flex-none items-center gap-2 text-ui">

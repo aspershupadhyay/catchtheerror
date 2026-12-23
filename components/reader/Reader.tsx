@@ -5,7 +5,7 @@ import { setDone } from "@/components/learn/progress";
 import Bar, { Top } from "./Bar";
 import Dock from "./Dock";
 import Ruler, { glide, room, type RulerHandle } from "./Ruler";
-import { play, store } from "./sound";
+import { isMuted, play, setMuted, store } from "./sound";
 import { DEFAULT_SIZE, LARGE_SIZE, type ReaderData } from "./types";
 
 // The lesson reader. The page renders the lesson and the course beside it on the server and passes them in; this adds the bars
@@ -220,10 +220,10 @@ export default function Reader({ data, head, sidebar, children }: Props) {
   }, []);
   const pickMute = useCallback((on: boolean) => {
     setMute(on);
-    store.set("mute", on ? "1" : "0");
+    setMuted(on);
   }, []);
   useEffect(() => {
-    pickMute(store.get("mute") === "1");
+    pickMute(isMuted());
     // "big" is the key the reader used before the sizes had numbers
     const saved = store.get("size") ?? (store.get("big") === "1" ? String(LARGE_SIZE) : null);
     if (saved && Number(saved) > DEFAULT_SIZE) resize(true);
