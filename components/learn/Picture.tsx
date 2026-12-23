@@ -1,12 +1,12 @@
 import type { Lesson } from "@/lib/courses";
 import { drawingsOf } from "@/lib/drawings/files";
-import { Sheet } from "@/components/mdx/kit/Drawing";
+import { Drawn } from "@/components/mdx/kit/Drawing";
 import { lessonPicture } from "@/lib/pictures/lesson";
 
 /** A lesson's picture, under its title. It opens large when it's pressed (components/reader/Reader.tsx). */
 export default function Picture({ lesson }: { lesson: Lesson }) {
   const hero = drawingsOf(lesson.slug)?.hero;
-  if (hero) return <Sheet spec={hero} name={`${lesson.slug}/hero`} />;
+  if (hero) return <Drawn spec={hero} name={`${lesson.slug}/hero`} />;
   const { box, inner } = lessonPicture(lesson);
   return (
     <figure className="rd-fig" data-cap={lesson.picture}>
