@@ -1,143 +1,161 @@
 export const meta = {
   slug: "tokens",
-  title: "Tokens: the pieces an AI cuts your words into",
-  description:
-    "How your words get cut up before a chatbot sees them, and what that does to its spelling and your bill. Work out what a request of your own would cost.",
-  question: "What does a language model actually read, and why does that decide what you pay?",
-  answer:
-    "A token is a piece of text from a fixed list: a common word, or a chunk of a rarer one. Models read, remember and charge by the token. In English one token is about three quarters of a word.",
-  learn: [
-    "estimate what a request to an AI model will cost",
-    "explain why models struggle with spelling",
-    "work out how much text fits in a context window",
-  ],
+  title: "Tokens",
+  line: "The small pieces of text an AI really reads.",
+  picture: "A message to an online shop, cut into 5 pieces. The AI is given the 5 numbers.",
+  words: ["token", "tokenizer", "vocabulary", "byte-pair-encoding", "context-window"],
+  seo: "Tokens: how AI reads text, and what it costs",
+  description: "What a token is, how text is cut into tokens, how to count them, and how to work out what an AI costs, with one shop’s chat as the example.",
+  question: "What does an AI read, if it doesn’t read words?",
+  answer: "It reads tokens: words, parts of words and punctuation from a fixed list, each swapped for a number. In everyday English 100 tokens are about 75 words, and you pay for every token you send and every one that comes back.",
+  learn: ["count the tokens in a piece of text", "work out what a chat costs for a month", "say why an AI can miscount the letters in a word"],
   template: "idea",
   minutes: 5,
   level: "Starter",
   published: "2026-12-15",
   updated: "2026-12-23",
-  short: "Tokens",
   cover: { art: "pieces", tone: "sky", title: "Tokens", kicker: "how models read" },
 };
 
-A chatbot never sees the words you type. A small program cuts your message into pieces called **tokens**, swaps each piece for a number, and passes on the numbers. AI companies charge by the token, so the way your text gets cut decides what a request costs. It’s also why a model that can explain a contract may lose count of the r’s in “strawberry”.
+A **token** is a small piece of text: a word, part of a word, or a full stop. Before an AI reads anything, your text is cut into tokens, and each token is swapped for a number.
 
-## Text is cut into pieces, and each piece becomes a number
+Say you run an online shop, and a customer types “Where is my order?” into the chat. That’s 5 tokens. The AI behind the chat is given the five numbers in the picture, and it works from those.
 
-The part of a chatbot that does the writing is called a **language model**. Here’s one sentence on its way in, and the second row is all the model gets.
+## How text is cut
 
-<Pieces
-  label="One sentence, as you type it and as the model gets it"
-  rows={[
-    { cut: ["The", " largest", " dinosaur", " that", " ever", " lived", " was"], note: "7 tokens" },
-    { cut: ["976", "10574", "109752", "484", "4862", "18755", "673"], note: "7 numbers" },
-  ]}
-  caption="Cut by o200k_base, one of OpenAI’s own tokenizers. A space belongs to the word after it."
-/>
+A small program called a **tokenizer** does the cutting. It has a fixed list of pieces, the **vocabulary**, and every piece on the list has its own number. The one we’re using here was made by OpenAI and has about 200,000 pieces.
 
-The program that does the cutting is called a **tokenizer**. Its pieces come from a fixed list, the model’s **vocabulary**, and each number is a place in that list. This one has about 200,000 entries, and “ dinosaur”, with the space in front, is number 109,752 in every sentence anybody types. Each family of models has a tokenizer of its own, so another model may cut the same text differently.
-
-All seven words there are common enough to stay whole. A rarer word gets built out of parts.
+Common words are on the list whole. A rare word isn’t, so it’s put together from smaller pieces. Long numbers come apart too.
 
 <Pieces
-  label="Where the cuts land"
+  label="More messages to the shop"
   rows={[
-    { cut: ["hello"], note: "1 token" },
-    { cut: ["un", "bel", "ievable"], note: "3 tokens" },
-    { cut: ["The", " answer", " is", " in", " the", " foot", "notes"], note: "7 tokens, 6 words" },
-    { cut: ["P", "ach", "y", "ce", "ph", "alos", "aurus"], note: "7 tokens, 1 word" },
+    { cut: ["My", " parcel", " hasn", "’t", " arrived", "."], note: "6 tokens" },
+    { cut: ["non", "ref", "undable"], note: "1 word, 3 tokens" },
+    { cut: ["Order", " ", "482", "139", "07"], note: "5 tokens" },
   ]}
-  caption="The same tokenizer. A piece can be a word, a part of a word or a single letter."
+  caption="A space belongs to the word after it. In front of a number it’s a token of its own."
 />
 
-So if you count words to guess the size of a text, you’ll guess too low. In everyday English a token is about three quarters of a word, which makes 1,000 words around 1,300 tokens. Code, long numbers, names and many other languages take more.
+For everyday English there’s a rule of thumb: **100 tokens are about 75 words.**
 
-## The list is made by merging the commonest pair
+## Where the list comes from
 
-Nobody chose those pieces. They came from counting. Take a pile of text and split it into single characters. Find the two neighbours that turn up together most often, and glue them into one piece everywhere they meet. Then count again and glue again, until the list is as long as you want it.
+Nobody typed in 200,000 pieces. A program made the list by counting. It starts with single letters, finds the two neighbours that turn up together most often, and glues them into one piece. Then it counts again and glues again. Here are four rounds on four words.
 
-That’s **byte-pair encoding**. The name comes from bytes, the units a computer stores letters in, which is where the real ones start. Here are the first four rounds on five short words. If you don’t read code yet, go straight to what it prints: each line is one round.
-
-```python mark=17-19
-from collections import Counter
-
-def merge(tokens, pair):
-    out, i = [], 0
-    while i < len(tokens):
-        if i < len(tokens) - 1 and (tokens[i], tokens[i + 1]) == pair:
-            out.append(tokens[i] + tokens[i + 1])   # glue the pair into one token
-            i += 2
-        else:
-            out.append(tokens[i])
-            i += 1
-    return out
-
-# Real tokenizers split on spaces first; then they learn merges across all the words.
-words = [list(w) for w in "low lower lowest slow slower".split()]
-for step in range(1, 5):
-    pairs = Counter(p for w in words for p in zip(w, w[1:]))
-    pair = pairs.most_common(1)[0][0]
-    words = [merge(w, pair) for w in words]
-    print(f"merge {step}: {pair[0]!r} + {pair[1]!r} -> {words}")
-```
-
-```output
-merge 1: 'l' + 'o' -> [['lo', 'w'], ['lo', 'w', 'e', 'r'], ['lo', 'w', 'e', 's', 't'], ['s', 'lo', 'w'], ['s', 'lo', 'w', 'e', 'r']]
-merge 2: 'lo' + 'w' -> [['low'], ['low', 'e', 'r'], ['low', 'e', 's', 't'], ['s', 'low'], ['s', 'low', 'e', 'r']]
-merge 3: 'low' + 'e' -> [['low'], ['lowe', 'r'], ['lowe', 's', 't'], ['s', 'low'], ['s', 'lowe', 'r']]
-merge 4: 'lowe' + 'r' -> [['low'], ['lower'], ['lowe', 's', 't'], ['s', 'low'], ['s', 'lower']]
-```
-
-The three lit lines are the whole method: count the pairs, take the commonest, merge it. Nobody told the program that “low” is a word. It’s in all five, so it was glued together first. By round four `lower` is a single piece, and `lowest` still takes three.
-
-Do that to a mountain of text for nearly 200,000 rounds and you have a real vocabulary. What people write often ends up short, and what they rarely write gets chopped up.
-
-## Why a model can miscount the r’s in “strawberry”
-
-Ask how many r’s are in “strawberry”, and this is what the model has to work from:
-
-<Pieces
-  label="A question about spelling, with no letters in it"
+<DataTable
+  cols={["Round", "Glue", "order", "orders", "ordered", "border"]}
   rows={[
-    { cut: ["How", " many", " r", "’s", " are", " in", " strawberry", "?"], note: "8 tokens" },
-    { cut: ["5299", "1991", "428", "802", "553", "306", "101830", "30"], note: "8 numbers" },
+    ["start", "", "o r d e r", "o r d e r s", "o r d e r e d", "b o r d e r"],
+    ["1", "o + r", "or d e r", "or d e r s", "or d e r e d", "b or d e r"],
+    ["2", "or + d", "ord e r", "ord e r s", "ord e r e d", "b ord e r"],
+    ["3", "ord + e", "orde r", "orde r s", "orde r e d", "b orde r"],
+    ["4", "orde + r", "order", "order s", "order e d", "b order"],
   ]}
-  caption="Cut by o200k_base. The whole word is one token."
+  mark={4}
+  caption="All four words have “order” in them, so after four rounds it’s one piece. When two pairs tied, we took the first."
 />
 
-There are no r’s in 101830. To get the answer right, the model has to have learned how that piece is spelled, and an older one might tell you two. Newer models are far better at it, and they’re still reading pieces.
+Do that to a huge pile of text, nearly 200,000 times over, and you have a real vocabulary. The method is called **byte-pair encoding**.
 
-You can help. Ask for the word spelled out first, with a space between the letters. That makes ten tokens, one for each letter, and now there’s something to count. The same trick helps when you ask for a word backwards.
+## What it costs
 
-## Work out what a request costs, in any language
+You pay for tokens: the ones you send, and the ones that come back. Say your AI costs 3 dollars for a million tokens in and 15 dollars for a million out. (Check the real price of the one you use.)
 
-The same paragraph comes out at a different length in every language. We took one in eight of them and counted.
+For every question, your shop sends about 800 tokens: its rules, the customer’s order and the question itself. It gets about 100 back.
 
-<Bars
-  label="Tokens for one paragraph"
+<DataTable
+  cols={["", "Sum", "Dollars"]}
   rows={[
-    { label: "English", value: 33 },
-    { label: "Spanish", value: 38 },
-    { label: "Arabic", value: 44 },
-    { label: "Hindi", value: 54 },
-    { label: "Japanese", value: 72 },
-    { label: "Yoruba", value: 82 },
-    { label: "Khmer", value: 116 },
-    { label: "Burmese", value: 134 },
+    ["In", "800 × 3 ÷ 1,000,000", "0.0024"],
+    ["Out", "100 × 15 ÷ 1,000,000", "0.0015"],
+    ["One question", "0.0024 + 0.0015", "0.0039"],
+    ["10,000 questions", "0.0039 × 10,000", "39"],
   ]}
-  from={0}
-  digits={0}
-  caption="Article 1 of the Universal Declaration of Human Rights. We counted it with o200k_base in December 2026. Another tokenizer would give other numbers."
+  mark={3}
+  caption="Less than half a cent each, and 39 dollars for a busy month."
 />
 
-Burmese takes four times as many tokens as English to say the same thing. There was less of it in the text the list was made from, so fewer of its pieces are long.
-
-If you build anything on top of a model, you pay for every token that goes in and every one that comes out. Say your app sends 2,000 English words and gets 500 back, and the model costs 3 dollars for a million tokens in and 15 for a million out. (We made those prices up. Your provider’s page has the real ones.) That’s 2,667 tokens in and 667 out, which comes to 1.8 cents. Do the same job in Burmese and it’s about 7 cents, at exactly the same price per token. Before you launch anything, count a typical request in every language your customers write in. You can try it here with your own numbers.
+Put your own numbers in here.
 
 <TokenCost />
 
-It works at the English rate, so for another language, scale the answer up from the chart.
+The same question can be longer in another language. This is “Where is my order?” in eight of them.
 
-How much a model can read at once is counted in tokens too. That limit is its [context window](/learn/ai/context-windows), and one of a million tokens holds about 750,000 words of English, or a quarter as much in Burmese.
+<Bars
+  label="Tokens for the same question"
+  rows={[
+    { label: "Chinese", value: 4 },
+    { label: "English", value: 5 },
+    { label: "Arabic", value: 5 },
+    { label: "French", value: 6 },
+    { label: "Spanish", value: 6 },
+    { label: "Turkish", value: 6 },
+    { label: "Japanese", value: 7 },
+    { label: "Hindi", value: 8 },
+  ]}
+  from={0}
+  digits={0}
+  caption="Counted with the same tokenizer. Another one would give other numbers."
+/>
 
-A tokenizer understands none of this. It turns “The largest dinosaur that ever lived was” into seven numbers and stops. Something still has to read those seven and work out what the eighth should be.
+## Count them in code
+
+Install OpenAI’s tokenizer with `pip install tiktoken`. The first run downloads the list.
+
+```python file=count.py
+import tiktoken
+
+tokenizer = tiktoken.get_encoding("o200k_base")
+tokens = tokenizer.encode("Where is my order?")
+
+print(tokens)
+print([tokenizer.decode([t]) for t in tokens])
+print(len(tokens), "tokens")
+```
+
+```output
+[11977, 382, 922, 2569, 30]
+['Where', ' is', ' my', ' order', '?']
+5 tokens
+```
+
+`encode` turns text into numbers, and `decode` turns numbers back into text. Every company’s AI has its own tokenizer, so count with the one that belongs to the AI you pay for.
+
+## What tokens explain
+
+- **Spelling mistakes.** “ strawberry” is one token, number 101830. There are no letters in that number, so “how many r’s are in strawberry?” is harder for an AI than it looks. Ask it to spell the word out first, and it does better.
+- **Mixed-up numbers.** Order 48213907 reaches the AI as 482, 139 and 07. When the exact number matters, let your program look it up.
+- **Length limits.** How much an AI can read at once is measured in tokens. That’s its [context window](/learn/ai/context-windows).
+
+## In short
+
+- An AI reads numbers, and each number stands for a token: a piece of text from a fixed list.
+- 100 tokens are about 75 English words.
+- You pay for every token, in and out.
+
+## Your turn
+
+<Try>
+The shop’s returns page has 600 words. About how many tokens is that?
+
+<Answer>
+75 words are 100 tokens, so 600 words are 600 ÷ 75 × 100 = **800 tokens**.
+</Answer>
+</Try>
+
+<Try>
+You make the replies shorter: 50 tokens each, where they used to be 100. At 15 dollars for a million tokens out, what do you save on 10,000 questions?
+
+<Answer>
+That’s 50 × 10,000 = 500,000 fewer tokens. 500,000 × 15 ÷ 1,000,000 = **7.50 dollars**.
+</Answer>
+</Try>
+
+<Try>
+A customer asks the chat how many letters “nonrefundable” has, and it gets it wrong. Why?
+
+<Answer>
+It never saw the letters. The word reached it as three tokens, *non*, *ref* and *undable*, and each of those is one number. If you ask it to write the letters one by one first, there’s something to count.
+</Answer>
+</Try>

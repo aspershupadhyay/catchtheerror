@@ -4,7 +4,8 @@ import { ImageResponse } from "next/og";
 import type { ReactNode } from "react";
 import { WORDMARK } from "@/lib/brand-paths";
 import type { Sketch } from "@/lib/content-schema";
-import { SHEET, sketch, type Pen } from "@/lib/sketches";
+import type { Mark, Pen } from "@/lib/pad";
+import { SHEET, sketch } from "@/lib/sketches";
 
 // Social cards, drawn at build time. Satori (inside next/og) needs .woff/.ttf, so these are static cuts of the brand
 // fonts in assets/og/, used only here.
@@ -39,21 +40,23 @@ export function OgWordmark({ height, color = C.ink, mistake = C.red }: { height:
   );
 }
 
-/** one of the site's drawings (lib/sketches.ts), `width` across; its words are laid over it, because Satori draws no text in an SVG */
-export function OgSketch({ name, width }: { name: Sketch; width: number }) {
-  const k = width / SHEET.w;
-  const marks = sketch(name);
+/** one of the site's drawings (lib/sketches.ts), `width` across */
+export const OgSketch = ({ name, width }: { name: Sketch; width: number }) => <OgMarks marks={sketch(name)} box={[0, 0, SHEET.w, SHEET.h]} width={width} />;
+
+/** marks from a pen on the part of the sheet that `box` says; the words are laid over them, because Satori draws no text in an SVG */
+export function OgMarks({ marks, box: [x, y, w, h], width }: { marks: readonly Mark[]; box: readonly [number, number, number, number]; width: number }) {
+  const k = width / w;
   return (
-    <div style={{ display: "flex", position: "relative", width, height: SHEET.h * k }}>
-      <svg width={width} height={SHEET.h * k} viewBox={`0 0 ${SHEET.w} ${SHEET.h}`}>
+    <div style={{ display: "flex", position: "relative", width, height: h * k }}>
+      <svg width={width} height={h * k} viewBox={`${x} ${y} ${w} ${h}`}>
         {marks.map((m, i) => ("d" in m ? <path key={i} d={m.d} fill="none" stroke={PENS[m.pen]} strokeWidth={m.w} strokeLinecap="round" strokeLinejoin="round" /> : null))}
       </svg>
       {marks.map((m, i) => {
         if ("d" in m) return null;
         const wide = 260 * k;
-        const left = m.at[0] * k - (m.anchor === "start" ? 0 : m.anchor === "end" ? wide : wide / 2);
+        const left = (m.at[0] - x) * k - (m.anchor === "start" ? 0 : m.anchor === "end" ? wide : wide / 2);
         return (
-          <div key={i} style={{ display: "flex", position: "absolute", left, top: (m.at[1] - m.size) * k, width: wide, justifyContent: m.anchor === "start" ? "flex-start" : m.anchor === "end" ? "flex-end" : "center", fontFamily: "Hand", fontSize: m.size * k, lineHeight: 1.2, color: PENS[m.pen] }}>
+          <div key={i} style={{ display: "flex", position: "absolute", left, top: (m.at[1] - y - m.size) * k, width: wide, justifyContent: m.anchor === "start" ? "flex-start" : m.anchor === "end" ? "flex-end" : "center", fontFamily: "Hand", fontSize: m.size * k, lineHeight: 1.2, color: PENS[m.pen] }}>
             {m.text}
           </div>
         );

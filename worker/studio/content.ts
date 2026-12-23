@@ -312,16 +312,10 @@ export async function planLesson(env: Env, actor: Actor, a: { course: string; pa
   return saveCourse(env, actor, a.course, c, a.draft, `Plans "${a.title}" in ${c.title}, part ${a.part} (${m.title}), place ${at + 1}: ${a.question}`);
 }
 
-/** An emptied search title means "use the lesson's own". */
-const tidy = (m: LessonMeta): LessonMeta => {
-  const { seo, ...rest } = m;
-  return seo?.trim() ? { ...rest, seo } : rest;
-};
-
 export type LessonInput = Omit<LessonMeta, "slug" | "published" | "updated"> & { slug?: string };
 
 /**
- * Writes a new lesson and puts it in a course: it replaces the planned slot with the same title (or the one at
+ * Writes a new lesson and puts it in a course: it replaces the planned slot with the same title or question (or the one at
  * `replace`), or goes at `position` in the part.
  */
 export async function writeLesson(env: Env, actor: Actor, a: { course: string; part: number; meta: LessonInput; body: string; replace?: number; position?: number; draft?: number }) {
@@ -331,13 +325,14 @@ export async function writeLesson(env: Env, actor: Actor, a: { course: string; p
   if (!c) throw new ContentError(`There's no course called "${a.course}".`, 404);
   const m = c.modules[a.part - 1];
   if (!m) throw new ContentError(`${c.title} has ${c.modules.length} parts; there's no part ${a.part}.`);
-  const slug = a.meta.slug?.trim() || slugify(a.meta.short || a.meta.title);
+  const slug = a.meta.slug?.trim() || slugify(a.meta.title);
   if (s.lessons.has(slug)) throw new ContentError(`A lesson called "${slug}" already exists. Use update_lesson to change it.`, 409);
-  const meta = tidy({ ...a.meta, slug, published: today() });
+  const meta = { ...a.meta, slug, published: today() };
   const problems = checkLessonMeta(meta);
   if (!a.body || a.body.trim().length < 200) problems.push("the lesson body is too short to publish (under 200 characters)");
   if (problems.length) throw new ContentError("The lesson isn't ready yet.", 422, problems);
-  const planned = (l: Slot) => typeof l !== "string" && l.planned.toLowerCase() === meta.title.toLowerCase();
+  const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+  const planned = (l: Slot) => typeof l !== "string" && (same(l.planned, meta.title) || same(l.question, meta.question));
   let at = a.replace ? a.replace - 1 : m.lessons.findIndex(planned);
   if (at >= 0 && at < m.lessons.length && typeof m.lessons[at] !== "string") m.lessons[at] = slug;
   else {
@@ -364,7 +359,7 @@ export async function updateLesson(env: Env, actor: Actor, slug: string, a: { me
   const src = await git.readFile(env, `content/lessons/${slug}.mdx`, ref);
   if (src === null) throw new ContentError(`There's no lesson called "${slug}".`, 404);
   const cur = parseLesson(src);
-  const meta = tidy({ ...cur.meta, ...(a.meta ?? {}), slug, published: cur.meta.published, updated: today() });
+  const meta: LessonMeta = { ...cur.meta, ...(a.meta ?? {}), slug, published: cur.meta.published, updated: today() };
   const problems = checkLessonMeta(meta);
   if (problems.length) throw new ContentError("That change breaks the lesson's rules.", 422, problems);
   const body = a.body ?? cur.body;

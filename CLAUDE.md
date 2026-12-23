@@ -17,7 +17,8 @@ start on the topic; one type scale; nothing hardcoded; verify at every width in 
 ## Map
 
 - Design system and rules: `docs/design-system.md`, `styles/globals.css` (`@theme` tokens), `tests/unit/design-rules.test.ts`.
-- Drawings: `lib/draw.ts` (the pen), `lib/sketches.ts` (the course's pictures), `components/mdx/kit/` (charts and tools, all
+- Drawings: `lib/draw.ts` and `lib/pad.ts` (the pen), `lib/pictures/` (one picture for each lesson), `lib/sketches.ts` (a course's and
+  a part's), `components/site/Peek.tsx` (the cards in the contents lists), `components/mdx/kit/` (charts and tools, all
   on `Fig.tsx` and `Plot.tsx`), `styles/draw.css`. Pages: `components/site/`, `styles/site.css`. The site's words:
   `content/words.json`, `content/site.json`.
 - Content: `content/library.json` (fields, goals, course order), `content/courses/`, `content/lessons/`, `lib/glossary.ts`;

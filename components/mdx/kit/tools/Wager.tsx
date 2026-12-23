@@ -38,7 +38,7 @@ export function Wager({ label, options, truth, start, unit = "bits", caption }: 
         {options.map((o, i) => (
           <li key={o}>
             <Dial label={o} value={mine[i]} min={0} max={100} say={`${Math.round(q[i] * 100)}%`} onChange={(v) => setMine(mine.map((x, k) => (k === i ? v : x)))} />
-            <span className="real" style={{ "--p": `${p[i] * 100}%`, "--q": `${q[i] * 100}%` } as CSSProperties} aria-hidden="true">
+            <span className="real" style={{ "--p": `${(p[i] * 100).toFixed(2)}%`, "--q": `${(q[i] * 100).toFixed(2)}%` } as CSSProperties} aria-hidden="true">
               <i />
               <b />
             </span>

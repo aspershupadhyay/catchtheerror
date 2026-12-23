@@ -3,6 +3,7 @@ import JsonLd from "@/components/JsonLd";
 import Sketch from "@/components/Sketch";
 import Go from "@/components/site/Go";
 import LessonRows from "@/components/site/Parts";
+import Peek from "@/components/site/Peek";
 import Link from "@/components/SmartLink";
 import copy from "@/content/words.json";
 import { OPEN, planOf, PLANS, stopsOf } from "@/lib/plan";
@@ -50,7 +51,7 @@ export default async function CoursePage({ params }: Props) {
         <Sketch name={plan.sketch} className="now" />
       </section>
 
-      <div className="wrap toc">
+      <Peek className="wrap toc">
         {plan.parts.map((p) => (
           <section key={p.id} id={p.id} aria-labelledby={`${p.id}-h`}>
             <header>
@@ -62,7 +63,7 @@ export default async function CoursePage({ params }: Props) {
             <LessonRows lessons={p.lessons} from={p.from} />
           </section>
         ))}
-      </div>
+      </Peek>
 
       <JsonLd
         data={graph(

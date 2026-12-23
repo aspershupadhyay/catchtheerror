@@ -1,138 +1,167 @@
 export const meta = {
   slug: "attention",
-  title: "How attention works in a language model",
-  description:
-    "How each word decides which of the others to take notice of. Change one word in a real sentence, see where the model looks, and work out what it takes in.",
-  question: "How does a model decide which words matter to each other?",
-  answer:
-    "Each word looks at the others and gives every one a share of its attention, adding up to 100%. Then it takes in the others’ numbers, mixed in those shares. The shares are worked out fresh for each sentence, so changing one word can change where all the others look.",
-  learn: [
-    "read a picture of attention and say what it shows",
-    "explain what a word gets from looking at another one",
-    "know how far to trust the picture as an explanation",
-  ],
+  title: "Attention",
+  line: "How a word finds out which other words matter to it.",
+  picture: "What was excited? What was bouncing? You looked back to the dog, and then to the ball. Attention is that look.",
+  words: ["attention", "query", "key", "value", "softmax", "transformer"],
+  seo: "Attention in AI, explained with one sentence",
+  description: "How a word in an AI looks at the other words, worked out by hand with one sentence about a dog and a ball, measured in a real model, then in code.",
+  question: "How does an AI know what “it” means in a sentence?",
+  answer: "Each word asks a question of every other word and gets a score for how well it fits. The scores become shares that add up to 100%, and the word takes in more from the words with the bigger shares. That’s attention.",
+  learn: ["say what attention does, with an example of your own", "work out the shares for three words by hand", "name the query, the key and the value"],
   template: "idea",
-  minutes: 4,
-  level: "Intermediate",
+  minutes: 5,
+  level: "Starter",
   published: "2026-12-22",
   updated: "2026-12-23",
-  short: "Attention",
   cover: { art: "network", tone: "clay", title: "Attention", kicker: "who looks at whom" },
 };
 
-Change *hungry* to *delicious* in “The dinosaurs ate the plants because they were hungry”, and “they” stops being the dinosaurs and becomes the plants. **Attention** is how a language model keeps up with that. Each word looks at the others, gives every one a share of its attention, and takes in more from the ones that matter to it. Nearly every large language model today is built on it.
+**Attention** is how a word in an AI looks at the other words around it and decides which ones matter.
 
-## Each word shares out its attention
+Read this sentence: *The dog chased the ball because it was excited.* What does “it” mean? The dog. Now change the last word: *The dog chased the ball because it was bouncing.* This time “it” is the ball.
 
-The [embedding](/learn/ai/embeddings) table gives *they* the same list of numbers in every sentence, so the meaning has to come from the words around it. Every word has 100% of attention to share out, and it’s shared out fresh for each sentence. When a sentence looks at its own words like this, it’s called **self-attention**.
+You did that without noticing. You looked back over the sentence, and one word at the end told you where to look. An AI has to do the same, because on its own the word “it” means nothing.
 
-These are the real shares inside a model called BERT. Tap “they” in each. Then try “were”.
+## What a real model does
 
-<Attend
-  label="They were hungry"
-  words={["(start)", "The", "dinosaurs", "ate", "the", "plants", "because", "they", "were", "hungry", ".", "(end)"]}
-  heads={[
-    {
-      name: "layer 9, head 11",
-      rows: [
-        [0, 0, 0, 0.01, 0.02, 0, 0, 0, 0, 0, 0.01, 0.94],
-        [0.01, 0.09, 0.36, 0.04, 0.01, 0.01, 0.01, 0.1, 0.01, 0.01, 0.02, 0.33],
-        [0, 0.01, 0.02, 0.01, 0, 0, 0, 0, 0, 0, 0.01, 0.94],
-        [0.01, 0.13, 0.11, 0.07, 0.04, 0.05, 0.01, 0.11, 0.01, 0.01, 0.01, 0.44],
-        [0.01, 0, 0.01, 0.01, 0.04, 0.13, 0, 0, 0, 0.01, 0, 0.8],
-        [0, 0, 0, 0, 0.01, 0.01, 0, 0, 0, 0, 0, 0.97],
-        [0, 0.22, 0.22, 0.37, 0.02, 0.02, 0.01, 0.03, 0, 0.02, 0.01, 0.08],
-        [0, 0.21, 0.72, 0.02, 0, 0.01, 0, 0.01, 0, 0, 0.01, 0.01],
-        [0, 0.12, 0.47, 0.03, 0.06, 0.13, 0, 0.09, 0.01, 0.01, 0.01, 0.07],
-        [0, 0.01, 0.02, 0.01, 0.05, 0.09, 0, 0.02, 0.01, 0.01, 0.01, 0.77],
-        [0, 0.05, 0.03, 0.02, 0.02, 0.01, 0.01, 0.01, 0, 0, 0.01, 0.84],
-        [0, 0, 0.01, 0.01, 0.01, 0, 0, 0, 0, 0, 0, 0.95],
-      ],
-    },
+Inside a model, every word has 100% of its attention to share out between the words in the sentence. We put both sentences into a small model called BERT and measured where “it” looks.
+
+<Bars
+  label="“…because it was excited”"
+  rows={[
+    { label: "dog", value: 93 },
+    { label: "ball", value: 1 },
+    { label: "all the rest", value: 6 },
   ]}
-  start={7}
-  caption="Measured in BERT base, layer 9, head 11. “They” puts 72% of its attention on “dinosaurs”."
+  unit="%"
+  from={0}
+  to={100}
+  digits={0}
 />
 
-<Attend
-  label="They were delicious"
-  words={["(start)", "The", "dinosaurs", "ate", "the", "plants", "because", "they", "were", "delicious", ".", "(end)"]}
-  heads={[
-    {
-      name: "layer 9, head 11",
-      rows: [
-        [0, 0, 0, 0, 0.03, 0.01, 0, 0, 0, 0, 0.01, 0.93],
-        [0.01, 0.1, 0.48, 0.08, 0, 0, 0.01, 0, 0, 0.01, 0.02, 0.29],
-        [0.01, 0.01, 0.04, 0.02, 0, 0, 0, 0, 0, 0, 0.01, 0.92],
-        [0.01, 0.2, 0.18, 0.09, 0.03, 0.03, 0.01, 0, 0, 0.01, 0.01, 0.43],
-        [0.01, 0, 0.01, 0.01, 0.04, 0.12, 0, 0, 0, 0.01, 0.01, 0.79],
-        [0, 0, 0, 0, 0.01, 0.02, 0, 0, 0, 0.01, 0, 0.95],
-        [0, 0.22, 0.12, 0.31, 0.03, 0.02, 0.01, 0.01, 0.01, 0.02, 0.01, 0.24],
-        [0, 0, 0, 0, 0.04, 0.94, 0, 0, 0, 0, 0, 0.01],
-        [0, 0, 0.01, 0.01, 0.18, 0.76, 0, 0.03, 0, 0, 0, 0.01],
-        [0.01, 0.02, 0.02, 0.02, 0.14, 0.33, 0.01, 0.02, 0.01, 0.01, 0.01, 0.42],
-        [0, 0.05, 0.02, 0.02, 0.01, 0, 0.01, 0, 0, 0.01, 0.01, 0.86],
-        [0, 0, 0.01, 0.01, 0.01, 0, 0, 0, 0, 0, 0, 0.95],
-      ],
-    },
+<Bars
+  label="“…because it was bouncing”"
+  rows={[
+    { label: "dog", value: 3 },
+    { label: "ball", value: 88 },
+    { label: "all the rest", value: 9 },
   ]}
-  start={7}
-  caption="The same place in the same model, with one word changed. “They” now puts 94% on “plants” and less than half a percent on “dinosaurs”."
+  unit="%"
+  from={0}
+  to={100}
+  digits={0}
+  caption="One word changed, and “it” looks somewhere else. Measured in one part of BERT, layer 9, head 11, counting from 1."
 />
 
-“Were” goes with it, from 47% on dinosaurs to 76% on plants. Nobody gave the model a rule about hungry things and delicious things. Most of the other words look at the end mark, where this part of the model tends to look when it finds nothing useful.
+## How it works
 
-## A word takes in a mix of what it looks at
+Think of asking a question in a room full of people. You say what you’re looking for. Everybody has a name badge that says what they are. You compare your question with each badge, and you listen most to the person who fits best.
 
-What it takes in is numbers. Every word is a list of them by now, and attention mixes the lists. If *they* looks 90% at one word and 10% at another, it takes in 90% of the first list and 10% of the second. That’s a **weighted average**, the sort you’d use to work out a mark when the exam counts for more than the homework.
+Every word in the sentence brings three lists of numbers:
 
-Say each word has two made-up numbers: how much it’s an animal, and how much it’s food. *Dinosaurs* is [9, 1] and *plants* is [1, 9].
+- its **query**: what it’s looking for (your question)
+- its **key**: what it is (the badge)
+- its **value**: what it has to say, if somebody listens
 
-<Combine
-  label="What “they” turns into"
-  a={[[0.9, 0.1], [0.1, 0.9]]}
-  b={[[9, 1], [1, 9]]}
-  op="dot"
-  names={["where it looks", "what’s there", "what it takes in"]}
-  digits={1}
-  caption="Top row: the hungry sentence, looking mostly at dinosaurs, 0.9 × 9 + 0.1 × 1 = 8.2. Bottom row: the delicious one, looking mostly at plants. Same word, and it comes out as an animal in one and as food in the other."
-/>
+## Work it out by hand
 
-This mix is added to the numbers *they* already had. So it’s still *they*, and now it’s carrying some dinosaur or some plant as well, and everything further up the model can use that. The row in the embedding table hasn’t changed. In the next sentence, “they” starts from the same row and takes in something else.
+Let’s use lists of only two numbers. The first is about being alive, and the second is about being able to bounce. We made these up so that the sums stay small.
 
-## A translator looks back before it writes each word
+In “it was excited”, the word “it” is looking for something alive: its query is [3, 0]. Compare it with each key by multiplying matching numbers and adding them up. That’s called a [dot product](/learn/ai/dot-products), it’s written with a dot, and it gives a score.
 
-Attention was first used for translation, where one text looks at another. That’s called **cross-attention**. Here’s a small translator turning “The small green dinosaur lost its red hat” into “Le petit dinosaure vert a perdu son chapeau rouge”. Each row is the moment before it wrote that French word, and the numbers say where in the English it was looking.
-
-<Grid
-  label="Where it looks before it writes each word, %"
-  grids={[
-    {
-      top: ["small", "green", "dinosaur"],
-      side: ["petit", "dinosaure", "vert"],
-      rows: [[77, 0, 4], [3, 1, 72], [0, 97, 1]],
-      as: "heat",
-      range: [0, 100],
-      mark: ["1,2", "2,1"],
-    },
-    {
-      top: ["its", "red", "hat"],
-      side: ["son", "chapeau", "rouge"],
-      rows: [[82, 0, 13], [1, 1, 92], [0, 98, 0]],
-      as: "heat",
-      range: [0, 100],
-      mark: ["1,2", "2,1"],
-    },
+<DataTable
+  cols={["Word", "Key", "Query · key", "Score", "Share"]}
+  rows={[
+    ["dog", "[1, 0.2]", "3 × 1 + 0 × 0.2", "3", "91%"],
+    ["chased", "[0, 0.5]", "3 × 0 + 0 × 0.5", "0", "5%"],
+    ["ball", "[0, 1]", "3 × 0 + 0 × 1", "0", "5%"],
   ]}
-  caption="We ran this on T5-small, layer 4, head 2. What’s missing from a row went to other words and to the instruction, “translate English to French”."
+  bar={4}
+  mark={0}
+  caption="The higher the score, the bigger the share. The shares are rounded."
 />
 
-French puts green after the dinosaur and red after the hat. So for *dinosaure* it hops ahead to the noun, with 72%, and for *vert* it steps back for the colour, with 97%. Nobody taught it French grammar. It found out that looking there made its guesses better.
+The last step turns scores into shares of 100%. It’s called [softmax](/learn/ai/softmax). Take the number *e*, about 2.718, and raise it to each score. *e*³ is 20.1, and *e*⁰ is 1, twice. Together that’s 22.1, and 20.1 ÷ 22.1 is **91%**.
 
-Subtitles that light up each word as it’s spoken often come from the same thing. OpenAI’s Whisper turns speech into text, and for every word it writes, it looks back at the bit of sound it came from. Read off where it looked and you know when the word was said. If you use it and words turn up while nobody’s speaking, there’s a setting for that: `hallucination_silence_threshold` skips the long silences where it tends to invent them.
+In “it was bouncing”, the query is [0, 3]. Why does the same word ask a different question? A model does all this in many rounds. In an earlier round “it” already took something in from “bouncing”, and that changed what it’s looking for. The keys are the same as before. Now the dog scores 0.6, *chased* scores 1.5 and the ball scores 3, and the ball gets 76%.
 
-## Treat the picture as a clue
+The last thing “it” does is take in the values: mostly the ball’s, and a little of everybody else’s. From here on, the model’s “it” carries the meaning of a ball.
 
-It’s tempting to read these pictures as the reason the model said what it said. Each one shows where one small part of the model looked, called an **attention head**. BERT has 144 of them, and we picked the one that makes the best picture. Give it “The men moved the boxes because they were strong”. It’s the men who were strong, and this same head puts 42% on the boxes and 23% on the men. People who study this disagree about how much the pictures explain.
+## Write it down
 
-All these shares were read off models that somebody had already trained. Where a share comes from, and why it’s 72% and not 20%, is a sum you haven’t seen yet. It’s short enough to do with a pencil.
+<Formula
+  tex="\text{attention} = \text{softmax}\left(\class{k1}{Q K^T}\right) \class{k2}{V}"
+  keys={["Every query against every key: the scores.", "The values, taken in by their shares."]}
+/>
+
+Q is all the queries together, K all the keys and V all the values. The small T turns K on its side, so that the sizes fit.
+
+Real models also divide the scores by a fixed number before the softmax, so that they don’t get too big. The rest is what you did by hand, for every word at once.
+
+## In code
+
+```python file=it.py mark=8-9
+import numpy as np
+
+names = ["dog", "chased", "ball"]
+keys = np.array([[1.0, 0.2], [0.0, 0.5], [0.0, 1.0]])
+queries = {"excited": [3, 0], "bouncing": [0, 3]}
+
+for word, query in queries.items():
+    scores = keys @ query
+    shares = np.exp(scores) / np.exp(scores).sum()
+    print(word, [f"{n} {s:.0%}" for n, s in zip(names, shares)])
+```
+
+```output
+excited ['dog 91%', 'chased 5%', 'ball 5%']
+bouncing ['dog 7%', 'chased 17%', 'ball 76%']
+```
+
+`keys @ query` works out the three scores at once, and `np.exp` raises *e* to each of them. In a real model nobody writes the queries and keys. The model learns them from huge amounts of text, and the lists have dozens of numbers with no names.
+
+## Where it’s used
+
+- **Chatbots** use it for every word they read and write. Their words can only look back, at what’s already there.
+- **Translation** needs it to get “it” right. In French, a dog and a ball have different words for “it”.
+- **Photo models** use it between parts of a picture, so the ears of a dog can find its tail.
+
+Nearly every large AI model is built on attention. The design around it is called the [transformer](/learn/ai/transformer-block).
+
+## Common mistakes
+
+- **Thinking it always looks at the right word.** We tried “because it was playful”, which most people would say about the dog, and this part of BERT put 89% on the ball.
+- **Reading the shares as an explanation.** They show where one part of the model looked. A big model has hundreds of these parts, and they don’t all look at the same thing.
+
+## In short
+
+- Attention lets each word take in more from the words that matter to it.
+- A word’s query is compared with every key, and the scores become shares of 100%.
+- Then it mixes the values, by those shares.
+
+## Your turn
+
+<Try>
+*The cup fell off the table because it was wobbly.* Which word should “it” pay the most attention to? Which word should it look at if “wobbly” becomes “too close to the edge”?
+
+<Answer>
+With “wobbly” it’s most likely **the table**. With “too close to the edge” it’s **the cup**. If you had to stop and think, that’s the difficulty: the answer depends on what you know about cups and tables.
+</Answer>
+</Try>
+
+<Try>
+A word’s query is [2, 1]. Two other words have the keys [1, 0] and [0, 3]. What are their scores, and which one gets more attention?
+
+<Answer>
+2 × 1 + 1 × 0 = 2, and 2 × 0 + 1 × 3 = 3. The **second** one scores higher, so it gets more.
+</Answer>
+</Try>
+
+<Try>
+What would the shares be if every key gave the same score?
+
+<Answer>
+They’d all be **equal**. With three words, 33% each. The word would take in a bit of everything, and learn nothing about which one matters.
+</Answer>
+</Try>

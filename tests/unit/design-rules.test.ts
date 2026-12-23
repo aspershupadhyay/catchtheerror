@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { contrast, HUES, oklchHex, toneHex } from "@/lib/color";
 import { SKETCHES, type Sketch } from "@/lib/content-schema";
 import { slim } from "@/lib/draw";
+import { LESSONS } from "@/lib/courses";
 import { covers, roomFor } from "@/lib/mdx/room";
+import { frame, PAPER, picture, pictureInner, PICTURES } from "@/lib/pictures";
 import { SHEET, sketch } from "@/lib/sketches";
 
 // The design rules in docs/design-system.md, enforced.
@@ -44,6 +46,31 @@ describe("design rules", () => {
     const css = globSync("styles/*.css").flatMap((f) => readFileSync(f, "utf8").split("\n").flatMap((l) => (/font-family: var\(--font-hand\)/.test(l) ? [`${f}: ${l.trim().split("{")[0]}`] : [])));
     // a figure's own words, a table's headings, a comparison's names, a big number, the replay button
     for (const rule of css) expect(rule).toMatch(/fig|text\[data-pen\]|\.sums th|\.compare|\.stats|\.again|\.tool-says b|\.runs-said b|\.step-name/);
+  });
+});
+
+describe("the lessons' pictures", () => {
+  it("there's one for every lesson, and none left over", () => {
+    expect([...PICTURES].sort()).toEqual(LESSONS.map((l) => l.slug).sort());
+  });
+  it.each([...PICTURES])("%s is whole and on its sheet", (slug) => {
+    const marks = picture(slug)!;
+    expect(marks.length).toBeGreaterThan(5);
+    expect(pictureInner(slug)).not.toMatch(/NaN|undefined/);
+    const { x, y, h } = frame(slug);
+    expect(h).toBeLessThanOrEqual(PAPER.h + 40);
+    // few words, big enough to read on a card
+    const words = marks.filter((m) => "text" in m);
+    for (const m of words) if ("text" in m) expect(m.size, m.text).toBeGreaterThanOrEqual(10);
+    for (const m of marks) {
+      if (!("d" in m)) continue;
+      const v = m.d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      v.forEach((n, i) => {
+        const [lo, hi] = i % 2 ? [y, y + h] : [x, x + PAPER.w];
+        expect(n, m.d.slice(0, 40)).toBeGreaterThanOrEqual(lo - 2);
+        expect(n, m.d.slice(0, 40)).toBeLessThanOrEqual(hi + 2);
+      });
+    }
   });
 });
 

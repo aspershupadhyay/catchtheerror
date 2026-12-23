@@ -107,23 +107,18 @@ export default function Reader({ data, head, sidebar, children }: Props) {
 
   /* ---------- enlarged figures ---------- */
   useEffect(() => {
-    const a = article();
+    const a = root.current;
     const box = dialog.current;
     const s = sheet.current;
     const c = cap.current;
     if (!a || !box || !s || !c) return;
-    const figs = () => [...a.querySelectorAll<HTMLElement>("figure.rd-fig")];
     const openFig = (pic: HTMLElement) => {
       if (box.open) return;
       const fig = pic.closest<HTMLElement>("figure.rd-fig");
       if (!fig) return;
-      const n = figs().indexOf(fig) + 1;
-      s.className = pic.classList.contains("hero") ? "rd-sheet hero" : "rd-sheet";
-      s.replaceChildren(...[...pic.children].map((x) => x.cloneNode(true)));
+      s.replaceChildren(...[...pic.children].filter((x) => x.tagName !== "BUTTON").map((x) => x.cloneNode(true)));
       s.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
-      const i = document.createElement("i");
-      i.textContent = `fig. ${n}`;
-      c.replaceChildren(i, " - ", fig.dataset.cap ?? "");
+      c.textContent = fig.dataset.cap ?? "";
       box.showModal();
       play("open");
     };

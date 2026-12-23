@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toneVars } from "@/lib/color";
 import { checkLessonMeta, COVER_ARTS, LEARNS, LEVELS, TEMPLATE_NAMES, TONES, type CourseData, type CoverArt, type LessonMeta, type Template, type Tone } from "@/lib/content-schema";
+import { termId, TERMS } from "@/lib/glossary";
 import { BLOCKS, houseRules, lessonStats, starter, TEMPLATES } from "@/lib/lesson-rules";
 import { api, cached, load, useLocation } from "./client";
 import { BookPreview } from "./BookPreview";
@@ -19,7 +20,10 @@ type Meta = Omit<LessonMeta, "published" | "updated"> & { published?: string; up
 const empty = (title = "", question = ""): Meta => ({
   slug: "",
   title,
-  short: "",
+  line: "",
+  picture: "",
+  words: [],
+  seo: "",
   description: "",
   question,
   answer: "",
@@ -38,6 +42,7 @@ export default function LessonEditor() {
   const [draft, setDraft] = useState<number | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [readOnly, setReadOnly] = useState(false);
+  const [typed, setTyped] = useState<string | null>(null); // the words as they're being typed, before they're ids
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -97,11 +102,13 @@ export default function LessonEditor() {
   const stats = useMemo(() => lessonStats(body), [body]);
   // an untitled cover is left off when saving, so it isn't a problem here either
   const problems = useMemo(
-    () => (meta ? checkLessonMeta({ ...meta, seo: meta.seo || undefined, cover: meta.cover?.title ? meta.cover : undefined, slug: meta.slug || "new-lesson", published: meta.published ?? "2026-01-01" }) : []),
+    () => (meta ? checkLessonMeta({ ...meta, cover: meta.cover?.title ? meta.cover : undefined, slug: meta.slug || "new-lesson", published: meta.published ?? "2026-01-01" }) : []),
     [meta],
   );
   if (!loc || !ov || !meta) return <Spinner />;
 
+  const terms = typed ?? meta.words.map((id) => TERMS.find((t) => t.id === id)?.term ?? id).join("\n");
+  const unknown = meta.words.filter((id) => !TERMS.some((t) => t.id === id));
   const tone: Tone = where?.course.tone ?? meta.cover?.tone ?? "sky";
   const set = (p: Partial<Meta>) => {
     setMeta({ ...meta, ...p });
@@ -135,7 +142,23 @@ export default function LessonEditor() {
     setBusy(true);
     clear();
     try {
-      const m = { title: meta.title, short: meta.short, description: meta.description, seo: meta.seo ?? "", question: meta.question, answer: meta.answer, learn: meta.learn, template: meta.template, minutes: Number(meta.minutes), level: meta.level, ...(meta.cover?.title ? { cover: meta.cover } : {}) };
+      // everything on the form. The type makes a new setting that's missing here an error, not an edit that quietly goes nowhere
+      const m: Omit<LessonMeta, "slug" | "published" | "updated"> = {
+        title: meta.title,
+        short: meta.short,
+        line: meta.line,
+        picture: meta.picture,
+        words: meta.words,
+        seo: meta.seo,
+        description: meta.description,
+        question: meta.question,
+        answer: meta.answer,
+        learn: meta.learn,
+        template: meta.template,
+        minutes: Number(meta.minutes),
+        level: meta.level,
+        ...(meta.cover?.title ? { cover: meta.cover } : {}),
+      };
       const r = isNew
         ? await api<{ draft: number }>("lesson/write", { course: where?.course.slug, part: where?.part, meta: { ...m, slug: meta.slug || undefined }, body, replace: where?.slot || undefined, draft: draft ?? undefined })
         : await api<{ draft: number }>("lesson/update", { slug, meta: m, body, draft: draft ?? undefined });
@@ -228,6 +251,12 @@ export default function LessonEditor() {
               className="head field-sizing-content block w-full resize-none bg-transparent text-h1 leading-tight outline-none placeholder:text-faint"
             />
           </label>
+          <Field label="The line under the title" count={meta.line.length} max={95} className="mt-5">
+            {(id) => <Input id={id} value={meta.line} onChange={(e) => set({ line: e.target.value })} placeholder="How fast something is changing, right now." />}
+          </Field>
+          <Field label="Words under the picture" hint="The picture itself is drawn in code (lib/pictures). Until there is one, the part’s drawing stands in." count={meta.picture.length} max={160} className="mt-5">
+            {(id, d) => <TextArea id={id} rows={2} value={meta.picture} onChange={(e) => set({ picture: e.target.value })} aria-describedby={d} className="field-sizing-content" placeholder="A taxi charges 3 to start and 2 for every kilometre." />}
+          </Field>
           <Field label="Description" count={meta.description.length} max={160} className="mt-5">
             {(id) => <TextArea id={id} rows={2} value={meta.description} onChange={(e) => set({ description: e.target.value })} className="field-sizing-content text-lede text-ink-2" placeholder="What the reader gets, in one or two sentences. Shown in search results." />}
           </Field>
@@ -265,6 +294,10 @@ export default function LessonEditor() {
               </Button>
             </div>
           </fieldset>
+
+          <Field label="Words at the end" hint={unknown.length ? `Not in the glossary yet: ${unknown.join(", ")}` : "The lesson’s own glossary: one word on a line, as the glossary spells it."} className="mt-6">
+            {(id, d) => <TextArea id={id} rows={4} value={terms} onChange={(e) => (setTyped(e.target.value), set({ words: e.target.value.split("\n").map(termId).filter(Boolean) }))} aria-describedby={d} className="field-sizing-content" placeholder={"Derivative\nSlope\nLimit"} />}
+          </Field>
 
           <div className="mt-8 flex items-baseline gap-3">
             <p className="label text-ink">The lesson</p>
@@ -330,11 +363,11 @@ export default function LessonEditor() {
                 </Select>
               )}
             </Field>
-            <Field label="Title in search results" count={(meta.seo ?? "").length} max={60}>
-              {(id) => <Input id={id} value={meta.seo ?? ""} onChange={(e) => set({ seo: e.target.value })} placeholder={meta.title || "The lesson’s own title"} />}
+            <Field label="Title in search results" count={meta.seo.length} max={60}>
+              {(id) => <Input id={id} value={meta.seo} onChange={(e) => set({ seo: e.target.value })} placeholder={`${meta.title || "The topic"}: what it’s about`} />}
             </Field>
-            <Field label="Short title" count={meta.short.length} max={32}>
-              {(id) => <Input id={id} value={meta.short} onChange={(e) => set({ short: e.target.value })} placeholder="For menus" />}
+            <Field label="Short title" hint="Only if the title is too long for a menu." count={(meta.short ?? "").length} max={26}>
+              {(id, d) => <Input id={id} value={meta.short ?? ""} onChange={(e) => set({ short: e.target.value || undefined })} aria-describedby={d} placeholder={meta.title} />}
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Minutes" hint={`~${Math.max(1, Math.round(words / 200))} by length`}>
@@ -351,7 +384,7 @@ export default function LessonEditor() {
               </Field>
             </div>
             {isNew ? (
-              <Field label="Address" hint="Made from the short title if empty.">
+              <Field label="Address" hint="Made from the title if empty.">
                 {(id, d) => <Input id={id} value={meta.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} aria-describedby={d} className="font-mono" placeholder="dns" />}
               </Field>
             ) : (
@@ -366,7 +399,7 @@ export default function LessonEditor() {
           <section>
             <p className="label text-ink">Cover</p>
             <div className="mt-3 flex gap-4">
-              <BookPreview art={cover?.art ?? "plain"} tone={cover?.tone ?? tone} title={cover?.title || meta.short.split(/[ ,:]/)[0] || "…"} kicker={cover?.kicker || "…"} className="w-24 shrink-0 drop-shadow-[0_10px_14px_rgb(48_36_22/0.28)]" />
+              <BookPreview art={cover?.art ?? "plain"} tone={cover?.tone ?? tone} title={cover?.title || meta.title.split(/[ ,:]/)[0] || "…"} kicker={cover?.kicker || "…"} className="w-24 shrink-0 drop-shadow-[0_10px_14px_rgb(48_36_22/0.28)]" />
               <div className="min-w-0 flex-1 space-y-2">
                 <Select aria-label="Cover drawing" value={cover?.art ?? "plain"} onChange={(e) => set({ cover: { ...(cover ?? { tone, title: "", kicker: "" }), art: e.target.value as CoverArt } })} className="h-9 text-sm">
                   {Object.keys(COVER_ARTS).map((a) => (

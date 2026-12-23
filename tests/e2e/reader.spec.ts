@@ -12,7 +12,7 @@ test("reader: the title, one line, and then the lesson's own first words", async
   await page.goto(LESSON);
   const head = page.locator(".rd-head");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(lessons.softmax.title);
-  await expect(head.locator(".sub")).toHaveText(lessons.softmax.description);
+  await expect(head.locator(".sub")).toHaveText(lessons.softmax.line);
   await expect(page.locator(".rd-article > *").first()).toHaveJSProperty("tagName", "P");
   await expect(page.locator("footer")).toHaveCount(0);
   // every lesson says when it was last put right
@@ -20,6 +20,80 @@ test("reader: the title, one line, and then the lesson's own first words", async
   await head.getByRole("link").click();
   await expect(page).toHaveURL(/\/learn\/ai#part-\d+$/);
 });
+
+test("reader: the lesson's picture opens large over a blurred page, and closes again", async ({ page }) => {
+  await page.goto(LESSON);
+  const picture = page.getByRole("button", { name: `Open the picture: ${lessons.softmax.title}` });
+  await expect(page.locator(".rd-fig figcaption")).toHaveText(lessons.softmax.picture);
+  const small = (await page.locator(".rd-fig svg").boundingBox())!.width;
+  await picture.click();
+  const big = page.locator("dialog[open]");
+  await expect(big).toContainText(lessons.softmax.picture);
+  await expect.poll(async () => (await big.locator("svg.sketch").boundingBox())!.width).toBeGreaterThanOrEqual(small);
+  expect(await big.evaluate((el) => getComputedStyle(el, "::backdrop").backdropFilter)).toContain("blur");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(picture).toBeFocused();
+});
+
+test("reader: the lesson's own words are at its end, each with its meaning", async ({ page }) => {
+  await page.goto(LESSON);
+  const words = page.locator(".rd-words");
+  await expect(words.getByRole("heading", { level: 2 })).toHaveText("Words");
+  await expect(words.locator("dt")).toHaveCount(lessons.softmax.words.length);
+  for (const d of await words.locator("dd").allTextContents()) expect(d.length).toBeGreaterThan(20);
+});
+
+test("reader: a problem to work out keeps its answer to itself until you ask", async ({ page }) => {
+  await page.goto("/learn/ai/derivatives");
+  const first = page.locator(".try").first();
+  await expect(first.locator("details > div")).toBeHidden();
+  await first.getByText("Show the answer").click();
+  await expect(first.locator("details > div")).toBeVisible();
+  await expect(first.getByText("Hide the answer")).toBeVisible();
+});
+
+for (const [name, path, links] of [
+  ["the course beside a lesson", LESSON, ".rail ol [data-peek]"],
+  ["the course page", "/learn/ai", ".toc-rows [data-peek]"],
+] as const)
+  test(`${name}: resting on a lesson shows its picture after a moment, and moving on swaps it at once`, async ({ page, isMobile }) => {
+    test.skip(isMobile, "for a mouse");
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(path);
+    const row = page.locator(links);
+    const card = page.locator(".peek");
+    // how long after the mouse arrives the card comes up, measured in the page
+    const after = async (i: number) => {
+      await page.evaluate(() => {
+        const w = window as unknown as { came: number; from: number };
+        w.came = 0;
+        w.from = 0;
+        const was = document.querySelector(".peek figcaption")?.textContent;
+        addEventListener("pointerover", () => (w.from ||= performance.now()), { once: true });
+        const watch = () => {
+          const now = document.querySelector(".peek figcaption")?.textContent;
+          if (now && now !== was) w.came = performance.now();
+          else requestAnimationFrame(watch);
+        };
+        requestAnimationFrame(watch);
+      });
+      await row.nth(i).hover();
+      await expect(card.locator("figcaption")).toHaveText((await row.nth(i).getAttribute("data-name"))!);
+      return page.evaluate(() => (window as unknown as { came: number; from: number }).came - (window as unknown as { from: number }).from);
+    };
+    await row.nth(1).scrollIntoViewIfNeeded();
+    await page.mouse.move(2, 2);
+    const first = await after(1);
+    expect(first).toBeGreaterThanOrEqual(930);
+    expect(first).toBeLessThan(1900);
+    await expect(card.locator("svg path").first()).toBeAttached();
+    expect(await after(2), "straight on to the next one").toBeLessThan(700);
+    await page.mouse.move(2, 2);
+    await expect(card).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(await after(3), "it waits again after you've left").toBeGreaterThanOrEqual(930);
+  });
 
 test("reader: the three layouts", async ({ page, isMobile }) => {
   test.skip(isMobile, "sizes the window itself");
@@ -145,7 +219,7 @@ test("reader: the course rail marks the lesson you're on, and leads to the other
   const rail = page.getByRole("navigation", { name: "Course" });
   await expect(rail).toBeVisible();
   await expect(rail.locator(".up")).toHaveAttribute("href", "/learn/ai");
-  await expect(rail.locator('[aria-current="page"]')).toHaveText("Softmax");
+  await expect(rail.locator('[aria-current="page"]')).toHaveText(lessons.softmax.title);
   // only the part you're in, with the next one under it: a list of a hundred lessons isn't a map
   const part = courses.ai.modules.find((m) => (m.lessons as unknown[]).includes("softmax"))!;
   await expect(rail.locator(".part")).toHaveText(part.title);
@@ -167,7 +241,7 @@ test("reader: once the title has gone, the lesson's own bar stays at the top", a
   await expect(top).toBeHidden();
   await page.evaluate(() => scrollTo(0, 1400));
   await expect(top).toBeVisible();
-  await expect(top.locator(".rd-top-c")).toHaveText("Softmax");
+  await expect(top.locator(".rd-top-c")).toHaveText(lessons.softmax.title);
   await expect(top.getByRole("link", { name: /home$/, includeHidden: true })).toHaveAttribute("href", "/");
   await page.evaluate(() => scrollTo(0, 0));
   await expect(top).toBeHidden();

@@ -74,7 +74,7 @@ someone also cuts off every Claude connection they made.
 | ---- | --------- |
 | Library | `content/library.json`: fields (subjects), goals (what people are here for, with courses in order) and the order of the courses |
 | Course | `content/courses/<slug>.json`: field, title, short, tagline, description, outcomes, what you need first, its drawing, tone, cover art, parts and their lessons |
-| Lesson | `content/lessons/<slug>.mdx`: meta (title, search title, description ≤ 160, question, short answer, what you can do afterwards, kind, minutes, level, dates) and the body |
+| Lesson | `content/lessons/<slug>.mdx`: meta (title, the line under it, the words under its picture, its glossary words, search title, description ≤ 160, question, short answer, what you can do afterwards, kind, minutes, level, dates) and the body |
 | Site | `content/site.json`: menu, footer, channels, the starting lesson |
 
 The menu, footer and every count on the site are built from these files. Nothing is typed into a component.

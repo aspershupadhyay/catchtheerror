@@ -25,9 +25,8 @@ the course pages and this file can't drift apart.
 - **On the page it's a contents list:** every lesson by name, with its minutes, numbered straight through the course.
 - **What you'll be able to do** (`outcomes`) and what you need first (`start`) are for search engines and AI assistants. The page
   says what it is in one line and lists what's in it. Only claim what the lessons teach.
-- **Titles that make sense on their own.** A lesson's title names its topic and says what you'll get: “How softmax turns scores
-  into probabilities”. 60 characters at most (`TITLE_MAX`), no bare jargon and no puns. The topic alone (“Softmax”) is its
-  `short` title, for menus.
+- **A lesson's title is its topic,** the way you'd look it up: “Softmax”. 34 characters at most (`TITLE_MAX`). The `line` under it
+  says what it is, and `seo` is the longer title that search results show.
 
 ## The kinds of lesson
 
@@ -44,15 +43,15 @@ A new kind is one more entry in `TEMPLATES`. Nothing else needs to change.
 
 ## The rules for one lesson
 
-1. **Start on the topic.** The first paragraph says what the thing is and what it does for you. Nothing comes before it.
-2. **Show it, then name it.** The proper word lands better once there's something for it to stick to.
+1. **Start on the topic.** The first paragraph says what the thing is. Only its picture comes before it.
+2. **One example from ordinary life, all the way through.** By hand with small numbers, then the formula, then code.
 3. **One question.** A lesson is planned when its question is written. Ten minutes at most; if it runs longer, it's two lessons.
 4. **No boxes round the text.** No opening story, guess box, key idea, stamped myth, quiz or source list (`RETIRED`).
-5. **No word gets past you.** Explain it there and then, or link it to the glossary.
+5. **No word gets past you.** Explain it there and then, and list it in `words`, the lesson's own glossary at its end.
 6. **We're the source.** Numbers are measured by us or worked out on the page. Where a licence asks for a name, it gets one.
 7. **Tell people about the mistake they're about to make,** at the moment they'd make it.
-8. **Put the practical tip next to the idea it's about.** If people who are good at this disagree, say so.
-9. **End on what this still can't do,** so the next lesson has a reason to exist.
+8. **Say where it's used,** once the idea stands. If people who are good at this disagree, say so.
+9. **End with three lines to keep and three problems to try,** each with its answer worked out.
 10. **Fix mistakes in public.** Correct the lesson and change its `updated` date.
 
 `houseRules` in `lib/lesson-rules.ts` checks the ones a program can check. The Studio and Claude see the same list.
@@ -93,7 +92,8 @@ The AI course covers what paid AI research courses cover, in our own order and o
 
 Use the Studio or Claude (docs/admin.md), or by hand:
 
-1. Write `content/lessons/<slug>.mdx` with its `meta` (title, description, question, answer, learn, template, minutes, level,
-   published). `seo` is a different title for search results, and lessons hardly ever need one.
+1. Write `content/lessons/<slug>.mdx` with its `meta` (title, line, picture, words, seo, description, question, answer, learn,
+   template, minutes, level, published), and draw its picture in `lib/pictures/`. Without one it borrows its part's drawing, and
+   the tests say so.
 2. In the course's file, replace the planned slot (`{ "planned", "question" }`) with the slug.
 3. Link any new terms from `lib/glossary.ts`.

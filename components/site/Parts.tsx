@@ -17,7 +17,13 @@ export default function LessonRows({ lessons, from }: { lessons: PlanLesson[]; /
         return (
           <li key={l.title} data-read={read || undefined} data-soon={l.href ? undefined : ""}>
             <i>{from + i}</i>
-            {l.href ? <Link href={l.href}>{l.title}</Link> : <span>{l.title}</span>}
+            {l.href ? (
+              <Link href={l.href} data-peek={l.slug} data-name={l.title} data-n={fill(t.lesson, { n: from + i })}>
+                {l.title}
+              </Link>
+            ) : (
+              <span>{l.title}</span>
+            )}
             <b aria-hidden="true" />
             <em>
               {read ? (

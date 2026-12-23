@@ -1,39 +1,14 @@
 import type { Sketch } from "@/lib/content-schema";
-import { box, corners, curve, hatch, head, line, oval, path, round, seedOf, swing, type Pt } from "@/lib/draw";
+import { corners, type Pt } from "@/lib/draw";
+import { pad, type Mark, type Pad, type Pen } from "@/lib/pad";
 
 // The small drawings that stand for a course or one of its parts. Each is the idea itself, on a sheet of 240 by 150:
 // components/Sketch.tsx puts them on a page and lib/og.tsx on a card. To add one, name it in SKETCHES
 // (lib/content-schema.ts) and draw it here.
 
-export type Pen = "ink" | "soft" | "blue" | "red" | "green" | "orange" | "violet";
-export type Mark = { d: string; pen: Pen; w: number } | { text: string; at: Pt; pen: Pen; size: number; anchor: "start" | "middle" | "end" };
+export { type Mark, type Pen } from "@/lib/pad";
 export const SHEET = { w: 240, h: 150 } as const;
 
-function pad(name: string) {
-  const marks: Mark[] = [];
-  let seed = seedOf(name);
-  const next = () => (seed += 13);
-  const ink = (d: string, pen: Pen = "ink", w = 1.7) => void marks.push({ d, pen, w });
-  return {
-    marks,
-    line: (a: Pt, b: Pt, pen?: Pen, w?: number) => ink(line(a, b, { seed: next() }), pen, w),
-    path: (p: Pt[], pen?: Pen, w?: number) => ink(path(p, { seed: next() }), pen, w),
-    curve: (p: Pt[], pen?: Pen, w?: number) => ink(curve(p, { seed: next(), wobble: 0.8 }), pen, w),
-    arrow: (a: Pt, b: Pt, pen?: Pen, w?: number, size = 9) => ink(line(a, b, { seed: next() }) + head(a, b, { seed: next(), size }), pen, w),
-    swing: (a: Pt, b: Pt, bend: number, pen?: Pen, w?: number, size = 9) => ink(swing(a, b, bend, { seed: next(), size }), pen, w),
-    box: (x: number, y: number, w: number, h: number, fill?: Pen, pen?: Pen, gap = 6) => {
-      if (fill) ink(hatch(corners(x + 1, y + 1, w - 2, h - 2), { seed: next(), gap, wobble: 0.8 }), fill, 1.2);
-      ink(box(x, y, w, h, { seed: next() }), pen);
-    },
-    oval: (cx: number, cy: number, r: number, fill?: Pen, pen?: Pen, ry = r, gap = 5) => {
-      if (fill) ink(hatch(round(cx, cy, r - 1, ry - 1), { seed: next(), gap, wobble: 0.6 }), fill, 1.2);
-      ink(oval(cx, cy, r, ry, { seed: next() }), pen);
-    },
-    fill: (shape: Pt[], pen: Pen, gap = 6, w = 1.2) => ink(hatch(shape, { seed: next(), gap, wobble: 0.8 }), pen, w),
-    say: (text: string, at: Pt, size = 16, pen: Pen = "ink", anchor: "start" | "middle" | "end" = "middle") => void marks.push({ text, at, pen, size, anchor }),
-  };
-}
-type Pad = ReturnType<typeof pad>;
 const bell = (x: number, top = 34, base = 122): Pt => [x, base - (base - top) * Math.exp(-(((x - 112) / 38) ** 2) / 2)];
 const span = (a: number, b: number, k = 24) => Array.from({ length: k + 1 }, (_, i) => a + ((b - a) * i) / k);
 

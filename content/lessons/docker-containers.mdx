@@ -1,179 +1,182 @@
 export const meta = {
   slug: "docker-containers",
-  title: "How to run your model anywhere with Docker",
-  description:
-    "Pack a small model into an image with its language, libraries and files, keep that image small, and get a rebuild down to two seconds.",
-  question: "Why does it work on your laptop and nowhere else?",
-  answer:
-    "Because your laptop has things you installed long ago and forgot: a language, libraries, system files. A container image packs your program together with all of those, so any machine with Docker and the same kind of processor gets the same files and the same result.",
-  learn: [
-    "pack a model and its code into an image with six lines",
-    "order those lines so a rebuild takes two seconds",
-    "say what a container shares with the machine it’s on",
-  ],
+  title: "Docker",
+  line: "A sealed box with your program and everything it needs to run.",
+  picture: "The app, its Python and its libraries go into one box. The box runs the same way on every computer.",
+  words: ["container", "image", "dockerfile", "library", "registry"],
+  seo: "Docker explained: run your app on any computer",
+  description: "What Docker is, why programs break on other computers, and how to pack a small taxi-price app into an image, run it, change it and share it.",
+  question: "How do you make a program run on every computer, not only yours?",
+  answer: "Pack it together with everything it needs: the language, the libraries and the system files. Docker calls the packed copy an image and a running one a container. It works the same on your laptop, a colleague’s and a server.",
+  learn: ["say what an image and a container are", "write a Dockerfile, build it and run it", "order the lines so a rebuild takes less than a second"],
   template: "build",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 6,
+  level: "Starter",
   published: "2026-12-22",
   updated: "2026-12-23",
-  short: "Docker",
   cover: { art: "stack", tone: "sky", title: "Docker", kicker: "pack it with what it needs" },
 };
 
-**Docker** packs a program together with everything it needs to run: the language, the libraries and the system files. The packed copy runs the same way on your laptop, on a colleague’s and on a rented server. Here you’ll pack a small model with a file of six lines, and check that nothing it uses comes from your laptop any more.
+**Docker** packs a program into a box with everything it needs to run. Send the box to another computer, and it runs there in the same way.
 
-## Why it breaks on another machine
+You’ve written a small app that works out taxi prices. It runs on your laptop. You send it to a friend, and it doesn’t run on theirs. You’re going to fix that for good, in six lines.
 
-Here’s a small model that writes names. It learns from a list of 1,280 dinosaur names by counting which letter follows each pair of letters, then rolls dice with those counts. One script makes the model, and the other uses it. Put [dinosaurs.txt](/lessons/dinosaurs.txt) beside them.
+## Why it breaks on another computer
 
-```python file=make.py
-import numpy as np
+Here’s the app. It uses a library called tabulate to print a neat table.
 
-LETTERS = ".abcdefghijklmnopqrstuvwxyz"
-counts = np.full((27, 27, 27), 0.1)     # never quite zero
-for name in open("dinosaurs.txt").read().split():
-    a = b = 0
-    for letter in name + ".":
-        c = LETTERS.index(letter)
-        counts[a, b, c] += 1
-        a, b = b, c
+```python file=price.py
+from tabulate import tabulate
 
-np.save("names.npy", counts / counts.sum(-1, keepdims=True))
+rides = {"airport": 18, "station": 5, "museum": 2}
+rows = [[place, km, 3 + 2 * km] for place, km in rides.items()]
+print(tabulate(rows, headers=["to", "km", "price"]))
 ```
 
-```python file=write.py mark=2
-import sys
-import numpy as np
-
-LETTERS = ".abcdefghijklmnopqrstuvwxyz"
-chances = np.load("names.npy")
-seed = int(sys.argv[1]) if len(sys.argv) > 1 else 8
-dice = np.random.default_rng(seed)
-
-for _ in range(3):
-    a, b, name = 0, 0, ""
-    while len(name) < 18:
-        c = dice.choice(27, p=chances[a, b])
-        if c == 0:
-            break
-        name += LETTERS[c]
-        a, b = b, c
-    print(name)
-```
-
-```output
-fykus
-jia
-dadesaurus
-```
-
-Now the same folder on a machine that has Python and nothing else. Once you’ve [installed Docker](https://docs.docker.com/get-started/get-docker/), it can lend you one. `python:3.14-slim` is the machine to borrow, `-v .:/app` lets it see your folder, `-w /app` starts it there, and the rest is the command to run:
+This is what your friend sees:
 
 ```console
-$ docker run -v .:/app -w /app python:3.14-slim python write.py
+$ python price.py
 Traceback (most recent call last):
-  File "/app/write.py", line 2, in <module>
-    import numpy as np
-ModuleNotFoundError: No module named 'numpy'
+  File "/home/sam/taxi/price.py", line 1, in <module>
+    from tabulate import tabulate
+ModuleNotFoundError: No module named 'tabulate'
 ```
 
-The code is the same and the model is the same. What’s missing is something you installed once, months ago, and never wrote down.
+There’s nothing wrong with the code. You installed tabulate on your laptop months ago and forgot about it. A program leans on many things like that: a version of Python, libraries, files of the operating system. Your laptop has them. The other computer has different ones, or none.
 
-## Write a Dockerfile and build an image
+## Write the packing list
 
-A **Dockerfile** lists everything your program needs, as steps a machine can follow. It sits in the folder with your code, next to a `requirements.txt` that holds one line, `numpy==2.5.5`.
+[Install Docker](https://docs.docker.com/get-started/get-docker/) first. Then put two files next to `price.py`. The first one lists the libraries, with their exact versions:
+
+```text file=requirements.txt
+tabulate==0.9.0
+```
+
+The second one is the **Dockerfile**, a packing list that a computer can follow from top to bottom:
 
 ```dockerfile file=Dockerfile
 FROM python:3.14-slim
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY names.npy write.py ./
-ENTRYPOINT ["python", "write.py"]
+RUN pip install -r requirements.txt
+COPY price.py .
+CMD ["python", "price.py"]
 ```
 
-`FROM` says what to start with: a small Linux that has Python on it already. `WORKDIR` picks the folder to work in. `COPY` brings files in from your laptop. `RUN` does something while the image is being built, here installing NumPy. `ENTRYPOINT` says what to start when somebody runs it. In the commands below, `-t names:1` gives the image a name and a version, and `--rm` clears up afterwards.
+<DataTable
+  cols={["Line", "What it does"]}
+  rows={[
+    ["FROM", "Starts with a small Linux that already has Python 3.14"],
+    ["WORKDIR", "Makes a folder called /app, and works in it"],
+    ["COPY", "Puts a file from your laptop into the box. The dot means “here”, in /app"],
+    ["RUN", "Does something while packing: here, installs tabulate"],
+    ["CMD", "Says what to start when somebody opens the box"],
+  ]}
+/>
+
+## Pack it and run it
 
 ```console
-$ docker build -t names:1 .
-$ docker run --rm names:1
-fykus
-jia
-dadesaurus
+$ docker build -t taxi:1 .
+$ docker run --rm taxi:1
+to         km    price
+-------  ----  -------
+airport    18       39
+station     5       13
+museum      2        7
 ```
 
-Same three names, and this time nothing came from the laptop. What you built is an **image**: the program and everything under it, saved and sealed. A running copy of it is a **container**. You can start a hundred containers from one image, on a hundred machines.
+`docker build` follows the list and packs the box. `-t taxi:1` gives it a name and a version. The dot at the end means “use the files in this folder”, and it’s easy to forget. `docker run` opens the box, and `--rm` tidies up afterwards.
 
-The model is a file of 0.16 MB and the image is 216 MB. The rest is what your laptop already had, which is why it’s so easy to forget you need it.
+Two words you’ll hear all the time:
+
+- The packed box is an **image**. It’s saved on your disk, and it never changes.
+- A running copy of it is a **container**. You can start a hundred containers from one image.
+
+It’s like a recipe on a printed card and the cakes you bake from it.
+
+## What’s in the box
+
+Our app is one tiny file, and the image is 195 MB. The rest is what your laptop had all along.
 
 <Blocks
-  label="What’s in the image"
+  label="From the top of the box to the bottom"
   parts={[
-    { name: "Your files, 0.2 MB", note: "The model and write.py. The only part you’ll change this week, so it goes on top.", key: true },
-    { name: "NumPy, 80 MB", note: "Put there by the RUN line. The version is pinned to 2.5.5, so you and the server get the same one, next year too." },
-    { name: "Python 3.14, 48 MB", note: "Came with the image we started from. It has nothing to do with the Python on the laptop, which happened to be 3.13." },
-    { name: "A small Linux, 88 MB", note: "Debian’s basic files and tools, with no kernel in it. The laptop was running Ubuntu, and it made no difference." },
-    { name: "The machine’s own kernel", note: "The kernel is the part that talks to the hardware. It isn’t in the image: every container borrows the one on the machine it’s running on." },
+    { name: "price.py", note: "Your own code. It’s the part you’ll change most, so it goes in last and sits on top.", key: true },
+    { name: "tabulate 0.9.0", note: "The library. The version is written down, so everybody gets the same one, next year too." },
+    { name: "Python 3.14", note: "It came with the image we started from. It doesn’t matter which Python the other computer has, or if it has one." },
+    { name: "A small Linux", note: "The files and tools that Python itself leans on." },
+    { name: "The computer’s own kernel", note: "The part of the system that talks to the hardware. It isn’t in the box. Every container borrows it from the computer it runs on, so it starts almost at once. On a Mac or Windows, Docker runs a small Linux in the background and borrows that one’s." },
   ]}
-  caption="Each line of the Dockerfile that changes files adds a layer on top of the last. Sizes are from docker history, unpacked."
+  caption="Each line of the Dockerfile that changes something adds a layer on top of the last."
 />
 
-## A container borrows the machine’s kernel
+## Change it and pack it again
 
-It looks like a small computer inside your computer. It has its own files, its own Python, even its own Linux. But a computer has a **kernel**, the part that talks to the hardware, and a container uses the one that’s already running. Ask the machine what it is, then ask the container:
+You put the starting price up from 3 to 4 and build again. The first build took about 2.5 seconds, not counting the download of Python. This one took **a quarter of a second**.
+
+Docker keeps every layer it has made. It goes down the list and uses the old layer again until it gets to a line where something changed. Only `price.py` is different, and that line is near the end, so Linux, Python and tabulate are already done.
+
+That’s why the libraries are copied and installed first, and your own code comes after. The other way round, every small change would install everything again.
+
+## Send it to somebody
+
+Images are shared through a **registry**, a kind of shop for them. Docker Hub is the best known. With an account there, log in and put your own name in front:
 
 ```console
-$ grep PRETTY /etc/os-release; uname -r
-PRETTY_NAME="Ubuntu 24.04.5 LTS"
-6.18.44-fc-v4990
-$ docker run --rm --entrypoint sh names:1 \
-    -c 'grep PRETTY /etc/os-release; uname -r'
-PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
-6.18.44-fc-v4990
+$ docker login
+$ docker tag taxi:1 yourname/taxi:1
+$ docker push yourname/taxi:1
 ```
 
-Different Linux, same kernel. There’s nothing to boot, so ours started, wrote three names and was gone in under two seconds. A **virtual machine** does bring its own kernel, and takes longer and weighs more because of it. On a Mac or on Windows there’s no Linux kernel to borrow, so Docker Desktop runs a small Linux in the background for it.
+Your friend types `docker run --rm yourname/taxi:1`. They need Docker, and nothing else: no Python, no tabulate, none of your code. The same line works on a server. Anybody can download your image, unless you make it private.
 
-A container also depends on the machine’s processor. You build an image on a new laptop, it runs, you send it to the server, and the server says `exec format error`. Nothing’s broken. Most Macs since 2020 have an ARM processor, a lot of rented servers don’t, and the image holds programs for one kind. Say which kind you’re building for: `docker build --platform linux/amd64 -t names:1 .` The error message says nothing about processors, and people lose whole afternoons to it.
+## Where AI uses it
 
-## Order the Dockerfile so a rebuild takes two seconds
+An AI model needs a lot more than tabulate: the right PyTorch, the right libraries for the graphics card, and a file with the model in it. Get one of them wrong and it won’t start. All of that goes in the box. Only the card’s driver stays outside, on the computer, like the kernel. So nearly every model you use over the internet runs in a container, and when it gets busy, more copies are started from the same image.
 
-Docker keeps every layer it builds. Next time, it goes down the Dockerfile and reuses each one until it meets something that changed. From there on it does everything again.
+## Common mistakes
 
-So the order matters a lot. The tempting shortcut is to copy the whole folder first and install afterwards. We tried both, changing one comment in `write.py`:
+- **Leaving out the versions.** `tabulate` with no number means “the newest one”, so next year you’ll pack a different box.
+- **Packing passwords.** Everybody who gets the image can read what’s in it. Give a container its secrets when you start it, never in the Dockerfile.
+- **Building for the wrong kind of computer.** Many new Macs have a different kind of processor from most servers. If the server says `exec format error`, build with `docker build --platform linux/amd64 -t taxi:1 .`
 
-<Schedule
-  label="Rebuilding after a one-line change"
-  unit="s"
-  to={36}
-  rows={[
-    { name: "Copy all first", spans: [{ from: 0, to: 18, is: "bad", says: "install NumPy again" }, { from: 18, to: 35.5, is: "wait", says: "save it again" }] },
-    { name: "Install first", spans: [{ from: 0, to: 1.8, is: "key" }] },
-  ]}
-  caption="35.5 seconds against 1.8. Same image at the end. Measured with Docker 29.9 on a busy four-core machine, so yours will differ, but not in who wins."
-/>
+## In short
 
-You’ll rebuild an image dozens of times in a day of work. Libraries go near the top of the file and your own code near the bottom.
+- Programs break on other computers because something they lean on is missing or different.
+- An image is the packed box, and a container is a running copy of it.
+- Put what changes least at the top of the Dockerfile and your own code at the bottom.
 
-When it works, Docker prints CACHED beside every step except the last `COPY`. That can look as if it ignored your change. It means those layers were reused because nothing above them had changed. Your new file is in, and because NumPy’s version is pinned and its layer was kept, you haven’t picked up anybody else’s changes along with your own.
+## Your turn
 
-## Keep the image small
+<Try>
+A colleague changes the Dockerfile so that `COPY . .`, which copies the whole folder, comes right after `WORKDIR`, before the library is installed. It still works. What gets worse?
 
-This model could have used PyTorch, and bigger ones do. But training a model and running it are different jobs, and running this one is a lookup in a table. Here’s what the same image weighs with each:
+<Answer>
+**Every rebuild.** Any change to any file now changes the third line, so everything after it is done again, and that includes installing the library.
+</Answer>
+</Try>
 
-<Bars
-  label="One small model, three images"
-  rows={[
-    { label: "PyTorch", value: 6070 },
-    { label: "PyTorch, CPU", value: 1190 },
-    { label: "NumPy", value: 216 },
-  ]}
-  unit=" MB"
-  digits={0}
-  note="On Linux, a plain “pip install torch” brings gigabytes of graphics card libraries, whether or not there’s a graphics card."
-  caption="Unpacked size with PyTorch 2.16 and Python 3.14, measured in December 2026. The middle one is PyTorch’s own version for machines without a graphics card."
-/>
+<Try>
+You start the taxi image three times on one server. How many images are there, and how many containers?
 
-Every new server has to download its image before it can answer anybody. When you’re replacing one that’s just crashed, you want that to take seconds.
+<Answer>
+**One image and three containers.** The image is the box, and each start opens a new copy of it.
+</Answer>
+</Try>
 
-Packed like this, the model will run on any machine with Docker and the right kind of processor. But it runs once, prints three names and stops, and only somebody at a terminal can start it. An app that wants a name has no way to ask for one.
+<Try>
+Add a ride to the park, 7 kilometres away, and get the new table on your screen. Which commands do you run?
+
+<Answer>
+Add `"park": 7` to `rides` in `price.py`, then:
+
+```console
+$ docker build -t taxi:2 .
+$ docker run --rm taxi:2
+```
+
+The park costs **18**: 4 to start, and 2 × 7. Calling it version 2 means you still have version 1 if something goes wrong.
+</Answer>
+</Try>

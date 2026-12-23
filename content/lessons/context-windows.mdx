@@ -1,165 +1,162 @@
 export const meta = {
   slug: "context-windows",
-  title: "Context windows, and why AI forgets what you said",
-  description:
-    "What a chatbot really does with everything you’ve said, what falls out when a chat gets too long, and how to keep the part that matters where it gets used.",
-  question: "Why does a model forget what you said an hour ago?",
-  answer:
-    "It never remembered it. Every time you press send, the app gives the model the whole conversation to read from the start. The most it can take in at once is its context window, and when a chat grows past that, the oldest part gets left out.",
-  learn: [
-    "work out how much a long chat makes a model read",
-    "tell when something has fallen out of the window",
-    "put the important part where the model will use it",
-  ],
+  title: "Context windows",
+  line: "The most an AI can read at once, and the only memory it has of your chat.",
+  picture: "The chat has grown, and only the newest messages still fit in the frame. “No nuts!” is outside it, so the AI suggests a walnut cake.",
+  words: ["context-window", "token", "prompt", "prompt-caching", "rag"],
+  seo: "Context windows: why AI forgets what you said",
+  description: "What a context window is and why an AI forgets the start of a long chat, shown with a dinner plan and an allergy, and four ways to stop it.",
+  question: "Why does an AI forget what you told it earlier?",
+  answer: "It has no memory of the chat. Every time you send a message, the whole conversation is sent again for it to read. There’s a limit to how much it can read at once, and when a chat gets longer than that, the oldest part is left out.",
+  learn: ["say what an AI remembers between two messages", "work out which messages still fit", "keep something important from being forgotten"],
   template: "idea",
   minutes: 5,
   level: "Starter",
   published: "2026-12-22",
   updated: "2026-12-23",
-  short: "Context windows",
   cover: { art: "page", tone: "lilac", title: "Context", kicker: "how much it reads at once" },
 };
 
-Every time you press send, a chatbot reads your whole conversation again from the first line, because it has no other memory of it. The most it can read at once is called its **context window**. When a chat grows past that, the start gets left out, and the chatbot answers as if you’d never said it.
+A **context window** is the most text an AI can read at once. Everything it knows about your conversation has to fit in there.
 
-## The model reads the whole chat every time you press send
+You’re planning a dinner with a chatbot. In your first message you say that your sister is allergic to nuts. You talk about the main course, the salad, the drinks. An hour later you ask for a dessert, and it suggests a walnut cake. It wasn’t being careless. Your first message had fallen out of the window.
 
-The part that writes the replies, the **language model**, keeps no notes. Text goes in, a chance for every possible next word comes out, and nothing inside it has changed. So the app keeps the conversation, and it sends the lot, from the beginning, every single time.
+## It reads the chat again every time
+
+An AI remembers nothing between two messages. When you press send, the app sends it the whole chat from the top: your messages, its own answers and the new question. It reads all of that, writes one reply, and forgets everything.
 
 <Flow
-  label="Three turns of one chat"
-  lanes={["You", "The app", "The model"]}
+  label="Two messages from you"
+  lanes={["You", "The app", "The AI"]}
   steps={[
-    { from: 0, to: 1, says: "Plan a dinner" },
-    { from: 1, to: 2, says: "1 message" },
-    { from: 2, to: 1, says: "A big pie?" },
-    { from: 0, to: 1, says: "Lovely" },
-    { from: 1, to: 2, says: "all 3 again" },
-    { from: 2, to: 1, says: "And pudding?" },
-    { from: 0, to: 1, says: "Yes please" },
-    { from: 1, to: 2, says: "all 5 again" },
+    { from: 0, to: 1, says: "Dinner for six. No nuts!" },
+    { from: 1, to: 2, says: "message 1" },
+    { from: 2, to: 1, says: "What do you like?" },
+    { from: 0, to: 1, says: "A big pie" },
+    { from: 1, to: 2, says: "messages 1, 2 and 3" },
+    { from: 2, to: 1, says: "Mushroom pie?" },
   ]}
-  caption="The model is given a longer script each time, and it reads it from the first line."
+  caption="It seems to remember the nuts because it has just read about them again."
 />
 
-That adds up faster than you’d think. Say you type 50 tokens each turn and get 250 back. (A [token](/learn/ai/tokens) is a common word, or a piece of a rarer one.) At your twentieth question the model reads the other nineteen again, with all nineteen answers. It read most of them for the nineteenth, too.
+It’s like writing letters with somebody who puts all the earlier letters in every envelope. It works well, until the envelope is full.
+
+## Work out what still fits
+
+The window is measured in [tokens](/learn/ai/tokens). A real one holds a lot: in December 2026, many of the big models can read about a million. So let’s use a tiny one of **45 tokens**, and count.
 
 <DataTable
-  cols={["Turns", "Tokens on your screen", "Tokens the model has read"]}
+  cols={["Message", "Tokens", "Added up from the newest"]}
   rows={[
-    ["10", "3,000", "14,000"],
-    ["20", "6,000", "58,000"],
-    ["40", "12,000", "236,000"],
+    ["1. You: Dinner for six. No nuts!", "16", "58"],
+    ["2. AI: What do you feel like?", "11", "42"],
+    ["3. You: A big pie", "9", "31"],
+    ["4. AI: Mushroom pie, a salad?", "13", "22"],
+    ["5. You: And dessert?", "9", "9"],
   ]}
-  mark={1}
-  caption="Worked out for 50 tokens in and 250 back each turn. Make a chat twice as long, and the model reads about four times as much."
+  mark={0}
+  caption="Shortened here. Start at the bottom and add. Messages 5 to 2 make 42. Message 1 would make it 58, which is too much."
 />
 
-You pay for what it reads. Many providers charge less for text they’ve just read, which is called **prompt caching**, but it still counts, and it still takes up room. The window has to hold your text and the model’s reply together. GPT-2’s was 1,024 tokens, about two pages. As of December 2026, many of the big models take a million.
+The app keeps the newest messages and leaves out the oldest. So message 1 is gone, and the nuts with it, and nothing on your screen tells you so.
 
-## What doesn’t fit is gone completely
+## In code
 
-The edge of the window is sharp. We told GPT-2, a small model anybody can download, “The password is banana”. We gave it a stretch of Charles Darwin to read, wrote “The password is”, and looked at the chance it gave to *banana*. (A model gives every possible next word a score, and a step called [softmax](/learn/ai/softmax) turns the scores into chances: the higher the score, the bigger the share.)
+This is how a simple app does it. You’ll need `pip install tiktoken`.
 
-<LineChart
-  label="Does it still know the password?"
-  data={[[50, 52.1], [100, 58.4], [200, 76.2], [400, 72.6], [600, 57.7], [800, 55.5], [900, 54], [1012, 58.7], [1016, 54.1], [1018, 0], [1100, 0]]}
-  x="tokens of Darwin in between"
-  y="chance of “banana”, %"
-  from={0}
-  to={100}
-  digits={0}
-  note={{ at: 1018, text: "Gone" }}
-  caption="We ran this on GPT-2 small, and averaged five passages from The Voyage of the Beagle. With 1,016 tokens in the way, banana got 54%. With 1,018 it got 0.0%."
-/>
+```python file=window.py mark=15-19
+import tiktoken
 
-Two more tokens, and the password had never existed. When a chat outgrows the window, something has to go, and the simplest rule is to drop the oldest messages. Here’s that rule at work on a made-up chat about dinner. The window is tiny, so that you can see it happen.
-
-```python file=window.py mark=16-21
-from transformers import AutoTokenizer
-
-cut = AutoTokenizer.from_pretrained("gpt2")
+count = lambda text: len(tiktoken.get_encoding("o200k_base").encode(text))
 chat = [
-    "You: I'm allergic to nuts. Can you plan a dinner for six?",
-    "AI: Of course. Do you want something hot or cold?",
-    "You: Hot. It's been raining all week.",
-    "AI: Then a big mushroom pie, with roast carrots.",
-    "You: Lovely. My aunt will bring the wine.",
-    "AI: Good. That leaves pudding.",
-    "You: Yes! What should we have?",
+    "You: Dinner for six on Friday. No nuts, my sister is allergic!",
+    "AI: Lovely. What do you feel like cooking?",
+    "You: A big pie, something warm.",
+    "AI: Mushroom pie, with roast carrots and a green salad?",
+    "You: Yes! And what about dessert?",
 ]
 
 def fit(messages, room):
     kept = []
-    for message in reversed(messages):    # newest first
-        room -= len(cut.encode(message))
+    for message in reversed(messages):   # the newest first
+        room -= count(message)
         if room < 0:
             break
         kept.insert(0, message)
     return kept
 
-for message in fit(chat, room=60):
-    print(message)
+print("\n".join(fit(chat, room=45)))
 ```
 
 ```output
-You: Hot. It's been raining all week.
-AI: Then a big mushroom pie, with roast carrots.
-You: Lovely. My aunt will bring the wine.
-AI: Good. That leaves pudding.
-You: Yes! What should we have?
+AI: Lovely. What do you feel like cooking?
+You: A big pie, something warm.
+AI: Mushroom pie, with roast carrots and a green salad?
+You: Yes! And what about dessert?
 ```
 
-The lit lines walk back from the newest message, take each one’s tokens off the room that’s left, and stop at the first that doesn’t fit. What’s printed is everything the model sees when it’s asked for a pudding. This is when each message went missing:
+That’s everything the AI gets to see when you ask for a dessert. A real app keeps some room free as well, because the reply has to fit in the window too.
 
-<Schedule
-  label="Who’s still in the window, turn by turn"
-  unit="messages"
+## Long chats cost more
+
+You pay for every token the AI reads, and it reads the whole chat each time. Say every message is 50 tokens long.
+
+<DataTable
+  cols={["Messages in the chat", "Tokens in the chat", "Tokens the AI has read"]}
   rows={[
-    { name: "allergic to nuts", spans: [{ from: 0, to: 4, is: "key", says: "in" }, { from: 4, to: 7, is: "bad", says: "gone" }] },
-    { name: "hot or cold?", spans: [{ from: 1, to: 6, says: "in" }, { from: 6, to: 7, is: "bad", says: "gone" }] },
-    { name: "hot, raining", spans: [{ from: 2, to: 7, says: "in" }] },
-    { name: "mushroom pie", spans: [{ from: 3, to: 7, says: "in" }] },
-    { name: "aunt, wine", spans: [{ from: 4, to: 7, says: "in" }] },
-    { name: "pudding next", spans: [{ from: 5, to: 7, says: "in" }] },
-    { name: "what pudding?", spans: [{ from: 6, to: 7, says: "in" }] },
+    ["10", "500", "1,250"],
+    ["20", "1,000", "5,000"],
+    ["40", "2,000", "20,000"],
   ]}
-  caption="The same chat and the same window of 60 tokens. The allergy disappears when the fifth message arrives, and nothing tells you."
+  caption="Twice as many messages, four times as much reading."
 />
 
-Ask that model for a pudding and it could easily offer you a walnut tart. It isn’t being careless. The page it’s reading doesn’t mention nuts.
+Half of the messages are yours, and the AI reads everything so far before each reply. In a chat of 10 that’s 1 + 3 + 5 + 7 + 9 = 25 messages, and 25 × 50 = 1,250 tokens.
 
-The same thing happens to people with contracts. You paste in 60 pages, ask about page 2, and get a good answer. After an hour of other questions you ask about page 2 again, and it makes something up. It never learned the contract. It read it each time, until the chat was too long and the oldest part went. Paste page 2 in again and the good answer comes back.
+Many companies charge less for a part they’ve only just read. That’s called prompt caching. It’s still worth starting a new chat for a new subject.
 
-It’s easy to believe a chatbot remembers you, because it answers as if it did, and some have a “memory” that lasts from one chat to the next. That’s the same trick. The app saves a few notes about you and slips them into the window before you start.
+## Four ways to stop it forgetting
 
-## What’s in the middle can be missed
+- **Say it again.** “Remember, no nuts” in your last message is the simplest cure.
+- **Pin it.** An app can put the important things at the top every time, whatever else has to go.
+- **Sum it up.** Replace the old messages with a short summary. It’s smaller, but if the summary leaves out the nuts, they’re gone for good.
+- **Look it up.** Keep everything somewhere else, and search it for the few lines this question needs. That’s called [RAG](/learn/ai/retrieval).
 
-Fitting isn’t the same as being used. In this test a model got twenty documents and a question. One document had the answer, and the only thing that changed was where in the pile it was.
+Some chatbots have a “memory” that works across chats. It’s the same trick. The app saves notes about you and puts them into the window before you start.
 
-<LineChart
-  label="Right answers, by where the answer was"
-  data={[[1, 75.8], [5, 57.2], [10, 53.8], [15, 55.4], [20, 63.2]]}
-  x="place in the pile of twenty"
-  y="right answers, %"
-  from={50}
-  to={80}
-  digits={0}
-  credit="Liu and others, 2023"
-  caption="The model is GPT-3.5-Turbo. With no documents at all it got 56.1%, so with the answer in the middle, twenty documents were worse than none."
-/>
+## Common mistakes
 
-Newer models are much better at finding one sentence in a long text, but they can still pass over it. So put what matters at the start or the end. If you’re pasting in a long document, put your question after it.
+- **Thinking the AI learns from your chat while you talk.** It doesn’t change. If a company trains on chats, it does that later, for a new version.
+- **Pasting in everything because it fits.** An AI can miss something in the middle of a very long text. Give it the pages that matter, and put your question at the end.
 
-## Four ways to keep a long chat working
+## In short
 
-- **Drop the oldest messages.** It’s cheap, and it’s how you lose the nuts.
-- **Write a summary** and swap it for the old messages. The chat can go on for ever, and whatever the summary left out is gone.
-- **Pin what matters.** The instructions and the allergy go in every time, whatever else has to leave.
-- **Look it up.** Keep everything outside, and search it for the few pieces this question needs. That’s called [retrieval](/learn/ai/retrieval).
+- An AI has no memory. It reads the whole chat again for every reply.
+- The context window is how much it can read at once. What doesn’t fit is gone.
+- If something matters, say it again or have it pinned.
 
-You can do the second one by hand. When a chat starts going wrong, people argue with it, and every correction adds more to the window while the wrong answer sits there to be copied. It’s quicker to open a new chat, paste in the parts that were right, and say what you want at the end.
+## Your turn
 
-If you’re building the app, write down how many tokens go in with each request. When somebody reports that it forgot something, that number tells you whether the thing was dropped or was there and got missed. Those have different cures.
+<Try>
+The window is 30 tokens. Which messages of the dinner chat does the AI see?
 
-A bigger window gives a model more to read. It doesn’t explain what the model does with it. Text goes in at one end, a chance for every possible next word comes out at the other, and so far everything between the two is a closed box. Opening it starts with a plain question about what kind of thing a model is.
+<Answer>
+From the newest: 9, then 9 + 13 = 22, then 22 + 9 = 31, which is too much. So it sees **messages 4 and 5**, and it doesn’t even know that you wanted something warm.
+</Answer>
+</Try>
+
+<Try>
+You tell a chatbot your name on Monday. On Tuesday you start a new chat, and it doesn’t know your name. Is that a mistake?
+
+<Answer>
+**No.** A new chat starts with an empty window. Unless the app saves notes about you, there’s nothing in it to read.
+</Answer>
+</Try>
+
+<Try>
+You run a shop, and your chat helper keeps forgetting the return policy after twenty messages. What do you change?
+
+<Answer>
+**Pin it.** Put the policy at the top of what you send every time, and let the oldest messages go when you run out of room.
+</Answer>
+</Try>
