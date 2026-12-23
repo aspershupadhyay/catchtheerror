@@ -512,12 +512,33 @@ const textResult = (data: unknown, isError = false) => ({
   ...(isError ? { isError: true } : {}),
 });
 
+/** Some apps send a list or an object as a piece of text, above all one that connected before a tool learned a new input. Read it for
+ *  what it is, and say so plainly when it can't be read. */
+function read(tool: Tool, given: Args): Args {
+  const out: Args = { ...given };
+  for (const [k, v] of Object.entries(given)) {
+    const type = (tool.input[k] as { type?: string } | undefined)?.type;
+    if (type === "integer" && typeof v === "string" && /^\d+$/.test(v.trim())) out[k] = Number(v);
+    if (type !== "object" && type !== "array") continue;
+    if (typeof v === "string") {
+      try {
+        out[k] = JSON.parse(v);
+      } catch (e) {
+        throw new ContentError(`${k} came as text that isn't good JSON: ${(e as Error).message}`);
+      }
+    }
+    const got = out[k];
+    if (got !== undefined && got !== null && (typeof got !== "object" || Array.isArray(got) !== (type === "array"))) throw new ContentError(`${k} has to be ${type === "array" ? "a list" : "an object, {…}"}`);
+  }
+  return out;
+}
+
 async function call(env: Env, user: User, params: Record<string, unknown>, origin: string) {
   const tool = TOOLS.find((t) => t.name === params.name);
   if (!tool || RANK[user.role] < RANK[tool.role]) return textResult(`There's no tool called ${String(params.name)} for a ${user.role}.`, true);
   const actor: Actor = { email: user.email, name: user.name, role: user.role, via: "claude" };
   try {
-    const r = await tool.run(env, actor, (params.arguments ?? {}) as Args, origin);
+    const r = await tool.run(env, actor, read(tool, (params.arguments ?? {}) as Args), origin);
     if (!tool.read) {
       const o = (r ?? {}) as { title?: string; draft?: number };
       await store(env).log({ actor: user.email, via: "claude", action: tool.title.toLowerCase(), target: o.title, detail: o.draft ? `draft #${o.draft}` : undefined });

@@ -41,6 +41,24 @@ test("search: Escape closes it and nothing is found for nonsense", async ({ page
   await expect(box).toBeHidden();
 });
 
+test("just after a deploy: a page whose style sheet isn't there yet loads itself again, and gives up after three times", async ({ page }) => {
+  let loads = 0;
+  let missing = 1; // how many page loads find no style sheet
+  page.on("request", (r) => void (r.isNavigationRequest() && loads++));
+  await page.route("**/_next/static/**/*.css", (route) => (loads <= missing ? route.fulfill({ status: 404, contentType: "text/html", body: "not here" }) : route.continue()));
+  await page.goto("/about");
+  await expect.poll(() => loads).toBe(2);
+  await expect(page.locator("h1")).toHaveCSS("font-family", /departure/i);
+  // one that never comes: three more goes, then the page is left alone
+  await page.evaluate(() => sessionStorage.clear());
+  loads = 0;
+  missing = 99;
+  await page.goto("/about");
+  await expect.poll(() => loads, { timeout: 15_000 }).toBe(4);
+  await page.waitForTimeout(3000);
+  expect(loads).toBe(4);
+});
+
 test("theme: the choice survives a reload and applies before paint", async ({ page, isMobile }) => {
   await page.goto("/about");
   // wide screens cycle with one button at the top; phones pick a word in the footer

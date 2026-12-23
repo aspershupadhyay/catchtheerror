@@ -403,6 +403,15 @@ ${"The number comes back and the page can open. ".repeat(8)} It starts with a <T
       expect((await call("check_lesson", { ...args, meta: { words: ["url", "name-server", "ip-address"] } })).said.problems.join()).toMatch(/in the order the text explains them: name-server, ip-address, url/);
       expect((await call("check_lesson", { ...args, meta: { words: [...meta.words, "http"] } })).said.problems.join()).toMatch(/never explains “http”/);
     });
+    it("can come from an app that sends its lists and objects as text", async () => {
+      const asText = { ...lesson, meta: JSON.stringify(lesson.meta), drawings: JSON.stringify(lesson.drawings), terms: JSON.stringify(lesson.terms) };
+      expect((await call("check_lesson", asText)).said.problems).toEqual((await call("check_lesson", lesson)).said.problems);
+      const cut = await call("check_lesson", { ...lesson, drawings: '{"hero": {"alt": "half a draw' });
+      expect(cut.isError).toBe(true);
+      expect(cut.said.error).toMatch(/drawings came as text that isn't good JSON/);
+      expect((await call("check_lesson", { ...lesson, drawings: "[1]" })).said.error).toMatch(/drawings has to be an object/);
+      expect((await call("check_lesson", { ...lesson, terms: "{}" })).said.error).toMatch(/terms has to be a list/);
+    });
     it("can have one drawing changed later, and the others stay", async () => {
       const was = snapshot.drawings.tokens as unknown as Drawings;
       gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;
