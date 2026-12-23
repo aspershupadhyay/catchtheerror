@@ -25,18 +25,18 @@ Give a network a photo and a painting, and **style transfer** repaints the first
 <Photos
   label="What went in"
   items={[
-    { src: "/lessons/deep-dream-before.webp", alt: "A pink cartoon T. rex in front of a pale moon and green palm trees", w: 420, h: 420, note: "What to paint: a cartoon T. rex" },
+    { src: "/lessons/deep-dream-wolf.webp", alt: "A grey wolf standing on dry grass, with a small pine tree and fallen logs behind it and a dead branch in the bottom right corner", w: 420, h: 420, note: "What to paint: a wolf" },
     { src: "/lessons/style-transfer-starry-night.webp", alt: "The Starry Night: a swirling blue night sky with yellow stars over a village and a dark cypress tree", w: 420, h: 332, note: "How to paint it: Vincent van Gogh, The Starry Night, 1889" },
   ]}
-  credit="The Starry Night: Google Art Project, public domain"
+  credit="Wolf: Neal Herbert, US National Park Service, public domain. The Starry Night: Google Art Project, public domain"
 />
 
 <Photos
   label="What came out"
   items={[
-    { src: "/lessons/style-transfer-after.webp", alt: "The T. rex in blue and ochre, built up from short curved brushstrokes. The moon behind it swirls, with a small yellow star in it, and the palm trees are dark blue", w: 400, h: 400, note: "About five minutes on one core of an ordinary processor" },
+    { src: "/lessons/style-transfer-wolf-van-gogh.webp", alt: "The wolf in dark blue and ochre, built up from short curved brushstrokes. The grass is drawn in long pale swirls, and the logs and the dead branch have turned blue", w: 400, h: 400, note: "About two minutes on one core of an ordinary processor" },
   ]}
-  caption="Every line of the drawing is still where it was. Everything about how it’s painted has changed."
+  caption="The wolf, the tree and the dead branch are where they were. The colours and the surface come from the painting."
 />
 
 ## Separate what’s in a picture from how it’s painted
@@ -118,7 +118,7 @@ Cut up the painting itself and shuffle the pieces, and the cuts get in as well. 
 The network’s weights stay as they are. What gets trained is the picture: its pixels are the only numbers allowed to change. Start from the photo, and push it until two gaps are small. The **content loss** is how far its deep maps are from the photo’s. The **style loss** is how far its Gram matrices are from the painting’s, measured at five layers so that fine strokes and big swirls both count.
 
 ```python file=paint.py after=look.py mark=13-19 loose
-photo = load("deep-dream-before.webp", 128)
+photo = load("deep-dream-wolf.webp", 128)
 painting = load("style-transfer-starry-night.webp", 128)
 with torch.no_grad():
     what = look(photo)[21]
@@ -135,7 +135,7 @@ def off():
     for i, goal in how.items():
         miss = (style(seen[i]) - goal) ** 2
         manner += miss.sum() / (goal ** 2).sum()
-    loss = content + 300 * manner
+    loss = content + 50 * manner
     adjust.zero_grad()
     loss.backward()
     return loss
@@ -146,28 +146,29 @@ F.to_pil_image(x.detach()[0].clamp(0, 1)).save("painted.png")
 ```
 
 ```output
-before: 4202
-after: 265
+before: 275
+after: 37
 ```
 
 `LBFGS` is an optimizer that suits a job with one picture and no batches. The lit lines measure both gaps and add them up.
 
-That’s a small painting, 128 pixels across, in under half a minute once you’ve downloaded VGG-19 (548 MB, and yours may land on slightly different numbers). For the big one we did it three times over, at 128, 224 and then 400 pixels, starting each from the last. Download [the T. rex](/lessons/deep-dream-before.webp) and [the painting](/lessons/style-transfer-starry-night.webp), or use your own. Make the painting about the same size as your photo first. If it’s too large, one brushstroke covers a face.
+That’s a small painting, 128 pixels across, in about half a minute once you’ve downloaded VGG-19 (548 MB, and yours may land on slightly different numbers). For the big one we did it three times over, at 128, 224 and then 400 pixels, starting each from the last. Download [the wolf](/lessons/deep-dream-wolf.webp) and [the painting](/lessons/style-transfer-starry-night.webp), or use your own. Make the painting about the same size as your photo first. If it’s too large, one brushstroke covers a face.
 
 It’s tempting to say that the network has learned to paint like Van Gogh. It learned nothing here. Its weights are exactly what they were when it could only name dogs and teapots. It measures, and the pixels move until the gaps stop shrinking. So every new picture has to be painted from scratch. When people need it fast, they train a second network to do the whole job in one go, which is about 1,000 times quicker.
 
 ## Choose how strong the style is
 
-The 300 in that code is the **style weight**. Turn it down and the photo wins. Turn it up and the painting does.
+The 50 in that code is the **style weight**. Turn it down and the photo wins. Turn it up and the painting does.
 
 <Photos
   label="The same picture with three settings"
   items={[
-    { src: "/lessons/style-transfer-light.webp", alt: "The pink T. rex, still clearly a cartoon, with a grainy surface and duller colours", w: 224, h: 224, note: "20: a cartoon with a texture on it" },
-    { src: "/lessons/style-transfer-middle.webp", alt: "The T. rex in blue and ochre brushstrokes, still easy to make out", w: 224, h: 224, note: "300: both" },
-    { src: "/lessons/style-transfer-heavy.webp", alt: "The T. rex is hard to make out among thick swirls, and several yellow stars have appeared in the moon and the trees", w: 224, h: 224, note: "3,000: stars are turning up everywhere" },
+    { src: "/lessons/style-transfer-wolf-weight-2.webp", alt: "The wolf in its own greys and browns, still clearly a photo, only softer and with a faint painted texture", w: 224, h: 224, note: "2: a photo with a texture on it" },
+    { src: "/lessons/style-transfer-wolf-weight-50.webp", alt: "The wolf in blue and ochre brushstrokes, still easy to make out", w: 224, h: 224, note: "50: both" },
+    { src: "/lessons/style-transfer-wolf-weight-3000.webp", alt: "The wolf has lost its face and is a dark blue shape among thick swirls. There’s a blue whirl with a bright middle by its back legs, and yellow blobs in the tree and on the ground", w: 224, h: 224, note: "3,000: stars are turning up on the ground" },
   ]}
-  caption="In the last one there are stars in the moon. The network knows this painting has yellow blobs in dark swirls, and it has no idea they belong in the sky."
+  caption="In the last one the wolf has lost its face, and there’s a star by its back legs. The network knows this painting has yellow blobs in dark swirls, and it has no idea they belong in the sky."
+  credit="Photo: Neal Herbert, US National Park Service, public domain"
 />
 
 Change the painting, and you get a different hand:
@@ -176,10 +177,10 @@ Change the painting, and you get a different hand:
   label="The same picture, after Hokusai"
   items={[
     { src: "/lessons/style-transfer-great-wave.webp", alt: "The Great Wave: a huge blue and white wave with claw-like foam, curling over three boats, with Mount Fuji small in the distance", w: 420, h: 282, note: "Katsushika Hokusai, Under the Wave off Kanagawa, about 1831" },
-    { src: "/lessons/style-transfer-after-wave.webp", alt: "The T. rex on cream paper with a dark blue outline, like a woodblock print. The moon is covered in flecks shaped like sea foam", w: 400, h: 400, note: "The T. rex, with the style weight at 1,000" },
+    { src: "/lessons/style-transfer-wolf-hokusai.webp", alt: "The wolf in dark blue and tan on cream ground, a little like a woodblock print. The grass is covered in small curls shaped like sea foam", w: 400, h: 400, note: "The wolf, with the style weight at 150" },
   ]}
-  caption="Hokusai printed with a dark blue line, and the T. rex gets one. The flecks in its moon look like his foam."
-  credit="The Great Wave: The Metropolitan Museum of Art, public domain"
+  caption="The cream and the dark blue are Hokusai’s, and the curls in the grass look like his foam."
+  credit="The Great Wave: The Metropolitan Museum of Art, public domain. Wolf: Neal Herbert, US National Park Service, public domain"
 />
 
 If you want to restyle pictures for a client, check that you’re allowed to use the painting. Van Gogh died in 1890, so his pictures are free to use. If the painter is alive, or died in the last 70 years, in many countries they aren’t.
