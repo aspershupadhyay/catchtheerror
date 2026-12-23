@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COURSE_FILES } from "@/content/generated";
 import { COURSES, LESSONS } from "@/lib/courses";
 import { PLANNED_MAX, TITLE_MAX, type CourseData } from "@/lib/content-schema";
-import { TERMS } from "@/lib/glossary";
+import { TERMS, termsFile, withTerms, type TermRow } from "@/lib/glossary";
 
 // The library's rules (CURRICULUM.md and the house rules), checked on every build. If a lesson or a plan breaks one,
 // this fails before anything ships.
@@ -68,6 +69,14 @@ describe("lessons", () => {
 });
 
 describe("glossary", () => {
+  it("a new word changes one line of the file, and leaves every other as it was", () => {
+    const file = readFileSync("content/glossary.json", "utf8");
+    const rows = JSON.parse(file) as TermRow[];
+    expect(termsFile(withTerms(rows, []))).toBe(file);
+    const more = termsFile(withTerms(rows, [{ term: "Quite a new word", area: "General", def: "Something that nobody has ever had to look up before." }])).split("\n");
+    const was = new Set(file.split("\n"));
+    expect(more.filter((l) => !was.has(l))).toHaveLength(1);
+  });
   it("terms have unique ids and link only to real lessons", () => {
     expect(new Set(TERMS.map((t) => t.id)).size).toBe(TERMS.length);
     for (const t of TERMS) if (t.lesson) expect(LESSONS.some((l) => l.slug === t.lesson), t.term).toBe(true);

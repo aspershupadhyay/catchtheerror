@@ -106,6 +106,22 @@ test("a lesson: one face to read in, and headings that are clearly headings on e
   }
 });
 
+test("a lesson's code: a line of 64 letters fits on a laptop", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a phone scrolls it sideways");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/learn/ai/tokens");
+  const room = await page.locator(".rd-article .code pre").first().evaluate((pre) => {
+    const line = pre.querySelector<HTMLElement>(".line")!;
+    const s = document.createElement("span");
+    s.textContent = "0".repeat(64);
+    line.append(s);
+    const [letters, left] = [s.getBoundingClientRect().width, parseFloat(getComputedStyle(line).paddingLeft)];
+    s.remove();
+    return pre.clientWidth - left - letters;
+  });
+  expect(room).toBeGreaterThanOrEqual(0);
+});
+
 test("a lesson's drawings: a phone gets its own version, with words big enough to read", async ({ page, isMobile }) => {
   await page.goto("/learn/ai/tokens");
   const drawings = page.locator(".drawing");

@@ -93,6 +93,8 @@ screen, and everything else is so many times that. The proportions are measured 
 | The column (`--rd-col`) | 34, which is 75 to 80 letters | 612px |
 | The plate, the big picture at the top (`--rd-plate`) | 1.6 columns, or all the room there is | 886 to 979px |
 
+Drawings and code are 2.4 times the text wider than the column on each side where there's room, so 64 letters of code fit on a line.
+
 Every space is so many lines: just under one between paragraphs, one and a half round a picture, two and a half over a heading and half a
 line under it, so a heading belongs to what follows it. The title, the line under it and the plate are centred over the column. The
 text itself starts at the left. The reader's own larger text makes all of it bigger together. Code stays in Departure, and words in

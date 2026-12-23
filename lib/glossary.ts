@@ -30,5 +30,7 @@ export function withTerms(all: readonly TermRow[], more: readonly TermRow[]): Te
   const key = (t: TermRow) => t.term.toLowerCase().replace(/[^a-z0-9]/g, "") || t.term;
   return [...by.values()].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
-/** one entry on a line, so two people adding words rarely touch the same one */
-export const termsFile = (all: readonly TermRow[]) => `[\n${all.map((t) => `  ${JSON.stringify(t)}`).join(",\n")}\n]\n`;
+/** one entry on a line, so two people adding words rarely touch the same one, and written just as the file already is, so that a new
+ *  word changes one line and not all of them */
+const line = (t: TermRow) => `  {${(["term", "area", "def", "also", "lesson"] as const).flatMap((k) => (t[k] === undefined ? [] : [`"${k}": ${JSON.stringify(t[k])}`])).join(", ")}}`;
+export const termsFile = (all: readonly TermRow[]) => `[\n${all.map(line).join(",\n")}\n]\n`;
