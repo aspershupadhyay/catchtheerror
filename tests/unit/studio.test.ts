@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BLOCKS, houseRules, lessonStats, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
-import { parseLesson } from "@/lib/content-schema";
+import { metaBlock, parseLesson, type LessonMeta } from "@/lib/content-schema";
 import * as content from "@/worker/studio/content";
 import { checkPassword, hashPassword, normalizeRecovery, passwordProblem, recoveryCodes, totpAt, verifyTotp } from "@/worker/studio/crypto";
 import { handleMcp } from "@/worker/studio/mcp";
-import { readFileSync } from "node:fs";
 import glossary from "@/content/glossary.json";
 import { checkDrawings } from "@/lib/drawings/check";
 import type { Drawings } from "@/lib/drawings/spec";
@@ -395,7 +394,7 @@ ${"The number comes back and the page can open. ".repeat(8)} It starts with a <T
     });
     it("can have one drawing changed later, and the others stay", async () => {
       const was = snapshot.drawings.tokens as unknown as Drawings;
-      gh.branches.main["content/lessons/tokens.mdx"] = readFileSync("content/lessons/tokens.mdx", "utf8");
+      gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;
       gh.branches.main["content/drawings/tokens.json"] = JSON.stringify(was);
       const bill = { ...was.bill, alt: "A new description of the same two bars, one for the text and one for the bill." };
       const r = await call("update_lesson", { slug: "tokens", drawings: { bill } });
