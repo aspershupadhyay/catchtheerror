@@ -82,6 +82,9 @@ function checkItem(i: unknown, at: string): string[] {
 export const LIMITS = { items: 90, alt: [30, 420], tall: { wide: 520, narrow: 640, card: 260 }, small: 14 } as const;
 
 /** what you'd see wrong if you looked: words off the sheet, words over words, too tall */
+/** the things with a straight frame round them, that words can run into */
+const FRAMES = new Set(["phone", "page", "photo", "server", "laptop"]);
+
 export function checkSheet(items: readonly Item[], kind: keyof typeof ROOM, name: string, where: string): string[] {
   const out: string[] = [];
   const width = ROOM[kind];
@@ -104,12 +107,28 @@ export function checkSheet(items: readonly Item[], kind: keyof typeof ROOM, name
   words.forEach(({ m, r }, i) => {
     for (const o of words.slice(i + 1)) if (Math.min(r[1], o.r[1]) - Math.max(r[0], o.r[0]) > 2 && Math.min(r[3], o.r[3]) - Math.max(r[2], o.r[2]) > 3) out.push(`${where}: “${m.text}” and “${o.m.text}” are on top of each other`);
   });
+  // words are inside a box or outside it, with a little air: not across its edge, and not leaning on it
+  for (const item of items) {
+    if (!("box" in item || "tiles" in item || ("thing" in item && FRAMES.has(item.thing)))) continue;
+    const own = sheet([item], name).marks;
+    const said = new Set(own.flatMap((m) => ("text" in m ? [m.text] : [])));
+    const edges = own.flatMap((m) => ("d" in m ? [room(m)] : []));
+    const b = [Math.min(...edges.map((e) => e[0])), Math.max(...edges.map((e) => e[1])), Math.min(...edges.map((e) => e[2])), Math.max(...edges.map((e) => e[3]))];
+    const hit = words.find(({ m, r }) => {
+      if (said.has(m.text) || Math.min(r[3], b[3]) - Math.max(r[2], b[2]) < 6) return false;
+      const inside = r[0] >= b[0] - 1 && r[1] <= b[1] + 1;
+      return !inside && r[1] > b[0] - 2 && r[0] < b[1] + 2;
+    });
+    if (hit) out.push(`${where}: “${hit.m.text}” touches the edge of ${"thing" in item ? `the ${item.thing}` : "a box"}. Leave 6 or more between them`);
+  }
   const pens = new Set(marks.map((m) => m.pen).filter((p) => p !== "ink" && p !== "soft" && p !== "paper"));
   if (pens.size > 4) out.push(`${where}: ${pens.size} colours. Four is the most, and each should mean one thing`);
   return out;
 }
 
-export function checkDrawing(name: string, d: Drawing): string[] {
+/** `looks: false` leaves out how it looks (words on top of each other, off the sheet, too small): the drawing can be drawn and kept, and
+ *  only has to be put right before it's published. */
+export function checkDrawing(name: string, d: Drawing, { looks = true } = {}): string[] {
   if (!d || typeof d !== "object") return [`${name}: a drawing is {alt, wide, narrow}`];
   const out: string[] = [];
   if (typeof d.alt !== "string" || d.alt.length < LIMITS.alt[0] || d.alt.length > LIMITS.alt[1]) out.push(`${name}: alt says what's in the drawing for somebody who can't see it, ${LIMITS.alt[0]} to ${LIMITS.alt[1]} characters`);
@@ -123,7 +142,7 @@ export function checkDrawing(name: string, d: Drawing): string[] {
     out.push(...items.flatMap((i, n) => checkItem(i, `${name}, ${k}, line ${n + 1}`)));
   }
   // only look at it once every instruction makes sense
-  if (out.length) return out;
+  if (out.length || !looks) return out;
   if (card) return checkSheet(d.wide, "card", name, name);
   out.push(...checkSheet(d.wide, "wide", name, `${name}, wide`));
   if (d.narrow) out.push(...checkSheet(d.narrow, "narrow", name, `${name}, narrow`));
@@ -135,8 +154,8 @@ export function checkDrawing(name: string, d: Drawing): string[] {
 export const used = (body: string) => [...body.matchAll(/<Drawing\s+name="([^"]*)"(?:\s+lit="([^"]*)")?\s*\/>/g)].map((m) => ({ name: m[1], lit: m[2] as string | undefined }));
 
 /** all of a lesson's drawings, and how its text uses them */
-export function checkDrawings(all: Drawings, body?: string): string[] {
-  const out = Object.entries(all).flatMap(([name, d]) => [...(/^[a-z][a-z0-9-]{1,30}$/.test(name) ? [] : [`"${name}": name a drawing in lower case, like where-it-breaks`]), ...checkDrawing(name, d)]);
+export function checkDrawings(all: Drawings, body?: string, how?: { looks?: boolean }): string[] {
+  const out = Object.entries(all).flatMap(([name, d]) => [...(/^[a-z][a-z0-9-]{1,30}$/.test(name) ? [] : [`"${name}": name a drawing in lower case, like where-it-breaks`]), ...checkDrawing(name, d, how)]);
   if (body === undefined) return out;
   const uses = used(body);
   for (const { name, lit } of uses) {

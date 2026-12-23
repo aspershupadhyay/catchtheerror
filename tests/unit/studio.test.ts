@@ -386,10 +386,23 @@ ${"The number comes back and the page can open. ".repeat(8)} It starts with a <T
       const saved = parseLesson(files["content/lessons/domain-names.mdx"]!);
       expect(checkDrawings(JSON.parse(files["content/drawings/domain-names.json"]!), saved.body)).toEqual([]);
     });
-    it("won't be saved with a drawing nobody could read", async () => {
+    it("is kept when a drawing only needs tidying, and says what's left to do", async () => {
       const r = await call("write_lesson", { ...lesson, drawings: { ...lesson.drawings, asking: { ...both("x"), wide: [{ text: "a", at: [30, 30], size: 6 }] } } });
-      expect(r.isError).toBe(true);
+      expect(r.isError, JSON.stringify(r.said)).toBeFalsy();
+      expect(gh.prs).toHaveLength(1);
       expect(r.said.problems.join()).toMatch(/too small to read/);
+      expect(r.said.note).toMatch(/before it can be published/);
+      // then only that drawing has to be sent again
+      Object.assign(gh.branches[r.said.branch], written(gh)); // the stand-in doesn't keep what's committed
+      const slug = Object.keys(written(gh)).find((f) => f.startsWith("content/lessons/"))!.slice(16, -4);
+      const again = await call("update_lesson", { slug, draft: r.said.draft, drawings: { asking: lesson.drawings.asking } });
+      expect(again.isError, JSON.stringify(again.said)).toBeFalsy();
+      expect(again.said.problems).toBeUndefined();
+    });
+    it("won't be saved with a drawing that can't be drawn", async () => {
+      const r = await call("write_lesson", { ...lesson, drawings: { ...lesson.drawings, asking: { ...both("x"), wide: [{ circle: 4 }] } } });
+      expect(r.isError).toBe(true);
+      expect(r.said.problems.join()).toMatch(/doesn't say what to draw/);
       expect(gh.prs).toHaveLength(0);
     });
     it("can be an old lesson told again: drawings where it had a picture in code, and that's all it takes", async () => {
@@ -411,6 +424,29 @@ ${"The number comes back and the page can open. ".repeat(8)} It starts with a <T
       expect(cut.said.error).toMatch(/drawings came as text that isn't good JSON/);
       expect((await call("check_lesson", { ...lesson, drawings: "[1]" })).said.error).toMatch(/drawings has to be an object/);
       expect((await call("check_lesson", { ...lesson, terms: "{}" })).said.error).toMatch(/terms has to be a list/);
+    });
+    it("can have a sentence changed without sending the whole text again", async () => {
+      gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;
+      gh.branches.main["content/drawings/tokens.json"] = JSON.stringify(snapshot.drawings.tokens);
+      const was = "It gets the numbers, and nothing else.";
+      const r = await call("update_lesson", { slug: "tokens", edits: [{ find: was, put: "All it ever gets is $& the numbers." }] });
+      expect(r.isError, JSON.stringify(r.said)).toBeFalsy();
+      const now = written(gh)["content/lessons/tokens.mdx"]!;
+      expect(now).toContain("All it ever gets is $& the numbers.");
+      expect(now.length - `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`.length).toBeLessThan(40);
+      // words that aren't there, or are there more than once, change nothing at all
+      const no = await call("update_lesson", { slug: "tokens", edits: [{ find: was, put: "x" }, { find: "no such words", put: "y" }, { find: "the", put: "z" }] });
+      expect(no.isError).toBe(true);
+      expect(no.said.problems).toHaveLength(2);
+      expect(no.said.problems.join()).toMatch(/isn't in the text.*is in the text \d+ times/);
+    });
+    it("hears what a careful reader would, and says so without stopping anything", async () => {
+      gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;
+      gh.branches.main["content/drawings/tokens.json"] = JSON.stringify(snapshot.drawings.tokens);
+      const { said } = await call("check_lesson", { slug: "tokens", edits: [{ find: "It gets the numbers, and nothing else.", put: "Let’s dive in — it’s crucial." }] });
+      expect(said.problems).toEqual([]);
+      expect(said.voice.join()).toMatch(/long dash.*nobody says out loud.*filler/);
+      expect((await call("check_lesson", { slug: "tokens" })).said.voice).toEqual([]);
     });
     it("can have one drawing changed later, and the others stay", async () => {
       const was = snapshot.drawings.tokens as unknown as Drawings;

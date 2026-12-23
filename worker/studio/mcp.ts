@@ -4,6 +4,7 @@ import { PENS, THINGS, type Drawing, type Drawings } from "@/lib/drawings/spec";
 import { AREAS, TERMS } from "@/lib/glossary";
 import { COVER_ARTS, LEARNS, LEVELS, OUTCOMES, PLAN_LIMITS, SKETCHES, TEMPLATE_NAMES, TITLE_MAX, TONES, checkLessonMeta } from "../../lib/content-schema";
 import { BLOCKS, LABS, TEMPLATES, houseRules, starter } from "../../lib/lesson-rules";
+import { voice } from "@/lib/voice";
 import * as content from "./content";
 import { ContentError, type Actor } from "./content";
 import { store, type Env } from "./env";
@@ -107,6 +108,11 @@ const drawingSchema = {
   required: ["alt", "wide"],
 };
 /** what can come with a lesson, so that nothing about it needs code */
+const edits = {
+  type: "array",
+  description: "Small changes to the text it has now, one after the other: `find` is copied from it exactly and is there once, `put` takes its place.",
+  items: { type: "object", properties: { find: s("The words as they are now"), put: s("The words that take their place; empty takes them out") }, required: ["find", "put"] },
+};
 const extraFields = {
   drawings: {
     type: "object",
@@ -230,19 +236,19 @@ const TOOLS: Tool[] = [
   {
     name: "check_lesson",
     title: "Check a lesson before saving",
-    description: "Runs a whole lesson (settings, text, drawings, new glossary words) against everything that would stop it being published, without saving it. For a lesson that exists give its slug and only what changes. Empty problems and every rule ok means it can be saved.",
+    description: "Runs a whole lesson (settings, text, drawings, new glossary words) against everything that would stop it being published, without saving it. For a lesson that exists give its slug and only what changes. Empty problems and every rule ok means it can be saved. `voice` is what a careful reader would hear in it: put that right too.",
     role: "writer",
     read: true,
-    input: { slug: s("A written lesson's slug, to check a change to it"), meta: metaSchema(false), body: s("The lesson text (MDX)"), ...extraFields, draft },
+    input: { slug: s("A written lesson's slug, to check a change to it"), meta: metaSchema(false), body: s("The lesson text (MDX)"), edits, ...extraFields, draft },
     run: async (env, _a, x) => {
       const ref = await content.refFor(env, num(x.draft));
       const was = typeof x.slug === "string" ? await content.lesson(env, x.slug, ref) : { meta: { slug: "new-lesson", published: "2026-01-01" }, body: "", drawings: {} };
       const meta = { ...was.meta, ...((x.meta ?? {}) as object) } as Parameters<typeof content.checkWhole>[0];
-      const body = typeof x.body === "string" ? x.body : (was.body ?? "");
+      const body = content.edited(typeof x.body === "string" ? x.body : (was.body ?? ""), Array.isArray(x.edits) ? (x.edits as content.Edit[]) : undefined);
       const drawings = Object.fromEntries(Object.entries({ ...was.drawings, ...((x.drawings ?? {}) as Drawings) }).filter(([, d]) => d)) as Drawings;
       const terms = (Array.isArray(x.terms) ? x.terms : []) as never[];
       const words = [...(await content.glossary(env, ref)), ...terms];
-      return { problems: content.checkWhole(meta, body, drawings, words, terms), rules: houseRules(meta, body) };
+      return { problems: content.checkWhole(meta, body, drawings, words, terms), rules: houseRules(meta, body), voice: voice(meta, body) };
     },
   },
   {
@@ -305,11 +311,11 @@ const TOOLS: Tool[] = [
   {
     name: "update_lesson",
     title: "Edit a lesson",
-    description: "Changes a written lesson: any of its settings, its text, its drawings, its glossary words. Give only what changes. Saved as a draft.",
+    description: "Changes a written lesson: any of its settings, its text, its drawings, its glossary words. For a sentence or two send `edits`, not the whole text. Give only what changes. Saved as a draft; if a drawing still needs work it's saved all the same, and `problems` says what to put right.",
     role: "writer",
-    input: { slug: s("Lesson slug"), meta: metaSchema(false), body: s("The whole new text, if it changes"), ...extraFields, draft },
+    input: { slug: s("Lesson slug"), meta: metaSchema(false), body: s("The whole new text, if most of it changes"), edits, ...extraFields, draft },
     required: ["slug"],
-    run: (env, a, x) => content.updateLesson(env, a, str(x.slug, "slug"), { meta: x.meta as never, body: typeof x.body === "string" ? x.body : undefined, draft: num(x.draft), ...given(x) }),
+    run: (env, a, x) => content.updateLesson(env, a, str(x.slug, "slug"), { meta: x.meta as never, body: typeof x.body === "string" ? x.body : undefined, edits: Array.isArray(x.edits) ? (x.edits as content.Edit[]) : undefined, draft: num(x.draft), ...given(x) }),
   },
   {
     name: "update_glossary",

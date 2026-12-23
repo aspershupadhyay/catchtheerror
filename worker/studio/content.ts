@@ -1,3 +1,4 @@
+import { voice } from "@/lib/voice";
 import {
   COVER_ARTS,
   TONES,
@@ -119,16 +120,47 @@ const wordsOf = (m: LessonMeta, all: readonly TermRow[]) => m.words.flatMap((id)
 export type LessonExtras = { drawings?: Record<string, Drawing | null>; terms?: TermRow[] };
 
 /** Everything that would stop a lesson being published, each in words that say how to put it right. Nothing is saved. */
-export function checkWhole(meta: LessonMeta, body: string, drawings: Drawings, words: readonly TermRow[], added: readonly TermRow[] = []): string[] {
+export function checkWhole(meta: LessonMeta, body: string, drawings: Drawings, words: readonly TermRow[], added: readonly TermRow[] = [], how?: { looks?: boolean }): string[] {
   const known = new Set(words.map((t) => termId(t.term)));
   return [
     ...checkLessonMeta(meta),
     ...added.flatMap(checkTerm),
     ...(Array.isArray(meta.words) ? meta.words.filter((id) => !known.has(id)).map((id) => `“${id}” isn't in the glossary: send it in terms, with what it means`) : []),
     ...[...body.matchAll(/<Term id="([^"]*)"/g)].filter((m) => !known.has(m[1])).map((m) => `The text explains “${m[1]}” with <Term>, and it isn't in the glossary: send it in terms`),
-    ...checkDrawings(drawings, body),
+    ...checkDrawings(drawings, body, how),
     ...(drawings.hero && Array.isArray(meta.words) ? inOrder(meta.words, body) : []),
   ];
+}
+
+/** what a careful reader would hear in it (lib/voice.ts). Advice, for the next edit */
+const heard = (meta: LessonMeta, body: string) => {
+  const said = voice(meta, body);
+  return said.length ? { voice: said } : {};
+};
+
+/** a small change to a lesson's text: these exact words become those */
+export type Edit = { find: string; put: string };
+/** Makes small changes to a text, one after the other. Each has to be found exactly once, so it can never change the wrong place. */
+export function edited(body: string, edits?: readonly Edit[]): string {
+  const problems: string[] = [];
+  let out = body;
+  for (const { find, put } of edits ?? []) {
+    const n = typeof find === "string" && find ? out.split(find).length - 1 : 0;
+    const at = `“${String(find ?? "").slice(0, 70)}”`;
+    if (typeof put !== "string") problems.push(`${at}: say what to put there`);
+    else if (n === 0) problems.push(`${at} isn't in the text. Copy it exactly, with the curly quotes`);
+    else if (n > 1) problems.push(`${at} is in the text ${n} times. Give more of the words round it`);
+    else out = out.replace(find, () => put);
+  }
+  if (problems.length) throw new ContentError("Nothing was changed.", 422, problems);
+  return out;
+}
+
+/** A label that touches a box mustn't cost anybody the lesson they've just written: it's kept, and they're told what to put right. What
+ *  has to be right before it can be kept at all comes back as an error. */
+function ready(problems: string[], must: string[], say: string) {
+  if (must.length) throw new ContentError(say, 422, problems);
+  return problems.length ? { problems, note: "It's saved. These have to be put right before it can be published: send only the drawings that change." } : {};
 }
 
 /** in a lesson told the new way, each of its words is explained where it turns up, and the list at the end is in that order */
@@ -379,9 +411,9 @@ export async function writeLesson(env: Env, actor: Actor, a: { course: string; p
   if (s.lessons.has(slug)) throw new ContentError(`A lesson called "${slug}" already exists. Use update_lesson to change it.`, 409);
   const meta = { ...a.meta, slug, published: today() };
   const more = await extras(env, ref, slug, a);
-  const problems = checkWhole(meta, a.body ?? "", more.drawings, more.words, more.terms);
-  if (!a.body || a.body.trim().length < 200) problems.push("the lesson body is too short to publish (under 200 characters)");
-  if (problems.length) throw new ContentError("The lesson isn't ready yet.", 422, problems);
+  const short = !a.body || a.body.trim().length < 200 ? ["the lesson body is too short to publish (under 200 characters)"] : [];
+  const check = (how?: { looks: boolean }) => [...checkWhole(meta, a.body ?? "", more.drawings, more.words, more.terms, how), ...short];
+  const left = ready(check(), check({ looks: false }), "The lesson isn't ready yet.");
   const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
   const planned = (l: Slot) => typeof l !== "string" && (same(l.planned, meta.title) || same(l.question, meta.question));
   let at = a.replace ? a.replace - 1 : m.lessons.findIndex(planned);
@@ -390,7 +422,7 @@ export async function writeLesson(env: Env, actor: Actor, a: { course: string; p
     at = a.position ? Math.max(0, Math.min(m.lessons.length, a.position - 1)) : m.lessons.length;
     m.lessons.splice(at, 0, slug);
   }
-  return save(
+  const kept = await save(
     env,
     actor,
     {
@@ -403,25 +435,27 @@ export async function writeLesson(env: Env, actor: Actor, a: { course: string; p
     },
     { ...s, courses: { ...s.courses, [a.course]: c }, lessons: new Set([...s.lessons, slug]) },
   );
+  return { ...kept, ...left, ...heard(meta, a.body) };
 }
 
-export async function updateLesson(env: Env, actor: Actor, slug: string, a: { meta?: Partial<LessonInput>; body?: string; draft?: number } & LessonExtras) {
+export async function updateLesson(env: Env, actor: Actor, slug: string, a: { meta?: Partial<LessonInput>; body?: string; edits?: Edit[]; draft?: number } & LessonExtras) {
   const { ref } = await base(env, a.draft);
   const src = await git.readFile(env, `content/lessons/${slug}.mdx`, ref);
   if (src === null) throw new ContentError(`There's no lesson called "${slug}".`, 404);
   const cur = parseLesson(src);
   const meta: LessonMeta = { ...cur.meta, ...(a.meta ?? {}), slug, published: cur.meta.published, updated: today() };
-  const body = a.body ?? cur.body;
+  const body = edited(a.body ?? cur.body, a.edits);
   const more = await extras(env, ref, slug, a);
-  const problems = checkWhole(meta, body, more.drawings, more.words, more.terms);
-  if (problems.length) throw new ContentError("That change breaks the lesson's rules.", 422, problems);
+  const check = (how?: { looks: boolean }) => checkWhole(meta, body, more.drawings, more.words, more.terms, how);
+  const left = ready(check(), check({ looks: false }), "That change breaks the lesson's rules.");
   const s = await state(env, ref);
-  return save(
+  const kept = await save(
     env,
     actor,
-    { kind: "lesson", slug, draft: a.draft, title: `Edit lesson: ${meta.title}`, summary: `Updates "${meta.title}"${a.body ? " (text and settings)" : " (settings)"}${came(a) ? `, with ${came(a)}` : ""}.`, files: { [`content/lessons/${slug}.mdx`]: `${metaBlock(meta)}\n${body.trim()}\n`, ...more.files } },
+    { kind: "lesson", slug, draft: a.draft, title: `Edit lesson: ${meta.title}`, summary: `Updates "${meta.title}"${a.body ? " (text and settings)" : a.edits?.length ? ` (${a.edits.length} small changes to the text)` : a.meta ? " (settings)" : ""}${came(a) ? `, with ${came(a)}` : ""}.`, files: { [`content/lessons/${slug}.mdx`]: `${metaBlock(meta)}\n${body.trim()}\n`, ...more.files } },
     s,
   );
+  return { ...kept, ...left, ...heard(meta, body) };
 }
 
 /** Adds words to the glossary, or changes what they mean, on their own. A lesson can bring its words with it. */

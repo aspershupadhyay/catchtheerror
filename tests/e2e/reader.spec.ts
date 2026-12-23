@@ -88,6 +88,7 @@ for (const [name, path, links] of [
       });
       await row.nth(i).hover();
       await expect(card.locator("figcaption")).toHaveText((await row.nth(i).getAttribute("data-name"))!);
+      await page.waitForFunction(() => (window as unknown as { came: number }).came > 0); // the page notes the time on its next frame
       return page.evaluate(() => (window as unknown as { came: number; from: number }).came - (window as unknown as { from: number }).from);
     };
     await row.nth(1).scrollIntoViewIfNeeded();

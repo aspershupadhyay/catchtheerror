@@ -63,6 +63,10 @@ describe("a drawing that's wrong", () => {
   it("can't run off the page, pile words up, shrink them or leave the phone out", () => {
     expect(with_([{ text: "much too far to the right", at: [340, 40] }])).toMatch(/runs off the sheet|narrow version/);
     expect(with_([{ text: "one on top", at: [100, 40] }, { text: "of the other", at: [104, 44] }])).toMatch(/on top of each other/);
+    // across an edge, or leaning on it; inside is fine, and so is a little way off
+    expect(with_([{ box: [120, 20, 80, 30] }, { text: "See you at the", at: [20, 40], size: 18, align: "start" }])).toMatch(/touches the edge of a box/);
+    expect(with_([{ thing: "phone", at: [20, 10], size: 150 }, { text: "airport", at: [165, 60] }])).toMatch(/touches the edge of the phone/);
+    expect(with_([{ box: [160, 20, 80, 30] }, { text: "See you at the", at: [20, 40], size: 18, align: "start" }, { text: "in", at: [200, 41] }])).toBe("");
     expect(with_([{ text: "tiny", at: [100, 40], size: 9 }])).toMatch(/too small to read/);
     expect(with_([{ box: [20, 20, 600, 40] }])).toMatch(/needs a narrow version/);
     expect(with_([{ box: [20, 20, 60, 900] }])).toMatch(/900|tall/);

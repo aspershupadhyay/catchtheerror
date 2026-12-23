@@ -50,6 +50,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 ## 4. Layout, alignment and spacing
 
 - Everything sits on one grid: menu bar, content and footer share the same edges. Nothing pokes out.
+- **One text size, and everything else is a multiple of it** (docs/design-system.md). A lesson's title and its line are centred over a wide
+  picture with a hair line round it, and the text is a narrower column under that. Small text with a lot of air looks calmer than big text.
 - On a wide screen the page is a column in the middle. Words pinned to the far left of a wide window look lost.
 - One spacing scale; consistent margins between sections.
 - No dead gaps, especially on phones.
