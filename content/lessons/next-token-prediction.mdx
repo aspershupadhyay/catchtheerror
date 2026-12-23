@@ -1,150 +1,160 @@
 export const meta = {
   slug: "next-token-prediction",
   title: "Next-token prediction",
-  line: "Guess the next piece of text, add it on, and guess again.",
-  picture: "You type “See you at the”. The keyboard has seen what you write, so it offers the words that usually come next.",
-  words: ["next-token-prediction", "token", "language-model", "prompt", "autoregressive"],
+  line: "Guess the next piece of text, add it on, and look again.",
+  picture: "A message about a flight goes into the AI. It gives “airport” a chance of 43.9%, adds it to the text, and goes round again.",
+  words: ["next-token-prediction", "n-gram-model", "language-model", "autoregressive", "prompt", "hallucination", "speculative-decoding"],
   seo: "Next-token prediction: how AI writes an answer",
-  description: "How an AI writes a whole answer by guessing one small piece of text at a time, built from scratch with a phone keyboard and ten old messages.",
+  description: "How an AI writes a whole answer by guessing one small piece of text at a time, from counting words in old messages to a real language model.",
   question: "How does an AI write a whole answer?",
-  answer: "One small piece at a time. It works out how likely every possible next piece is, picks one, adds it to the text, reads the whole text again and guesses the next. A long reply is hundreds of guesses in a row.",
-  learn: ["work out the chances for the next word by counting", "write a sentence with a loop of guesses", "say why an AI can be fluent and wrong"],
+  answer:
+    "One small piece at a time. It works out how likely every possible next piece is, one of them is picked and added to the text, and it reads the whole text again to guess the next. A long reply is hundreds of guesses in a row.",
+  learn: [
+    "say what a chatbot does each time it adds a word",
+    "see why counting old messages isn’t enough",
+    "tell what’s likely from what’s true",
+  ],
   template: "idea",
-  minutes: 5,
+  minutes: 7,
   level: "Starter",
   published: "2026-12-22",
   updated: "2026-12-23",
   cover: { art: "route", tone: "butter", title: "What’s next?", kicker: "one piece at a time" },
 };
 
-**Next-token prediction** is guessing which piece of text comes next. It’s the only thing a language model does, and every answer you’ve had from a chatbot was written that way.
+A chatbot writes by guessing. It looks at the text so far, guesses what comes next, adds that one piece, and looks again. That’s called <Term id="next-token-prediction">next-token prediction</Term>, and it’s the only thing the AI does.
 
-You know it from your phone. Type “See you at the”, and the keyboard offers three words. It doesn’t know where you’re going. It has seen what you usually write, and it guesses.
+It sounds too simple to get you a recipe or a working program. But it explains most of what people find strange about chatbots: why an answer arrives in little bits, why the same question can get two answers, and why they can sound so sure of something that isn’t true.
 
-## Guess by counting
+## Count what came next
 
-Say you’ve sent 100 messages with “See you at the” in them. Count which word came next each time, and you have the chances.
+You already carry a simple guesser around. Type “See you at the” on your phone, and the keyboard offers a few words. The easiest way to build that is to count. Go through a hundred old messages with those words in them, and write down what came next each time.
 
-<DataTable
-  cols={["Next word", "Times out of 100", "Chance"]}
-  rows={[
-    ["airport", "41", "41%"],
-    ["station", "27", "27%"],
-    ["weekend", "9", "9%"],
-    ["anything else", "23", "23%"],
-  ]}
-  bar={2}
-  mark={0}
-  caption="The keyboard shows the three at the top. If you had to bet, you’d bet on “airport”."
-/>
+<Drawing name="counting" />
 
-## Add it on, and guess again
+It was “airport” 41 times out of 100, so “airport” is the best bet. Nobody had to tell the keyboard what an airport is. A program that counts like this is called an <Term id="n-gram-model">n-gram model</Term>, and for many years it’s how phones and translation programs guessed.
 
-One guess gives you one word. To get a sentence, add the word to the text and ask again.
+To write a whole message, add the word to the text and guess again.
 
-<DataTable
-  cols={["The text so far", "The best guess"]}
-  rows={[
-    ["see", "you"],
-    ["see you", "at"],
-    ["see you at", "the"],
-    ["see you at the", "airport"],
-    ["see you at the airport", "(end)"],
-  ]}
-  caption="Five guesses, one sentence. “(end)” is a guess too: it means the message stops here."
-/>
+<Drawing name="again" />
 
-You can do this on your phone. Type one word, then keep pressing the suggestion in the middle. It writes something that sounds like you and doesn’t mean very much.
+“The end” is a guess too. It’s how the program knows when to stop.
 
-## In code
+## Where counting stops
 
-Here’s a tiny keyboard. It learns from ten old messages by counting which word follows which, and then it writes one of its own.
+A keyboard like this only looks at the last few words. Here are two messages. You know what comes next in both. The keyboard doesn’t, because the part that matters is further back.
 
-```python file=keyboard.py mark=21-22
-from collections import Counter
+<Drawing name="two-messages" />
 
-sent = """see you at the airport
-see you at the airport tomorrow
-see you at the station
-i am at the station
-i am at the airport
-the airport bus is late
-the station is closed
-see you at the airport tomorrow
-i am at the airport bus stop
-see you tomorrow""".split("\n")
+So let it look further back, and count longer runs of words. Now there’s a new problem: long runs hardly ever come twice. We went through *Pride and Prejudice*, which has about 128,000 words, and asked of every run of words whether it had already come up earlier in the book.
 
-after = {}
-for message in sent:
-    words = message.split() + ["(end)"]
-    for word, following in zip(words, words[1:]):
-        after.setdefault(word, Counter())[following] += 1
+<Drawing name="runs" />
 
-text = ["see"]
-while text[-1] != "(end)":
-    text.append(after[text[-1]].most_common(1)[0][0])
+A single word nearly always had. A run of five words had come up before 1 time in 100, and for all the others there’s nothing to count. More books help, but never enough, because almost every sentence people write is a new one.
 
-total = sum(after["the"].values())
-print({w: f"{n / total:.0%}" for w, n in after["the"].items()})
-print(" ".join(text))
+## A program that works it out
+
+What you want is something that has read a lot, and can make a sensible guess for a text it has never seen. That’s a <Term id="language-model">language model</Term>. It doesn’t keep a list of sentences. The text goes in, [as numbers](/learn/ai/tokens), and a chance comes out for every piece it knows.
+
+<Drawing name="hero" lit="guess" />
+
+Those chances are real. We gave both messages to GPT-2, a language model from 2019 that anybody can download. We used the smallest one there is.
+
+<Drawing name="flight-and-train" />
+
+The last four words are the same in both. It’s the flight and the train that make the difference, and the model has noticed. Take the first sentence away, and “airport” isn’t even among its eight best guesses.
+
+It got there by practising on text that was already written. Cover up the next piece, let the model guess, and show it what was really there. If it gave the right piece a small chance, every setting inside it is turned a tiny bit, so that the chance is bigger next time.
+
+<Drawing name="practice" />
+
+Our small GPT-2 has 124 million of those settings, and it practised on the text of about 8 million web pages. Nobody taught it grammar, or that planes land at airports. It picked those up because they help it guess the next word.
+
+## Round and round
+
+Now put it together. The model gives every piece a chance. One is picked, which is [a lesson of its own](/learn/ai/sampling). It’s added to the text, and the whole text goes back in, with the new piece at the end.
+
+<Drawing name="hero" lit="loop" />
+
+A program that reads its own writing before it writes more is called <Term id="autoregressive">autoregressive</Term>. An answer of 300 pieces is 300 trips round. You can watch it happen: the words come up one after another because that’s when they’re made.
+
+In Python you can ask for the first guess yourself. Install the two libraries with `pip install transformers torch` first. The model is about half a gigabyte.
+
+```python file=next.py
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+tokenizer = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2")
+
+text = "My flight lands at noon. See you at the"
+scores = model(**tokenizer(text, return_tensors="pt")).logits[0, -1]
+chances, pieces = scores.softmax(-1).topk(3)
+for chance, piece in zip(chances, pieces):
+    print(f"{chance:.1%}{tokenizer.decode(piece)}")
 ```
 
 ```output
-{'airport': '67%', 'station': '33%'}
-see you at the airport (end)
+43.9% airport
+4.8% gate
+2.5% hotel
 ```
 
-The marked lines are the whole idea: take the likeliest next word, add it on, and go round again until it guesses the end.
+## How it answers you
 
-## From a keyboard to a chatbot
+A program that only carries on a text doesn’t know what a question is. So the app writes a kind of script, with a line for you and a line for the assistant, and leaves the last line open. What it hands over is called the <Term id="prompt">prompt</Term>.
 
-A chatbot goes round the same loop. Three things are different.
+<Drawing name="script" />
 
-- **It guesses [tokens](/learn/ai/tokens).** A token is a word or a piece of a word, so it can write words it has never seen.
-- **It looks at everything you’ve written.** Our keyboard only looks at the last word. A chatbot looks at the whole conversation before every guess.
-- **It doesn’t count.** No two conversations are the same, so there’d be nothing to count. It has learned to work the chances out, from more text than anybody could read. That program is called a **language model**.
+The likeliest way to go on from there is with an answer, so an answer is what you get. The models you can chat with have also practised on a great many good conversations, so that the line they write is a helpful one.
 
-So how do you get an answer out of something that only carries on? You give it a text where an answer comes next. Your question goes into a kind of script, with a line for you and a line for the assistant, and the model writes the assistant’s line. The text you give it is called the **prompt**.
+## Where it goes wrong
 
-## What this explains
+The model says what’s likely, and that isn’t the same as what’s true. The two often go together, because true things get written down a lot. But look at what GPT-2 does with this one.
 
-- **Why the answer arrives bit by bit.** You’re watching the loop go round. A reply of 300 tokens is 300 guesses.
-- **Why it can be fluent and wrong.** It says what’s likely to come next. That’s often true, because true sentences get written a lot. But “likely” and “true” are two different things.
-- **Why it doesn’t take things back.** Each piece it writes becomes part of the text it reads. If the first sentence has a mistake in it, the rest is built on it. So ask for the working first and the answer last.
+<Drawing name="born" />
 
-## Common mistakes
+It has no idea who “she” is. A month is what usually comes next in a sentence like that, so it writes a month. When a chatbot makes something up like this in the middle of a good answer, it’s called a <Term id="hallucination">hallucination</Term>, and it looks exactly like the rest.
 
-- **Thinking it looks the answer up.** There’s no list of answers inside. Unless it’s been given a search tool, it only has what it learned.
-- **Thinking it always takes the likeliest word.** Our keyboard does. A chatbot often picks another one on purpose, and that’s the next lesson.
+There’s a second problem. Every piece that’s been written is part of the text from then on, so a wrong turn at the start gets built on.
 
-## In short
+<Drawing name="working-first" />
 
-- A language model works out how likely each possible next piece of text is.
-- It picks one, adds it on, reads everything again and guesses the next.
-- It writes what’s likely, which isn’t always what’s true.
+If the answer comes first, everything after it has to fit the answer. Ask for the working first and the answer last, and it’s the other way round.
+
+## What’s getting better
+
+Many of the newest models do that without being asked. They write out their working before the part you read, try things, and go back when it doesn’t add up. It’s the same guessing, with room to be wrong along the way.
+
+They’re also getting quicker, with a trick called <Term id="speculative-decoding">speculative decoding</Term>. A small, fast model guesses the next few pieces, and the big one checks them all at once. It keeps them up to the first one it doesn’t agree with, and puts its own there.
+
+<Drawing name="draft" />
+
+And a few models, called diffusion models, drop the rule of one piece at a time. They write a whole passage roughly, and then go over it several times until it’s finished.
+
+So that’s how an AI writes: it guesses, adds one piece, and looks again. We’ve left out one step. When “airport” has a chance of 44%, and thousands of other pieces have a little each, something has to choose. [That’s the next lesson](/learn/ai/sampling).
 
 ## Your turn
 
 <Try>
-Use the ten messages in the code. After the word “am”, what’s the next word, and how sure is the keyboard?
+The keyboard counted 100 messages: “airport” 41 times, “station” 27, “weekend” 9. What’s the chance that the next word is none of those three?
 
 <Answer>
-“am” turns up three times, and the next word is “at” every time. So it’s **“at”, 100%**. With so few messages, it’s surer than it should be.
+41 + 27 + 9 = 77, and 100 − 77 = 23. So it’s **23%**.
 </Answer>
 </Try>
 
 <Try>
-What does the keyboard write if it starts with “i”?
+A chatbot writes 90 pieces a second, and its answer is 450 pieces long. How many guesses does it make, and how long do you wait for the last word?
 
 <Answer>
-“i” is followed by “am”, “am” by “at”, “at” by “the”, and “the” most often by “airport”. After “airport”, the end, “tomorrow” and “bus” have each come twice. In a tie the code takes the one it saw first, which is the end. So you get **“i am at the airport”**.
+One guess for each piece, so **450 guesses**, and one more to say that it’s the end. 450 ÷ 90 = **5 seconds**.
 </Answer>
 </Try>
 
 <Try>
-Somebody asks a chatbot for the birthday of a person who doesn’t exist, and it gives a date. Why doesn’t it say that it doesn’t know?
+You ask a chatbot for the phone number of a small shop near you. It can’t search the web, and it gives you a number straight away. Why should you check it?
 
 <Answer>
-After “was born on”, the likeliest next thing is **a date**, whoever the person is. The model is guessing what a text like that looks like, and it does that well. Saying “I don’t know” has to be taught separately.
+After “the number is”, **some digits** are the likeliest thing to come next, whether it has ever seen that shop’s number or not. A made-up number looks just as good as a real one.
 </Answer>
 </Try>

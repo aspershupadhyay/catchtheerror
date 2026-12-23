@@ -1,162 +1,158 @@
 export const meta = {
   slug: "sampling",
   title: "Sampling",
-  line: "Letting chance pick the next word, by how likely each one is.",
-  picture: "Every slice of the wheel is as big as its chance. Pizza wins most evenings, and tonight it’s pasta.",
-  words: ["sampling", "temperature", "top-k", "top-p", "greedy-decoding", "seed"],
-  seo: "Sampling and temperature: why AI answers vary",
-  description: "Why an AI gives a different answer each time, explained with a dinner wheel, and what temperature, top-k and top-p do to it, worked out by hand.",
-  question: "Why does an AI give a different answer each time you ask?",
-  answer: "Because it doesn’t always take the likeliest word. It draws one by chance, so a word with a 30% chance comes up about 3 times in 10. Settings such as temperature make the draw safer or more daring.",
-  learn: ["say why the same question gets different answers", "work out what a temperature does to three chances", "choose low or high for a job of your own"],
+  line: "Letting luck choose the next word, but not too much luck.",
+  picture: "A ruler shared out by chance: coffee has 43.9 of it, tea 30.4. A dart lands at 61, so the next word is “tea”.",
+  words: ["sampling", "greedy-decoding", "seed", "top-k", "top-p", "temperature"],
+  seo: "Sampling: temperature, top-k and top-p explained",
+  description: "How an AI picks its next word, and what temperature, top-k and top-p really do, worked out with one sentence and a real model’s chances.",
+  question: "How does an AI choose between two good words?",
+  answer:
+    "By luck, weighted by how likely each word is. If coffee has a chance of 44% and tea 30%, coffee comes up 44 times in 100. Top-k and top-p take the unlikely words out first, and temperature makes the likely ones win more often or less.",
+  learn: [
+    "say why the same question gets two answers",
+    "tell temperature, top-k and top-p apart",
+    "choose a setting for a job, and test it more than once",
+  ],
   template: "idea",
-  minutes: 5,
+  minutes: 7,
   level: "Starter",
   published: "2026-12-22",
   updated: "2026-12-23",
   cover: { art: "shares", tone: "rose", title: "Sampling", kicker: "who rolls the dice?" },
 };
 
-**Sampling** is picking the next word by chance, where likely words get picked more often. It’s why you can ask an AI the same thing twice and get two different answers.
+An AI [gives every possible next word a chance](/learn/ai/next-token-prediction), and then something has to choose. That step is called <Term id="sampling">sampling</Term>, and there’s luck in it. It’s why you can ask the same thing twice and get two different answers.
 
-At home you choose dinner with a wheel. Pizza has 60% of it, pasta 30% and soup 10%. You spin. Most evenings it’s pizza, some evenings it’s pasta, and now and then it’s soup. Nobody can say what tonight will be, but over a year you know what you’ll eat.
+It’s a small step that decides a lot: whether the text is dull or lively, whether it gets stuck, and now and then whether it makes sense at all. If you build something on an AI, you can often turn these settings yourself, so it helps to know what they do.
 
-An AI spins a wheel like that for every word. The slices are its [chances for the next piece of text](/learn/ai/next-token-prediction).
+## Take the best one, always
 
-## Why not always take the biggest slice
+We’ll use one sentence all the way through: “I’d like a cup of”. These are the chances that GPT-2, a small language model anybody can download, gives to what comes next.
 
-It could. That’s called **greedy** picking, and you’d eat pizza every evening for the rest of your life. A text written like that is stiff, and it often gets stuck and says the same sentence again and again.
+<Drawing name="chances" />
 
-With a wheel, the likely words still win most of the time, and there’s room for something else.
+That’s for the straight apostrophe that most keyboards type. With the curly one that you see on this page, tea wins, with 40%. To you they look the same. To an AI they’re [two different texts](/learn/ai/tokens).
 
-<Bars
-  label="1,000 evenings with the wheel"
-  rows={[
-    { label: "pizza", value: 587 },
-    { label: "pasta", value: 310 },
-    { label: "soup", value: 103 },
-  ]}
-  from={0}
-  digits={0}
-  caption="We spun it 1,000 times on a computer. It’s close to 600, 300 and 100, and hardly ever exactly that."
-/>
+Now something has to pick. The obvious thing is to take the biggest, every time. That’s called <Term id="greedy-decoding">greedy decoding</Term>. We let GPT-2 write on like that, and this is what came out.
 
-## Temperature: make the slices more equal, or less
+<Drawing name="stuck" />
 
-You can redraw the wheel before you spin. The setting for that is called the **temperature**.
+It never gets out of there. Once a sentence has been written twice, the likeliest thing to come next is the same sentence again, and every round makes it likelier still.
 
-At a temperature of 0.5, square each chance, and then share them out again so that they make 100%.
+## Leave it all to luck
 
-<DataTable
-  cols={["", "Chance", "Squared", "Out of 0.46", "New slice"]}
-  rows={[
-    ["pizza", "0.6", "0.36", "0.36 ÷ 0.46", "78%"],
-    ["pasta", "0.3", "0.09", "0.09 ÷ 0.46", "20%"],
-    ["soup", "0.1", "0.01", "0.01 ÷ 0.46", "2%"],
-  ]}
-  bar={4}
-  caption="0.46 is 0.36 + 0.09 + 0.01. The favourite has grown, and soup has almost gone."
-/>
+So bring in some luck. The crudest way is to give every piece the same chance, like drawing a name from a hat. GPT-2 knows 50,257 pieces, and we drew five of them.
 
-At a temperature of 2 you take the square root, and it goes the other way: 47%, 33% and 19%. Now soup is a real possibility. At 1, nothing changes.
+<Drawing name="hat" />
 
-So a **low** temperature makes the AI careful and repetitive. A **high** one makes it surprising, and more likely to say something silly.
+That never gets stuck, and it never means anything either. What you want is somewhere between the two: luck, but with coffee a good deal luckier than courts.
 
-## Top-k and top-p: take slices off the wheel
+## Throw a dart at a ruler
 
-An AI has about 200,000 pieces to choose from. Nearly all of them have a tiny chance, but together they add up, and sometimes the wheel stops on nonsense. Two settings take the thin slices away before you spin.
+Picture a ruler that’s 100 long. Coffee gets the first 43.9 of it, because its chance is 43.9%. Tea gets the next 30.4. All the other pieces get their share after that, down to the ones that get less than a hair’s width. Now throw a dart without looking.
 
-- **Top-k** keeps a fixed number. Top-k of 2 keeps pizza and pasta. Shared out again, that’s 67% and 33%.
-- **Top-p** keeps the biggest slices until they add up to enough. With a top-p of 0.8, pizza’s 60% isn’t enough, so pasta comes in too, and together they make 90%. Soup is out.
+<Drawing name="hero" lit="dart" />
 
-Try all three on another sentence. Press the button a few times before you change anything.
+That’s all sampling is. The computer makes up a number between 0 and 100 and looks where it lands. Here it was 61, which is in tea’s stretch, so the sentence goes on with tea. We threw a thousand times.
 
-<Sampler
-  label="What are you having tonight?"
-  prompt="Tonight I’m having"
-  words={["pizza", "pasta", "curry", "soup", "salad", "cereal", "gravel"]}
-  scores={[3.6, 2.9, 2.6, 1.8, 1.6, 0.4, -2.2]}
-  caption="We made these chances up. Turn the temperature right up and see how long it takes to get gravel."
-/>
+<Drawing name="thousand" />
 
-## In code
+It’s close to the chances and never quite the same. And the computer’s luck isn’t real luck. It works its numbers out from a starting number called a <Term id="seed">seed</Term>, so the same seed gives the same throws again. That’s useful when you want to test something twice.
 
-```python file=dinner.py mark=5-6
+## Cut off the dust
+
+Look at the last bar. 50,218 of the pieces have a chance of less than a tenth of a percent each. You’d think they’d never come up. But together they make up 13.8% of the ruler, so about one throw in seven lands on one like these.
+
+<Drawing name="dust" />
+
+One of those in the middle of a sentence, and everything after it has to make sense of a cup of praise. So you cut the end of the ruler off before you throw. There are two ways to say where.
+
+<Drawing name="cut" />
+
+<Term id="top-k">Top-k</Term> keeps a fixed number of pieces. With a top-k of 2, only coffee and tea are left, and they share the whole ruler. <Term id="top-p">Top-p</Term> starts from the biggest and keeps going until it has enough of the ruler. With a top-p of 0.8, that takes ten pieces here. After “Thank you very”, it takes just one, because “much” has a chance of 99%.
+
+That’s what makes top-p handy. It keeps a lot when there’s a lot to choose from, and very little when there isn’t.
+
+## Turn the daring up or down
+
+The other setting doesn’t cut the ruler, it shares it out again. It’s called <Term id="temperature">temperature</Term>. Turn it down, and the big pieces get bigger. Turn it up, and everything moves towards the same size. At 1 the ruler stays as it was. At 0 the biggest piece gets all of it, and that’s greedy decoding again.
+
+<Drawing name="heat" />
+
+At 0.5 it’s coffee or tea, and hardly ever anything else. At 2, nine throws in ten land in the dust. That’s why people who turn it all the way up get nonsense, and why most useful settings are between 0 and a bit over 1.
+
+You can do the sum by hand. Say there are only three drinks: coffee with 60%, tea with 30% and cocoa with 10%. For a temperature of 0.5, multiply each chance by itself. That gives 0.36, 0.09 and 0.01, which is 0.46 together. Coffee’s new share is 0.36 ÷ 0.46, or 78%. Tea gets 20% and cocoa 2%. For a temperature of 2 you take the square root of each chance, and it goes the other way.
+
+```python file=cups.py
 import random
 
 def redraw(chances, temperature):
-    """bigger or smaller slices, still 100% in total"""
-    new = {dish: p ** (1 / temperature) for dish, p in chances.items()}
-    return {dish: p / sum(new.values()) for dish, p in new.items()}
+    new = {drink: p ** (1 / temperature) for drink, p in chances.items()}
+    return {drink: p / sum(new.values()) for drink, p in new.items()}
 
-wheel = {"pizza": 0.6, "pasta": 0.3, "soup": 0.1}
+ruler = {"coffee": 0.6, "tea": 0.3, "cocoa": 0.1}
 for temperature in [0.5, 1, 2]:
-    slices = redraw(wheel, temperature)
-    print(temperature, {dish: f"{p:.0%}" for dish, p in slices.items()})
+    shares = redraw(ruler, temperature)
+    print(temperature, {drink: f"{p:.0%}" for drink, p in shares.items()})
 
 random.seed(1)
-print(random.choices(list(wheel), list(wheel.values()), k=10))
+print(random.choices(list(ruler), list(ruler.values()), k=6))
 ```
 
 ```output
-0.5 {'pizza': '78%', 'pasta': '20%', 'soup': '2%'}
-1 {'pizza': '60%', 'pasta': '30%', 'soup': '10%'}
-2 {'pizza': '47%', 'pasta': '33%', 'soup': '19%'}
-['pizza', 'pasta', 'pasta', 'pizza', 'pizza', 'pizza', 'pasta', 'pasta', 'pizza', 'pizza']
+0.5 {'coffee': '78%', 'tea': '20%', 'cocoa': '2%'}
+1 {'coffee': '60%', 'tea': '30%', 'cocoa': '10%'}
+2 {'coffee': '47%', 'tea': '33%', 'cocoa': '19%'}
+['coffee', 'tea', 'tea', 'coffee', 'coffee', 'coffee']
 ```
 
-The marked lines redraw the wheel. The power is 1 ÷ temperature: for 0.5 that’s 2, which is squaring, and for 2 it’s a half, which is the square root. Dividing by the total makes it 100% again.
+Here are all three settings together, on nine of the real pieces. Turn one, and press the button a few times before you turn the next.
 
-`random.seed(1)` makes the computer’s dice fall the same way every time you run it. Take that line out, and you’ll get ten different dinners.
+<Sampler label="What would you like?" prompt="I’d like a cup of" words={["coffee", "tea", "water", "milk", "cocoa", "wine", "soup", "mango", "praise"]} scores={[5, 4.6, 1.2, 0.7, 0.3, -0.1, -0.3, -3.4, -4.7]} caption="Only nine of the 50,257 pieces share the ruler here, so coffee starts at 58%. And without all that dust, a high temperature does less harm." />
 
-## Which setting for which job
+## Where it goes wrong
 
-<DataTable
-  cols={["The job", "Temperature", "Why"]}
-  rows={[
-    ["Pull a date out of an email", "0", "There’s one right answer"],
-    ["Write code", "low", "Small surprises break it"],
-    ["Answer a customer", "middle", "It should be right, and sound like a person"],
-    ["Ten names for a café", "high", "You want ones you wouldn’t have thought of"],
-  ]}
-  caption="A temperature of 0 means: always take the biggest slice."
-/>
+Many people turn the temperature down to make an AI tell the truth. It doesn’t do that. It makes it say nearly the same thing every time, and if the model’s favourite is wrong, you get the same mistake again and again.
 
-Many chat apps don’t show you these settings. If you call a model from your own program, you can often set them, though some newer models don’t let you.
+<Drawing name="same-wrong" />
 
-## Common mistakes
+The other mistake is to try a question once. One good answer can be a lucky throw. Ask five times and see how many of them agree. That tells you more than any single answer.
 
-- **Thinking that a low temperature makes answers true.** It makes them the same each time. If the model’s favourite word is wrong, you’ll get the wrong word every time.
-- **Testing a question once.** One good answer may have been luck. Ask five times, and if the answers disagree, don’t trust any of them.
+And even a temperature of 0 doesn’t promise that you’ll get the same words twice. Big models work on many people’s questions at once, and tiny differences in rounding can tip a close call.
 
-## In short
+## What’s getting better
 
-- The model gives chances, and a wheel picks the word.
-- Low temperature: safer and more alike. High temperature: more varied and more mistakes.
-- Top-k and top-p take the unlikely words off the wheel first.
+There’s a newer way to cut the ruler, called min-p. It throws out everything that’s less than, say, a tenth as likely as the favourite. Here that leaves only coffee and tea. When a model is less sure of itself, more gets through, and that’s just when you want more to choose from.
+
+And some of the newest models don’t let you touch these settings at all. The company has set them, and you say in words how daring you want it to be. “Give me ten odd names for a café” does more than any knob.
+
+So which setting do you want? For something with one right answer, like the date in an email, stay close to 0. For a reply to a customer, leave it where it is. For ideas, turn it up a little, and ask for more of them than you need.
+
+So the AI gives the chances, and a throw of a dart picks the word. Then the word becomes part of the text, and the text gets longer. How much of it can the AI still see? [That’s the next lesson](/learn/ai/context-windows).
 
 ## Your turn
 
 <Try>
-The wheel is pizza 60%, pasta 30%, soup 10%. What are the chances that you get pizza two evenings in a row?
+The dart lands at 70. Coffee has 0 to 43.9 of the ruler, and tea has 43.9 to 74.3. What’s the next word?
 
 <Answer>
-Pizza comes up on 60% of evenings, and on 60% of those it comes up again the next evening. 0.6 × 0.6 = 0.36, so **36%**.
+70 is between 43.9 and 74.3, so it’s **tea**.
 </Answer>
 </Try>
 
 <Try>
-You set top-k to 1. What does the wheel look like, and what does that do to an AI’s answers?
+Coffee’s chance is 43.9%. You ask for the next word twice, from the start each time. What’s the chance that you get coffee both times?
 
 <Answer>
-Only **pizza** is left, with 100%. The AI always takes its likeliest word, so the same question gets almost exactly the same answer every time.
+0.439 × 0.439 = 0.193, so about **19%**. Even the favourite doesn’t come up twice in a row very often.
 </Answer>
 </Try>
 
 <Try>
-Another evening the chances are curry 50% and rice 50%. What does a temperature of 0.5 do to them?
+You set top-k to 1. What does the ruler look like, and what will the text be like?
 
 <Answer>
-**Nothing.** 0.5 squared is 0.25 for both, and 0.25 out of 0.5 is 50% again. Temperature makes differences bigger or smaller, and here there isn’t one.
+Only coffee is left, and it has **the whole ruler**. That’s the same as always taking the best one, so the text will be almost the same every time, and it can get stuck.
 </Answer>
 </Try>
