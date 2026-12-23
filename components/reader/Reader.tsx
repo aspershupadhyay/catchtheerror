@@ -95,11 +95,18 @@ export default function Reader({ data, head, sidebar, children }: Props) {
     const dfns = [...a.querySelectorAll<HTMLElement>("dfn[data-d]")];
     const undo = dfns.map((d) => {
       const on = () => showNote(d);
-      for (const k of ["mouseenter", "focus", "click"]) d.addEventListener(k, on);
-      for (const k of ["mouseleave", "blur"]) d.addEventListener(k, hideNote);
+      // pointing is for a mouse: after a tap a browser says the "mouse" has left, and the note would be gone before it's read
+      const enter = (e: PointerEvent) => e.pointerType === "mouse" && on();
+      const leave = (e: PointerEvent) => e.pointerType === "mouse" && hideNote();
+      d.addEventListener("pointerenter", enter);
+      d.addEventListener("pointerleave", leave);
+      for (const k of ["focus", "click"]) d.addEventListener(k, on);
+      d.addEventListener("blur", hideNote);
       return () => {
-        for (const k of ["mouseenter", "focus", "click"]) d.removeEventListener(k, on);
-        for (const k of ["mouseleave", "blur"]) d.removeEventListener(k, hideNote);
+        d.removeEventListener("pointerenter", enter);
+        d.removeEventListener("pointerleave", leave);
+        for (const k of ["focus", "click"]) d.removeEventListener(k, on);
+        d.removeEventListener("blur", hideNote);
       };
     });
     return () => undo.forEach((u) => u());

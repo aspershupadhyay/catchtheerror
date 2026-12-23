@@ -57,6 +57,8 @@ describe("a drawing that's wrong", () => {
     expect(with_([{ text: "a", at: [20, 20], pen: "pink" }])).toMatch(/one of ink, soft, blue/);
     expect(with_([{ thing: "dinosaur", at: [20, 20] }])).toMatch(/no drawing of "dinosaur"/);
     expect(with_([{ circle: 4 }])).toMatch(/doesn't say what to draw/);
+    // a graph half typed: said, and never a crash
+    expect(with_([{ plot: [40, 20, 200, 100], x: [0, 0], y: [0, 10], lines: [{ points: [[0, 0], [0, 10]] }] }])).toMatch(/nothing between its ends/);
   });
   it("can't run off the page, pile words up, shrink them or leave the phone out", () => {
     expect(with_([{ text: "much too far to the right", at: [340, 40] }])).toMatch(/runs off the sheet|narrow version/);

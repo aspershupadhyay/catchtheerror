@@ -127,7 +127,16 @@ export function checkWhole(meta: LessonMeta, body: string, drawings: Drawings, w
     ...(Array.isArray(meta.words) ? meta.words.filter((id) => !known.has(id)).map((id) => `“${id}” isn't in the glossary: send it in terms, with what it means`) : []),
     ...[...body.matchAll(/<Term id="([^"]*)"/g)].filter((m) => !known.has(m[1])).map((m) => `The text explains “${m[1]}” with <Term>, and it isn't in the glossary: send it in terms`),
     ...checkDrawings(drawings, body),
+    ...(drawings.hero && Array.isArray(meta.words) ? inOrder(meta.words, body) : []),
   ];
+}
+
+/** in a lesson told the new way, each of its words is explained where it turns up, and the list at the end is in that order */
+export function inOrder(words: readonly string[], body: string): string[] {
+  const met = [...new Set([...body.matchAll(/<Term id="([^"]*)"/g)].map((m) => m[1]))].filter((id) => words.includes(id));
+  const missing = words.filter((id) => !met.includes(id));
+  if (missing.length) return [`The text never explains ${missing.map((id) => `“${id}”`).join(", ")}: put <Term id="${missing[0]}">…</Term> round it where it first turns up, or leave it out of words`];
+  return met.join() === words.join() ? [] : [`words should be in the order the text explains them: ${met.join(", ")}`];
 }
 
 /** a lesson's drawings and the glossary, with the changes that came with it, and the files they make */

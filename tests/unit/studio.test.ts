@@ -392,6 +392,17 @@ ${"The number comes back and the page can open. ".repeat(8)} It starts with a <T
       expect(r.said.problems.join()).toMatch(/too small to read/);
       expect(gh.prs).toHaveLength(0);
     });
+    it("can be an old lesson told again: drawings where it had a picture in code, and that's all it takes", async () => {
+      gh.branches.main["content/lessons/http-basics.mdx"] = `${metaBlock(snapshot.lessons["http-basics"] as LessonMeta)}\n${snapshot.bodies["http-basics"]}\n`;
+      const args = { slug: "http-basics", meta: { words: meta.words }, body, drawings: lesson.drawings, terms: lesson.terms };
+      expect((await call("check_lesson", args)).said.problems).toEqual([]);
+      const r = await call("update_lesson", args);
+      expect(r.isError, JSON.stringify(r.said)).toBeFalsy();
+      expect(Object.keys(written(gh)).sort()).toEqual(["content/drawings/http-basics.json", "content/glossary.json", "content/lessons/http-basics.mdx"]);
+      // its words are numbered in the text and in the list, so the two have to agree
+      expect((await call("check_lesson", { ...args, meta: { words: ["url", "name-server", "ip-address"] } })).said.problems.join()).toMatch(/in the order the text explains them: name-server, ip-address, url/);
+      expect((await call("check_lesson", { ...args, meta: { words: [...meta.words, "http"] } })).said.problems.join()).toMatch(/never explains “http”/);
+    });
     it("can have one drawing changed later, and the others stay", async () => {
       const was = snapshot.drawings.tokens as unknown as Drawings;
       gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;

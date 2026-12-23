@@ -81,7 +81,7 @@ const components: MDXComponents = {
   table: Table,
   Figure,
   // a lesson page gives its own (lessonBlocks(slug)); anywhere else it's the first lesson that had them
-  ...lessonBlocks("tokens"),
+  Drawing: lessonBlocks("tokens").Drawing,
   Glue,
   Flow,
   Runs,

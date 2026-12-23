@@ -189,6 +189,19 @@ test.describe("the studio", () => {
     await page.getByRole("button", { name: /^Save draft/ }).click();
     await expect.poll(() => sent?.drawings.bill?.wide.length).toBe(was.split("\n").length + 1);
     expect(sent!.terms).toEqual([{ term: "Scissors and glue", area: "AI", def: "All you need to make a tokenizer by hand, if you have a lot of time." }]);
+    // a drawing added, saved and then taken out again is really taken out, without opening the lesson afresh
+    const text = page.getByRole("textbox", { name: "Lesson text (Markdown with blocks)" });
+    const body = await text.inputValue();
+    await panel.getByRole("textbox", { name: "A new drawing's name" }).fill("one-more");
+    await panel.getByRole("button", { name: "Add", exact: true }).click();
+    await panel.getByRole("textbox", { name: /for somebody who can’t see it/ }).fill("Something goes in on the left and something else comes out on the right.");
+    await text.fill(`${body}\n<Drawing name="one-more" />\n`);
+    await page.getByRole("button", { name: /^Save draft/ }).click();
+    await expect.poll(() => !!sent?.drawings["one-more"]).toBe(true);
+    await panel.getByRole("button", { name: "Take this drawing out" }).click();
+    await text.fill(body);
+    await page.getByRole("button", { name: /^Save draft/ }).click();
+    await expect.poll(() => sent?.drawings["one-more"]).toBeNull();
   });
 
   test("lesson editor: a new lesson starts as an empty one of its kind, and changing the kind changes it", async ({ page }) => {

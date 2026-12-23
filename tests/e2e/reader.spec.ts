@@ -42,6 +42,14 @@ test("reader: the lesson's own words are at its end, each with its meaning", asy
   await expect(words.getByRole("heading", { level: 2 })).toHaveText("Words");
   await expect(words.locator("dt")).toHaveCount(lessons.softmax.words.length);
   for (const d of await words.locator("dd").allTextContents()) expect(d.length).toBeGreaterThan(20);
+  // a word's number in the text is its place in that list, in any lesson
+  for (const path of [LESSON, "/learn/ai/tokens", "/learn/ai/mixture-of-experts"]) {
+    await page.goto(path);
+    const list = (await words.locator("dt").allTextContents()).map((x) => x.trim());
+    const text = await page.locator(".rd-article dfn[data-n]").evaluateAll((all) => all.map((e) => [(e as HTMLElement).dataset.n, (e as HTMLElement).dataset.t]));
+    expect(text.length, path).toBeGreaterThan(0);
+    for (const [n, term] of text) expect(list[Number(n) - 1], `${path}: number ${n}`).toBe(term);
+  }
 });
 
 test("reader: a problem to work out keeps its answer to itself until you ask", async ({ page }) => {
@@ -140,6 +148,23 @@ test("reader: a section tick jumps to its heading", async ({ page, isMobile }) =
   await expect(reader(page)).not.toHaveClass(/\bsecs\b/);
   // the marker follows the reading position
   await expect.poll(() => page.locator(".rd-now").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).f)).toBeGreaterThan(0);
+});
+
+test("reader: a tap on a word opens its meaning and leaves it open, until you tap somewhere else", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "for a finger");
+  await page.goto("/learn/ai/tokens");
+  const words = page.locator(".rd-article dfn");
+  const note = page.locator("#rd-note");
+  for (const [i, says] of [[0, "Token - "], [1, "Unicode - "]] as const) {
+    await words.nth(i).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await words.nth(i).tap();
+    await page.waitForTimeout(400);
+    await expect(note).toHaveClass(/\bon\b/);
+    await expect(note).toContainText(says);
+  }
+  await page.locator(".rd-article > p").nth(3).tap();
+  await expect(note).not.toHaveClass(/\bon\b/);
 });
 
 test("reader: a word with a definition, explained beside it", async ({ page }) => {

@@ -197,6 +197,7 @@ export default function LessonEditor() {
         : await api<{ draft: number }>("lesson/update", { slug, meta: m, body, draft: draft ?? undefined, ...more });
       setDraft(r.draft);
       setSaved(r.draft);
+      setHad(drawings); // what's on the draft now, so taking one out later is noticed
       setDirty(false);
       await refresh();
     } catch (e) {

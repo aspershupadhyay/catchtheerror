@@ -98,7 +98,7 @@ export default async function LessonPage({ params }: Props) {
         }
       >
         <article id="rd-article" className="rd-article" aria-labelledby="lesson-title">
-          <Content components={lessonBlocks(l.slug)} />
+          <Content components={lessonBlocks(l.slug, l.words)} />
           <Words terms={words} />
         </article>
         <nav className="rd-end" aria-label="After this lesson">

@@ -6,11 +6,12 @@ import { TERMS } from "@/lib/glossary";
 
 // <Term id="logit">logits</Term>: a word from the glossary. An id that isn't in the glossary stops the build, so a
 // lesson can never point at a definition that doesn't exist.
-export function Term({ id, children }: { id: string; children?: ReactNode }) {
+// `n` is its number in the lesson's own list at the end; a word that isn't in the list has none.
+export function Term({ id, n, children }: { id: string; n?: number; children?: ReactNode }) {
   const t = TERMS.find((x) => x.id === id);
   if (!t) throw new Error(`<Term id="${id}">: no such glossary term (lib/glossary.ts)`);
   return (
-    <dfn tabIndex={0} data-t={t.term} data-d={t.def}>
+    <dfn tabIndex={0} data-n={n} data-t={t.term} data-d={t.def}>
       {children ?? t.term}
     </dfn>
   );

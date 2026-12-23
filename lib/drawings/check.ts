@@ -72,6 +72,7 @@ function checkItem(i: unknown, at: string): string[] {
     for (const k of ["xTicks", "yTicks"]) list(k, has.number, "a list of numbers");
     list("lines", (x) => obj(x) && has.points(x.points) && (x.pen === undefined || has.pen(x.pen)), "a list of {points, pen, smooth, dots, name}");
     list("marks", (x) => obj(x) && has.point(x.at) && (x.pen === undefined || has.pen(x.pen)), "a list of {at, text, pen}");
+    for (const k of ["x", "y"]) if (has.point(v[k]) && (v[k] as number[])[0] === (v[k] as number[])[1]) out.push(`${at} (plot): ${k} goes from ${(v[k] as number[])[0]} to ${(v[k] as number[])[1]}, so there's nothing between its ends`);
     if (v.logX && has.point(v.x) && (v.x as number[])[0] <= 0) out.push(`${at} (plot): a logX graph has to start above 0`);
   }
   return out;
@@ -84,7 +85,14 @@ export const LIMITS = { items: 90, alt: [30, 420], tall: { wide: 520, narrow: 64
 export function checkSheet(items: readonly Item[], kind: keyof typeof ROOM, name: string, where: string): string[] {
   const out: string[] = [];
   const width = ROOM[kind];
-  const { marks, height } = sheet(items, name);
+  let drawn: ReturnType<typeof sheet>;
+  try {
+    drawn = sheet(items, name);
+  } catch {
+    // the checks before this one should have said why; a drawing that can't be drawn must never stop somebody's editor
+    return [`${where}: can't be drawn. Check that every number in it is a real one`];
+  }
+  const { marks, height } = drawn;
   if (height > LIMITS.tall[kind]) out.push(`${where}: ${height} tall, and ${LIMITS.tall[kind]} is the most that fits a screen`);
   const words = marks.flatMap((m) => ("text" in m ? [{ m, r: room(m) }] : []));
   for (const { m, r } of words) {
