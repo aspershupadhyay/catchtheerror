@@ -13,13 +13,13 @@ import { pathToFileURL } from "node:url";
 const root = join(import.meta.dirname, "..");
 registerHooks({
   resolve: (name, context, next) =>
-    next(name.startsWith("@/") ? pathToFileURL(join(root, `${name.slice(2)}.ts`)).href : /^\.\.?\/[\w/-]+$/.test(name) ? `${name}.ts` : name, context),
+    next(name.startsWith("@/") ? pathToFileURL(join(root, name.endsWith(".json") ? name.slice(2) : `${name.slice(2)}.ts`)).href : /^\.\.?\/[\w/-]+$/.test(name) ? `${name}.ts` : name, context),
 });
 const { plainLesson } = await import("../lib/markdown.ts");
 const { TERMS } = await import("../lib/glossary.ts");
 
 const dir = process.argv[2] ?? "out";
-const { library, courses, site, lessons, bodies } = JSON.parse(readFileSync(join(root, "content/snapshot.json"), "utf8"));
+const { library, courses, site, lessons, bodies, drawings } = JSON.parse(readFileSync(join(root, "content/snapshot.json"), "utf8"));
 const absolute = (path) => new URL(path, site.site.url).toString();
 const save = (path, text) => {
   mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -42,9 +42,9 @@ After this lesson you can:
 
 ${list(m.learn)}
 
-The picture: ${m.picture}
+The picture: ${drawings[slug]?.hero.alt ?? m.picture}
 
-${plainLesson(bodies[slug], absolute)}
+${plainLesson(bodies[slug], absolute, drawings[slug])}
 
 ## Words
 

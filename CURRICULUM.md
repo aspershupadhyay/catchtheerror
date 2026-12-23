@@ -93,7 +93,7 @@ The AI course covers what paid AI research courses cover, in our own order and o
 Use the Studio or Claude (docs/admin.md), or by hand:
 
 1. Write `content/lessons/<slug>.mdx` with its `meta` (title, line, picture, words, seo, description, question, answer, learn,
-   template, minutes, level, published), and draw its picture in `lib/pictures/`. Without one it borrows its part's drawing, and
-   the tests say so.
+   template, minutes, level, published), and its drawings in `content/drawings/<slug>.json`,
+   with at least a `hero` and a `card`.
 2. In the course's file, replace the planned slot (`{ "planned", "question" }`) with the slug.
-3. Link any new terms from `lib/glossary.ts`.
+3. Add any new words to `content/glossary.json`.

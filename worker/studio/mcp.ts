@@ -1,4 +1,7 @@
-import { TERMS } from "@/lib/glossary";
+import { ROOM } from "@/lib/drawings";
+import { checkDrawing, KINDS, LIMITS } from "@/lib/drawings/check";
+import { PENS, THINGS, type Drawing, type Drawings } from "@/lib/drawings/spec";
+import { AREAS, TERMS } from "@/lib/glossary";
 import { COVER_ARTS, LEARNS, LEVELS, OUTCOMES, PLAN_LIMITS, SKETCHES, TEMPLATE_NAMES, TITLE_MAX, TONES, checkLessonMeta } from "../../lib/content-schema";
 import { BLOCKS, LABS, TEMPLATES, houseRules, starter } from "../../lib/lesson-rules";
 import * as content from "./content";
@@ -6,6 +9,7 @@ import { ContentError, type Actor } from "./content";
 import { store, type Env } from "./env";
 import { GitHubError } from "./github";
 import { inviteMail, send } from "./mail";
+import { preview } from "./preview";
 import { RANK, ROLES, type Role, type User } from "./roles";
 
 // The studio's MCP server, at /admin/mcp. Claude (or any MCP client) connects with OAuth: the person signs in to the
@@ -75,8 +79,8 @@ const metaSchema = (all: boolean) => ({
     slug: s("Its address under the course, lower-case-with-hyphens. Made from the title if left out."),
     title: s(`The topic and nothing else, up to ${TITLE_MAX} characters: "Derivatives", "RAG". No question, no promise`),
     line: s("One plain line under the title that says what the thing is or does, 20 to 95 characters: \"How fast something is changing, right now.\""),
-    picture: s("The words under the lesson's picture, 20 to 160 characters: what you're looking at, in the terms of the lesson's one real-life example. The picture itself is drawn in code (lib/pictures); ask for one"),
-    words: strings("The lesson's own glossary, in the order the words come up: 3 to 10 ids from writing_guide's glossary", [3, 10]),
+    picture: s("The words under the lesson's picture, 20 to 160 characters: what you're looking at, in the terms of the lesson's one real-life example. Lessons with a \"hero\" drawing show that and not these words, but search engines read them"),
+    words: strings("The lesson's own glossary, in the order the words come up: 3 to 10 ids from writing_guide's glossary, or of new words you send in `terms`. Each is explained in the text with <Term id>, in the same order", [3, 10]),
     seo: s("The title in search results, 12 to 60 characters, where nothing round it says what it's about: \"Derivatives: how to measure the rate of change\""),
     short: s("A shorter title for menus, only if the title is over 22 characters"),
     description: s("For search results and cards, 40 to 160 characters: what the reader gets"),
@@ -90,6 +94,43 @@ const metaSchema = (all: boolean) => ({
   },
   ...(all ? { required: ["title", "line", "picture", "words", "seo", "description", "question", "answer", "learn", "template", "minutes", "level"] } : {}),
 });
+
+const items = { type: "array", minItems: 1, maxItems: LIMITS.items, items: { type: "object" } };
+const drawingSchema = {
+  type: "object",
+  description: "One drawing: what it shows in words, what to draw on a page, and what to draw on a phone. writing_guide has the language it's written in.",
+  properties: {
+    alt: s(`What's in it, for somebody who can't see it: ${LIMITS.alt[0]} to ${LIMITS.alt[1]} characters`),
+    wide: { ...items, description: `Instructions for a sheet ${ROOM.wide} across (the "card" drawing: ${ROOM.card} across)` },
+    narrow: { ...items, description: `The same drawing laid out for a phone, ${ROOM.narrow} across. Needed unless the wide one already fits; never for "card"` },
+  },
+  required: ["alt", "wide"],
+};
+/** what can come with a lesson, so that nothing about it needs code */
+const extraFields = {
+  drawings: {
+    type: "object",
+    description: 'The lesson\'s drawings by name. "hero" is the big one at the top, "card" the small one for lists and sharing; every other one is put in the text with <Drawing name="…" />. When editing, give only the ones that change; null takes one out.',
+    additionalProperties: { anyOf: [drawingSchema, { type: "null" }] },
+  },
+  terms: {
+    type: "array",
+    description: "Glossary words this lesson needs that aren't there yet, or whose meaning changes. meta.words and <Term id> then use their ids.",
+    items: {
+      type: "object",
+      properties: { term: s("The word as you'd write it in a list: Byte-pair encoding"), area: s("What it's about", { enum: AREAS }), def: s("What it means, in a sentence or two of plain words, 20 to 260 characters"), also: s("Other words people search for it by"), lesson: s("The slug of the lesson that teaches it; this one if left out") },
+      required: ["term", "area", "def"],
+    },
+  },
+};
+const given = (x: Args) => ({ ...(x.drawings ? { drawings: x.drawings as never } : {}), ...(Array.isArray(x.terms) ? { terms: x.terms as never } : {}) });
+/** a tool's answer with a picture in it */
+class Picture {
+  constructor(
+    public png: string,
+    public said: unknown,
+  ) {}
+}
 
 const str = (v: unknown, name: string) => {
   if (typeof v !== "string" || !v.trim()) throw new ContentError(`${name} is required.`);
@@ -127,7 +168,7 @@ const TOOLS: Tool[] = [
   {
     name: "get_lesson",
     title: "Read a lesson",
-    description: "A lesson's settings and its full text (MDX), plus how it does against the house rules.",
+    description: "A lesson's settings, its full text (MDX), its drawings and its glossary words, plus how it does against the house rules.",
     role: "writer",
     read: true,
     input: { slug: s("The lesson's slug, e.g. url-to-page"), draft },
@@ -140,7 +181,7 @@ const TOOLS: Tool[] = [
   {
     name: "writing_guide",
     title: "How lessons are written",
-    description: "The kinds of lesson (each with what it needs and an empty one to fill in), the building blocks with snippets, the colours, cover drawings and levels, and the house rules every lesson is checked against. Read before writing.",
+    description: "How a lesson is told, the language its drawings are written in, the kinds of lesson, the building blocks with snippets, the glossary, and the house rules every lesson is checked against. Read before writing.",
     role: "writer",
     read: true,
     input: {},
@@ -153,32 +194,73 @@ const TOOLS: Tool[] = [
       ),
       blocks: BLOCKS,
       glossary: TERMS.map((t) => t.id),
+      newWords: "A word that isn't in the glossary comes with the lesson, in `terms`.",
       labs: { names: LABS, note: "Labs are interactive components that already exist; use them by name. New ones are built in code, not here." },
       rules: houseRules({}, "").map(({ id, label, hint }) => ({ id, label, hint })),
       shape: [
-        "One real-life example, all the way through: a taxi fare for functions, a car pulling away for derivatives, a café's orders for matrices. Small round numbers. Never switch to another example halfway, and never use a chatbot to explain a chatbot.",
-        "First paragraph: what the thing is, in one or two plain sentences. Second: the example, as in the picture.",
-        "By hand: work it out with the small numbers, one step at a time, in a table.",
-        "Only then the formula, with every symbol pointed at a number they've already met. Then the same numbers in code, giving the same answer.",
-        "Where AI uses it: a short section that says which part of the example is which part of the AI.",
-        "Common mistakes: two or three. In short: three lines.",
-        "Your turn: three problems with the same example, each in <Try> with a worked <Answer>.",
-        "Headings are a few plain words: Work it out by hand, In code, Where AI uses it.",
+        "It's one story, told by somebody who knows the thing and likes it. Read get_lesson tokens first: it's the standard, text and drawings.",
+        "The hero drawing comes before the first sentence and holds the whole idea: everything in it, named. Then two short paragraphs: what the thing is, and what knowing it explains.",
+        "Start with the simplest thing that could work, and let it break. Fix it, and let that break too. The real thing is what's left. That's what makes somebody read on.",
+        "One example all the way through, from ordinary life, with small round numbers. Everybody in the world has to know it already. Never explain AI with AI.",
+        "Then take the whole thing apart, a piece at a time: the hero again with one part picked out (<Drawing name=\"hero\" lit=\"pieces\" />), what that part does, and a close-up of it.",
+        "A drawing about every 100 words, never more than three paragraphs without one. The text says one thing, the drawing shows it, the text goes on. Don't write \"as you can see\".",
+        "Four to seven headings, each a few plain words for what's in it. No bullet points in the story, no bold labels, at most one table. Paragraphs of two to five sentences.",
+        "Say the everyday word first and the real word right after, inside <Term id>: it gets a small number and its meaning beside it. Every word in meta.words is explained that way, once, in that order.",
+        "Code only if somebody would really write it: one short block that gives the numbers they've already seen. Maths the same way: by hand first, then the formula.",
+        "Then where it goes wrong, and what's getting better. The last paragraph says what they now know and hands them to the next lesson. No summary.",
+        "After the story: ## Your turn, three problems in <Try> with worked <Answer>s. The page adds the glossary by itself.",
       ],
+      drawings: {
+        how: `Drawings are content: a list of instructions, drawn by hand-like pens. The sheet is ${ROOM.wide} across on a page and ${ROOM.narrow} on a phone, 1 unit is 1 pixel, [0, 0] is the top left. Things are drawn in the order you give them. Use preview_drawing to see each one before you save it.`,
+        kinds: Object.fromEntries(Object.entries(KINDS).map(([k, { use, can, example }]) => [k, { use, can: Object.keys(can), example }])),
+        parts: "Any instruction can say part: \"pieces\". <Drawing name=\"hero\" lit=\"pieces\" /> then shows the same drawing with only that part in colour. whole: true leaves an instruction out of those.",
+        pens: `${PENS.join(", ")}. Each colour means one thing in the whole lesson. Red is only for something gone wrong. soft (grey) is for what's not the point.`,
+        things: Object.fromEntries(Object.entries(THINGS).map(([k, v]) => [k, `${v.use} (${v.size} if you don't say)`])),
+        rules: [
+          `Words at least ${LIMITS.small}, 17 to 20 for most, and few of them: names, numbers, never sentences.`,
+          "Names go beside the thing with a note, not in a list under the drawing.",
+          "The same thing looks the same in every drawing of a lesson.",
+          "Too small to see? Put a glass over it.",
+          "Made of layers? Use layers, and lift one out at a time.",
+        ],
+      },
       voice: "Write for one bright person who has never met this. Short sentences, one idea in each, common words. Say the new word right after they've seen the thing it names, in bold, once. Never use a word before it's explained. No question as a heading or a title, no story before the subject, no clever last line, no long dashes, no “not just X but Y”. Never invent numbers, quotes or results: work them out, or run the code and print what it really printed. The full standard is docs/writing-lessons.md.",
     }),
   },
   {
     name: "check_lesson",
     title: "Check a lesson before saving",
-    description: "Runs a lesson's settings and text against the site's rules and the house rules without saving anything.",
+    description: "Runs a whole lesson (settings, text, drawings, new glossary words) against everything that would stop it being published, without saving it. For a lesson that exists give its slug and only what changes. Empty problems and every rule ok means it can be saved.",
     role: "writer",
     read: true,
-    input: { meta: metaSchema(false), body: s("The lesson text (MDX)") },
-    required: ["meta", "body"],
-    run: async (_e, _a, x) => {
-      const meta = { slug: "draft", published: "2026-01-01", ...((x.meta ?? {}) as Record<string, unknown>) };
-      return { problems: checkLessonMeta(meta), rules: houseRules(meta as { description?: string; minutes?: number; cover?: unknown; template?: string }, String(x.body ?? "")) };
+    input: { slug: s("A written lesson's slug, to check a change to it"), meta: metaSchema(false), body: s("The lesson text (MDX)"), ...extraFields, draft },
+    run: async (env, _a, x) => {
+      const ref = await content.refFor(env, num(x.draft));
+      const was = typeof x.slug === "string" ? await content.lesson(env, x.slug, ref) : { meta: { slug: "new-lesson", published: "2026-01-01" }, body: "", drawings: {} };
+      const meta = { ...was.meta, ...((x.meta ?? {}) as object) } as Parameters<typeof content.checkWhole>[0];
+      const body = typeof x.body === "string" ? x.body : (was.body ?? "");
+      const drawings = Object.fromEntries(Object.entries({ ...was.drawings, ...((x.drawings ?? {}) as Drawings) }).filter(([, d]) => d)) as Drawings;
+      const terms = (Array.isArray(x.terms) ? x.terms : []) as never[];
+      const words = [...(await content.glossary(env, ref)), ...terms];
+      return { problems: content.checkWhole(meta, body, drawings, words, terms), rules: houseRules(meta, body) };
+    },
+  },
+  {
+    name: "preview_drawing",
+    title: "See a drawing",
+    description: "Draws one drawing and sends back the picture, the page's version on the left and the phone's on the right, with anything that's wrong with it. Give the drawing itself, or a lesson's slug and the drawing's name. Nothing is saved. Look at every drawing before you save it.",
+    role: "writer",
+    read: true,
+    input: { name: s('Its name: "hero", "card", or your own'), drawing: drawingSchema, slug: s("A lesson's slug, to see a drawing it already has"), lit: s("Pick out this part"), draft },
+    required: ["name"],
+    run: async (env, _a, x) => {
+      const name = str(x.name, "name");
+      const d = (x.drawing ?? (typeof x.slug === "string" ? (await content.lesson(env, x.slug, await content.refFor(env, num(x.draft)))).drawings[name] : undefined)) as Drawing | undefined;
+      if (!d) throw new ContentError("Give the drawing, or the slug of a lesson that has one called that.");
+      const problems = checkDrawing(name, d);
+      // a drawing whose instructions don't make sense can't be drawn, only talked about
+      if (problems.some((p) => /, line \d+/.test(p) || /is the list|a drawing is|alt says/.test(p))) return { problems };
+      return new Picture(await preview(name, d, typeof x.lit === "string" ? x.lit : undefined), { problems });
     },
   },
   {
@@ -214,20 +296,29 @@ const TOOLS: Tool[] = [
     name: "write_lesson",
     title: "Write a lesson",
     description:
-      "Writes a new lesson into a course. It takes the place of the planned lesson with the same title or question (or the one at `replace`), or goes at `position`. Call writing_guide first and check_lesson before this. Saved as a draft.",
+      "Writes a new lesson into a course. It takes the place of the planned lesson with the same title or question (or the one at `replace`), or goes at `position`. It brings everything with it: text, drawings and new glossary words. Call writing_guide first, look at each drawing with preview_drawing, and run check_lesson before this. Saved as a draft.",
     role: "writer",
-    input: { course: s("Course slug"), part: n("Part number, from 1"), meta: metaSchema(true), body: s("The lesson text in MDX, without the meta block"), replace: n("Place of the planned lesson to replace, from 1"), position: n("Place in the part, from 1"), draft },
+    input: { course: s("Course slug"), part: n("Part number, from 1"), meta: metaSchema(true), body: s("The lesson text in MDX, without the meta block"), ...extraFields, replace: n("Place of the planned lesson to replace, from 1"), position: n("Place in the part, from 1"), draft },
     required: ["course", "part", "meta", "body"],
-    run: (env, a, x) => content.writeLesson(env, a, { course: str(x.course, "course"), part: need(x.part, "part"), meta: x.meta as never, body: str(x.body, "body"), replace: num(x.replace), position: num(x.position), draft: num(x.draft) }),
+    run: (env, a, x) => content.writeLesson(env, a, { course: str(x.course, "course"), part: need(x.part, "part"), meta: x.meta as never, body: str(x.body, "body"), replace: num(x.replace), position: num(x.position), draft: num(x.draft), ...given(x) }),
   },
   {
     name: "update_lesson",
     title: "Edit a lesson",
-    description: "Changes a written lesson's settings (any of them), its text, or both. Saved as a draft.",
+    description: "Changes a written lesson: any of its settings, its text, its drawings, its glossary words. Give only what changes. Saved as a draft.",
     role: "writer",
-    input: { slug: s("Lesson slug"), meta: metaSchema(false), body: s("The whole new text, if it changes"), draft },
+    input: { slug: s("Lesson slug"), meta: metaSchema(false), body: s("The whole new text, if it changes"), ...extraFields, draft },
     required: ["slug"],
-    run: (env, a, x) => content.updateLesson(env, a, str(x.slug, "slug"), { meta: x.meta as never, body: typeof x.body === "string" ? x.body : undefined, draft: num(x.draft) }),
+    run: (env, a, x) => content.updateLesson(env, a, str(x.slug, "slug"), { meta: x.meta as never, body: typeof x.body === "string" ? x.body : undefined, draft: num(x.draft), ...given(x) }),
+  },
+  {
+    name: "update_glossary",
+    title: "Edit the glossary",
+    description: "Adds words to the glossary or changes what they mean, when no lesson is being written. Saved as a draft.",
+    role: "writer",
+    input: { terms: extraFields.terms, draft },
+    required: ["terms"],
+    run: (env, a, x) => content.updateGlossary(env, a, { terms: (x.terms ?? []) as never, draft: num(x.draft) }),
   },
   {
     name: "update_course",
@@ -431,6 +522,7 @@ async function call(env: Env, user: User, params: Record<string, unknown>, origi
       const o = (r ?? {}) as { title?: string; draft?: number };
       await store(env).log({ actor: user.email, via: "claude", action: tool.title.toLowerCase(), target: o.title, detail: o.draft ? `draft #${o.draft}` : undefined });
     }
+    if (r instanceof Picture) return { content: [{ type: "image", data: r.png, mimeType: "image/png" }, { type: "text", text: JSON.stringify(r.said, null, 2) }] };
     return textResult(r);
   } catch (e) {
     if (e instanceof ContentError) return textResult({ error: e.message, problems: e.problems }, true);
@@ -443,7 +535,7 @@ async function call(env: Env, user: User, params: Record<string, unknown>, origi
 const INSTRUCTIONS =
   "This is the studio for catchtheerror.com, a free library of plain-language lessons about technology. " +
   "Every change you make is saved as a draft (a pull request); nothing is live until it is published. " +
-  "Start with library_overview, and read writing_guide before writing a lesson. Group related edits into one draft by passing its number. " +
+  "Start with library_overview, and read writing_guide before writing a lesson. A lesson brings its own drawings and glossary words, so nothing about it needs code; look at every drawing with preview_drawing. Group related edits into one draft by passing its number. " +
   "Never invent facts, numbers or sources. Ask the person before publishing, deleting or changing who has access.";
 
 /** The MCP endpoint. `props.userId` comes from the OAuth grant; the person is looked up afresh on every request. */
@@ -474,7 +566,7 @@ export async function handleMcp(req: Request, env: Env, props: { userId?: string
       out = reply(msg.id, {
         protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "catchtheerror-studio", title: "Catch the Error Studio", version: "1.0.0" },
+        serverInfo: { name: "catchtheerror-studio", title: "Catch the Error Studio", version: "2.0.0" },
         instructions: `${INSTRUCTIONS} You are acting as ${user.name}, whose role is ${user.role}.`,
       });
       break;

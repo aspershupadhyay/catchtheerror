@@ -51,7 +51,7 @@ into a page.
 | Framework | Next.js 16 (App Router, TypeScript, Turbopack) | Static today. Grows into forms, APIs and server rendering without a rewrite |
 | Output | Static export (`out/`) | Nothing to run or patch on a server; the fastest and cheapest a site can be |
 | Hosting | Cloudflare Workers static assets (`wrangler.jsonc`), plus a Worker (`worker/`) for the Studio API, its MCP server and paths with a `$` | Edge-served, free at this size, on the domain's own account |
-| Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
+| Content | `content/lessons/*.mdx`, their drawings in `content/drawings/*.json`, words in `content/glossary.json`, and the library's shape in `lib/courses.ts` | Content lives in git, reviewable like code |
 | Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
 | Drawings | SVG paths from `lib/draw.ts`, no library; most are made when the site is built. Motion is CSS | A chart costs the browser nothing, and `prefers-reduced-motion` goes straight to the result |
 | Social cards | `next/og` at build time for courses and lessons, with the lesson's own picture; a photograph of the real first screen for the home page | Every link previews with its own title and question |

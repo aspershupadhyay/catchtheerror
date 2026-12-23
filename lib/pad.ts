@@ -4,7 +4,8 @@ import { box, corners, curve, hatch, head, line, oval, path, round, seedOf, swin
 // seeded by the drawing's name, so it comes out the same every time.
 
 export type Pen = "ink" | "soft" | "blue" | "red" | "green" | "orange" | "violet";
-export type Mark = { d: string; pen: Pen; w: number } | { text: string; at: Pt; pen: Pen; size: number; anchor: "start" | "middle" | "end" };
+/** a stroke of a pen; "paper" isn't one, it's a patch of the page itself that hides what's behind it */
+export type Mark = { d: string; pen: Pen | "paper"; w: number } | { text: string; at: Pt; pen: Pen; size: number; anchor: "start" | "middle" | "end" };
 
 export function pad(name: string) {
   const marks: Mark[] = [];
@@ -27,6 +28,7 @@ export function pad(name: string) {
       ink(oval(cx, cy, r, ry, { seed: next() }), pen);
     },
     fill: (shape: Pt[], pen: Pen, gap = 6, w = 1.2) => ink(hatch(shape, { seed: next(), gap, wobble: 0.8 }), pen, w),
+    paper: (shape: readonly Pt[]) => void marks.push({ d: `M${shape.map((q) => q.map((v) => Number(v.toFixed(1))).join(" ")).join("L")}Z`, pen: "paper", w: 0 }),
     say: (text: string, at: Pt, size = 16, pen: Pen = "ink", anchor: "start" | "middle" | "end" = "middle") => void marks.push({ text, at, pen, size, anchor }),
   };
 }

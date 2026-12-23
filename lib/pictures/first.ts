@@ -5,22 +5,6 @@ import type { Draw } from ".";
 
 
 export const FIRST: Record<string, Draw> = {
-  // a message to a shop, cut into pieces, each swapped for a number
-  tokens: (p, t) => {
-    t.bubble(28, 22, 206, 44, "left");
-    p.say("Where is my order?", [131, 51], 21);
-    p.arrow([131, 84], [131, 108], "ink", 2);
-    const cut: [string, string, number][] = [["Where", "11977", 78], ["is", "382", 52], ["my", "922", 56], ["order", "2569", 78], ["?", "30", 44]];
-    let x = 22;
-    cut.forEach(([w, n, wide], i) => {
-      p.box(x, 118, wide, 32, i % 2 ? undefined : "blue", undefined, 7);
-      p.say(w, [x + wide / 2, 141], 20);
-      p.say(n, [x + wide / 2, 176], 19, "red");
-      x += wide + 12;
-    });
-    p.say("5 pieces,", [262, 42], 20, "ink", "start");
-    p.say("5 numbers", [262, 66], 20, "red", "start");
-  },
   // a taxi: distance in, price out
   functions: (p, t) => {
     t.car(84, 118, 104, "orange");

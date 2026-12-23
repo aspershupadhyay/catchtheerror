@@ -23,7 +23,11 @@ of them is specific to it: hand this file to any designer or AI as the brief for
   fill, handwriting for the words. Straight on the page, with no box round them.
 - Every chart, table, diagram and tool uses the same pen, so a lesson looks like one person drew all of it.
 - Show the real thing working: the first screen has a real model's own next words on it, not a picture of the idea of AI.
-- **Every lesson has its own picture,** and you get the idea from it at one glance. It opens large over a blurred page.
+- **A drawing every hundred words or so,** and the first one holds the whole idea. One thing, drawn once, comes back with one part of
+  it in colour each time.
+- **Everything is said in the drawing:** names beside things with a thin line, no title over it, no caption under it. A colour means
+  one thing.
+- **A phone gets its own version of a drawing,** laid out again, so its words are never small.
 - Something to move beats something to read. What it does is obvious without instructions.
 - Nothing empty on arrival. The first screen already shows something happening, for people who only scroll.
 
@@ -33,7 +37,10 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Two weights: one to read, one for headings and buttons.
 - Body text that's comfortable at arm's length (19px in our face), lines capped at about 65-75 characters. Nothing under
   14px: small grey type makes a page feel like software.
-- Two faces with a job each: Departure Mono for titles, Newsreader for everything you read, subheadings included. A third,
+- **A lesson is read in one face.** In the reading column everything is Newsreader, title and headings too. A heading is told from the
+  text by its size and the room over it, and you can tell at a glance: the title is 2.5 times the text and light, a section head
+  1.5 times and bold, with four empty lines over it and one under.
+- Everywhere else, two faces with a job each: Departure Mono for titles, Newsreader for everything you read, subheadings included. A third,
   Excalifont, is the handwriting inside drawings and never leaves them. No small capitals.
 - A title is the biggest thing on the page, never the whole page: it takes a third of the first screen at most. Work its
   size out from the column it sits in, not from the window.
@@ -100,7 +107,7 @@ of them is specific to it: hand this file to any designer or AI as the brief for
   it is. What people search for goes where only search engines see it.
 - **One example from ordinary life, all the way through.** A taxi, a café, a walk. Never AI to explain AI. By hand with small
   numbers first, then the formula, then code that prints the same numbers.
-- **Every lesson has the same bones:** picture, what it is, the example, by hand, in code, where it's used, common mistakes, in short,
+- **A lesson is one story.** Start with the simplest thing that could work, let it break, fix it. Few headings, no bullet points, then
   problems with worked answers, and its own words explained at the end (`docs/writing-lessons.md`).
 - **We're the source.** No reference lists and no quoting. What's on the page is measured by us, worked out on the page, or
   plain fact. A name stays where a licence asks for one.
@@ -111,7 +118,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 
 ## 10. Engineering
 
-- Nothing hardcoded: text, links and counts come from data, so an admin can change them.
+- Nothing hardcoded: text, links, counts, drawings and the glossary are content, so an admin or an AI can write a whole lesson
+  without touching code. New code is only for something nobody could do before.
 - Utility-first CSS (Tailwind) with design tokens defined once, so off-brand values can't creep in.
 - Automated tests guard quality: alignment, overflow, accessibility, and the design rules themselves.
 - Production-ready by default: security headers, SEO, fast loads, Lighthouse.

@@ -8,6 +8,7 @@ import { GET as llms } from "@/app/llms.txt/route";
 import snapshot from "@/content/snapshot.json";
 import { COURSES, LESSONS } from "@/lib/courses";
 import { BLOCKS, LABS, RETIRED, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
+import type { Drawings } from "@/lib/drawings/spec";
 import { plainLesson, SAY } from "@/lib/markdown";
 import { FIELDS, GOALS, OPEN, PLANNED, PLANS, TOTALS } from "@/lib/plan";
 import { courseData, courseList, lessonData } from "@/lib/seo";
@@ -87,7 +88,7 @@ describe("AI assistants", () => {
     for (const b of BLOCKS) expect(() => plainLesson(b.snippet, absolute), b.name).not.toThrow();
   });
   it.each(Object.entries(snapshot.bodies))("get %s as clean Markdown", (slug, body) => {
-    const text = plainLesson(body, absolute);
+    const text = plainLesson(body, absolute, (snapshot.drawings as unknown as Record<string, Drawings>)[slug]);
     const prose = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
     expect(prose).not.toMatch(/<\/?[A-Z]|undefined|\[object|\]\(\//);
     // nothing got lost: the headings are all there

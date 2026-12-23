@@ -1,4 +1,4 @@
-import { drawing } from "@/lib/drawings/index";
+import type { Drawings } from "@/lib/drawings/spec";
 import { bestPair, glue } from "@/lib/mdx/glue";
 import { byX, fenceMeta, softmax } from "@/lib/mdx/kit";
 import { combine, FORMATS, keep, type Format, type Op } from "@/lib/mdx/maths";
@@ -42,7 +42,8 @@ export const SAY: Record<string, Say> = {
     return block(`100 ${s(a.what)} each try ${steps} steps, and each step works ${each}% of the time. On average ${Math.round(100 * (each / 100) ** steps)} of them finish.`, a.caption);
   },
   Pieces: (a) => block(`**${s(a.label)}**`, list((a.rows as { cut: string[]; note?: string }[]).map((r) => `${r.cut.map((c) => `\`${c}\``).join(" ")}${r.note ? ` (${r.note})` : ""}`)), a.caption),
-  Drawing: (a) => `*In the drawing:* ${drawing(s(a.name)).alt}`,
+  // plainLesson() puts in what the drawing shows; on its own there's only its name
+  Drawing: (a) => `*Drawing: ${s(a.name)}*`,
   // the rounds, played to the end
   Glue: (a) => {
     let rows = (a.words as string[]).map((w) => [...w]);
@@ -251,8 +252,11 @@ function say(t: string): string {
 }
 
 /** A lesson's MDX as Markdown. `absolute` turns an address on this site into a full one. */
-export function plainLesson(body: string, absolute: (path: string) => string): string {
-  return say(body)
+export function plainLesson(body: string, absolute: (path: string) => string, drawings?: Drawings): string {
+  const told = body.replace(/<Drawing\s+name="([^"]*)"(?:\s+lit="([^"]*)")?\s*\/>/g, (whole, name: string, lit?: string) =>
+    drawings?.[name] ? (lit ? `*The first drawing again, with one part picked out: ${lit}.*` : `*In the drawing: ${drawings[name].alt}*`) : whole,
+  );
+  return say(told)
     .replace(/\]\((\/[^)]*)\)/g, (_, path: string) => `](${absolute(path)})`)
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")

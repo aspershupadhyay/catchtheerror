@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import JsonLd from "@/components/JsonLd";
 import Curriculum, { type Rail } from "@/components/learn/Curriculum";
 import Picture from "@/components/learn/Picture";
+import { lessonBlocks } from "@/components/mdx/LessonBlocks";
 import Words from "@/components/learn/Words";
 import { EMAIL } from "@/components/Legal";
 import Reader from "@/components/reader/Reader";
@@ -97,7 +98,7 @@ export default async function LessonPage({ params }: Props) {
         }
       >
         <article id="rd-article" className="rd-article" aria-labelledby="lesson-title">
-          <Content />
+          <Content components={lessonBlocks(l.slug)} />
           <Words terms={words} />
         </article>
         <nav className="rd-end" aria-label="After this lesson">

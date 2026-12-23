@@ -1,3 +1,4 @@
+import type { MDXComponents } from "mdx/types";
 import type { ComponentType } from "react";
 import library from "@/content/library.json";
 import { COURSE_FILES, LESSON_FILES } from "@/content/generated";
@@ -14,8 +15,9 @@ import { checkLessonMeta, checkLibrary, type CourseData, type LessonMeta, type T
 
 export type { LessonMeta, Tone };
 
-const WRITTEN: Record<string, LessonMeta & { Content: ComponentType; outline: string[] }> = {};
-for (const [slug, f] of Object.entries(LESSON_FILES) as [string, { Content: ComponentType; meta: LessonMeta; outline: string[] }][]) {
+type Text = ComponentType<{ components?: MDXComponents }>;
+const WRITTEN: Record<string, LessonMeta & { Content: Text; outline: string[] }> = {};
+for (const [slug, f] of Object.entries(LESSON_FILES) as [string, { Content: Text; meta: LessonMeta; outline: string[] }][]) {
   const problems = checkLessonMeta(f.meta);
   if (f.meta.slug !== slug) problems.push(`its meta says slug "${f.meta.slug}"`);
   if (problems.length) throw new Error(`content/lessons/${slug}.mdx: ${problems.join("; ")}`);
@@ -29,7 +31,7 @@ const DEFS = library.courses.map((slug) => COURSE_FILES[slug] as CourseData);
 type CourseDef = CourseData;
 
 export type Lesson = LessonMeta & {
-  Content: ComponentType;
+  Content: Text;
   /** its sections' headings, in order */
   outline: string[];
   /** a short title for menus and the lesson bar */

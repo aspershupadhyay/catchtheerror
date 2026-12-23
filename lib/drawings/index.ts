@@ -1,36 +1,41 @@
-import { pad, type Mark, type Pad } from "@/lib/pad";
-import { inner } from "@/lib/pictures/index";
-import { TOKENS } from "./tokens";
+import { pad, type Mark } from "@/lib/pad";
+import { inner } from "@/lib/pictures/svg";
+import { draw, type Drawing, type Item } from "./spec";
+import widths from "./widths.json" with { type: "json" };
 
-// The pictures inside a lesson. Each is drawn twice, for a wide page and for a phone, at the size it's shown: words and lines
-// are the same size everywhere, and things move to where there's room.
+export type { Drawing, Drawings, Item } from "./spec";
 
-export type Drawings = Record<string, { alt: string; draw: (p: Pad, narrow: boolean) => void }>;
-export const ROOM = { wide: 720, narrow: 360 } as const;
+/** how wide a drawing's sheet is, in pixels: on a page, on a phone, and on the card in a contents list */
+export const ROOM = { wide: 720, narrow: 360, card: 400 } as const;
 
-const ALL: Record<string, Drawings> = { tokens: TOKENS };
-
-export const hasHero = (slug: string) => !!ALL[slug];
-
-const bottom = (marks: Mark[]) => {
-  let [t, b] = [Infinity, -Infinity];
-  for (const m of marks) {
-    const ys = "d" in m ? m.d.match(/-?\d+(\.\d+)?/g)!.map(Number).filter((_, i) => i % 2) : [m.at[1] - m.size * 0.95, m.at[1] + m.size * 0.35];
-    t = Math.min(t, ...ys);
-    b = Math.max(b, ...ys);
+/** how wide a line of handwriting is */
+export const wide = (text: string, size: number) => [...text].reduce((w, c) => w + ((widths as Record<string, number>)[c] ?? 0.8), 0) * size;
+/** the room a mark takes: left, right, top, bottom */
+export function room(m: Mark): [number, number, number, number] {
+  if (!("d" in m)) {
+    const w = wide(m.text, m.size);
+    const l = m.at[0] - (m.anchor === "start" ? 0 : m.anchor === "end" ? w : w / 2);
+    return [l, l + w, m.at[1] - m.size * 0.8, m.at[1] + m.size * 0.28];
   }
-  return [Math.floor(t - 4), Math.ceil(b - t + 8)];
-};
-
-export function drawing(name: string) {
-  const [lesson, key] = name.split("/");
-  const d = ALL[lesson]?.[key];
-  if (!d) throw new Error(`<Drawing name="${name}">: no such drawing (lib/drawings/)`);
-  const make = (narrow: boolean) => {
-    const p = pad(name);
-    d.draw(p, narrow);
-    const [y, h] = bottom(p.marks);
-    return { box: `0 ${y} ${narrow ? ROOM.narrow : ROOM.wide} ${h}`, inner: inner(p.marks), marks: p.marks };
-  };
-  return { alt: d.alt, wide: make(false), narrow: make(true) };
+  const v = m.d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  let [l, r, t, b] = [Infinity, -Infinity, Infinity, -Infinity];
+  v.forEach((n, i) => (i % 2 ? ((t = Math.min(t, n)), (b = Math.max(b, n))) : ((l = Math.min(l, n)), (r = Math.max(r, n)))));
+  return [l, r, t, b];
 }
+
+/** one version of a drawing: its marks, and the top and height of what's drawn (the width is always the sheet's) */
+export function sheet(items: readonly Item[], name: string, lit?: string) {
+  const p = pad(name);
+  draw(p, items, lit);
+  const all = p.marks.map(room);
+  const top = Math.floor(Math.min(...all.map((r) => r[2])) - 5);
+  const height = Math.ceil(Math.max(...all.map((r) => r[3])) - top + 5);
+  return { marks: p.marks, top, height };
+}
+/** the same as an SVG */
+export function svg(items: readonly Item[], name: string, width: number, lit?: string) {
+  const { marks, top, height } = sheet(items, name, lit);
+  return { box: `0 ${top} ${width} ${height}`, inner: inner(marks) };
+}
+/** what a phone gets: its own version, or the wide one if that already fits */
+export const forPhone = (d: Drawing) => d.narrow ?? d.wide;

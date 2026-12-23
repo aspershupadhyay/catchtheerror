@@ -39,8 +39,8 @@ export const BLOCKS = [
   {
     name: "Drawing",
     tag: "Drawing",
-    use: "One of the lesson's own pictures from lib/drawings/, by name. It says everything in the drawing, so it has no title and no caption.",
-    snippet: '<Drawing name="tokens/stack" />\n\n',
+    use: "One of the lesson's own drawings, by name. It says everything in the drawing, so it has no title and no caption. lit picks one part of it out and turns the rest grey.",
+    snippet: '<Drawing name="hero" />\n\n',
   },
   {
     name: "Glue the letters",
@@ -295,17 +295,31 @@ export type TemplateName = keyof typeof TEMPLATES;
 const first = (body: string, tag: string) => (tag === "```" ? body.search(/^```(?!output|text|diff)/m) : body.search(new RegExp(`<${tag}\\b`)));
 const has = (body: string, part: Part) => part.any.some((t) => first(body, t) >= 0);
 
-const OPENING = "Say what the thing is, in one or two plain sentences.\n\nThen the real-life example that the whole lesson is taught with, as in the picture.\n\n";
+/** how a lesson is told (docs/writing-lessons.md): the simplest thing first, let it break, and what's left is the real thing */
+const OPENING = [
+  "Say what the thing is and what it does, in two or three plain sentences.",
+  "Then what knowing it explains: two or three things everybody has met and nobody told them why.",
+  "## The simplest thing that could work",
+  "Show it with one example from ordinary life, and let it break.",
+  "## What comes next",
+  "Fix what broke. If that breaks as well, all the better: the real thing is what's left.",
+];
+const ENDING = [
+  "## Where it goes wrong",
+  "What people run into, and what to do about it.",
+  "## What's getting better",
+  "What has changed lately, and what still isn't solved. The last sentence hands them to the next lesson.",
+];
 
 /** A new lesson of this kind, with what it can't do without in place and nothing written yet. */
 export function starter(kind: TemplateName) {
   const block = (tag: string) => BLOCKS.find((b) => b.tag === tag)!.snippet;
-  return OPENING + TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("") + "## In short\n\n- The first thing to keep.\n- The second.\n- The third.\n\n## Your turn\n\n" + block("Try").repeat(3);
+  return `${OPENING.join("\n\n")}\n\n${TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("")}${ENDING.join("\n\n")}\n\n## Your turn\n\n${block("Try").repeat(3)}`;
 }
 
 // The example sentences the blocks come with, so one that nobody replaced can be found again
 const EXAMPLES = [
-  OPENING.trim(),
+  ...[...OPENING, ...ENDING].filter((x) => !x.startsWith("## ")),
   ...BLOCKS.flatMap((b) => b.snippet.split(/["\n]|<[^>]*>/)).map((x) => x.trim()).filter((x) => x.length > 18 && /^[A-Z][a-z]* .* /.test(x)),
 ];
 
