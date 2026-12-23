@@ -70,7 +70,7 @@ function ThemeChoices() {
 
 function SearchButton() {
   return (
-    <button type="button" className="underline" onClick={() => dispatchEvent(new Event("cte:search"))}>
+    <button type="button" data-search className="underline" onClick={() => dispatchEvent(new Event("cte:search"))}>
       Search the site
     </button>
   );
