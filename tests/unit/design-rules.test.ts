@@ -3,6 +3,7 @@ import { globSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contrast, HUES, oklchHex, toneHex } from "@/lib/color";
 import { SKETCHES, type Sketch } from "@/lib/content-schema";
+import { slim } from "@/lib/draw";
 import { SHEET, sketch } from "@/lib/sketches";
 
 // The design rules in docs/design-system.md, enforced.
@@ -82,6 +83,23 @@ describe("the drawings", () => {
         expect(v, m.d.slice(0, 60)).toBeGreaterThanOrEqual(-4);
         expect(v, m.d.slice(0, 60)).toBeLessThanOrEqual((i % 2 ? SHEET.h : SHEET.w) + 4);
       });
+    }
+  });
+  it.each(Object.keys(SKETCHES) as Sketch[])("%s is the same drawing in fewer letters", (name) => {
+    for (const m of sketch(name)) {
+      if (!("d" in m)) continue;
+      const small = slim(m.d);
+      expect(small).not.toMatch(/NaN|undefined/);
+      expect(small.length).toBeLessThan(m.d.length);
+      // walk both: the pen ends every stroke in the same place, to a tenth of a unit
+      const ends = [...m.d.matchAll(/[MLCQ]([^MLCQZ]*)/g)].map((x) => x[1].trim().split(/[\s,]+/).slice(-2).map(Number));
+      let at = [0, 0];
+      const walked = [...small.matchAll(/([mlcq])([^mlcqz]*)/g)].map((x) => {
+        const v = x[2].match(/-?(\d+\.?\d*|\.\d+)/g)!.map(Number).slice(-2);
+        return (at = [at[0] + v[0], at[1] + v[1]]);
+      });
+      expect(walked.length).toBe(ends.length);
+      walked.forEach((w, i) => w.forEach((v, k) => expect(Math.abs(v - ends[i][k])).toBeLessThan(0.11)));
     }
   });
   it("comes out the same every time", () => {

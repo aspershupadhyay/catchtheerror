@@ -1,3 +1,4 @@
+import { preload } from "react-dom";
 import type { Metadata } from "next";
 import JsonLd from "@/components/JsonLd";
 import Sketch from "@/components/Sketch";
@@ -22,6 +23,8 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
+  // the drawing on the first screen is written in this, and a late font would move it
+  preload("/fonts/excalifont-v1.woff2", { as: "font", type: "font/woff2", crossOrigin: "" });
   const course = mainPlan();
   const others = OPEN.filter((p) => p.slug !== course.slug);
   return (

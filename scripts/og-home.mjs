@@ -15,7 +15,8 @@ await page.evaluate(() => document.fonts.ready);
 await page.evaluate(() => {
   const css = document.createElement("style");
   css.textContent = `.site-bar > :not(:first-child), .hero .go-row, .next-word figcaption { display: none !important; }
-    .hero { padding-top: 34px !important; }`;
+    .hero ~ * { visibility: hidden !important; }
+    .hero { padding-top: 60px !important; }`;
   document.head.append(css);
 });
 await page.waitForTimeout(900);

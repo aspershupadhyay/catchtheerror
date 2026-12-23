@@ -151,14 +151,16 @@ export function slim(d: string) {
   let [x, y] = [0, 0]; // where the pen really is after rounding, so the rounding never adds up
   const r = (v: number) => Math.round(v * 10) / 10;
   const write = (v: number) => (v < 0 ? "-" : " ") + String(Math.abs(v)).replace(/^0\./, ".");
-  return d.replace(/([MLC])([^MLCZ]*)|Z/g, (all, op: string, rest: string) => {
+  const pairs: Record<string, number> = { M: 1, L: 1, Q: 2, C: 3 }; // how many points each command takes; the last is where it ends
+  return d.replace(/([A-Y])([^A-Z]*)|Z/g, (_, op: string, rest: string) => {
     if (!op) return "z";
+    if (!pairs[op]) throw new Error(`slim() can't shorten a path with ${op} in it`);
     const v = rest.trim().split(/[\s,]+/).map(Number);
     let out = op.toLowerCase();
     for (let i = 0; i < v.length; i += 2) {
       const [dx, dy] = [r(v[i] - x), r(v[i + 1] - y)];
       out += write(dx) + write(dy);
-      if (op !== "C" || i % 6 === 4) [x, y] = [r(x + dx), r(y + dy)];
+      if ((i / 2 + 1) % pairs[op] === 0) [x, y] = [r(x + dx), r(y + dy)];
     }
     return out.replace(/^(.) /, "$1");
   });
