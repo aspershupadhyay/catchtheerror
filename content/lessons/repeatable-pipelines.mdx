@@ -2,7 +2,7 @@ export const meta = {
   slug: "repeatable-pipelines",
   title: "How to build a pipeline you can rerun with one command",
   description:
-    "Write down the steps from raw data to a score, what each one reads and what it makes. Then one command reruns everything, or only what changed.",
+    "Describe each step by what it reads and what it makes, and let DVC run them in order and skip whatever hasn’t changed.",
   question: "How do you rerun everything with one command?",
   answer:
     "Cut the work into stages, and write down for each one the command, the files it reads and the files it makes. A tool such as DVC can then run them in the right order, and skip any stage whose inputs haven’t changed since last time.",
@@ -12,34 +12,21 @@ export const meta = {
     "work out why a stage was skipped when you didn’t expect it",
   ],
   template: "build",
-  myth: "The code’s on GitHub, so anybody can repeat it.",
-  minutes: 7,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Pipelines",
   cover: { art: "route", tone: "sage", title: "Pipelines", kicker: "one command, same answer" },
 };
 
-<Story when="September 2019" source="Are We Really Making Much Progress?" href="https://arxiv.org/abs/1907.06902">
-Three researchers collected 18 new methods for recommending things: films, songs, what to buy next. Each had been published at one of the best conferences. They set out to run every one of them again, with the original code and data, and where something was missing they wrote to all the authors and waited 30 days.
-
-They got 7 of the 18 to work. When they tuned some simple old methods just as carefully, those often beat 6 of the 7.
-</Story>
-
-The other eleven weren’t necessarily wrong. They weren’t **reproducible**: nobody else could get the same answer from what was there, so nobody could tell. The code was missing, or it was a skeleton with the important parts left out, or the data was there and nobody had said which half was for testing.
-
-Our project would fail the same way. There’s an order to it now, check, prepare, train, score, and the only place that order is written down is your head. Steps written down so that a computer can run them in order are called a **pipeline**.
-
-<Guess
-  question="Our work has three stages: prepare the names, train the model, score it. We change one setting, the number of training steps. Which stages really need to run again?"
-  options={["All three, to be safe", "Train and score", "Only train"]}
-  answer={1}
-  explain="Preparing the names doesn’t use that setting, so it would make exactly the same file again. Scoring doesn’t use it either, but it reads the model, and the model’s about to change. So a stage has to run if anything it reads has changed, including what another stage makes for it."
-/>
+A **pipeline** is the list of steps that turn raw data into a score, written down so that a computer can run them in order. One command reruns all of it, or only the steps that a change touches. And somebody who has never seen your project can get the same answer as you, which is what people mean when they call work **reproducible**.
 
 ## Cut the work into stages
 
-A stage is one command that reads some files and makes others. Ours are three small programs. They need `check.py`, `model.py` and the other files from the last few lessons beside them, so run them in your project’s folder.
+Our project has an order to it by now. Check the names, take out the hidden ones, train, score. Change a setting and forget to train again, and the score on your screen belongs to the old model. Nothing will tell you.
+
+So cut the work into **stages**. A stage is one command that reads some files and makes others. Ours are three small programs, round a small model that learns from 1,280 dinosaur names. They need `check.py`, `model.py` and the other files from the last few lessons beside them, so run them in your project’s folder.
 
 ```python file=prepare.py run=no
 import sys
@@ -129,8 +116,10 @@ stages:
     { name: "scores.json", note: "One number. This is the file people will look at, so it goes in Git." },
   ]}
   open={3}
-  caption="The blue boxes are stages and the rest are files. Follow the arrows down from anything you change, and that’s what has to run."
+  caption="Three stages, and the files that pass between them. Start at anything you change and follow it down, and that’s what has to run."
 />
+
+The rule for what has to run again is short. A stage runs if anything it reads has changed, including what another stage makes for it. Change the number of training steps, and prepare can be skipped, because it doesn’t use that setting. Train has to run. Score doesn’t use the setting either, but it reads the model, and the model’s about to change.
 
 ## Run it, then rerun only what changed
 
@@ -173,7 +162,7 @@ Path         Metric    HEAD    workspace    Change
 scores.json  score     1.864   1.844        -0.02
 ```
 
-A little better, for twice the training. We’ll look into settings properly [next](/learn/ai/tracking-experiments), so put it back to 1200 and run it once more. This is the clever bit:
+A little better, for twice the training. Put it back to 1200 and run it once more:
 
 ```console
 $ dvc repro
@@ -193,35 +182,17 @@ It has seen those inputs before. It kept the model they made, and handed it back
     { name: "2,400 steps", spans: [{ from: 0, to: 7.2, says: "train", is: "key" }, { from: 7.2, to: 10, says: "score" }] },
     { name: "Back to 1,200", spans: [] },
   ]}
-  caption="Processor time, measured, without the few seconds DVC takes to look round. The empty rows are the point. Prepare is the sliver at the very start."
+  caption="Processor time, measured, without the few seconds DVC takes to look round. Two of the four runs took no time at all, because nothing had to be worked out again. Prepare takes about a twentieth of a second, at the very start of the first run."
 />
 
-<Key>Write down every step, what it reads and what it makes. Then one command can rerun all of it, or just the part that a change touches.</Key>
+This pays off when a colleague asks for last spring’s model with one thing different. You check out last spring’s commit, change it, and type one command.
 
-<Mistake title="“The code’s on GitHub, so anybody can repeat it.”">
-Code is the part people remember. To get the same answer somebody also needs the same data, the same split into training and test, the settings, the versions of the libraries, and the order to run things in. And check that the code’s really there: some of those eleven papers had published only a skeleton of it.
-</Mistake>
+## When a stage is skipped and it shouldn’t be
 
-<AtWork>
-Pipelines earn their keep when a colleague asks for last spring’s model with one thing different. You check out last spring’s commit, change it, and type one command before lunch.
+Look at its `deps`. DVC can only watch what you’ve told it about. We took `letters.py` off the list for `train`, changed the file, and DVC skipped the training. When in doubt, `dvc repro --force` runs everything.
 
-If a stage gets skipped when you know it shouldn’t have, look at its `deps`. We took `letters.py` off the list for `train`, changed the file, and DVC skipped the training. It can only watch what you’ve told it about. When in doubt, `dvc repro --force` runs everything. (An older tool, make, works in much the same way, but it looks at when a file was changed and not at what’s in it.)
-</AtWork>
+It works the other way round too. Change `score.py` so it prints more nicely, and score runs again even though the number comes out the same, because DVC can’t know that until it has run it. If another stage came after and read `scores.json`, that one would be skipped, because the file wouldn’t have changed. (An older tool, make, works in much the same way, but it looks at when a file was changed and not at what’s in it.)
 
-<Quiz
-  question="You change `score.py` so it prints more nicely. The number it works out is the same. What does `dvc repro` run?"
-  options={[
-    "Everything, because some code changed",
-    "Only score",
-    "Nothing, because the answer will be the same",
-  ]}
-  answer={1}
-  explain="`score.py` is on the list for score and for nothing else, so prepare and train are skipped. DVC can’t know the answer will come out the same until it has run it. If another stage came after, and read `scores.json`, that one would be skipped, because the file wouldn’t have changed."
-/>
+People often think that putting the code on GitHub is enough for anybody to repeat their work. To get the same answer somebody also needs the same data, the same split into training and test, the settings, the versions of the libraries, and the order to run things in. All of that is now written down in your project’s folder.
 
-<Sources>
-- Maurizio Ferrari Dacrema, Paolo Cremonesi and Dietmar Jannach, [Are We Really Making Much Progress?](https://arxiv.org/abs/1907.06902) (2019): 18 methods, 7 that ran, 30 days, and what counted as repeatable.
-- DVC, [Get Started: Data Pipelines](https://dvc.org/doc/start/data-pipelines/data-pipelines): stages, dvc.yaml, dvc.lock and dvc repro.
-- [The manual page for make](https://man7.org/linux/man-pages/man1/make.1.html): the older tool, and how it goes by the time a file was last changed.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The runs and the times are ours.
-</Sources>
+What the pipeline can’t do is remember. `scores.json` holds one score, the last one. Try a dozen settings in an afternoon and it’ll run them all without a mistake, and by the evening you won’t know which of them gave the best one.

@@ -58,24 +58,32 @@ describe("house rules", () => {
   it("tells a thin lesson what's missing", () => {
     const rules = houseRules({ description: "x".repeat(200), minutes: 1 }, "Just one paragraph.");
     const failing = rules.filter((r) => !r.ok).map((r) => r.id);
-    expect(failing).toEqual(expect.arrayContaining(["description", "sections", "belief", "key", "quiz", "sources", "cover", "story", "guess"]));
-    expect(lessonStats("## A\n\n## B\n\n<Sources>\n- one [a](https://a.test)\n- two\n</Sources>")).toMatchObject({ sections: 2, sources: 2, links: 1 });
+    expect(failing).toEqual(expect.arrayContaining(["description", "opening", "see", "sections"]));
+    expect(lessonStats("## A\n\n<Bars />\n\n## B\n\n<TokenCost />")).toMatchObject({ sections: 2, visuals: 1, labs: 1 });
   });
 });
 
 describe("lesson templates", () => {
   const kinds = Object.keys(TEMPLATES) as TemplateName[];
-  it.each(kinds)("an empty %s lesson has every part, in order", (kind) => {
-    const failing = houseRules({ template: kind, minutes: 5, description: "x", cover: {} }, starter(kind))
+  it.each(kinds)("an empty %s lesson has everything it can't do without", (kind) => {
+    const failing = houseRules({ template: kind, minutes: 5, description: "x" }, starter(kind))
       .filter((r) => !r.ok)
       .map((r) => r.id);
     // what's left is the writing
-    expect(failing.filter((x) => !["sections", "belief", "examples"].includes(x))).toEqual([]);
+    expect(failing.filter((x) => !["sections", "examples"].includes(x))).toEqual([]);
     expect(failing).toContain("examples");
   });
-  it("notices parts in the wrong order", () => {
-    const [story, quiz] = [BLOCKS.find((b) => b.tag === "Story")!.snippet, BLOCKS.find((b) => b.tag === "Quiz")!.snippet];
-    expect(houseRules({ template: "idea" }, quiz + story).find((r) => r.id === "order")!.ok).toBe(false);
+  it("won't have a box, a heading or a picture before the first sentence", () => {
+    const ok = (body: string) => houseRules({ template: "idea" }, body).find((r) => r.id === "opening")!.ok;
+    const first = "A derivative is a speed: it says how fast one number changes when you move another.";
+    expect(ok(`${first}\n\n## Next`)).toBe(true);
+    for (const before of ["## A heading\n\n", "<Bars rows={[]} />\n\n"]) expect(ok(before + first)).toBe(false);
+    expect(ok("Too short.\n\nThen more.")).toBe(false);
+  });
+  it("won't have the old boxes back", () => {
+    const rule = houseRules({ template: "idea" }, "<Quiz question=\"?\" />\n\n<Key>Remember this.</Key>").find((r) => r.id === "retired")!;
+    expect(rule.ok).toBe(false);
+    expect(rule.hint).toContain("<Quiz>");
   });
 });
 
@@ -166,31 +174,31 @@ describe("content operations (against a fake GitHub)", () => {
       field: "data",
       outcomes: ["say what an index does", "read a query plan", "choose where to keep something"],
       start: "Nothing. Having used a spreadsheet helps.",
-      dino: "stegosaurus",
+      sketch: "table",
       tone: "clay",
       art: "stack",
       position: 2,
     });
     expect(r.draft).toBe(1);
     const files = written(gh);
-    expect(JSON.parse(files["content/courses/databases.json"]!)).toMatchObject({ slug: "databases", field: "data", dino: "stegosaurus", tone: "clay", cover: { art: "stack" } });
+    expect(JSON.parse(files["content/courses/databases.json"]!)).toMatchObject({ slug: "databases", field: "data", sketch: "table", tone: "clay", cover: { art: "stack" } });
     expect(JSON.parse(files["content/library.json"]!).courses[1]).toBe("databases");
     expect(gh.prs[0].body).toContain("Nothing is live until this is published");
   });
 
-  it("keeps what each layer's AI says when a course is replanned", async () => {
-    const before = snapshot.courses.ai.modules as Parameters<typeof content.keepLayers>[0];
+  it("keeps each part's drawing when a course is replanned", async () => {
+    const before = snapshot.courses.ai.modules as Parameters<typeof content.keepExtras>[0];
     // a plan that only names the parts, the way Claude sends one
     const plain = before.map(({ title, blurb, lessons }) => ({ title, blurb, lessons }));
-    expect(content.keepLayers(before, plain)).toEqual(before);
-    const [a, b] = content.keepLayers(before, [{ ...plain[1], says: "{Moo}." }, { ...plain[2], title: "A new name" }]);
-    expect(a).toMatchObject({ says: "{Moo}.", dino: before[1].dino });
-    expect(before[2].says).toBeTruthy();
-    expect(b.says).toBeUndefined(); // a renamed part is a new layer
+    expect(content.keepExtras(before, plain)).toEqual(before);
+    const [a, b] = content.keepExtras(before, [{ ...plain[1], side: true }, { ...plain[2], title: "A new name" }]);
+    expect(a).toMatchObject({ side: true, sketch: before[1].sketch });
+    expect(before[2].sketch).toBeTruthy();
+    expect(b.sketch).toBeUndefined(); // a renamed part is a new one
   });
 
   it("keeps colour and cover decisions to editors", async () => {
-    await expect(content.createCourse(env, writer, { title: "x", short: "x", tagline: "x", description: "x", field: "ai", outcomes: [], start: "x", dino: "x", tone: "sky", art: "plain" })).rejects.toThrow(/editor/);
+    await expect(content.createCourse(env, writer, { title: "x", short: "x", tagline: "x", description: "x", field: "ai", outcomes: [], start: "x", sketch: "code", tone: "sky", art: "plain" })).rejects.toThrow(/editor/);
     await expect(content.setCover(env, writer, "web", { art: "stack" })).rejects.toThrow(/editor/);
     await expect(content.updateLibrary(env, writer, { goals: [] })).rejects.toThrow(/editor/);
     await expect(content.saveCourse(env, writer, "web", { ...snapshot.courses.web, field: "ai" } as never)).rejects.toThrow(/editor/);
@@ -230,7 +238,7 @@ describe("content operations (against a fake GitHub)", () => {
     await content.writeLesson(env, writer, {
       course: "web",
       part: 1,
-      meta: { title: planned.planned, short: "DNS", description: "How a name like example.com becomes an address your computer can reach, and why it is usually instant.", question: "How does a name become an address?", answer: "Your computer asks a DNS server, which looks the name up and sends back a number.", learn: ["say what DNS does", "work out when it’s the thing that broke"], template: "idea", seo: "", myth: "The browser finds sites by name.", minutes: 8, level: "Starter" },
+      meta: { title: planned.planned, short: "DNS", description: "How a name like example.com becomes an address your computer can reach, and why it is usually instant.", question: "How does a name become an address?", answer: "Your computer asks a DNS server, which looks the name up and sends back a number.", learn: ["say what DNS does", "work out when it’s the thing that broke"], template: "idea", seo: "", minutes: 8, level: "Starter" },
       body,
     });
     const files = written(gh);
@@ -290,7 +298,8 @@ describe("MCP server", () => {
   it("tells Claude how each kind of lesson goes, with one to fill in", async () => {
     const guide = JSON.parse((await rpc("w", "tools/call", { name: "writing_guide", arguments: {} })).body.result.content[0].text);
     expect(Object.keys(guide.templates)).toEqual(["idea", "build", "case"]);
-    expect(guide.templates.case.start).toContain("<Story");
+    expect(guide.templates.case.start).toMatch(/^Say what the thing is/);
+    expect(guide.blocks.map((b: { tag: string }) => b.tag)).not.toContain("Quiz");
   });
   it("refuses a tool above the role, and a removed person outright", async () => {
     const r = await rpc("w", "tools/call", { name: "publish_draft", arguments: { number: 1, confirm: true } });

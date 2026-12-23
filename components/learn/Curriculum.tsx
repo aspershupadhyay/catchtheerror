@@ -3,65 +3,82 @@
 import { useEffect, useRef } from "react";
 import Link from "@/components/SmartLink";
 import { useDone } from "@/components/learn/progress";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import { Tick } from "@/components/site/Parts";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
 
-// The course beside every lesson: a line for each layer, and under the one you're in its lessons, each with the same bone
-// as in the course's hole (yellow to dig, cream once you have it). A course can have 200 lessons, so the others stay on the
-// course's own page, one tap away.
+// The course beside every lesson: only the part you're in. The way back to the whole course is over it and the next part is
+// under it. A course can have 200 lessons, and a list of all of them beside the text is a wall, not a map.
 
-export type RailLayer = { id: string; title: string; href: string; lessons: { slug: string; short: string; href: string }[] };
-type Props = { title: string; href: string; layers: RailLayer[]; current: string };
+export type Rail = {
+  course: { title: string; href: string; parts: number };
+  part: { title: string; href: string; lessons: { slug: string; short: string; href?: string; minutes?: number }[] };
+  next?: { title: string; href: string };
+};
 
-export default function Curriculum({ title, href, layers, current }: Props) {
+export default function Curriculum({ rail, current }: { rail: Rail; current: string }) {
   const done = useDone();
   const nav = useRef<HTMLElement>(null);
-  // the list scrolls inside its own column: start it where you are, without moving the page
+  const t = copy.lesson;
+  const { course, part, next } = rail;
+  // on a short window, start the list where you are, without moving the page
   useEffect(() => {
     const here = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
     const box = nav.current?.closest<HTMLElement>(".rd-toc");
     if (!here || !box) return;
-    const at = (el: Element) => el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-    const top = at(here) - box.clientHeight * 0.45;
-    // from the top of a whole line, never through the middle of one
-    const line = [...box.querySelectorAll(".parts > li, .parts ol > li")].findLast((li) => at(li) <= top);
-    box.scrollTop = line ? at(line) : 0;
+    const at = here.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (at > box.clientHeight - 80) box.scrollTop = at - box.clientHeight * 0.45;
   }, [current]);
+  const read = part.lessons.filter((l) => done.includes(l.slug)).length;
   return (
-    <nav ref={nav} aria-label="Course" className="rd-course">
-      <Link href={href} className="title">
-        {title}
+    <nav ref={nav} aria-label="Course" className="rail">
+      <Link href={course.href} className="up">
+        {course.title}
       </Link>
-      <ol className="parts">
-        {layers.map((layer) => (
-          <li key={layer.id} className={layer.lessons.length ? "here" : undefined}>
-            <Link href={layer.href} className="part">
-              {layer.title}
-            </Link>
-            {layer.lessons.length ? (
-              <>
-                <p className="facts">{fill(copy.lesson.rail, { done: layer.lessons.filter((l) => done.includes(l.slug)).length, ready: layer.lessons.length })}</p>
-                <ol>
-                  {layer.lessons.map((l) => {
-                    const read = done.includes(l.slug);
-                    return (
-                      <li key={l.slug}>
-                        <Link href={l.href} aria-current={l.slug === current ? "page" : undefined}>
-                          <i className={read ? "read" : undefined} />
-                          <span>
-                            {l.short}
-                            {read ? <span className="sr-only">, read</span> : null}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </>
-            ) : null}
-          </li>
-        ))}
+      <Link href={part.href} className="part">
+        {part.title}
+      </Link>
+      {/* how far you are through the part, as a line being gone over with a pen */}
+      <p className="far">
+        <span style={{ inlineSize: `${(read / part.lessons.length) * 100}%` }} aria-hidden="true" />
+        <em>{fill(t.rail, { done: read, of: part.lessons.length })}</em>
+      </p>
+      <ol>
+        {part.lessons.map((l) => {
+          const ticked = done.includes(l.slug);
+          return (
+            <li key={l.slug}>
+              {l.href ? (
+                <Link href={l.href} aria-current={l.slug === current ? "page" : undefined}>
+                  {l.short}
+                </Link>
+              ) : (
+                <span>{l.short}</span>
+              )}
+              <b aria-hidden="true" />
+              <em>
+                {ticked ? (
+                  <>
+                    <Tick />
+                    <span className="sr-only">{copy.course.read}</span>
+                  </>
+                ) : l.minutes ? (
+                  l.minutes
+                ) : (
+                  ""
+                )}
+                {!ticked && l.minutes ? <span className="sr-only"> minutes</span> : null}
+              </em>
+            </li>
+          );
+        })}
       </ol>
+      {next ? (
+        <Link href={next.href} className="after">
+          <small>{t.after}</small>
+          {next.title}
+        </Link>
+      ) : null}
     </nav>
   );
 }

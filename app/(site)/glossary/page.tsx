@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import WordList from "@/components/dig/WordList";
+import WordList from "@/components/site/WordList";
 import JsonLd from "@/components/JsonLd";
-import copy from "@/content/dig.json";
+import copy from "@/content/words.json";
 import { lessonBySlug } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
 import { breadcrumbs, graph } from "@/lib/seo";
@@ -21,9 +21,9 @@ export default function Words() {
   });
   return (
     <>
-      <section className="words">
+      <section className="wrap top glossary">
         <h1>{copy.words.title}</h1>
-        <p>{copy.words.lead}</p>
+        <p className="lead">{copy.words.lead}</p>
         <WordList words={words} />
       </section>
       <JsonLd

@@ -2,7 +2,7 @@ export const meta = {
   slug: "saving-a-model",
   title: "How to save a model and carry on training later",
   description:
-    "Stop training at bedtime and carry on tomorrow as if you’d never stopped. What has to go in the file, and why opening somebody else’s can be dangerous.",
+    "What has to go in the file so that tomorrow’s run picks up where tonight’s stopped, and how to open a stranger’s model without running their code.",
   question: "How do you stop training tonight and carry on tomorrow?",
   answer:
     "Save the weights, what the optimizer remembers, and which step you’d got to. Load all three and training goes on exactly where it was. To share a model you only need the weights, and a safetensors file holds those and nothing that can run.",
@@ -12,33 +12,20 @@ export const meta = {
     "open a stranger’s model without letting it run anything",
   ],
   template: "build",
-  myth: "A model file is only numbers, so it can’t do any harm.",
-  minutes: 7,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Saving a model",
   cover: { art: "exchange", tone: "lilac", title: "Save", kicker: "stop tonight, carry on tomorrow" },
 };
 
-<Story when="February 2024" source="JFrog’s security team" href="https://jfrog.com/blog/data-scientists-targeted-by-malicious-hugging-face-ml-models-with-silent-backdoor/">
-JFrog, a software company, scans the models that people share on Hugging Face. It said it had found around a hundred that did something harmful.
+A **checkpoint** is a file with everything a training run needs to carry on. Save one tonight, and tomorrow the run goes on as if you’d never stopped it. Leave something out, and it comes back worse than you left it. Open one from a stranger, and it may do something to your computer.
 
-One had been uploaded by a new user called baller423. You didn’t have to use it. If you opened the file, it connected your computer to a stranger’s and let them type commands on it. That computer’s address belonged to a research network in South Korea, so it may have been somebody’s experiment. It would have worked all the same.
-</Story>
-
-A saved model is a file, and there are two ways to get that file wrong. You can put too little in it, so that training can’t carry on. Or you can let it hold too much, like the one above. The first is easy to do by accident with the AI that writes [dinosaur names](/learn/ai/pytorch-workflow).
-
-<Guess
-  question="It’s bedtime, and training is three quarters done. You save the weights and switch off. Tomorrow you load them and set the last quarter going. What does the loss do?"
-  options={["Carries on from where it was", "Jumps up, and ends the run worse than it was at bedtime", "Goes back to where it was on the first night"]}
-  answer={1}
-  explain="It was 1.840 when we stopped. Five steps into the morning it was 1.913, and by the end it had only got back to 1.870. All the weights were there. Something else wasn’t."
-/>
-
-## What a checkpoint has to contain
+Here’s what leaving something out looks like. We trained a small model that writes names, one letter at a time, from a list of 1,280 dinosaur names. We stopped it at step 1,500 of 2,000 and restarted it twice, once from everything it needs and once from its weights alone.
 
 <LineChart
-  label="Our AI’s loss on names it has never seen"
+  label="Loss on names the model has never seen"
   series={[
     { name: "saved everything", data: [[1000, 1.849], [1050, 1.856], [1100, 1.847], [1150, 1.853], [1200, 1.842], [1250, 1.844], [1300, 1.847], [1350, 1.838], [1400, 1.836], [1450, 1.836], [1500, 1.84], [1505, 1.84], [1510, 1.84], [1550, 1.838], [1600, 1.837], [1650, 1.837], [1700, 1.834], [1750, 1.834], [1800, 1.835], [1850, 1.835], [1900, 1.835], [1950, 1.835], [2000, 1.835]] },
     { name: "saved the weights and nothing else", data: [[1500, 1.84], [1502, 1.884], [1505, 1.913], [1510, 1.895], [1550, 1.869], [1600, 1.887], [1650, 1.891], [1700, 1.885], [1750, 1.894], [1800, 1.899], [1850, 1.913], [1900, 1.892], [1950, 1.911], [2000, 1.87]] },
@@ -48,30 +35,36 @@ A saved model is a file, and there are two ways to get that file wrong. You can 
   digits={2}
   from={1.8}
   to={1.95}
-  note={{ at: 1500, text: "Lights out" }}
-  caption="With everything saved, there’s no sign that it ever stopped. Both lines trained on the same examples in the same order, so only the missing numbers differ."
+  note={{ at: 1500, text: "Stopped here" }}
+  caption="With everything saved, there’s no sign that it ever stopped. Both runs trained on the same examples in the same order, so only the missing numbers differ. Lower is better."
 />
 
-By step 1,500 the [learning rate](/learn/ai/learning-rate) had shrunk to a seventh of where it began, because near the end you want small, careful steps. But the file didn’t say it was step 1,500. So in the morning the loop started counting from zero, at full speed, and knocked the network out of the good place it had found.
+With only the weights, the loss jumps from 1.840 to 1.913 in five steps. By the end it has got back to 1.870, which is worse than when it stopped. All the weights were there. Something else wasn’t.
 
-[Adam](/learn/ai/optimizers) has a memory too: two running averages for every weight. People call it the **optimizer state**. We tried leaving things out one at a time.
+## What a checkpoint has to contain
+
+By step 1,500 the [learning rate](/learn/ai/learning-rate) had shrunk to a seventh of where it began, because near the end you want small, careful steps. But the file didn’t say it was step 1,500. So the loop started counting from zero, at full speed, and knocked the network out of the good place it had found.
+
+[Adam](/learn/ai/optimizers) has a memory too: two running averages for every weight, known as the **optimizer state**. We tried leaving things out one at a time.
 
 <DataTable
   cols={["In the file", "How many numbers", "Leave it out, and the run ends at"]}
   rows={[
     ["The weights", "3,571", "nowhere: there’s no model"],
     ["Adam’s memory", "7,142", "1.834, no harm done here"],
-    ["The step", "1", "1.874, worse than at bedtime"],
+    ["The step", "1", "1.874, worse than when it stopped"],
   ]}
   mark={2}
-  caption="With all three it ends at 1.835. After the weights, it’s the smallest thing in the file that made the difference here."
+  caption="We ran each one to step 2,000. With all three it ends at 1.835. After the weights, it’s the smallest thing in the file that made the difference here."
 />
 
-People call a file like this a **checkpoint**. There’s one thing it doesn’t hold: what the network looks like, known as its **architecture**. Keep the program that builds it, or the numbers won’t have anywhere to go.
+That’s worth knowing when a run dies and all you’ve got is the weights from step 9,000 of 10,000. Load them and set the step to 9,000 by hand, so the learning rate picks up where it was. Adam starts its averages afresh, corrects for having seen so little, and is soon back to normal.
+
+One thing a checkpoint doesn’t hold is what the network looks like, called its **architecture**. Keep the program that builds it, or the numbers won’t have anywhere to go.
 
 ## Save tonight and carry on tomorrow
 
-Here’s the network and its training, the same as before. The examples for each step are picked using the step’s own number, so step 1,501 gets the same ones whether or not anybody slept. If your loop draws from one long run of random numbers, save `torch.get_rng_state()` as well.
+Here’s the network and its training. The names are in [dinosaurs.txt](/lessons/dinosaurs.txt), taken from the Paleobiology Database (CC BY 4.0). The examples for each step are picked using the step’s own number, so step 1,501 gets the same ones whether or not you stopped before it. If your loop draws from one long run of random numbers, save `torch.get_rng_state()` as well.
 
 <CodeTabs>
 
@@ -123,7 +116,7 @@ def train(net, adam, start, stop, total=2000):
 
 </CodeTabs>
 
-Tonight we save at step 1,500. `state_dict()` hands over every number in a network or an optimizer, each with its name. Then, to have something to compare with, we don’t go to bed after all.
+Tonight we save at step 1,500. `state_dict()` hands over every number in a network or an optimizer, each with its name. Then this program carries on to step 2,000 without stopping, to give you something to compare with.
 
 ```python file=tonight.py mark=7-9
 from training import *
@@ -163,11 +156,13 @@ print(f"step 2,000: {loss:.3f}")
 step 2,000: 1.835
 ```
 
-<Key>To use a model, save its weights. To go on training it, save everything the next step depends on.</Key>
+It lands on the same 1.835. To use a model, save its weights. To go on training it, save everything the next step depends on.
+
+Try this on the first day of a real run. Train for 100 steps, stop, load, do 100 more, and compare with 200 in one go. It takes five minutes, and the other time to find out that you forgot something is the night the power goes. Then save every so many steps, and keep the last few files as well as the best. Write each one under a temporary name and rename it when it’s finished, so that if the machine dies halfway through saving, you lose the half-written file and nothing else.
 
 ## Why opening a model file can be dangerous
 
-Now for a file with too much in it. For years PyTorch has saved with Python’s own **pickle**, which can store any object at all. It does that by writing down how to rebuild it, and “call this function” is a thing it can write down. Ours only calls `print`.
+You’d expect a model file to be only numbers, and so harmless. For years PyTorch has saved with Python’s own **pickle**, which can store any object at all. It does that by writing down how to rebuild it, and “call this function” is a thing it can write down. The one here only calls `print`.
 
 ```python file=trap.py mark=5,9
 import torch
@@ -190,13 +185,9 @@ Hi! I could have read your files.
 refused: UnpicklingError
 ```
 
-We only opened it. The second time, PyTorch turned it down, because since version 2.6 it only accepts numbers and a few harmless types unless you say otherwise. Plenty of older code says otherwise.
+We only opened it, and it ran. The second time PyTorch turned it down, because since version 2.6 it accepts numbers and a few harmless types unless you say otherwise. Plenty of older code says otherwise. People have found models like this shared on Hugging Face, including one that connected your computer to a stranger’s and let them type commands on it.
 
-<Mistake title="“A model file is only numbers, so it can’t do any harm.”">
-It should be true, and for a pickle it isn’t. That’s why Hugging Face made a format that can’t hold anything else.
-</Mistake>
-
-It’s called **safetensors**, and you can read one by eye. There’s a length, a list, and then the numbers.
+Hugging Face made a format that can’t hold anything but numbers. It’s called **safetensors**, and you can read one by eye: a length, a list, and then the numbers.
 
 ```python file=safe.py mark=7
 import json
@@ -225,26 +216,4 @@ print(len(raw) - 8 - size, "bytes of numbers, and nothing else")
 
 That’s 3,571 weights at four bytes each, and there’s no room in it for a program. If a model you want comes both ways, take that one.
 
-<AtWork>
-Save every so many steps, and keep the last few files as well as the best. Write each one under a temporary name and rename it when it’s finished. If the machine dies halfway through saving, you lose the half-written file and nothing else.
-
-And test it on the first day. Train for 100 steps, stop, load, do 100 more, and compare with 200 in one go. It takes five minutes, and the other time to find out that you forgot something is the night the power goes.
-</AtWork>
-
-<Quiz
-  question="A training run died at step 9,000 of 10,000. All you’ve got is a file with the weights from step 9,000. What’s the best way to finish?"
-  options={[
-    "Load them and run the script again from the top",
-    "Load them, and set the step to 9,000 so the learning rate starts where it was",
-    "Throw them away: without Adam’s memory they’re useless",
-  ]}
-  answer={1}
-  explain="The weights are most of the work, and a small learning rate protects them. Adam starts its averages afresh and corrects for having seen so little, so it’s soon back to normal. When we tried this on our own network, with the step right and Adam’s memory gone, it finished at 1.834. Not stopping gave 1.835."
-/>
-
-<Sources>
-- JFrog, [Data Scientists Targeted by Malicious Hugging Face ML Models with Silent Backdoor](https://jfrog.com/blog/data-scientists-targeted-by-malicious-hugging-face-ml-models-with-silent-backdoor/) (2024): the hundred models and baller423.
-- PyTorch, [Saving and loading models](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html): what to put in a checkpoint. [Serialization](https://docs.pytorch.org/docs/2.16/notes/serialization.html) says what weights_only allows.
-- Hugging Face, [safetensors](https://github.com/huggingface/safetensors): how the file is laid out, and how it compares with pickle.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the [names](/lessons/dinosaurs.txt), CC BY 4.0. The losses are ours.
-</Sources>
+A checkpoint gives you back exactly the model you had, and that includes everything it gets wrong. Loading it again won’t change a single answer. To cancel out one model’s mistakes, you need another model that makes different ones.

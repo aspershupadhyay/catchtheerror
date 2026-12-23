@@ -1,6 +1,6 @@
 # Design audit: hierarchy, structure and clarity
 
-> History: this is about the site before the dig (the dinosaur design). Today's rules are in
+> History: this is about the site as it was in mid-December 2026. Today's rules are in
 > [design-system.md](design-system.md).
 
 December 2026. Every page was checked at 360, 390, 768, 1024, 1280 and 1440px, in light and dark, against three

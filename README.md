@@ -2,17 +2,16 @@
 
 **Catch the Error** is a small tech media house. Short videos live on YouTube and Instagram; this site is a free
 library of courses on how AI and tech really work, for people who want the job, a career change or just to understand it.
-Every lesson starts from something that really happened, asks for your guess, shows you what goes on, and lists where
-every number came from.
+Every lesson starts on its topic, shows it with a drawing you can move, and ends with what to learn next.
 
 | Route | What |
 | --- | --- |
-| `/` | What this is, the courses you can start, the ones coming, goals to aim for, and how a lesson goes. Words in `content/dig.json` |
-| `/learn` | Every course by subject, ready or planned |
-| `/learn/[course]` | What you can do by the end, then a layer for each part with its skeleton and its lessons, ready or not |
-| `/learn/[course]/[lesson]` | A lesson you play (scene, then notes) or a lesson you read (the chapter reader), depending on `play` in its `meta` |
-| `/glossary` | Words: every term with a filter, a dinosaur drawn from its spelling and the lesson that teaches it (DefinedTermSet JSON-LD) |
-| `/about` | What you can hold us to, and how to tell us about a mistake |
+| `/` | What we teach, a sentence you can write the way a chatbot does, and every part of the course. Words in `content/words.json` |
+| `/learn` | Every course, ready or planned, and which to take for what |
+| `/learn/[course]` | One line, one button, and the course's contents |
+| `/learn/[course]/[lesson]` | A lesson, with the part it's in beside it |
+| `/glossary` | Every term with a filter and the lesson that teaches it (DefinedTermSet JSON-LD) |
+| `/about` | How we teach, and how to tell us about a mistake |
 | `/brand` | The logo: why it's spelled wrong, the files, the colours |
 | `/privacy`, `/terms`, `/data-deletion` | The legal pages Meta reviews for the Instagram app. Change a page's date when its wording changes |
 | `/feed.xml`, `/sitemap.xml` | RSS of lessons, and the sitemap |
@@ -25,12 +24,12 @@ r back: a caret under the gap, the letter above it. That's what the site does: y
 and it's fixed in front of you. Where the name is too long to read (tabs, app icons, avatars), an E with the caret
 under it stands in. In plain text the name is always spelled properly.
 
-**The look is a prehistoric country in flat colour:** ink-outlined animals drawn from the spelling of a name, a scene for
-every page, and rock that goes down in layers. What the AI says is always on a slip of paper with a red caret under the
-part that's wrong. All of it, with the reasons, is in [`docs/design-system.md`](docs/design-system.md).
+**The look is a white page and a pen:** nearly nothing on the page, and drawings that look sketched by hand and only ever show
+the real subject. All of it, with the reasons, is in [`docs/design-system.md`](docs/design-system.md).
 
-**Type is one voice:** Newsreader for everything we say, and Departure Mono for code only. Both are self-hosted, under
-the SIL OFL. `tests/unit/design-rules.test.ts` fails on a font size, weight or colour typed into a page.
+**Type:** Departure Mono for titles and code, Newsreader for everything you read, and Excalifont for the handwriting inside
+drawings. All self-hosted, under the SIL OFL. `tests/unit/design-rules.test.ts` fails on a font size, weight or colour typed
+into a page.
 
 | File | What |
 | --- | --- |
@@ -53,8 +52,8 @@ the SIL OFL. `tests/unit/design-rules.test.ts` fails on a font size, weight or c
 | Hosting | Cloudflare Workers static assets (`wrangler.jsonc`), plus a Worker (`worker/`) for the Studio API, its MCP server and paths with a `$` | Edge-served, free at this size, on the domain's own account |
 | Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
 | Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
-| Motion | The scenes and animals are plain canvas (`components/dig/`), no library; the rest is CSS | Loads after the words, and `prefers-reduced-motion` goes straight to the result |
-| Social cards | `next/og` at build time for courses and lessons, in their layer's colour; a photograph of the real scene for the home page | Every link previews with its own title and question |
+| Drawings | SVG paths from `lib/draw.ts`, no library; most are made when the site is built. Motion is CSS | A chart costs the browser nothing, and `prefers-reduced-motion` goes straight to the result |
+| Social cards | `next/og` at build time for courses and lessons, with the part's own drawing; a photograph of the real first screen for the home page | Every link previews with its own title and question |
 
 ### Lessons and courses
 
@@ -63,21 +62,20 @@ All content is data, so the studio and the MCP server can add it by writing file
 - `content/library.json` holds the fields (subjects), the goals (what people are here for, and which courses get them
   there) and the order of the courses.
 - `content/courses/<slug>.json` is a course: its `field`, title, short name, tagline, description, `outcomes`, what you
-  need first (`start`), its animal (`dino`), colour (`tone`), cover drawing for the Studio (`cover.art`) and its parts. A
-  part is a layer: `title` (the topic), `fault` and `says` (what goes wrong without it, with `{braces}` round the
-  mistake), `dino` (the skeleton in it), `side` (a side tunnel) and its lessons, which are written
-  lesson slugs or planned ones (`{ "planned": "Working title", "question": "The question it will answer" }`).
+  need first (`start`), its drawing (`sketch`), colour (`tone`) and cover for its book in the Studio (`cover.art`), and its
+  parts. A part has a `title` (the topic), a line about it (`blurb`), a drawing (`sketch`), `side` if it's optional, and its
+  lessons, which are written lesson slugs or planned ones
+  (`{ "planned": "Working title", "question": "The question it will answer" }`).
 - `content/lessons/<slug>.mdx` is a written lesson. Its `meta` holds the title, short title, description (under 160),
-  question, short `answer`, what you can do afterwards (`learn`), kind (`template`), common belief (`myth`), minutes,
-  level, dates and, for a lesson you play, its scene (`play`).
-- `content/game.json` is every word the game says; `content/dig.json` is the rest of the site's own sentences.
+  question, short `answer`, what you can do afterwards (`learn`), kind (`template`), minutes, level and dates.
+- `content/words.json` is every sentence the site says outside a lesson.
 - `content/site.json` is the site's own text: menu, footer, channels and the start lesson.
 
 `scripts/content-index.mjs` builds the import list (`content/generated.ts`) before every dev, build, typecheck and
 test run, and the build stops on any file that breaks the rules in `lib/content-schema.ts`. How courses are shaped and
 ordered is in [CURRICULUM.md](CURRICULUM.md).
 
-The kinds of lesson and the order of their parts are `TEMPLATES`, and the components available in MDX are listed with
+The kinds of lesson are `TEMPLATES`, and the components available in MDX are listed with
 snippets in `BLOCKS`, both in `lib/lesson-rules.ts`. Code is highlighted at build
 time; ```` ```text ```` blocks stay plain.
 
@@ -89,9 +87,7 @@ time; ```` ```text ```` blocks stay plain.
 - **Headers** (`public/_headers`): `frame-ancestors 'none'`, HSTS, `nosniff`, `X-Frame-Options`, a strict
   `Permissions-Policy`, COOP, and long immutable caching for hashed assets. The deploy smoke test fails if they're
   missing.
-- **No third parties:** fonts, images and scripts are all first-party. The AI in the first lessons is a letter model built in
-  the page from 1,280 dinosaur names (`lib/dig/names.ts`, from the Paleobiology Database, CC BY 4.0). A visitor's name
-  is kept in their browser and never sent; a browser test checks that.
+- **No third parties:** fonts, images and scripts are all first-party.
 - **Escaping:** JSON-LD escapes `<`, U+2028 and U+2029; plain code blocks are HTML-escaped. External links use
   `rel="noopener noreferrer"`.
 - **CI:** read-only `GITHUB_TOKEN` and no persisted git credentials. Dependabot handles npm and Actions updates.

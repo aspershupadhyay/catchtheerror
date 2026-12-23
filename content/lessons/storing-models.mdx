@@ -2,7 +2,7 @@ export const meta = {
   slug: "storing-models",
   title: "How to store models and know which one is live",
   description:
-    "What a model registry is for: keeping every version, knowing which one is live, and going back to the last good one in a second. With and without MLflow.",
+    "Save every version of a model under a name that proves what’s in it, choose which one is live, and go back to the last good one in a second.",
   question: "Where do you keep the model everyone is using right now?",
   answer:
     "In a store where a saved version never changes, with a small note beside it called “live” that says which version to use. Releasing a model means changing the note. Going back means changing it again, because the old version is still there.",
@@ -12,32 +12,19 @@ export const meta = {
     "protect yourself when a model you depend on disappears",
   ],
   template: "build",
-  myth: "The newest version is the one to use.",
-  minutes: 6,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Model store",
   cover: { art: "branch", tone: "butter", title: "Which one?", kicker: "versions, and the live one" },
 };
 
-<Story when="End of August 2024" source="People who’d kept a copy" href="https://huggingface.co/Comfy-Org/stable-diffusion-1.5">
-Stable Diffusion 1.5 made pictures from words, and a lot of other people’s software was built on it. That software fetched it by name, from a page on Hugging Face that belonged to a company called Runway.
+A file called `model.json` doesn’t tell you which version of your model is in it, or whether somebody changed it last night. A **model registry** does. It keeps every version you’ve ever saved, never changes one, and has a small note called “live” that says which version people are using right now.
 
-Then Runway took the page down. A week later people were on the forum with programs that had stopped working. Nothing in their code had changed. It asked for the same name it always had, and the answer was “Repository Not Found”.
-</Story>
+## A name can point to a different file tomorrow
 
-Those programs knew a name. They didn’t know which file they were getting, and they didn’t have it. You’re about to put a model online that other people rely on, so it’s worth doing better than that.
-
-<Guess
-  question="You’ve trained a better version of your model. The app loads a file called model.json. Where do you save the new one?"
-  options={["Over the old one, so the app picks it up", "Next to it, under a name of its own", "Next to it, and delete the old one after a week"]}
-  answer={1}
-  explain="Saving over the old one works right up to the day the new one turns out worse, and then there’s nothing to go back to. A week isn’t safe either: some faults take longer than that to show. Files are cheap. Keep them all."
-/>
-
-## Why a model’s name isn’t enough
-
-Look at what one name has pointed to over the years.
+Stable Diffusion 1.5 makes pictures from words, and a lot of other people’s software was built on it. That software fetched it by name, from a page on Hugging Face that belonged to a company called Runway. Here’s what the same name got you over the years.
 
 <Timeline
   label="Asking for runwayml/stable-diffusion-v1-5"
@@ -47,14 +34,14 @@ Look at what one name has pointed to over the years.
     { when: "July 2025", what: "Still nothing. Somebody on the forum asks to be let in, and hears that it’s been deleted." },
     { when: "December 2026", what: "Your program is quietly sent to a copy, put up by people who say they have no connection to Runway." },
   ]}
-  caption="The last line is what we got when we asked on 22 December 2026. The page itself still says 404 in a browser."
+  caption="The last line is what we got when we asked, on 22 December 2026. The page itself still says 404 in a browser."
 />
 
-So it works again. But the name now gives you a stranger’s file. Is it the same one?
+Nothing in that software had changed. It asked for the name it always had, and one day it stopped working. The name works again now, but what comes back is a stranger’s file. Before you use it, you’d want to know whether it’s the file you had before.
 
 ## Name a file by what’s in it
 
-There’s a way to tell. A **hash** boils a file down to a short code. Change one letter anywhere in the file and you get a completely different code, so it works as a fingerprint. Hugging Face keeps the fingerprint of every big file, and you can ask for it without downloading anything:
+A **hash** boils a file down to a short code. Change one letter anywhere in the file and you get a completely different code, so it works as a fingerprint. Hugging Face keeps the fingerprint of every big file, and you can ask for it without downloading anything:
 
 ```python file=same.py
 from huggingface_hub import HfApi
@@ -73,7 +60,7 @@ for home in ["stable-diffusion-v1-5/stable-diffusion-v1-5",
 
 Two groups kept a copy and the fingerprints match, down to the last of 4.27 billion bytes. That’s a file you can trust more than its name.
 
-So let’s use the fingerprint *as* the name. Here are three versions of our AI, the counting kind that looks back one, two or three letters:
+You can use the fingerprint *as* the name. Here are three versions of a small model that learns from [1,280 dinosaur names](/lessons/dinosaurs.txt), by counting which letter follows the last one, two or three:
 
 ```python file=train.py
 import json
@@ -125,6 +112,8 @@ def live():
     return name, notes
 ```
 
+Every version stays. The tempting shortcut is to save the new model over the old one, so that the app picks it up. It works right up to the day the new one turns out worse, and then there’s nothing to go back to. Keeping the old one for a week isn’t safe either, because some faults take longer than that to show. Files are cheap.
+
 ## Point “live” at one version
 
 The app never mentions a version. It asks for whichever one is live.
@@ -135,13 +124,13 @@ The app never mentions a version. It asks for whichever one is live.
     { name: "The app", note: "It only ever asks for “live”. It never has a version written into it, so you can change models without touching the app." },
     { name: "live", note: "A file with eight characters in it: fccf7da5. This is the only thing that changes when you release a model, or take one back.", key: true },
     [
-      { name: "Version 1", note: "File 8695e636. Looks back one letter, score 2.253. The first one we ever made, and still here." },
+      { name: "Version 1", note: "File 8695e636. Looks back one letter, score 2.253. The first one, and still here." },
       { name: "Version 2", note: "File fccf7da5. Looks back two, score 2.020, the best of the three. The note says this one.", key: true },
       { name: "Version 3", note: "File b89aa390. Looks back three. The newest and the biggest, and worse: 2.131." },
     ],
   ]}
   open={1}
-  caption="The files at the bottom are never edited and never deleted. Lower scores are better, as in the rest of the course."
+  caption="The version files are never edited and never deleted. Lower scores are better."
 />
 
 Now a week at work. We release version two. Somebody trains one that looks back three letters, which sounds better, and puts it live. It’s worse. So we go back.
@@ -196,41 +185,18 @@ live: 2 fccf7da5 2.02
 
 </CodeTabs>
 
-Going back, which people call a **rollback**, took about a tenth of a millisecond, because nothing was copied, retrained or restored from a backup. The good version had been sitting there all along.
+Going back, which people call a **rollback**, took about a tenth of a millisecond, because nothing was copied, retrained or restored from a backup. The good version had been sitting there all along. The second tab does the same with the model registry in MLflow, which calls the note an **alias**. You get a web page, a history of who changed what, and somewhere the whole team can see. The idea is the one you’ve just written in 20 lines.
 
-The second tab does the same with MLflow’s **model registry**, which calls the note an alias. You get a web page, a history of who changed what, and somewhere the whole team can see. The idea is the one you’ve just written in 20 lines.
+Notice that the newest version isn’t the live one. Most tools will give you the latest if you leave the version out, and it feels safe, because newer usually is better. But then your app changes whenever anybody saves anything, tested or not, and nobody decided it should. Let people save as often as they like, and make “live” a decision.
 
-<Key>A saved version never changes. “Live” is a note that says which one to use, and going back means changing the note.</Key>
+## When the note says one thing and the app does another
 
-<Mistake title="“The newest version is the one to use.”">
-It feels safe, because newer usually is better. Most tools encourage it too: leave the version out and you get the latest. But then your app changes whenever anybody saves anything, tested or not, and nobody decided it should. Ours would have moved to the worse of the last two. Let people save as often as they like, and make “live” a decision.
-</Mistake>
+You put version 3 live, it misbehaves, and you change the note back to version 2. An hour later people are still getting version 3’s answers. The likeliest reason is that the app read the note when it started, and still has version 3 in memory. Apps load a model once, because it’s slow, and then they stop looking. Either restart them, or have them check the note every minute.
+
+You only find that out if the answers say who gave them. Put the version’s name in every answer your API gives, and in the log line beside it. It’s eight characters. When somebody forwards you a strange answer from last Thursday, and two versions have been live since, you load that exact file, ask the same question, and know in a minute.
 
 ## When the model belongs to somebody else
 
-Do the same two things. Ask for an exact version, which on Hugging Face means adding `revision=` and a commit’s code when you load it. Then keep a copy in your own store. The first stops the model changing under you, and only the second would have helped in August 2024.
+Do the same two things. Ask for an exact version, which on Hugging Face means adding `revision=` and a commit’s code when you load it. Then keep a copy in your own store. The first stops the model changing under you, and only the second would have helped when Runway’s page went.
 
-<AtWork>
-On Tuesday somebody forwards you a strange answer that a customer got last Thursday. You try it and it’s fine. Was it the model? Two versions have been live since then, and nobody knows which one said it.
-
-So put the version’s name in every answer your API gives, and in the log line beside it. It’s eight characters. With it you load that exact file, ask the same question, and find out in a minute.
-</AtWork>
-
-<Quiz
-  question="You put version 3 live, it misbehaves, and you change the note back to version 2. An hour later people are still getting version 3’s answers. What’s the likeliest reason?"
-  options={[
-    "Changing the note didn’t work, so do it again",
-    "The app read the note when it started, and still has version 3 in memory",
-    "Version 2’s file was changed while version 3 was live",
-  ]}
-  answer={1}
-  explain="Apps load a model once, because it’s slow, and then they stop looking at the note. Either restart them, or have them check the note every minute. And you can rule out the third in a second: work out the fingerprint of version 2’s file again and see if it still matches its name."
-/>
-
-<Sources>
-- Comfy-Org, [Stable Diffusion v1.5 archive](https://huggingface.co/Comfy-Org/stable-diffusion-1.5): the page that was taken down, and the copy they kept. The other copy is at [stable-diffusion-v1-5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5).
-- CTOL Digital, [Runway removes all its models from Hugging Face](https://www.ctol.digital/news/runway-removes-models-huggingface-shocks-ai-community/) (30 August 2024): a report from the week it happened. We found no explanation from Runway itself.
-- Hugging Face forum, [Repository Not Found](https://discuss.huggingface.co/t/repository-not-found/105716) (September 2024) and [returns 404](https://discuss.huggingface.co/t/license-agreement-error-runwayml-stable-diffusion-v1-5-returns-404/161673) (July 2025): what it looked like from the other end.
-- MLflow, [Model Registry](https://mlflow.org/docs/latest/ml/model-registry/): versions and aliases.
-- Hugging Face, [Download files from the Hub](https://huggingface.co/docs/huggingface_hub/en/guides/download): asking for one exact revision.
-</Sources>
+Changing the note is quick, and it moves everybody at once. If the new version has a fault that only shows up with real people, all of them meet it together. And somebody still has to run the tests, build the image and copy it to the servers by hand.

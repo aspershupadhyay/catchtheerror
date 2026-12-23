@@ -13,7 +13,7 @@ export function GET() {
 
 > ${SITE.description}
 
-Each lesson answers one question in ${Math.min(...minutes)} to ${Math.max(...minutes)} minutes and lists its sources. Everything is free and needs no account. Every lesson and course is also there as Markdown: add .md to its address. All of them in one file: ${absolute("/llms-full.txt")}
+Each lesson answers one question in ${Math.min(...minutes)} to ${Math.max(...minutes)} minutes. Everything is free and needs no account. Every lesson and course is also there as Markdown: add .md to its address. All of them in one file: ${absolute("/llms-full.txt")}
 
 ${OPEN.map((p) => `## Course: ${p.title}\n\n${p.description}\n\n${courseBySlug(p.slug)!.lessons.map((l) => `- [${l.title}](${absolute(`${l.href}.md`)}): ${l.question} ${l.answer}`).join("\n")}`).join("\n\n")}
 

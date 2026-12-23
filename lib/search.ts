@@ -1,6 +1,6 @@
-import copy from "@/content/dig.json";
+import copy from "@/content/words.json";
 import { LESSONS } from "@/lib/courses";
-import { fill } from "@/lib/dig/words";
+import { fill } from "@/lib/words";
 import { TERMS } from "@/lib/glossary";
 import { PLANS } from "@/lib/plan";
 import type { SearchEntry } from "@/lib/search-core";
@@ -11,8 +11,8 @@ import type { SearchEntry } from "@/lib/search-core";
 
 const PAGES: SearchEntry[] = [
   { kind: "page", title: copy.library.title, hint: copy.library.meta, href: "/learn" },
-  { kind: "page", title: "Glossary", hint: copy.words.title, href: "/glossary", keys: "words definitions" },
-  { kind: "page", title: "About", hint: "What you can hold us to", href: "/about", keys: "rules corrections method" },
+  { kind: "page", title: "Glossary", hint: copy.words.lead, href: "/glossary", keys: "words definitions" },
+  { kind: "page", title: "About", hint: "How we teach, and how to report a mistake", href: "/about", keys: "rules corrections method" },
   { kind: "page", title: "Privacy", hint: "No cookies, no trackers", href: "/privacy" },
 ];
 
@@ -25,10 +25,10 @@ export function buildSearchIndex(): SearchEntry[] {
       href: l.href,
       keys: `${l.short} ${l.seo ?? ""} ${l.course.title} ${l.description}`,
     })),
-    ...PLANS.map((p) => ({ kind: "course" as const, title: p.title, hint: p.tagline, href: p.href, keys: `${p.field.title} ${p.layers.map((l) => l.title).join(" ")}` })),
+    ...PLANS.map((p) => ({ kind: "course" as const, title: p.title, hint: p.tagline, href: p.href, keys: `${p.field.title} ${p.parts.map((l) => l.title).join(" ")}` })),
     ...TERMS.map((t) => ({ kind: "term" as const, title: t.term, hint: t.def, href: `/glossary#${t.id}`, keys: t.also })),
     ...PLANS.flatMap((p) =>
-      p.layers.flatMap((l) =>
+      p.parts.flatMap((l) =>
         l.lessons.flatMap((x) =>
           x.href ? [] : [{ kind: "planned" as const, title: x.title, hint: fill(copy.course.search, { course: p.title }), href: `${p.href}#${l.id}`, keys: `${l.title} ${x.question}` }],
         ),

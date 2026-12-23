@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "@/components/SmartLink";
-import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Icon } from "@/components/Icon";
-import Raised from "@/components/mdx/Raised";
+import { Children, isValidElement, useState, type CSSProperties, type ReactNode } from "react";
 import { num, softmax } from "@/lib/mdx/kit";
+import { Fig } from "./Fig";
+import { Dial } from "./parts";
 
 // The parts of the lesson kit that respond to the reader. Each works with a keyboard and a screen reader, and nothing
 // is stored or sent anywhere.
@@ -15,143 +14,36 @@ export function Step({ children }: { title: string; children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** A process one step at a time: a rail of segments shows where you are; Back and Next move along it. */
-export function Steps({ children, label = "Step-through" }: { children: ReactNode; label?: string }) {
+/** A process one step at a time. The numbers along the top are the steps, and any of them can be opened. */
+export function Steps({ children, label = "Step by step" }: { children: ReactNode; label?: string }) {
   const steps = Children.toArray(children).filter(isValidElement) as React.ReactElement<{ title: string; children: ReactNode }>[];
   const [at, setAt] = useState(0);
-  const id = useId();
   const s = steps[at];
   if (!s) return null;
+  const last = at === steps.length - 1;
   return (
-    <section
-      className="kit inked px-5 py-5 sm:px-6"
-      aria-label={label}
-      aria-roledescription="step-through"
-    >
-      <div className="flex gap-1.5" aria-hidden="true">
+    <Fig label={label} className="steps">
+      <ol className="step-row">
         {steps.map((x, i) => (
-          <button
-            key={i}
-            type="button"
-            tabIndex={-1}
-            onClick={() => setAt(i)}
-            className={`h-1 flex-1 rounded-full transition-colors ${i <= at ? "bg-tone-vivid" : "bg-line-2 hover:bg-faint"}`}
-          />
-        ))}
-      </div>
-      <p className="mt-4 label" aria-live="polite" id={`${id}-n`}>
-        Step {at + 1} of {steps.length}
-      </p>
-      <p className="mt-1.5 text-lg font-medium leading-snug tracking-snug text-ink">{s.props.title}</p>
-      <div className="mt-2 min-h-[4.5em] text-[0.96em] leading-relaxed text-ink-2 [&>*+*]:mt-2.5">{s.props.children}</div>
-      <div className="mt-5 flex items-center gap-2">
-        <button type="button" className="btn btn-sm btn-line h-10 disabled:opacity-40" disabled={at === 0} onClick={() => setAt(at - 1)}>
-          <Icon name="prev" size={14} /> Back
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-ink h-10 disabled:opacity-40"
-          disabled={at === steps.length - 1}
-          onClick={() => setAt(at + 1)}
-          aria-describedby={`${id}-n`}
-        >
-          Next step <Icon name="next" size={14} />
-        </button>
-      </div>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------------------------------- checkpoints */
-
-const CP_EVENT = "cte:checkpoint";
-
-/** Tells anything listening that a checkpoint was answered. Quiz uses it too. */
-export const announceCheckpoint = () => window.dispatchEvent(new Event(CP_EVENT));
-
-/**
- * A one-tap question between sections. Pick an option and it locks: the right one ticks green, a wrong pick gets the red
- * pen, and the explanation says why. Numbered by its place on the page.
- */
-export function Checkpoint({ question, options, answer, explain }: { question: string; options: string[]; answer: number; explain: ReactNode }) {
-  const ref = useRef<HTMLElement>(null);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [place, setPlace] = useState<{ i: number; of: number } | null>(null);
-  const id = useId();
-
-  useEffect(() => {
-    const all = Array.from(document.querySelectorAll("[data-checkpoint]"));
-    setPlace({ i: all.indexOf(ref.current!) + 1, of: all.length });
-  }, []);
-
-  const pick = (i: number) => {
-    if (picked !== null) return;
-    setPicked(i);
-    ref.current?.setAttribute("data-answered", "");
-    announceCheckpoint();
-  };
-  const right = picked === answer;
-
-  return (
-    <section
-      ref={ref}
-      data-checkpoint
-      className="kit inked px-5 py-5 sm:px-6"
-      aria-labelledby={`${id}-q`}
-    >
-      <p className="label">
-        Your turn{place ? `, ${place.i} of ${place.of}` : ""}
-      </p>
-      <p id={`${id}-q`} className="mt-2 text-lg leading-snug tracking-snug text-ink">
-        <Raised>{question}</Raised>
-      </p>
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Answers">
-        {options.map((o, i) => {
-          const isAnswer = picked !== null && i === answer;
-          const isMiss = picked === i && i !== answer;
-          return (
-            <button
-              key={o}
-              type="button"
-              aria-pressed={picked === i}
-              aria-disabled={picked !== null && picked !== i ? true : undefined}
-              onClick={() => pick(i)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 py-2 text-left text-[0.94em] leading-snug ring-1 transition-colors ${
-                isAnswer
-                  ? "bg-green-wash text-ink ring-green/50"
-                  : isMiss
-                    ? "bg-red-wash text-ink ring-red/50"
-                    : picked !== null
-                      ? "cursor-default bg-sheet text-muted ring-line"
-                      : "bg-sheet-2/60 text-ink ring-line hover:bg-tone-wash hover:ring-tone-edge"
-              }`}
-            >
-              {isAnswer ? (
-                <Icon name="check" size={14} className="flex-none text-green" />
-              ) : isMiss ? (
-                <Icon name="cross" size={14} className="flex-none text-pen" />
-              ) : null}
-              <span className={isMiss ? "line-through decoration-red decoration-[1.5px]" : ""}>
-                <Raised>{o}</Raised>
-              </span>
+          <li key={i}>
+            <button type="button" aria-current={i === at ? "step" : undefined} data-past={i < at || undefined} aria-label={`Step ${i + 1} of ${steps.length}: ${x.props.title}`} onClick={() => setAt(i)}>
+              {i + 1}
             </button>
-          );
-        })}
+          </li>
+        ))}
+      </ol>
+      <div className="step-in" aria-live="polite">
+        <p className="step-name">{s.props.title}</p>
+        {s.props.children}
       </div>
-      <div aria-live="polite">
-        {picked !== null ? (
-          <p className="mt-4 border-t border-line pt-3.5 text-[0.94em] leading-relaxed text-ink-2">
-            <strong className={`font-medium ${right ? "text-green" : "text-pen"}`}>{right ? "Right. " : "Not quite. "}</strong>
-            <Raised>{explain}</Raised>
-          </p>
-        ) : null}
-      </div>
-    </section>
+      <button type="button" className="again" onClick={() => setAt(last ? 0 : at + 1)}>
+        {last ? "From the start" : "Next step"}
+      </button>
+    </Fig>
   );
 }
 
-/* ------------------------------------------------------------------------------------------- labs */
-
+/* ------------------------------------------------------------------------------------------- temperature */
 const tempNote = (t: number) =>
   t < 0.45
     ? "Low: the favourite takes almost everything."
@@ -167,57 +59,27 @@ const tempNote = (t: number) =>
  * Temperature, live: the same scores turned into chances at whatever temperature you drag to. The maths is softmax(z / T),
  * from lib/mdx/kit.ts, the same function the tests check.
  */
-export function TemperatureDial({ words, scores, start = 1 }: { words: string[]; scores: number[]; start?: number }) {
+export function TemperatureDial({ words, scores, start = 1, label = "Turn the temperature" }: { words: string[]; scores: number[]; start?: number; label?: string }) {
   const [t, setT] = useState(start);
-  const id = useId();
   const p = softmax(scores, t);
   const top = Math.max(...p);
-  const MIN = 0.1;
-  const MAX = 3;
   return (
-    <section className="calc kit inked px-5 py-5 sm:px-6" aria-label="Temperature dial">
-      <p className="font-head text-ink">
-        Drag the dial
-      </p>
-      <ul className="mt-4 grid gap-2.5">
+    <Fig label={label} className="calc">
+      <ul className="odds plain">
         {words.map((w, i) => (
-          <li key={w} className="grid grid-cols-[4.5rem_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
-            <span className={p[i] === top ? "font-medium text-ink" : "text-ink-2"}>{w}</span>
-            <span aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-sheet-2 ring-1 ring-line ring-inset">
-              <span
-                className={`block h-full rounded-full transition-[width] duration-200 ${p[i] === top ? "bg-tone-vivid" : "bg-tone-edge"}`}
-                style={{ width: `${Math.max(0.6, p[i] * 100)}%` }}
-              />
-            </span>
-            <span className="text-right text-xs font-head tabular-nums text-ink">{num(p[i] * 100)}%</span>
+          <li key={w}>
+            <span>{w}</span>
+            <i aria-hidden="true" className="hatched" style={{ "--w": `${Math.max(0.6, p[i] * 100)}%`, "--fill": p[i] === top ? "var(--pen-blue)" : "var(--pen-soft)" } as CSSProperties} />
+            <span className="num">{num(p[i] * 100)}%</span>
           </li>
         ))}
       </ul>
-      <div className="mt-5 flex items-center gap-4 border-t border-line pt-4">
-        <label htmlFor={id} className="flex-none text-sm text-ink">
-          Temperature
-        </label>
-        <input
-          id={id}
-          type="range"
-          min={MIN}
-          max={MAX}
-          step={0.05}
-          value={t}
-          onChange={(e) => setT(Number(e.target.value))}
-          aria-valuetext={`${t.toFixed(2)}: ${tempNote(t)}`}
-          className="range min-w-0 flex-1"
-          style={{
-            ["--fill" as string]: `${((t - MIN) / (MAX - MIN)) * 100}%`,
-          }}
-        />
-        <output htmlFor={id} className="w-12 flex-none text-right text-lg font-head tabular-nums text-ink">
-          {t.toFixed(2)}
-        </output>
+      <div className="dials">
+        <Dial label="Temperature" value={t} min={0.1} max={3} step={0.05} say={t.toFixed(2)} onChange={setT} />
       </div>
-      <p className="mt-2.5 text-sm text-ink-2" aria-live="polite">
+      <p className="tool-says" aria-live="polite">
         {tempNote(t)}
       </p>
-    </section>
+    </Fig>
   );
 }

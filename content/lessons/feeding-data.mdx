@@ -2,7 +2,7 @@ export const meta = {
   slug: "feeding-data",
   title: "How to train on more data than fits in memory",
   description:
-    "Train on files far bigger than your memory: read a little, use it, let it go. Build the pipeline in TensorFlow and see why a small shuffle barely shuffles.",
+    "Build an input pipeline with tf.data: read a little, shuffle it properly, and have the next batch ready before the network asks for it.",
   question: "How do you train on more data than fits in memory?",
   answer:
     "Leave it on the disk and read a small batch at a time. While the network learns from one batch, get the next one ready, so it never waits. Mix the order well first, because a network that sees its examples sorted learns worse.",
@@ -12,34 +12,15 @@ export const meta = {
     "tell when a shuffle isn’t really shuffling",
   ],
   template: "build",
-  myth: "I added a shuffle, so my data is shuffled.",
-  minutes: 7,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Feeding data",
   cover: { art: "route", tone: "butter", title: "Feeding data", kicker: "one mouthful at a time" },
 };
 
-<Story when="One month in 2020" source="Google’s paper on tf.data" href="https://arxiv.org/abs/2101.12127">
-Google starts millions of training runs every month. For one of those months, its engineers measured what all that hardware was doing with its time.
-
-Everybody knew that training a network takes a lot of computing. They were asking about the step before it: opening files, unpacking photos, cutting up text and handing it all over.
-</Story>
-
-You need that step as soon as your data is bigger than your computer’s memory, and serious data nearly always is. In that same month, 96% of Google’s training power went to runs that read more than a terabyte each.
-
-<Guess
-  question="Of all the computing those millions of runs used, how much went on getting the data ready?"
-  min={0}
-  max={100}
-  answer={30}
-  unit="%"
-  explain="Nearly a third of the bill, before anything had been learned from it. One run in five spent more than a third of its own time that way."
-/>
-
-## Stream the data instead of loading it
-
-You can load a file, or you can let it run past you like water through a pipe. We did both with a gigabyte of numbers, and looked at how much extra memory each one took.
+Load a 1,024 MB file the ordinary way and it takes 1,028 MB of extra memory. Read the same file 256 rows at a time and it takes 18. That’s called **streaming**, and the code that does it is an **input pipeline**: the data stays on the disk, the network gets one small batch at a time, and each batch is let go once it’s been used.
 
 <Bars
   label="Extra memory for a 1,024 MB file"
@@ -49,28 +30,12 @@ You can load a file, or you can let it run past you like water through a pipe. W
   ]}
   unit=" MB"
   digits={0}
-  caption="Same file, same answer at the end. Make the file ten times bigger and the first bar grows ten times. The second stays where it is."
-  source="measured with TensorFlow 2.22 on Linux"
+  caption="Same file, same answer at the end. Make the file ten times bigger and the first bar grows ten times. The second stays where it is. We measured this with TensorFlow 2.22 on Linux."
 />
 
-This is called **streaming**, and the pipe is an **input pipeline**. In TensorFlow you build one with `tf.data`, from small steps that each hold only what they’re working on. Tap through ours, which feeds the dinosaur names to the network that guesses the next letter.
+## Build an input pipeline with tf.data
 
-<Blocks
-  label="From a file to a network"
-  open={3}
-  parts={[
-    { name: "dinosaurs.txt", note: "Stays on the disk. It could be 1,280 names or a billion: nothing after this line would change." },
-    { name: "Read a line", note: "Hands over one name, then forgets it." },
-    { name: "Cut it up", note: "Turns one name into several examples: three letters, and the one that comes next." },
-    { name: "Shuffle", note: "The only step that holds a lot. It keeps a tubful, called the buffer, hands out one at random, and tops itself up from above. How big the buffer is matters more than it looks.", key: true },
-    { name: "Batch", note: "Waits until it has 128, then passes them on as one block of numbers." },
-    { name: "Prefetch", note: "Keeps the next batch or two ready, so the network never has to ask and wait." },
-    { name: "The network", note: "Takes a batch, learns from it, and lets it go." },
-  ]}
-  caption="Nothing moves until a batch is asked for. Then every step does just enough work to make one."
-/>
-
-The code is the same list, in the same order:
+In TensorFlow you build one with `tf.data`, out of small steps that each hold only what they’re working on. This is a whole pipeline. It reads a list of [1,280 dinosaur names](/lessons/dinosaurs.txt) from the Paleobiology Database, one to a line, and turns them into examples for a small network that guesses the next letter.
 
 ```python file=feed.py mark=13-17
 import tensorflow as tf
@@ -99,9 +64,26 @@ print(x.shape, y.shape)
 (128, 3) (128,)
 ```
 
-`flat_map` runs `examples` on each name and joins the results into one long stream. `AUTOTUNE` lets TensorFlow work out how many batches to keep ready. And look at how the hidden names are kept out: every tenth line is skipped as it goes by, so there’s never a full list to split.
+That’s one batch: 128 examples of three letters each, and the 128 letters that came next. Here’s what each step did to make it.
 
-Give the pipe to Keras where you’d normally give it the data:
+<Blocks
+  label="From a file to a network"
+  open={3}
+  parts={[
+    { name: "dinosaurs.txt", note: "Stays on the disk. It could be 1,280 names or a billion: nothing after this line would change." },
+    { name: "Read a line", note: "Hands over one name, then forgets it." },
+    { name: "Cut it up", note: "Turns one name into several examples: three letters, and the one that comes next." },
+    { name: "Shuffle", note: "The only step that holds a lot. It keeps a tubful, called the buffer, hands out one at random, and tops itself up from above. How big the buffer is matters more than it looks.", key: true },
+    { name: "Batch", note: "Waits until it has 128, then passes them on as one block of numbers." },
+    { name: "Prefetch", note: "Keeps the next batch or two ready, so the network never has to ask and wait." },
+    { name: "The network", note: "Takes a batch, learns from it, and lets it go." },
+  ]}
+  caption="Nothing moves until a batch is asked for. Then every step does just enough work to make one."
+/>
+
+In the code, `flat_map` runs `examples` on each name and joins the results into one long stream. `AUTOTUNE` lets TensorFlow work out how many batches to keep ready. And every tenth name is kept back, so there’s something to test the network on that it has never seen. The filter skips those lines as they go by, so there’s never a full list to split.
+
+Give the pipeline to Keras where you’d normally give it the data. It’s the marked line.
 
 ```python file=train.py after=feed.py mark=17
 import keras
@@ -130,7 +112,7 @@ print(f"loss on hidden names: {loss:.1f}")
 loss on hidden names: 2.0
 ```
 
-Five times through the names, and it’s level with the best that [counting](/learn/ai/loss) could do.
+Five times through the names, and it’s level with [counting which letter follows each pair of letters](/learn/ai/loss). A file a thousand times longer would need more time and no more memory.
 
 ## Prefetch: get the next batch ready early
 
@@ -145,18 +127,20 @@ A plain loop fetches a batch, trains on it, then fetches the next. While it fetc
     { name: "Prefetch: fetch", spans: [{ from: 0, to: 63, says: "1" }, { from: 64, to: 151, says: "2" }, { from: 152, to: 215, says: "3" }, { from: 216, to: 291, says: "4" }, { from: 292, to: 352, says: "5" }, { from: 367, to: 427, says: "6" }, { from: 431, to: 507, says: "7" }] },
     { name: "Prefetch: train", spans: [{ from: 64, to: 153, says: "1", is: "key" }, { from: 154, to: 248, says: "2", is: "key" }, { from: 248, to: 353, says: "3", is: "key" }, { from: 353, to: 429, says: "4", is: "key" }, { from: 429, to: 516, says: "5", is: "key" }, { from: 523, to: 620, says: "6", is: "key" }] },
   ]}
-  caption="Measured on two CPU cores that also had other work to do. The plain loop spends half its life waiting. With prefetch, batch 2 is on its way while the network’s still on batch 1, and there are almost no gaps."
+  caption="Measured on two CPU cores that also had other work to do. The plain loop spends nearly half its time fetching. With prefetch, batch 2 is on its way while the network’s still on batch 1, and there are almost no gaps."
 />
 
-Google did the same to a real run: a picture network called ResNet-50, learning from more than a million photos. First every step waited for the one before. Then the steps overlapped, with several photos being unpacked at once, and training finished 10.4 times sooner. The network was the same one.
+So leave the data on the disk, let it flow past in small batches, and always have the next one ready. This is worth fixing early, because it’s a bigger share of the bill than people expect. When Google measured a month of its own training runs, 30% of all the computing went on getting data ready.
 
-If fetching is still slower than training, prefetch only shrinks the gap. Then you want several photos unpacked at the same time: give `map` the option `num_parallel_calls=tf.data.AUTOTUNE`.
+If fetching is slower than training, prefetch only shrinks the gap. Then you want several photos unpacked at the same time: give `map` the option `num_parallel_calls=tf.data.AUTOTUNE`. Google did both to a picture network called ResNet-50, learning from more than a million photos, and the same training finished 10.4 times sooner.
 
-<Key>Leave the data on disk, let it flow past in small batches, and always have the next one ready.</Key>
+In PyTorch the whole pipeline is one thing, the `DataLoader`. Setting `num_workers` to 1 or more is its way of preparing batches in advance, and it’s 0 until you change it. Check that on any project you join.
 
 ## Why a small shuffle barely shuffles
 
-Our file is in alphabetical order. Feed it in like that, and the network spends its first minutes thinking every dinosaur starts with an A. So we shuffle. But a shuffle in a pipe can’t reach the whole file, only the names in its tub, which is called the **shuffle buffer**.
+Our file is in alphabetical order. Feed it in like that, and the first thing the network learns is that every name starts with an A. So we shuffle.
+
+In most tools, shuffling means all of it, so it’s natural to read `.shuffle(500)` that way. But a pipeline never holds the whole file. It can only mix what’s in the **shuffle buffer**, and the number is the size of that buffer. Turn it up and see how big it has to be.
 
 <Knob
   label="How well are the names mixed?"
@@ -173,29 +157,10 @@ Our file is in alphabetical order. Feed it in like that, and the network spends 
   caption="Every 20th name out of 1,280. A well-mixed file has no slope: at any moment, a name from anywhere could be next."
 />
 
-It costs something real. We trained the network above for five epochs with a buffer of 500 examples, about 40 names, and got a loss of 2.12 on the hidden names. With every example in the buffer it was 2.02.
+It costs something real. We trained the network above for five epochs, which means five times through the names, with a buffer of 500 examples. That’s about 40 names, and it got a loss of 2.12 on the names we’d kept back. With every example in the buffer it was 2.02. For a perfect shuffle, the buffer has to be as big as the data.
 
-<Mistake title="“I added a shuffle, so my data is shuffled.”">
-In most tools, shuffling means all of it, so it’s natural to read `.shuffle(500)` that way. The number is the size of the buffer. TensorFlow’s own guide says that for a perfect shuffle it has to be as big as the data.
-</Mistake>
+Sorted folders are where this hurts most. Say you have 5,000 cat photos, then 5,000 dog photos, and your pipeline has `.shuffle(1000)`. The buffer starts with the first 1,000 photos, all cats, and the first dog can’t get in until 4,001 cats have left. By then the network is very sure that everything is a cat.
 
-<AtWork>
-What if the data is photos, and a buffer of 100,000 photos doesn’t fit either? Shuffle the file names. A list of a million names is tiny, so you can mix it completely, and only then open the photos in that order.
+You can’t hold 10,000 photos in a buffer, but you don’t have to. Shuffle the file names. A list of a million names is tiny, so you can mix it completely, and only then open the photos in that order.
 
-In PyTorch the whole pipe is one thing, the `DataLoader`. Setting `num_workers` to 1 or more is its way of preparing batches in advance, and it’s 0 until you change it. That’s worth checking on any project you join.
-</AtWork>
-
-<Quiz
-  question="A folder has 5,000 cat photos, then 5,000 dog photos. Your pipe has .shuffle(1000). What’s in the first batch?"
-  options={["About half cats and half dogs", "Only cats", "Mostly cats, with a few dogs"]}
-  answer={1}
-  explain="The buffer starts with the first 1,000 photos, all cats. The first dog can’t even get in until 4,001 cats have left. By then the network is very sure that everything is a cat."
-/>
-
-<Sources>
-- Derek Murray, Jiří Šimša, Ana Klimovic and Ihor Indyk, [tf.data: A Machine Learning Data Processing Framework](https://arxiv.org/abs/2101.12127) (2021): the month of measurements, the 30%, the terabytes, and the 10.4 times on ResNet-50.
-- TensorFlow, [Better performance with the tf.data API](https://www.tensorflow.org/guide/data_performance): prefetch and parallel map, with pictures of what overlaps.
-- TensorFlow, [tf.data.Dataset](https://www.tensorflow.org/api_docs/python/tf/data/Dataset#shuffle): what the number in shuffle means.
-- PyTorch, [torch.utils.data](https://docs.pytorch.org/docs/stable/data.html): DataLoader, and what num_workers does.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names. CC BY 4.0. The memory, the timings and the losses are ours.
-</Sources>
+All of this is TensorFlow 2, and much of the TensorFlow code online is older. There, the data goes in through something called a `feed_dict`, nothing runs until you open a Session, and on a current version the program stops with an error.

@@ -2,7 +2,7 @@ export const meta = {
   slug: "multi-head-attention",
   title: "Why transformers use several attention heads",
   description:
-    "Three parts of one real model read the same sentence at the same moment and see three different things. Switch between them, then see what happens without some.",
+    "Several rounds of attention at once, each on its own slice of the numbers. Switch between three real heads, build twelve in PyTorch, then turn some of them off.",
   question: "Why read a sentence several ways at once?",
   answer:
     "One head gives each word a single set of shares, so it can only look for one thing at a time. With several heads, each on its own slice of the numbers, a word can look at its neighbour, its verb and the thing it stands for all at once, for the same amount of work.",
@@ -12,35 +12,19 @@ export const meta = {
     "read the head settings in a model’s config file",
   ],
   template: "idea",
-  myth: "Twelve heads means twelve times the work.",
-  minutes: 7,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Several heads",
   cover: { art: "branch", tone: "butter", title: "Many heads", kicker: "one sentence, several readers" },
 };
 
-<Story when="May 2019" source="Michel, Levy and Neubig" href="https://arxiv.org/abs/1905.10650">
-By 2019 everybody building language models gave them lots of attention heads. Eight was normal, twelve was common, and the big translators had sixteen in every layer. Nobody was sure they were all pulling their weight.
-
-Three researchers took models that were already trained and started switching heads off, one at a time, to see what broke. They called the paper *Are Sixteen Heads Really Better than One?*
-</Story>
-
-A **head** is one complete round of [attention](/learn/ai/self-attention-by-hand), with its own queries, keys and values. Models run several side by side in every layer. It sounds like a waste, and the first question is how much of one.
-
-<Guess
-  question="They sorted BERT’s 144 heads by how much each one seemed to matter, and switched them off starting with the least useful. What share could they turn off before it got noticeably worse?"
-  min={0}
-  max={100}
-  start={10}
-  unit="%"
-  answer={40}
-  explain="Up to 40% in BERT, and 20% in a translator. Go past that and it falls apart quickly. So they weren’t all needed, and yet one wouldn’t have done."
-/>
+In each of its layers, BERT reads your sentence twelve ways at once. Each reading is a **head**: one complete round of [attention](/learn/ai/self-attention-by-hand), with its own queries, keys and values. Running several side by side is called **multi-head attention**, and it lets a word look at its neighbour, its verb and the thing it stands for in the same moment, for the price of one big head.
 
 ## Three heads read one sentence three ways
 
-These are three of the twelve heads in the fourth layer of BERT. They all read the sentence at the same moment and none of them can see what the others are doing. Stay on “they” and switch heads.
+These are three of the twelve heads in BERT’s fourth layer. None of them can see what the others are doing. Stay on “they” and switch heads.
 
 <Attend
   label="What each head looks at"
@@ -99,23 +83,20 @@ These are three of the twelve heads in the fourth layer of BERT. They all read t
     },
   ]}
   start={7}
-  source="BERT base, layer 4, heads 6, 10 and 11, counting from 1, run by us"
-  caption="The names are ours. The model only numbers them. Many words look at the start or end mark, which is what a head does when it finds nothing it wants."
+  caption="Measured in BERT base, layer 4, heads 6, 10 and 11, counting from 1. The names are ours. The model only numbers them. Many words look at the start or end mark, which is what a head does when it finds nothing it wants."
 />
 
 The first is nearly boring: for most words you pick, it looks at the one before. The second joins *the* to its noun (96% for “the plants”) and *were* to “hungry” (98%). The third is working out who “they” are, and puts two thirds of its attention on the dinosaurs.
 
 Nobody gave them those jobs. They began as random numbers, and training nudged each one towards whatever made the whole model’s guesses better.
 
-## Why one head can’t do it all
+## One head can only bring back one mixture
 
 A head has 100% to give out, and it comes away with one mixture. If a single head wanted the neighbour, the verb and the dinosaurs, it’d have to give each about a third, and what it brought back would be all three stirred together. Later layers couldn’t tell which number came from where.
 
 With three heads there are three separate mixtures, and they’re laid next to each other.
 
-<Mistake title="“Twelve heads means twelve times the work.”">
-You’d think so, but each head gets a twelfth of the numbers. In BERT every word is 768 numbers, and with twelve heads each one works on 64 of them. One big head or twelve small ones, the sums come to the same.
-</Mistake>
+You’d expect twelve heads to be twelve times the work. They aren’t, because each gets a twelfth of the numbers. In BERT every word is 768 numbers, so each head works on 64 of them. Go from 12 heads to 24 and each would get 32. The total stays the same, and at some point a head has too few numbers to say anything useful with.
 
 ## Split the numbers into heads, then join them again
 
@@ -166,13 +147,15 @@ words, numbers: 10 768
 12 heads: 2362368
 ```
 
-The last two lines are the mistake above, settled: 2,362,368 numbers to learn either way.
+The last two lines of the output settle the question of cost: 2,362,368 numbers to learn, with one head or with twelve.
 
-<Key>Each head can look for one thing. Several heads, each on a slice of the numbers, let a word look in several places at once for the price of one.</Key>
+A model’s config file, the list of settings that comes with it, says how many heads it has: `num_attention_heads`. Look for `head_dim` before you do any dividing. Qwen3-8B has 32 heads and 4,096 numbers for each word, so you’d work out 128 and be right. The 0.6B version has 16 heads and 1,024 numbers, and its heads are 128 as well, not 64.
+
+Next to it you’ll often find a smaller number, `num_key_value_heads`. Those models let several heads share one set of keys and values. It’s called **grouped-query attention**, and it saves a lot of memory when a chat gets long. If you’re choosing a model to run on your own machine, a low number there is good news.
 
 ## Some heads matter far more than others
 
-Switching off parts of a trained model is called **pruning**. We did it to GPT-2, which also has 144 heads. We switched off each one alone and measured how much worse it got at predicting pages of Charles Darwin. Then we turned them off together, least useful first, and scored it on pages we hadn’t used for the sorting.
+Switching off parts of a trained model is called **pruning**. We did it to GPT-2, which has 144 heads. First we switched off each one alone and measured how much worse it got at predicting pages of Charles Darwin. Then we turned them off together, least useful first, and scored it on pages we hadn’t used for the sorting.
 
 <LineChart
   label="GPT-2 with heads switched off"
@@ -182,33 +165,9 @@ Switching off parts of a trained model is called **pruning**. We did it to GPT-2
   digits={0}
   from={3}
   to={7}
-  source="GPT-2 small on The Voyage of the Beagle, run by us"
+  caption="We ran this on GPT-2 small, with pages from The Voyage of the Beagle. Lower is better."
 />
 
-Switched off alone, 92 of the 144 heads changed the [loss](/learn/ai/loss) by less than 0.01. You can lose 20 together and it goes from 3.80 to 3.90. At 80 it’s clearly worse, and after that it collapses.
+Switched off alone, 92 of the 144 heads changed the [loss](/learn/ai/loss) by less than 0.01. You can lose 20 together and it goes from 3.80 to 3.90. At 80 it’s clearly worse, and after that it collapses. They’re not equal, either. The one that hurt most is head 11 in the very first layer: without it, the loss jumps by 2.2.
 
-They’re not equal, either. The one that hurt most is head 11 in the very first layer: without it, the loss jumps by 2.2. Why would training leave spares lying around? The three researchers looked at that too. In the first rounds of training all the heads matter about the same. A few rounds later some have pulled ahead, and the rest never catch up.
-
-<AtWork>
-A model’s config file, the list of settings that comes with it, says how many heads it has: `num_attention_heads`. Next to it you’ll often find `num_key_value_heads`, and it’s smaller. Those models let several heads share one set of keys and values. It’s called **grouped-query attention**, and it saves a lot of memory when a chat gets long. If you’re choosing a model to run on your own machine, a low number there is good news.
-
-Look for `head_dim` before you do any dividing. Qwen3-8B has 32 heads and 4,096 numbers for each word, so you’d work out 128 and be right. Its little brother with 0.6B has 16 heads and 1,024 numbers, and its heads are 128 as well, not 64.
-</AtWork>
-
-<Quiz
-  question="A layer has 512 numbers for each word and 8 heads. You change it to 16 heads and leave everything else alone. What happens?"
-  options={[
-    "It has twice as many numbers to train",
-    "Each head works with 32 numbers where it had 64, and the total stays the same",
-    "Each word now needs 1,024 numbers",
-  ]}
-  answer={1}
-  explain="Sixteen readers, each with a narrower view. More isn’t always better: at some point a head has too few numbers to say anything useful with."
-/>
-
-<Sources>
-- Paul Michel, Omer Levy and Graham Neubig, [Are Sixteen Heads Really Better than One?](https://arxiv.org/abs/1905.10650) (2019): switching heads off, and the 20% and 40%.
-- Ashish Vaswani and others, [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (2017): several heads, and why they cost about the same as one, in section 3.2.2.
-- Kevin Clark and others, [What Does BERT Look At?](https://arxiv.org/abs/1906.04341) (2019): what BERT’s heads turned out to be looking for.
-- Qwen, config files for [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B/blob/main/config.json) and [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/config.json): the heads, and the sizes.
-</Sources>
+One of the heads at the top of this page looks at the word before. It can only do that because BERT’s words carry a mark of where they sit. The sums inside a head know nothing about order, and without that mark every one of the twelve would read “dog bites man” and “man bites dog” as the same sentence.

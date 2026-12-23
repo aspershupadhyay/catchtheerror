@@ -2,7 +2,7 @@ export const meta = {
   slug: "moving-averages",
   title: "How moving averages smooth noisy numbers",
   description:
-    "How to see through a jumpy number while keeping only one other number in memory. Turn the smoothing on a real training run and watch what it hides.",
+    "Smooth a jumpy training loss while keeping only one number in memory, choose how much to smooth, and see what the smooth line hides.",
   question: "How do you smooth a noisy number without keeping its whole history?",
   answer:
     "Keep one running number. Each time something new comes in, keep most of the old number and mix in a little of the new. Old values fade out by themselves, so you never have to store them. The price is lag: the smooth number is always a bit behind.",
@@ -12,32 +12,19 @@ export const meta = {
     "spot the bug that makes a smoothed line start at zero",
   ],
   template: "idea",
-  myth: "The smooth line shows what’s happening now.",
-  minutes: 5,
+  minutes: 4,
   level: "Starter",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Moving averages",
   cover: { art: "bars", tone: "sage", title: "Moving averages", kicker: "keep most, mix in a little" },
 };
 
-<Story when="11 April 2021" source="Full Fact" href="https://fullfact.org/health/covid-death-reporting-weekend-uk">
-The UK reported seven deaths from Covid that Sunday, and several news sites said it was the lowest number since September. It was. September’s low had been on a Sunday too.
-
-People weren’t dying less at weekends. Hospitals had to confirm each case and tell the family first, and that went slower on a Saturday. On the Tuesday the missing numbers would turn up all at once. The average over that whole week was 36 a day, and that was the number to look at.
-</Story>
-
-Lots of numbers are like this. Each one is true, and each one on its own misleads you. The loss of an AI in training is one of them: it jumps about from step to step, because every step looks at a different handful of examples. A **moving average** shows you the trend underneath.
-
-<Guess
-  question="A seven-day average has to remember seven numbers. You want to smooth over the last thousand. What’s the fewest you can get away with keeping?"
-  options={["One", "About 30", "1,000, there’s no way round it"]}
-  answer={0}
-  explain="One. You don’t keep the old values. You keep a number that already has them mixed into it, like a soup you keep topping up."
-/>
+A model’s loss jumps about from step to step while it trains, because every step looks at a different handful of examples. A **moving average** shows you the trend underneath. You keep one running number, mix in a little of each new value, and forget the rest.
 
 ## Average a whole week at a time
 
-Here’s that weekend dip in another country, over and over, next to the average that sees through it.
+The simplest kind takes the last few values and averages them. These are the Covid deaths reported in Brazil each day in the middle of 2020. The numbers dip every weekend, when fewer reports get filed, and the average of the last seven days sees through it.
 
 <LineChart
   label="Covid deaths reported in Brazil each day, June and July 2020"
@@ -50,15 +37,15 @@ Here’s that weekend dip in another country, over and over, next to the average
   digits={0}
   from={0}
   to={1600}
-  caption="Go by the dashed line and it’s nearly over every single weekend. The average says about a thousand people a day, for two months, with no sign of stopping."
-  source="Johns Hopkins University, through Our World in Data"
+  caption="Go by each day’s number and it’s nearly over every single weekend. The average says about a thousand people a day, for two months, with no sign of stopping."
+  credit="Johns Hopkins University, through Our World in Data"
 />
 
-It works because seven days always has exactly one Sunday in it. The trouble is the memory: to drop last Monday’s number out of the average, you have to have kept it.
+It works because any seven days in a row have exactly one Sunday in them. The trouble is the memory. To drop last Monday’s number out of the average, you have to have kept it. Smooth over a thousand steps of training and you’d be keeping a thousand numbers.
 
-## The exponential moving average: keep most, add a little
+## Keep most, mix in a little: the exponential moving average
 
-Take what you had. Keep 90% of it. Add 10% of what just came in. That’s your new average, and you can throw the new value away.
+Take the average you had. Keep 90% of it. Add 10% of what just came in. That’s your new average, and you can throw the new value away.
 
 <Formula
   tex="\text{avg} = \class{k1}{\beta} \, \text{avg} + (1 - \class{k1}{\beta}) \, \class{k2}{\text{new}}"
@@ -68,9 +55,9 @@ Take what you had. Keep 90% of it. Add 10% of what just came in. That’s your n
   ]}
 />
 
-It’s called an **exponential moving average**, or **EMA**, because every old value fades by the same share at each step: with 0.9, a value counts for 90% as much as it did a step ago, then 81%, then 73%. Nothing drops out all at once after seven days. Each value just matters less and less.
+It’s called an **exponential moving average**, or **EMA**, because every old value fades by the same share at each step. With 0.9, a value counts for 90% as much as it did a step ago, then 81%, then 73%. Nothing drops out all at once, the way a day does after a week. Each value just matters less and less.
 
-The dashed line is real: 200 steps of our dinosaur AI training on 32 letters at a time. Turn beta up.
+Here’s one on a real loss: 200 steps of our small model, which learns to write names, training on 32 letters at a time. Turn beta up.
 
 <Knob
   label="A noisy loss, smoothed"
@@ -87,14 +74,24 @@ The dashed line is real: 200 steps of our dinosaur AI training on 32 letters at 
   y="loss"
   from={1.5}
   to={3.5}
-  caption="A rough guide to how far back it looks: 1 ÷ (1 − beta) steps. So 0.9 is about 10, 0.99 about 100 and 0.999 about 1,000. When the loss is changing steadily, that’s also about how many steps late the smooth line is."
+  caption="We ran this on our small model. Compare 0.9 with 0.98: the smoother line is also the later one."
 />
+
+People smooth models as well as numbers. Image generators are often trained with a second copy of the model that’s a moving average of the first, with a beta like 0.9999. The copy never trains. It only follows, and it’s usually the one that gets used.
+
+## Remember that the smooth line is late
+
+The smoother the line, the further behind it runs. A rough guide to how far back an average looks is 1 ÷ (1 − beta) steps, so 0.9 is about 10, 0.99 about 100 and 0.999 about 1,000. When a loss is changing steadily, that’s also about how many steps late the smooth line is. With a beta of 0.99, a loss that jumps from 2 to 5 and stays there still reads about 3.9 after a hundred steps.
+
+A single disaster hardly shows at all. Say the smoothed loss is 2.30, with a beta of 0.99, and the next step has a loss of 5.30. The new average is 99% of 2.30 plus 1% of 5.30, which is 2.33. That’s what you want for noise, and it’s what you don’t want for a warning.
+
+The smoothing slider on training dashboards such as TensorBoard is this formula, and the slider is beta. Use it to see the trend, and turn it to zero before you decide anything. A run that’s breaking shows up in the raw line first, sometimes as one spike that smoothing flattens into a gentle bump.
 
 ## Fix the first few steps with bias correction
 
-That last setting on the knob is a real mistake that people make. The average has to start somewhere, so it starts at zero. After one step with a beta of 0.98 it’s 98% of nothing and 2% of a loss of 3.3, and that’s 0.07. It’ll take a couple of hundred steps for all that nothing to wash out.
+The last setting on that knob is a real mistake, and an easy one to make. The average has to start somewhere, so it starts at zero. After one step with a beta of 0.98 it’s 98% of nothing and 2% of a loss of 3.3, which is 0.07. It takes a couple of hundred steps for all that nothing to wash out.
 
-The cure is to divide by how much real data is in the pot so far. What’s left of the zero is beta multiplied by itself once for each step, and the rest is real: 2% after one step, 18% after ten. After a few hundred it’s all of it, and the fix does nothing.
+The cure is to divide by how much real data is in the mix so far. What’s left of the zero is beta multiplied by itself once for each step, and the rest is real: 2% after one step, 18% after ten. After a few hundred it’s all of it, and the fix does nothing.
 
 ```python file=smooth.py mark=5-6
 losses = [3.3, 3.1, 3.4, 2.9, 3.0]
@@ -114,30 +111,6 @@ for step, loss in enumerate(losses, start=1):
 3.0: 1.28, fixed 3.12
 ```
 
-It’s called **bias correction**, and you’ll meet it again in [Optimizers](/learn/ai/optimizers), where leaving it out makes the very first step three times too big.
+The marked lines are the average and its fix, which is called **bias correction**. After one loss of 3.3 the plain average says 0.33, and the fixed one says 3.30.
 
-<Key>Keep most of the old average and mix in a little of the new. The more you keep, the smoother it gets, and the later you find out.</Key>
-
-<Mistake title="“The smooth line shows what’s happening now.”">
-It shows what’s been happening lately. With a beta of 0.99, a loss that jumps from 2 to 5 and stays there will still read about 3.9 after a hundred steps. The headlines read too much into one raw number. It’s just as easy to read too little into a smooth one.
-</Mistake>
-
-<AtWork>
-The smoothing slider on training dashboards such as TensorBoard is this formula, and the slider is beta. Use it to see the trend, and turn it to zero before you decide anything. A run that’s breaking shows up in the raw line first, sometimes as a single spike that smoothing flattens into a gentle bump.
-
-People smooth models as well as numbers. Image generators are often trained with a second copy of the model that’s a moving average of the first, with a beta like 0.9999. The copy never trains. It only follows, and it’s usually the one that gets used.
-</AtWork>
-
-<Quiz
-  question="Your smoothed loss is 2.30, with a beta of 0.99. The next step is a disaster: its loss is 5.30. What does the smoothed line say?"
-  options={["2.33", "3.80", "5.30"]}
-  answer={0}
-  explain="99% of 2.30 plus 1% of 5.30 is 2.33. On the chart you’d hardly see it. That’s what you want for noise, and what you don’t want for a warning."
-/>
-
-<Sources>
-- Full Fact, [The weekend Covid-19 death figures need more context](https://fullfact.org/health/covid-death-reporting-weekend-uk) (2021): the seven, the 36, and why Sundays look good.
-- Our World in Data, [Coronavirus deaths](https://ourworldindata.org/covid-deaths): the advice to use the seven-day average. The [daily figures](https://github.com/owid/covid-19-data) in the chart were collected by Johns Hopkins University.
-- Diederik Kingma and Jimmy Ba, [Adam: A Method for Stochastic Optimization](https://arxiv.org/abs/1412.6980) (2014), section 3: why the average starts too low, and the fix.
-- Jonathan Ho, Ajay Jain and Pieter Abbeel, [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239) (2020): an image generator that keeps a moving average of itself, with 0.9999.
-</Sources>
+All of this helps you watch a run. It hasn’t improved one. But a model’s slopes are as noisy as its loss, and they come from the same handful of examples, so a running average for every parameter is a better guide to the next step than the latest slope alone.

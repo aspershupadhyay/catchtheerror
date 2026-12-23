@@ -1,27 +1,23 @@
-import { C, og, ogTitle, OgWordmark, OG_SIZE } from "@/lib/og";
-import { planOf, PLANS, wayDown } from "@/lib/plan";
+import { C, og, OgSketch, ogTitle, OgWordmark, OG_SIZE } from "@/lib/og";
+import { planOf, PLANS } from "@/lib/plan";
 
 export const dynamic = "force-static";
 export const size = OG_SIZE;
 export const contentType = "image/png";
-export const alt = "A free course from Catch the Error, drawn as layers of rock";
+export const alt = "A free course from Catch the Error";
 export const generateStaticParams = () => PLANS.map((p) => ({ course: p.slug }));
 
-// The hole, seen from the side: the course's name on the sand, and its layers underneath in their own colours.
 export default async function Image({ params }: { params: Promise<{ course: string }> }) {
   const plan = planOf((await params).course);
-  const layers = wayDown(plan);
   return og(
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: C.sand, color: C.ink, fontFamily: "Serif" }}>
-      <div style={{ display: "flex", flexDirection: "column", padding: "52px 64px 40px", gap: 18 }}>
-        <OgWordmark height={62} />
-        <div style={{ ...ogTitle(plan.title, 21), marginTop: 14 }}>{plan.title}</div>
-        <div style={{ display: "flex", fontSize: 34, lineHeight: 1.3 }}>{plan.tagline}</div>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: C.page, color: C.ink, padding: "60px 64px 48px", fontFamily: "Serif" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 34 }}>
+        <OgWordmark height={58} />
+        <div style={ogTitle(plan.title, 21)}>{plan.title}</div>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-        {layers.map((l) => (
-          <div key={l.id} style={{ display: "flex", flex: 1, background: l.rock.bg }} />
-        ))}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 40 }}>
+        <div style={{ display: "flex", flex: 1, fontSize: 32, lineHeight: 1.35, color: C.soft }}>{plan.tagline}</div>
+        <OgSketch name={plan.sketch} width={430} />
       </div>
     </div>,
   );

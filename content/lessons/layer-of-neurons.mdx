@@ -2,44 +2,29 @@ export const meta = {
   slug: "layer-of-neurons",
   title: "What a layer of neurons can do that one can’t",
   description:
-    "Put neurons side by side and they solve what one can’t. Count a layer’s numbers, train 64 neurons on dinosaur names, and beat counting for the first time.",
+    "A row of neurons that each ask their own question about the same input. Count one by hand, train 64 on a list of names, and look at what they learned.",
   question: "What changes when neurons work side by side?",
   answer:
     "Each neuron draws its own line through the same inputs, and the next layer combines what they found. So a layer can handle problems that one straight line can’t split. Nobody hands out the jobs: each neuron starts at random, and training turns it into something useful.",
   learn: [
     "solve the problem one neuron couldn’t",
     "count the numbers in any layer by hand",
-    "train a small network that beats counting",
+    "train a small network that beats simple counting",
   ],
   template: "idea",
-  myth: "Somebody decides what each neuron looks for.",
-  minutes: 8,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "A layer",
   cover: { art: "network", tone: "butter", title: "A layer", kicker: "64 neurons, side by side" },
 };
 
-<Story when="1988" source="Dean Pomerleau’s paper on ALVINN" href="https://proceedings.neurips.cc/paper/1988/hash/812b4ba287f5ee0bc9d43bbf5bbe87fb-Abstract.html">
-A van full of computers drove itself along a path through the woods, for a university in Pittsburgh. It went 400 metres at half a metre a second, which is slower than you walk. Nobody had written it any rules about roads.
-
-Dean Pomerleau had shown a small neural network 1,200 computer-drawn roads, and the right way to steer for each. It learned in half an hour. Other teams there had spent many months programming a van to follow roads the usual way, and theirs drove about as well.
-</Story>
-
-The network was called ALVINN. A picture of the road went in at one end and a direction came out of the other. In between sat one row of neurons, all looking at the same picture. How many do you need for that?
-
-<Guess
-  question="How many neurons sat between ALVINN’s view of the road and its steering?"
-  min={1}
-  max={1000}
-  start={300}
-  answer={29}
-  explain="Each of the 29 looked at the whole picture and answered with one number. The layer after them read those 29 answers and chose one of 45 ways to turn."
-/>
+Two neurons side by side, with a third to read their answers, can solve a problem that stops any one of them alone. A row of neurons that all look at the same inputs is called a **layer**, and every neural network is built from them. Each neuron asks its own question about the input, and the next layer works with the answers.
 
 ## Two neurons solve what one can’t
 
-[One neuron](/learn/ai/single-neuron) got stuck on two switches: say yes when exactly one is on. One straight line can’t do it. So use two neurons, give each an easier question, and let a third put their answers together.
+[One neuron](/learn/ai/single-neuron) draws one straight line. So it gets stuck on two switches when it has to say yes if exactly one is on. Give two neurons an easier question each, “is any on?” and “are both on?”, and let the third subtract the second answer from the first.
 
 <Grid
   label="One question becomes two easier ones"
@@ -49,19 +34,19 @@ The network was called ALVINN. A picture of the road went in at one end and a di
     { name: "exactly one", top: ["0", "1"], side: ["0", "1"], rows: [[0, 1], [1, 0]], as: "heat" },
   ]}
   signs={["−", "="]}
-  caption="One switch along the top, the other down the side. A single neuron can learn each of the first two. The third neuron only has to subtract."
+  caption="One switch along the top, the other down the side. A single neuron can learn each of the first two. Take the second from the first and you have the answer that no single neuron could give."
 />
 
-Neurons that sit side by side and look at the same inputs make a **layer**. A layer between the input and the output is called a **hidden layer**, because you never see its answers from outside. That’s where the work gets split up.
+A layer between the input and the output is called a **hidden layer**, because you never see its answers from outside. It’s where the work gets split up.
 
 ## Count the numbers in a layer
 
 Every neuron has one weight for each input, and one bias. So you can count a layer’s numbers, its **parameters**, in your head: inputs times neurons, plus neurons.
 
-Let’s give our AI one. It’ll look back three letters. Each letter goes in as a [vector](/learn/ai/vectors) of 8 numbers, which it’s free to choose for itself while it learns. That’s 24 numbers coming in, 64 neurons in the middle, and 27 at the end, one for each letter and one for stopping.
+Here’s a real network to count. It’s our small model, which writes names a letter at a time and learns how from a list of 1,280 dinosaur names. It looks back three letters. Each letter goes in as a [vector](/learn/ai/vectors) of 8 numbers, which it’s free to choose for itself while it learns. That’s 24 numbers coming in, 64 neurons in the middle, and 27 at the end, one for each letter and one for stopping.
 
 <Network
-  label="Our AI’s first real network"
+  label="A small network that writes names"
   layers={[
     { name: "three letters", n: 24 },
     { name: "hidden", n: 64 },
@@ -70,11 +55,13 @@ Let’s give our AI one. It’ll look back three letters. Each letter goes in as
   caption="24 × 64 + 64 is 1,600 numbers in the middle. 64 × 27 + 27 is 1,755 at the end. The letters’ own vectors are 27 × 8, another 216. In all: 3,571."
 />
 
-The best we could do by counting looked back two letters and scored 2.020. Looking back three was worse, because most sets of three letters hardly ever turn up. So this network has the same three letters that broke the counting.
+Do this sum before you train anything, then print the count and compare. If they don’t agree, a layer is wired to something you didn’t expect, and you’ve found it before paying for a night on a graphics card.
 
-## Train a layer that beats counting
+## Train it, and it beats simple counting
 
-First the examples, cut exactly as before: names it can see, and 128 that it can’t.
+You can guess the next letter without any neurons, by counting what usually comes next. The best that simple counting gets is a [loss](/learn/ai/loss) of 2.020, looking back two letters. Looking back three was worse, because most sets of three letters hardly ever turn up. This network gets the same three letters that broke the counting.
+
+First the examples. Every tenth name is kept back, which leaves 128 that the network never sees.
 
 ```python file=names.py
 import torch
@@ -94,7 +81,7 @@ def examples(names):
     return ids[:, :3], ids[:, 3]  # three letters, and the next
 ```
 
-Then the network. `nn.Embedding` holds the letters’ vectors, `nn.Flatten` lays the three end to end, and `nn.Linear(24, 64)` is a layer: 64 neurons with 24 inputs each. The rest is a [training loop](/learn/ai/training-loop) of the kind you’ve met, with AdamW taking the steps.
+Then the network, in the marked lines. `nn.Embedding` holds the letters’ vectors, `nn.Flatten` lays the three end to end, and `nn.Linear(24, 64)` is a layer: 64 neurons with 24 inputs each. The rest is an ordinary [training loop](/learn/ai/training-loop), with AdamW taking the steps.
 
 ```python file=network.py after=names.py mark=3-5
 torch.manual_seed(2)
@@ -123,9 +110,9 @@ print(f"score on hidden names: {score:.2f}")
 score on hidden names: 1.86
 ```
 
-**1.86.** After all that counting, something has beaten 2.020, and it took a few seconds. Starting from other random numbers, we got between 1.85 and 1.87. It’s now about as unsure as if it were choosing between 6.4 letters.
+It scores 1.86, after a few seconds of training. Starting from other random numbers, we got between 1.85 and 1.87. The model is now about as unsure as if it were choosing between 6.4 letters, where counting was choosing between 7.5.
 
-Where did the gain come from? We split the hidden names by how often their last three letters had turned up in training.
+To see where the gain came from, we split the hidden names by how often their last three letters had turned up in training.
 
 <DataTable
   cols={["Seen in training", "Counting", "The network"]}
@@ -137,13 +124,16 @@ Where did the gain come from? We split the hidden names by how often their last 
   ]}
   mark={0}
   caption="The score of each, looking back three letters. Lower is better. Where there’s plenty to count, counting is nearly as good."
+  credit="Paleobiology Database, CC BY 4.0"
 />
 
-If counting has never seen three letters together, all it can do is shrug. The network has never seen them either, but it has seen letters *like* them, and that’s enough for a decent guess.
+Counting has nothing to go on when it meets three letters it has never seen together. The network has never seen them either, but it has seen letters *like* them, and that’s enough for a decent guess.
+
+Compare the size of a network with the number of examples, too. This one has 3,571 parameters and 14,451 letters to learn from. If you ever have far more parameters than examples, watch the score on hidden data closely, because the network has room to learn them all by heart.
 
 ## One neuron learned to spot vowels by itself
 
-How does it know which letters are alike? We opened it up. This is one of the 64 neurons, number 28, and its average answer after each letter.
+It’s easy to think that somebody decides what each neuron looks for. We only choose how many there are. Each starts at random, and training turns it into something useful. We opened this network up to see what: here’s neuron 28 of the 64, and its average answer after each letter.
 
 <Grid
   label="What neuron 28 says after each letter"
@@ -155,39 +145,11 @@ How does it know which letters are alike? We opened it up. This is one of the 64
       digits: 1,
     },
   ]}
-  caption="Blue is a yes, orange is a no. It lights up for E, I and U, leans yes for O, can’t decide about A, and says no to nearly everything else. Y sits in the middle, at 0."
+  caption="Near 1 is a yes and near −1 is a no. It says yes to E, I and U, leans yes for O, can’t decide about A, and says no to nearly everything else. Y sits in the middle, at 0."
 />
 
-It has nearly found the vowels, with A the one it misses. We never mentioned them. It only wanted a better guess at the next letter, and knowing a vowel when you see one turns out to help. It even puts Y on the fence.
+It has nearly found the vowels, with A the one it misses. We never mentioned them. It only wanted a better guess at the next letter, and knowing a vowel when you see one turns out to help.
 
-<Key>Each neuron in a layer asks its own question about the same input, and the next layer works with the answers. Training decides what the questions are.</Key>
+The job was worth doing every time, but nothing about being number 28 makes a neuron good at it. When we trained again from other random numbers, the best vowel spotter was neuron 40, and the time after that it was neuron 50. Most of the 64 don’t have a job this easy to name.
 
-<Mistake title="“Somebody decides what each neuron looks for.”">
-It’s easy to think so when you see a tidy diagram. Pomerleau put it well: “the data, not the programmer, determines the salient image features”. When he looked inside ALVINN, he found that it had looked for different things depending on the roads it was trained on. We only choose how many neurons there are. Most of our 64 don’t have a job as easy to name as number 28’s.
-</Mistake>
-
-<AtWork>
-Before you train anything, work out by hand how many numbers it should have, and then print the count as we did. If they don’t agree, a layer is wired to something you didn’t expect, and you’ve found it before paying for a night on a graphics card.
-
-Then compare that count with your number of examples. We had 3,571 numbers and 14,451 letters to learn from. If you ever have far more numbers than examples, watch the hidden score closely, because the network has room to learn them all by heart.
-</AtWork>
-
-<Quiz
-  question="You train the same network again from different random numbers. It scores about the same. What has become of neuron 28?"
-  options={[
-    "It spots vowels again, because that’s its place",
-    "It does some other job, and another neuron may spot vowels",
-    "It’s empty, because the vowels are already known",
-  ]}
-  answer={1}
-  explain="We tried it. The second time the best vowel spotter was neuron 40, and the third time neuron 50. The job was worth doing every time, but nothing about being number 28 makes you good at it."
-/>
-
-One line in that network we skipped over: `nn.Tanh()`. It’s the smallest thing in there. [Take it out](/learn/ai/activation-functions) and all 64 neurons stop being any use.
-
-<Sources>
-- Dean Pomerleau, [ALVINN: An Autonomous Land Vehicle in a Neural Network](https://proceedings.neurips.cc/paper/1988/hash/812b4ba287f5ee0bc9d43bbf5bbe87fb-Abstract.html) (1988): the 29 neurons, the 1,200 pictures, the path through the woods and the half hour.
-- Aston Zhang and others, [Dive into Deep Learning: Multilayer Perceptrons](https://d2l.ai/chapter_multilayer-perceptrons/mlp.html): solving XOR with two hidden neurons, step by step.
-- Yoshua Bengio and others, [A Neural Probabilistic Language Model](https://www.jmlr.org/papers/v3/bengio03a.html) (2003): the design ours is a tiny copy of, and why alike words help each other.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names. CC BY 4.0. The scores and the neuron are ours, from the code above.
-</Sources>
+All of this hangs on one small piece of the code we haven’t explained: `nn.Tanh()`. It has no weights and learns nothing. Take it out and the same network, trained the same way, does worse than counting.

@@ -2,7 +2,7 @@ export const meta = {
   slug: "automatic-deploys",
   title: "How to deploy a new model automatically and safely",
   description:
-    "How a change gets from your laptop to real users by itself, and how trying it on one visitor in twenty first catches a fault that passed every test.",
+    "Write the file that takes a change from a push to the servers, swap versions with no request lost, and catch a bad one after 11 errors and not 102.",
   question: "How does a change go live without anyone copying files?",
   answer:
     "You push the change, and a machine runs the tests, builds an image, and tells the servers to use it. New copies take over from old ones a few at a time, and only once they answer. The careful version sends a small share of people first and turns back by itself if they get more errors.",
@@ -12,30 +12,15 @@ export const meta = {
     "catch a bad version after 11 errors where it could have been 102",
   ],
   template: "build",
-  myth: "Changing things less often is safer.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Deploys",
   cover: { art: "route", tone: "sage", title: "Deploys", kicker: "from a push to real people" },
 };
 
-<Story when="23 June 2009" source="John Allspaw, who gave the talk" href="https://www.kitchensoap.com/2009/06/23/slides-for-velocity-talk-2009/">
-John Allspaw and Paul Hammond worked at the photo site Flickr, and they gave a talk with a title that sounded reckless: “10+ Deploys Per Day”. A **deploy** is putting a change in front of real users. Flickr belonged to Yahoo, and around the same time another Yahoo site was managing one every six weeks.
-
-You’d expect the slow, careful site to break less. The man who ended up in charge of both was asked about that later. He’d been surprised too. How often they were up, he said, “was about the same”.
-</Story>
-
-So ten changes a day didn’t cost Flickr anything. That only works if getting a change out is boring, and getting it back is just as boring.
-
-<Guess
-  question="Here’s a real fault from this lesson. A new version passes every test, then fails for one person in five. We send it only 5% of visitors, and check the numbers every 500. How many people got an error before it was stopped?"
-  min={0}
-  max={110}
-  start={60}
-  answer={11}
-  explain="It took 1,000 visitors to be sure, and only 54 of them had met the new version. With everybody on it from the start, 102 people would have got an error before the first check."
-/>
+Push a change to your project, and soon real people are using it, without anybody copying a file. That’s an automatic **deploy**. A machine runs the tests, builds an image, and swaps the new version in while the old one is still answering. A careful one shows it to a few visitors first, and turns back by itself if they get errors.
 
 ## What happens after you push a change
 
@@ -50,10 +35,10 @@ So ten changes a day didn’t cost Flickr anything. That only works if getting a
     { from: 3, to: 2, says: "Send me 4f2a…" },
     { from: 3, to: 3, says: "Is it OK?" },
   ]}
-  caption="You do the first step. If the tests fail, it stops at the second and nothing reaches a server."
+  caption="If the tests fail, it stops at the second step and nothing reaches a server."
 />
 
-The tests part is called [continuous integration](/learn/ai/continuous-integration), the CI. The CD is everything after it: **continuous deployment**. Both live in one text file next to your code, and this is all of it:
+You do the first step. The tests part is called [continuous integration](/learn/ai/continuous-integration), the CI. The CD is everything after it: **continuous deployment**. Both live in one text file next to your code, and this is all of it:
 
 ```yaml file=.github/workflows/deploy.yml mark=9,22-23
 name: deploy
@@ -81,9 +66,15 @@ jobs:
             set image deploy/names api=$IMAGE
 ```
 
-Line 9 names the [image](/learn/ai/docker-containers) after the exact change it was built from. It goes to a **registry**, a store for images (`ghcr.io` is GitHub’s). The last two lines point the servers at it, with `kubectl`, the command for [Kubernetes](/learn/ai/kubernetes), which is the next lesson. We checked this file with a linter, but we couldn’t run it here, because it needs a GitHub account and a server with a public address. We ran the last step by hand, on a small cluster of our own, and that’s where the next picture comes from.
+Line 9 names the [image](/learn/ai/docker-containers) after the exact change it was built from. It goes to a **registry**, a store for images (`ghcr.io` is GitHub’s). The last two lines point the servers at it, with `kubectl`, the command for [Kubernetes](/learn/ai/kubernetes), which is the program that keeps the copies running. We checked this file with a linter, but we couldn’t run it here, because it needs a GitHub account and a server with a public address. We ran the last step by hand, on a small cluster of our own.
+
+Line 9 matters more than it looks. Call every image `names-api:latest` and one day you’ll fix a bug, deploy it, and see no change at all. The servers were told to run `latest`, they already are, and they do nothing. Ours just said `unchanged`. Never use a name twice, and you can also tell at a glance what’s running.
+
+It’s natural to feel that fewer deploys are safer, because each one is a risk. But six weeks of changes go out as one big lump. When it breaks, the cause could be any of a hundred things, and turning back throws away the other ninety-nine.
 
 ## Swap versions without losing a request
+
+Here are three old copies of a model making way for three new ones.
 
 <Schedule
   label="Version 2 takes over from version 1"
@@ -97,16 +88,18 @@ Line 9 names the [image](/learn/ai/docker-containers) after the exact change it 
     { name: "New copy 2", spans: [{ from: 10.1, to: 23.6, is: "wait", says: "starting" }, { from: 23.6, to: 60, is: "key", says: "v2" }] },
     { name: "New copy 3", spans: [{ from: 24.4, to: 44.7, is: "wait", says: "starting" }, { from: 44.7, to: 60, is: "key", says: "v2" }] },
   ]}
-  caption="Measured, on a busy machine that made starting slow. Striped is a copy that isn’t taking new questions: it’s either warming up or finishing off."
+  caption="Measured, on a busy machine that made starting slow. A copy that’s waiting isn’t taking new questions: it’s either warming up or finishing off."
 />
 
 This is a **rolling update**: an old copy isn’t told to go until a new one has answered `/health`. While that was happening we asked the server something ten times a second. All 946 questions got an answer, some from version 1 and some from version 2.
 
-The first time we tried, eight out of 578 didn’t. The old copies were leaving the moment they were told to, a little before the network had stopped sending them questions. So we had them wait five seconds before closing. That wait is part of the stripe on the right of each old copy, and it’s one line of settings, `preStop`, which you’ll see in [the last project](/learn/ai/project-ship-it).
+The first time we tried, eight out of 578 didn’t. The old copies were leaving the moment they were told to, a little before the network had stopped sending them questions. So we had them wait five seconds before closing. That’s one line of settings, `preStop`, and you’ll see it in [the last project](/learn/ai/project-ship-it).
 
 ## A fault that passes every test
 
-Now the fault. Our AI counts letters, looking back two. Somebody ships one that looks back three, because its names look more real. But start it with letters it has never seen together and it has nothing to go on, so it crashes. The old one can do that as well, only far less often.
+Our small model writes names. It learned from 1,280 dinosaur names by counting which letter follows each pair. Somebody ships a version that looks back three letters, because its names look more real. But start it with letters it has never seen together and it has nothing to go on, so it crashes. The old one can do that as well, only far less often.
+
+To run this you need [dinosaurs.txt](/lessons/dinosaurs.txt) and [animals.txt](/lessons/animals.txt) beside it.
 
 ```python file=versions.py
 import random
@@ -143,7 +136,7 @@ our test old 0.0% new 0.0%
 visitors old 1.7% new 19.2%
 ```
 
-The test was fair. It tried the first four letters of all 1,280 dinosaurs, and both versions got every one. But people don’t only type dinosaurs. Our visitors are made up, and what they type isn’t: the first four letters of 90,331 other animals from the fossil record. One in five breaks the new version.
+The test was fair. It tried the first four letters of all 1,280 dinosaurs, and both versions got every one. But people don’t only type dinosaurs. Our visitors are made up, and what they type isn’t: the first four letters of 90,331 other animals from the Paleobiology Database. One in five breaks the new version.
 
 Now that you know, you can write a better test. For the things you haven’t thought of you need real visitors, and as few of them as possible.
 
@@ -176,6 +169,8 @@ for visitor, start in enumerate(starts, 1):
 stop: everyone back on the old one
 ```
 
+It took 1,000 visitors to be sure, and only 54 of them had met the new version. Eleven got an error. With everybody on it from the start, 102 people would have had one before the first check. Turn the share up and down to see what you trade.
+
 <Knob
   label="How many people should go first?"
   knob="Share of visitors sent to the new version"
@@ -194,34 +189,6 @@ stop: everyone back on the old one
   caption="The same visitors each time, with a check every 500. A small share hurts fewer people and takes longer to tell you anything. That’s the whole trade."
 />
 
-<Key>Let a change out in small steps, compare it with what it’s replacing, and make going back automatic.</Key>
+Always look at the two versions apart. Send 5% of visitors to a version that fails one time in five, with the rest carrying on at 1.7%, and the error rate for everybody together goes from 1.7% to about 2.6%. Somebody will say that’s the normal wobble. Split by version, it’s 1.7% against 19%, and nobody argues with that.
 
-<Mistake title="“Changing things less often is safer.”">
-Each change is a risk, so fewer of them sounds right. But six weeks of changes go out as one big lump. When it breaks, the cause could be any of a hundred things, and turning back throws away the other ninety-nine. Google’s engineers say roughly 70% of their outages come from a change to something that was working. What they do about it isn’t to stop. It’s smaller steps, quick detection and a quick way back.
-</Mistake>
-
-<AtWork>
-You fix a bug, build the image, deploy it, and nothing changes. You check the code. You check it again. The usual reason is the name: you called the new image `names-api:latest`, same as the old one. The servers were told to run `latest`, they already are, and they do nothing. Ours just said `unchanged`.
-
-Never use a name twice. Name every image after the change it came from, the way line 9 does, and you can also tell at a glance what’s running.
-</AtWork>
-
-<Quiz
-  question="You send 5% of visitors to a new version. The dashboard’s error rate goes from 1.7% to 2.6%, and somebody says that’s within the normal wobble. What should you ask for?"
-  options={[
-    "More time, to see if it settles down",
-    "The error rate of each version on its own",
-    "A bigger share, so the change is easier to see",
-  ]}
-  answer={1}
-  explain="If 5% of people fail one time in five and the rest carry on at 1.7%, the average is about 2.6%. The mix hides it. Split by version, it’s 1.7% against 19%, and nobody argues with that."
-/>
-
-<Sources>
-- John Allspaw, [Slides for Velocity talk 2009](https://www.kitchensoap.com/2009/06/23/slides-for-velocity-talk-2009/): “10+ Deploys Per Day: Dev and Ops Cooperation at Flickr”, given with Paul Hammond.
-- Gene Kim, [an interview with Jim Stoneham](https://itrevolution.com/articles/organizational-learning-and-competitiveness-a-different-view-of-the-allspawhammond-10-deploys-per-day-at-flickr-story/), who ran Yahoo Answers and later Flickr: the six weeks, and being up “about the same”.
-- Google, [Site Reliability Engineering, chapter 1](https://sre.google/sre-book/introduction/) (2016): roughly 70% of outages are due to changes in a live system.
-- Google, [Canarying releases](https://sre.google/workbook/canarying-releases/) (2018): how to choose the share and what to compare, and where the name comes from.
-- GitHub, [Publishing Docker images](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images): the steps in the workflow file. Its version numbers are from December 2026.
-- Paleobiology Database, [every animal genus on record](https://paleobiodb.org): what our visitors typed. CC BY 4.0.
-</Sources>
+All of this relies on something at the other end that starts new copies, waits until they answer, and stops the old ones. That same something has to be there on a night with no deploy at all, when a copy dies at three in the morning and nobody’s awake to push anything.

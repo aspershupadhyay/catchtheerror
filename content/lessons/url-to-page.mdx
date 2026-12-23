@@ -2,7 +2,7 @@ export const meta = {
   slug: "url-to-page",
   title: "What happens when you press Enter on a web address",
   description:
-    "You press Enter and a page appears. DNS, the connection, the request and the drawing, step by step, and how one missing step hid Facebook in 2021.",
+    "Four steps: find the server, connect, ask, draw. Follow one address through all of them, then use your browser’s own tools to see which step is slow or broken.",
   question: "You type an address and press Enter. What actually happens in the next second?",
   answer:
     "Your browser looks up the server’s number with DNS, opens a private connection to it, sends an HTTP request for the page, and draws what comes back, fetching dozens more files as it goes.",
@@ -12,31 +12,19 @@ export const meta = {
     "read any web address, part by part",
   ],
   template: "idea",
-  myth: "The browser downloads one page from one place.",
   minutes: 5,
   level: "Starter",
   published: "2026-12-15",
-  updated: "2026-12-22",
+  updated: "2026-12-23",
   short: "From URL to page",
   cover: { art: "route", tone: "clay", title: "URL → page", kicker: "one second, four steps" },
 };
 
-<Story when="4 October 2021" source="Meta’s own report" href="https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/">
-Facebook, Instagram and WhatsApp disappeared for hours. A command meant to check the network had cut the links between Facebook’s own data centres.
+A web address, or **URL**, is a set of directions, and your browser follows them in four steps. It finds the computer that has the page, connects to it, asks for the page, and draws what comes back. All of that is often over within a second. When a page won’t load, one of the four has failed, and you can find out which.
 
-The machines were still running. Some of the first to go quiet were the ones that answer a very simple question: where is facebook.com?
-</Story>
+## Find it, connect to it, ask, draw
 
-<Guess
-  question="The servers were on. Why couldn’t anybody’s browser find them?"
-  options={["Too many people tried at once", "Nobody could look up their address", "The pages had been deleted"]}
-  answer={1}
-  explain="Your computer has to turn a name into a number before it can connect to anything. The machines that knew Facebook’s numbers had dropped off the map, so the name led nowhere."
-/>
-
-That look-up is the first of four things that happen between your browser and the **server**, the computer that has the page. They’re usually so quick that you only notice when one of them breaks.
-
-## The four steps between Enter and a page
+Here’s the whole trip for one address. The computer that has the page is called the **server**.
 
 <Flow
   label="Opening example.com"
@@ -50,28 +38,32 @@ That look-up is the first of four things that happen between your browser and th
     { from: 2, to: 0, says: "200 OK, here’s the page" },
     { from: 0, to: 0, says: "Draws it on your screen" },
   ]}
-  caption="Find it, connect to it, ask, draw. On 4 October 2021 it stopped at the first line."
+  caption="The first two lines find the server. The next two connect to it, and the two after that ask for the page and get it. The drawing happens on your own computer."
 />
 
-<Key>Name to number, number to connection, connection to request, request to page. When a site breaks, ask which of the four it was.</Key>
+Notice how much talking goes on before anybody asks for a page. If the site’s name leads nowhere, the last five lines never happen.
 
-## What each part of an address means
+## Each part of the address is for a different step
 
-A web address is also called a **URL**. It says how to talk, who to talk to and what to ask for. Change this one and watch it come apart:
+The address says how to talk, who to talk to and what to ask for. Change this one and watch it come apart:
 
 <UrlAnatomy />
 
-Two bits people miss. The **port** is which numbered door to use on the server. It’s usually hidden, because `https` always means 443 unless you say otherwise. And the **fragment**, the part after `#`, never leaves your computer. The browser uses it to jump to a spot on the page, and the server never sees it.
+The **host** is what gets looked up in step one. The **port** is which numbered door to use on the server when you connect. It’s usually hidden, because `https` always means 443 unless you say otherwise. The **path** and the **query** are what you ask for once you’re in.
 
-## Find the server, then connect to it
+The **fragment**, the part after `#`, never leaves your computer. Open `example.com/docs#setup` and the server is asked for `/docs`. It isn’t told about `#setup`, which the browser keeps to itself and uses to jump to the right spot on the page. So if you’re looking for a visitor’s fragment in the server’s records, it won’t be there.
+
+## DNS finds the server, and TLS checks who answered
 
 **DNS**, the Domain Name System, is the internet’s contact list: names in, numbers out. The number is called an **IP address**. Your computer keeps the answer for a while, so the next visit skips the question.
 
-Then your browser connects. First the two sides agree they can hear each other. Then they agree on a secret code, and the server proves who it is with a certificate. That’s called **TLS**, and it’s the “s” in `https`. Each of those means a trip there and back, so a server on the other side of the world feels slower even when it’s just as fast.
+This small step can hide a very large company. In October 2021 Facebook, Instagram and WhatsApp disappeared for hours. The servers were running, but the machines that answer “where is facebook.com?” had dropped off the network, so nobody’s browser could get past the first line.
 
-## Ask for the page and draw it
+With the number in hand, your browser connects. First the two sides agree that they can hear each other. Then they agree on a secret code, and the server proves who it is with a certificate. That second part is called **TLS**, and it’s the “s” in `https`. Each of those means a trip there and back, so a server on the other side of the world feels slower even when it’s just as fast.
 
-Now the browser can ask. It does that in [HTTP](/learn/web/http-basics), which is a few lines of plain text:
+## One page is dozens of requests
+
+Now the browser can ask. It does that in [HTTP](/learn/web/http-basics), which is a few lines of plain text. Read it as if you were the server and this had just arrived:
 
 ```http
 GET /guides/start?lang=en HTTP/1.1
@@ -79,13 +71,15 @@ Host: example.com
 Accept: text/html
 ```
 
-<Mistake title="“The browser downloads one page from one place.”">
-The first file, written in **HTML**, has the words in it and a list of what else to fetch. As the browser reads it, it finds pictures, fonts, styles and scripts, and asks for each of those too, often from somewhere else. One page is usually dozens of requests.
-</Mistake>
+Somebody wants to be shown `/guides/start`, with the extra detail that `lang` is `en`. They want it from the site called `example.com`, and they’d like it as HTML. You send back the file.
 
-It draws as it goes, which is why text turns up before the pictures, and why a page sometimes jumps just as you’re about to tap.
+It feels as if you’ve now sent the page. You’ve sent the first piece of it. That file, written in **HTML**, has the words in it and a list of what else to fetch. As the browser reads it, it finds pictures, fonts, styles and scripts, and asks for each of those too, often from somewhere else. One page is usually dozens of requests.
 
-## Work out which step is slow
+The browser draws as it goes. That’s why text turns up before the pictures, and why a page sometimes jumps just as you’re about to tap.
+
+## Work out which step is slow or broken
+
+“The site’s down” is a message every web developer gets, and going through the steps in order is the quickest way to find out what it means. Does the name still turn into a number? Does it connect? What does the server say? People who fix this for a living start at the top too. If the site is only slow, what you see on the screen is a clue:
 
 | What you see | Where to look |
 | --- | --- |
@@ -94,22 +88,6 @@ It draws as it goes, which is why text turns up before the pictures, and why a p
 | Text, then things keep popping in | Lots of extra files, or big pictures |
 | It’s all there but taps do nothing | JavaScript is still busy |
 
-<AtWork>
-“The site’s down” is a message every web developer gets. Going through the four steps in order is the quickest way to find out what it means. Does the name still turn into a number? Does it connect? What code comes back? People who fix this for a living start at the top too.
+Then check it with real numbers. Press F12, or right-click and choose Inspect, open the **Network** tab and reload the page. Every row is one request. Click one and open its Timing tab to see how long went on DNS, on connecting and on waiting for the server.
 
-You can watch it yourself. Press F12, or right-click and choose Inspect, open the **Network** tab and reload any page. Every row is one request. Click one and open its Timing tab to see how long went on DNS, on connecting and on waiting for the server.
-</AtWork>
-
-<Quiz
-  question="You open example.com/docs#setup. Which part does the server never see?"
-  options={["example.com", "/docs", "#setup", "It sees all of it"]}
-  answer={2}
-  explain="The fragment stays in your browser, which uses it to jump to the right spot. The server gets the host, the path and the query."
-/>
-
-<Sources>
-- Meta, [More details about the October 4 outage](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/) (2021): the command, and what happened to DNS.
-- MDN Web Docs, [How the web works](https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works).
-- Ilya Grigorik, [High Performance Browser Networking](https://hpbn.co/) (O’Reilly, 2013): free to read online, with chapters on every step here.
-- WHATWG, [URL Standard](https://url.spec.whatwg.org/): the rules every browser follows to read an address.
-</Sources>
+That tells you where the time went. It doesn’t tell you what the server said when it answered, and a server can answer in a tenth of a second and still say no. For that you have to read the messages themselves.

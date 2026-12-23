@@ -2,7 +2,7 @@ export const meta = {
   slug: "retrieval",
   title: "How RAG lets a model answer from your files",
   description:
-    "Build a search that finds the right lines by meaning, give them to a model, and see the two ways it goes wrong: a bad source, and no source at all.",
+    "Build a search that finds the right lines by meaning, hand them to a model, and tell a bad search from a bad answer when it goes wrong.",
   question: "How do you get a model to answer from your files instead of its memory?",
   answer:
     "Look first, then ask. Turn each passage into a list of numbers that stands for its meaning, find the few closest to the question, and paste them into the prompt with an instruction to use only those. The answer can then only be as good as what the search found.",
@@ -12,30 +12,19 @@ export const meta = {
     "tell a bad search from a bad answer, and fix the right one",
   ],
   template: "build",
-  myth: "It’s reading our documents, so it can’t make things up.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Retrieval",
   cover: { art: "network", tone: "butter", title: "Look it up", kicker: "then answer" },
 };
 
-<Story when="May 2024" source="The Verge" href="https://www.theverge.com/2024/5/23/24162896/google-ai-overview-hallucinations-glue-in-pizza">
-Google had begun putting an AI’s answer above its search results. Somebody asked it how to stop the cheese sliding off their pizza. “Add some glue,” it said, and explained how much to mix into the sauce.
+**Retrieval-augmented generation**, or **RAG**, lets a model answer from your files instead of its memory. A program searches the files for the few lines that fit the question, pastes them into the prompt and asks the model to answer from those. It’s how most chatbots that know a company’s own documents work, and a small one fits in two short programs.
 
-It hadn’t dreamed that up. It had searched, found a page and passed on what was there. The page looks to have been a comment on Reddit, more than ten years old, from somebody having a laugh.
-</Story>
+## Follow one question through
 
-Looking something up before you answer is still a good idea. It’s called **retrieval-augmented generation**, or RAG: a program searches your files, then hands what it found to the model along with the question. It’s how most chatbots that know a company’s own files do it. Let’s build one, and see how a bad page gets in.
-
-<Guess
-  question="A visitor asks a museum’s bot: “Can my poodle come in?” The museum’s rules never use the word poodle. Will a search through them find the right line?"
-  options={["No, the words have to match", "Yes, it can go by meaning", "Only if somebody types in a list of dog breeds"]}
-  answer={1}
-  explain="Ours finds “Dogs are welcome on a lead. No other pets.” The question and the rule don’t share a single word. They’re about the same thing, and that can be measured."
-/>
-
-## How RAG answers one question
+A visitor writes to a museum’s chatbot and asks if their poodle can come in. The rules never use the word poodle.
 
 <Flow
   label="What happens to one question"
@@ -50,11 +39,13 @@ Looking something up before you answer is still a good idea. It’s called **ret
   caption="The model never sees your files. It gets the few lines that the search picked, and it can’t know what was left behind."
 />
 
+So everything rests on the third message. If the search hands over the wrong line, the model will answer from the wrong line.
+
 ## Build a search that matches by meaning
 
-The search runs on [embeddings](/learn/ai/embeddings). A small model turns a sentence into a list of numbers, and sentences that mean similar things get similar lists. So you do that once for every line in your files and keep the lists. When a question comes in, you do it to the question as well, and take the nearest lines.
+The search runs on [embeddings](/learn/ai/embeddings). A small model turns a sentence into a list of numbers, and sentences that mean similar things get similar lists. You do that once for every line in your files and keep the lists. When a question comes in, you do it to the question as well, and take the nearest lines.
 
-Here are the files. It’s the Bone Hall again, the museum we made up for [Writing your own evals](/learn/ai/writing-evals), and this time somebody has scanned in a page of the visitors’ book.
+Here are the files: ten rules from a museum we made up, the Bone Hall, and one page that somebody scanned in from the visitors’ book.
 
 ```python file=files.py mark=11
 FILES = """We open at 10:00 and close at 17:00. Closed on Mondays.
@@ -100,7 +91,9 @@ def find(question, best=2):
     return [(s.item(), FILES[i]) for s, i in zip(*top)]
 ```
 
-The small model gives a list for every token, so `meaning` averages them into one for the line, leaving out the padding. The saved lists are called the **index**. At work they usually sit in a vector database, and each passage in it is called a **chunk**. The lit line takes the dot product of the question with every line at once. Every list has length 1, so that’s their [cosine similarity](/learn/ai/dot-products): 1 means they point the same way, and near 0 means they’ve little in common.
+The small model gives a list for every token, so `meaning` averages them into one for the line, leaving out the padding. The saved lists are called the **index**. At work they usually sit in a vector database, and each passage in it is called a **chunk**.
+
+`index @ meaning([question])[0]` takes the dot product of the question with every line at once. Every list has length 1, so that’s their [cosine similarity](/learn/ai/dot-products): 1 means they point the same way, and near 0 means they’ve little in common. Try four questions:
 
 ```python file=look.py
 from search import find
@@ -128,7 +121,7 @@ Is there a car park?
   0.20 Tickets are paid by card. We do not take cash.
 ```
 
-“I want my money back” finds the line about refunds, and there’s no shared word there either. But look at the other two. The visitors’ book beats the real rule about food, by a lot. And nothing in the files is about parking, so the search hands over its best guess with a low score. It has to give you something: “nearest” always exists.
+The first two are what you’d hope for. The poodle finds the rule about dogs, and “I want my money back” finds the one about refunds, without a single word in common. The other two are the ways this goes wrong. The visitors’ book beats the real rule about food, by a lot. And nothing in the files is about parking, so the search hands over its best guess with a low score. It has to give you something, because there’s always a nearest line.
 
 <Space
   label="Eleven lines and four questions, by meaning"
@@ -151,11 +144,10 @@ Is there a car park?
   ]}
   groups={["the rules", "the visitors’ book", "questions"]}
   near={1}
-  caption="Tap a question to see what it lands next to. The car park is out in the middle, near nothing. Each point really has 384 numbers. We squashed them to two, keeping the distances as true as we could, so trust the neighbours and not the exact places."
-  source="all-MiniLM-L6-v2, run here in December 2026"
+  caption="Tap a question to see what it lands next to. The car park is out in the middle, near nothing. We ran this on all-MiniLM-L6-v2. Each point really has 384 numbers, squashed here to two, so trust the neighbours and not the exact places."
 />
 
-## Give the page to a model
+## Give the lines it found to a model
 
 Now paste what it found into the prompt and ask. The answering model is a small open one that runs on a laptop.
 
@@ -188,6 +180,8 @@ def answer(question, floor=0):
                       skip_special_tokens=True)
 ```
 
+`floor` is the lowest score a line may have and still be used. If nothing clears it, the program says so itself and the model is never asked. Try three of the questions, then change two things and try them again: take the visitors’ book out of the files, and set the floor to 0.25.
+
 ```python file=try_it.py mark=10-11,14
 import search
 from answer import answer
@@ -215,15 +209,13 @@ In the garden.
 Sorry, I can't find that in our notes.
 ```
 
-Above the line is Google’s pizza, in miniature. The model did what it was told: it used the notes, and one of the notes was a joke. Below the line we changed nothing about the model. We took the visitors’ book out of the files, and we told the code to say sorry when the best match is weak.
+Look at the sandwich first. The model did what it was told and used the notes, and one of the notes was a joke. Google’s AI answers once told people to put glue on a pizza in much the same way, by finding a page that seems to have been a joke and passing it on. The fix was in the files. We didn’t touch the model.
 
-<Mistake title="“It’s reading our documents, so it can’t make things up.”">
-Look at the car park. We told it to use only the notes, the notes don’t mention parking, and it said there isn’t any. It may be right. It doesn’t know. A model with a page in front of it makes less up, and when the page doesn’t have the answer it’s back to [writing what’s likely](/learn/ai/why-models-make-things-up).
-</Mistake>
+Then the car park. We told it to use only the notes, the notes don’t mention parking, and it said there isn’t any. It may be right, but it doesn’t know. A model with a page in front of it makes less up, and when the page doesn’t have the answer it’s back to [writing what’s likely](/learn/ai/why-models-make-things-up). That’s what the floor is for.
 
 ## Measure the search and the answer separately
 
-When the answer’s wrong, was the right line never found, or was it found and misread? Those need different repairs, so measure them separately. We gave the bot the twenty questions from the evals lesson:
+When an answer’s wrong, the right line may never have been found, or it was found and misread. Those need different repairs, so give each its own score. We gave the bot the twenty questions from [Writing your own evals](/learn/ai/writing-evals):
 
 <Bars
   label="Twenty questions, two scores"
@@ -233,35 +225,17 @@ When the answer’s wrong, was the right line never found, or was it found and m
   ]}
   digits={0}
   to={20}
-  caption="“Found” means in the top two. The search never missed, so tinkering with it would be a wasted week. This tiny model needs swapping for a better one."
+  caption="“Found” means in the top two. The search never missed, so working on it would be a wasted week. This tiny model needs swapping for a better one."
 />
 
-<Key>The answer can only be as good as the page it was handed. Check the page first.</Key>
+There’s a third case. Your help bot tells a customer they have 60 days to return something, and it’s 30. The top line it found says “2021 policy: returns within 60 days.” The search found a line about exactly the right thing and the model repeated it faithfully. The old policy shouldn’t have been there to find.
 
-One more number. With all ten rules pasted into the prompt and no search at all, the same model got 14. Two questions either way could be luck, but it does show that search isn’t always needed. If your files fit in the prompt, try that first. Search is for when they don’t, or when you’d be paying to send a thousand pages with every question.
+Print the lines it found under every answer, with a link to where each came from. Readers can check for themselves, and when somebody sends you a wrong answer you’ll see in ten seconds which part to blame.
 
-<AtWork>
+## Choose what goes in, and whether to search at all
+
 Most of the work is deciding what goes in the index. Somebody has to say that the 2019 price list comes out, that the forum isn’t a source, and which of three holiday policies is the real one. The search can’t tell, because all three are about the same thing.
 
-Print the lines it found under every answer, with a link to where each came from. Readers can check for themselves, and when somebody sends you a wrong answer, you’ll see in ten seconds which half to blame.
-</AtWork>
+And try it without a search first. With all ten rules pasted into the prompt, the same model got 14 of the twenty, against 12 with the search. Two questions either way could be luck, but if your files fit in the prompt, that’s the simpler thing to build. Search is for when they don’t fit, or when you’d be paying to send a thousand pages with every question.
 
-Google changed what could be found as well. It said it had limited how much satire and humour gets in, and that it would show fewer AI answers for questions where they weren’t helping.
-
-<Quiz
-  question="Your help bot tells a customer they have 60 days to return something. It’s 30. You look at what the search found, and the top line says: “2021 policy: returns within 60 days.” What do you fix?"
-  options={[
-    "The model, because it gave a wrong answer",
-    "The files, because the old policy is still in them",
-    "The search, because it found the wrong line",
-  ]}
-  answer={1}
-  explain="The search found a line about exactly the right thing, and the model repeated it faithfully. Both did their jobs. The old policy shouldn’t have been there to find, or it should have carried a date the code could check."
-/>
-
-<Sources>
-- Kylie Robison, The Verge, [Google promised a better search experience](https://www.theverge.com/2024/5/23/24162896/google-ai-overview-hallucinations-glue-in-pizza) (2024): the glue, and the comment it seems to have come from.
-- Liz Reid, Google, [AI Overviews: About last week](https://blog.google/products-and-platforms/products/search/ai-overviews-update-may-2024/) (2024): what Google said went wrong, and what it changed.
-- Patrick Lewis and others, [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401) (2020): where the name comes from.
-- Sentence Transformers, [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2): the model that turns lines into numbers. The museum is made up, and the scores and answers are real.
-</Sources>
+This runs on your laptop, on the day you wrote it. Next month a rule changes and the index still has the old one, or somebody swaps the model and nobody remembers what the last one scored. Keeping a thing like this right after it’s built is a separate job, and it’s usually the bigger one.

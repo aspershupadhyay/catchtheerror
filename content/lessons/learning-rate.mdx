@@ -2,7 +2,7 @@ export const meta = {
   slug: "learning-rate",
   title: "How to choose a learning rate",
   description:
-    "The one setting to get right before any other. Let a ball roll with steps too small, just right and too big, then see what each does to a real training run.",
+    "Try steps that are too small, about right and too big, see what each does to a real training run, then find a good rate for your own model.",
   question: "Why can the size of one step make or break training?",
   answer:
     "The slope only tells you which way to go from where you stand. The learning rate says how big a step to take for a given slope before you look again. Too small and you run out of time before the bottom. Too big and each step jumps past it, so the loss bounces or climbs.",
@@ -12,32 +12,19 @@ export const meta = {
     "say what warmup and decay are for",
   ],
   template: "idea",
-  myth: "A smaller step is always safer, it only takes longer.",
-  minutes: 6,
+  minutes: 4,
   level: "Starter",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Learning rate",
   cover: { art: "route", tone: "rose", title: "Learning rate", kicker: "how big a step to take" },
 };
 
-<Story when="8 June 2017" source="Goyal and others, Facebook AI Research" href="https://arxiv.org/abs/1706.02677">
-Teaching a network to recognise the 1.28 million photos in ImageNet took 29 hours on a machine with 8 graphics cards. A team at Facebook had 256 cards, and wanted it done in one.
+The **learning rate** is the number you multiply every slope by to get the size of a step. We gave a small model 100 training steps at a rate of 30, and its loss, the number that says how wrong it is, fell from 3.30 to 2.27. The same 100 steps at a rate of 300 ended on 4.88, worse than before it had learned anything. It’s the first setting to get right.
 
-The cards weren’t the hard part. With 32 times the cards, each step looks at 32 times as many photos. That leaves 32 times fewer steps, so each one had to be 32 times bigger to get as far. When they started with steps that size, the network got more photos wrong. So they started with the old small steps, and let them grow over the first few laps through the photos. It took one hour, and the network was as good as the slow one, near enough.
-</Story>
+## Try steps that are too small, about right and too big
 
-A [gradient](/learn/ai/gradients) says which way is down. It says nothing about how far to walk. That’s a number you have to choose, the **learning rate**, and you multiply every slope by it to get the step.
-
-<Guess
-  question="We let our AI take 100 steps. With a learning rate of 1, its loss goes from 3.30 to 2.69. With 30, it gets to 2.27. What do you get with 300?"
-  options={["Even better, about 2.1", "About the same as 30", "Worse than when it started"]}
-  answer={2}
-  explain="It ends at 4.88. Knowing nothing scores 3.30, so a hundred steps of training made it far more wrong than a blank page. It isn’t unlucky, either. It does that every time."
-/>
-
-## Steps that are too small, about right and too big
-
-This is the dial from [Derivatives](/learn/ai/derivatives): the score our AI gives an S after a U. Lowest is best. The slider sets the learning rate. Try 0.3, then 4, then 11, then all the way up.
+This is one dial of that model, which writes names a letter at a time: the score it gives an S after a U. The [gradient](/learn/ai/gradients) says which way is down, and the slider says how big a step to take for a given slope. Try 0.3, then 4, then 11, then all the way up.
 
 <Descend
   label="Twenty steps to find the bottom"
@@ -53,11 +40,11 @@ This is the dial from [Derivatives](/learn/ai/derivatives): the score our AI giv
   caption="Small steps are still on their way when the time runs out. Around 4 it walks straight to the bottom. Around 11 it leaps across the valley and back for ever, and by 20 it’s leaping nearly the width of the picture."
 />
 
-The bouncing isn’t bad luck. The slope tells the truth about the spot where the ball stands, and a big step uses that slope far away from there, where it’s no longer true.
+The bouncing isn’t bad luck. The slope tells the truth about the spot where the ball stands. A big step uses that slope far away from there, where it’s no longer true.
 
 ## Read the loss curve at five learning rates
 
-Here’s our whole AI, training on 1,152 dinosaur names and marked on the hidden ones. Turn the learning rate and look at the shape of the line. On a real job you won’t know the best possible score, so the shape is what tells you how it’s going.
+Here’s the whole model, trained on 1,152 dinosaur names and scored on 128 it never sees. Turn the learning rate and look at the shape of the line. On a real job you won’t know the best possible score, so the shape is what tells you how it’s going.
 
 <Knob
   label="100 steps at each learning rate"
@@ -74,12 +61,12 @@ Here’s our whole AI, training on 1,152 dinosaur names and marked on the hidden
   y="loss on hidden names"
   from={2}
   to={6}
-  caption="All five runs are the same code with one number changed."
+  caption="All five runs are the same code with one number changed. We ran them on the names above."
 />
 
-The code behind that is short, because you already know the slope: the chance it gave, [take away the truth](/learn/ai/chain-rule).
+The code is short, because the slope is one subtraction: the chance the model gave, [take away the truth](/learn/ai/chain-rule). The marked line multiplies it by the rate and takes the step. The names are in [dinosaurs.txt](/lessons/dinosaurs.txt).
 
-```python file=rates.py mark=19
+```python file=rates.py mark=20
 import torch
 
 names = open("dinosaurs.txt").read().split()
@@ -112,17 +99,19 @@ for rate in [1, 10, 30, 100, 300]:
 300: 4.88
 ```
 
-Don’t carry that 30 anywhere else. You’ll see 0.1 on one model and 0.0003 on another. The right size depends on the shape of the valley, and every model’s valley is different.
+Don’t carry that 30 anywhere else. You’ll see 0.1 on one model and 0.0003 on another, because the right size depends on the shape of the valley, and every model’s valley is different.
 
-<Key>The gradient picks the direction, and the learning rate scales how far you go. Use the biggest one that still goes down smoothly.</Key>
+It’s tempting to go small to be safe, and only pay for it in time. Work out how much time. Our model gets to 2.27 in 100 steps with a rate of 30. With a rate of 1 it takes 3,000. If your training costs a week, thirty times that is seven months. And a run that’s crawling looks healthy, because all you see is a smooth line going down. Plenty of models get written off as “not good enough” when they were only slow.
 
-<Mistake title="“A smaller step is always safer, it only takes longer.”">
-How much longer? Our AI gets to 2.27 in 100 steps with a rate of 30. With a rate of 1 it takes 3,000. If your training costs a week, thirty times that is seven months. And a run that’s crawling looks healthy: a smooth line, going down. Plenty of models get written off as “not good enough” when they were only slow.
-</Mistake>
+## Find a good rate in a few short runs
 
-## Learning rate schedules: warm up, then slow down
+If you only have time to tune one setting, make it this one. Before a long run, do a few short ones of a few hundred steps, each ten times the last: 0.001, 0.01, 0.1, 1. If none of them goes wrong, keep going up. When the loss jumps about or climbs, take about a third of that rate. Ours went wrong at 100, and a third of that is about 30.
 
-You don’t have to pick one size for the whole trip. What Facebook’s team did at the start is called **warmup**: small steps while everything’s far from where it should be and the slopes are wild. At the other end, most people shrink the steps again so the model can settle, which is called **decay**. The whole plan is a **learning rate schedule**. The biggest Llama 3 warmed up for 8,000 steps, then slowed down over more than a million.
+Use the biggest rate that still goes down smoothly. If somebody else’s recipe works on their model and fails on yours, try this number first. And if you put more examples in each step, you can usually take bigger steps too.
+
+## Warm up, then slow down: learning rate schedules
+
+You don’t have to keep one size for the whole trip. At the start the slopes are wild, because everything’s far from where it should be, so most big models begin with tiny steps and let them grow. That’s called **warmup**. Later the steps shrink again so the model can settle, which is **decay**. The whole plan is a **learning rate schedule**. The biggest Llama 3 warmed up for 8,000 steps, then slowed down over more than a million.
 
 <LineChart
   label="A learning rate that warms up and cools down"
@@ -136,7 +125,7 @@ You don’t have to pick one size for the whole trip. What Facebook’s team did
   caption="The way down follows half a wave, so people call it a cosine schedule."
 />
 
-We tried it on our AI, showing it 32 letters at a time, so each slope is a rough guess from a small sample. Every run got 1,000 steps.
+We tried it on our model, showing it 32 letters at a time, so each slope is a rough guess from a small sample. Every run got 1,000 steps.
 
 <DataTable
   cols={["Learning rate", "Loss on hidden names"]}
@@ -149,27 +138,6 @@ We tried it on our AI, showing it 32 letters at a time, so each slope is a rough
   caption="Averages of five runs each. Big steps the whole way never settle. Small steps the whole way never quite arrive."
 />
 
-<AtWork>
-Before a long run, do a few short ones, each ten times the last: 0.001, 0.01, 0.1, 1, a few hundred steps each. If none of them goes wrong, keep going up. When the loss jumps about or climbs, take about a third of that rate. Ours went wrong at 100, and a third of that is about 30. Yoshua Bengio, who shared the 2018 Turing Award for his work on neural networks, wrote that if you’ve only got time to tune one setting, it’s this one.
+You can use the same idea when a run gets stuck. Say a loss falls nicely for 500 steps, then jumps up and down around the same value for the next 5,000. The steps were the right size for getting to the valley, and they’re too big for getting to the bottom of it. Lower the rate from there on, and the jitter usually turns into another drop.
 
-Two things to remember later. If you put more examples in each step, you can usually take bigger steps, and that’s how the one-hour ImageNet run worked. And if somebody else’s recipe works on their model and fails on yours, try this number first.
-</AtWork>
-
-<Quiz
-  question="A loss falls nicely for 500 steps, then jumps up and down around the same value for the next 5,000. What’s the best thing to try?"
-  options={[
-    "Raise the learning rate to break out of it",
-    "Lower the learning rate from there on",
-    "Stop: it has learned all it can",
-  ]}
-  answer={1}
-  explain="The steps were the right size for getting to the valley, and they’re too big for getting to the bottom of it. Shrink them and the jitter usually turns into another drop. That’s what the second half of a schedule does."
-/>
-
-<Sources>
-- Priya Goyal and others, [Accurate, Large Minibatch SGD: Training ImageNet in 1 Hour](https://arxiv.org/abs/1706.02677) (2017): the 29 hours, the 256 cards, and what happened with and without warmup (table 1).
-- Yoshua Bengio, [Practical recommendations for gradient-based training of deep architectures](https://arxiv.org/abs/1206.5533) (2012): the one setting worth tuning, and starting too high and dropping by threes.
-- Meta, [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783) (2024), section 3.4.1: a schedule on the biggest scale.
-- Ilya Loshchilov and Frank Hutter, [SGDR: Stochastic Gradient Descent with Warm Restarts](https://arxiv.org/abs/1608.03983) (2016): where the cosine shape comes from.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names our AI trains on. CC BY 4.0. The runs are ours.
-</Sources>
+The curves at 1, 10 and 30 are smooth because every step looked at all 1,152 names. Real training only looks at a handful of examples at a time, so its loss jumps about from one step to the next. You can’t tell a bad learning rate from an unlucky handful until you can see through that noise.

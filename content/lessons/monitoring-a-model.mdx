@@ -2,7 +2,7 @@ export const meta = {
   slug: "monitoring-a-model",
   title: "How to monitor a model once it’s live",
   description:
-    "A model can answer every request, fast, and still be getting worse. Count what your server does, then catch the change in what people send it.",
+    "Add counters to a live model, measure how far today’s input is from what it learned on, and set an alarm that rings early and not for nothing.",
   question: "How do you notice a model getting worse after launch?",
   answer:
     "Not from errors or speed, because those stay normal. Keep count of what people send in, and compare it with what the model learned from. When the two move apart by more than chance can explain, somebody looks. If you can check answers against what really happened, do that too.",
@@ -12,32 +12,19 @@ export const meta = {
     "set an alarm that doesn’t ring for nothing",
   ],
   template: "build",
-  myth: "It was accurate when we launched it, so it’s accurate now.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Monitoring",
   cover: { art: "decay", tone: "sky", title: "Monitoring", kicker: "all green, and getting worse" },
 };
 
-<Story when="April 2020" source="MIT Technology Review" href="https://www.technologyreview.com/2020/05/11/1001563/covid-pandemic-broken-ai-machine-learning-amazon-retail-fraud-humans-in-the-loop/">
-In one week of that month, the ten things people searched for most on Amazon were masks, toilet paper and things to clean with. Phone cases and Lego, the usual ones, had been knocked off the list in a few days.
-
-A company in India that sells sauces to shops had an AI deciding what to restock. Then orders started coming in bulk. “It was never trained on a spike like this, so the system was out of whack,” said the consultant they called in. Nothing had crashed. It went on giving answers, and they were wrong.
-</Story>
-
-A program that breaks tells you. A model that’s gone out of date carries on as if nothing had happened. Keeping watch for that is called **monitoring**: you count what goes into a live model and what comes out, and you’re told when the counts stop looking normal.
-
-<Guess
-  question="People type a name into our AI, and it says how much like a dinosaur it sounds. One week they start typing other animals, which it knows nothing about. Which of these numbers moved?"
-  options={["The share of requests that failed", "The time it took to answer", "Neither of them"]}
-  answer={2}
-  explain="Not one request failed, on any day, and each took about 85 millionths of a second. If those are the two charts on your wall, everything looks fine for as long as you care to watch."
-/>
+When a program breaks you find out. When a model goes out of date it carries on answering, just as fast and with no errors, and the answers get worse. **Monitoring** is how you notice: you count what goes into a live model and what comes out, and somebody is told when the counts stop looking normal.
 
 ## Count what goes in and what comes out
 
-Start with those two anyway, because one day they’ll be what breaks. Here’s our AI with counters on it. It averages its own surprise over the letters (its [loss](/learn/ai/loss)), so a low number means “sounds like a dinosaur to me”. The counters come from a library called `prometheus_client`. A `Counter` only goes up. A `Histogram` sorts values into ranges, here by how long an answer took.
+Here’s a small model with counters on it. It learned from [1,280 dinosaur names](/lessons/dinosaurs.txt), and when you give it a name it says how much like a dinosaur it sounds. It averages its own surprise over the letters (its [loss](/learn/ai/loss)), so a low number means “sounds like a dinosaur to me”. The counters come from a library called `prometheus_client`. A `Counter` only goes up. A `Histogram` sorts values into ranges, here by how long an answer took.
 
 ```python file=service.py mark=11-13
 from collections import Counter as Count
@@ -91,14 +78,14 @@ took_seconds_count 3.0
 typed_total{letter="t"} 4.0
 ```
 
-It knows a mammoth isn’t one of its own. The lines under it are for a page called `/metrics`: nothing failed, three were asked, and all three took less than a thousandth of a second. A program called **Prometheus** reads that page every few seconds, keeps the history, and rings somebody when a number goes where it shouldn’t. The last counter is the one most people leave out. It counts what came in.
+A mammoth isn’t a dinosaur, and it gets the highest score of the three. The lines under it are for a page called `/metrics`: nothing failed, three were asked, and all three took less than a thousandth of a second. A program called **Prometheus** reads that page every few seconds, keeps the history, and rings somebody when a number goes where it shouldn’t. The last counter is the one most people leave out. It counts what came in.
 
 ## Every chart can be green while the model gets worse
 
 We made up three weeks of visitors, 200 a day, typing real names. For the first week they all want dinosaurs. From day 8, the share who want some other animal grows by a tenth every day: one in ten on day 8, two in ten on day 9, and everybody by day 17.
 
 <LineChart
-  label="How surprised our AI was by what people typed"
+  label="How surprised our model was by what people typed"
   data={[[1, 1.87], [2, 1.97], [3, 1.86], [4, 1.87], [5, 1.86], [6, 1.9], [7, 1.86], [8, 1.96], [9, 2.05], [10, 2.09], [11, 2.15], [12, 2.35], [13, 2.38], [14, 2.4], [15, 2.49], [16, 2.53], [17, 2.72], [18, 2.68], [19, 2.63], [20, 2.66], [21, 2.68]]}
   x="day"
   y="surprise"
@@ -108,7 +95,9 @@ We made up three weeks of visitors, 200 a day, typing real names. For the first 
   caption="Lower is better. The model’s file hasn’t changed by a single byte. The people in front of it have."
 />
 
-We could draw that because our AI can mark its own work: the name you type is also the right answer. Most models can’t. If yours decides who gets a loan, you find out whether it was right in a year or two. So you watch the input instead, and check if what’s coming in still looks like what it learned from.
+Not one request failed, on any day, and each took about 85 millionths of a second. If errors and speed are the two charts on your wall, everything looks fine for as long as you care to watch. It’s natural to think that a model that was accurate at launch is accurate now, because the file is the same. But the score you measured was for the questions people asked back then.
+
+We could draw that chart because this model can mark its own work: the name you type is also the right answer. Most can’t. If yours decides who gets a loan, you find out whether it was right in a year or two. So you watch the input, and check if what’s coming in still looks like what it learned from.
 
 ## Measure drift: how far from normal is today?
 
@@ -132,7 +121,7 @@ def drift(names):
     return sum(p * log2(p / learned[c]) for c, p in today.items())
 ```
 
-It’s never exactly zero. Two hundred names won’t have the same letters as 1,280, even on a quiet day. So before you can ring a bell you need to know how much it wobbles when nothing’s wrong. You can find out by drawing 200 of the usual names, 500 times over:
+It’s never exactly zero. Two hundred names won’t have the same letters as 1,280, even on a quiet day. So before you can ring a bell you need to know how much it wobbles when nothing’s wrong. You can find out by drawing 200 of the usual names, 500 times over. The other animals are in [animals.txt](/lessons/animals.txt), 90,331 of them from the Paleobiology Database.
 
 ```python file=days.py mark=6-8
 import random
@@ -183,36 +172,12 @@ It rings on day 9, with eight visitors in ten still asking for dinosaurs. How ea
   caption="The same three weeks each time. The change starts on day 8. With few names in a check, chance alone makes the letters look different."
 />
 
-<Key>A model can be up, fast and wrong. Watch what people send it, and compare that with what it learned from.</Key>
-
-<Mistake title="“It was accurate when we launched it, so it’s accurate now.”">
-The file’s the same, so it’s natural to think the results are too. But the score you measured was for the questions people asked back then. Google’s guide for its own teams has a rule for this, “Watch for silent failures”, and says it matters more here than with other software. When its data goes stale a model doesn’t stop. It stays “reasonably good, decaying gradually”.
-</Mistake>
-
 ## What to do when the alarm rings
 
-An alarm says that the input has changed. It doesn’t say that the answers have got worse. In the same spring, a company whose AI spots card fraud was hardly touched: people were buying less, but in the way they always had. So check some answers first. If something feeding the model broke, fix that. Retrain if the change is real and looks like lasting, or you might teach your model one strange month.
+An alarm says that the input has changed. It doesn’t say that the answers have got worse, so don’t start with the charts. Open the last twenty things people sent and read them. It takes two minutes, and most of the time you’ll see it: another language, a new product, a form that’s started sending everything in capitals.
 
-<AtWork>
-When the bell rings, don’t start with the charts. Open the last twenty things people sent and read them. It takes two minutes, and most of the time you’ll see it: another language, a new product, a form that’s started sending everything in capitals.
+The shape of the change helps. Suppose drift has been flat for months, and at 14:00 today it jumped to ten times normal, in one step, and stayed there. Crowds change over days. A clean step at one moment is nearly always a machine: an app update, a field that’s suddenly empty, metres turned into feet. Look at what was released at 14:00, and fix that. Retrain only if the change is real and looks like lasting, or you might teach your model one strange month.
 
-So keep a sample of what comes in, with the model’s version next to it. If people type anything private, say that you keep it, strip out what you don’t need, and delete it on a date.
-</AtWork>
+To do any of this you need a sample of what came in, with the model’s version next to it. If people type anything private, say that you keep it, strip out what you don’t need, and delete it on a date.
 
-<Quiz
-  question="Drift has been flat for months. At 14:00 today it jumped to ten times normal, in one step, and it’s staying there. What’s the likeliest cause?"
-  options={[
-    "People’s interests have changed",
-    "Something that feeds the model broke or was updated",
-    "The model has forgotten what it learned",
-  ]}
-  answer={1}
-  explain="Crowds change over days, even in a pandemic. A clean step at one moment is nearly always a machine: an app update, a field that’s suddenly empty, metres turned into feet. Look at what was released at 14:00 before you retrain anything."
-/>
-
-<Sources>
-- Will Douglas Heaven, [Our weird behavior during the pandemic is messing with AI models](https://www.technologyreview.com/2020/05/11/1001563/covid-pandemic-broken-ai-machine-learning-amazon-retail-fraud-humans-in-the-loop/), MIT Technology Review (11 May 2020): the searches, the sauces and the fraud company.
-- Martin Zinkevich, [Rules of Machine Learning](https://developers.google.com/machine-learning/guides/rules-of-ml), Google: rule 10, on silent failures.
-- Prometheus, [Overview](https://prometheus.io/docs/introduction/overview/) and [Alerting](https://prometheus.io/docs/practices/alerting/): how it collects numbers, and why to have as few alarms as you can.
-- Paleobiology Database, [every animal genus on record](https://paleobiodb.org): what our visitors typed. CC BY 4.0. The visitors are made up, and the numbers are from the code above.
-</Sources>
+An alarm can tell you that a model needs replacing, and then the work starts. It means a new file, a new image and a new release, with people using the old one the whole time, and a way back if the new one turns out worse. You’ve seen each of those on its own, and never yet all in one go.

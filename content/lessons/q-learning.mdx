@@ -2,7 +2,7 @@ export const meta = {
   slug: "q-learning",
   title: "How Q-learning works out which move is best",
   description:
-    "Learn what a move is worth before you know how it ends. Watch the news of one dinner spread backwards across a map, then build it in Python.",
+    "Give every move in every place a number, and learn it from the place next door. Follow the arithmetic, then build an agent that finds its way with no map.",
   question: "How do you learn the value of a move before the game is over?",
   answer:
     "Keep a number for every move in every place: how good things tend to be from there on. After each move, nudge that number towards what you were paid plus the best number in the place you landed. Good news travels back one step at a time until even the first move knows what it’s worth.",
@@ -12,32 +12,19 @@ export const meta = {
     "say when a table like this stops being possible",
   ],
   template: "build",
-  myth: "It remembers the way that worked.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Q-learning",
   cover: { art: "network", tone: "sage", title: "Q", kicker: "what’s this move worth?" },
 };
 
-<Story when="17 December 2019" source="Marc Bellemare and others, in Nature" href="https://www.nature.com/articles/s41586-020-2939-8">
-A company called Loon hung internet equipment under balloons in the stratosphere. A balloon like that has no engine. It can go up, go down or stay, and hope the wind at that height is blowing its way.
+An agent that knew how well things tend to go after each move would only have to pick the biggest number. **Q-learning** finds those numbers. It learns them one step at a time, from what happens right after each move, so it doesn’t have to wait for the end of the game to find out whether a move was any good.
 
-For 39 days over the Pacific, some of Loon’s balloons were flown by a program that had learned by trying, in a simulator. A choice could still matter a day later, because sometimes you have to drift away to find the wind that brings you back. Those balloons spent 79% of their time within 50 kilometres of the spot they were meant to watch. The ones flown by Loon’s own careful rules managed 72%.
-</Story>
+## Watch the news of a reward travel backwards
 
-At every moment that program held three numbers, one for up, one for down, one for stay. Each was its guess at how well things would go from there. It picked the biggest. Numbers like those are called Q-values, and **Q-learning** is one way to find them.
-
-<Guess
-  question="A dinosaur wanders about on a map with no idea where dinner is. By pure luck, it finds it. It learns one thing about each step it took. How many of those steps does it now know were good ones?"
-  options={["All of them", "The last one", "None, until it’s done it again"]}
-  answer={1}
-  explain="Only the last step led straight to something nice. The one before it led to a square that wasn’t known to be any good, at the time. That’s about to change, though."
-/>
-
-## How news of a reward travels backwards
-
-This is the best number it has for each square. It starts at the bottom left, dinner is worth 1, and it found dinner for the first time on try 8.
+Here’s an agent on a small map. It starts at the bottom left. Reaching the food at the top right pays 1, two squares are tar and cost 1, and every other step costs 0.04. It begins with no idea where anything is, and it found the food for the first time on try 8. This is the best number it has for each square, at four moments:
 
 <Grid
   label="What each square is worth, as far as it knows"
@@ -47,38 +34,42 @@ This is the best number it has for each square. It starts at the bottom left, di
     { name: "15 tries", rows: [[0, 0, 0, "tar", "food"], [0, "", 0.1, 0.56, 0.98], [0, "", 0, "tar", 0.7], [0, 0, 0, 0, 0.26]], as: "heat", digits: 1, range: [0, 1] },
     { name: "25 tries", rows: [[0, 0, 0.2, "tar", "food"], [0, "", 0.6, 0.88, 1], [0, "", 0.08, "tar", 0.91], [0.05, 0.28, 0.5, 0.68, 0.81]], as: "heat", digits: 1, range: [0, 1] },
   ]}
-  caption="From the code further down. The gaps are rock. A square that has only cost it something so far is shown as 0."
+  caption="The empty squares are rock. A square that has only cost it something so far is shown as 0. The numbers come from the code further down."
 />
 
-First the square beside dinner lights up. Later, by chance, it wanders into *that* square, and now it’s arrived somewhere it knows is good. So the step that took it there must have been good too. Then the one before that. Nobody ever tells it about the route. Each square only listens to its neighbour.
+On try 8 it got there by luck, and only its last step earned a good number, because only that one led straight to the food. The step before it had led to a square that wasn’t known to be any good.
 
-That’s the whole of Q-learning. The Q is the number, one for each action in each state:
+Now that square has a number. Later the agent wanders into it by chance, and this time it has arrived somewhere it knows is good, so the step that took it there must have been good too. Then the one before that. Nobody ever tells it about the route. Each square only listens to its neighbour.
+
+## Update a move with one line of arithmetic
+
+The Q in the name is the number, one for each action in each state:
 
 <Formula
   tex="Q \leftarrow Q + 0.5 \times (\class{k1}{\text{pay} + 0.95 \times \text{next}} - \class{k2}{Q})"
   keys={["What the move turned out to be worth: what you were paid, plus the best Q in the square where you landed.", "What you’d thought it was worth."]}
 />
 
-The bit in brackets is a surprise, called the **temporal-difference error**, and you move halfway towards it: the 0.5 is the learning rate. The 0.95 is the **discount factor**, often written γ (gamma). It makes dinner tomorrow worth slightly less than dinner today, so of two routes it prefers the short one.
+The part in brackets is a surprise: what the move turned out to be worth, less what you’d thought. It’s called the **temporal-difference error**. You move halfway towards it, and that 0.5 is the learning rate. The 0.95 is the **discount factor**, often written γ (gamma). It makes a reward one move away worth slightly more than the same reward two moves away, so of two routes the agent prefers the short one.
 
 <Steps label="One number, step by step">
-<Step title="It steps into dinner for the first time">
+<Step title="It steps onto the food for the first time">
 That move’s Q was 0. It’s paid 1 and the game’s over, so there’s nothing to expect afterwards. The surprise is 1. Halfway there: Q is now **0.5**.
 </Step>
-<Step title="On another try, it steps into the square beside dinner">
+<Step title="On another try, it steps into the square beside the food">
 That move’s Q was 0 as well. It costs 0.04, and the best Q from where it landed is 0.5. So it was worth −0.04 + 0.95 × 0.5 = 0.435. Halfway from 0 is **0.22**.
 </Step>
-<Step title="And then into dinner again">
+<Step title="And then onto the food again">
 The last move’s Q was 0.5, and it’s paid 1 again. The surprise is only 0.5 this time. Halfway: **0.75**. The more it knows, the less there is to learn.
 </Step>
 <Step title="By try 50">
-The very first step, seven moves from food, is worth **0.52**. It didn’t have to wait for the end to find that out, because the news came from the square next to it.
+The very first step, seven moves from the food, is worth **0.52**. It didn’t have to wait for the end to find that out, because the news came from the square next to it.
 </Step>
 </Steps>
 
 ## Build a Q-learner in Python
 
-First the map. `step` is the world: give it a square and a move, and it says where you end up, what you’re paid and whether it’s over.
+First the map. `step` is the world: give it a square and a move, and it says where you end up, what you’re paid and whether it’s over. In the map, `o` is the food, `x` is tar and `#` is rock.
 
 ```python file=world.py
 import random
@@ -96,7 +87,7 @@ def step(here, way):
     return (r, c), pay, MAP[r][c] in "ox"
 ```
 
-Now the learner, which gets to see none of that. It has a number for each of the four ways out of each square, all zero.
+Now the learner, which gets to see none of that. It has a number for each of the four ways out of each square, all zero, and the marked line is the formula above. The printout calls reaching the food “dinner”.
 
 ```python file=learn.py after=world.py mark=15
 Q = {(r, c): dict.fromkeys(WAYS, 0.0)
@@ -135,38 +126,20 @@ v # ^ x ^
 > > > > ^
 ```
 
-After 200 tries, every square it uses has an arrow that leads to dinner. In the last 150 it got there 129 times, and most of the misses are the one move in five it makes at random. Picking the best move except for a fixed share of random ones is called **ε-greedy** (epsilon-greedy).
+After 200 tries, every square it uses has an arrow that leads to the food. In the last 150 it got there 129 times, and most of the misses are the one move in five it makes at random. Picking the best move except for a fixed share of random ones is called **ε-greedy** (epsilon-greedy).
 
-<Key>Q-learning keeps a number for each move in each place, and learns it from the number next door. You don’t have to reach the end to know if you’re getting closer.</Key>
+It looks as if it remembers the way that worked. There’s no route stored anywhere, only a number for each move in each square. That’s why it copes when you put it down somewhere else. Start it in the top left corner, where it has never started before, and the arrows still take it to the food.
 
-<Mistake title="“It remembers the way that worked.”">
-There’s no route stored anywhere, only a number for each move in each square. That’s why it copes when you put it down somewhere else. Start it in the top left corner, where it has never started before, and the arrows still take it to dinner.
-</Mistake>
+## Set the discount by how far ahead it has to see
 
-## What to do when the table gets too big
+This suits jobs with a few choices, made again and again, that pay off later: when to charge a battery, or which lift goes to which floor. The company Loon used it to steer internet balloons in the stratosphere. A balloon has no engine, so the agent had three moves, up, down or stay, and a good one could take a day to pay off.
+
+The setting to think about is the discount factor. At 0.95, a reward 14 moves away counts half as much as one now, and at 60 moves it hardly counts. If the good part of your problem comes later than that, the agent can’t see it. Work out how many moves ahead it needs to care about before you choose. It’s the first thing to check when an agent seems lazy.
+
+## Swap the table for a network when it gets too big
 
 Our map has 20 squares and four moves, so 80 numbers is plenty. The board game Go has more positions than the universe has atoms. You can’t visit them all once, never mind often enough to learn.
 
-So people swap the table for a network: show it the situation, and it gives you a number for each move. It’s trained the same way, towards what it was paid plus its own best number for what came next. DeepMind did that with Atari games in 2013 and called it a deep Q-network, or **DQN**. Loon did it with balloons. It’s touchier than the table, because now every update changes the numbers for places you weren’t even looking at.
+So people swap the table for a network: show it the situation, and it gives you a number for each move. It’s trained the same way, towards what it was paid plus its own best number for what came next. That’s a **deep Q-network**, or DQN, and it’s how Loon’s balloons were flown. It’s touchier than the table, because now every update changes the numbers for places you weren’t even looking at.
 
-You can’t easily do it with a language model, where every step is a choice between tens of thousands of tokens. That’s why the rest of this part goes back to [policy gradients](/learn/ai/policy-gradients), which adjust the choices directly and don’t need a number for each one.
-
-<AtWork>
-This suits jobs with a few choices, made again and again, that pay off later: when to charge a battery, which lift goes to which floor, when to change the traffic lights.
-
-The setting to think about is the discount factor. At 0.95, dinner 14 moves away counts half as much as dinner now, and at 60 moves it hardly counts. If the good part of your problem comes later than that, the agent can’t see it. Work out how many moves ahead it needs to care about before you choose, because this is the first thing to check when an agent seems lazy.
-</AtWork>
-
-<Quiz
-  question="It steps into a square whose best number is 0.8. The step cost 0.04, and the old number for that move was 0.3. What’s the new one, if it moves halfway?"
-  options={["0.8", "0.51", "0.72"]}
-  answer={1}
-  explain="The move turned out to be worth −0.04 + 0.95 × 0.8 = 0.72. That’s 0.42 more than it had thought. Half of that is 0.21, so 0.3 becomes 0.51. Next time it’ll get closer still."
-/>
-
-<Sources>
-- Marc Bellemare and others, [Autonomous navigation of stratospheric balloons using reinforcement learning](https://www.nature.com/articles/s41586-020-2939-8) (2020): the 39 days, and 79% against 72%. There’s [a copy to read](https://gwern.net/doc/reinforcement-learning/model-free/2020-bellemare.pdf).
-- Christopher Watkins, [Learning from Delayed Rewards](http://www.cs.rhul.ac.uk/~chrisw/new_thesis.pdf) (1989): the thesis where Q-learning comes from.
-- Volodymyr Mnih and others, [Playing Atari with Deep Reinforcement Learning](https://arxiv.org/abs/1312.5602) (2013): the table replaced by a network.
-- Richard Sutton and Andrew Barto, [Reinforcement Learning: An Introduction](http://incompleteideas.net/book/the-book-2nd.html) (2018): chapter 6.
-</Sources>
+A language model stretches it further than it’ll comfortably go. Every step is a choice between tens of thousands of tokens, and each one would need a number. [Policy gradients](/learn/ai/policy-gradients) adjust the choices directly, without the numbers, so that’s what language models are trained with. They have a cost of their own: each batch of attempts is used for one step and thrown away, and for a language model writing the batch is the slow part.

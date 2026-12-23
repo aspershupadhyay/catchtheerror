@@ -2,7 +2,7 @@ export const meta = {
   slug: "learning-to-play-a-game",
   title: "Teach a program to play a game from its score",
   description:
-    "Give a small Keras network the screen, three buttons and a score. Eight seconds later it never misses. Then move one thing on the screen and watch it fail.",
+    "Build a player in TensorFlow that learns to catch a falling ball from points alone, look at what it believes, then change one thing and test it again.",
   question: "How does a program learn a video game from the score alone?",
   answer:
     "It keeps a guess of how well things will go for every button it could press, and picks the best one. After each move it corrects the last guess using the next screen’s, so news of a point travels backwards from the moment it was scored to the move that made it possible.",
@@ -12,35 +12,19 @@ export const meta = {
     "find out if a player has learned the game or only the screen",
   ],
   template: "build",
-  myth: "It has worked out how the game works.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Playing a game",
   cover: { art: "exchange", tone: "butter", title: "Catch", kicker: "all it gets is the score" },
 };
 
-<Story when="25 February 2015" source="Google’s research blog" href="https://research.google/blog/from-pixels-to-actions-human-level-control-through-deep-reinforcement-learning/">
-In Breakout, an Atari game from the 1970s, you bounce a ball off a bat to knock bricks out of a wall. A team at DeepMind had a program learn it with nothing but the screen, the buttons and the score. Nobody told it what a ball was.
+A **deep Q-network** learns a game from three things: the screen, the buttons and the score. Nobody tells it the rules, or which square is the ball. The one on this page learns a small catching game in about eight seconds, and then it never misses. Move its bat up by one row and it misses about three balls in four, which tells you what it really learned.
 
-After 600 games it was doing something its makers hadn’t shown it. It dug a tunnel through one end of the wall, sent the ball up it, and let it bounce around behind the bricks, knocking them out from the back.
-</Story>
+## Build a game small enough to learn in seconds
 
-The same program, with the same settings, learned 49 different games. They also had a professional games tester sit down and play.
-
-<Guess
-  question="The tester averaged 32 points a game at Breakout. What did the program average?"
-  min={0}
-  max={500}
-  start={32}
-  unit=" points"
-  answer={401}
-  explain="401. It beat the tester at 23 of the 49 games. At one of the others it scored nothing whatsoever, and we’ll come to that."
-/>
-
-## A game small enough to learn in seconds
-
-Theirs took 38 days’ worth of play for each game. Yours takes eight seconds, because the game’s a lot smaller. A ball drops from a random place at the top. You have a bat at the bottom, one square wide, and it can go left, go right or stay. Catch the ball and you get 1. Miss it and you lose 1. Until the ball lands you get nothing at all.
+A ball drops from a random place at the top. You have a bat at the bottom, one square wide, and it can go left, go right or stay. Catch the ball and you get 1. Miss it and you lose 1. Until the ball lands you get nothing at all.
 
 <Grid
   label="One game of Catch"
@@ -49,10 +33,10 @@ Theirs took 38 days’ worth of play for each game. Yours takes eight seconds, b
     { name: "four moves later", as: "pixels", rows: [[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,1,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,1,0,0,0,0]] },
     { name: "one move to go", as: "pixels", rows: [[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,1,0,0,0,0,0,0],[0,1,0,0,0,0,0,0]] },
   ]}
-  caption="Ten rows, eight columns, two black squares. This is everything the network gets to see. It isn’t told which square is the ball."
+  caption="Ten rows, eight columns, two squares filled in. This is everything the network gets to see. It isn’t told which square is the ball."
 />
 
-Press buttons at random and you catch it 13% of the time. So does a bat that never moves.
+Before you train anything, write the two laziest players you can: one that presses buttons at random and one that never moves. They’re your **baselines**, what the clever one has to beat. Here they both catch 13% of the balls.
 
 ```python file=catch.py
 import numpy as np
@@ -82,11 +66,13 @@ class Catch:  # many games side by side, to save time
         return (caught * over).astype("f4"), over.astype("f4")
 ```
 
+`screen` draws the two squares, and `move` takes a button for each game and gives back the points and whether the game is over. Every game lasts nine moves.
+
 ## Give credit to the move that earned the point
 
-There are nine moves in a game and one payment, at the very end. If you caught it, was that thanks to the last step, or because you set off in the right direction eight moves ago?
+Nine moves, and one payment at the very end. If you caught it, was that thanks to the last step, or because you set off in the right direction eight moves ago?
 
-The trick is not to wait and see. For every screen the network gives three numbers, one for each button: *how well do I expect this to go from here?* Then it presses a button and gets a new screen, and it has an opinion about that one too. If the new screen looks better than expected, the move was better than expected. So correct the old number a little.
+You don’t have to wait and see. For every screen the network gives three numbers, one for each button: *how well do I expect this to go from here?* Then it presses a button and gets a new screen, and it has an opinion about that one too. If the new screen looks better than expected, the move was better than expected. So correct the old number a little.
 
 <Blocks
   label="One move, one correction"
@@ -101,7 +87,7 @@ The trick is not to wait and see. For every screen the network gives three numbe
   caption="At first only the last screen before a catch gets a good number. Then the one before that sees a good screen coming, and so on back to the top."
 />
 
-This is [Q-learning](/learn/ai/q-learning), with a network where there used to be a table, and that’s why DeepMind called theirs a **deep Q-network**. The three numbers are **Q-values**, and the pay is the **reward**. The two lit lines work out what the first number should have been, and the rest moves the network towards it.
+This is [Q-learning](/learn/ai/q-learning), with a network where there used to be a table. The three numbers are **Q-values**, and the pay is the **reward**.
 
 ```python file=learn.py mark=15-16
 import numpy as np
@@ -127,7 +113,9 @@ def learn(before, way, pay, after, over):
     adam.apply_gradients(zip(slopes, net.trainable_variables))
 ```
 
-Now let it play. It runs 32 games side by side, and stops now and then to be tested on 500 new ones.
+The two marked lines work out what the first number should have been. `best` is the highest of the three numbers for the new screen, and `(1 - over)` drops it once the ball has landed, because nothing comes after that. The rest moves the network towards `worth`.
+
+Now let it play. It runs 32 games side by side, and stops now and then to be tested on 500 new ones. `mess` makes it press a random button: every time at first, then less and less, down to one press in twenty.
 
 ```python file=play.py after=learn.py mark=17-19
 def score(games=500):
@@ -162,9 +150,9 @@ for turn in range(1001):
 
 From 5% to every single ball, in about eight seconds on an ordinary computer.
 
-## It has learned when it’s too late to reach the ball
+## Look at what it expects from each screen
 
-Nobody told the network how fast the bat can go. Has it worked that out? Put the ball in the left-hand column, try the bat everywhere, and ask for its best number each time.
+Nobody told the network how fast the bat can go. You can check whether it has worked that out. Put the ball in the left-hand column, try the bat everywhere, and ask for its best number each time.
 
 <Grid
   label="How well it expects things to go"
@@ -178,19 +166,19 @@ Nobody told the network how fast the bat can go. Has it worked that out? Put the
       range: [-1, 1],
     },
   ]}
-  caption="Along the top is where the bat is, and down the side is how many moves are left. Blue expects a point, orange expects to lose one. With one move to go it’s only happy in the first two columns, which is as far as it can reach."
+  caption="Along the top is where the bat is, and down the side is how many moves are left. Above 0 it expects a point, below 0 it expects to lose one. With one move to go it only expects a point in the first two columns, which is as far as it can reach."
 />
 
-See the edge between blue and orange, running down to the left? That’s the furthest you can run in the time you’ve got. Nobody gave it that rule. It’s in there because on the wrong side of the line things kept ending badly.
+Follow the edge where the numbers turn negative. It runs down and to the left, and it’s the furthest the bat can run in the time that’s left. It’s in there because on the wrong side of the line things kept ending badly.
 
-<Key>Give every choice a number for how well things should go from here, and correct it with the next number along. A point at the end teaches the move at the beginning.</Key>
+A point at the end has taught the move at the beginning.
 
-## Why it also learns from old moves (replay)
+## Learn from old moves too, which is called replay
 
-Look at the last three lines of the loop. It doesn’t learn from the move it has just made. It puts it on a pile, and learns from four handfuls picked at random from everything it’s ever done. This is called **experience replay**, and the pile is the **replay buffer**.
+The marked lines at the end of the loop don’t learn from the move it has just made. They put it on a pile, then learn from four handfuls picked at random from everything it has ever done. This is called **experience replay**, and the pile is the **replay buffer**.
 
 <LineChart
-  label="Balls caught, with and without the pile"
+  label="Balls caught, with and without replay"
   series={[
     { name: "learns from the pile", data: [[0, 13], [100, 15.1], [200, 31.6], [300, 44.2], [400, 50.9], [500, 76.6], [600, 91.8], [700, 92.3], [800, 96.8], [900, 99.2], [1000, 99.8], [1100, 100], [1200, 100], [1300, 99.9], [1400, 100], [1500, 100]] },
     { name: "learns from its last move", data: [[0, 13], [100, 14.4], [200, 21.2], [300, 32.7], [400, 39.3], [500, 45.2], [600, 51.1], [700, 59.9], [800, 67.4], [900, 71.2], [1000, 82.8], [1100, 90.6], [1200, 90.3], [1300, 90.1], [1400, 97.2], [1500, 98.6]] },
@@ -203,11 +191,13 @@ Look at the last three lines of the loop. It doesn’t learn from the move it ha
   caption="The average of five runs each. Each point is 500 new games."
 />
 
-One screen is nearly the same as the next, so without the pile it spends a while on one kind of thing, and forgets the others. In our game that only slows it down. In Breakout it was everything: DeepMind tried it both ways, in shorter runs than the one that scored 401, and got 317 points with replay and 10 without.
+One screen is nearly the same as the next, so without the pile it spends a while on one kind of thing and forgets the others. In our game that only slows it down. In a bigger one it can be everything. DeepMind used this method to learn 49 Atari games, and in a short run of Breakout it scored 317 points with replay and 10 without.
+
+One of those 49 games beat it completely. In Montezuma’s Revenge you have to climb down ladders, jump a skull and fetch a key before you’re paid anything. A professional tester scored 4,367, and the program scored nothing. Random buttons never once get you to the key, so there was never a point to send news back from. Every number shrinks towards 0, and no button looks better than another. People get round this by paying for smaller things on the way, such as reaching the key, and then they have to be careful about what they’re paying for.
 
 ## Move the bat up one row and it fails
 
-It never misses. So, does it know how to play Catch? We drew the bat one row higher and changed nothing else: same ball, same buttons, same rules. You’d hardly notice.
+So, back to ours, which never misses. We drew the bat one row higher and changed nothing else: same ball, same buttons, same rules. A person would hardly notice.
 
 <Bars
   label="Balls caught"
@@ -222,32 +212,6 @@ It never misses. So, does it know how to play Catch? We drew the bat one row hig
   caption="2,000 games each. The network has weights for the squares in the bottom row, and none that mean “the bat”."
 />
 
-<Mistake title="“It has worked out how the game works.”">
-It’s hard not to think so when you watch it run for the ball. But a person who’s good at Catch could play it upside down. In 2017 a team at a company called Vicarious tried this on Breakout with another well-known kind of player: they moved the bat up by a few pixels, and it couldn’t cope. What gets learned is which button goes with which picture.
-</Mistake>
+Watch it run for the ball and it’s hard not to think it has worked out how the game works. But what it learned is which button goes with which picture. Test for that before you trust a player like this. Change something harmless, a colour or a position, and score it again. This way of learning lives in simulators, where you can fail a million times for free, and it’s better to find out about the bat there than on a real robot.
 
-And the game where DeepMind’s program scored zero? It’s called Montezuma’s Revenge. You have to climb down ladders, jump a skull and fetch a key before you’re paid anything. The tester got 4,367. Pressing buttons at random never once gets you to the key, so no news ever came back, and there was nothing to learn from.
-
-<AtWork>
-This works where you can fail a million times for free, so it lives in simulators: robots that learn to walk on a screen before they try a floor, or [balloons](/learn/ai/q-learning) flown through a made-up sky first.
-
-Before you train anything, write the two laziest players you can, one that presses buttons at random and one that never moves. They take ten lines, and they’re your **baselines**: what your clever one has to beat. Then change something harmless, a colour or a position, and test again. It’s better to find out about the bat in a simulator.
-</AtWork>
-
-<Quiz
-  question="You’re training a player for a game that pays only when you finish a level, and that takes about 3,000 good moves in a row. At random, nobody ever has. You leave it running for a week. What has it learned?"
-  options={[
-    "To finish the level, slowly",
-    "Nothing, because it has never been paid",
-    "The first half of the level",
-  ]}
-  answer={1}
-  explain="The good news has to start somewhere. If no game ever ends in a point, every number shrinks towards 0, and no button looks better than another. People get round it by paying for smaller things on the way, such as reaching the key, and then they have to be careful about what they’re paying for."
-/>
-
-<Sources>
-- Volodymyr Mnih and others, [Human-level control through deep reinforcement learning](https://storage.googleapis.com/deepmind-media/dqn/DQNNaturePaper.pdf) (2015): the 49 games, the tester, Montezuma’s Revenge, the 38 days, and replay switched off. The [600 games](https://www.nature.com/articles/nature14236) are in the note to its second video.
-- Dharshan Kumaran and Demis Hassabis, [From Pixels to Actions](https://research.google/blog/from-pixels-to-actions-human-level-control-through-deep-reinforcement-learning/) (2015): the tunnel.
-- Ken Kansky and others, [Schema Networks](https://arxiv.org/abs/1706.04317) (2017): the bat that moved up a few pixels.
-- TensorFlow, [Better performance with tf.function](https://www.tensorflow.org/guide/function): the line that makes it quick. The game and the scores are ours.
-</Sources>
+The trouble is in how it sees. Each of the 80 squares is a separate input with its own weights, and nothing says that one square is next door to another. Words start out the same way for a language model, as separate numbers with nothing in common. Before it can learn much, it needs a way for things that are alike to look alike.

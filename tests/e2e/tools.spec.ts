@@ -1,11 +1,11 @@
 import { expect, test, type Locator } from "@playwright/test";
-import dig from "../../content/dig.json" with { type: "json" };
+import copy from "../../content/words.json" with { type: "json" };
 import { bodies, courses } from "../../content/snapshot.json" with { type: "json" };
 
 // The tools in a lesson (components/mdx/kit/tools), each on the first lesson that uses it: something you do to it changes
 // what it says. What they work out is tested in tests/unit/maths.test.ts; this is that a reader can get at it.
 
-const kit = dig.kit;
+const kit = copy.kit;
 const homes = new Map(Object.values(courses).flatMap((c) => c.modules.flatMap((m) => m.lessons.filter((l) => typeof l === "string").map((l) => [l as unknown as string, `/learn/${c.slug}/${l}`] as const))));
 const where = (tag: string) => Object.entries(bodies).find(([slug, body]) => homes.has(slug) && new RegExp(`<${tag}\\b`).test(body))?.[0];
 

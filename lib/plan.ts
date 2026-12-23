@@ -1,8 +1,7 @@
 import library from "@/content/library.json";
 import { COURSE_FILES } from "@/content/generated";
-import type { CourseData, FieldData, Game, GoalData } from "@/lib/content-schema";
+import type { CourseData, FieldData, GoalData, Sketch } from "@/lib/content-schema";
 import { COURSES, LESSONS, type Lesson } from "@/lib/courses";
-import { bandRock, strata, type Rock } from "@/lib/dig/strata";
 
 // The whole library as a visitor sees it: every field, every course in it with its full plan, written lessons and
 // planned ones, and the goals that lead through them. Menus, search and the feed show only what's written
@@ -12,31 +11,27 @@ import { bandRock, strata, type Rock } from "@/lib/dig/strata";
 // Nothing here knows how many fields or courses there are. A new one is a new file in content/, and every page, the
 // sitemap, the search index and the structured data pick it up.
 
-export type PlanLesson = { title: string; question: string; /** minutes to read, once it's written */ minutes?: number; slug?: string; href?: string; play?: Game };
-export type Layer = {
+export type PlanLesson = { title: string; question: string; /** minutes to read, once it's written */ minutes?: number; slug?: string; href?: string };
+export type PlanPart = {
   /** where it is on the course page */
   id: string;
+  n: number;
   /** the topic: "Transformers" */
   title: string;
-  /** what's wrong with our AI until you've done it: "It loses the thread" */
-  fault?: string;
   blurb: string;
-  /** what the AI says at this depth, {wrong parts} in braces */
-  says?: string;
-  /** who's buried in it; a layer without one holds you */
-  dino?: string;
-  /** a side tunnel, off the way down */
+  /** a drawing of its own, if it has one */
+  sketch?: Sketch;
+  /** the course goes on without it */
   side: boolean;
-  rock: Rock;
   lessons: PlanLesson[];
   ready: number;
+  /** the first of its lessons, counted through the whole course from 1 */
+  from: number;
 };
-export type Plan = Pick<CourseData, "slug" | "title" | "short" | "tagline" | "description" | "outcomes" | "start" | "dino"> & {
+export type Plan = Pick<CourseData, "slug" | "title" | "short" | "tagline" | "description" | "outcomes" | "start" | "sketch"> & {
   href: string;
   field: FieldData;
-  /** the colour of its band wherever courses are listed */
-  rock: Rock;
-  layers: Layer[];
+  parts: PlanPart[];
   /** lessons written, and lessons in the plan */
   ready: number;
   total: number;
@@ -50,31 +45,21 @@ const FILES = COURSE_FILES as Record<string, CourseData>;
 const FIELD_LIST: readonly FieldData[] = library.fields;
 const GOAL_LIST: readonly GoalData[] = library.goals;
 
-function build(slug: string, i: number): Plan {
+function build(slug: string): Plan {
   const def = FILES[slug];
-  const rocks = strata(def.modules.map((m) => !!m.side));
-  const layers = def.modules.map((m, n): Layer => {
+  let from = 1;
+  const parts = def.modules.map((m, n): PlanPart => {
     const lessons = m.lessons.map((slot): PlanLesson => {
       if (typeof slot !== "string") return { title: slot.planned, question: slot.question };
       const l = LESSONS.find((x) => x.slug === slot);
       if (!l) throw new Error(`${slug}: no lesson "${slot}"`);
-      return { title: l.title, question: l.question, minutes: l.minutes, slug: l.slug, href: l.href, ...(l.play ? { play: l.play } : {}) };
+      return { title: l.title, question: l.question, minutes: l.minutes, slug: l.slug, href: l.href };
     });
-    return {
-      id: `layer-${n + 1}`,
-      title: m.title,
-      fault: m.fault,
-      blurb: m.blurb,
-      says: m.says,
-      // the lessons you play dig up you; any other layer without an animal of its own holds the course's
-      dino: m.dino ?? (lessons.some((l) => l.play) ? undefined : def.dino),
-      side: !!m.side,
-      rock: rocks[n],
-      lessons,
-      ready: lessons.filter((l) => l.href).length,
-    };
+    const part = { id: `part-${n + 1}`, n: n + 1, title: m.title, blurb: m.blurb, sketch: m.sketch, side: !!m.side, lessons, ready: lessons.filter((l) => l.href).length, from };
+    from += lessons.length;
+    return part;
   });
-  const all = layers.flatMap((l) => l.lessons);
+  const all = parts.flatMap((l) => l.lessons);
   const first = all.find((l) => l.href);
   return {
     slug,
@@ -84,12 +69,11 @@ function build(slug: string, i: number): Plan {
     description: def.description,
     outcomes: def.outcomes,
     start: def.start,
-    dino: def.dino,
+    sketch: def.sketch,
     href: `/learn/${slug}`,
     field: FIELD_LIST.find((f) => f.slug === def.field)!, // checked by checkLibrary
-    rock: bandRock(i),
-    layers,
-    ready: layers.reduce((n, l) => n + l.ready, 0),
+    parts,
+    ready: parts.reduce((n, l) => n + l.ready, 0),
     total: all.length,
     open: !!first,
     first,
@@ -115,14 +99,14 @@ export function planOf(slug: string): Plan {
   return p;
 }
 
-/** The layers on the way down, side tunnels left out. */
-export const wayDown = (p: Plan) => p.layers.filter((l) => !l.side);
+/** A course's written lessons as stops, for the button that opens it. */
+export const stopsOf = (p: Plan) => p.parts.flatMap((x) => x.lessons.flatMap((l) => (l.href && l.slug ? [{ slug: l.slug, title: l.title, href: l.href, minutes: l.minutes ?? 1 }] : [])));
 
-/** A lesson's place in its course: its layer, that layer's place in the plan, and which of its bones the lesson is. */
+/** A lesson's place in its course: its part, and where it comes in that part. */
 export function placeOf(l: Lesson) {
   const plan = planOf(l.course.slug);
-  const layer = plan.layers.find((x) => x.lessons.some((y) => y.slug === l.slug))!;
-  return { plan, layer, bone: layer.lessons.findIndex((x) => x.slug === l.slug) };
+  const part = plan.parts.find((x) => x.lessons.some((y) => y.slug === l.slug))!;
+  return { plan, part, at: part.lessons.findIndex((x) => x.slug === l.slug) };
 }
 
 /** The course somebody new is pointed at: the first one in content/library.json with anything written in it. */

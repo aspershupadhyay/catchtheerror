@@ -9,7 +9,7 @@ export default function Copy({ text }: { text?: string }) {
   return (
     <button
       type="button"
-      className="h-7 rounded-[6px] px-2.5 font-mono text-2xs tracking-wide text-code-faint transition-colors hover:bg-white/10 hover:text-code-ink"
+      className="h-7 rounded-[6px] px-2.5 font-mono text-2xs tracking-wide text-code-faint transition-colors hover:bg-sheet-3 hover:text-code-ink"
       onClick={async (e) => {
         const box = e.currentTarget.closest("figure");
         const shown = box?.querySelector<HTMLElement>("[data-panel]:not([hidden]) pre code") ?? box?.querySelector<HTMLElement>("pre code");

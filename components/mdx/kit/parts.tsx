@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, type CSSProperties } from "react";
 import { Icon } from "@/components/Icon";
-import copy from "@/content/dig.json";
-import { num, ticks } from "@/lib/mdx/kit";
+import copy from "@/content/words.json";
 
-// What the lesson kit's tools are made of: the paper they sit on, a slider, a button that plays again, and a picture of
-// a line on axes. Every tool is one of these with something of its own inside, so they all look and work the same way.
+// What the lesson's tools are made of: the figure they sit in, a slider, a row of choices and a button that plays again. Every
+// tool is one of these with something of its own inside, so they all look and work the same way.
+
+export { Fig as Tool } from "./Fig";
+export { along, Dot, Plot, type Box, type Line } from "./Plot";
 
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -45,26 +47,12 @@ export function useBeats() {
   return { start, stop };
 }
 
-export function Again({ onClick }: { onClick: () => void }) {
+export function Again({ onClick, children = copy.kit.again }: { onClick: () => void; children?: string }) {
   return (
     <button type="button" className="again" onClick={onClick}>
       <Icon name="again" size={16} />
-      {copy.kit.again}
-    </button>
-  );
-}
-
-/** A tool on its paper: what it is, something on the right, the tool, and what to notice. */
-export function Tool({ label, aside, caption, className = "", children, ref, style }: { label: string; aside?: ReactNode; caption?: ReactNode; className?: string; children: ReactNode; ref?: React.Ref<HTMLElement>; style?: CSSProperties }) {
-  return (
-    <figure ref={ref} className={`kit tool ${className}`} style={style}>
-      <div className="kit-top">
-        <p>{label}</p>
-        {aside}
-      </div>
       {children}
-      {caption ? <figcaption>{caption}</figcaption> : null}
-    </figure>
+    </button>
   );
 }
 
@@ -92,51 +80,3 @@ export function Choose({ label, options, at, onPick, code }: { label: string; op
     </div>
   );
 }
-
-export type Line = { points: [number, number][]; as?: "main" | "other" | "touch" };
-export type Box = { x: [number, number]; y: [number, number] };
-/** where a value sits along a side, in %. Not held inside the picture: a line that leaves it is cut off by the edge */
-export const along = (v: number, [lo, hi]: [number, number]) => ((v - lo) / (hi - lo || 1)) * 100;
-
-/** Lines on axes. SVG stretched to the box, with every word and dot in HTML on top, so text stays readable on a phone. */
-export function Plot({ box, lines, dots = [], x = "", y = "", children }: { box: Box; lines: Line[]; dots?: [number, number][]; x?: string; y?: string; children?: ReactNode }) {
-  const [xt, yt] = [ticks(box.x[0], box.x[1], 5), ticks(box.y[0], box.y[1], 4)];
-  const say = (v: number) => num(v, Number.isInteger(v) ? 0 : Math.abs(v) < 0.1 ? 2 : 1);
-  return (
-    <div className="plot" aria-hidden="true">
-      {y ? <p className="plot-y">{y}</p> : null}
-      <div className="plot-side">
-        {yt.map((t) => (
-          <span key={t} style={{ top: `${100 - along(t, box.y)}%` }}>
-            {say(t)}
-          </span>
-        ))}
-      </div>
-      <div className="plot-in">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-          {yt.map((t) => (
-            <line key={t} x1="0" x2="100" y1={100 - along(t, box.y)} y2={100 - along(t, box.y)} className={t === 0 ? "zero" : "rule"} />
-          ))}
-          {box.x[0] < 0 && box.x[1] > 0 ? <line x1={along(0, box.x)} x2={along(0, box.x)} y1="0" y2="100" className="zero" /> : null}
-          {/* a line of no length with round ends is a dot that stays round however the picture is stretched */}
-          {dots.length ? <path className="dots" d={dots.map((p) => `M${along(p[0], box.x).toFixed(2)} ${(100 - along(p[1], box.y)).toFixed(2)}h0.001`).join("")} /> : null}
-          {lines.map((l, i) => (
-            <polyline key={i} className={l.as ?? "main"} points={l.points.filter((p) => Number.isFinite(p[1])).map((p) => `${along(p[0], box.x).toFixed(2)},${Math.max(-400, Math.min(500, 100 - along(p[1], box.y))).toFixed(2)}`).join(" ")} />
-          ))}
-        </svg>
-        {children}
-      </div>
-      <div className="plot-foot">
-        {xt.map((t) => (
-          <span key={t} style={{ left: `${along(t, box.x)}%` }}>
-            {say(t)}
-          </span>
-        ))}
-      </div>
-      {x ? <p className="plot-x">{x}</p> : null}
-    </div>
-  );
-}
-
-/** a dot on a Plot */
-export const Dot = ({ at, box, as = "" }: { at: [number, number]; box: Box; as?: string }) => <i className={`plot-dot ${as}`} style={{ left: `${along(at[0], box.x)}%`, top: `${100 - along(at[1], box.y)}%` }} />;

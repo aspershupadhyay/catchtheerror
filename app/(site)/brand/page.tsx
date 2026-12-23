@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { Wordmark } from "@/components/Logo";
-import copy from "@/content/dig.json";
-import { mainPlan, wayDown } from "@/lib/plan";
+import copy from "@/content/words.json";
 
 export const metadata: Metadata = {
   title: "Our logo",
@@ -13,10 +12,10 @@ export const metadata: Metadata = {
 export default function Brand() {
   const t = copy.brand;
   return (
-    <section className="wrap plain logo-page">
+    <section className="wrap top logo-page">
       <Wordmark className="h-auto w-full max-w-[820px]" />
       <h1>{t.title}</h1>
-      <p className="text-lede">{t.lead}</p>
+      <p className="lead">{t.lead}</p>
 
       <h2>{t.files}</h2>
       <ul className="files">
@@ -47,12 +46,6 @@ export default function Brand() {
           </li>
         ))}
       </ul>
-      <p>{t.rock}</p>
-      <div className="strip" aria-hidden="true">
-        {wayDown(mainPlan()).map((l) => (
-          <i key={l.id} style={{ "--c": l.rock.bg } as CSSProperties} />
-        ))}
-      </div>
 
       <h2>{t.type}</h2>
       <p>{t.typeText}</p>

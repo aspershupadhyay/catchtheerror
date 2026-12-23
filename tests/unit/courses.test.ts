@@ -55,7 +55,6 @@ describe("lessons", () => {
     expect(l.title.length).toBeGreaterThanOrEqual(3);
     expect(l.description.length, "meta description").toBeLessThanOrEqual(160);
     expect(l.question).toMatch(/\?$/);
-    expect(l.myth.length).toBeGreaterThan(5);
     expect(l.minutes, "under ten minutes, give or take").toBeLessThanOrEqual(12);
     expect(l.published).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     if (l.updated) expect(l.updated >= l.published).toBe(true);

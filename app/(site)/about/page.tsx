@@ -1,58 +1,51 @@
 import type { Metadata } from "next";
-import { Scene } from "@/components/dig/Pictures";
-import { Edge, rockVars } from "@/components/dig/Rock";
-import { SlipLine } from "@/components/dig/SlipLine";
 import JsonLd from "@/components/JsonLd";
 import { EMAIL } from "@/components/Legal";
-import copy from "@/content/dig.json";
-import { rockAt } from "@/lib/dig/strata";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
 import { TOTALS } from "@/lib/plan";
 import { breadcrumbs, graph } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
+import { fill } from "@/lib/words";
 
 export const metadata: Metadata = {
   title: "About: how we teach",
-  description: "You learn more from a wrong answer you fixed yourself. What you can hold every lesson to, and how to tell us when we got something wrong.",
+  description: "Who this is for, how the lessons are made, what you can expect from every one of them, and how to tell us when we got something wrong.",
   alternates: { canonical: "/about" },
 };
 
 export default function About() {
   const t = copy.about;
-  const { ready, total } = TOTALS;
   return (
     <>
-      <section className="sky far">
-        <Scene name="about" />
-        <div>
-          <h1>{t.title}</h1>
-          <p>{t.lead}</p>
-        </div>
+      <section className="wrap top">
+        <h1>{t.title}</h1>
+        <p className="lead">{t.lead}</p>
       </section>
-      <section className="vow" id="how">
-        <h2 className="band-h">{t.vows}</h2>
-        <ul>
+      <section className="wrap band first" id="how" aria-labelledby="how-h">
+        <h2 id="how-h">{t.vows}</h2>
+        <dl className="ways">
           {t.list.map(([title, text]) => (
-            <li key={title}>
-              <h3>{title}</h3>
-              <p>{fill(text, { ready, total })}</p>
-            </li>
+            <div key={title}>
+              <dt>{title}</dt>
+              <dd>
+                <p>{fill(text, TOTALS)}</p>
+              </dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </section>
-      <section className="oops" id="corrections" style={rockVars(rockAt(4))}>
-        <Edge />
-        <h2 className="band-h">{t.mistake}</h2>
-        <SlipLine says={t.slip} />
-        <p>{t.tell}</p>
-        <div>
+      <section className="wrap band" id="corrections" aria-labelledby="wrong-h">
+        <h2 id="wrong-h">{t.mistake}</h2>
+        <p className="say">{t.tell}</p>
+        <p className="go-row">
           <a className="go" href={`mailto:${EMAIL}?subject=${encodeURIComponent(t.subject)}`}>
             {EMAIL}
           </a>
-          <a href={SITE.instagram.href} target="_blank" rel="noopener noreferrer">
+          <a className="quiet" href={SITE.instagram.href} target="_blank" rel="noopener noreferrer">
             {t.message}
           </a>
-        </div>
+        </p>
+        <p className="fact">{t.data}</p>
       </section>
       <JsonLd
         data={graph(

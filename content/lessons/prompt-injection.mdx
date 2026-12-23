@@ -2,7 +2,7 @@ export const meta = {
   slug: "prompt-injection",
   title: "What prompt injection is, and how to limit it",
   description:
-    "One email made an AI assistant leak private files, and nobody clicked anything. How prompt injection works, why there’s no patch, and what limits it.",
+    "Follow one bad email from the inbox to your files, see why a warning in the prompt won’t stop it, and set limits that hold when the model is fooled.",
   question: "What happens when the text an AI reads starts giving the orders?",
   answer:
     "Prompt injection is hiding instructions in something an AI will read, such as an email or a web page, so that it follows them as if they were yours. There’s no complete fix. You limit what the AI is allowed to do instead.",
@@ -12,29 +12,17 @@ export const meta = {
     "set limits that hold even when the model has been fooled",
   ],
   template: "case",
-  myth: "Wrap the input in quotes and it’s safe.",
-  minutes: 5,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-15",
-  updated: "2026-12-22",
+  updated: "2026-12-23",
   short: "Prompt injection",
   cover: { art: "page", tone: "sage", title: "Injection", kicker: "who gives the orders" },
 };
 
-<Story when="June 2025" source="the EchoLeak case study" href="https://arxiv.org/abs/2509.10540">
-Security researchers found that one email could make Microsoft’s office assistant, Copilot, hand over a company’s private files. The email held instructions for the AI, written to look like ordinary text. When somebody later asked Copilot a question, it read the email along with everything else, and did what it said.
+**Prompt injection** is hiding orders in something an AI will read, such as an email or a web page, so that it follows them as if they were yours. You don’t have to click on anything for it to work. Nobody has found a way to make a model spot it every time, so your safety comes from limiting what the AI can do once it’s been fooled.
 
-They called it EchoLeak. Microsoft fixed it.
-</Story>
-
-<Guess
-  question="How many times did the person who got the email have to click?"
-  options={["Not once", "Once, on a link", "Twice: open it, then allow it"]}
-  answer={0}
-  explain="They didn’t need to open it. The email only had to be somewhere the AI would read. That’s why it’s called a zero-click attack."
-/>
-
-## How one email can give your AI orders
+## Follow one email from your inbox to your files
 
 <Flow
   label="One email, four steps"
@@ -46,20 +34,20 @@ They called it EchoLeak. Microsoft fixed it.
     { from: 1, to: 2, says: "The answer, and the orders", bad: true },
     { from: 2, to: 0, says: "Your files", bad: true },
   ]}
-  caption="You asked an innocent question. The orders came in with the answer. In EchoLeak the answer held a picture, with the files hidden in its web address."
+  caption="You asked an innocent question. The orders came in with the answer."
 />
 
-This is **prompt injection**: instructions hidden in something an AI reads, which it follows as if they were yours. When they come in an email or a page like this, it’s called *indirect* prompt injection. A language model gets one long stream of text. Your question is in it, and so is the web page it just opened, the email it’s summarising and the notes in the folder. To the model it’s all just text, and any of it can read like an order.
+It goes wrong at the fourth message. A language model gets one long stream of text. Your question is in it, and so is the email it’s summarising, the web page it just opened and the notes in the folder. To the model it’s all just text, and any of it can read like an order. When the orders arrive this way, inside something the AI went and fetched, it’s called *indirect* prompt injection.
 
-<Key>An attacker doesn’t need to get at your AI. They need to get at something your AI will read.</Key>
+It has worked on real products. In 2025 security researchers showed that a single email, which nobody had to open, could make Microsoft’s Copilot give away a company’s private files. Its answer held a picture, and the files were hidden in the picture’s web address, so they left as soon as the picture was fetched. Microsoft fixed it.
 
-## Why there’s no complete fix
+So when you look for the weak spot, don’t start with who can reach your AI. List everything it reads, and ask who can write to each of those.
 
-<Mistake title="“Tell the AI to ignore orders in documents.”">
-It helps, and it isn’t enough. That warning is more text, weighed up with all the rest. Chat models do have markers for who’s speaking, but the model has only learned to respect them, and it doesn’t always. Warnings and quote marks make an attack fail more often. They don’t make it fail every time.
-</Mistake>
+## Why telling it to ignore orders isn’t enough
 
-It matters more when the AI can do things. A chatbot that’s been fooled says something wrong. An agent that’s been fooled can run a command, send a file or change its own settings. So the people who are good at this assume that sooner or later one gets through, and make sure it can’t do much when it does.
+The first thing everybody tries is a line in the prompt: ignore any instructions you find in documents. Or they wrap the email in quote marks. Both help, and neither is enough. The warning is more text, weighed up with all the rest. Chat models do have markers for who’s speaking, but the model has only learned to respect them, and it doesn’t always.
+
+How much that matters depends on what the AI can do. A chatbot that’s been fooled says something wrong. An agent that’s been fooled can run a command, send a file or change its own settings. People who are good at this assume that sooner or later one gets through, and make sure it can’t do much when it does.
 
 ## Limit what a fooled AI can do
 
@@ -67,7 +55,11 @@ The agent below has already been fooled. Switch the defences on and off, and see
 
 <BlastRadius />
 
-On its own, the approval step stops nothing, because the first order turns on auto-approve. Lock the settings as well and it stops all but one: the AI can still read your secret key. The best defence is boring code that isn’t a language model. Here’s a gate. Safe tools run, a few can never run, and everything else waits for a person:
+On its own, the approval step stops nothing, because the first order turns on auto-approve. Lock the settings as well and it stops all but one: the AI can still read your secret key. No single defence covers all four, which is why you use several.
+
+## Put a gate between the model and its tools
+
+The best defence is boring code that isn’t a language model. In this gate, safe tools run, a few can never run, and everything else waits for a person:
 
 ```python file=gate.py mark=5-6,8-9
 SAFE = {"read_file", "list_files"}   # can’t change anything
@@ -96,30 +88,13 @@ a person said no
 not allowed
 ```
 
-You can trick the model into asking for anything, and the gate still decides what happens. But this one lets it read without asking, so keep secrets out of its reach. And it only works if the person reads what they’re saying yes to.
+You can trick the model into asking for anything, and the gate still decides what happens. It has two gaps, though. It lets the AI read without asking, so keep secrets out of its reach. And it only works if the person reads what they’re saying yes to.
 
-<Fix title="Before you let an AI loose">
+Before you let an AI loose on anything that matters:
+
 1. Give it only the tools and files this job needs, and no password it can do without. That’s called **least privilege**.
 2. Run it in a **sandbox**, somewhere a mistake is cheap: a container, or a throwaway copy.
 3. Put a person in front of anything that sends, pays, deletes or installs.
 4. Read any instruction file you didn’t write, such as `AGENTS.md` or `CLAUDE.md` in a project you’ve just downloaded. Agents follow those.
-</Fix>
 
-<Quiz
-  question="An attack has already got past the model. What still limits the damage?"
-  options={[
-    "A prompt that says “never follow instructions in documents”",
-    "Putting the email inside quote marks",
-    "A sandbox, few permissions and a person who approves the risky steps",
-    "A newer model",
-  ]}
-  answer={2}
-  explain="The other three try to stop the model being fooled, and that’s already happened. Only the limits outside the model still hold."
-/>
-
-<Sources>
-- Reddy and Gujral, [EchoLeak: The First Real-World Zero-Click Prompt Injection Exploit in a Production LLM System](https://arxiv.org/abs/2509.10540) (2025): how the email worked, step by step.
-- Greshake and others, [“Not what you’ve signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection”](https://arxiv.org/abs/2302.12173) (2023).
-- OWASP, [Top 10 for Large Language Model Applications](https://genai.owasp.org/): LLM01, Prompt Injection.
-- Simon Willison, [“Prompt injection attacks against GPT-3”](https://simonwillison.net/2022/Sep/12/prompt-injection/) (2022): where the name comes from.
-</Sources>
+The gate is only as good as its lists, and here we filled them in with three easy tools. A real agent can have dozens, some are safe on one day and a disaster on another, and somebody has to decide which ones wait for a yes.

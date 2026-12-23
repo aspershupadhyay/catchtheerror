@@ -2,7 +2,7 @@ export const meta = {
   slug: "time-series-forecasting",
   title: "How far ahead can a model forecast a time series?",
   description:
-    "Forecast real flu figures with a small Keras network, slide the forecast further ahead, and find the week where it stops being better than a calendar.",
+    "Score the lazy guesses first, then train a small Keras network on real flu figures and find the week where it stops beating them.",
   question: "How far ahead can you forecast before it’s a guess?",
   answer:
     "As far as you still beat the laziest guesses: “same as now”, and “the usual for this time of year”. For weekly flu figures a small network is well ahead of both for about a month. By ten weeks, it’s no better than a calendar.",
@@ -12,34 +12,19 @@ export const meta = {
     "spot a forecast that only looks good on a chart",
   ],
   template: "build",
-  myth: "The forecast line follows the real one, so it’s a good forecast.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Time-series forecasting",
   cover: { art: "decay", tone: "sage", title: "How far ahead?", kicker: "beat the lazy guess first" },
 };
 
-<Story when="February 2013" source="Lazer and others, The Parable of Google Flu" href="https://gking.harvard.edu/files/gking/files/0314policyforumff.pdf">
-Google had worked out how much flu there was from what people typed into its search box. It had 50 million search terms to choose from, and it was the best-known example of what big data could do. Then the science magazine *Nature* noticed it was reporting more than twice as many cases as the doctors were.
-
-Four researchers went back through its record. It had guessed too high in 100 of the last 108 weeks. And they found something that would have done better at telling you how much flu there was today: the doctors’ own figures from three weeks ago.
-</Story>
-
-Weekly flu cases are a **time series**: the same thing measured again and again, in order. The first thing to ask of any forecast is whether it beats the laziest guess you can think of. You’re going to build one for these flu figures and see how far ahead it’s worth listening to.
-
-<Guess
-  question="We trained a small network on twelve years of weekly flu figures from the United States. How many weeks ahead can it look before a calendar, saying “the usual for this time of year”, does just as well?"
-  min={1}
-  max={52}
-  answer={10}
-  unit=" weeks"
-  explain="For the first month it’s well ahead. The gap closes a little every week, and by ten there’s nothing in it. What the network has learned about ten weeks’ time is, more or less, a calendar."
-/>
+Write down how many people see a doctor with flu symptoms each week and you have a **time series**: the same thing measured again and again, in order. **Forecasting** it means saying what the next few measurements will be. A small network does that well for about a month. After that it fades, and by ten weeks a calendar does just as well. To find that point in your own data, you need something simple to compare with.
 
 ## Start with two guesses that cost nothing
 
-The figures come from the American health service, the CDC: every week, out of everybody who saw a doctor, how many had a fever with a cough or a sore throat. It’s usually between 1 and 5 in a hundred. Download them, and score both lazy guesses.
+The figures come from the American health service, the CDC: every week, out of everybody who saw a doctor, how many had a fever with a cough or a sore throat. It’s usually between 1 and 5 in a hundred. This downloads them and scores two lazy guesses, which are the marked lines. One says next week will be the same as now. The other says it’ll be the usual for this time of year, averaged over the past.
 
 ```python file=flu.py mark=13-14,20-21
 import json
@@ -79,11 +64,11 @@ weeks   same as now   usual
 
 The numbers are how far out each guess was, on average, in the same units as the figures. That’s the **mean absolute error**, or MAE. “Same as now” is very hard to beat for a week or two and hopeless after a month. “The usual” is out by 0.60 however far ahead you ask, because the calendar’s guess never changes.
 
-Simple guesses like these are called **baselines**, and “same as now” is known as the **naive forecast**. Your model has to beat both of them to be worth running.
+Simple guesses like these are called **baselines**, and “same as now” is known as the **naive forecast**. Your model has to beat both of them to be worth running, and plenty don’t. Google once estimated how much flu there was from 50 million search terms. The doctors’ own figures from three weeks earlier would have done better.
 
 ## Train a network to look twelve weeks ahead
 
-It gets the last ten weeks and the time of year, and answers with the next twelve weeks all at once. How far ahead you look is called the **horizon**. For each week it guesses the change from now, on a log scale, so that a doubling counts the same in a mild winter as in a bad one. The time of year goes in as a point on a circle, so that late December is next to early January.
+This one gets the last ten weeks and the time of year, and answers with the next twelve weeks all at once. How far ahead you look is called the **horizon**.
 
 ```python file=network.py after=flu.py mark=5-6,9
 import keras
@@ -121,6 +106,10 @@ for ahead in [1, 2, 3, 4, 6, 8, 10]:
 10 ahead: 0.59
 ```
 
+The marked lines are what the network sees. `level` is the figures on a log scale, so that a doubling counts the same in a mild winter as in a bad one. The time of year goes in as a point on a circle (the `sin` and the `cos`), so that late December is next to early January. And `y`, the right answer, is the change from now, one for each of the twelve weeks.
+
+It never trains on a week from the test. Week 620, which the code calls `new`, is where the past ends, and everything after it is kept for scoring. Get this wrong and the scores mean nothing. If you shuffle the weeks and pick the test ones at random, the network has seen the weeks on either side of every answer, which is a kind of **data leakage**. Split by date: learn from the past, test on the future.
+
 <LineChart
   label="How far out, for each week further ahead"
   series={[
@@ -133,13 +122,14 @@ for ahead in [1, 2, 3, 4, 6, 8, 10]:
   from={0}
   to={1.6}
   note={{ at: 10, text: "From here the calendar’s as good: 0.60" }}
-  caption="Tested on 235 weeks the network never trained on, from August 2015 to February 2020."
-  source="CDC ILINet through Carnegie Mellon’s Delphi group. The forecasts are ours"
+  caption="Tested on 235 weeks the network never trained on, from August 2015 to February 2020. The flu figures are the CDC’s, through Carnegie Mellon’s Delphi group, and the forecasts are ours."
 />
+
+For the first month it’s ahead of both guesses. The gap closes a little every week, and by ten there’s nothing in it. What the network has learned about ten weeks’ time is, more or less, a calendar.
 
 ## Look too far ahead and every winter looks ordinary
 
-This is one of those winters, 2017 to 2018, and it was a bad one. The still line is what happened. The other one is what the network had said so many weeks before. Slide it further ahead.
+This is one of those winters, 2017 to 2018, and it was a bad one. One line is what happened, and it stays put. The other is what the network had said so many weeks before. Slide it further ahead.
 
 <Knob
   label="The same winter, seen from further away"
@@ -159,37 +149,16 @@ This is one of those winters, 2017 to 2018, and it was a bad one. The still line
   caption="It never says “a terrible winter”, because nothing in October looks like one. What fades as you slide is everything that made this year different."
 />
 
-<Key>A forecast is worth what it adds to the lazy guess. Past the point where it adds nothing, you’re reading a calendar.</Key>
-
-<Mistake title="“The line follows the real one, so it’s a good forecast.”">
 At one week ahead nearly anything looks good on a chart. Copy last week’s figure and you get the same line, one step late, and nobody can see one step. Ours really is better, 0.17 against 0.22, but you’d never tell by looking. Ask for the number, and for the lazy guess’s number next to it.
-</Mistake>
 
-And it’s only good while the future is like the past. We stopped testing in February 2020 on purpose. The winter after that, with everybody at home, hardly had any flu: 1.2% of visits on average. The calendar was out by more than twice its usual miss.
+## Report the lazy guess next to yours
 
-<Note>
-You can check this one. The latest figure as we write, for the week to 12 December 2026, is 4.5%. The same network, which has learned nothing since 2015, says 4.7, 4.5, 4.3 and 3.9 for the four weeks after. If it’s wrong, it’ll probably be too low. It has been, on average, in every winter since 2022.
-</Note>
+A forecast is worth what it adds to the lazy guess. Say your model forecasts tomorrow’s electricity use with an average miss of 3%. If “same as this day last week” misses by 6%, you’ve halved it. If that misses by 2.5%, you’ve built something worse than a copy of last week. The 3% means nothing until you know which.
 
-<AtWork>
-Somebody has to say how many meals to cook on Thursday, how many people to put on the night shift, or how much power a town will want at six o’clock. Put “same as last week” in the first line of the report, above your model, and leave it there. In 2018 a big forecasting contest had six entries that were purely machine learning, and only one of them beat a rule that simple.
+So whether it’s meals to cook on Thursday or people to put on the night shift, put “same as last week” in the first line of the report, above your model, and leave it there. In a big forecasting contest in 2018, six entries were purely machine learning, and only one of them beat a rule that simple.
 
-The bug to look for is a shuffled split. If the test weeks are scattered in among the training weeks, the network has seen the weeks on either side of every answer, which is a kind of **data leakage**. Split by date: learn from the past, test on the future.
-</AtWork>
+And expect it to break when the world does. A forecast is only good while the future is like the past. We stopped testing in February 2020 on purpose. The winter after that, with everybody at home, hardly had any flu: 1.2% of visits on average. The calendar was out by more than twice its usual miss.
 
-<Quiz
-  question="Your model forecasts tomorrow’s electricity use with an average miss of 3%. Your boss is delighted. What do you say?"
-  options={[
-    "Thank you, 97% is excellent",
-    "What’s the miss if we just say “same as this day last week”?",
-    "Let’s see if a bigger model gets it to 2%",
-  ]}
-  answer={1}
-  explain="If the lazy guess misses by 6%, you’ve halved it. If it misses by 2.5%, you’ve built something worse than a copy of last week. Three per cent means nothing until you know."
-/>
+Here’s one of ours you can check. For the week to 12 December 2026, the figure is 4.5%. The same network, which has learned nothing since 2015, says 4.7, 4.5, 4.3 and 3.9 for the four weeks after. If it’s wrong, it’ll probably be too low. It has been, on average, in every winter since 2022.
 
-<Sources>
-- David Lazer, Ryan Kennedy, Gary King and Alessandro Vespignani, [The Parable of Google Flu: Traps in Big Data Analysis](https://gking.harvard.edu/files/gking/files/0314policyforumff.pdf) (2014): the 100 weeks out of 108, and three-week-old figures doing better.
-- US Centers for Disease Control and Prevention, weekly flu-like illness, from [Carnegie Mellon’s Delphi group](https://cmu-delphi.github.io/delphi-epidata/api/fluview.html). Public domain. We read it on 22 December 2026.
-- Spyros Makridakis, Evangelos Spiliotis and Vassilios Assimakopoulos, [The M4 Competition: Results, findings, conclusion and way forward](https://ideas.repec.org/a/eee/intfor/v34y2018i4p802-808.html) (2018): the six machine learning entries.
-</Sources>
+A forecast doesn’t change what it’s forecasting. The flu comes whatever the network said, and next week you get the right answer to mark it with. It’s harder when the program’s own moves decide what happens next, and all anybody tells it is how things turned out.

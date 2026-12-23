@@ -115,7 +115,7 @@ export const TERMS: readonly Term[] = [
   T("MLOps", "AI", "The work of keeping a model going after it first works: the data, the checks, the releases and the watching.", { also: "Machine learning operations", lesson: "what-mlops-is-for" }),
   T("Model registry", "AI", "The place that keeps every version of a model, and says which one everybody is using right now.", { lesson: "storing-models" }),
   T("Monitoring", "General", "Counting what goes into a running program and what comes out, and being told when the counts stop looking normal.", { lesson: "monitoring-a-model" }),
-  T("N-gram model", "AI", "A language model that counts which letter or word follows the last few. It’s the plainest kind there is.", { lesson: "how-far-back" }),
+  T("N-gram model", "AI", "A language model that counts which letter or word follows the last few. It’s the plainest kind there is.", { lesson: "probability" }),
   T("Neuron", "AI", "A small sum inside a network: each input times a weight, added up with a bias, then passed through a bend.", { lesson: "single-neuron" }),
   T("Norm", "AI", "How big a vector is. L2 is the straight-line length, and L1 adds up the sizes of its numbers.", { lesson: "vector-norms" }),
   T("Normalization", "AI", "Setting numbers back to a standard size between layers, so they don’t grow or vanish with depth.", { lesson: "normalization" }),

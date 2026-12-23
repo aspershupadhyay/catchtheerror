@@ -1,16 +1,21 @@
 "use client";
 
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
+import { box, hatch, line, oval, path } from "@/lib/draw";
 import { blank, land, tryOnce, type Values } from "@/lib/mdx/maths";
 import { calm, Dial, Tool, useBeats } from "../parts";
 
 const WAYS = ["up", "right", "down", "left"];
+// the agent, and the goal it doesn't know about yet
+const BODY = box(9, 14, 22, 18, { seed: 5 }) + line([20, 14], [20, 7], { seed: 3 }) + oval(20, 6, 2, 2, { seed: 2 }) + oval(15.5, 22, 1.6, 1.6, { seed: 7 }) + oval(24.5, 22, 1.6, 1.6, { seed: 8 }) + line([16, 28], [24, 28], { seed: 6 });
+const FLAG = line([12, 35], [12, 6], { seed: 4 }) + path([[12, 7], [31, 12], [12, 19]], { seed: 9 });
+const CLOTH = hatch([[12, 7], [31, 12], [12, 19]], { seed: 3, gap: 4 });
 
 /**
- * A small dinosaur that learns the way to its dinner from being paid when it gets there. Q-learning, for real, in the
- * reader's browser: every arrow is what it has worked out so far.
+ * An agent that learns the way to a goal from being paid when it gets there. Q-learning, for real, in the reader's
+ * browser: every arrow is what it has worked out so far.
  */
 export function Learner({ label, map, explore = 20, caption }: { label: string; map: string[]; explore?: number; caption?: ReactNode }) {
   const at = useMemo(() => land(map), [map]);
@@ -76,8 +81,9 @@ export function Learner({ label, map, explore = 20, caption }: { label: string; 
               <span key={`${i}-${j}`} data-is={c} style={{ "--v": Math.max(0, Math.min(1, best)).toFixed(2) } as CSSProperties}>
                 {c === "." && sure ? <i className={WAYS[way]} /> : null}
                 {c === "o" ? (
-                  <svg viewBox="0 0 24 24">
-                    <path className="leaf" d="M4 20C3 9 9 3 21 3c0 12-6 18-15 16M4 21 14 10" />
+                  <svg viewBox="0 0 40 40">
+                    <path data-pen="ink" strokeWidth={2} d={FLAG} />
+                    <path data-pen="green" strokeWidth={1.6} d={CLOTH} />
                   </svg>
                 ) : null}
               </span>
@@ -85,9 +91,9 @@ export function Learner({ label, map, explore = 20, caption }: { label: string; 
           }),
         )}
         <b style={{ "--r": here[0], "--c": here[1] } as CSSProperties}>
-          <svg viewBox="0 0 40 32">
-            <path d="M3 21c5 0 6-5 11-7 5-2 9-1 11-5 1-4 3-7 7-7 4 0 6 2 6 5s-3 3-5 4c-1 5-2 9-6 12v7h-4v-5h-5v5h-4v-6c-4 0-8 0-11-3Z" />
-            <circle cx="32.5" cy="6" r="1.4" />
+          <svg viewBox="0 0 40 40">
+            <path className="face" d="M9 14h22v18H9z" />
+            <path data-pen="ink" strokeWidth={2} d={BODY} />
           </svg>
         </b>
       </div>

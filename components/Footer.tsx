@@ -1,15 +1,14 @@
 import { EMAIL } from "@/components/Legal";
-import { Wordmark } from "@/components/Logo";
 import Link from "@/components/SmartLink";
 import { PhoneTools } from "@/components/ThemeSwitch";
 import { CHANNELS, FOOTER, SITE } from "@/lib/site";
 
-// The bottom of every page: who we are, everywhere else to go, and the name with its mistake in it. Its words and links
-// are in content/site.json. On phones it also has search and light or dark, which wide screens have at the top.
+// The bottom of every page: who we are and everywhere else to go. Its words and links are in content/site.json. On phones it
+// also has search and light or dark, which wide screens have at the top.
 
 export default function Footer() {
   return (
-    <footer className="foot">
+    <footer className="wrap foot">
       <p>{FOOTER.note}</p>
       <nav aria-label="More">
         <ul>
@@ -29,11 +28,9 @@ export default function Footer() {
         </ul>
       </nav>
       <PhoneTools />
-      <p className="fine">{FOOTER.fine}</p>
       <p className="fine">
         © {new Date().getFullYear()} {SITE.name}
       </p>
-      <Wordmark />
     </footer>
   );
 }

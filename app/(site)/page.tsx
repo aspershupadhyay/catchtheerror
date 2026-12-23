@@ -1,27 +1,17 @@
-import "@/styles/kit.css";
-import type { ComponentProps } from "react";
 import type { Metadata } from "next";
-import { PLAY_LINKS } from "@/components/dig/links";
-import { Scene, Talker } from "@/components/dig/Pictures";
-import { Edge, rockVars } from "@/components/dig/Rock";
 import JsonLd from "@/components/JsonLd";
-import { CourseBand, CourseRows } from "@/components/library/Course";
-import Goals from "@/components/library/Goals";
-import NameForm from "@/components/library/NameForm";
-import { Guess } from "@/components/mdx/kit/Guess";
+import Sketch from "@/components/Sketch";
+import Go from "@/components/site/Go";
+import NextWord from "@/components/site/NextWord";
 import Link from "@/components/SmartLink";
-import copy from "@/content/dig.json";
-import { LESSONS, lessonBySlug } from "@/lib/courses";
-import { NAMES } from "@/lib/dig/names";
-import { CORE, INK } from "@/lib/dig/strata";
-import { cap, count, fill } from "@/lib/dig/words";
-import { lessonPart } from "@/lib/lesson-part";
-import { GOALS, OPEN, PLANNED, PLANS } from "@/lib/plan";
+import copy from "@/content/words.json";
+import { mainPlan, OPEN, stopsOf } from "@/lib/plan";
 import { courseList, graph } from "@/lib/seo";
 import { SITE } from "@/lib/site";
+import { fill, many } from "@/lib/words";
 
-// The home page: what this is, the courses, where they lead, what a lesson is like, and a first one to try. Everything
-// on it comes from content/: add a course or a goal there and it's here too.
+// The home page: what we teach, shown working, and everything in the course. All of it comes from content/: add a part to
+// the course there and it's here too.
 
 const t = copy.home;
 
@@ -32,92 +22,69 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  const first = OPEN[0].first!;
-  const sample = lessonBySlug(t.sample);
-  if (!sample) throw new Error(`content/dig.json: home.sample is "${t.sample}", which isn't a lesson`);
-  const played = LESSONS.filter((l) => l.play);
+  const course = mainPlan();
+  const others = OPEN.filter((p) => p.slug !== course.slug);
   return (
     <>
-      <section className="sky hero">
-        <Scene name="home" dinos={PLANS.map((p) => p.dino)} />
+      <section className="wrap hero">
         <div>
           <h1>{t.title}</h1>
-          <p>{t.lead}</p>
-          <p className="go-row">
-            <a className="go" href="#courses">
-              {t.go}
-            </a>
-            <Link className="quiet" href={first.href!}>
-              {t.first}
-            </Link>
-          </p>
+          <p className="lead">{fill(t.lead, { n: course.ready })}</p>
+          <Go lessons={stopsOf(course)} />
         </div>
+        <NextWord />
       </section>
 
-      <section id="courses" className="shelf" aria-labelledby="courses-h">
-        <h2 id="courses-h" className="band-h">
-          {fill(t.open, { n: cap(count(OPEN.length)) })}
-        </h2>
-        {OPEN.map((p, i) => (
-          <CourseBand key={p.slug} plan={p} i={i} />
-        ))}
-      </section>
-
-      {PLANNED.length ? (
-        <section className="soon" aria-labelledby="soon-h">
-          <Edge i={2} />
-          <h2 id="soon-h" className="band-h">
-            {t.soon}
-          </h2>
-          <p className="lede">{t.soonText}</p>
-          <CourseRows plans={PLANNED} field />
-          <Link className="quiet" href="/learn">
-            {t.all}
+      <section className="wrap band" aria-labelledby="parts-h">
+        <h2 id="parts-h">{t.parts}</h2>
+        <ol className="chapters">
+          {course.parts.map((p) => (
+            <li key={p.id}>
+              <Sketch name={p.sketch ?? course.sketch} />
+              <div>
+                <h3>
+                  <Link href={`${course.href}#${p.id}`}>{p.title}</Link>
+                </h3>
+                <p>{p.blurb}</p>
+                <p className="fact">
+                  {many(p.lessons.length, "lesson")}
+                  {p.side ? `, ${copy.course.optional.toLowerCase()}` : ""}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p>
+          <Link className="quiet" href={course.href}>
+            {fill(t.whole, { n: course.total })}
           </Link>
-        </section>
-      ) : null}
-
-      <section className="ends" aria-labelledby="goals-h">
-        <h2 id="goals-h" className="band-h">
-          {t.goals}
-        </h2>
-        <p className="lede">{t.goalsText}</p>
-        <Goals goals={GOALS} />
+        </p>
       </section>
 
-      <section className="sample" aria-labelledby="how-h">
-        <Edge i={1} />
-        <div>
-          <h2 id="how-h" className="band-h">
-            {t.how}
-          </h2>
-          <ol>
-            {t.steps.map(([title, text]) => (
-              <li key={title}>
-                <h3>{title}</h3>
-                <p>{text}</p>
+      {others.length ? (
+        <section className="wrap band" aria-labelledby="more-h">
+          <h2 id="more-h">{t.more}</h2>
+          <ul className="courses">
+            {others.map((p) => (
+              <li key={p.slug}>
+                <Sketch name={p.sketch} />
+                <div>
+                  <h3>
+                    <Link href={p.href}>{p.title}</Link>
+                  </h3>
+                  <p>{p.tagline}</p>
+                </div>
+                <p className="fact">{p.ready === p.total ? fill(copy.library.all, { total: p.total }) : fill(copy.library.ready, { ready: p.ready, total: p.total })}</p>
               </li>
             ))}
-          </ol>
-        </div>
-        <div>
-          <p>{fill(t.howText, { title: sample.title })}</p>
-          <Guess {...lessonPart<ComponentProps<typeof Guess>>(sample.slug, "Guess")} />
-          <Link className="go" href={sample.href}>
-            {t.whole}
-          </Link>
-        </div>
-      </section>
-
-      <section className="bottom first" style={rockVars({ bg: CORE, fg: INK })} aria-labelledby="try-h">
-        <Edge />
-        <Talker />
-        <h2 id="try-h" className="band-h">
-          {fill(t.try.title, { n: played.reduce((n, l) => n + l.minutes, 0) })}
-        </h2>
-        <p>{fill(t.try.text, { names: NAMES.length.toLocaleString("en") })}</p>
-        <NameForm to={PLAY_LINKS.letters} go={t.try.go} />
-      </section>
+          </ul>
+          <p>
+            <Link className="quiet" href="/learn">
+              {t.all}
+            </Link>
+          </p>
+        </section>
+      ) : null}
       <JsonLd data={graph(courseList())} />
     </>
   );

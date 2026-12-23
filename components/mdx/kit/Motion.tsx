@@ -1,46 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Icon } from "@/components/Icon";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { line, oval } from "@/lib/draw";
+import { fill } from "@/lib/words";
 import { runOnce, type Run } from "@/lib/mdx/kit";
+import { Fig } from "./Fig";
+import { Again, calm, useSeen } from "./parts";
 
 // The parts of a lesson that move. Each is complete and readable before any code runs, plays once when it scrolls into
 // view, and can be played again. Motion is CSS on transform and opacity only (styles/kit.css), so nothing on the page
 // shifts while it runs, and people who've asked for less motion get the finished picture.
-
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** runs `play` the first time the element is properly on screen */
-function useSeen<T extends Element>(play: () => void) {
-  const ref = useRef<T>(null);
-  const go = useRef(play);
-  go.current = play;
-  useEffect(() => {
-    if (!ref.current || calm()) return;
-    const seen = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        seen.disconnect();
-        go.current();
-      },
-      { threshold: 0.45 },
-    );
-    seen.observe(ref.current);
-    return () => seen.disconnect();
-  }, []);
-  return ref;
-}
-
-function Again({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="again" onClick={onClick}>
-      <Icon name="again" size={16} />
-      {copy.kit.again}
-    </button>
-  );
-}
 
 /* ------------------------------------------------------------------------------------------- who talks to whom */
 export type FlowStep = { from: number; to: number; says: string; bad?: boolean };
@@ -54,11 +24,7 @@ export function Flow({ label, lanes, steps, caption }: { label: string; lanes: s
   const play = () => setRun((n) => n + 1);
   const ref = useSeen<HTMLElement>(play);
   return (
-    <figure ref={ref} className="kit flow" style={{ "--n": lanes.length } as CSSProperties}>
-      <div className="kit-top">
-        <p>{label}</p>
-        <Again onClick={play} />
-      </div>
+    <Fig ref={ref} label={label} aside={<Again onClick={play} />} caption={caption} className="flow" style={{ "--n": lanes.length } as CSSProperties}>
       {/* a new key starts the animation from the top */}
       <div key={run} className={run ? "flow-in run" : "flow-in"}>
         <ul className="lanes" aria-hidden="true">
@@ -83,17 +49,18 @@ export function Flow({ label, lanes, steps, caption }: { label: string; lanes: s
           })}
         </ol>
       </div>
-      {caption ? <figcaption>{caption}</figcaption> : null}
-    </figure>
+    </Fig>
   );
 }
 
 /* ------------------------------------------------------------------------------------------- a hundred tries */
 const ALL = 100;
+const CROSS = line([3, 3], [21, 21], { seed: 4 }) + line([21, 3], [3, 21], { seed: 8 });
+const RINGS = [1, 2, 3, 4].map((seed) => oval(12, 12, 9, 9, { seed }));
 
 /**
- * A hundred tries at a job of so many steps, where each step works `each` percent of the time. Every egg is one try;
- * it cracks at the step where it goes wrong. The dice are real, so each press comes out a little different.
+ * A hundred tries at a job of so many steps, where each step works `each` percent of the time. Every circle is one try;
+ * it's crossed out at the step where it goes wrong. The dice are real, so each press comes out a little different.
  */
 export function Runs({ each, steps, what, caption }: { each: number; steps: number; what: string; caption?: ReactNode }) {
   if (!(each > 0 && each <= 100) || !(steps >= 1 && steps <= 100)) throw new Error("<Runs>: each is 1 to 100 (%), steps 1 to 100");
@@ -120,13 +87,13 @@ export function Runs({ each, steps, what, caption }: { each: number; steps: numb
   const words = { all: ALL, what, step, steps, left, each, sum: Math.round(ALL * (each / 100) ** steps) };
 
   return (
-    <figure className="kit runs">
-      <div className="kit-top">
-        <p>{fill(t.title, words)}</p>
-      </div>
-      <div className="eggs" aria-hidden="true">
+    <Fig label={fill(t.title, words)} caption={caption} className="runs">
+      <div className="tries" aria-hidden="true">
         {Array.from({ length: ALL }, (_, i) => (
-          <i key={i} className={run && run[i] <= step ? "gone" : undefined} />
+          <svg key={i} viewBox="0 0 24 24" className={run && run[i] <= step ? "gone" : undefined}>
+            <path data-pen="ink" strokeWidth={1.6} d={RINGS[(i * 7) % 4]} />
+            <path data-pen="red" strokeWidth={2.4} className="cross" d={CROSS} />
+          </svg>
         ))}
       </div>
       <div className="runs-said">
@@ -137,8 +104,7 @@ export function Runs({ each, steps, what, caption }: { each: number; steps: numb
           {run === null ? fill(t.go, words) : t.again}
         </button>
       </div>
-      {caption ? <figcaption>{caption}</figcaption> : null}
-    </figure>
+    </Fig>
   );
 }
 
@@ -151,11 +117,7 @@ export function Pieces({ label, rows, caption }: { label: string; rows: PiecesRo
   const play = () => setRun((n) => n + 1);
   const ref = useSeen<HTMLElement>(play);
   return (
-    <figure ref={ref} className="kit pieces">
-      <div className="kit-top">
-        <p>{label}</p>
-        <Again onClick={play} />
-      </div>
+    <Fig ref={ref} label={label} aside={<Again onClick={play} />} caption={caption} className="pieces">
       <ul key={run} className={run ? "run" : undefined}>
         {rows.map((r, i) => (
           <li key={i} style={{ "--at": `${i * 0.5}s` } as CSSProperties}>
@@ -171,7 +133,6 @@ export function Pieces({ label, rows, caption }: { label: string; rows: PiecesRo
           </li>
         ))}
       </ul>
-      {caption ? <figcaption>{caption}</figcaption> : null}
-    </figure>
+    </Fig>
   );
 }

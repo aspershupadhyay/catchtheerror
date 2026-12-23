@@ -2,41 +2,27 @@ export const meta = {
   slug: "reading-a-models-design",
   title: "How to work out a new model’s design yourself",
   description:
-    "Take apart a model nobody has explained to you: read its config.json, draw it, count every number, and check the count against the weight files themselves.",
+    "Take apart an open model before anybody explains it: find the sizes, draw it, count every parameter, and check the count against the weight file.",
   question: "How do you take apart a model nobody has explained to you?",
   answer:
     "Open config.json, which gives every size. Draw one layer and the stack. Count each part with a little multiplication. Then read the header of the weight file, which lists every piece and its shape, and check that the two agree. Whatever doesn’t agree is where to look next.",
   learn: [
     "find the sizes that matter in a config.json",
-    "count a model’s numbers part by part",
+    "count a model’s parameters part by part",
     "check the count against the weight file without downloading it",
   ],
   template: "build",
-  myth: "You need the paper to understand a model.",
-  minutes: 8,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Reading a design",
   cover: { art: "branch", tone: "lilac", title: "Reading a model’s design", kicker: "config, drawing, count, check" },
 };
 
-<Story when="25 December 2024" source="Simon Willison’s note on DeepSeek-V3-Base" href="https://simonwillison.net/2024/Dec/25/deepseek-v3/">
-On Christmas Day, a new model from DeepSeek appeared on Hugging Face. There was no announcement and no model card, the page that says what a model is. There were only files.
+A model’s **architecture** is the list of its parts, how big each one is, and what order they run in. For an open model you can work it out yourself, from two files and some multiplication. One file gives every size. The other names every piece. When your count from the first matches the second, you know the model’s shape, whatever its makers have or haven’t said.
 
-Simon Willison wrote it up that day anyway. From what was there he could say it had 685 billion numbers and took 687.9 GB on disk, and that it was a mixture of experts with 256 experts, using 8 for each token. The technical report came two days later. By then, anyone who knew where to look already knew the shape of the thing.
-</Story>
-
-How do you take apart a model nobody has explained to you? The same way, with two files and some multiplication. We’ll do it on a small open model, SmolLM2-135M, so every number can be checked.
-
-<Guess
-  question="SmolLM2-135M has 135 million numbers. What share of them are in its attention, the part transformers are famous for?"
-  min={0}
-  max={100}
-  start={50}
-  answer={20}
-  unit="%"
-  explain="About 20%. Most of a model like this, 59%, is in its feed-forward blocks, and another 21% is its word list. Attention is the clever part, but not the big one."
-/>
+It’s worth being able to do, because models often arrive with nothing else. DeepSeek V3’s weights appeared two days before its report, and people had its size and its 256 experts from the files the same day.
 
 ## Six steps for taking a model apart
 
@@ -61,9 +47,9 @@ A piece you didn’t expect, or a count that’s off, is where the interesting p
 </Step>
 </Steps>
 
-## Count the numbers from the config
+## Count the parameters from the config
 
-Here’s SmolLM2-135M’s config, read straight from Hugging Face, and the count:
+SmolLM2-135M is a small open model, so every number in it can be checked. This reads its config straight from Hugging Face and does the count:
 
 ```python file=count.py
 import json
@@ -97,7 +83,11 @@ feed-forward:  79,626,240   59.2%
        total: 134,515,008
 ```
 
-Each attention layer has four grids: the queries and the output are 576 by 576, and the keys and values are smaller, because 9 heads share 3 sets of them. Each feed-forward block has three grids, 576 by 1,536. The word list, properly called the **embedding table**, is used twice, to read tokens in and to score the next one, but stored once. That’s **tied embeddings**. To count another model, change the address: with `Qwen/Qwen3-0.6B` in it, the same code says 596 million.
+Attention is what transformers are famous for, and it’s only a fifth of the model. Most of it, 59%, is in the feed-forward blocks, and another 21% is the word list.
+
+Each attention layer has four grids. The queries and the output are 576 by 576, and the keys and values are smaller, because 9 heads share 3 sets of them. Each feed-forward block has three grids, 576 by 1,536. The word list, properly called the **embedding table**, is used twice, to read tokens in and to score the next one, but stored once. That’s **tied embeddings**.
+
+To count another model, change the address. With `Qwen/Qwen3-0.6B` in it, the same code says 596 million.
 
 That gives a drawing:
 
@@ -155,34 +145,16 @@ post_attention_layernorm:      17,280
                     norm:         576
 ```
 
-272 pieces, 134,515,008 numbers: the same as our count, to the last one. Each kind of piece matches too: q, k, v and o are the four attention grids, and gate, up and down are the three in each feed-forward block. There’s no separate output grid, which confirms that the word list is shared.
+There are 272 pieces and 134,515,008 parameters, the same as our count to the last one. Each kind of piece matches too: q, k, v and o are the four attention grids, and gate, up and down are the three in each feed-forward block. There’s no separate output grid, which confirms that the word list is shared.
 
-<Key>A config gives you every size, and the file header gives you every piece. When your count from one matches the other, you understand the model’s shape.</Key>
+When the two counts disagree, list the pieces in the header and match each one to a line of yours. Qwen3-0.6B’s file holds about 155.6 million more than its config says it should. Its vocabulary is 151,936 and its width is 1,024, and those multiply to 155,582,464. The file has a second copy of the word list. A gap the size of one word list is the first thing to look for.
 
-The small GPT from [Pretraining](/learn/ai/pretraining) comes apart the same way. Its settings, a width of 96, 3 layers and 18 positions, give 342,651 numbers, and PyTorch agrees. But its word list is 27 symbols, so it’s under 2% of the model, where SmolLM2’s is 21%. The bigger the vocabulary and the smaller the model, the bigger the share that goes on the word list.
+## Read the config first, and the paper for the reasons
 
-<Mistake title="“You need the paper to understand a model.”">
-The paper tells you why, and what the makers want you to think. The config and the weights tell you what. Willison had the shape of DeepSeek V3 two days before the paper, and a count from the files is how you catch a name that rounds or a claim that doesn’t add up. Read the paper too, for what the files can’t show: the data, the training, the reasons.
-</Mistake>
+You don’t need the paper to know what a model is. The paper tells you why it’s built that way, and what its makers would like you to think. The files are how you catch a name that rounds or a claim that doesn’t add up. Read the paper too, for what the files can’t show: the data, the training, the choices that didn’t work.
 
-<AtWork>
-When a new open model comes out, engineers who have to run it read the config first. The layers, the key-value heads and head_dim set the memory for each token of a conversation, in the KV cache. The total sets the memory for the weights. The experts per token set the speed. All of it is there before anyone has written a word about the model.
-</AtWork>
+Engineers who have to run a new model go to the config first. The layers, the key-value heads and `head_dim` set the memory for each token of a conversation, in the KV cache. The total sets the memory for the weights. For a mixture, the experts per token set the speed.
 
-<Quiz
-  question="Your count from the config comes out 155 million short of the number of numbers in the file. What’s the first thing to look for?"
-  options={[
-    "A word list stored twice, or another piece you didn’t count",
-    "A mistake in the file",
-    "Rounding in the model’s name",
-  ]}
-  answer={0}
-  explain="List the pieces in the header and match each to your count. A gap the size of one word list, vocabulary times width, is a common one. It’s what happened with Qwen3-0.6B."
-/>
+It works on small models as well. The GPT from [Pretraining](/learn/ai/pretraining) has a width of 96, 3 layers and 18 positions. That comes to 342,651 parameters, and PyTorch agrees. Its word list is only 27 symbols, so it’s under 2% of the model where SmolLM2’s is 21%. The bigger the vocabulary and the smaller the model, the more of it goes on the word list.
 
-<Sources>
-- Simon Willison, [deepseek-ai/DeepSeek-V3-Base](https://simonwillison.net/2024/Dec/25/deepseek-v3/) (2024): no model card, 685 billion numbers, 687.9 GB, 256 experts.
-- Hugging Face, [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M) (2024): the config.json and the weight file read here.
-- Hugging Face, [the safetensors format](https://huggingface.co/docs/safetensors/index): a header of names and shapes, then the numbers.
-- Hugging Face, [Llama in the transformers documentation](https://huggingface.co/docs/transformers/model_doc/llama): the LlamaForCausalLM class, whose code gives the order the parts run in.
-</Sources>
+Now you can say exactly what a model is made of. That still doesn’t tell you what it’s good at. Two models with the same config can behave nothing like each other, because the config says nothing about what the parameters were trained to do. SmolLM2-135M, fresh from its pretraining, will carry on whatever you type, and it won’t do your job until somebody teaches it.

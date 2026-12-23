@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
 import { num } from "@/lib/mdx/kit";
 import { surprise } from "@/lib/mdx/maths";
 import { Dial, Tool } from "../parts";

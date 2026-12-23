@@ -2,7 +2,7 @@ export const meta = {
   slug: "optimizers",
   title: "Optimizers, and why most models train with Adam",
   description:
-    "An optimizer decides how to turn slopes into a step. Race Adam against plain gradient descent on a real model, see where it wins, and write it in twenty lines.",
+    "Race Adam against plain gradient descent and momentum on the same model, see where it wins, and write it yourself to match PyTorch’s.",
   question: "Why does almost everyone train with Adam instead of plain gradient descent?",
   answer:
     "Plain gradient descent uses one step size for every dial, so dials with tiny slopes hardly move. Adam keeps two running averages for each dial, its slope and its slope squared, and uses them to give every dial a step of about the same size. It’s faster and far less fussy.",
@@ -12,30 +12,23 @@ export const meta = {
     "say what the W in AdamW is for",
   ],
   template: "idea",
-  myth: "Adam picks the learning rate for you.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Optimizers",
   cover: { art: "shares", tone: "clay", title: "Adam", kicker: "a fair step for every dial" },
 };
 
-<Story when="22 December 2014" source="Kingma and Ba, Adam" href="https://arxiv.org/abs/1412.6980">
-Three days before Christmas, Diederik Kingma and Jimmy Ba put a paper online with a new recipe for taking a step downhill. It came with a proof that, on well-behaved problems, it always gets where it should.
+An **optimizer** decides how to turn slopes into steps. Plain gradient descent multiplies every slope by the same learning rate, so parameters with tiny slopes hardly move. **Adam**, the one most models train with, gives every parameter a step of about the same size, and the whole recipe is five lines of code.
 
-A few years later three researchers at Google found a hole in the proof. They even built a tiny problem where the recipe never finds the answer. People nodded, and carried on using Adam. In 2025 the conference that had published it gave it its Test of Time award, for “the default optimizer for countless state-of-the-art models”.
-</Story>
+## See which parameters one learning rate leaves behind
 
-An **optimizer** is whatever decides how to turn a [gradient](/learn/ai/gradients), the list of slopes, into a step for every dial (at work, a **parameter**). Plain gradient descent multiplies every slope by the learning rate and that’s that. PyTorch calls it **SGD**, for stochastic gradient descent. So what does Adam do that’s worth keeping, hole and all?
+Our small model learns to write names from 1,152 dinosaur names, and it has a set of parameters, or dials, for what comes after each letter. The letter A turns up 1,937 times in those names, and Q turns up 28 times. Q hardly ever adds to the loss, so its slopes are about 37 times smaller. With one learning rate for everybody, A’s dials stride along while Q’s shuffle.
 
-<Guess
-  question="In the names our AI trains on, the letter Q turns up 28 times and A turns up 1,937 times. Which part of our AI does plain gradient descent have most trouble with?"
-  options={["What comes after an A, there’s so much to learn", "What comes after a Q", "Neither, every dial gets the same learning rate"]}
-  answer={1}
-  explain="The slopes for Q are about 37 times smaller, because Q hardly ever adds to the loss. The same learning rate for everybody means A’s dials stride along while Q’s shuffle. The third answer is true, and it’s the reason."
-/>
+A language model is full of Q’s: words that turn up once in a million. Plain gradient descent is slow to learn any of them. In PyTorch it’s called **SGD**, for stochastic gradient descent, where “stochastic” means that each [gradient](/learn/ai/gradients) comes from a random handful of examples.
 
-## Momentum: build up speed when the slopes agree
+## Add momentum: build up speed when the slopes agree
 
 The simplest improvement is to stop starting from nothing at every step. Keep a running total of the slopes, let the old ones fade, and follow that. It’s called **momentum**. It’s a [moving average](/learn/ai/moving-averages) without the (1 − beta), so slopes that point the same way add up: with a beta of 0.7, to about three times a plain step. When they disagree, they cancel.
 
@@ -56,9 +49,9 @@ In [Learning rate](/learn/ai/learning-rate), steps of 0.3 ran out of time before
   caption="It gets there this time. The dots start close together and spread out as it picks up speed. Turn the step up and it shoots past the bottom, slows down and rolls back, like a ball would."
 />
 
-## Adam: give every dial a step of about the same size
+## Use Adam: give every dial a step of about the same size
 
-Momentum still has one speed for everyone. Adam keeps a moving average of the slopes, and a second one, of each slope *squared*, so that pluses and minuses don’t cancel. That tells it how big this dial’s slopes usually are, and it divides by that.
+Momentum still has one speed for everyone. Adam keeps a moving average of each dial’s slopes, and a second one of each slope *squared*, so that pluses and minuses don’t cancel. The second one tells it how big this dial’s slopes usually are, and it divides by that.
 
 <Formula
   tex="\text{step} = \text{rate} \times \frac{\class{k1}{\text{average slope}}}{\class{k2}{\text{usual size}}}"
@@ -80,15 +73,17 @@ A dial whose slopes are always huge gets divided by something huge. A dial whose
   caption="With a plain learning rate of 50 and an Adam one of 0.2, the best we found for each. Plain moves the first dial 37 times as far as the second. Adam moves them the same."
 />
 
-## Race three optimizers on our own AI
+Adam evens things out between dials, so it’s easy to think it picks the learning rate for you. You still choose the size they all share. What you gain is room for error. On our model, 0.1, 0.3 and 1 all get to 2.24 in a hundred steps. Plain gradient descent works at 50, and at 60 it gets stuck at 2.31. Push Adam to 10 and it falls over as well.
 
-Same names, same starting point, 50 steps each. We tried a range of learning rates and gave each one its best.
+## Race three optimizers on the same model
+
+Same names, same starting point, 50 steps each. We tried a range of learning rates and gave each optimizer its best.
 
 <Knob
   label="Three ways to take a step"
   knob="Optimizer"
   start={0}
-  base={{ name: "as good as this AI gets", data: [[0, 2.24], [50, 2.24]] }}
+  base={{ name: "as good as this model gets", data: [[0, 2.24], [50, 2.24]] }}
   stops={[
     { at: "Plain", data: [[0, 3.3], [1, 2.84], [2, 2.66], [3, 2.58], [4, 2.53], [5, 2.49], [6, 2.46], [7, 2.44], [8, 2.42], [9, 2.4], [10, 2.39], [11, 2.38], [12, 2.37], [13, 2.36], [14, 2.35], [15, 2.35], [16, 2.34], [17, 2.33], [18, 2.33], [19, 2.33], [20, 2.32], [22, 2.32], [24, 2.31], [26, 2.31], [28, 2.3], [30, 2.3], [32, 2.3], [34, 2.29], [36, 2.29], [38, 2.29], [40, 2.29], [42, 2.29], [44, 2.28], [46, 2.28], [48, 2.28], [50, 2.28]], says: "A fast start, then a crawl. It’s 2.28 at step 50, and it needs about 200 to get to 2.25." },
     { at: "Momentum", data: [[0, 3.3], [1, 3.09], [2, 2.8], [3, 2.64], [4, 2.6], [5, 2.58], [6, 2.56], [7, 2.56], [8, 2.56], [9, 2.55], [10, 2.53], [11, 2.51], [12, 2.48], [13, 2.43], [14, 2.39], [15, 2.37], [16, 2.36], [17, 2.36], [18, 2.36], [19, 2.35], [20, 2.33], [22, 2.31], [24, 2.31], [26, 2.3], [28, 2.29], [30, 2.27], [32, 2.27], [34, 2.26], [36, 2.26], [38, 2.26], [40, 2.26], [42, 2.26], [44, 2.26], [46, 2.25], [48, 2.25], [50, 2.25]], says: "Slower off the line while it builds up speed, and wobbly. Then it goes past plain, and it’s at 2.25 by step 50." },
@@ -98,7 +93,7 @@ Same names, same starting point, 50 steps each. We tried a range of learning rat
   y="loss on hidden names"
   from={2.2}
   to={3.4}
-  caption="The dashed line is where all three finish if you leave them long enough. Adam doesn’t find a better answer here. It finds the same one sooner."
+  caption="All three finish at the same place if you leave them long enough. Adam doesn’t find a better answer here. It finds the same one sooner."
 />
 
 After ten steps, look at what each one knows about the common letter and the rare one:
@@ -112,12 +107,12 @@ After ten steps, look at what each one knows about the common letter and the rar
     ["As good as it gets", "2.54", "1.24"],
   ]}
   mark={2}
-  caption="Loss for just that letter. They’ve all more or less learned A by now. Only Adam has got anywhere with Q."
+  caption="Loss for just that letter, on the names it trains on. They’ve all more or less learned A by now. Only Adam has got anywhere with Q."
 />
 
-A language model is full of Q’s: words that turn up once in a million. That’s a good part of why this matters.
-
 ## Write Adam from scratch
+
+This gives Adam three dials whose slopes are nothing like each other, runs ten steps, and does the same with PyTorch’s.
 
 ```python file=adam.py mark=12-16
 import torch
@@ -152,35 +147,16 @@ print([round(x, 3) for x in theirs.tolist()])
 [0.497, -0.488, 0.462]
 ```
 
-The same to three decimal places, after ten steps. One of those dials has slopes ten thousand times bigger than another, and all three have moved about half a point. The 0.9 and 0.999 are Adam’s two **betas**, one for each average, and the `1e-8` stops it dividing by zero. The two `fair` lines are the start-up fix from [Moving averages](/learn/ai/moving-averages). Leave them out and the very first step is three times too big.
+The two match to three decimal places. One of those dials has slopes ten thousand times bigger than another, and all three have moved about half a point.
 
-<Key>Momentum remembers which way a dial has been going. Adam also remembers how big its slopes usually are, and gives every dial a step of about the same size.</Key>
+The marked lines are the recipe: the two averages, the start-up fix for each from [Moving averages](/learn/ai/moving-averages), and the step. Leave the two `fair` lines out and the very first step is three times too big. The 0.9 and 0.999 are Adam’s two **betas**, one for each average, and the `1e-8` stops it dividing by zero.
 
-<Mistake title="“Adam picks the learning rate for you.”">
-It evens things out between dials. You still choose the size they all share. What you gain is room for error: on our AI, 0.1, 0.3 and 1 all get to 2.24 in a hundred steps. Plain gradient descent works at 50, and at 60 it gets stuck at 2.31. Push Adam to 10 and it falls over as well.
-</Mistake>
+## Start with AdamW, and save its averages
 
-<AtWork>
-In a real project you’ll mostly see **AdamW**. The W is for weight decay: every step also pulls each dial slightly towards zero, so nothing grows without a reason. Libraries used to add that pull to the slopes, so Adam divided it by each dial’s usual size too, and dials with big slopes were pulled less than the rest. AdamW does it separately. Llama 3 was trained with it.
+In a real project you’ll mostly see **AdamW**. The W is for **weight decay**: every step also pulls each dial slightly towards zero, so nothing grows without a reason. Libraries used to add that pull to the slopes, so Adam divided it by each dial’s usual size too, and dials with big slopes were pulled less than the rest. AdamW does it separately. Llama 3 was trained with it.
 
-It isn’t the end of the story. A newer one called Muon works on whole grids of dials instead of one at a time. Kimi K2 and GLM-4.5, two large models from 2025, used it for most of their dials, and PyTorch has it built in now. If you’re starting something, start with AdamW, and leave the two betas alone until you’ve got a reason.
-</AtWork>
+If you’re starting something, start with AdamW, and leave the two betas alone until you’ve got a reason. A newer optimizer called Muon works on whole grids of dials at a time and trained some of the large models of 2025, and PyTorch has it built in now.
 
-<Quiz
-  question="You stop a long training run and save the model’s numbers, but not Adam’s two averages. Tomorrow you load the model and carry on. What happens?"
-  options={[
-    "Nothing, the model’s numbers are all that matter",
-    "It can’t start without them",
-    "Adam starts again with empty averages, so the first steps are clumsy and the loss often jumps",
-  ]}
-  answer={2}
-  explain="Those averages are what Adam knows about every dial, and there are two for each one. That makes them twice as big to save as the model itself, which is why people leave them out. The run will recover, but you’ll see a bump in the loss."
-/>
+When you save a model so you can carry on training tomorrow, save the optimizer’s two averages as well. They’re everything Adam knows about each dial. People leave them out because together they’re twice as big as the model, and then the first steps are clumsy and the loss often jumps.
 
-<Sources>
-- Diederik Kingma and Jimmy Ba, [Adam: A Method for Stochastic Optimization](https://arxiv.org/abs/1412.6980) (2014): the recipe, on page 2.
-- ICLR, [the Test of Time award for 2025](https://blog.iclr.cc/2025/04/14/announcing-the-test-of-time-award-winners-from-iclr-2015/): what the conference said about it.
-- Sashank Reddi, Satyen Kale and Sanjiv Kumar, [On the Convergence of Adam and Beyond](https://arxiv.org/abs/1904.09237) (2018): the hole in the proof.
-- Ilya Loshchilov and Frank Hutter, [Decoupled Weight Decay Regularization](https://arxiv.org/abs/1711.05101) (2017): the W.
-- Meta, [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783) (2024), Moonshot AI, [Kimi K2](https://arxiv.org/abs/2507.20534) (2025), and Zhipu AI, [GLM-4.5](https://arxiv.org/abs/2508.06471) (2025): who used what.
-</Sources>
+An optimizer takes one step, from slopes that somebody hands it. Something still has to pick the examples, run the model, measure the loss, send it back, and call the optimizer again a few thousand times.

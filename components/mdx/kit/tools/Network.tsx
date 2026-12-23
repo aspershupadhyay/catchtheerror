@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { line } from "@/lib/draw";
 import { Again, Tool, useSeen } from "../parts";
 
 export type NetLayer = { name: string; n: number; /** what's written in each circle, top to bottom */ says?: (string | number)[]; /** circles that are switched off, counted from 0 */ off?: number[] };
@@ -21,11 +22,11 @@ export function Network({ label, layers, back, caption }: { label: string; layer
   return (
     <Tool ref={ref} label={label} aside={<Again onClick={play} />} caption={caption} className="network" style={{ "--tall": tall, "--wide": layers.length } as CSSProperties}>
       <div key={run} className={run ? `net run${back ? " back" : ""}` : "net"} aria-hidden="true">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <svg className="stretch" viewBox="0 0 100 100" preserveAspectRatio="none">
           {layers.slice(1).map((_, i) => (
             <g key={i} style={{ "--at": i } as CSSProperties}>
               {shown[i].flatMap((p, k) =>
-                shown[i + 1].map((q, m) => (p < 0 || q < 0 ? null : <line key={`${k}-${m}`} x1={X(i)} y1={Y(i, k)} x2={X(i + 1)} y2={Y(i + 1, m)} className={off(i, k) || off(i + 1, m) ? "dead" : undefined} />)),
+                shown[i + 1].map((q, m) => (p < 0 || q < 0 ? null : <path key={`${k}-${m}`} data-pen="ink" d={line([X(i), Y(i, k)], [X(i + 1), Y(i + 1, m)], { seed: i * 97 + k * 11 + m, scale: [6, 3], wobble: 0.7 })} className={off(i, k) || off(i + 1, m) ? "dead" : undefined} />)),
               )}
             </g>
           ))}

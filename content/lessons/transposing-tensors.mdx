@@ -2,7 +2,7 @@ export const meta = {
   slug: "transposing-tensors",
   title: "How to transpose a tensor, and what really moves",
   description:
-    "Flip a table of 100 million numbers and none of them move. How PyTorch does it, why .view then complains, and an AI that wrote its names backwards.",
+    "Turn rows into columns with .T, see why .view then complains, pick the right call for a stack or a photo, and catch a table that’s been flipped by accident.",
   question: "What actually moves when you flip rows and columns?",
   answer:
     "Nothing. PyTorch keeps the numbers where they are and swaps the two step sizes, called strides, that it uses to walk through them, so rows are read as columns. That’s why flipping is instant, and why some things you do afterwards need a real copy first.",
@@ -12,36 +12,19 @@ export const meta = {
     "spot a flipped table when nothing has crashed",
   ],
   template: "idea",
-  myth: "Flipping a big table is slow, because every number has to move.",
-  minutes: 6,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Transposing",
   cover: { art: "exchange", tone: "sky", title: "x.T", kicker: "rows to columns, for free" },
 };
 
-<Story when="27 February 2007" source="The notice in PNAS" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1805606/">
-Geoffrey Chang’s lab works out the shapes of proteins from X-ray measurements, which come in pairs. A small program that somebody had written in-house passed the pairs along, and it had been handing over each one the wrong way round: the first number as the second, and the second as the first.
+To **transpose** a tensor is to turn its rows into columns, and in PyTorch you write it `x.T`. Do it to a table of 100 million numbers and it takes a few millionths of a second, because none of the numbers move. That’s why it costs nothing, and it’s also why the next line of your code sometimes fails.
 
-Both were still perfectly good numbers, so nothing failed. The protein came out as its own mirror image. The lab found the mistake itself and said so. Three papers in *Science* had been withdrawn before Christmas, and on this day the journal PNAS printed the notice for a fourth.
-</Story>
+## Turn rows into columns with .T
 
-Swapping two columns is a small accident. Turning every row into a column is something that AI code does on purpose, all day long. It’s called a **transpose**, and it’s written `x.T`. The odd thing is how little happens when you do it.
-
-<Guess
-  question="You have a table of 100 million numbers, 20,000 rows by 5,000 columns. How long does x.T take?"
-  options={[
-    "About as long as copying the whole table",
-    "About half that, since you only swap pairs",
-    "About as long as for a table of 12 numbers",
-  ]}
-  answer={2}
-  explain="We timed it. Copying the flipped table took 1.8 seconds. Flipping it took a few millionths of a second, whatever the size, because PyTorch doesn’t touch the numbers."
-/>
-
-## What a transpose looks like
-
-Three four-letter dinosaurs, one to a row: Anzu, Tawa and Zuul. All real. Flip them.
+Here are three four-letter names from a list of dinosaurs, one to a row: Anzu, Tawa and Zuul. Flip them.
 
 <Reshape
   label="Rows become columns"
@@ -50,12 +33,14 @@ Three four-letter dinosaurs, one to a row: Anzu, Tawa and Zuul. All real. Flip t
     { code: "x", shape: [3, 4], says: "One name in each row." },
     { code: "x.T", shape: [4, 3], cells: [0, 4, 8, 1, 5, 9, 2, 6, 10, 3, 7, 11], says: "One name in each column. Row 0 is now everybody’s first letter." },
   ]}
-  caption="This is what you see when you print it. The squares glide about, but that’s only the picture. In memory, they haven’t gone anywhere."
+  caption="This is what you see when you print it. We move the letters so you can follow them. In memory, they haven’t gone anywhere."
 />
 
-## What happens in memory: only the strides change
+You need this whenever a table arrives the other way up from what the next step wants: one name in each column where a layer expects one in each row.
 
-A tensor is [a strip of numbers and a label](/learn/ai/what-a-tensor-is). There’s one thing on the label we didn’t mention: how far to step along the strip to reach the next row, and how far to reach the next column. That’s the **stride**. Here’s the strip. Pick something to read and see which squares it lands on.
+## See what changes in memory: only the strides
+
+A tensor is [a strip of numbers and a label](/learn/ai/what-a-tensor-is). Part of that label says how far to step along the strip to reach the next row, and how far to reach the next column. Each of those steps is a **stride**. Here’s the strip. Pick something to read and see which squares it lands on.
 
 <Reshape
   label="The strip, and who reads what"
@@ -68,6 +53,8 @@ A tensor is [a strip of numbers and a label](/learn/ai/what-a-tensor-is). There�
   ]}
   caption="The strip is the same in all four. Flipping swapped the two steps, 4 for a new row and 1 for a new column, and that was the whole job."
 />
+
+You can print the strides:
 
 ```python file=flip.py mark=5
 import torch
@@ -84,15 +71,11 @@ torch.Size([4, 3]) (1, 4)
 True
 ```
 
-The last line asks if both start at the same address in memory. They do. So `x.T` is a view: write in one and the other changes.
+The last line asks if both start at the same address in memory. They do. We timed it on a table of 20,000 by 5,000: making a flipped copy took 1.8 seconds, and `.T` took the same few millionths of a second it takes for 12 numbers.
 
-<Key>A transpose swaps the steps and leaves the numbers where they are.</Key>
+So `x.T` is a view, and it shares its numbers with `x`. Write `y = x.T` and then `y[0, 1] = 99`, and `x[1, 0]` is 99 too. If you want `y` to be its own thing, write `x.T.clone()`.
 
-<Mistake title="“Flipping a big table is slow, because every number has to move.”">
-On paper you’d have to copy the lot, so it’s natural to think so. PyTorch puts the bill off until later. If something then needs the numbers in their new order, that’s when they get moved, and you pay for it there.
-</Mistake>
-
-## Why .view fails after a transpose
+## Fix the .view error that comes after a transpose
 
 This is when most people meet strides, usually in a hurry:
 
@@ -110,11 +93,13 @@ view size is not compatible with input tensor's size
 tensor([ 0,  4,  8,  1,  5,  9,  2,  6, 10,  3,  7, 11])
 ```
 
-It goes on for another line and a half, and ends by telling you to use `.reshape`. Here’s why. `.view` only ever writes a new label. Read the flipped table line by line and you’d want squares 0, 4, 8, 1, 5, 9. No single step gets you through that, so there’s no label to write. `.reshape` tries the same thing, and when it can’t, it makes a copy in the new order. The longer way to say it is `x.T.contiguous().view(12)`. **Contiguous** means that the strip and the reading order agree again.
+The message goes on for another line and a half, and ends by telling you to use `.reshape`. `.view` only ever writes a new label. Read the flipped table line by line and you’d want squares 0, 4, 8, 1, 5, 9. No single step gets you through that, so there’s no label to write.
 
-## The mistake a square table hides
+`.reshape` tries the same thing, and when it can’t, it makes a copy in the new order. That’s where the bill for the free transpose arrives. The longer way to say it is `x.T.contiguous().view(12)`. **Contiguous** means that the strip and the reading order agree again.
 
-If a table is 3 by 4, a stray `.T` will usually crash something. If it’s square, it won’t. Ours is square: 27 symbols by 27, counting which letter follows which. Here’s the same AI writing from that table, and then from the table flipped.
+## Catch a flipped table when it’s square
+
+If a table is 3 by 4, a stray `.T` will usually crash something. If it’s square, it won’t. Our small names model is a square table: 27 symbols by 27, counting which letter follows which in 1,280 dinosaur names from the Paleobiology Database. Each row is a letter and each column is the one that came after it. Here it is writing names from that table, and then from the table flipped.
 
 ```python file=mirror.py mark=19-20
 import torch
@@ -144,12 +129,13 @@ print([write(counts.T) for _ in range(3)])
 ['suajo', 'surec', 'sulim']
 ```
 
-Read each name on the second line from right to left: ojaus, cerus, milus. The flipped table says what comes *before* each letter, so the AI starts at the end of the name and works back to the front. Every number in it is right, and it runs without a murmur. You get dinosaurs in the mirror, much as Chang’s lab got a protein in one. To catch it, check a number you can count yourself: `counts[0, 19]` should be the 116 names that start with S. In the flipped table it’s the 779 that end with one.
+Read each name on the second line from right to left: ojaus, cerus, milus. The flipped table says what comes *before* each letter, so the model starts at the end of the name and works back to the front. Every number in the table is right, and nothing stops.
 
-<AtWork>
-The flip you’ll do most is on photos. Nearly everything that opens a picture gives you `(height, width, colour)`. The colours are called **channels**, so this order is “channels last”, and PyTorch’s layers want “channels first”. That’s `photo.permute(2, 0, 1)`: the old side 2, then 0, then 1. After a permute, look at the picture once before you train on it.
+To catch it, check a number you can count yourself. `counts[0, 19]` should be the 116 names that start with S. In the flipped table it’s the 779 that end with one.
 
-These are the calls, from plain to general:
+## Use permute when there are more than two sides
+
+The flip you’ll do most is on photos. Nearly everything that opens a picture gives you `(height, width, colour)`. The colours are called **channels**, so this order is “channels last”, and PyTorch’s layers want “channels first”. That’s `photo.permute(2, 0, 1)`: the old side 2, then 0, then 1. Look at the picture once afterwards, before you train on it.
 
 | Write | What it flips |
 | --- | --- |
@@ -158,22 +144,5 @@ These are the calls, from plain to general:
 | `x.transpose(1, 2)` | any two sides you name |
 | `x.permute(2, 0, 1)` | all of them, in the order you list |
 | `x.contiguous()` | nothing: it makes a copy with the numbers in the new order |
-</AtWork>
 
-<Quiz
-  question="x is 3 by 4. You write y = x.T and then y[0, 1] = 99. What happened to x?"
-  options={[
-    "Nothing, because y is a different tensor",
-    "x[1, 0] is now 99",
-    "x[0, 1] is now 99",
-  ]}
-  answer={1}
-  explain="They share one strip, so x changes too. Row 0, column 1 of the flipped table is row 1, column 0 of the original. If you want y to be its own thing, write x.T.clone()."
-/>
-
-<Sources>
-- Che Ma and Geoffrey Chang, [Retraction in PNAS](https://pmc.ncbi.nlm.nih.gov/articles/PMC1805606/) (2007): the in-house program that swapped the pairs, and the structure in “the wrong hand”.
-- CCP4 bulletin board, [Retraction of ABC transporter structures](https://www.mail-archive.com/ccp4bb@dl.ac.uk/msg05297.html) (December 2006): other scientists on the three papers in Science, the day after.
-- PyTorch, [Tensor Views](https://docs.pytorch.org/docs/stable/tensor_view.html): transpose makes a view, “no data movement”, and what contiguous means.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The timings are ours, on one processor core.
-</Sources>
+A transpose can only put the sides you have in a new order. It can’t turn 3 letters of 8 numbers into one row of 24, or a flat row of pixels back into a picture. That takes a different call, and people mix the two up because both can give you exactly the shape you asked for.

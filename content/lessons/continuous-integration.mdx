@@ -2,7 +2,7 @@ export const meta = {
   slug: "continuous-integration",
   title: "How to test every change with continuous integration",
   description:
-    "A one-line tidy-up gives our AI a perfect score, and it’s a disaster. Write the tests that catch it, and have another computer run them on every change.",
+    "Have another computer test every change to your project. Write one test for the code and one for the model, and the file that runs them.",
   question: "How do you find out a change broke something before anyone else does?",
   answer:
     "Have another computer test every change as soon as you send it. It copies your project into an empty folder, installs it, runs the tests, trains the model and checks the score. If anything fails, the change doesn’t join the main version until somebody fixes it.",
@@ -12,32 +12,19 @@ export const meta = {
     "say what a passing test does and doesn’t tell you",
   ],
   template: "build",
-  myth: "All the tests passed, so it works.",
-  minutes: 8,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "CI",
   cover: { art: "exchange", tone: "rose", title: "CI", kicker: "tested before it’s shared" },
 };
 
-<Story when="19 July 2024" source="CrowdStrike’s own investigation" href="https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf">
-At 04:09 UTC on a Friday, a security company called CrowdStrike sent a small file to the Windows computers it looks after. It took the file back 78 minutes later. By then [about 8.5 million computers](https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/) had crashed, among them many that essential services depend on.
+A colleague tidies one line of code. Nothing crashes, and the model’s score drops to a perfect 0.00, because it can now see the answers. **Continuous integration**, or CI, catches that before anybody else gets the change. Every time somebody sends something in, another computer copies the project into an empty folder, runs the tests, trains the model and checks the score.
 
-The file had been checked. A program whose only job is checking those files had looked it over and passed it. The file asked for 21 pieces of information. The checker expected 21. The code that had to read the file supplied 20.
-</Story>
+## One harmless-looking line gives a perfect score
 
-The checker looked at the file. It never tried running it. **Continuous integration** does the trying: every time anybody changes your project, another computer runs the whole thing.
-
-<Guess
-  question="A colleague tidies one line of `letters.py`. Everything runs, with no errors, and the score goes from 1.82 to 0.00. Zero is perfect: never surprised, by any letter. What’s happened?"
-  options={["It’s a brilliant fix", "The scoring has stopped working", "The model can see the answers"]}
-  answer={2}
-  explain="Shannon’s best human guessers were still surprised by about one bit a letter. A network with 3,571 numbers isn’t going to do it in none. When a score’s too good to be true, look for the way the answer got in."
-/>
-
-## How one harmless-looking line gave a perfect score
-
-Here’s the line. It looks harmless. Plenty of people would wave it through.
+Here’s the line. Plenty of people would wave it through.
 
 ```diff file=letters.py lang=python
          for i in range(back, len(codes)):
@@ -46,7 +33,7 @@ Here’s the line. It looks harmless. Plenty of people would wave it through.
              after.append(codes[i])
 ```
 
-It moved the window along by one. Take a dinosaur called Rex, looking back two letters, and see what the model gets shown:
+Our small model learns dinosaur names a letter at a time. This function cuts each name up for it: the few letters before, and the one it has to guess. The change moved the window along by one. Take the name Rex, looking back two letters, and see what the model gets shown:
 
 <DataTable
   cols={["It has to guess", "Shown before", "Shown now"]}
@@ -56,10 +43,10 @@ It moved the window along by one. Take a dinosaur called Rex, looking back two l
     ["X", "R E", "E X"],
     ["the end", "E X", "X ."],
   ]}
-  caption="In the last column, the letter it’s supposed to guess is already there, on the right. Any network can learn to copy."
+  caption="After the change, the letter it’s supposed to guess is already there, at the end of what it’s shown. Any network can learn to copy."
 />
 
-In [Clean Python](/learn/ai/clean-python) we wrote a test that spells this example out by hand. This is what it says:
+The score is the model’s average surprise at the next letter, so 0.00 means never surprised, by any letter. A network with 3,571 numbers isn’t going to manage that honestly. In [Clean Python](/learn/ai/clean-python) we wrote a test that spells this same example out by hand, and here’s what it says:
 
 ```console
 $ dvc repro
@@ -108,13 +95,13 @@ FAILED test_score.py::test_the_model_is_no_worse - assert 1.959 < (1.82 + 0.03)
 1 failed, 3 passed in 5.14s
 ```
 
-Look at what each one missed. A score of 0.00 is well under 1.85, so the second test passed the leak. And 300 steps is perfectly good code, so the first three had nothing to say about it. You need both sorts: **unit tests**, which check small pieces of the code, and a limit on the score.
+Look at what each kind of test missed. A score of 0.00 is well under 1.85, so the test on the score would have let the leak through. And 300 steps is perfectly good code, so the three tests on the code had nothing to say about it. You need both: **unit tests**, which check small pieces of the code, and a limit on the score.
 
-<Key>Test the code for being right and the model for being good enough. Each kind misses what the other one catches.</Key>
+A limit has one blind spot left, which is a score that’s too good. If a change comes in at 1.31 and every test passes, find out how it did that before you accept it. It might be real. Our bigger model got to 1.57 after reading 88,331 other animals. But a jump like that needs a reason you can point to, and a leak is always the first thing to look for.
 
 ## Run the tests on every change
 
-Tests only help if they’re run, and you’ll forget. With continuous integration, or CI, every change is tested automatically as soon as you send it in, before it joins everybody else’s work. On GitHub, a change that’s waiting to join is called a **pull request**. You ask for the tests with a file in the folder `.github/workflows`:
+Tests only help if they’re run, and you’ll forget. On GitHub, a change that’s waiting to join everybody else’s work is called a **pull request**. You ask for the tests to run on every one with a file in the folder `.github/workflows`:
 
 ```yaml file=tests.yml mark=11-15
 name: tests
@@ -134,7 +121,7 @@ jobs:
       - run: pytest test_score.py
 ```
 
-The file is called a **workflow**. Read it from the top. Whenever somebody pushes a change, borrow a clean Linux computer, which GitHub calls a **runner**, copy the project on to it and install Python. Then the lit lines are five commands, and you know nearly all of them. (`curl` fetches a file from the web. Real data would come from your team’s storage, with `dvc pull` and a key.) If one of them fails, the rest don’t run and the change gets a red cross.
+The file is called a **workflow**. Read it from the top. Whenever somebody pushes a change, borrow a clean Linux computer, which GitHub calls a **runner**, copy the project on to it and install Python. Then the marked lines are five commands, and you know nearly all of them. (`curl` fetches a file from the web. Real data would come from your team’s storage, with `dvc pull` and a key.) If one of them fails, the rest don’t run and the change gets a red cross.
 
 The computer’s empty, and that’s half the value. It hasn’t got the file you made last month and forgot to commit.
 
@@ -154,7 +141,11 @@ The computer’s empty, and that’s half the value. It hasn’t got the file yo
 
 This part we couldn’t do from here: it needs a project on GitHub, and it runs on their computers. We did put the file through actionlint, a tool that looks for mistakes in these. Then we made a fresh copy of the project, with nothing in it but what’s in Git and the list of names, and ran the last four steps by hand. They all passed. What GitHub does by itself is mark the change. To make a red cross actually block it, turn on “require status checks to pass” for your main branch in the project’s settings.
 
+Two things will save you a lot of waiting. On a model that takes days to train, have CI train a tiny one on a little data, to show that the code runs. That’s a **smoke test**, and the full training happens overnight. And put one line at the top of `requirements.txt`: `--extra-index-url https://download.pytorch.org/whl/cpu`. GitHub’s ordinary computers don’t have graphics cards. Without that line, Linux gets the version of PyTorch that’s built for them, which was about 2.7 GB with its parts when we added it up in December 2026. With it, you download 223 MB.
+
 ## What a passing test does and doesn’t tell you
+
+It tells you that nothing you thought of went wrong. In July 2024 a security company called CrowdStrike sent a small file to the Windows computers it looks after, and about 8.5 million of them crashed. That file had passed every test. It held 21 fields, and the code that had to read it was given 20.
 
 <Timeline
   label="Every test CrowdStrike’s file passed"
@@ -165,35 +156,11 @@ This part we couldn’t do from here: it needs a project on GitHub, and it runs 
     { when: "19 July, 04:09", what: "The first file that cares what’s in field 21. The checker passes it. Computers look for the 21st value, find nothing there, and crash.", bad: true },
     { when: "05:27", what: "The file is taken back." },
   ]}
-  caption="Times are UTC. Four months of passing had only ever tested the first 20."
+  caption="Times are UTC, from the company’s own reports. Four months of passing had only ever tested the first 20."
 />
 
-<Mistake title="“All the tests passed, so it works.”">
-It means that nothing you thought of went wrong. A test can only ask what somebody thought to ask, and theirs never tried a real value in field 21. So whenever something does get through, write the test that would have caught it before you mend it. That’s a **regression test**, and it tells you if the same fault ever comes back.
-</Mistake>
+A test can only ask what somebody thought to ask, and theirs never tried a real value in field 21. So whenever something does get through, write the test that would have caught it before you mend it. That’s a **regression test**, and it tells you if the same fault ever comes back.
 
-They added checks for every one of those gaps. They also changed how files go out: a few computers first, then more. That’s for the things no test has thought of, and it comes up in [Automatic deploys](/learn/ai/automatic-deploys).
+They added checks for every one of those gaps. They also changed how files go out, to a few computers first and then more, which is for the things no test has thought of. It comes up again in [Automatic deploys](/learn/ai/automatic-deploys).
 
-<AtWork>
-Somebody opens a change, sees the green tick, and only then do people spend time reading it. On a model that takes days to train, the test trains a tiny one on a little data, to show that the code runs. That’s a **smoke test**, and the full training happens overnight.
-
-One line at the top of `requirements.txt` will save you a lot of waiting: `--extra-index-url https://download.pytorch.org/whl/cpu`. GitHub’s ordinary computers don’t have graphics cards. Without that line, Linux gets the version of PyTorch that’s built for them, which was about 2.7 GB with its parts when we added it up in December 2026. With it, you download 223 MB.
-</AtWork>
-
-<Quiz
-  question="Your test says the score must be under 1.85. A change comes in that scores 1.31, and every test passes. What do you do?"
-  options={[
-    "Accept it: it’s far better, and the tests agree",
-    "Find out how it did that before you accept it",
-    "Turn it down, because it’s too good to be true",
-  ]}
-  answer={1}
-  explain="It might be real. Our bigger model got to 1.57 after reading 88,331 other animals. But a jump like that needs a reason you can point to, and a leak is always the first thing to look for. If you find one, add a test for it."
-/>
-
-<Sources>
-- CrowdStrike, [Root Cause Analysis: Channel File 291](https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf) (6 August 2024): 21 fields and 20 values, the tests that missed it, and what they changed. The dates and times are in their [first report](https://www.crowdstrike.com/en-us/blog/falcon-content-update-preliminary-post-incident-report/).
-- Microsoft, [Helping our customers through the CrowdStrike outage](https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/) (20 July 2024): 8.5 million computers.
-- GitHub, [Building and testing Python](https://docs.github.com/en/actions/tutorials/build-and-test-code/python): the workflow file and its parts.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The scores are ours.
-</Sources>
+Our own tests have the same limit. They catch a leak, a skipped letter and a poor score, because those are the faults we’ve met. The only way to find out what they miss is to put the whole project in one place and break it on purpose.

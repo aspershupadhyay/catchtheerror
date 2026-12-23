@@ -2,7 +2,7 @@ export const meta = {
   slug: "video-classification",
   title: "How a neural network classifies video",
   description:
-    "A network that looks at one still at a time names the sport nearly as well as one that watches it move. Then we ask which way a block went.",
+    "Average a photo network’s answers over a few frames and it can often name the action. See the kind of question that breaks it, and how to test for it.",
   question: "How does a network that knows photos cope with a film?",
   answer:
     "Better than you’d expect. Run it on single frames, average the answers, and it can usually say what a film is about, because one still shows the place and the things in it. It fails when the answer is in the order of the frames, and then the network has to see several at once, in order.",
@@ -12,40 +12,25 @@ export const meta = {
     "check what your video model is really using by shuffling its frames",
   ],
   template: "idea",
-  myth: "A video model works by watching things move.",
-  minutes: 6,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Video",
   cover: { art: "bars", tone: "sky", title: "Which way?", kicker: "when one frame isn’t enough" },
 };
 
-<Story when="June 2014" source="Karpathy and others, CVPR 2014" href="https://cs.stanford.edu/people/karpathy/deepvideo/deepvideo_cvpr2014.pdf">
-Andrej Karpathy and five others, from Stanford and Google, collected a million sports videos from YouTube. They covered 487 sports, down to telling bujinkan from ninjutsu.
-
-They built several networks that took in a run of frames, so they could see how things moved, and gave them a month to train. For comparison they also trained one that saw a single still at a time, and had no idea it was in a film.
-</Story>
-
-The second kind was only there to be beaten. It’s worth guessing by how much, because the answer says a lot about what a network needs from a film.
-
-<Guess
-  question="The network that only saw stills got the right sport for 59% of new videos. What did the best of the networks that saw movement get?"
-  min={50}
-  max={100}
-  start={75}
-  answer={61}
-  explain="60.9%, against 59.3%. A month of training to watch things move was worth 1.6 points. The paper called the difference “surprisingly insignificant”."
-/>
+A film is a pile of still photos, and one good still often tells you what it’s about. So the simplest way to do **video classification** is to run a photo network on a few frames and average its answers. It does surprisingly well, until the answer depends on which frame came first.
 
 ## Averaging single frames goes a long way
 
-It makes sense once you think about what’s in the picture. A pool, a lane rope and a cap: that’s swimming, and you didn’t need to see anybody’s arms move. So the simplest video network is a photo network with one extra line. Take some frames, ask it about each one, and average the answers.
+A pool, a lane rope and a cap: that’s swimming, and you didn’t need to see anybody’s arms move. A photo network can say the same thing. Take some frames, ask it about each one, and average what it says.
 
 <Blocks
   label="Two ways to read a film"
   open={1}
   parts={[
-    { name: "Eight frames", note: "You hardly ever use them all. Karpathy’s team took 20 half-second clips from each video, out of five and a half minutes on average." },
+    { name: "Eight frames", note: "You hardly ever use them all. One team took 20 half-second clips from each video, out of five and a half minutes on average." },
     [
       { name: "One at a time", note: "A photo network looks at each frame by itself. You can start from one that’s pretrained on photos, and it costs the same as eight photos.", key: true },
       { name: "All together", note: "One network gets all eight, in order, as a single thick picture. It’s called early fusion. It has more numbers to learn, and it can compare one moment with the next." },
@@ -58,7 +43,9 @@ It makes sense once you think about what’s in the picture. A pool, a lane rope
   caption="Tap through the left-hand side first. The place where time disappears is the average."
 />
 
-## Which way did it go? Where averaging fails
+It’s a hard method to beat. When a team at Stanford and Google trained networks on a million sports videos, one that saw a single still at a time named the right sport 59.3% of the time. The best of the networks that saw movement got 60.9%, after a month of training.
+
+## Averaging can’t tell left from right
 
 Here’s a film an average can’t follow. A block crosses the screen from left to right:
 
@@ -70,7 +57,7 @@ Here’s a film an average can’t follow. A block crosses the screen from left 
     { name: "frame 8", as: "pixels", range: [0, 9], rows: [[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,9,9,9,0],[0,0,0,0,0,0,0,0,9,9,9,0],[0,0,0,0,0,0,0,0,9,9,9,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0]] },
     { name: "all 8, averaged", as: "pixels", range: [0, 9], rows: [[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,1.1,2.2,3.4,3.4,3.4,3.4,3.4,3.4,2.2,1.1,0],[0,1.1,2.2,3.4,3.4,3.4,3.4,3.4,3.4,2.2,1.1,0],[0,1.1,2.2,3.4,3.4,3.4,3.4,3.4,3.4,2.2,1.1,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0]] },
   ]}
-  caption="Eight frames, three of them shown. On the right they’re laid on top of each other."
+  caption="Eight frames, three of them shown. The last picture is all eight laid on top of each other."
 />
 
 And here it’s going the other way:
@@ -83,10 +70,10 @@ And here it’s going the other way:
     { name: "frame 8", as: "pixels", range: [0, 9], rows: [[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,9,9,9,0,0,0,0,0,0,0,0],[0,9,9,9,0,0,0,0,0,0,0,0],[0,9,9,9,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0]] },
     { name: "all 8, averaged", as: "pixels", range: [0, 9], rows: [[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,1.1,2.2,3.4,3.4,3.4,3.4,3.4,3.4,2.2,1.1,0],[0,1.1,2.2,3.4,3.4,3.4,3.4,3.4,3.4,2.2,1.1,0],[0,1.1,2.2,3.4,3.4,3.4,3.4,3.4,3.4,2.2,1.1,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0]] },
   ]}
-  caption="Different film, same frames in the opposite order. The averages are the same picture, down to the last pixel."
+  caption="The same frames in the opposite order. The averages are the same picture, down to the last pixel."
 />
 
-Try it with real networks. We’ll make 2,000 little films in which a square or a cross goes left or right, and ask two questions about them.
+Now try it with real networks. We’ll make 2,000 little films in which a square or a cross goes left or right, and ask two questions about them: which shape is it, and which way did it go.
 
 ```python file=film.py
 import torch
@@ -105,6 +92,8 @@ def films(n):
             film[i, t, top:top + 3, left:left + 3] = ink
     return film, shape, way
 ```
+
+`OneByOne` reads each frame by itself and averages the eight answers. `InOrder` gets all eight frames at once, laid out in order. The lit lines are where they differ.
 
 ```python file=watch.py mark=13,20
 from torch import nn
@@ -162,13 +151,15 @@ which way?   OneByOne 50%
 which way?   InOrder  100%
 ```
 
-Asked about the shape, the averaging network is perfect. Asked which way, it tosses a coin, and no amount of training will help, because what it needs was thrown away before it got to answer. Full-size video networks keep the order with **3D convolutions**, whose windows slide through time as well as across the picture, or with attention between frames.
+Asked about the shape, the averaging network is perfect. Asked which way, it tosses a coin. No amount of training will help, because what it needs was thrown away before it got to answer. A single frame tells you what’s there. If the answer depends on what came first, the network has to see the frames in order.
 
-It’s easy to pick an example that hides this. Our T. rex faces the way it walks, so one still gives it away. A plain block gives nothing away.
+Full-size video networks keep the order with **3D convolutions**, whose windows slide through time as well as across the picture, or with attention between frames.
 
 ## Shuffle the frames to test what it uses
 
-So before you build something that watches movement, find out if your question needs it. Take the network that sees everything in order, and shuffle each film’s frames: `new[i] = new[i][torch.randperm(8)]` for every film `i`.
+You’d expect a video model to work by watching things move. It works by whatever got the answer right in training. If a green pitch is enough to say “football”, it’ll look at the pitch, and it’ll say football about an empty pitch as well. An animal walking usually faces the way it’s going, so one still gives that away too.
+
+So test it. Take the network that sees everything in order, and shuffle each film’s frames: `new[i] = new[i][torch.randperm(8)]` for every film `i`. If the score doesn’t drop, it wasn’t using the order.
 
 <Grid
   label="New films right, out of 100"
@@ -183,10 +174,10 @@ So before you build something that watches movement, find out if your question n
       mark: ["1,1"],
     },
   ]}
-  caption="The last column is the in-order network, given shuffled films. It falls to a coin toss on “which way?”, so it really was using the order. It gets worse at shapes too: it had learned to expect things in certain places at certain times. (Shuffling does nothing to the averaging network.)"
+  caption="We ran this on the 1,000 new films. The last column is the in-order network, given shuffled films. It falls to a coin toss on “which way?”, so it really was using the order. It gets worse at shapes too: it had learned to expect things in certain places at certain times. (Shuffling does nothing to the averaging network.)"
 />
 
-People did this to real videos. In 2017 a team at MIT compared averaging eight frames with a network that keeps them in order. On YouTube clips it hardly mattered. Then they tried a set where people had been paid to film themselves doing things like “moving something closer to something”.
+Real videos split the same way. These are the scores of a network that averages eight frames and one that keeps them in order, on three sets of clips:
 
 <DataTable
   cols={["The videos", "Averaged", "In order"]}
@@ -196,35 +187,16 @@ People did this to real videos. In 2017 a team at MIT compared averaging eight f
     ["Hands doing things (Something-Something)", "19.5%", "34.4%"],
   ]}
   mark={2}
-  caption="Right first time, out of 101, 200 and 174 kinds of action. Only the last set needs you to know what came first."
+  caption="Right first time, out of 101, 200 and 174 kinds of action. Only the last set needs you to know what came first, such as “moving something closer to something”. The people who filmed it did several different actions with the same object, so that the object couldn’t give the answer away."
+  credit="Zhou and others, 2017"
 />
 
-<Key>A single frame tells you what’s there. If the answer depends on what came first, the network has to see the frames in order.</Key>
+Say you want to sort security videos by whether a person is entering or leaving a building. Your model averages over frames, and it’s stuck near 50%. That score says the stills on their own aren’t giving it away, so try a network that gets the frames in order. Ten times more videos, or sharper ones, would still get averaged.
 
-<Mistake title="“A video model works by watching things move.”">
-It works by whatever gets the answer right in training. If a green pitch is enough to say “football”, it’ll look at the pitch, and it’ll say football about an empty pitch as well. The people behind the last set of clips had this in mind. They asked for several different actions with the same object, so that the object couldn’t give the answer away.
-</Mistake>
+## Check how many frames your model really gets
 
-<AtWork>
-The chatbots that take video do a version of this. Google’s guide for Gemini says it normally looks at one frame each second, and warns that it may miss things when the action is fast. A golf swing is over in about a second.
+The chatbots that take video do a version of this. Google’s guide for Gemini said in December 2026 that it normally looks at one frame each second, and that it may miss things when the action is fast. A golf swing is over in about a second.
 
 So before you blame the model, check how many frames it gets. If you need the moment something was dropped, or whether a door was opening or closing, cut out those few seconds and ask for more frames from them. If you only need to know what a video’s about, a handful of stills will do, and it’ll cost you far less.
-</AtWork>
 
-<Quiz
-  question="You want to sort security videos by whether a person is entering or leaving a building. Your model averages its answers over frames, and it’s stuck near 50%. What do you try first?"
-  options={[
-    "Ten times more videos",
-    "A network that gets the frames in order",
-    "Sharper frames",
-  ]}
-  answer={1}
-  explain="A score near 50% says the stills on their own aren’t giving it away, so look for the answer in their order. More videos and sharper ones still get averaged. If it had been well above 50%, you’d want to know why: perhaps a still shows which way people are facing."
-/>
-
-<Sources>
-- Andrej Karpathy and others, [Large-scale Video Classification with Convolutional Neural Networks](https://cs.stanford.edu/people/karpathy/deepvideo/deepvideo_cvpr2014.pdf) (2014): the million videos, and 59.3% against 60.9% (Table 1, best guess for each video).
-- Bolei Zhou, Alex Andonian, Aude Oliva and Antonio Torralba, [Temporal Relational Reasoning in Videos](https://arxiv.org/abs/1711.08496) (2017): averaging against keeping the order, on six sets of videos (Table 5).
-- Raghav Goyal and others, [The “something something” video database](https://arxiv.org/abs/1706.04261) (2017): more than 100,000 clips, with alike actions filmed side by side so that the object isn’t a clue.
-- Google, [Video understanding](https://ai.google.dev/gemini-api/docs/video-understanding) in the Gemini API guide, read in December 2026: one frame a second, unless you ask for something else. Its newest models can also choose where in the video to look.
-</Sources>
+Our films were 12 pixels square, so eight frames came to 1,152 numbers and an ordinary processor had no trouble with them. Eight colour frames at the 224 pixels a photo network expects come to 1.2 million. At that size, what the training runs on starts to matter as much as how the network is built.

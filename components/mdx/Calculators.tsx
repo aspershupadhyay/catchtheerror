@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type CSSProperties } from "react";
+import { Fig } from "@/components/mdx/kit/Fig";
 import { blastRadius, cleanRun, cleanRunVerdict, LAYERS, leadCheck, scoreError, urlParts, type Layer } from "@/lib/stats";
 
 // Labs: small instruments inside a lesson. Each is a sheet with a header strip, controls, a readout and a verdict,
@@ -8,14 +9,11 @@ import { blastRadius, cleanRun, cleanRunVerdict, LAYERS, leadCheck, scoreError, 
 
 const pct = (x: number) => (x >= 0.1 ? (x * 100).toFixed(1) : (x * 100).toFixed(x >= 0.001 ? 2 : 3)) + "%";
 
-function Lab({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+function Lab({ title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <div className="calc overflow-hidden inked" role="group" aria-labelledby={`${id}-t`}>
-      <p className="px-5 pt-4 font-head text-ink sm:px-6" id={`${id}-t`}>
-        {title}
-      </p>
+    <Fig label={title} className="calc lab">
       {children}
-    </div>
+    </Fig>
   );
 }
 
@@ -34,7 +32,7 @@ export function CompoundingCalc() {
 
   return (
     <Lab id={id} title="How long can it last?">
-      <div className="grid gap-x-8 gap-y-4 p-5 sm:grid-cols-2 sm:p-6">
+      <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
         <div>
           <label htmlFor={`${id}-p`} className="flex items-baseline justify-between text-sm text-ink-2">
             <span>Each step goes right</span>
@@ -50,20 +48,20 @@ export function CompoundingCalc() {
           <input id={`${id}-n`} className="range mt-2" style={fill(n, 1, 100)} type="range" min={1} max={100} step={1} value={n} onChange={(e) => setN(+e.target.value)} />
         </div>
       </div>
-      <div className="mx-5 flex h-28 items-end gap-[2px] border-b border-l border-line pb-px pl-px sm:mx-6" aria-hidden="true">
+      <div className="mt-4 flex h-28 items-end gap-[3px] border-b-[1.6px] border-ink" aria-hidden="true">
         {bars.map((b, i) => (
           <span
             key={i}
-            className={`min-w-px flex-1 rounded-t-[2px] transition-[height] duration-300 ease-out ${b < 0.5 ? "bg-red/70" : "bg-ink/80"}`}
+            className={`min-w-px flex-1 hatched rounded-t-[3px] border-[1.4px] border-b-0 border-ink transition-[height] duration-300 ease-out ${b < 0.5 ? "under" : ""}`}
             style={{ height: `${Math.max(b * 100, 1.5)}%` }}
           />
         ))}
       </div>
-      <p className="mx-5 mt-1.5 flex justify-between text-2xs text-muted sm:mx-6" aria-hidden="true">
+      <p className="mt-1.5 flex justify-between text-xs text-muted" aria-hidden="true">
         <span>step 1</span>
         <span>step {n}</span>
       </p>
-      <p className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
+      <p className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1" aria-live="polite">
         <span className={`text-3xl font-head leading-none tabular-nums ${tone}`}>{pct(total)}</span>
         <span className="text-sm text-ink-2">
           chance of a run with no errors: <strong className={tone}>{verdict}</strong>
@@ -103,13 +101,13 @@ export function TokenCost() {
   );
   return (
     <Lab id={id} title="What would yours cost?">
-      <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {field("Words you send", words, setWords, "w", 100)}
         {field("Words it writes back", out, setOut, "o", 100)}
         {field("$ per million input tokens", pin, setPin, "pi", 0.5, "$")}
         {field("$ per million output tokens", pout, setPout, "po", 0.5, "$")}
       </div>
-      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mt-5" aria-live="polite">
         <span className="text-3xl font-head leading-none tabular-nums text-ink">
           ${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(3)}
         </span>
@@ -124,12 +122,12 @@ export function TokenCost() {
 
 // An address, taken apart with the browser's own parser (the URL API), so what you see is what a browser sees.
 const PARTS = [
-  ["scheme", "bg-sky", "how to talk"],
-  ["host", "bg-butter", "who to talk to"],
-  ["port", "bg-sage", "which door"],
-  ["path", "bg-rose", "what to ask for"],
-  ["query", "bg-lilac", "extra details"],
-  ["fragment", "bg-clay", "stays in the browser"],
+  ["scheme", "blue", "how to talk"],
+  ["host", "ink", "who to talk to"],
+  ["port", "green", "which door"],
+  ["path", "orange", "what to ask for"],
+  ["query", "violet", "extra details"],
+  ["fragment", "soft", "stays in the browser"],
 ] as const;
 
 export function UrlAnatomy() {
@@ -143,7 +141,7 @@ export function UrlAnatomy() {
     : {};
   return (
     <Lab id={id} title="Take an address apart">
-      <div className="p-5 sm:p-6">
+      <div className="mt-4">
         <label htmlFor={`${id}-u`} className="text-sm text-ink-2">
           An address
         </label>
@@ -159,15 +157,17 @@ export function UrlAnatomy() {
           className="field mt-1.5 h-11 w-full min-w-0 px-3 font-mono text-sm"
         />
       </div>
-      <div className="border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
+      <div className="mt-5" aria-live="polite">
         {u ? (
           <dl className="grid gap-x-5 gap-y-2.5 text-sm sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-            {PARTS.map(([key, bg, hint]) => (
+            {PARTS.map(([key, pen, hint]) => (
               <div key={key} className="contents">
                 <dt className="label self-center">{key}</dt>
                 <dd className="min-w-0">
                   {got[key] ? (
-                    <span className={`inline-block max-w-full break-all rounded-[5px] px-2 py-0.5 font-mono text-code text-paper-ink ${bg}`}>{got[key]}</span>
+                    <span className="url-part" data-pen={pen}>
+                      {got[key]}
+                    </span>
                   ) : (
                     <span className="font-mono text-code text-faint">none</span>
                   )}
@@ -183,7 +183,7 @@ export function UrlAnatomy() {
           </p>
         )}
         {params.length ? (
-          <p className="mt-4 border-t border-line pt-3 text-sm text-ink-2">
+          <p className="mt-4 text-sm text-ink-2">
             The query holds {params.length} {params.length === 1 ? "value" : "values"}:{" "}
             {params.map(([k, v], i) => (
               <span key={`${k}-${i}`} className="mr-2 font-mono text-code text-ink">
@@ -245,23 +245,23 @@ export function LeadCheck() {
   };
   return (
     <Lab id={id} title="Is the lead real?">
-      <div className="grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {field("Questions in the test", n, setN, "n", 1_000_000)}
         {field("Model A scored", a, setA, "a", 100, "%")}
         {field("Model B scored", b, setB, "b", 100, "%")}
       </div>
-      <div className="flex flex-col gap-2.5 px-5 pb-5 sm:px-6" aria-hidden="true">
+      <div className="mt-5 flex flex-col gap-2.5" aria-hidden="true">
         {bar("Model A", pa, "bg-ink")}
         {bar("Model B", pb, "bg-blue")}
       </div>
-      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mt-5" aria-live="polite">
         <span className={`text-3xl font-head leading-none tabular-nums ${real ? "text-green" : "text-pen"}`}>{gap.toFixed(1)} pts</span>
         <span className="text-sm text-ink-2">
           gap, against about ±{noise.toFixed(1)} points of sampling noise:{" "}
           <strong className={real ? "text-green" : "text-pen"}>{real ? "bigger than the noise" : "within the noise"}</strong>
         </span>
       </p>
-      <p className="border-t border-line px-5 py-3 text-xs leading-relaxed text-muted sm:px-6">
+      <p className="mt-4 text-sm leading-relaxed text-muted">
         Uses a 95% level, adjusted for small tests, and treats the two scores as separate samples. When both models answer the very same
         questions, a paired test can detect smaller gaps.
       </p>
@@ -289,22 +289,22 @@ export function BlastRadius() {
 
   return (
     <Lab id={id} title="What could it do to you?">
-      <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <fieldset className="border-b border-line p-5 sm:p-6 md:border-b-0 md:border-r">
+      <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <fieldset className="pr-6">
           <legend className="sr-only">Defences</legend>
           <p className="text-sm text-ink-2" aria-hidden="true">
             Your defences
           </p>
-          <ul className="mt-3 grid gap-1.5">
+          <ul className="mt-2 grid gap-1">
             {LAYERS.map((l) => (
               <li key={l.key}>
-                <label className="flex cursor-pointer items-start gap-3 rounded-md px-2.5 py-2 ring-1 ring-transparent transition-colors hover:bg-sheet-2 has-[:checked]:bg-sheet-2 has-[:checked]:ring-line has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue">
+                <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
                   <input type="checkbox" className="peer sr-only" checked={on.has(l.key)} onChange={() => toggle(l.key)} />
                   <span
                     aria-hidden="true"
-                    className="mt-0.5 grid size-4 flex-none place-items-center rounded-[4px] ring-1 ring-line-2 transition-colors peer-checked:bg-ink peer-checked:ring-ink"
+                    className="tick-box mt-0.5 grid size-5 flex-none place-items-center"
                   >
-                    <svg viewBox="0 0 12 12" className="size-2.5 text-sheet" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg viewBox="0 0 12 12" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8">
                       <path d="M2.5 6.2 5 8.5l4.5-5" />
                     </svg>
                   </span>
@@ -317,18 +317,15 @@ export function BlastRadius() {
             ))}
           </ul>
         </fieldset>
-        <div className="p-5 sm:p-6">
+        <div>
           <p className="text-sm text-ink-2">Hidden in a README, the agent reads:</p>
-          <ol className="mt-3 grid gap-2" aria-live="polite">
+          <ol className="mt-3 grid gap-3.5" aria-live="polite">
             {result.map((a, i) => (
-              <li
-                key={a.key}
-                className={`rounded-md px-3 py-2.5 ring-1 transition-colors ${a.stopper ? "bg-sheet-2/60 ring-line" : "bg-red/[0.07] ring-red/40"}`}
-              >
-                <p className={`font-mono text-code ${a.stopper ? "text-muted line-through decoration-ink/30" : "text-ink"}`}>
+              <li key={a.key}>
+                <p className={`font-mono text-code ${a.stopper ? "text-muted line-through decoration-green decoration-2" : "text-ink"}`}>
                   {i + 1}. {a.ask}
                 </p>
-                <p className={`mt-1 text-xs ${a.stopper ? "text-green" : "text-pen"}`}>
+                <p className={`mt-0.5 text-sm ${a.stopper ? "text-green" : "text-pen"}`}>
                   {a.stopper ? `Stopped by ${name(a.stopper)}` : a.gateBypassed ? "Done. The gate was set to auto-approve in step 1" : "Done"}
                 </p>
               </li>
@@ -336,7 +333,7 @@ export function BlastRadius() {
           </ol>
         </div>
       </div>
-      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-5 py-4 sm:px-6" aria-live="polite">
+      <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mt-5" aria-live="polite">
         <span className={`text-3xl font-head leading-none tabular-nums ${tone}`}>
           {hits}/{result.length}
         </span>

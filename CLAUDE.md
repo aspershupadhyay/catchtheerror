@@ -1,9 +1,9 @@
 # Working on catchtheerror.com
 
 Read [docs/design-principles.md](docs/design-principles.md) before any design or UI work: it is the owner's taste,
-learned screen by screen, and it overrides habit. The short version: one world on every page (the dinosaurs and the
-dig), plain words that say this is a place to learn, loud pictures and a quiet interface, show don't tell, one type
-scale, colour as a system, no card grids, nothing hardcoded, verify at every width in both modes.
+learned screen by screen, and it overrides habit. The short version: a clean white page, black ink and one red; drawings
+that look sketched by hand and only ever show the real subject; no boxes, stamps, mascots, jokes or filler; lessons that
+start on the topic; one type scale; nothing hardcoded; verify at every width in both modes.
 
 ## How the owner wants work done
 
@@ -17,12 +17,13 @@ scale, colour as a system, no card grids, nothing hardcoded, verify at every wid
 ## Map
 
 - Design system and rules: `docs/design-system.md`, `styles/globals.css` (`@theme` tokens), `tests/unit/design-rules.test.ts`.
-- The pictures and the game: `components/dig/`, `lib/dig/`, `styles/dig.css`. The site's words: `content/game.json`,
-  `content/dig.json`, `content/site.json`.
+- Drawings: `lib/draw.ts` (the pen), `lib/sketches.ts` (the course's pictures), `components/mdx/kit/` (charts and tools, all
+  on `Fig.tsx` and `Plot.tsx`), `styles/draw.css`. Pages: `components/site/`, `styles/site.css`. The site's words:
+  `content/words.json`, `content/site.json`.
 - Content: `content/library.json` (fields, goals, course order), `content/courses/`, `content/lessons/`, `lib/glossary.ts`;
   read through `lib/plan.ts` and `lib/courses.ts`; checked by `lib/content-schema.ts`. How it's shaped: `CURRICULUM.md`.
-- Lessons: the kinds and their parts are `TEMPLATES`, the blocks are `BLOCKS`, both in `lib/lesson-rules.ts`; drawn by
-  `components/mdx/`, `styles/kit.css`. A new block needs a plain-text version in `lib/markdown.ts`. How to write one:
+- Lessons: the kinds are `TEMPLATES`, the blocks are `BLOCKS`, the ones we've dropped for good are `RETIRED`, all in
+  `lib/lesson-rules.ts`; drawn by `components/mdx/`, `styles/kit.css`. A new block needs a plain-text version in `lib/markdown.ts`. How to write one:
   `docs/writing-lessons.md`; `scripts/check-lesson.mjs` and `scripts/run-code.py` check it.
 - Being found: `lib/seo.ts`, `app/sitemap.ts`, `app/llms.txt/`, `scripts/text.mjs`, `scripts/indexnow.mjs`.
 - Admin (Studio) and MCP server: `docs/admin.md`, `worker/`, `app/admin/`.

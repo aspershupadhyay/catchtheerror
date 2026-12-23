@@ -2,7 +2,7 @@ export const meta = {
   slug: "positional-encoding",
   title: "How positional encoding tells a model the order of words",
   description:
-    "Attention can’t tell “dog bites man” from “man bites dog” until something marks each word’s place. See the two usual ways, and how two lines stretched a model.",
+    "A mark on each word that says where it sits. See attention fail without one, turn words the way Llama does, and stretch a model to read further.",
   question: "How does a model tell “dog bites man” from “man bites dog”?",
   answer:
     "On its own, it can’t: attention treats a sentence like a bag of words. So every word gets a mark that says where it is. Older models add a list of numbers for each place, and most newer ones turn each word’s numbers by an angle that grows with its place.",
@@ -12,34 +12,19 @@ export const meta = {
     "stretch how far a model can read, and know what that costs",
   ],
   template: "idea",
-  myth: "It reads from left to right, so of course it knows the order.",
-  minutes: 8,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Word order",
   cover: { art: "rings", tone: "sky", title: "Position", kicker: "who bit whom" },
 };
 
-<Story when="June 2023" source="kaiokendev’s notes" href="https://kaiokendev.github.io/til#extending-context-to-8k">
-A hobbyist who goes by kaiokendev was training a language model as a side project. The model it was built on could read 2,048 tokens and no more. Past that it broke down, and the usual answer was a great deal more training.
-
-After a month of reading papers and trying things, kaiokendev had it reading four times as far, and said how on a blog. A week later Meta published the same idea, with a note: “right before our release”, they’d been told that somebody had got there already.
-</Story>
-
-[Attention](/learn/ai/attention) has no idea what order the words are in, so something has to tell it where each word sits. That something is called a **positional encoding**. kaiokendev had found a way to stretch one.
-
-<Guess
-  question="kaiokendev wanted the model to read four times as far. How many lines of code had to change?"
-  min={1}
-  max={200}
-  start={50}
-  answer={2}
-  explain="One sets a number to a quarter. The other multiplies every word’s position by it. “While it only takes 2 lines to implement,” the post says, “it took me over a month of poring over papers and articles to figure out these two lines are all we need to change.”"
-/>
+To attention, “dog bites man” and “man bites dog” are the same three words in a bag. A **positional encoding** is what tells them apart: a mark on each word that says where in the text it sits. Older models add a list of numbers for each place, and most newer ones turn each word’s numbers by an angle that grows as you go along.
 
 ## Attention can’t see word order
 
-Attention compares each word with every other and mixes them. Nowhere in [the sums](/learn/ai/self-attention-by-hand) is there anything about who’s first. So here are two sentences with very different news in them, and what attention makes of *dog* in each. Then we do it again after adding a list of random numbers for each place in the sentence.
+Attention compares each word with every other and mixes them, and nowhere in [the sums](/learn/ai/self-attention-by-hand) is there anything about who’s first. So here’s what it makes of *dog* in each of those sentences. Then we do it again after adding a list of random numbers for each place, in the marked line.
 
 ```python file=order.py mark=8
 import torch
@@ -67,9 +52,7 @@ the dog changes by 3.16
 
 Without places, the dog that bites and the dog that gets bitten come out the same: a change of 0.00. Add a list of numbers for each place and they come out different.
 
-<Mistake title="“It reads from left to right, so of course it knows the order.”">
-It writes from left to right, but it reads every word at the same moment, so the order has to be put in. There’s one exception. In a model with a [mask](/learn/ai/self-attention-by-hand), the first word sees one word and the tenth sees ten, and researchers have found that some models trained with no positions at all work out roughly where they are from that. Most models still have positions put in.
-</Mistake>
+A chatbot writes from left to right, so it’s easy to assume it knows the order. But it reads every word at the same moment, and the order has to be put in. A model with a [mask](/learn/ai/self-attention-by-hand) does get a hint, since its first word sees one word and its tenth sees ten, and some can work out roughly where they are from that. Most models still have positions put in.
 
 ## GPT-2’s way: add a list of numbers for each place
 
@@ -92,8 +75,7 @@ Pick a place, and see how alike all the others are to it.
   y="how alike (1 is the same)"
   from={-1}
   to={1}
-  source="GPT-2 small’s position table, compared by us with cosine similarity"
-  caption="The table began as noise. From reading alone, it found out that places come in a line, and that near ones have more to do with each other."
+  caption="Measured on GPT-2 small’s own table, with cosine similarity. It began as noise. From reading alone, it found out that places come in a line, and that near ones have more to do with each other."
 />
 
 The trouble is the end of the table. A model with 1,024 rows can’t read word number 1,025, because there’s nothing to look up.
@@ -102,7 +84,7 @@ The trouble is the end of the table. A model with 1,024 rows can’t read word n
 
 Take two numbers from a word’s query and draw them as an arrow. Now turn the arrow a little for each place along: the first word by one step, the second by two, and so on. Do the same to its key, and then let attention compare them as usual.
 
-What does that do to a dot product? Try it. Turn both arrows by the same amount, a quarter of the way round: drag *dog* to [−1, 3] and *bites* to [−3, 1].
+To see what that does to a dot product, turn both arrows by the same amount, a quarter of the way round: drag *dog* to [−1, 3] and *bites* to [−3, 1].
 
 <Arrows
   label="Turn both by the same amount"
@@ -115,7 +97,7 @@ What does that do to a dot product? Try it. Turn both arrows by the same amount,
 
 Now move both words 1,000 places along. Each arrow gets the same extra turn, so the dot product stays as it was. The score depends on how far apart the two words are, and where they sit in the text makes no difference. *Dog* and *bites* side by side at the start of a book score the same as side by side on page 90. This is **RoPE**, for rotary position embedding, and it’s in Llama, Qwen, DeepSeek and most other open models.
 
-One arrow isn’t enough, because after a full turn it’s back where it started. So each pair of numbers gets its own speed, like the hands of a clock. The quick ones tell near places apart and the slow ones tell far ones apart.
+One arrow isn’t enough, because after a full turn it’s back where it started. So each pair of numbers gets its own speed, like the hands of a clock. The quick ones tell near places apart and the slow ones tell far ones apart. The marked lines set the speeds and the angles.
 
 ```python file=rope.py mark=5-6
 import torch
@@ -143,11 +125,9 @@ places 1 and 9: -14.61
 
 The first two scores match, because the words are one place apart both times. Put them eight apart and the score changes.
 
-<Key>Attention can’t see order, so position has to be put in. Turn each word by its place, and the score between two words depends on the distance between them.</Key>
-
 ## Read four times as much text by shrinking the steps
 
-Now for those two lines. A model that has only ever read 2,048 tokens has never met an arrow turned by 5,000 steps, and it breaks down. But there’s no rule that says a step has to be a whole one. Multiply every place by a quarter, and word 5,000 is turned like word 1,250, somewhere it knows well. Meta’s name for this is **position interpolation**.
+A model that has only ever read 2,048 tokens has never met an arrow turned by 5,000 steps, and it breaks down. But there’s no rule that says a step has to be a whole one. Multiply every place by a quarter, and word 5,000 is turned like word 1,250, somewhere it knows well. It takes two lines of code, and it’s called **position interpolation**. GPT-2’s table can’t do it, because there’s no row 0.25 to look up.
 
 We tried it on Pythia, a small model trained to read 2,048 tokens at a time. It read 6,144 tokens of Charles Darwin, first as it is and then with every step cut to a quarter.
 
@@ -162,34 +142,13 @@ We tried it on Pythia, a small model trained to read 2,048 tokens at a time. It 
   digits={0}
   from={3}
   to={8}
-  source="Pythia 70M, run by us. The average over three passages from The Voyage of the Beagle"
+  caption="We ran this on Pythia 70M, and averaged over three passages from The Voyage of the Beagle. Lower is better."
 />
 
 Left alone, it copes for a while past the 2,048 it was trained on, and at around 3,000 it falls to pieces. A [loss](/learn/ai/loss) of 7.6 is as unsure as picking between 2,000 words. Squeezed, it holds level to the end.
 
-Look at the left side, though. Squeezed, it’s worse at everything it used to be good at, 4.8 where it had been 3.9, because places next to each other now look nearly the same. So people squeeze first and then train a little more, to let the model get used to it. kaiokendev did it with about 1,200 examples.
+Look at the left side, though. Squeezed, it’s worse at everything it used to be good at, 4.8 where it had been 3.9, because places next to each other now look nearly the same. So people squeeze first and then train a little more, to let the model get used to it.
 
-<AtWork>
-When you download a model with a long context, look in its config file for `rope_scaling` or `rope_parameters`. That’s the same idea: how the places were squeezed, and by how much.
+When you download a model with a long context, look in its config file for `rope_scaling` or `rope_parameters`. That’s how its places were squeezed, and by how much. It has to be the same when you use the model as it was when it was trained. If somebody fine-tuned a model with squeezed places and you load it without them, nothing crashes and the answers are nonsense. Check it before you blame the training.
 
-It has to be the same when you use the model as it was when it was trained. If somebody fine-tuned a model with squeezed places and you load it without them, nothing crashes and the answers are nonsense. Check it before you blame the training.
-</AtWork>
-
-<Quiz
-  question="Why did a quarter of a step work with turning, when it wouldn’t with GPT-2’s table?"
-  options={[
-    "Tables are too slow to look things up in",
-    "You can turn an arrow by a quarter of a step, but there’s no row 0.25 in a table",
-    "GPT-2 doesn’t use positions",
-  ]}
-  answer={1}
-  explain="An angle can be anything. A table only has the rows it was trained with, so for the places in between you’d have to make rows up."
-/>
-
-<Sources>
-- kaiokendev, [Things I’m Learning While Training SuperHOT](https://kaiokendev.github.io/til#extending-context-to-8k) (2023): the two lines, and the month before them.
-- Shouyuan Chen and others at Meta, [Extending Context Window of Large Language Models via Positional Interpolation](https://arxiv.org/abs/2306.15595) (2023): the same idea, tested on models of up to 65 billion numbers, with the note on page 2.
-- Jianlin Su and others, [RoFormer: Enhanced Transformer with Rotary Position Embedding](https://arxiv.org/abs/2104.09864) (2021): where turning comes from.
-- Adi Haviv and others, [Transformer Language Models without Positional Encodings Still Learn Positional Information](https://arxiv.org/abs/2203.16634) (2022): the leak.
-- EleutherAI, [Pythia 70M](https://huggingface.co/EleutherAI/pythia-70m), and OpenAI, [GPT-2 small](https://huggingface.co/openai-community/gpt2): the two models we tested.
-</Sources>
+Words now know where they sit, and they can look at each other. But looking only mixes numbers that were already there. Something still has to work on what each word found, and the whole thing has to be stacked many times over without losing what went in.

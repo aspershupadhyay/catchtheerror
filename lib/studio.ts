@@ -17,8 +17,7 @@ export type LessonHealth = {
   href: string;
   minutes: number;
   words: number;
-  sources: number;
-  quizzes: number;
+  visuals: number;
   labs: number;
   updated: string;
   checks: Check[];
@@ -43,8 +42,7 @@ export function lessonHealth(): LessonHealth[] {
       href: l.href,
       minutes: l.minutes,
       words: st.words,
-      sources: st.sources,
-      quizzes: st.quizzes,
+      visuals: st.visuals,
       labs: st.labs,
       updated: l.updated ?? l.published,
       checks: houseRules(l, b).map((r) => ({ label: r.label, ok: r.ok })),
@@ -74,7 +72,7 @@ export function studio() {
       lessons: lessons.length,
       planned: planned.length,
       words: lessons.reduce((s, l) => s + l.words, 0),
-      sources: lessons.reduce((s, l) => s + l.sources, 0),
+      visuals: lessons.reduce((s, l) => s + l.visuals, 0),
       terms: TERMS.length,
       passing: lessons.filter((l) => l.checks.every((c) => c.ok)).length,
     },

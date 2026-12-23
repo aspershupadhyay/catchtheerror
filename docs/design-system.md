@@ -1,77 +1,67 @@
-# Design system: the country, the rock and the words
+# Design system: a white page and a pen
 
-The rules every page follows. The tokens live in `styles/globals.css`, the pictures in `components/dig/`, and
-`tests/unit/design-rules.test.ts` fails the build when a page breaks the rules, so they can't drift. The Studio
-(`/admin`) is a workplace, not part of the country: it keeps its own quiet values for the same tokens in
-`styles/studio.css`.
+The rules every page follows. The tokens live in `styles/globals.css`, the pens in `styles/draw.css`, and
+`tests/unit/design-rules.test.ts` fails the build when a page breaks the rules, so they can't drift. The Studio (`/admin`)
+keeps its own quiet values for the same tokens in `styles/studio.css`.
 
 ## The idea
 
-You learn something by getting it wrong first and seeing why. The words say plainly that this is a place to learn; the
-pictures are what make it ours. Everything on the site comes from that:
+A very good teacher, a clean whiteboard and a pen. The page is white and nearly empty, titles are set in a pixel face that
+says “machine”, the text is a serif drawn for reading, and everything that needs showing is sketched by hand, straight on the
+page. The red is the pen that catches mistakes: it's in the logo, under where you are, and nowhere it doesn't mean something.
 
-- **The AI's mistakes are dinosaurs.** A name turns into an animal by its spelling (`components/dig/dino.ts`). Real name
-  parts give real features (`cera` is horns, `stego` is plates); letters that don't belong tangle the legs and eyes. So
-  a visitor sees how wrong a name is before anybody explains it.
-- **Every course has an animal,** and a course is a hole: it starts on the grass and goes down through layers of rock.
-  Each layer is one part, and hides a skeleton with a bone for every lesson.
-- **What the AI says is on a slip of paper,** slightly crooked, with a red caret under the part that's wrong. That's the
-  logo's caret, used for the same reason. One component draws it everywhere (`components/dig/SlipLine.tsx`).
+## The drawings
 
-## The pictures
+`lib/draw.ts` is the pen. A stroke goes over itself twice, bows a little and overshoots its ends; a fill is hatching. It's how
+Excalidraw draws (the method is rough.js), in a tenth of the code, and it returns plain SVG paths, so a chart costs the
+browser nothing. The wobble is seeded: the same drawing is the same on the server and in the browser, and a line doesn't
+shiver when you move a slider. `curve()` stays within about a pixel of the data; the others can stray further.
 
-All drawn in code on plain canvas, with no library and no image files, so they're sharp at every size and have a night
-version.
-
-| Where | What draws it |
+| What | Where |
 | --- | --- |
-| Every page's scene: sky, sun or moon, volcano, palms, ground | `land.ts`: one palette for each scene, light and dark |
-| Animals, eggs and shells | `dino.ts` |
-| Skeletons | `bones.ts`: yellow is ready to dig, cream is dug up by you, faint isn't made yet |
-| The game | `game.ts`: loaded after the page's words, one scene for each fix |
-| The other pages' pictures | `pictures.ts` through `components/dig/Pictures.tsx` |
+| A course's picture, a part's picture | `lib/sketches.ts`, drawn by `components/Sketch.tsx` and, on share images, `lib/og.tsx` |
+| Charts, tables | `components/mdx/kit/Charts.tsx`, drawn when the site is built |
+| Lines on axes, for charts and tools | `components/mdx/kit/Plot.tsx` |
+| Tools you can move | `components/mdx/kit/tools/`, `Motion.tsx`, `Interactive.tsx` |
+| The next word on the home page | `components/site/NextWord.tsx`; its words are GPT-2's, measured by `scripts/next-word.py` |
+| Hatching, a line and an arrowhead for CSS | `public/draw/`, made by `scripts/draw-textures.mjs` |
 
-- Flat colour, one ink outline, halftone dots for shade. No gradients, no soft shadows, no texture photos.
-- Pictures are drawn only while they're on screen, and still ones only once.
-- Animals move for a few seconds, then rest, and set off again when somebody points at them, types or scrolls back
-  (`clock()` in `components/dig/canvas.ts`). Nothing may move by itself for longer than five seconds: it's WCAG 2.2.2, and
-  a page that's only being read should cost a phone nothing. Eyes are open when they stop.
-- A herd is cut out of paper: each animal is drawn on its own sheet, the sheets slide, and one animal is redrawn per
-  frame (`cutOut()` in `components/dig/pictures.ts`). The land behind is painted once per size and scheme.
-- Every picture has words beside it that say the same thing, and `prefers-reduced-motion` goes straight to the result.
-- Names never sit under an animal's horns, and text never depends on what's behind it.
+**The template** is `Fig` (`components/mdx/kit/Fig.tsx`): a name in handwriting, the drawing, and what to notice in a caption
+under it. No box. `credit` is a small line for whose picture or numbers they are. Every new drawing goes in one.
+
+- Pens: ink, soft grey, blue, red, green, orange, violet (`data-pen`). Blue is the thing to look at, soft is what to compare it
+  with. More than three pens in one drawing is too many.
+- A note points at its spot with an arrow (`PointAt`). A key only when there's more than one line.
+- Words are at least 15px and never rotated. A label sits on the page's own colour where a line runs behind it.
+- Drawings ink themselves in as they scroll into view, in CSS, and are simply there for anybody who asks for less motion.
+- Every chart carries its numbers as a table for screen readers.
 
 ## Colour
 
-| Token | Light | Night | Means |
+| Token | Light | Dark | Means |
 | --- | --- | --- | --- |
-| `desk` | sand `#fbe6b8` | `#504966` | the ground |
-| `sheet`, `paper` | `#fffaf0` | sheet darkens, `paper` never does | what the AI writes on, tools and fields |
-| `ink` | `#1c1b19` | cream | words and outlines |
-| `red`, `wrong` | `#d9281c` | brighter on the night ground | a mistake, or where you are. Nothing else is red |
-| `sticky` | `#ffd23e` | same | ready to dig; the one sentence to keep |
-| `bone` | `#fff6df` | same | dug up |
-| `glow` | `#ffd45e` | same | the logo's mistake, on a ground where red wouldn't show |
+| `desk`, `sheet` | `#fefefd` | `#151514`, `#1b1b19` | the page, and anything on it |
+| `sheet-2` | `#f6f5f2` | `#1f1f1d` | code |
+| `ink`, `ink-2`, `muted` | near-black to grey | cream to grey | titles, text, second thoughts. All pass 4.5:1 |
+| `line`, `line-2` | pale greys | dark greys | a rule, a dotted leader |
+| `red`, `pen` | `#d9281c`, `#bd2418` | brighter | a mistake, or where you are |
+| `sticky` | `#ffe272` | `#6a5a10` | the marker: the one thing picked out |
 
-**The rock** is `lib/dig/strata.ts`: fourteen colours from sand to nearly black, taken in order however many layers a
-course has, and two brighter ones for side tunnels. Words on each are ink or cream, whichever reads better; the tests
-hold every one to 4.5:1. The rock is the same by day and by night, because it's underground.
-
-**Course colours** (`tone`) come from one OKLCH formula in `lib/color.ts`. On the site they tint a course's charts and
-tools; in the Studio they're also its cover.
+**Course colours** (`tone`) come from one OKLCH formula in `lib/color.ts`. They colour a course's book in the Studio.
 
 ## Type
 
-Two voices. **Departure Mono**, a pixel monospace, says what something is: page titles, section heads, code.
+Two voices, and a pen. **Departure Mono**, a pixel monospace, says what something is: page titles, section heads, code.
 **Newsreader**, a serif with optical sizes, says everything else, the smaller heads included. `h1` and `h2` are Departure
 without being asked; an `h3` that names a course takes it in `styles/library.css`. Only Newsreader's upright file is
-preloaded; its italic loads only on a page that sets italic text.
+preloaded; its italic loads only on a page that sets italic text. **Excalifont** is the handwriting in drawings (`--font-hand`), Excalidraw's own
+and free to use (`public/fonts/EXCALIFONT-LICENSE.txt`); it loads with the first drawing and is never used outside one.
 
 | Token | Desktop | Phone | Face | Use |
 | --- | --- | --- | --- | --- |
 | `text-hero` | 55px | 33px | Departure | the home page's one line |
 | `text-h1` | 44px | 27.5px | Departure | one for each page |
-| `text-display` | 33px | 22px | Departure | a band, a course, a layer |
+| `text-display` | 33px | 22px | Departure | a section of a page; a lesson's title is 33px (27.5px on phones) |
 | `text-h2` | 22px | 22px | Departure | section heads, in lessons too |
 | `text-xl` | 24px | 21px | Newsreader | smaller heads |
 | `text-lede`, `text-lg` | 21px | 19px | Newsreader | under a title; running text on a band of colour |
@@ -80,7 +70,6 @@ preloaded; its italic loads only on a page that sets italic text.
 | `text-ui`, `text-sm` | 17px | 17px | Newsreader | menus, lists, secondary text |
 | `text-xs`, `text-code` | 15px | 15px | Newsreader, Departure | notes under figures, code |
 | `text-2xs` | 14px | 14px | Newsreader | chart labels. Nothing is smaller |
-| `text-slip` | 24px | 21px | Newsreader | what the AI says |
 
 **How a title's size is worked out**
 
@@ -118,88 +107,53 @@ preloaded; its italic loads only on a page that sets italic text.
 
 ## Space and shape
 
-- Every page is a column 1200px wide in the middle of the window (`--column`), with a gutter of 18 to 64px once the window
-  is narrower than that. Only colour and pictures run past it. The logo, the title, the words on every band and the footer
-  all start on its left edge, and animals stand inside it (`column` in `components/dig/pictures.ts`). Layers of a course
-  start one lane in, beside the rope.
-- A band of colour is as tall as what's in it plus 74 to 110px. Bands meet at a wavy edge (`Edge` in `Rock.tsx`).
-- Corners are 8 to 12px. Paper has an ink line, never a shadow.
+- Every page is a column 1200px wide in the middle of the window (`--column`), with a gutter of 18 to 64px once the window is
+  narrower than that. The logo, the title and the footer all start on its left edge.
+- Sections are 64 to 112px apart, and a thing is always closer to what it belongs with than to anything else.
+- No bands of colour, no boxes, no shadows. Where something has to end, a 1px line.
+- A drawn box has four different corners (`--wob`). Buttons on the page have plain 8px ones.
 
 ## Buttons, fields and links
 
-- **One big button on a screen** (`.go`): solid, in the words' own colour, with the ground's colour for its text, so it
-  works on every layer. Anything else you can press is an outline or an underlined word.
-- **A field you type in is plain paper.** No label floating inside, no glowing ring: the caret is enough when it's typed in. Keyboard
-  focus still shows an outline on everything.
-- **Links in text are underlined** in the text's own colour. A menu item has a red line under it when you're there.
-- Everything you can tap is at least 44px tall.
+- **One big button on a screen** (`.go`): ink, with the page's colour for its words. Anything else you can press is an underlined
+  word.
+- **A field you type in is plain,** with an ink line that thickens when you're in it. No label floating inside, no glowing ring.
+- **Links in text are underlined** in grey, and the line turns red under the mouse. A menu item has a red line under it when you're
+  there.
+- Everything you can tap is at least 44px tall, apart from links inside a sentence.
 
 ## The pages
 
-- **Home** (`app/(site)/page.tsx`): what this is in one line, over every course's animal walking. Then the courses you can
-  start (a band each), the ones coming (a line each), the goals, how a lesson goes with a real guess to make, and the
-  first AI lesson, which takes your name with you.
-- **Every course** (`/learn`): the same bands and lines, by subject. `components/library/Course.tsx` draws both pages'.
-- **The course** (`app/(site)/learn/[course]/page.tsx`, `components/dig/Layers.tsx`): a scene with its animal, what you can
-  do by the end, what you need first, the layers, then where to go next. A layer's lessons are in a plain `<details>`; the first is open. Pointing at a bone names its
-  lesson and the other way round.
-- **A lesson you play** (`components/dig/Stage.tsx`): the scene fills the screen and the menu gives way to "Lesson 1 of 3".
-  The notes under it are short, on sand, with the AI's slips beside them. A name typed before the game has loaded is
-  kept, and hatches when it arrives.
-- **Words** (`/glossary`), **About**, **Logo** (`/brand`) and the page that doesn't exist each have their own scene.
-- **Phones** find search and the light switch in the footer, so the bar only holds the name and three words. On a lesson
-  you read, they're also under the list of lessons (`PhoneTools`).
-- **Words come first in a picture.** `paintLand` is told where they end: at night the moon moves out from behind them, no
-  star lands between two words, and the volcano, the palm on the left and the winch stay clear of them. When a window is
-  too short for two rows of animals, lesson three shows one row at full size.
+- **Home** (`app/(site)/page.tsx`): one line, one button, a sentence you can write the way a chatbot does, and every part of the
+  course with its drawing. The button carries on from where you stopped.
+- **Courses** (`/learn`): what's ready, what's planned, and which to take for what.
+- **A course** (`app/(site)/learn/[course]/page.tsx`): its name, one line, the button, and its contents. A tick stands in for the
+  minutes on a lesson you've read.
+- **A lesson** (`app/(reader)/…/page.tsx`): the part it's in, the title, one line, and then the lesson. Nothing else comes before
+  the first sentence. It ends with the next lesson and who to tell about a mistake.
+- **Glossary, About, Logo, 404** (`app/(site)/`, `app/not-found.tsx`): a word or a promise on the left, what it means on the right.
 
-Copy for all of these is in `content/game.json`, `content/dig.json` and `content/site.json`.
+## The lesson page
+
+`components/reader/`. From 1024px: the part you're in on the left (`components/learn/Curriculum.tsx`), the text at about 66
+characters a line, a ruler down the right edge with a tick for each section. Under that the list is a drawer, and on a phone
+the sections are in a dock where a thumb is.
+
+- **The list beside the text** shows one part: the course over it, its lessons on dotted lines, the next part under it, and a line
+  that goes green as you read. Never the whole course.
+- **The settings** (the gear): reading mode, sound, text size. Remembered in the browser.
+- **Sound** (`components/reader/sound.ts`): a felt mallet on wood, very quiet, only when something in a drawing is tapped, a menu
+  opens or a setting changes. Taps walk round a five-note scale, so any two sound right together. A test fails if a scroll ever
+  makes a sound.
 
 ## The lesson kit
 
-Every visual a lesson can use, in `components/mdx/kit/` and `components/mdx/Code.tsx`. The list with snippets, and
-what each is for, is `BLOCKS` in `lib/lesson-rules.ts`: the Studio's editor and Claude (through the MCP server) read
-the same list, so a new block shows up in both.
+What a lesson can hold is in `BLOCKS` (`lib/lesson-rules.ts`), each with when to use it and an example to copy. The Studio, the
+MCP server and the build all read that list. What it can't hold any more is in `RETIRED`: opening stories, guess boxes, key
+ideas, stamped myths, quizzes, source lists. The tests fail if one comes back.
 
-- **One look:** a tool, chart or question is paper: an ink line and square corners (the `inked` utility). A button or a box
-  you type in has round corners, so you can tell what's for pressing. An aside isn't paper: it has a bar down its side
-  (red for the true story, ink for advice). A formula stands on the page by itself. The course's colour is for charts and
-  tools, red only for a mistake. The key idea is a yellow block, once or twice a lesson.
-- **What moves** (`Flow`, `Runs`, `Pieces`, `Guess`) is CSS or a few lines of our own, starts when it's scrolled to, can be
-  played again, and shows its finished state with `prefers-reduced-motion`.
-- **The tools** (`components/mdx/kit/tools/`, `Grid.tsx`, `Still.tsx`) are the pictures of an idea: a grid of numbers, a slope,
-  an arrow, a network, a convolution, attention, what runs when. Each is `Tool` paper from `parts.tsx`: its name, the picture,
-  one line saying what the reader is looking at in numbers, sliders under a rule, and what to notice. A lesson gives them plain
-  data, and formulas as text (`"x^2 - 3x"`), because the site's security rules don't let a page run code. What they work out is
-  in `lib/mdx/maths.ts`, tested in `tests/unit/maths.test.ts`.
-- **Colour in a tool:** the course's colour is more of something, orange is below zero, yellow is what you're looking at, and red
-  is a mistake. Cells, tiles and boards are paper in both modes.
-- **Every block has a plain-text version** (`SAY` in `lib/markdown.ts`), because each lesson is also served as Markdown at
-  its own address plus `.md`. A test fails if a new block doesn't.
-- **A common belief** (`Mistake`) is a slip of paper with "Nope" stamped on it, the same slip the AI's words are on.
-- **Code** is a dark box in both modes. Fences take `file=` and `mark=`; ` ```output ` joins the box above; ` ```diff `
-  and ` ```console ` have their own styles; `<CodeTabs>` shows one version at a time. Highlighting happens at build time.
-- **Charts** (`LineChart`, `Bars`, `DataTable`) are drawn at build time. Lines are SVG stretched to the box, labels are
-  HTML, so text stays at reading size on a phone. Each carries its numbers as a hidden table for screen readers.
-  Placeholder numbers must be marked `example`.
-- **Maths** (`Formula`, `M`) is TeX turned into MathML at build time by Temml. Only `\class{k1|k2|k3}` is trusted.
-- **Checkpoints** are one-tap questions, headed "Your turn". They and `Quiz` are counted.
-- **Glossary words** (`<Term id>`) must exist in `lib/glossary.ts`, or the build stops.
-- The maths behind them (scales, softmax, error-bar verdicts) is `lib/mdx/kit.ts`, tested in `tests/unit/kit.test.ts`.
-
-## The chapter reader
-
-A lesson you read opens on a band of its layer's rock, with where it is in the course, the title, a line that says what it is, and the skeleton with this lesson's
-bone lit. Under it is the reader (`components/reader/`, styled by `styles/reader.css`).
-
-- **One bar at a time:** the site's bar at the top of the page; once the band has scrolled away, the lesson's own bar,
-  with the mark, the title, section arrows and settings.
-- **Settings:** reading mode, sound, and larger text. Escape closes them. Choices are kept in the browser.
-- **The course rail** has a line for each layer with something to read, and under the one you're in its lessons, a bone each:
-  yellow, or cream once you've read it. The other layers lead to their place on the course page, so 200 lessons fit as well as 20. Under 1024px it's a drawer; under 640px a dock at the bottom steps between sections.
-- **Definitions:** `<Term id>` (from the glossary) and `<Def d="…">` (this lesson only) open in the margin.
-- **Figures:** `<Figure caption="…">` opens full size over the page.
-- Reaching the end marks the lesson read, and its bone turns cream on the course page.
+A new block needs four things: a component on `Fig`, an entry in `BLOCKS`, a line in `mdx-components.tsx`, and how it reads as
+plain text in `SAY` (`lib/markdown.ts`).
 
 ## Being found
 

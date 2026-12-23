@@ -2,7 +2,7 @@ export const meta = {
   slug: "embeddings",
   title: "How embeddings turn meaning into numbers",
   description:
-    "Every word a model knows is a row of numbers, and words used alike end up near each other. See GPT-2’s own map, and what it really makes of king and queen.",
+    "The list of numbers a model keeps for each word. Open GPT-2’s own table, see which words it puts together, and learn what “close” does and doesn’t mean.",
   question: "How does meaning become a point in space?",
   answer:
     "An embedding is the list of numbers a model keeps for each token. The lists start out random, and training nudges words that turn up in the same places towards the same numbers. In the end you can measure how alike two words are with a dot product.",
@@ -12,34 +12,19 @@ export const meta = {
     "say what “close” does and doesn’t mean",
   ],
   template: "idea",
-  myth: "Close together means they mean the same thing.",
-  minutes: 7,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Embeddings",
   cover: { art: "globe", tone: "sage", title: "Embeddings", kicker: "meaning, as a place" },
 };
 
-<Story when="June 2013" source="Mikolov, Yih and Zweig, NAACL 2013" href="https://aclanthology.org/N13-1090/">
-Three people at Microsoft Research had a small network that had done nothing but guess the next word in a pile of text. Inside it was a list of numbers for every word. So they tried some sums on the lists.
-
-They took the numbers for *king*, took away the ones for *man* and added the ones for *woman*. The result, they wrote, was “very close to ‘Queen’”. Nobody had told the network about kings, or women, or that words mean anything.
-</Story>
-
-Those lists are called **embeddings**, and nearly every language model still starts with them. They’re how a word gets into the model.
-
-<Guess
-  question="We did the same sum with the numbers inside GPT-2. King, minus man, plus woman. Which word is closest to the answer?"
-  options={["Queen", "King", "Princess"]}
-  answer={1}
-  explain="On a scale where 1 means the same direction, king scores 0.74 and queen comes second with 0.69. The famous version has a rule you don’t hear about: the answer isn’t allowed to be one of the words you put in."
-/>
+To GPT-2, the word *soup* is a row of 768 numbers. That row is the word’s **embedding**, and it’s all the model has to go on until it reads the words around it. Training puts words that are used alike close together, so *soup* sits near *broth* and *salad*, and one dot product tells you how near.
 
 ## An embedding is a row in a table
 
-The tokenizer turned your text into [token numbers](/learn/ai/tokens). A token number is only a label, though. Number 24,000 isn’t bigger than number 12,000 in any way that matters. So the first thing the model does is look up that row in a big table and use what’s written there.
-
-GPT-2’s table has 50,257 rows, one for each token, and 768 numbers in each row. You can open it:
+The [tokenizer](/learn/ai/tokens) turns your text into token numbers. A token number is only a label, though: 24,000 isn’t bigger than 12,000 in any way that matters. So the first thing a model does is use the number to find a row in a big table, and work with what’s written there. GPT-2’s table has 50,257 rows, one for each token, and 768 numbers in each row. You can open it:
 
 ```python file=near.py mark=9-10
 import torch
@@ -70,11 +55,11 @@ Tuesday 1.00, Wednesday 0.92, Monday 0.89, Thursday 0.86
 soup 1.00, Soup 0.71, broth 0.61, salad 0.55
 ```
 
-That’s the [cosine similarity](/learn/ai/dot-products) between one row and all 50,257: a dot product with the lengths evened out first. A 1 means the same direction, so every word comes top of its own list. Two tokens picked at random score about 0.27.
+The marked lines take the [dot product](/learn/ai/dot-products) of one row with all 50,257 and keep the highest. The rows were all made the same length first, so these are cosine similarities. A 1 means the same direction, and every word comes top of its own list. Two tokens picked at random score about 0.27.
 
 ## Words used alike end up close together
 
-You can’t draw 768 directions. You can look for the two that spread your words out the most and draw those, which is what happened here. Tap a few.
+You can’t draw 768 directions. You can find the two that spread your words out the most, with a [singular value decomposition](/learn/ai/singular-value-decomposition), and draw those. Tap a few.
 
 <Space
   label="Fourteen words, where GPT-2 keeps them"
@@ -96,20 +81,27 @@ You can’t draw 768 directions. You can look for the two that spread your words
   ]}
   groups={["animals", "food", "places"]}
   near={3}
-  source="GPT-2 small’s embedding table, squashed from 768 numbers to 2 with a singular value decomposition"
-  caption="The colours are ours. The places are the model’s. This flat picture keeps 30% of the differences between the words, so two that look close here may be further apart in the other 766 directions."
+  caption="GPT-2 small’s own table, squashed from 768 numbers to 2. The groups are ours, and the places are the model’s. This flat picture keeps 30% of the differences between the words, so two that look close here may be further apart in the other 766 directions."
 />
 
-Chicken and fish are both alive and on the menu, and that’s where they ended up: with the food, on the side nearest the animals.
+Chicken and fish are both animals and food, and that’s where they ended up: with the food, on the side nearest the animals.
 
-## How training moves similar words together
+A help centre’s search works like this. When “my parcel never came” finds a page called “missing deliveries”, a model has turned each page into one row of numbers, done the same to your question, and returned the nearest pages. If you look after one of these, write down which model made the rows. The day you change models, every page has to be done again. Mix the two and the search still answers, with rubbish.
+
+## Close means used in the same places
+
+It’s natural to read “close” as “means the same”. It doesn’t. In GPT-2’s table, *hot* is closer to *cold* (0.57) than to *warm* (0.52), and *good* is as close to *bad* as it is to *great*. Of course it is: “the soup was ___” takes any of them.
+
+So a search for “not waterproof” can bring back a page of waterproof jackets, because both phrases turn up in the same kind of text. For anything that has to be exactly right, keep an ordinary filter next to the embeddings.
+
+## Training moves similar words together
 
 The table starts as random numbers. Then it’s trained like any other part of the model: guess the next word, see how wrong it was, nudge. If *soup* and *pasta* keep turning up in the same sort of sentence, their rows keep getting the same sort of nudge, and they drift together.
 
-You can watch it happen in our own AI. We gave the [small network](/learn/ai/activation-functions) only two numbers for each letter, so there’s nothing to squash. These are the real ones after it had trained on dinosaur names.
+You can watch the result in our own small model, which writes names a letter at a time and learns from a list of 1,280 dinosaur names. We gave the [network](/learn/ai/layer-of-neurons) only two numbers for each letter, so there’s nothing to squash. This is where the letters were after training.
 
 <Space
-  label="Where our AI put the alphabet"
+  label="Where our small model put the alphabet"
   points={[
     { name: "a", at: [-1.46, -2.74], group: 0 },
     { name: "e", at: [-0.71, -0.99], group: 0 },
@@ -131,20 +123,15 @@ You can watch it happen in our own AI. We gave the [small network](/learn/ai/act
   ]}
   groups={["a, e, i, o, u and y", "consonants"]}
   near={2}
-  caption="The vowels are on the left, and Y is with them, as it should be in Dryosaurus. Nine consonants would have covered up the others, so they’re not drawn: they’re all to the right of the vowels too."
+  caption="The vowels are on the left, and Y is with them. Nine consonants would have covered up the others, so they’re not drawn: they’re all to the right of the vowels too."
+  credit="Paleobiology Database, CC BY 4.0"
 />
 
 It has never heard of a vowel. It only found out that what comes after an A is a lot like what comes after an E. To see if that was luck, we trained it eight times from different random starts. Five times, one straight line split the vowels from the consonants. The other three times, a few letters strayed.
 
-<Key>An embedding is a row of numbers for each token, set by training. Tokens that get used in the same way end up with similar rows.</Key>
-
-<Mistake title="“Close together means they mean the same thing.”">
-It means they turn up in the same places. In GPT-2’s table, *hot* is closer to *cold* (0.57) than to *warm* (0.52), and *good* is as close to *bad* as it is to *great*. Of course it is: “the soup was ___” takes any of them. If you’re building a search and “I love it” brings back “I hate it”, this is why.
-</Mistake>
-
 ## Check the famous sum: king minus man plus woman
 
-Here’s the sum from the story, with nothing hidden, and the same sum for a job.
+Embeddings are best known for a sum. Take the numbers for *king*, subtract *man*, add *woman*, and you’re supposed to land on *queen*. Here it is in GPT-2, with the same sum for a job.
 
 ```python after=near.py
 for w in ["king", "doctor"]:
@@ -156,33 +143,8 @@ king 0.74, queen 0.69, princess 0.60, Queen 0.58
 doctor 0.79, physician 0.64, doctors 0.63, doctor 0.60
 ```
 
-Queen really is near. But most of the way there was *king* itself, and the rule about not repeating your words took that out of sight. The rule had consequences. In 2016 a well-known paper reported that this kind of sum completes “father is to doctor as mother is to…” with *nurse*. Three years later, researchers in Groningen pointed out that the program hadn’t been allowed to answer *doctor*. Without the rule, it does.
+Queen is near, and *king* is nearer. The famous version has a rule that usually goes unmentioned: the answer isn’t allowed to be one of the words you put in. That rule can mislead. This kind of sum has been reported to complete “father is to doctor as mother is to…” with *nurse*, by a program that wasn’t allowed to answer *doctor*. Without the rule, it does.
 
-The prejudice in the numbers is real all the same. In GPT-2, *nurse* scores 0.32 with *she* and 0.19 with *he*. For *doctor* the two are about equal. It’s a record of what people wrote.
+The prejudice in the numbers is real all the same. In GPT-2, *nurse* scores 0.32 with *she* and 0.19 with *he*, while for *doctor* the two are about equal. It’s a record of what people wrote.
 
-There’s one thing a table can’t do. It has a single row for *bank*, whether you’re fishing beside it or owe it money. Sorting that out takes the words around it, and that’s [attention](/learn/ai/attention).
-
-<AtWork>
-When a help centre finds the right page for “my parcel never came” and the page says “missing deliveries”, that’s embeddings. A model turns each page into one row of numbers, does the same to your question, and returns the nearest pages.
-
-If you look after one of these, write down which model made the rows. Two models’ numbers have nothing to do with each other, so the day you upgrade, every page has to be done again. Mix them and the search still answers, with rubbish.
-</AtWork>
-
-<Quiz
-  question="A shop’s search uses embeddings. Somebody types “not waterproof” and gets a page of waterproof jackets. What’s the likeliest reason?"
-  options={[
-    "The table has no row for “not”",
-    "“Waterproof” and “not waterproof” turn up in the same kind of text, so they land close together",
-    "The search needs more numbers in each row",
-  ]}
-  answer={1}
-  explain="Close means talked about in the same way. Both are about jackets and rain. Searches like this usually keep an ordinary filter next to the embeddings, for things that have to be exactly right."
-/>
-
-<Sources>
-- Tomas Mikolov, Wen-tau Yih and Geoffrey Zweig, [Linguistic Regularities in Continuous Space Word Representations](https://aclanthology.org/N13-1090/) (2013): king, man, woman and queen.
-- Yoshua Bengio, Réjean Ducharme, Pascal Vincent and Christian Jauvin, [A Neural Probabilistic Language Model](https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf) (2003): learning the table and the next-word guesser together.
-- Tolga Bolukbasi and others, [Man is to Computer Programmer as Woman is to Homemaker?](https://arxiv.org/abs/1607.06520) (2016): the prejudice in word embeddings.
-- Malvina Nissim, Rik van Noord and Rob van der Goot, [Fair is Better than Sensational](https://arxiv.org/abs/1905.09866) (2019): the rule that hides the words you put in.
-- OpenAI, [GPT-2 small](https://huggingface.co/openai-community/gpt2): the table we opened. The scores and both maps are ours.
-</Sources>
+One thing no table can do is tell two uses of a word apart. There’s a single row for *bank*, whether you’re fishing beside it or owe it money, and a single row for *they*, whoever they are. To sort that out, a word has to look at the words around it.

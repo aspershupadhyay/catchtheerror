@@ -1,4 +1,4 @@
-import { COVER_ARTS, LEARNS, LEVELS, OUTCOMES, PLAN_LIMITS, TEMPLATE_NAMES, TITLE_MAX, TONES, checkLessonMeta } from "../../lib/content-schema";
+import { COVER_ARTS, LEARNS, LEVELS, OUTCOMES, PLAN_LIMITS, SKETCHES, TEMPLATE_NAMES, TITLE_MAX, TONES, checkLessonMeta } from "../../lib/content-schema";
 import { BLOCKS, LABS, TEMPLATES, houseRules, starter } from "../../lib/lesson-rules";
 import * as content from "./content";
 import { ContentError, type Actor } from "./content";
@@ -34,19 +34,17 @@ const s = (description: string, extra: Record<string, unknown> = {}) => ({ type:
 const n = (description: string) => ({ type: "integer", minimum: 1, description });
 const draft = n("Continue an open draft (its number) instead of starting a new one. Group related edits into one draft.");
 const confirm = { type: "boolean", description: "Must be true. Ask the person to confirm in the chat before you set it." };
-// a part is a layer of the dig on the course page, with a skeleton buried in it
-const layerFields = {
-  fault: s("What's wrong with our AI until you've done this part, 3 to 60 characters: It loses the thread. Only for courses about AI."),
-  says: s("What the AI says at this depth, 3 to 90 characters, with {braces} round the part that's wrong: They ate {doors}. Nailed it."),
-  dino: s("The dinosaur buried in this layer, drawn from the spelling: one lower-case name of 4 to 20 letters, like triceratops"),
-  side: { type: "boolean", description: "true for a side tunnel: worth digging, but the course goes on without it" },
+const drawing = (description: string) => s(description, { enum: Object.keys(SKETCHES) });
+const partFields = {
+  sketch: drawing("The drawing beside this part on the course page. Left out, it has the course's own."),
+  side: { type: "boolean", description: "true if it's optional: worth doing, but the course goes on without it" },
 };
 const partSchema = {
   type: "object",
   properties: {
     title: s("The topic in the words somebody would search for, 3 to 60 characters: Transformers"),
     blurb: s("One line on what you'll learn in it, under 140 characters."),
-    ...layerFields,
+    ...partFields,
     lessons: {
       type: "array",
       description: `Planned lessons, in order (1 to ${PLAN_LIMITS.lessons}).`,
@@ -61,7 +59,7 @@ const courseFields = {
   field: s("The subject it belongs to: a field's slug from library_overview, like ai"),
   outcomes: strings(`What somebody can do at the end, ${OUTCOMES[0]} to ${OUTCOMES[1]} of them, each finishing "You can…" in 8 to 90 characters. Only what the lessons really teach; never promise a job.`, OUTCOMES),
   start: s("What you need to know before lesson one, 8 to 160 characters"),
-  dino: s("The animal that stands for the course, drawn from its spelling: one lower-case name of 4 to 20 letters"),
+  sketch: drawing("The drawing that stands for the course wherever it is listed"),
 };
 const coverSchema = {
   type: "object",
@@ -76,18 +74,17 @@ const metaSchema = (all: boolean) => ({
     slug: s("Its address under the course, lower-case-with-hyphens. Made from the short title if left out."),
     title: s(`Names the topic and says what you'll get, in words that make sense on their own, 3 to ${TITLE_MAX} characters ("How softmax turns scores into probabilities"). No bare jargon, no puns`),
     short: s("The topic alone, for menus, 2 to 32 characters (\"Softmax\")"),
-    description: s("For search results and cards, 40 to 160 characters"),
+    description: s("For search results and cards, 40 to 160 characters. It's also the line under the title: what the thing is and what the reader will do with it"),
     seo: s("The title in search results, 15 to 60 characters, only if it has to differ from the lesson's own. An empty one clears it."),
     question: s("The one question the lesson answers"),
-    answer: s("The answer in a sentence or two, 40 to 320 characters: one tap from the top of the lesson, and what search engines and AI assistants quote"),
+    answer: s("The answer in a sentence or two, 40 to 320 characters, for search engines and AI assistants. Readers don't see it, so the lesson has to say it too"),
     learn: strings(`What the reader can do afterwards, ${LEARNS[0]} to ${LEARNS[1]} of them, each finishing "You can…" in 8 to 90 characters`, LEARNS),
-    template: s("The kind of lesson, which fixes its parts and their order (writing_guide lists them). play is for games built in code.", { enum: TEMPLATE_NAMES }),
-    myth: s("The common belief it corrects"),
+    template: s("The kind of lesson, which says what it can't do without (writing_guide lists them)", { enum: TEMPLATE_NAMES }),
     minutes: { type: "integer", minimum: 1, maximum: 60, description: "Reading time; about 200 words a minute" },
     level: s("Level", { enum: LEVELS }),
     cover: coverSchema,
   },
-  ...(all ? { required: ["title", "short", "description", "question", "answer", "learn", "template", "myth", "minutes", "level"] } : {}),
+  ...(all ? { required: ["title", "short", "description", "question", "answer", "learn", "template", "minutes", "level"] } : {}),
 });
 
 const str = (v: unknown, name: string) => {
@@ -116,7 +113,7 @@ const TOOLS: Tool[] = [
   {
     name: "get_course",
     title: "Read a course",
-    description: "One course's full file: its field, title, short name, tagline, description, what you can do at the end, what you need first, its animal, colour, cover and its plan of parts and lessons.",
+    description: "One course's full file: its field, title, short name, tagline, description, what you can do at the end, what you need first, its drawing, colour, cover and its plan of parts and lessons.",
     role: "writer",
     read: true,
     input: { slug: s("The course's slug, e.g. web"), draft },
@@ -139,7 +136,7 @@ const TOOLS: Tool[] = [
   {
     name: "writing_guide",
     title: "How lessons are written",
-    description: "The kinds of lesson (each with its parts in order and an empty one to fill in), the building blocks with snippets, the colours, cover drawings and levels, and the house rules every lesson is checked against. Read before writing.",
+    description: "The kinds of lesson (each with what it needs and an empty one to fill in), the building blocks with snippets, the colours, cover drawings and levels, and the house rules every lesson is checked against. Read before writing.",
     role: "writer",
     read: true,
     input: {},
@@ -148,12 +145,12 @@ const TOOLS: Tool[] = [
       covers: COVER_ARTS,
       levels: LEVELS,
       templates: Object.fromEntries(
-        TEMPLATE_NAMES.filter((k) => k !== "play").map((k) => [k, { name: TEMPLATES[k].name, use: TEMPLATES[k].use, parts: TEMPLATES[k].parts.map((p) => `${p.label}: ${p.ask}`), start: starter(k) }]),
+        TEMPLATE_NAMES.map((k) => [k, { name: TEMPLATES[k].name, use: TEMPLATES[k].use, parts: TEMPLATES[k].parts.map((p) => `${p.label}: ${p.ask}`), start: starter(k) }]),
       ),
       blocks: BLOCKS,
       labs: { names: LABS, note: "Labs are interactive components that already exist; use them by name. New ones are built in code, not here." },
       rules: houseRules({}, "").map(({ id, label, hint }) => ({ id, label, hint })),
-      voice: "Talk like a friend who knows this well: plain words, short sentences, one idea per section, a joke when there is one. Write for somebody anywhere in the world. Open with something that really happened, with its date and source. Every number has a source. Never invent statistics, quotes, stories or sources, and never promise a job. Let a visual carry each explanation and say what to look at. No long dashes, no “not just X but Y”, no summing up, no motto at the end of a paragraph. Code runs as it is, and what’s under it is what it really printed. The full standard, with the small AI every lesson in the AI course measures itself against, is docs/writing-lessons.md in the repository.",
+      voice: "Write like a very good teacher at a whiteboard: calm, exact, quick. The first paragraph says what the thing is and what it does for the reader, in two to four plain sentences: no date, no story, no question, no list of what they'll learn. Then show it: a drawing or a tool early, and the proper word after they've seen the thing. Teach each subject its own way (count first for probability, move something by hand for calculus, break it first for operations). Plain words, one idea in a paragraph, for somebody anywhere in the world. Never invent numbers, quotes or examples that pretend to be real; run the code and print what it really printed. No boxes, no quizzes, no list of sources, no summing up. No long dashes, no “not just X but Y”, no motto at the end of a paragraph. The last lines say what this still can't do, which is what the next lesson is for. The full standard is docs/writing-lessons.md in the repository.",
     }),
   },
   {
@@ -221,7 +218,7 @@ const TOOLS: Tool[] = [
     name: "update_course",
     title: "Edit a course",
     description:
-      "Renames or rewords a course, or replans it. Give only what changes. `parts`, if given, replaces the whole plan: keep written lessons by their slug (as strings) and planned ones as {planned, question}. A part keeps its extras (fault, says, dino, side) unless you give new ones. Writers can't change its field, colour or cover. Saved as a draft.",
+      "Renames or rewords a course, or replans it. Give only what changes. `parts`, if given, replaces the whole plan: keep written lessons by their slug (as strings) and planned ones as {planned, question}. A part keeps its extras (sketch, side) unless you give new ones. Writers can't change its field, colour or cover. Saved as a draft.",
     role: "writer",
     input: {
       slug: s("Course slug"),
@@ -230,7 +227,7 @@ const TOOLS: Tool[] = [
       tagline: s("One line, 10 to 160 characters"),
       description: s("For search results, 40 to 160 characters"),
       ...courseFields,
-      parts: { type: "array", description: "The whole plan, replacing the current one.", items: { type: "object", properties: { title: s("Part name"), blurb: s("One line"), ...layerFields, lessons: { type: "array", items: {} } }, required: ["title", "blurb", "lessons"] } },
+      parts: { type: "array", description: "The whole plan, replacing the current one.", items: { type: "object", properties: { title: s("Part name"), blurb: s("One line"), ...partFields, lessons: { type: "array", items: {} } }, required: ["title", "blurb", "lessons"] } },
       draft,
     },
     required: ["slug"],
@@ -238,16 +235,17 @@ const TOOLS: Tool[] = [
       const slug = str(x.slug, "slug");
       const c = await content.course(env, slug, await content.refFor(env, num(x.draft)));
       const next = { ...c };
-      for (const k of ["title", "short", "tagline", "description", "field", "start", "dino"] as const) if (typeof x[k] === "string") next[k] = x[k] as string;
+      for (const k of ["title", "short", "tagline", "description", "field", "start"] as const) if (typeof x[k] === "string") next[k] = x[k] as string;
+      if (typeof x.sketch === "string") next.sketch = x.sketch as typeof next.sketch;
       if (Array.isArray(x.outcomes)) next.outcomes = x.outcomes as string[];
-      if (Array.isArray(x.parts)) next.modules = content.keepLayers(c.modules, x.parts as never);
+      if (Array.isArray(x.parts)) next.modules = content.keepExtras(c.modules, x.parts as never);
       return content.saveCourse(env, a, slug, next, num(x.draft));
     },
   },
   {
     name: "create_course",
     title: "Create a course",
-    description: "Adds a new course to a field of the library: its name and wording, what you can do at the end, what you need first, its animal, colour and cover, and a first plan of parts. It gets its page at once, marked as planned, and opens with its first written lesson. Saved as a draft.",
+    description: "Adds a new course to a field of the library: its name and wording, what you can do at the end, what you need first, its drawing, colour and cover, and a first plan of parts. It gets its page at once, marked as planned, and opens with its first written lesson. Saved as a draft.",
     role: "editor",
     input: {
       title: s("3 to 60 characters"),
@@ -262,7 +260,7 @@ const TOOLS: Tool[] = [
       position: n("Place in the library, from 1; the end if left out"),
       draft,
     },
-    required: ["title", "short", "tagline", "description", "field", "outcomes", "start", "dino", "tone", "art"],
+    required: ["title", "short", "tagline", "description", "field", "outcomes", "start", "sketch", "tone", "art"],
     run: (env, a, x) => content.createCourse(env, a, { ...(x as unknown as content.CourseInput), position: num(x.position), draft: num(x.draft) }),
   },
   {
@@ -287,7 +285,7 @@ const TOOLS: Tool[] = [
     name: "update_library",
     title: "Edit fields and goals",
     description:
-      "Changes the library's fields (the subjects courses are grouped under) or its goals (the reasons to be here on the home page, each with its courses in the order to take them). Give the whole list for whichever changes; read library_overview first. A field with courses in it can't be removed. Saved as a draft.",
+      "Changes the library's fields (the subjects courses are grouped under) or its goals (the reasons to be here on the courses page, each with its courses in the order to take them). Give the whole list for whichever changes; read library_overview first. A field with courses in it can't be removed. Saved as a draft.",
     role: "editor",
     input: {
       fields: { type: "array", description: "Every field, in order", items: { type: "object", properties: { slug: s("Lower-case, like data"), title: s("2 to 32 characters"), blurb: s("One line, 8 to 140 characters") }, required: ["slug", "title", "blurb"] } },

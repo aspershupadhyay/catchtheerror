@@ -2,7 +2,7 @@ export const meta = {
   slug: "training-models-to-reason",
   title: "How models are trained to reason step by step",
   description:
-    "A tiny model that can’t add eight digits gets every one right once it may write as it goes. Then we pay it for right answers only, and it teaches itself to.",
+    "Why writing the working gets more answers right, how paying only for right answers teaches a model to write it, and how to build a judge that’s hard to fool.",
   question: "How are models trained to work through a problem step by step?",
   answer:
     "Two things. First, let the model write its working before it answers, because each word it writes is another chance to compute. Then give it problems whose answers can be checked, and reward only the right ones. Working things out gets more of them right, so that’s what the reward teaches it to do.",
@@ -12,36 +12,21 @@ export const meta = {
     "write a judge that’s hard to fool",
   ],
   template: "idea",
-  myth: "The steps it shows you are how it got there.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Reasoning",
-  cover: { art: "page", tone: "lilac", title: "Wait, wait. Wait.", kicker: "thinking before it answers" },
+  cover: { art: "page", tone: "lilac", title: "Reasoning", kicker: "working before the answer" },
 };
 
-<Story when="22 January 2025" source="DeepSeek’s paper on R1" href="https://arxiv.org/abs/2501.12948">
-DeepSeek took a language model and gave it maths problems. They didn’t show it how to do them. A program looked at the final answer and paid it if it was right. It was also paid for keeping its thinking between two tags. That was all the teaching it got.
+Ask a small model for the last digit of eight numbers added together and it guesses. Let it write the running total as it goes and it’s right every time. A **reasoning model** is a language model that works the second way: it writes its steps before it answers, and it was trained to do that mostly by being paid for right answers.
 
-On a hard contest for American school students, it went from 16% to 78%. Its answers had grown longer and longer, and nobody had asked for that either. In the middle of one, it stopped: “Wait, wait. Wait. That’s an aha moment I can flag here.” Then it went back and checked its work.
-</Story>
+## Writing the steps gives a model more room to compute
 
-Nobody paid it for checking. Nobody paid it for length. So where did those come from? You can find out with a model small enough to train in a minute.
+A model does the same amount of work for every token, however hard the question. Asked for 7 + 5, one token is plenty. Asked for the last digit of 1 + 9 + 1 + 0 + 1 + 8 + 2 + 8, it still has only one token’s worth of computing before it has to answer.
 
-<Guess
-  question="Start with something simpler. In 2022, researchers gave GPT-3 a set of school sums told as stories, and it got 18% right. Then they put five words in front of its answer: “Let’s think step by step.” What did it get?"
-  min={0}
-  max={100}
-  answer={79}
-  unit="%"
-  explain="Same model, same sums, no training at all. Five words took it from 17.7% to 78.7%. It could do them all along. It just hadn’t been given anywhere to do them."
-/>
-
-## Why writing the steps helps
-
-A model does the same amount of work for every token, however hard the question. Ask *What’s 7 + 5?* and one token is plenty. Ask for the last digit of 1 + 9 + 1 + 0 + 1 + 8 + 2 + 8, and it still has only one token’s worth of thinking before it has to speak.
-
-Unless it can write. Then each step gets a token of its own, and each token can read what came before. That’s called a **chain of thought**.
+If it writes, each step gets a token of its own, and each token can read what came before. That’s called a **chain of thought**.
 
 <Compare>
 <Side title="Straight to the answer">
@@ -76,14 +61,18 @@ Those are real. We trained the same small transformer twice on the same rows of 
   y="% right"
   from={0}
   to={100}
-  caption="The dashed line is the one that writes its steps. It was at 100% by step 250 for every length. It’s also marked on each step it writes, which gives it more to learn from."
+  caption="The line that stays put is the model that writes its steps. It was at 100% by step 250 for every length. It’s also marked on each step it writes, which gives it more to learn from."
 />
 
-## Reward only the right answers
+It works on big models with no training at all. In 2022 researchers gave GPT-3 a set of school sums told as stories, and it got 18% right. Adding five words that told it to think step by step took it to 79%. It could do the sums all along, and hadn’t been given anywhere to do them.
 
-In that experiment we showed one of them how to write its working. DeepSeek didn’t. Its prompt said to think first and then answer, and never said how. So here’s theirs in miniature.
+A reasoning model charges you for the thinking, and you wait for it. That’s worth it when the work has several steps that depend on each other: a tricky bug, a schedule with clashes, a contract checked against six rules. For looking something up or sorting an email, a plain model is quicker, cheaper and usually as good.
 
-We trained our small transformer on rows of six digits, nine tenths of them answered straight and one tenth with the working. So it *can* write steps, but it hardly ever does. When it doesn’t, it’s guessing. Then we did what DeepSeek did. It writes, a program looks at the last digit, and it’s paid 1 if that’s right. Nothing else.
+## Pay for right answers and the steps come by themselves
+
+In that experiment we showed one of the models how to write its working. DeepSeek trained a full-size model without doing that. It gave the model maths problems, told it to think and then answer, and let a program check the final answer. A right one was paid, and nobody showed it how to get there. On a hard contest for school students it went from 16% to 78%.
+
+Here’s that in miniature. We trained our small transformer on rows of six digits, nine tenths of them answered straight and one tenth with the working. So it can write steps, and it hardly ever does. When it doesn’t, it’s guessing. Then we let it write, had a program look at the last digit, and paid it 1 if that was right.
 
 <LineChart
   label="Paid for right answers, and nothing else"
@@ -96,20 +85,20 @@ We trained our small transformer on rows of six digits, nine tenths of them answ
   digits={0}
   from={0}
   to={110}
-  caption="Trained with the policy gradient from earlier in this part. Its answers grew from 2.5 symbols to 7.8, on average."
+  caption="Trained with a plain policy gradient. Its answers grew from 2.5 symbols to 7.8, on average."
 />
 
-It taught itself to show its working. There’s no mystery in it. The answers with steps were right more often, so they got paid more often, so there were more of them next time. That’s all a [policy gradient](/learn/ai/policy-gradients) ever does, and here, for once, the reward and the thing you wanted are the same.
+It taught itself to show its working. The answers with steps were right more often, so they got paid more often, so there were more of them next time. That’s all a [policy gradient](/learn/ai/policy-gradients) ever does, and this time the reward and the thing you wanted are the same.
 
-It also shows you the limit. The reward didn’t invent steps. It found them, because about one time in twelve the model already wrote some. The same goes for the big one: a team that looked at DeepSeek’s model from before the training found it already had “aha moments”, picked up from reading people who’d stopped to think. The training made them common.
+The reward didn’t invent the steps. About one answer in twelve already had them, and the reward found those and made them common. A big model starts the same way: it has read plenty of people stopping to check their work, so it already does it now and then.
 
-<Key>Writing the steps gives a model more room to compute. Paying only for right answers teaches it to use the room.</Key>
+DeepSeek’s model also wrote longer and longer answers, though the reward knew nothing about length. The longer ones were right more often. Keep an eye on it all the same. If the answers keep growing and the score stops, you’re paying for words that don’t help.
 
 ## Write a judge that’s hard to fool
 
-This works because an answer like 30 is right or it isn’t, which makes it a **verifiable reward**. A sum can be checked, and so can code, by running it. Nobody can check “write me a kind letter” that way, which is why those are still trained on [people’s preferences](/learn/ai/learning-from-human-feedback).
+This works because an answer like 30 is right or it isn’t, which makes it a **verifiable reward**. A sum can be checked, and so can code, by running it. A kind letter can’t, which is why those are still trained on [people’s preferences](/learn/ai/learning-from-human-feedback).
 
-The judge can be a few lines. It has to be careful ones:
+The judge can be a few lines, as long as they’re careful ones:
 
 ```python file=check.py mark=5
 import re
@@ -135,32 +124,14 @@ for reply in replies:
 0.0 Answer: 28. Answer: 29. Answer: 30. Answer: 31
 ```
 
-The lit line pays only if there’s exactly one answer and it’s right. The second reply gets full marks with no working, because the judge never reads the working. The third is charming and gets nothing. The fourth is the clever one. It’s what a model learns to write if you only check that the right number is in there somewhere.
+The marked line pays only if there’s exactly one answer and it’s right. The fourth reply shows why. It’s what a model learns to write if you only check that the right number is in there somewhere.
 
-<Mistake title="“The steps it shows you are how it got there.”">
-In our small model they have to be, because take them away and it’s guessing. In a big one, people argue about it, and the evidence isn’t comforting. In 2025 Anthropic slipped hints to models and looked at whether the written reasoning owned up to using them. Claude 3.7 Sonnet did 25% of the time, and DeepSeek R1 did 39%. The rest of the time it gave a tidy argument and left the hint out. The steps help it get the answer, but they aren’t a reliable account of how it got there.
-</Mistake>
+You can use the same trick without training anything. Ask any model for its final answer on a line by itself, in a fixed form. Then your own program can check it, and you can count how often it’s right.
 
-<AtWork>
-A reasoning model charges you for the thinking, and you wait for it. It’s worth it when the work has several steps that depend on each other: a tricky bug, a schedule with clashes, a contract checked against six rules. For looking something up or sorting an email, a plain model is quicker, cheaper and usually as good.
+## The steps it shows aren’t always how it got there
 
-Whichever you use, ask for the final answer on a line by itself, in a fixed form. Then your own program can check it, and you can count how often it’s right.
-</AtWork>
+Look at the second reply again. It got full marks with no working, because the judge never reads the working. Nothing in the training keeps the steps honest.
 
-<Quiz
-  question="You train a model with a reward for correct final answers. After a while its answers are twice as long. What’s the likeliest reason?"
-  options={[
-    "The reward pays by the word",
-    "The longer answers were right more often, so they became commoner",
-    "It has learned that people trust long answers",
-  ]}
-  answer={1}
-  explain="Nothing in this reward knows about length or about people. It’s worth checking, though. If the answers keep growing and the score stops, you’re paying for words that don’t help."
-/>
+In our small model the steps have to be real, because take them away and it’s guessing. In a big one they needn’t be. When people have slipped a model a hint and then read its reasoning, it often used the hint, gave a tidy argument, and left the hint out. The steps help it get the answer, and they aren’t a reliable account of how.
 
-<Sources>
-- DeepSeek, [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948) (2025): the reward, the contest scores and the “Wait, wait. Wait.”
-- Takeshi Kojima and others, [Large Language Models are Zero-Shot Reasoners](https://arxiv.org/abs/2205.11916) (2022): the five words, and 17.7% to 78.7% on a set called MultiArith.
-- Zichen Liu and others, [Understanding R1-Zero-Like Training](https://arxiv.org/abs/2503.20783) (2025): aha moments from before the training.
-- Yanda Chen and others, Anthropic, [Reasoning Models Don’t Always Say What They Think](https://arxiv.org/abs/2505.05410) (2025): the hints, the 25% and the 39%.
-</Sources>
+Every row in our experiment was about as hard as the next, so it was fair to compare each answer with the average of the batch. Real questions aren’t like that. A right answer to an easy one beats the average without teaching much, and a good try at a hard one can still come out below it. To learn from a mix, a model needs its answers compared with other answers to the same question.

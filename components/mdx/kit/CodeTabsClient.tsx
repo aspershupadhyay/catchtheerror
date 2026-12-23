@@ -23,7 +23,7 @@ export default function CodeTabsClient({
   };
   return (
     <figure className="code" data-kind="tabs">
-      <figcaption className="flex h-10 items-stretch gap-1 border-b border-white/10 pl-2 pr-1.5">
+      <figcaption className="flex h-10 items-stretch gap-1 border-b border-line pl-2 pr-1.5">
         <div role="tablist" aria-label="Versions of this example" className="flex min-w-0 items-stretch overflow-x-auto">
           {labels.map((l, i) => (
             <button

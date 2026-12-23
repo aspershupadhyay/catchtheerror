@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
-import copy from "@/content/dig.json";
+import copy from "@/content/words.json";
 import { Tool } from "../parts";
 
 export type Part = { name: string; note?: string; key?: boolean; bad?: boolean };

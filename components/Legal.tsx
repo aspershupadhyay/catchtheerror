@@ -8,9 +8,9 @@ export const EMAIL = "hello@catchtheerror.com";
 
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   return (
-    <section className="wrap plain">
+    <section className="wrap top">
       <div className="max-w-[44rem]">
-        <h1 className="head text-h1">{title}</h1>
+        <h1>{title}</h1>
         <p className="mt-4 text-lede">Last updated {updated}</p>
         <div className="prose mt-10 [&>:first-child]:mt-0">{children}</div>
         <nav aria-label="Legal" className="mt-10 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-2">

@@ -2,38 +2,27 @@ export const meta = {
   slug: "what-a-network-sees",
   title: "How to see what a neural network is looking at",
   description:
-    "Cover the wolf in a photo and a network still names eight things from the snow. Three ways to find out what an image model is really looking at.",
+    "Cover up part of a photo, draw the first layer’s weights, and listen to one layer while it runs. How to catch a model using the wrong clue.",
   question: "What is each layer actually looking for?",
   answer:
     "The first layer looks for edges and patches of colour, the middle ones for textures, and later ones for parts of things, such as eyes and noses, along with whatever tends to be around them. You can check by drawing its weights, listening in on a layer, or covering up part of the picture.",
   learn: [
-    "draw what the first layer looks for, straight from its weights",
+    "read what the first layer looks for, straight from its weights",
     "listen in on any layer with a PyTorch hook",
     "find out if a model is looking at the thing or at the background",
   ],
   template: "idea",
-  myth: "If it gets the right answer, it’s looking at the right thing.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "What a network sees",
   cover: { art: "pieces", tone: "lilac", title: "What it sees", kicker: "wolf, or snow?" },
 };
 
-<Story when="February 2016" source="Ribeiro, Singh and Guestrin" href="https://arxiv.org/abs/1602.04938">
-Three researchers at the University of Washington showed 27 graduate students a program that told wolves from huskies. All 27 had taken a course in machine learning. They saw ten of its answers, eight of them right, and were asked if they’d trust it. Ten said yes.
+Cover part of a photo with a grey square, ask the network again, and you find out whether it was using that part. This is an **occlusion test**, and it’s the quickest way to see what an image network is looking at. Sometimes that’s the background.
 
-Then they were shown which part of each photo it had used. It was the snow. Every wolf it had learned from was standing in some, and no husky was. The researchers had set it up that way on purpose, to see who’d notice.
-</Story>
-
-A network picks its own clues, and it doesn’t tell you what they are. You have to go and look. There are a few good ways of doing that, and we’ll start with a wolf.
-
-<Guess
-  question="We gave ResNet-18 a photo of a real wolf on a frozen pond. It couldn’t decide which dog it was. Then we covered the whole animal with a grey square and asked again. What does it say?"
-  options={["Still some kind of dog", "No idea: nothing over 5%", "Skis, a snowmobile and a dog sled"]}
-  answer={2}
-  explain="There are 1,000 things it could have said. Its first eight answers all belong in snow."
-/>
+We gave ResNet-18, which knows 1,000 kinds of thing, a photo of a real wolf on a frozen pond. It couldn’t decide which dog it was. Then we covered the whole animal.
 
 <Photos
   label="With the wolf, and without it"
@@ -41,13 +30,15 @@ A network picks its own clues, and it doesn’t tell you what they are. You have
     { src: "/lessons/what-a-network-sees-ice.webp", alt: "A small dark wolf standing on a wide frozen pond", w: 288, h: 288, note: "Scottish deerhound 14%, Chesapeake Bay retriever 13%, Irish wolfhound 9%" },
     { src: "/lessons/what-a-network-sees-ice-covered.webp", alt: "The same frozen pond with a plain grey square where the wolf was", w: 288, h: 288, note: "Ski 13%, snowmobile 9%, alp 8%, dog sled 8%, snowplough 5%, shovel 4%, ice bear 4%, Arctic fox 4%" },
   ]}
-  caption="Nobody taught it the word “snow”. It isn’t one of the 1,000 kinds. It noticed that skis and shovels come with a white background."
-  source="photo by Josh Spice, US National Park Service (public domain); answers from ResNet-18"
+  caption="“Snow” isn’t one of the 1,000 kinds it was taught. It noticed that skis and shovels come with a white background."
+  credit="Josh Spice, US National Park Service, public domain"
 />
+
+With no animal in the picture, its first eight answers all belong in snow.
 
 ## Cover part of the picture and see what changes
 
-That trick is called an **occlusion test**, and it works on any model, even one you can’t open. Slide a grey square over the picture, one place at a time, and write down how far the right answer drops. Where it drops a lot, the model was looking.
+You can be more exact than one big square. Slide a small one over the picture, one place at a time, and write down how far the right answer drops. Where it drops a lot, the model was looking. It works on any model, even one you can’t open.
 
 <Photos
   label="Where it looks for the wolf"
@@ -55,15 +46,25 @@ That trick is called an **occlusion test**, and it works on any model, even one 
     { src: "/lessons/what-a-network-sees-wolf.webp", alt: "A grey wolf standing on dry grass beside a small pine tree", w: 288, h: 288, note: "“Timber wolf”, 53%" },
     { src: "/lessons/what-a-network-sees-wolf-lit.webp", alt: "The same photo, dark except for the middle of the wolf’s body and its hind legs", w: 288, h: 288, note: "Bright where covering it up costs the most" },
   ]}
-  caption="100 squares, one at a time. Cover the wolf’s back and it falls from 53% to 9%, and “Eskimo dog” takes over. Cover the tree and it gets surer that it’s a wolf."
-  source="photo by Neal Herbert, US National Park Service (public domain)"
+  caption="We tried 100 squares, one at a time. Cover the wolf’s back and it falls from 53% to 9%, and “Eskimo dog” takes over. Cover the tree and it gets surer that it’s a wolf."
+  credit="Neal Herbert, US National Park Service, public domain"
 />
 
-Same network, and this time it’s looking at the animal. It has learned what a wolf looks like, *and* what tends to turn up in snow. Which one it leans on depends on the photo.
+It’s the same network, and this time it’s looking at the animal. It has learned what a wolf looks like, and also what tends to turn up in snow. Which one it leans on depends on the photo.
+
+## A right answer can come from the wrong clue
+
+It’s easy to believe that a model with a good score is looking at the right thing. A test score only says that its clues worked on those photos. If all your photos have the same clue in them, the test has it too. A clue like that is called a **shortcut**, or a **spurious correlation**.
+
+Researchers once built one on purpose. They trained a program to tell wolves from huskies on photos where every wolf stood in snow and no husky did. They showed ten of its answers, eight of them right, to 27 students who had all taken a course in machine learning, and ten said they’d trust it. Then the students saw that it had been using the snow, and only three still did.
+
+Say your model sorts photos of parts on an assembly line into “good” and “cracked”, and it’s right 97% of the time. You cover the part itself with a grey square and it’s still right 95% of the time. It can’t be finding cracks in a part it can’t see. Perhaps the cracked ones were photographed on another day, or on another table. More training on the same photos will only make it surer of the wrong clue.
+
+So before an image model goes near a customer, take 20 photos it gets right and hide the thing it’s supposed to be looking at. If the answer doesn’t change, it was using something else, such as a ruler, a watermark or the lighting in your office. Then collect photos where the clue and the thing come apart, like huskies in snow and wolves on grass. Ten of those tell you more than another thousand of the usual kind.
 
 ## The first layer finds edges and colours
 
-Now open it up. The first layer is 64 [small windows](/learn/ai/convolutions), each one 7 pixels by 7, that slide over the photo. Their weights are numbers for red, green and blue, so you can simply draw them.
+You can also open the network up and look at its weights. The first layer of ResNet-18 is 64 [small windows](/learn/ai/convolutions), each 7 pixels by 7, that slide over the photo. Their weights are numbers for red, green and blue, so you can simply draw them.
 
 <Photos
   label="All 64 windows in ResNet-18’s first layer"
@@ -71,13 +72,13 @@ Now open it up. The first layer is 64 [small windows](/learn/ai/convolutions), e
   items={[
     { src: "/lessons/what-a-network-sees-filters.webp", alt: "A grid of 64 tiny squares. About half are striped at different angles, and the rest are soft blobs of one colour or one colour next to another", w: 65, h: 65, note: "Stripes look for an edge at that angle. Blobs look for a colour." },
   ]}
-  caption="It started as random speckle. Nobody asked for stripes. They turned up because edges help with all 1,000 answers."
+  caption="It started as random speckle. The stripes turned up in training, because edges help with all 1,000 answers."
 />
 
-Try three of them. These are the real weights, turned to grey and rounded.
+Try three of them on a small outline of a stegosaurus. These are the real weights, turned to grey and rounded.
 
 <Convolve
-  label="ResNet-18’s own windows on a tiny stegosaurus"
+  label="Three of ResNet-18’s own windows"
   image={["0000000900000000","0000009990000000","0009099999090000","0099999999999000","0009999999999900","0099999999999990","9999999999999999","9909999999999900","9999999999999000","0000999009990000","0000990000990000","0000990000990000","0000990000990000","0000990000990000","0000000000000000"]}
   kernels={[
     { name: "window 45", grid: [[0,0,-0.4,0.2,0.4,0,-0.1],[0.1,-0.1,-0.6,0.7,0.7,-0.2,-0.2],[0,-0.2,-0.7,0.9,0.7,-0.5,-0.2],[0,-0.2,-0.5,1.0,0.6,-0.6,-0.2],[0,-0.2,-0.3,0.7,0.2,-0.5,-0.1],[0,-0.1,-0.1,0.4,0,-0.2,0.1],[0,0,0.1,0.2,0,0,0.1]] },
@@ -91,7 +92,7 @@ Train a different network on different photos and you’ll get much the same str
 
 ## Later layers find textures, then parts
 
-From the second layer on, the weights don’t line up with colours any more, so drawing them shows you nothing. Ask a different question: what picture would please this one part the most? Start from random speckle, and keep nudging the pixels towards whatever makes it louder. That’s called **feature visualization**.
+From the second layer on, the weights don’t line up with colours any more, so drawing them shows you nothing. Ask instead what picture would please one part the most. Start from random speckle, and keep nudging the pixels towards whatever makes that part louder. This is called **feature visualization**.
 
 <Photos
   label="What four parts of a network would most like to see"
@@ -101,10 +102,14 @@ From the second layer on, the weights don’t line up with colours any more, so 
     { src: "/lessons/what-a-network-sees-shiny.webp", alt: "Strings of dark shiny beads, a little like beetles", w: 192, h: 192, note: "Further: round, dark and shiny" },
     { src: "/lessons/what-a-network-sees-fur.webp", alt: "Something like several furry animals, with eyes and dark noses, melting into each other", w: 192, h: 192, note: "Halfway in: fur, eyes, noses" },
   ]}
-  caption="Drawn from nothing, from four layers of GoogLeNet, because its pictures come out clearer than ResNet’s. Each layer works on what the one before it found, so the patterns get bigger and stranger."
+  caption="We drew these from nothing, using four layers of GoogLeNet, because its pictures come out clearer than ResNet’s. Each layer works on what the one before it found, so the patterns get bigger and stranger."
 />
 
-Those names are ours. It’s easy to look at the last picture and say “that’s the fur part”. So check. A **hook** is a function that PyTorch calls every time a layer runs, so you can listen in. Here `made` is what the layer gave out, 300 is the map (or **channel**) that the fur drawing came from, and `max` finds its strongest answer, or **activation**, anywhere in the photo:
+Those names are ours, and a name like “the fur part” is a guess until you’ve tested it.
+
+## Listen to one layer with a hook
+
+To test it, listen in while the network runs. A **hook** is a function that PyTorch calls every time a layer runs. Here `made` is what the layer gave out, 300 is the map (or **channel**) that the fur drawing came from, and `max` finds its strongest answer, or **activation**, anywhere in the photo. The three pictures are the fur drawing, the wolf on the grass, and the pond with its wolf covered up.
 
 ```python file=listen.py mark=9-11
 import torch
@@ -133,37 +138,6 @@ wolf: 2.5
 ice-covered: 1.4
 ```
 
-Its own drawing sends it wild. Our wolf, who is mostly fur, hardly wakes it: that’s closer to what empty ice does than to its own drawing. So it isn’t the fur part. We tried it on 300 photos of ten different things, and the eight that woke it most were all spaniels, the only dogs in there. So it likes something about dogs that this wolf hasn’t got, and we’d have put the wrong name on it.
+Its own drawing sets it off. The wolf, which is mostly fur, hardly wakes it: 2.5 is much closer to what empty ice does than to the drawing’s 14.9. So it isn’t the fur part. We tried it on 300 photos of ten different things, and the eight that woke it most were all spaniels, the only dogs in there. It likes something about dogs that this wolf hasn’t got, and we’d have put the wrong name on it.
 
-<Key>Early layers look for edges and colours, middle ones for textures, and later ones for parts of things. What you think a part is looking for is a guess until you’ve tested it.</Key>
-
-<Mistake title="“If it gets the right answer, it’s looking at the right thing.”">
-The husky program was right eight times out of ten, on snow. A test score can’t tell you which clue was used, only that it worked on those photos. If all your photos have the same clue in them, the test has it too. A clue like that is called a **shortcut**, or a **spurious correlation**.
-</Mistake>
-
-In the experiment, 12 of the 27 students thought of the snow before they were shown. Afterwards it was 25, and only three still trusted the program.
-
-<AtWork>
-Before an image model goes anywhere near a customer, somebody should spend an hour covering things up. Take 20 photos it gets right and hide the thing it’s supposed to be looking at. If the answer doesn’t change, it was looking at something else, such as a ruler, a watermark, or the lighting in your office.
-
-Then collect photos where the clue and the thing come apart: huskies in snow, wolves on grass. Ten of those tell you more than another thousand of the usual kind.
-</AtWork>
-
-<Quiz
-  question="A model sorts photos of parts on an assembly line into “good” and “cracked”, and it’s right 97% of the time. You cover the part itself with a grey square and it’s still right 95% of the time. What do you do?"
-  options={[
-    "Ship it: it copes even when it can’t see properly",
-    "Find out what else is different about the photos of cracked parts",
-    "Train it for longer so it reaches 99%",
-  ]}
-  answer={1}
-  explain="It can’t be finding cracks in a part it can’t see. Perhaps the cracked ones were photographed on another day, or on another table. More training on the same photos will only make it surer of the wrong clue."
-/>
-
-<Sources>
-- Marco Tulio Ribeiro, Sameer Singh and Carlos Guestrin, [“Why Should I Trust You?”](https://arxiv.org/abs/1602.04938) (2016): the wolves, the huskies, the snow, and the 27 students (section 6.4).
-- Matthew Zeiler and Rob Fergus, [Visualizing and Understanding Convolutional Networks](https://arxiv.org/abs/1311.2901) (2013): covering up part of a photo with a grey square, and what each layer looks for.
-- Chris Olah, Alexander Mordvintsev and Ludwig Schubert, [Feature Visualization](https://distill.pub/2017/feature-visualization/) (2017): drawing what a part would most like to see, and how to do it well.
-- Jason Yosinski and others, [How transferable are features in deep neural networks?](https://arxiv.org/abs/1411.1792) (2014): the same first layer turns up whatever you train on.
-- US National Park Service: [the wolf on the ice](https://commons.wikimedia.org/wiki/File:A_lone_wolf_near_the_frozen_Blacktail_Ponds_(49705996996).jpg) and [the wolf on the grass](https://commons.wikimedia.org/wiki/File:Alpha_male,_Canyon_Pack_(27123993320).jpg), both from Yellowstone and in the public domain. The other pictures and the numbers are ours.
-</Sources>
+A hook gives you one number for one part, and a layer has hundreds of parts. To see what a whole layer makes of a photo, you have to turn the question round: change the photo until the layer gets louder, and look at what appears.

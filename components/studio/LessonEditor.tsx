@@ -25,7 +25,6 @@ const empty = (title = "", question = ""): Meta => ({
   answer: "",
   learn: ["", ""],
   template: "idea",
-  myth: "",
   minutes: 5,
   level: "Starter",
 });
@@ -136,7 +135,7 @@ export default function LessonEditor() {
     setBusy(true);
     clear();
     try {
-      const m = { title: meta.title, short: meta.short, description: meta.description, seo: meta.seo ?? "", question: meta.question, answer: meta.answer, learn: meta.learn, template: meta.template, myth: meta.myth, minutes: Number(meta.minutes), level: meta.level, ...(meta.cover?.title ? { cover: meta.cover } : {}) };
+      const m = { title: meta.title, short: meta.short, description: meta.description, seo: meta.seo ?? "", question: meta.question, answer: meta.answer, learn: meta.learn, template: meta.template, minutes: Number(meta.minutes), level: meta.level, ...(meta.cover?.title ? { cover: meta.cover } : {}) };
       const r = isNew
         ? await api<{ draft: number }>("lesson/write", { course: where?.course.slug, part: where?.part, meta: { ...m, slug: meta.slug || undefined }, body, replace: where?.slot || undefined, draft: draft ?? undefined })
         : await api<{ draft: number }>("lesson/update", { slug, meta: m, body, draft: draft ?? undefined });
@@ -245,20 +244,9 @@ export default function LessonEditor() {
               placeholder="What does the reader want to know?"
               className="field-sizing-content mt-2 block w-full resize-none bg-transparent text-xl leading-snug tracking-snug text-paper-ink outline-none placeholder:text-[color:var(--tone-deep)] placeholder:opacity-50"
             />
-            <div className="mt-4 flex flex-col gap-1 border-t border-[color:var(--tone-deep)]/25 pt-3 text-sm text-[color:var(--tone-deep)] sm:flex-row sm:items-baseline sm:gap-2">
-              <span className="shrink-0">The common belief:</span>
-              <textarea
-                rows={1}
-                aria-label="The common belief this lesson corrects"
-                value={meta.myth}
-                onChange={(e) => set({ myth: e.target.value })}
-                placeholder="“What most people think.”"
-                className="field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-paper-ink line-through decoration-red decoration-[1.5px] outline-none placeholder:text-[color:var(--tone-deep)] placeholder:no-underline placeholder:opacity-50"
-              />
-            </div>
           </figure>
 
-          <Field label="The short answer" hint="One tap from the top of the lesson, and what search engines and AI assistants quote." count={meta.answer.length} max={320} className="mt-6">
+          <Field label="The short answer" hint="For search engines and AI assistants. Readers don’t see it." count={meta.answer.length} max={320} className="mt-6">
             {(id, d) => <TextArea id={id} rows={2} value={meta.answer} onChange={(e) => set({ answer: e.target.value })} aria-describedby={d} className="field-sizing-content" placeholder="The answer to the question, in a sentence or two." />}
           </Field>
           <fieldset className="mt-6">
@@ -333,8 +321,8 @@ export default function LessonEditor() {
             <p className="label text-ink">Settings</p>
             <Field label="Kind of lesson" hint={TEMPLATES[meta.template].use}>
               {(id, d) => (
-                <Select id={id} value={meta.template} disabled={!!meta.play} onChange={(e) => kind(e.target.value as Template)} aria-describedby={d}>
-                  {TEMPLATE_NAMES.filter((k) => k !== "play" || meta.play).map((k) => (
+                <Select id={id} value={meta.template} onChange={(e) => kind(e.target.value as Template)} aria-describedby={d}>
+                  {TEMPLATE_NAMES.map((k) => (
                     <option key={k} value={k}>
                       {TEMPLATES[k].name}
                     </option>
@@ -370,7 +358,7 @@ export default function LessonEditor() {
               <dl className="grid gap-1.5 font-mono text-2xs uppercase tracking-label">
                 <Leader k="Address" v={<span className="normal-case">/learn/{where?.course.slug}/{slug}</span>} />
                 <Leader k="Published" v={meta.published ?? "–"} />
-                <Leader k="Sources" v={stats.sources} />
+                <Leader k="Drawings" v={stats.visuals + stats.labs} />
               </dl>
             )}
           </section>

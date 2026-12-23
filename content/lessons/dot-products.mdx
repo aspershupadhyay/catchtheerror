@@ -2,7 +2,7 @@ export const meta = {
   slug: "dot-products",
   title: "Dot products: how AI measures similarity",
   description:
-    "Multiply two lists number by number, add it up, and you know how alike they are. It runs search and face matching, and it can’t tell you when nothing matches.",
+    "Multiply two lists in pairs and add up the results. Work one out by hand, build a search that goes by meaning, and see why the best match can still be wrong.",
   question: "How can one number say how alike two things are?",
   answer:
     "Turn both things into vectors, multiply them number by number and add up the results. Where they agree the sum grows, and where they disagree it shrinks. Divide by the two lengths and you get cosine similarity, from −1 for opposites to 1 for the same direction.",
@@ -12,39 +12,26 @@ export const meta = {
     "explain why the best match can still be wrong",
   ],
   template: "idea",
-  myth: "A high score means it’s a match.",
-  minutes: 7,
+  minutes: 5,
   level: "Starter",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Dot products",
   cover: { art: "network", tone: "clay", title: "Dot products", kicker: "how alike, in one number" },
 };
 
-<Story when="9 January 2020" source="Williams v. City of Detroit, the case file" href="https://www.aclu.org/cases/williams-v-city-of-detroit-face-recognition-false-arrest">
-Robert Williams drove home from work to a suburb of Detroit, and police arrested him on his own drive, in front of his wife and his two daughters, who were five and two. He was locked up for about 30 hours. They said he had stolen watches from a shop.
+Search, face matching and “customers also liked” all have to decide how alike two things are. They turn each one into a [vector](/learn/ai/vectors) and take the **dot product** of the two: multiply them number by number and add up the results. The more the two lists agree, the bigger the total.
 
-He hadn’t. When it happened, his lawyers later told the court, he’d been driving home from work. A face search had been given a blurry picture from the shop’s camera, and it had come back with a list of faces that looked similar. His was on it.
-</Story>
+## Multiply in pairs, then add it all up
 
-A program can’t look at two faces and see. It turns each face into a [vector](/learn/ai/vectors) and works out one number that says how alike the two vectors are. That number is a **dot product**, or something very close to one. It’s one of the most useful sums in computing, and it’s easy to read more into it than it says.
-
-<Guess
-  question="A face search compares one picture with 49 million photos and is set to show the most alike. The person in the picture isn’t in the collection at all. What comes back?"
-  options={["Nothing", "The most alike faces, as usual", "An error"]}
-  answer={1}
-  explain="Every photo gets a score, so some photo always has the highest. The sum has no way to say “none of these”. Somebody has to add that, by deciding how high a score has to be before it counts."
-/>
-
-## How to work out a dot product
-
-Take the first number of each and multiply them. Do the same with the second numbers. Add it all up.
+Take the first number of each and multiply them. Do the same with the second numbers, and so on down the list. For [4, 1] and [2, 3] that’s 4 × 2 + 1 × 3 = 11.
 
 <Formula
   tex="a \cdot b = \class{k1}{a_1 b_1} + \class{k2}{a_2 b_2} + \dots"
   keys={["How much they agree about the first direction.", "How much they agree about the second. And so on, down the list."]}
 />
 
-If both vectors go the same way in some direction, that piece is positive and the total goes up. If one goes left where the other goes right, the piece is negative and the total comes down. So the sum is a vote on whether they agree. For the two arrows below, [4, 1] and [2, 3], it’s 4 × 2 + 1 × 3 = 11.
+If both vectors go the same way in some direction, that piece is positive and the total goes up. If one goes left where the other goes right, the piece is negative and the total comes down. So the total is a vote on whether they agree.
 
 <Arrows
   label="Swing one arrow round the other"
@@ -52,16 +39,20 @@ If both vectors go the same way in some direction, that piece is positive and th
   b={[2, 3]}
   names={["a", "b"]}
   show="dot"
-  caption="The yellow line is the shadow b drops on a. Turn b away until the shadow is gone and the dot product is 0. Keep going and it’s negative."
+  caption="Turn b away from a and the dot product falls. At a right angle it’s 0. Keep going and it’s negative."
 />
 
-A long arrow gets a bigger total just by being long. To compare directions only, divide by both lengths. That’s **cosine similarity**, the second number in the tool: 1 for the same way, 0 for a right angle, −1 for opposites. These two are 4.12 and 3.61 long, by Pythagoras, so it’s 11 ÷ (4.12 × 3.61) = 0.74. Stretch an arrow without turning it and watch which number moves.
+You’ve met this sum before. A [neuron](/learn/ai/single-neuron) multiplies its inputs by its weights and adds them up, so the first thing it asks is how much the input looks like its weights.
 
-You’ve met this sum before, too. A [neuron](/learn/ai/single-neuron) multiplies its inputs by its weights and adds them up. So a neuron’s first question is “how much does this look like my weights?”
+## Divide by the lengths to compare directions only
+
+A long arrow gets a bigger total just by being long. Take a shop with made-up vectors of two numbers each. You’re looking at a product at [3, 1]. Another one exactly like it, also at [3, 1], scores 3 × 3 + 1 × 1 = 10. A bestseller at [6, 8] points somewhere else and scores 26. Popular things often end up with long vectors, and that’s how the same three bestsellers turn up next to everything from kettles to socks.
+
+Divide by both lengths and it’s fair again. That’s **cosine similarity**, the second number in the tool above: 1 for the same direction, 0 for a right angle, −1 for opposites. The twin now gets 10 ÷ (3.16 × 3.16), which is 1, and the bestseller gets 26 ÷ (3.16 × 10), which is 0.82. Go back and stretch an arrow without turning it, and watch which of the two numbers moves.
 
 ## Compare sentences by their meaning
 
-Counting letters says nothing about what a word means. But a network can be trained to turn a sentence into a vector so that sentences about the same thing point the same way. Such a vector is called an <Term id="embedding">embedding</Term>, and this small free model makes them 384 numbers long.
+To compare sentences you need vectors that carry some meaning, and counting letters won’t give you that. A network can be trained to turn a sentence into a vector so that sentences about the same thing point the same way. Such a vector is called an <Term id="embedding">embedding</Term>, and this small free model makes them 384 numbers long.
 
 ```python file=vectors.py mark=13
 import torch
@@ -79,7 +70,9 @@ def vectors(texts):
     return total / total.norm(dim=1, keepdim=True)
 ```
 
-The model gives a vector for each word. The line with `attention_mask` adds them up and skips the padding, the blanks that make short sentences as long as the longest. The last line makes every arrow exactly 1 long, so a plain dot product is already the cosine. We gave it five facts about dinosaurs, asked four questions, and took the fact with the highest score each time.
+The model gives a vector for each word. The line with `attention_mask` adds them up and skips the padding, the blanks that make short sentences as long as the longest. The marked line makes every arrow exactly 1 long, so a plain dot product is already the cosine.
+
+We gave it five facts, asked four questions, and took the fact with the highest score each time.
 
 ```python file=search.py after=vectors.py mark=12
 facts = """Tyrannosaurus had the strongest bite of any land animal.
@@ -105,60 +98,16 @@ for q in asked:
 0.02  Stegosaurus    How do I reset my password?
 ```
 
-The `@` does five dot products at once, one for each fact. The first two are right. The second is easy, since “raptor” is inside “Velociraptor”. The first shows the idea: that fact is about stripping leaves and never says “plants” or “ate”, and it came out on top anyway.
+The `@` does five dot products at once, one for each fact. The first two answers are right. The second is easy, since “raptor” is inside “Velociraptor”. The first shows the idea: that fact is about stripping leaves and never says “plants” or “ate”, and it came out on top anyway.
 
-Now look at the other two. Nothing in the list helps with a password, and Stegosaurus won all the same, with a score of 0.02. That one you could catch with a rule: ignore anything under 0.3, say. The third you couldn’t. Tyrannosaurus weighed seven tonnes, and it came out as the lightest with the best score on the page. The question is about a dinosaur and a record, and so is that fact, which is probably what the score picked up.
+## The best match can still be a bad one
 
-<Key>A dot product adds up how much two lists agree. It tells you what’s most alike, and never whether that’s good enough.</Key>
+Look at the other two questions. Nothing in the list helps with a password, and the Stegosaurus fact came first all the same, with 0.02. Every item gets a score, so some item always has the highest. The sum has no way to say “none of these”.
 
-<Mistake title="“A high score means it’s a match.”">
-It means “more alike than the others, going by whatever the vectors were trained to notice”. The best of a bad lot still comes first. And the same score can deserve more trust in one case than in another. When NIST, the American standards institute, tested face programs in 2019, it found that wrong matches were often 10 to 100 times more common for some groups of people than for others.
-</Mistake>
+You could catch that one with a cut-off score, or **threshold**: ignore anything under 0.3, say. The third you couldn’t. Tyrannosaurus weighed seven tonnes, and it came out as the lightest with the best score on the page. The question is about a dinosaur and a record, and so is that fact, which is probably what the score picked up.
 
-## How a similarity score led to a wrong arrest
+If you build one of these, you’ll be asked to choose the threshold. Don’t take 0.7 from a blog post. Scores from one model mean nothing on another, and on ours 0.7 would have thrown away every right answer. Collect fifty real questions, twenty-five your documents can answer and twenty-five they can’t, and write down the top score for each. You’ll see where the two groups part and how much they overlap. The overlap is where a person has to look, so show them the source and the score along with the answer.
 
-An expert went through the Detroit search for the court. The collection held about 49 million photos. The program was set up to give back 243 faces every time, however alike they were.
+People take a ranking for an answer, and it has done real harm. The face search that police in Detroit used compared a picture with about 49 million photos and gave back 243 faces every time, however alike they were. A man whose old licence photo came ninth was arrested for theft, and the charges were later dropped. The sum had done what it does, which is to put photos in order.
 
-<Timeline
-  label="What was done with the result"
-  rows={[
-    { when: "October 2018", what: "Watches are taken from a shop. The camera’s picture is poor." },
-    { when: "March 2019", what: "The search returns its usual 243 faces. An old licence photo of Mr Williams is ninth. His current licence photo isn’t on the list." },
-    { when: "The same day", what: "A second program doesn’t list him, and a third finds nobody. An analyst picks him out by eye, and a supervisor agrees four minutes later.", bad: true },
-    { when: "July 2019", what: "His photo goes into a line-up, shown to somebody who had only seen the video." },
-    { when: "January 2020", what: "He’s arrested. The charges are later dropped." },
-    { when: "June 2024", what: "Detroit settles. Its police may no longer arrest anybody on a face search alone." },
-  ]}
-  caption="From the expert’s report and the settlement."
-/>
-
-The sum did what it does: it ranked photos. People treated the ranking as an answer, one after another, and by his account nobody checked where he’d been that day. He was the first person publicly known to have been arrested over a wrong face match. By 2024 there were three known cases in Detroit, and all three people were Black.
-
-“How does one explain to two little girls that a computer got it wrong, but the police listened to it anyway?” he said afterwards.
-
-<AtWork>
-If you build a search or a “customers also liked”, you’ll be asked for a cut-off score, or **threshold**. Don’t take 0.7 from a blog post. Scores from one model mean nothing on another, and on ours 0.7 would have thrown away every right answer.
-
-Collect fifty real questions: twenty-five your documents can answer and twenty-five they can’t. Write down the top score for each. You’ll see where the two groups part, and how much they overlap. The overlap is where a person has to look, so show them the source and the score and never only the answer.
-</AtWork>
-
-<Quiz
-  question="A shop’s “similar products” list uses plain dot products. The same three bestsellers turn up next to everything, from kettles to socks. What’s the likely reason?"
-  options={[
-    "Those three really are similar to everything",
-    "Their vectors are longer than the rest",
-    "The dot product should be subtracted, not added",
-  ]}
-  answer={1}
-  explain="A long vector scores high against anything pointing even roughly its way, and popular things often end up with long ones. Divide by the lengths, which makes it cosine similarity, and only the direction counts."
-/>
-
-<Sources>
-- ACLU, [Williams v. City of Detroit](https://www.aclu.org/cases/williams-v-city-of-detroit-face-recognition-false-arrest): the case file, with the [amended complaint](https://assets.aclu.org/live/uploads/2024/01/54.-First-Amended-Complaint.pdf) and the [settlement](https://assets.aclu.org/live/uploads/2024/06/Final-Order-of-Dismissal-and-Settlement-Agreement.pdf) (2024).
-- Michael King, [expert report on the face search](https://assets.aclu.org/live/uploads/2024/06/Expert-Report-of-Dr.-Michael-C-King.pdf): the 49 million photos, the 243 results, the ninth place and the four minutes.
-- ACLU, [the settlement, announced](https://www.aclu.org/press-releases/civil-rights-advocates-achieve-the-nations-strongest-police-department-policy-on-facial-recognition-technology) (28 June 2024): the three known cases, and the new rules.
-- ACLU, [Wrongfully Arrested Because Face Recognition Can’t Tell Black People Apart](https://www.aclu.org/news/privacy-technology/wrongfully-arrested-because-face-recognition-cant-tell-black-people-apart) (2020): what Robert Williams said.
-- Patrick Grother, Mei Ngan and Kayee Hanaoka, NIST, [Face Recognition Vendor Test, part 3: Demographic Effects](https://nvlpubs.nist.gov/nistpubs/ir/2019/NIST.IR.8280.pdf) (2019): how the programs compare two vectors, and who gets the wrong matches.
-- Nils Reimers and Iryna Gurevych, [Sentence-BERT](https://arxiv.org/abs/1908.10084) (2019): training a network so that a dot product goes by meaning.
-- Natural History Museum, London, [Dino Directory](https://www.nhm.ac.uk/discover/dino-directory.html): the five facts, and what Tyrannosaurus weighed.
-</Sources>
+One dot product compares one pair. The little search above needed five for every question, and a layer of neurons needs one for each neuron and each example, which soon runs into millions. Nobody works those out one at a time.

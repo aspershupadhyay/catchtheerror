@@ -2,7 +2,7 @@ export const meta = {
   slug: "keras-models",
   title: "Build and train a model in Keras",
   description:
-    "Build the digit reader again in a few lines of Keras, open up fit() to see what it does for you, and meet two mistakes it won’t warn you about.",
+    "Rebuild the digit reader in a few lines, open up fit() to see what it does for you, and catch three mistakes it won’t warn you about.",
   question: "How much of the code can you leave to the library?",
   answer:
     "Nearly all of the training. In Keras you say what the network looks like, how to score it and how many laps to do, and fit() runs the loop: batches, loss, gradients, steps, averages. It does exactly what your own loop would. What you can’t hand over is telling it the truth about your data.",
@@ -12,32 +12,19 @@ export const meta = {
     "stop a run by itself when it stops improving",
   ],
   template: "build",
-  myth: "If fit() runs without an error, the model’s set up right.",
-  minutes: 7,
+  minutes: 4,
   level: "Starter",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Keras",
   cover: { art: "stack", tone: "rose", title: "Keras", kicker: "what one line does for you" },
 };
 
-<Story when="March 2015" source="François Chollet, in a 2018 interview" href="https://pyimagesearch.com/2018/07/02/an-interview-with-francois-chollet/">
-François Chollet was trying to get a program to answer questions, and the tools he needed barely existed. So he wrote his own, for himself, and put it online. He reckoned about 10,000 people in the world were doing deep learning at the time.
-
-Three years later more than 250,000 people were using it. He’d seen it hand out small loans, and help to run a salmon farm.
-</Story>
-
-He called it Keras, and its job is to do the parts of training that never change. You’ve written those parts [yourself](/learn/ai/training-loop). It’s fair to ask what a library does differently.
-
-<Guess
-  question="We trained the same network on the same digits, from the same starting weights, twice. Once with a loop we wrote, once with Keras’s fit(). After one lap, how do their losses compare?"
-  options={["Keras’s is lower: it knows some tricks", "Ours is lower: we wrote it for this job", "The same, to five decimal places"]}
-  answer={2}
-  explain="0.30389 and 0.30389. There’s no cleverness hiding in there. It’s your loop, written once by somebody else and tested by a lot of people."
-/>
+Training is the same loop every time, whatever the network. **Keras** is a library that runs it for you: describe the network, say how to score it, and call `fit()`. It takes a few lines. It will also train a badly set up model without a word of complaint, so you need to know what it’s doing.
 
 ## Describe the network, compile it and fit it
 
-Here’s our [digit reader](/learn/ai/first-image-classifier) again. Keras can run on top of TensorFlow, JAX or PyTorch, and the second line picks the one you’ve got.
+Here’s the [digit reader](/learn/ai/first-image-classifier) again: a picture of a handwritten digit goes in as 784 numbers, and ten scores come out. Keras can run on top of TensorFlow, JAX or PyTorch, and the second line picks the one you’ve got.
 
 ```python file=digits.py mark=15-18,23
 import os
@@ -71,7 +58,11 @@ print(f"{right:.1%} right")
 97.0% right
 ```
 
-`Sequential` says what the network looks like, and each `Dense` is an ordinary layer of neurons. `compile` says how to score it and how to improve it. The loss with the long name is [cross-entropy](/learn/ai/loss), for answers given as plain numbers from 0 to 9. `fit` hands over the data and says how many laps. An **epoch** is what Keras, and most people, call a lap.
+There are three calls to know:
+
+- `Sequential` says what the network looks like. Each `Dense` is an ordinary layer of neurons.
+- `compile` says how to score it and how to improve it. The loss with the long name is [cross-entropy](/learn/ai/loss), for answers given as plain numbers from 0 to 9.
+- `fit` hands over the data and says how many **epochs** to do. An epoch is one lap through all of it.
 
 ## What fit() does with every batch
 
@@ -90,7 +81,7 @@ print(f"{right:.1%} right")
   caption="Tap a part. Every one is a line or two you’d otherwise write, and could get wrong."
 />
 
-You don’t have to believe the drawing. Write the middle by hand, leave out the shuffling so both see the digits in the same order, and compare.
+You can check the drawing. Write the middle by hand, and leave out the shuffling so that both versions see the digits in the same order. Start both from the same weights and compare them after one lap.
 
 ```python file=by_hand.py after=digits.py mark=9-13
 import torch
@@ -118,13 +109,13 @@ our loop: 0.30389
 fit():    0.30389
 ```
 
-<Key>fit() is the loop you’d have written. Use it until you need a step it doesn’t have, and then write your own.</Key>
+The lit lines do the four jobs in the middle: work out the loss, clear the old gradients, get new ones, take a step. The two losses agree to five decimal places. There’s no cleverness hiding in `fit()`. It’s the loop you’d have written, written once by somebody else and tested by a lot of people.
 
-People do need that. If two networks train against each other, or a step depends on what came out of the last one, `fit` doesn’t know how, and you’re back to the loop above.
+So use it until you need a step it doesn’t have. If two networks train against each other, or a step depends on what came out of the last one, `fit` doesn’t know how, and you’re back to the loop above.
 
 ## Stop when the network stops improving
 
-What the library really saves you is all the small jobs around the loop. Here’s one. Give the network only 10,000 digits, let it go round them 40 times, and check it after each lap on 10,000 others.
+What the library really saves you is the small jobs around the loop. Here’s one. Give the network only 10,000 digits, let it go round them 40 times, and check it after each lap on 10,000 others.
 
 <LineChart
   label="Loss after each lap"
@@ -141,7 +132,7 @@ What the library really saves you is all the small jobs around the loop. Here’
   caption="By lap 40 it knows its own 10,000 by heart, and its loss on the others is worse than it was at lap 13."
 />
 
-That’s [overfitting](/learn/ai/how-far-back). The examples you check on are called the **validation set**, and quitting when they stop improving is **early stopping**. Keras does it with a **callback**, a piece of code that `fit` runs at set moments, such as the end of each lap:
+That’s [overfitting](/learn/ai/pytorch-workflow). The examples you check on are called the **validation set**, and quitting when they stop improving is **early stopping**. Keras does it with a **callback**, a piece of code that `fit` runs at set moments, such as the end of each lap:
 
 ```python file=stop.py after=digits.py mark=1-2
 stop = keras.callbacks.EarlyStopping(
@@ -160,11 +151,11 @@ stopped after 18 laps out of 100
 kept the weights from lap 13
 ```
 
-It put up with five laps without a new best, gave up, and went back to the good ones. Leave out `restore_best_weights` and you’d keep lap 18 instead.
+It put up with five laps without a new best, which is what `patience=5` asks for, and then gave up and went back to the good weights. Leave out `restore_best_weights` and you’d keep lap 18 instead.
 
-## Two mistakes Keras won’t warn you about
+## Three mistakes Keras won’t warn you about
 
-The network’s last layer gives raw scores, not chances. The loss has to know that, and that’s what `from_logits=True` says: *logits* is the usual word for raw scores. Leave it out, and Keras takes the scores to be chances. Nothing crashes. It trains for three laps and prints a loss every time.
+The network’s last layer gives raw scores, not chances. The usual word for raw scores is **logits**, and `from_logits=True` tells the loss that’s what it’s getting. Leave it out, and Keras takes the scores to be chances. Nothing crashes. It trains for three laps and prints a loss every time. Forgetting to divide the pixels by 255 is harder still to spot, because the network does learn, only less.
 
 <Bars
   label="Digits right after three laps"
@@ -176,33 +167,11 @@ The network’s last layer gives raw scores, not chances. The loss has to know t
   unit="%"
   to={100}
   note="10% is what you’d get by guessing."
-  caption="The same network and the same digits. In the second we forgot to divide the pixels by 255. In the third we left out from_logits. Neither gave an error."
+  caption="The same network and the same digits, measured on the 10,000 test digits. In the second we forgot to divide the pixels by 255. In the third we left out from_logits. Neither gave an error."
 />
 
-<Mistake title="“If fit() runs without an error, the model’s set up right.”">
-It’s natural to think so, because most software stops when something’s wrong. But training is only sums, and sums on the wrong numbers still give an answer. Keep a number to compare with. With ten kinds of digit, anything near 10% means it has learned nothing, and the [first loss](/learn/ai/loss) should be about 2.3.
-</Mistake>
+The third mistake is `validation_split=0.1`, which looks handy: it keeps a tenth of your examples back for checking. It takes the last tenth, before any shuffling. We put the digits in order, all the 0s first and the 9s at the end, and tried it. The network got 98% on the ones it trained on and 0.8% on the ones it checked. There was nearly nothing in that last tenth but 9s, and it had never been shown one. Real data is often in order, by date or by customer, so shuffle it yourself first.
 
-<AtWork>
-`validation_split=0.1` looks handy: it keeps a tenth of your examples back for checking. It takes the last tenth, before any shuffling.
+Most software stops when something’s wrong. Training is only sums, and sums on the wrong numbers still give an answer. So keep a number to compare with. Say you’re sorting photos into five kinds. After ten laps the loss has gone from 1.62 to 1.61, and it gets 20% right. One in five is 20%, and ln(5) is 1.61, so that’s exactly what guessing scores, and even a tiny network should have beaten it by now. More layers won’t help. Look at the numbers in one batch, check that the labels match the pictures, and check whether the loss expects scores or chances.
 
-So we put the digits in order, all the 0s first and the 9s at the end, and tried it. It got 98% on the ones it trained on and 0.8% on the ones it checked. There was nearly nothing in that last tenth but 9s, and it had never been shown one. Real data is often in order, by date or by customer, so shuffle it yourself first, or choose what to keep back.
-</AtWork>
-
-<Quiz
-  question="You’re sorting photos into five kinds. fit() has run for ten laps without an error. The loss went from 1.62 to 1.61, and it gets 20% right. What do you look at first?"
-  options={[
-    "The size of the network: it needs more layers",
-    "What goes in, and what the loss thinks is coming out",
-    "Nothing yet: give it fifty more laps",
-  ]}
-  answer={1}
-  explain="With five kinds, 20% is guessing, and a loss of 1.61 is what guessing costs. Even a tiny network should have beaten that after ten laps, so something it’s being told is wrong. Look at the numbers in one batch, check that the labels match the pictures, and check whether the loss expects scores or chances."
-/>
-
-<Sources>
-- Adrian Rosebrock, [An interview with François Chollet](https://pyimagesearch.com/2018/07/02/an-interview-with-francois-chollet/) (2018): why he wrote it, the numbers of people, and the salmon.
-- François Chollet, [Introducing Keras 1.0](https://blog.keras.io/introducing-keras-10.html) (2016): first released in late March 2015.
-- Keras, [Model training APIs](https://keras.io/api/models/model_training_apis/): what fit() takes, and where validation_split takes its examples from.
-- Keras, [Writing a training loop from scratch in PyTorch](https://keras.io/guides/writing_a_custom_training_loop_in_torch/): the long version of our loop. The scores are ours, on MNIST.
-</Sources>
+When any of these programs ends, the network goes with it. Those 101,770 numbers only ever lived in memory, and tomorrow you’d have to train it again from the top.

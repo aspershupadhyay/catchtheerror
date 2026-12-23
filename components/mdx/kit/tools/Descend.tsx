@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
 import { domain, num } from "@/lib/mdx/kit";
 import { descend, formula, sample } from "@/lib/mdx/maths";
 import { calm, Dial, Dot, Plot, Tool, useBeats } from "../parts";

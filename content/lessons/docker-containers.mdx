@@ -2,7 +2,7 @@ export const meta = {
   slug: "docker-containers",
   title: "How to run your model anywhere with Docker",
   description:
-    "Why code that works on your laptop breaks on the next machine, and how to pack a small AI with everything it needs so it runs the same way anywhere.",
+    "Pack a small model into an image with its language, libraries and files, keep that image small, and get a rebuild down to two seconds.",
   question: "Why does it work on your laptop and nowhere else?",
   answer:
     "Because your laptop has things you installed long ago and forgot: a language, libraries, system files. A container image packs your program together with all of those, so any machine with Docker and the same kind of processor gets the same files and the same result.",
@@ -12,35 +12,19 @@ export const meta = {
     "say what a container shares with the machine it’s on",
   ],
   template: "build",
-  myth: "A container is a small computer inside your computer.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Docker",
   cover: { art: "stack", tone: "sky", title: "Docker", kicker: "pack it with what it needs" },
 };
 
-<Story when="15 March 2013" source="Docker’s own history" href="https://www.docker.com/blog/docker-nine-years-young/">
-Solomon Hykes had a few minutes on stage at a Python conference. His company, dotCloud, ran other people’s programs on its servers, and people kept asking how it was done. It was complicated, so until that day they hadn’t explained it.
-
-“Shipping to the server is hard,” he said, and showed a tool called Docker. Ten years later, somebody who’d been in the audience wrote that they couldn’t remember the other short talks from that session. They remembered that one.
-</Story>
-
-Our AI has the problem that room knew about. It writes dinosaur names on one laptop, and it has never run anywhere else. **Docker** packs a program together with everything it needs, so that it runs the same way on the next machine.
-
-<Guess
-  question="Our AI is a file of 0.16 MB. We packed a box with it and everything it needs to write a name on any machine. How big was the box, in MB?"
-  min={0}
-  max={500}
-  start={20}
-  answer={216}
-  unit=" MB"
-  explain="A small Linux is 88 of that, Python is 48, and NumPy, the one library it uses, is 80. Your laptop already has its own version of all three. That’s why it’s so easy to forget you need them."
-/>
+**Docker** packs a program together with everything it needs to run: the language, the libraries and the system files. The packed copy runs the same way on your laptop, on a colleague’s and on a rented server. Here you’ll pack a small model with a file of six lines, and check that nothing it uses comes from your laptop any more.
 
 ## Why it breaks on another machine
 
-Here’s the smallest version of our AI: the one that counts which letter follows each pair. One script makes the model, and the other uses it.
+Here’s a small model that writes names. It learns from a list of 1,280 dinosaur names by counting which letter follows each pair of letters, then rolls dice with those counts. One script makes the model, and the other uses it. Put [dinosaurs.txt](/lessons/dinosaurs.txt) beside them.
 
 ```python file=make.py
 import numpy as np
@@ -118,7 +102,9 @@ jia
 dadesaurus
 ```
 
-Same three names, and this time nothing came from the laptop. What you built is an **image**: the box, saved and sealed. A running copy of it is a **container**. You can start a hundred containers from one image, on a hundred machines.
+Same three names, and this time nothing came from the laptop. What you built is an **image**: the program and everything under it, saved and sealed. A running copy of it is a **container**. You can start a hundred containers from one image, on a hundred machines.
+
+The model is a file of 0.16 MB and the image is 216 MB. The rest is what your laptop already had, which is why it’s so easy to forget you need it.
 
 <Blocks
   label="What’s in the image"
@@ -131,6 +117,24 @@ Same three names, and this time nothing came from the laptop. What you built is 
   ]}
   caption="Each line of the Dockerfile that changes files adds a layer on top of the last. Sizes are from docker history, unpacked."
 />
+
+## A container borrows the machine’s kernel
+
+It looks like a small computer inside your computer. It has its own files, its own Python, even its own Linux. But a computer has a **kernel**, the part that talks to the hardware, and a container uses the one that’s already running. Ask the machine what it is, then ask the container:
+
+```console
+$ grep PRETTY /etc/os-release; uname -r
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+6.18.44-fc-v4990
+$ docker run --rm --entrypoint sh names:1 \
+    -c 'grep PRETTY /etc/os-release; uname -r'
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+6.18.44-fc-v4990
+```
+
+Different Linux, same kernel. There’s nothing to boot, so ours started, wrote three names and was gone in under two seconds. A **virtual machine** does bring its own kernel, and takes longer and weighs more because of it. On a Mac or on Windows there’s no Linux kernel to borrow, so Docker Desktop runs a small Linux in the background for it.
+
+A container also depends on the machine’s processor. You build an image on a new laptop, it runs, you send it to the server, and the server says `exec format error`. Nothing’s broken. Most Macs since 2020 have an ARM processor, a lot of rented servers don’t, and the image holds programs for one kind. Say which kind you’re building for: `docker build --platform linux/amd64 -t names:1 .` The error message says nothing about processors, and people lose whole afternoons to it.
 
 ## Order the Dockerfile so a rebuild takes two seconds
 
@@ -151,32 +155,14 @@ So the order matters a lot. The tempting shortcut is to copy the whole folder fi
 
 You’ll rebuild an image dozens of times in a day of work. Libraries go near the top of the file and your own code near the bottom.
 
-<Key>An image is your program and everything it needs, sealed together. It runs the same way on any machine that has Docker and the same kind of processor.</Key>
-
-<Mistake title="“A container is a small computer inside your computer.”">
-It looks like one. It has its own files, its own Python, even its own Linux. But a computer has a **kernel**, the part that talks to the hardware, and a container borrows the one that’s already running. There’s nothing to boot, so ours started, wrote three names and was gone in under two seconds. A virtual machine does bring its own kernel, and takes longer and weighs more because of it.
-</Mistake>
-
-You can see the join. Ask the machine what it is, then ask the container:
-
-```console
-$ grep PRETTY /etc/os-release; uname -r
-PRETTY_NAME="Ubuntu 24.04.5 LTS"
-6.18.44-fc-v4990
-$ docker run --rm --entrypoint sh names:1 \
-    -c 'grep PRETTY /etc/os-release; uname -r'
-PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
-6.18.44-fc-v4990
-```
-
-Different Linux, same kernel. On a Mac or on Windows there’s no Linux kernel to borrow, so Docker Desktop runs a small Linux in the background for it.
+When it works, Docker prints CACHED beside every step except the last `COPY`. That can look as if it ignored your change. It means those layers were reused because nothing above them had changed. Your new file is in, and because NumPy’s version is pinned and its layer was kept, you haven’t picked up anybody else’s changes along with your own.
 
 ## Keep the image small
 
-Our AI could have used PyTorch. The course’s bigger ones do. But training a model and running it are different jobs, and running this one is a lookup in a table. Here’s what the same image weighs with each:
+This model could have used PyTorch, and bigger ones do. But training a model and running it are different jobs, and running this one is a lookup in a table. Here’s what the same image weighs with each:
 
 <Bars
-  label="One small AI, three images"
+  label="One small model, three images"
   rows={[
     { label: "PyTorch", value: 6070 },
     { label: "PyTorch, CPU", value: 1190 },
@@ -190,27 +176,4 @@ Our AI could have used PyTorch. The course’s bigger ones do. But training a mo
 
 Every new server has to download its image before it can answer anybody. When you’re replacing one that’s just crashed, you want that to take seconds.
 
-<AtWork>
-You build the image on a new laptop, it runs, you send it to the server, and the server says `exec format error`. Nothing’s broken. Most Macs since 2020 have an ARM processor, and a lot of rented servers don’t. The image holds programs for one kind.
-
-Say which kind you’re building for: `docker build --platform linux/amd64 -t names:1 .` That error message says nothing about processors, and people lose whole afternoons to it.
-</AtWork>
-
-<Quiz
-  question="You fixed a typo in write.py and rebuilt. Docker says CACHED for every step except the last COPY. What will be different when you run it?"
-  options={[
-    "Nothing, because it used the old cached image",
-    "Only your files; the Python and NumPy layers are the ones from before",
-    "NumPy may be a newer version, because it was rebuilt",
-  ]}
-  answer={1}
-  explain="CACHED means a layer was reused because nothing above it had changed. Your new file is in. And because the version is pinned and the layer was kept, you haven’t picked up anybody else’s changes along with your own."
-/>
-
-<Sources>
-- Docker, [Docker: Nine Years Young](https://www.docker.com/blog/docker-nine-years-young/) (2022): the first public demo, on 15 March 2013, and what Hykes said. The [recording’s entry](https://raw.githubusercontent.com/pyvideo/data/main/pycon-us-2013/videos/the-future-of-linux-containers.json) has the date and why they’d kept quiet.
-- Hacker News, [Why was Docker first launched at PyCon?](https://news.ycombinator.com/item?id=37516428) (2023): somebody who was in the audience.
-- Docker, [What is a container?](https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/): the shared kernel, virtual machines, and Docker Desktop’s small Linux.
-- Docker, [Docker build cache](https://docs.docker.com/build/cache/): why everything after a changed layer is built again.
-- Docker, [Multi-platform builds](https://docs.docker.com/build/building/multi-platform/): images for different processors. We got the error message by running an ARM program on a server that isn’t.
-</Sources>
+Packed like this, the model will run on any machine with Docker and the right kind of processor. But it runs once, prints three names and stops, and only somebody at a terminal can start it. An app that wants a name has no way to ask for one.

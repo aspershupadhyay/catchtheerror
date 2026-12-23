@@ -2,7 +2,7 @@ export const meta = {
   slug: "tiny-gpt",
   title: "Build a tiny GPT from scratch",
   description:
-    "All the parts of ChatGPT’s design in about 110 lines: build it, train it on dinosaur names, let it write, and find out why being 30 times bigger didn’t help.",
+    "A complete language model in about 110 lines of PyTorch. Build it, train it, let it write, and find out why being 30 times bigger didn’t help.",
   question: "Can you build a working language model in about a hundred lines?",
   answer:
     "Yes, in about 110 lines of PyTorch: turn letters into numbers, look them up in two tables, send them through a couple of transformer blocks, and score what comes next. It trains on an ordinary computer in a minute or so. The hard part is having enough for it to read.",
@@ -12,28 +12,15 @@ export const meta = {
     "tell when a model needs more reading, and when it needs more numbers",
   ],
   template: "build",
-  myth: "A bigger, cleverer model is always better.",
-  minutes: 8,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "A tiny GPT",
   cover: { art: "pieces", tone: "clay", title: "Tiny GPT", kicker: "about 110 lines" },
 };
 
-<Story when="11 July 2024" source="Andrej Karpathy, llm.c" href="https://github.com/karpathy/llm.c/discussions/677">
-In 2019 the biggest GPT-2 was the work of a whole team, and at first OpenAI called it too risky to release. On this day Andrej Karpathy, who’d once worked there, trained his own from nothing. It took one rented machine with eight graphics cards, 24 hours, and $672.
-
-By 2026 a later project of his could do it for $48. And the model itself was never the long part. In nanoGPT, his simplest version, the file that describes it is about 300 lines.
-</Story>
-
-Yours will be shorter than that, and free. It’s the same design as GPT-2, only 1,200 times smaller than the smallest one, and it reads dinosaur names a letter at a time.
-
-<Guess
-  question="In part five, a small plain network with 3,571 numbers got a loss of 1.80 on the hidden dinosaur names. Your GPT has 104,731 numbers and everything you’ve learned in this part. At its best, what does it get?"
-  options={["Far better, around 1.2", "About the same, around 1.8", "Far worse, around 2.5"]}
-  answer={1}
-  explain="We ran it from three random starts and got 1.81, 1.81 and 1.82. Thirty times the size and a much better design, and it’s a draw. The rest of this lesson is how to build it, and then why."
-/>
+About 110 lines of PyTorch are enough to build a **GPT** that works. This one has the same parts as GPT-2 at less than a thousandth of the size. It learns from a list of 1,280 dinosaur names, trains on an ordinary computer in a minute or so, and then makes up names of its own, one letter at a time.
 
 ## The whole model, part by part
 
@@ -56,7 +43,7 @@ Yours will be shorter than that, and free. It’s the same design as GPT-2, only
 
 ## Turn names into numbers
 
-Every name becomes a row of letters it can see and a row of letters it should have guessed. The second is the first moved along by one. The −1s fill the empty places at the end, and tell the loss to skip them.
+Every name becomes a row of letters it can see and a row of letters it should have guessed. The second is the first moved along by one, as the marked lines show. The −1s fill the empty places at the end, and tell the loss to skip them.
 
 ```python file=letters.py mark=13-14
 import torch
@@ -90,7 +77,7 @@ One name of nine letters is ten questions, all asked at once: what comes after t
 
 ## Write the block and the model
 
-This is the [block](/learn/ai/transformer-block) you know, with one addition. **Dropout** switches off a random fifth of the numbers in every round of training, so that the model can’t lean too hard on any one of them.
+This is the usual [transformer block](/learn/ai/transformer-block), with one addition. **Dropout** switches off a random fifth of the numbers in every round of training, so that the model can’t lean too hard on any one of them.
 
 ```python file=block.py mark=23-25
 from torch import nn
@@ -119,6 +106,8 @@ class Block(nn.Module):
         x = x + self.attention(self.norm1(x))
         return x + self.network(self.norm2(x))
 ```
+
+The model puts a table of letters and a table of places in front of two blocks, and a score for each of the 27 symbols behind them.
 
 ```python file=model.py mark=16-18
 import torch
@@ -149,9 +138,9 @@ if __name__ == "__main__":
 104731 numbers
 ```
 
-## Train it on dinosaur names
+## Train it on the names
 
-It’s [the same loop as ever](/learn/ai/pytorch-workflow): guess, measure, nudge, with a rate that shrinks to nothing by the end. Each line it prints is the step, the loss on names it has read, and the loss on the 128 it hasn’t.
+It’s the [ordinary training loop](/learn/ai/pytorch-workflow): guess, measure, nudge, with a learning rate that shrinks to nothing by the end. Each line it prints is the step, the loss on names it has read, and the loss on the 128 it hasn’t.
 
 ```python file=train.py mark=21-24
 import torch
@@ -193,24 +182,13 @@ torch.save(model.state_dict(), "tiny.pt")
 400 1.35 1.81
 ```
 
-It starts at 3.55, a bit worse than having no idea. Fifty steps later it has passed the best that simple counting could do, 2.020. Then the hidden names stop at about 1.81, while the ones it has read keep on falling. You’ve seen that gap before: it’s **overfitting**.
+It starts at 3.55, a bit worse than having no idea. Fifty steps later it has passed the best that simple counting could do, 2.020. Then the hidden names stop at about 1.81, while the ones it has read keep on falling. That gap is **overfitting**.
 
-<Bars
-  label="Loss on the hidden names"
-  best="low"
-  rows={[
-    { label: "best counting", value: 2.02 },
-    { label: "small network", value: 1.80 },
-    { label: "tiny GPT", value: 1.81 },
-  ]}
-  digits={2}
-  from={1}
-  to={2.2}
-  note="The GPT and the small network are level. Run them again and the order can swap."
-  caption="Lower is better. The network has 3,571 numbers and the GPT has 104,731. The bars start at 1, so the gap to counting looks bigger than it is."
-/>
+Before a long run on any new model, give it one tiny batch, twenty examples or so, and nothing else. Train until it knows them by heart. If the loss won’t fall, there’s a bug, and you’ve found it in a minute and not on Monday morning. It’s the one time you want memorising.
 
 ## Let it write new names
+
+It starts from the dot, picks a letter by its chances, adds it to the end and asks again, until it picks the dot or runs out of places.
 
 ```python file=write.py mark=10-15
 import torch
@@ -243,11 +221,28 @@ khulinglong, macherinos, mixisaurus, shrianophozon
 0 of 200 are real dinosaurs
 ```
 
-None of the 200 is a dinosaur, so it isn’t copying, and most would get past you in a museum. One of them, Dallasaurus, turns out to be a real sea lizard, which it had never heard of. The endings are right, the vowels fall where they should, and it stops at a sensible length. You gave it nothing but a list.
+None of the 200 is on the list, so it isn’t copying. The endings are right, the vowels fall where they should, and it stops at a sensible length. It worked all of that out from the names alone.
 
-## Why being bigger didn’t help
+## Why being 30 times bigger didn’t help
 
-Count what it had to read. The 1,152 names come to 14,451 letters, and the model has 104,731 numbers. That’s seven parameters for every letter. With that many you don’t need to work out how names are made. You can learn them by heart.
+A plain network with 3,571 numbers, [trained on the same names](/learn/ai/pytorch-workflow), scores 1.80. This GPT has 104,731 numbers and a much better design. We ran it from three random starts and got 1.81, 1.81 and 1.82.
+
+<Bars
+  label="Loss on the hidden names"
+  best="low"
+  rows={[
+    { label: "simple counting", value: 2.02 },
+    { label: "small network", value: 1.80 },
+    { label: "tiny GPT", value: 1.81 },
+  ]}
+  digits={2}
+  from={1}
+  to={2.2}
+  note="The GPT and the small network are level. Run them again and the order can swap."
+  caption="Lower is better. The network has 3,571 numbers and the GPT has 104,731. The bars start at 1, so the gap to counting looks bigger than it is."
+/>
+
+Count what it had to read. The 1,152 names come to 14,451 letters, which makes seven parameters for every letter. With that many you don’t need to work out how names are made. You can learn them by heart.
 
 We took the brakes off, no dropout and a longer run, and watched it do that.
 
@@ -262,43 +257,12 @@ We took the brakes off, no dropout and a longer run, and watched it do that.
   digits={1}
   from={0}
   to={4}
-  source="The same model with no dropout, 1,000 steps, run by us"
-  caption="After 100 steps the two part company. By the end it nearly knows its reading by heart, and on a new name it’s worse than a model that has no idea and says so (3.30)."
+  caption="The same model with no dropout, run by us for 1,000 steps. After 100 steps the two part company. By the end it nearly knows its reading by heart, and on a new name it’s worse than a model that has no idea and says so (3.30)."
+  credit="Paleobiology Database, CC BY 4.0"
 />
 
-Then we had that one write 200 names, just as the good one did. This time 161 of them were real dinosaurs. *Efraasia*, *Zuolong*, *Tethyshadros*: it wasn’t making anything up, it was handing back its reading.
+Then we had that one write 200 names. This time 161 of them were real ones from the list, *Efraasia*, *Zuolong* and *Tethyshadros* among them. So if a model you left training overnight starts writing perfect real names, that’s bad news. It has stopped inventing and started repeating.
 
-The small network hasn’t the room for that. With 3,571 numbers it has to find the pattern, because the names won’t fit. So compare the two losses. If they’re far apart, the model needs more to read. If they’re close together and both too high, it needs more numbers.
+The small network hasn’t the room for that. With 3,571 numbers it has to find the pattern, because the names won’t fit. When you’re deciding what to change, compare the two losses. If they’re far apart, the model needs more to read. If they’re close together and both too high, it needs more numbers.
 
-<Key>A bigger model can only pull ahead if there’s enough for it to read. If there isn’t, it uses the extra room to learn its reading by heart.</Key>
-
-<Mistake title="“A bigger, cleverer model is always better.”">
-People believe it because every famous model is bigger than the last. Each of those also read far more than the last. With as little to read as ours had, size buys nothing.
-</Mistake>
-
-So the next thing to change is the reading. There are no more dinosaurs: 1,280 is all of them. But there are 88,000 other animals with names in the same funny half-Latin, and a model that has read those might know a thing or two before it meets its first dinosaur. That’s [pretraining](/learn/ai/pretraining).
-
-<AtWork>
-Before you start a long run on a new model, give it one tiny batch, twenty examples or so, and nothing else. Train until it knows them by heart. If the loss won’t fall, there’s a bug, and you’ve found it in a minute and not on Monday morning.
-
-This is the one time you want memorising. A model that can’t learn twenty names by heart isn’t going to learn anything from a million.
-</AtWork>
-
-<Quiz
-  question="You leave your tiny GPT training all night. In the morning, nearly every name it writes is a real dinosaur, spelled perfectly. Good news?"
-  options={[
-    "Yes, it has finally learned what dinosaur names look like",
-    "No, it’s repeating names it has read, and will do badly on ones it hasn’t",
-    "You can’t tell without a graphics card",
-  ]}
-  answer={1}
-  explain="A model that had learned the pattern would mostly invent names, because there are far more possible names than real ones. Check its loss on the hidden names and you’ll see it has shot up."
-/>
-
-<Sources>
-- Andrej Karpathy, [Let’s reproduce GPT-2 (1.6B): one 8XH100 node, 24 hours, $672, in llm.c](https://github.com/karpathy/llm.c/discussions/677) (2024), and [nanochat](https://github.com/karpathy/nanochat) (2026): the $672 and the $48.
-- Andrej Karpathy, [nanoGPT](https://github.com/karpathy/nanoGPT): a GPT-2 in a file of about 300 lines, and a good next thing to read.
-- Andrej Karpathy, [A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/) (2019): learning one batch by heart first.
-- Alec Radford and others, [Language Models are Unsupervised Multitask Learners](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) (2019): the design.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The scores are ours.
-</Sources>
+Ours are far apart, and there’s nothing more to give it: 1,280 names is every dinosaur there is on record. But there are 88,000 other animals with names in the same half-Latin, and a model that had read those first might not start from nothing.

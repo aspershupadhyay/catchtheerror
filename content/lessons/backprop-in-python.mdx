@@ -2,7 +2,7 @@ export const meta = {
   slug: "backprop-in-python",
   title: "Write backpropagation from scratch in Python",
   description:
-    "Write backpropagation yourself in about 35 lines of plain Python. Check it against pencil and paper, then watch it teach itself what comes after a U.",
+    "Build a number that remembers its own history, send gradients back through it, check them against a pencil, and train a small model.",
   question: "Can you write backpropagation yourself, with no library to help?",
   answer:
     "Yes, in about 35 lines. Make a number that remembers which numbers it was made from and the slope of each. Then start at the loss, walk that record backwards, and at each step multiply the gradient by the slope and add it to whatever it came from.",
@@ -12,34 +12,19 @@ export const meta = {
     "train something with code you wrote from nothing",
   ],
   template: "build",
-  myth: "PyTorch must be doing something much cleverer.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Backprop in Python",
   cover: { art: "branch", tone: "sky", title: "Backprop", kicker: "35 lines, no library" },
 };
 
-<Story when="18 April 2020" source="micrograd, on GitHub" href="https://github.com/karpathy/micrograd">
-Andrej Karpathy put a small Python program online, with a photo of a puppy at the top of the page. He called it micrograd. “A tiny Autograd engine (with a bite! :)),” it says underneath.
-
-An **autograd** engine is the part of an AI library that finds the slopes for you. The famous ones are enormous. His does the same job with nothing but ordinary Python, it’s small enough to read over a cup of tea, and it can train a neural network.
-</Story>
-
-You’ve done [backpropagation](/learn/ai/backpropagation) with a pencil. To teach a computer to do it, you need numbers that remember how they were made.
-
-<Guess
-  question="All of micrograd’s backpropagation is in one file. How many lines long is it?"
-  min={0}
-  max={2000}
-  start={800}
-  answer={94}
-  explain="That’s with the blank lines and the comments. Ours will be about 35, because we only need four kinds of sum."
-/>
+About 35 lines of plain Python are enough to write **backpropagation** yourself. You make a kind of number that remembers what it was made from, then walk that record back from the loss. The part of PyTorch that does this job is called **autograd**, and yours will give the same answers.
 
 ## Make a number that remembers where it came from
 
-An ordinary number forgets. Work out 2 × 6 and you get a 12 that has no idea it was ever a 2 and a 6. To send gradients backwards, every number has to keep a note: who made me, and how steep was I for each of them?
+An ordinary number forgets. Work out 2 × 6 and you get a 12 that has no idea it was ever a 2 and a 6. To send [gradients](/learn/ai/backpropagation) backwards, every number has to keep a note of what made it, and how steep it was for each of them.
 
 ```python file=num.py mark=16-17
 import math
@@ -69,11 +54,13 @@ class Num:
         return Num(math.log(v), [(self, 1 / v)])
 ```
 
-`__add__` and `__mul__` are what Python runs when you write `+` and `*`, so from now on a sum looks like a sum and leaves a trail behind it, called the **computation graph**. Adding passes any change straight on, so its slope is 1. The slopes for `exp` and `log` are in the table in [Derivative rules](/learn/ai/derivative-rules).
+`__add__` and `__mul__` are what Python runs when you write `+` and `*`. So `Num(2) * Num(6)` gives you a 12 with two notes attached: the 2, with a slope of 6, and the 6, with a slope of 2. The marked lines do that. Adding passes any change straight on, so its slope is 1. The slopes for `exp` and `log` are in the table in [Derivative rules](/learn/ai/derivative-rules).
+
+From now on a sum looks like a sum and leaves a trail behind it, called the **computation graph**.
 
 ## Write the backward pass in twelve lines
 
-There are two rules. A number can’t pass its gradient on until all of it has arrived. And when gradients arrive from several places, they add up.
+There are two rules. When gradients reach a number from several places, they add up. And a number can’t pass its gradient on until all of it has arrived, because what it passes on depends on the total.
 
 ```python file=back.py mark=12
 def backward(end):
@@ -90,9 +77,9 @@ def backward(end):
             parent.grad += num.grad * slope
 ```
 
-`visit` lines the numbers up so that everything comes after what it was made from, which is called a **topological order**. Then we go through the line from the back. The last row is the [chain rule](/learn/ai/chain-rule), and it’s the only maths in there.
+`visit` lines the numbers up so that everything comes after what it was made from, which is called a **topological order**. Then we go through the line from the back, so a number that fed three sums has heard from all three before its turn comes. The last row is the [chain rule](/learn/ai/chain-rule), and it’s the only maths in there.
 
-Here’s the network from the last lesson the way our code sees it. Start at the bottom and go up.
+Here’s the four-dial network from [Backpropagation](/learn/ai/backpropagation), the way this code sees it. Start at the bottom and go up.
 
 <Blocks
   label="The trail behind one loss"
@@ -108,14 +95,11 @@ Here’s the network from the last lesson the way our code sees it. Start at the
   caption="Tap the parts from the bottom to the top to go the way the code goes."
 />
 
-<Checkpoint
-  question="In the error × error step, what would go wrong if the marked line said = instead of +=?"
-  options={["Nothing, it’s the same number", "The error would get 3 instead of 6", "Python would stop with a message"]}
-  answer={1}
-  explain="The second 3 would replace the first one. Every slope behind it would be half what it should be, and nothing would tell you. It’s an easy bug to write, and only a check like the next one finds it."
-/>
+The `+=` in the marked line is easy to get wrong. In error × error the same number is used twice, so it’s sent a 3 and then another 3, and it should end up with 6. Write `=` and the second 3 replaces the first. Every slope behind it would be half what it should be, and nothing would tell you.
 
 ## Check it against pencil and paper
+
+A bug like that only shows up if you compare. This runs the network backwards, then nudges each dial and works the slope out the slow way.
 
 ```python file=check.py mark=12
 from num import Num
@@ -145,11 +129,13 @@ for i in range(4):
 12, by nudging 12
 ```
 
-The same 24, −12, 36 and 12 we got by hand, and the nudges agree. Comparing the two is called a **gradient check**.
+They’re the same 24, −12, 36 and 12 we got by hand, and the nudges agree. Comparing the two is called a **gradient check**. Do one whenever you write a slope yourself.
 
-## Train a small AI with your own code
+## Train a small model with your own code
 
-Back to the dinosaurs. After a U, which letter comes next? We’ll give every letter a score of zero, so the AI knows nothing, and let the slopes do the rest. The loss is the average [surprise](/learn/ai/loss) at the letter that really came next. Written out with softmax, one surprise is the log of the total (e to the power of each score, added up), take away the right letter’s score, and our four kinds of sum can do that.
+Our small model learns to write names from a list of [1,280 dinosaur names](/lessons/dinosaurs.txt). Save the list next to your code. Here the model learns one thing from it, which letter comes after a U.
+
+Every letter starts with a score of zero, so the model knows nothing. The loss is the average [surprise](/learn/ai/loss) at the letter that really came next. With softmax written out, one surprise is the log of the total (*e* to the power of each score, added up), take away the right letter’s score. Our four kinds of sum can do that.
 
 ```python file=learn.py mark=20-22
 from collections import Counter
@@ -190,34 +176,14 @@ r 37.6%
 n 2.0%
 ```
 
-The marked lines are the training. Go back, move each score by 2 times its gradient the other way (that 2 is the **learning rate**), then set the gradient to 0, or the next one would be added to it. The AI starts at 3.296, a pure guess between 27 symbols. It ends up giving S 44.2% and R 37.6%, exactly what you get by [counting every U](/learn/ai/probability). (We did count the letters once, to work out the average loss without 1,602 separate sums. The scores never saw those counts. All they were ever told was which way to move.)
+The marked lines are the training. Go back, move each score by 2 times its gradient the other way, then set the gradient to 0, or the next one would be added to it. That 2 is the **learning rate**.
 
-<Key>Make each number remember what it came from and how steep it was. Then backpropagation is one line, run in the right order.</Key>
+The loss starts at 3.296, a pure guess between 27 symbols, and the model ends up giving S 44.2% and R 37.6%. That’s exactly what you get by [counting every U](/learn/ai/probability). The code does count the letters once, to work out the average loss without 1,602 separate sums. The scores never see those counts. All they’re ever told is which way to move.
 
-<Mistake title="“PyTorch must be doing something much cleverer.”">
-It’s doing this. Print a number that PyTorch has worked out and you’ll see something like `grad_fn=<MulBackward0>` next to it. That’s its note about where it came from. What the thousands of other pages buy you is speed: it handles whole grids of numbers at a time, on a graphics card, where ours does them one by one.
-</Mistake>
+## Find the same trail inside PyTorch
 
-<AtWork>
-When a PyTorch model won’t learn, that note is the first thing to look at. Print the loss. If there’s no `grad_fn` beside it, `backward` will stop with an error. If there is one, the trail can still be cut further back, and nothing tells you. Run `backward` and look for parameters whose `.grad` is still `None`. Those will never change.
+PyTorch works this way too. Print a number it has worked out and you’ll see something like `grad_fn=<MulBackward0>` next to it. That’s its note about where the number came from. What the rest of the library buys you is speed: it handles whole grids of numbers at a time, on a graphics card, where ours does them one by one.
 
-The usual suspects are a `.item()`, a `.detach()` or a trip through NumPy in the middle of the sum. All three hand you back a plain number with no memory.
-</AtWork>
+When a PyTorch model won’t learn, look at that note first. Print the loss. If there’s no `grad_fn` beside it, `backward` will stop with an error. If there is one, the trail can still be cut further back, and nothing tells you. Run `backward` and look for parameters whose `.grad` is still `None`, because those will never change. The usual cause is a `.item()`, a `.detach()` or a trip through NumPy in the middle of the sum. All three hand you back a plain number with no memory.
 
-<Quiz
-  question="Why does the code wait until a number has all of its gradient before passing any on?"
-  options={[
-    "To save memory",
-    "Because it might be used in several places, and what it passes on depends on the total",
-    "Because Python reads lists from the back",
-  ]}
-  answer={1}
-  explain="If a number fed three sums, it gets a gradient from all three, and what it passes on depends on the total. Going through the line strictly from the back makes sure everything after it has already been counted."
-/>
-
-<Sources>
-- Andrej Karpathy, [micrograd](https://github.com/karpathy/micrograd) (2020): the original, and well worth reading next. The [release on PyPI](https://pypi.org/project/micrograd/) has the date.
-- Atılım Güneş Baydin and others, [Automatic differentiation in machine learning: a survey](https://arxiv.org/abs/1502.05767) (2015): how the big libraries do this, and how it differs from nudging.
-- PyTorch, [Autograd mechanics](https://docs.pytorch.org/docs/stable/notes/autograd.html): what `grad_fn` records.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names. CC BY 4.0.
-</Sources>
+Our `Num` holds one value, so one slope for each parent is enough. A layer takes in hundreds of numbers and gives out hundreds, and any of them can depend on any other. A step like that needs a slope for every pair.

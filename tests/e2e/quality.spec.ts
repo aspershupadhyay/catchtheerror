@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 // and what the home page downloads. Desktop project only: each test sets its own viewport.
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "sets its own viewport"));
 
-const KEY = ["/", "/learn", "/learn/ai", "/learn/web", "/learn/sql", "/learn/ai/counting-letters", "/learn/ai/how-far-back", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/learn/ai/compounding-errors", "/learn/web/url-to-page", "/glossary", "/about", "/brand", "/privacy", "/no-such-page"];
+const KEY = ["/", "/learn", "/learn/ai", "/learn/web", "/learn/sql", "/learn/ai/derivatives", "/learn/ai/q-learning", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/learn/ai/compounding-errors", "/learn/web/url-to-page", "/glossary", "/about", "/brand", "/privacy", "/no-such-page"];
 const WIDTHS = [320, 360, 375, 390, 402, 414, 768, 820, 1024, 1280, 1440, 1920, 2560];
 
 for (const path of KEY) {
@@ -16,7 +16,8 @@ for (const path of KEY) {
       const m = await page.evaluate(() => {
         const h1 = document.querySelector("h1")!.getBoundingClientRect();
         const header = document.querySelector("header")!;
-        const links = [...header.querySelectorAll("a, button")].map((a) => a.getBoundingClientRect().right);
+        // a button is what you see of it: the space round an icon, for a finger, may reach into the margin
+        const links = [...header.querySelectorAll("a, button > svg")].map((a) => a.getBoundingClientRect().right);
         const edge = innerWidth - parseFloat(getComputedStyle(header).paddingRight);
         return { overflow: document.documentElement.scrollWidth - innerWidth, h1Left: h1.left, h1Right: h1.right, header: header.getBoundingClientRect().width, past: Math.max(...links) - edge };
       });
@@ -59,6 +60,6 @@ test("the home page downloads only what it shows", async ({ page }) => {
 
 test("raised digits in a lesson are real superscripts", async ({ page }) => {
   await page.goto("/learn/ai/softmax");
-  await expect(page.locator(".rd-article p", { hasText: "Why take away the largest" }).locator("sup")).toHaveText(["709", "88"]);
+  await expect(page.locator(".rd-article p", { hasText: "break the arithmetic" }).locator("sup")).toHaveText(["709", "88"]);
   expect(await page.locator(".rd-article").innerText()).not.toMatch(/[⁰⁴-⁹]/);
 });

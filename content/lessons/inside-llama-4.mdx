@@ -2,7 +2,7 @@ export const meta = {
   slug: "inside-llama-4",
   title: "Inside Llama 4: what Meta changed",
   description:
-    "Read from its config files and model card: what’s known to matter, what’s only claimed, and what was never published.",
+    "Read Scout and Maverick from their config files. Count the parameters yourself, see why the bigger one is no slower, and sort Meta’s facts from its claims.",
   question: "What did Meta change in Llama 4, and which changes matter?",
   answer:
     "Mostly one thing that’s known to work: a mixture of experts, so each token uses 17 billion of Maverick’s 400 billion numbers. The rest, from very long inputs to a new way of setting the training knobs, is Meta’s word, with few details and no technical report.",
@@ -12,32 +12,19 @@ export const meta = {
     "sort its claims into measured, claimed and missing",
   ],
   template: "idea",
-  myth: "The leaderboard score was the model you could download.",
-  minutes: 8,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Llama 4",
   cover: { art: "stack", tone: "sage", title: "Inside Llama 4", kicker: "two models, one engine" },
 };
 
-<Story when="5 April 2025" source="TechCrunch, 11 April 2025" href="https://techcrunch.com/2025/04/11/metas-vanilla-maverick-ai-model-ranks-below-rivals-on-a-popular-chat-benchmark/">
-On a Saturday, Meta released two models, Llama 4 Scout and Llama 4 Maverick, with the weights free to download. Its announcement said an “experimental chat version” of Maverick scored 1417 on LMArena, the leaderboard where people vote between two models’ answers.
-
-The version on the leaderboard wasn’t the one you could download. LMArena said that “Meta’s interpretation of our policy did not match what we expect from model providers”, and put the released Maverick up for votes instead. By 11 April it ranked below GPT-4o, Claude 3.5 Sonnet and Gemini 1.5 Pro. “Many of these models are months old,” TechCrunch noted.
-</Story>
-
-So what did Meta actually change, and which of the changes matter? The best place to look is what Meta can’t spin: the files that come with the weights.
-
-<Guess
-  question="Maverick stores nearly four times as many numbers as Scout. How much more work does it do for each token?"
-  options={["About four times as much", "About twice as much", "About the same"]}
-  answer={2}
-  explain="The same. Both use 17 billion numbers for each token. Maverick’s extra numbers are in its experts, 128 to a layer where Scout has 16, and each token still only visits one."
-/>
+**Llama 4** is a pair of models from Meta whose weights anybody can download: Scout, with about 108 billion parameters, and Maverick, with about 400 billion. Maverick stores nearly four times as much as Scout and does the same amount of work for each token. You can see how in a small file that comes with the weights, and it’s a better guide to the model than the announcement was.
 
 ## Scout and Maverick do the same work per token
 
-Nearly every language model on Hugging Face comes with a file called config.json: the sizes of everything, as plain numbers. Here’s what Scout’s and Maverick’s say, with what the model card adds about training:
+Nearly every language model on Hugging Face comes with a file called config.json, which gives the size of everything as plain numbers. Here’s what Scout’s and Maverick’s say, with what the model card adds about training:
 
 <DataTable
   cols={["", "Scout", "Maverick"]}
@@ -55,9 +42,13 @@ Nearly every language model on Hugging Face comes with a file called config.json
   caption="From the two config.json files and Meta’s model card on Hugging Face."
 />
 
-Everything that decides the work per token is the same: the layers, the width, the attention, and the feed-forward block too, because the shared expert and the chosen one, each 8,192 wide, cost as much as the 16,384-wide block in Maverick’s plain layers. Maverick just has more experts to choose from. And oddly, the smaller Scout read nearly twice as much and used twice the computing, and Meta didn’t say why.
+Everything that decides the work per token is the same: the layers, the width and the attention. The feed-forward part comes out equal too. A token in one of Maverick’s plain layers goes through a block 16,384 wide. A token in a layer with experts goes through the shared one and one more, each 8,192 wide, which costs the same. Maverick just has more experts to choose from, 128 to a layer where Scout has 16, and each token still only visits one.
 
-From those sizes you can work out how many parameters each model has, and how many each token touches. Each feed-forward block, dense or expert, is a [SwiGLU](/learn/ai/activation-functions), so it’s three grids of numbers. Attention is four: queries, keys, values and output. In the code, `d` is the width, `kv` the sets of keys and values, and `hd` how many numbers each head has. This runs without downloading anything:
+Oddly, the smaller Scout read nearly twice as much and used twice the computing, and Meta didn’t say why.
+
+## Count the parameters and check the 17 billion
+
+Meta says each token uses 17 billion parameters. The sizes are enough to check it. Each feed-forward block, dense or expert, is a [SwiGLU](/learn/ai/activation-functions), so it’s three grids of numbers. Attention is four: queries, keys, values and output. In the code, `d` is the width, `kv` the sets of keys and values, and `hd` how many numbers each head has. This runs without downloading anything:
 
 ```python file=count4.py
 d, layers, heads, kv, hd = 5120, 48, 40, 8, 128
@@ -86,7 +77,9 @@ Scout: 107.8 billion, 17.2 used per token
 Maverick: 400.7 billion, 17.2 used per token
 ```
 
-Hugging Face counts the files themselves at 108.6 and 401.6 billion. The gap, nearly the same for both, is the part that reads pictures and the routers, which we left out. So Meta’s 17 billion checks out, and it’s one claim in the launch anyone can check.
+Hugging Face counts the files themselves at 108.6 and 401.6 billion. The gap, nearly the same for both, is the part that reads pictures and the routers, which we left out. So the 17 billion is true.
+
+Those two totals are what you need before you pick an open model. The parameters per token set the speed and the cost. The total sets the memory: Maverick is fast, but at 16 bits it needs about 800 GB before it says a word.
 
 ## Look inside Maverick’s layers
 
@@ -107,44 +100,22 @@ Here’s one pair of Maverick’s layers, from the config and the code Hugging F
   caption="Scout is the same, except every layer has experts, 16 of them, and no layer is dense."
 />
 
-Meta calls the attention pattern iRoPE: the layers with no position information are meant to let it stretch to very long inputs. Images go in as tokens alongside the text from the start, which Meta calls early fusion.
-
-<Key>Read the config before the announcement. It tells you what the model is, and lets you check what you’re told about it.</Key>
+Meta calls the attention pattern **iRoPE**. The layers with no position information are meant to let it stretch to very long inputs. Images go in as tokens alongside the text from the start, which is called **early fusion**.
 
 ## What’s measured, what’s claimed and what’s missing
 
-Mixing experts is known to matter: it’s been measured for years, by Google, by Mistral, and in our own small one in [Mixture of experts](/learn/ai/mixture-of-experts). A shared expert that every token goes through was described by DeepSeek in 2024, and is in [Inside DeepSeek V3](/learn/ai/inside-deepseek-v3).
+Some of this is known to matter. Mixing experts has been measured for years, by Google, by Mistral, and in our own small one in [Mixture of experts](/learn/ai/mixture-of-experts). The shared expert that every token goes through had already been used by DeepSeek.
 
-The rest is Meta’s word. It says a new method, MetaP, “allows us to reliably set critical model hyper-parameters such as per-layer learning rates”, and gave no more detail than that. It says Scout handles 10 million tokens, and showed it finding a planted sentence and predicting code that long. That shows the model can reach that far back, not that it understands what it finds. And it said Llama 4 Behemoth, a teacher model with 288 billion numbers per token, was still training. In May the Wall Street Journal reported it delayed to “fall or later”. Its weights never appeared.
+The rest is Meta’s word. It says a new method called MetaP sets the training knobs, such as the learning rate of each layer, reliably, and it gave no more detail than that. It says Scout handles 10 million tokens, and it showed Scout finding a planted sentence in an input that long. That shows the model can reach that far back, which is less than understanding what’s there. It also described a much larger teacher model, Behemoth, with 288 billion parameters used per token, whose weights never appeared.
 
-What’s missing is a technical report. Hugging Face’s launch post said “until an official technical report is published, this is what we know so far.” We couldn’t find one from Meta. The data is described in one sentence: “publicly available, licensed data and information from Meta’s products and services”, including posts from Instagram and Facebook.
+What’s missing is a technical report. We couldn’t find one. The training data gets a sentence, which says it includes public and licensed data and posts from Instagram and Facebook.
 
-<Mistake title="“The leaderboard score was the model you could download.”">
-Meta’s own announcement said “experimental chat version”, and the name on the leaderboard was Llama-4-Maverick-03-26-Experimental. LMArena said it was “a customized model to optimize for human preference.” A score belongs to exactly the model that earned it. When a name has a date or the word experimental in it, find out whether that’s the one you can use.
-</Mistake>
+## Check that a score belongs to the model you can download
 
-<AtWork>
-Before you pick an open model, open its config.json and the model card next to the announcement. Work out the numbers per token, because that sets your speed and cost, and the total, because that sets the memory you need. For Maverick that’s 17 billion and 401 billion: fast, but at 16 bits it needs about 800 GB of memory before it says a word. Then look for scores from someone who didn’t make it.
-</AtWork>
+Meta’s launch gave Maverick a score of 1417 on LMArena, a leaderboard where people vote between two models’ answers. That put it near the top. The score belonged to an experimental chat version tuned for conversation, and that wasn’t the one anybody could download. When the released Maverick was put up for votes instead, it ranked below models that were months old.
 
-Meta has since moved on. Its first model after Llama 4, Muse Spark, came in April 2026 and was closed. In October 2026 it released the weights of Muse Spark Open, with 816 billion numbers and 42 billion per token.
+A score belongs to exactly the model that earned it. The name on the leaderboard was Llama-4-Maverick-03-26-Experimental. When a name has a date or the word experimental in it, find out whether that’s the one you can use, and look for scores from someone who didn’t make it.
 
-<Quiz
-  question="A new model’s announcement says it uses 20 billion numbers per token. What’s the quickest way to check?"
-  options={[
-    "Work it out from the sizes in its config.json",
-    "Run it on a benchmark",
-    "Count the files you download",
-  ]}
-  answer={0}
-  explain="The config gives every size, so you can work out both the total and what each token touches. The files only tell you the total, and a benchmark tells you how good it is, not how big."
-/>
+Meta has moved on since. Muse Spark, in April 2026, was closed, and Muse Spark Open, six months later, came with its weights: 816 billion parameters, 42 billion per token.
 
-<Sources>
-- Meta, [The Llama 4 herd](https://ai.meta.com/blog/llama-4-multimodal-intelligence/) (2025): the announcement, the 1417, iRoPE, MetaP, early fusion and Behemoth.
-- Meta, [Llama 4 Maverick model card](https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct) (2025): tokens read, H100 hours, the data in one sentence. The config.json files are read from Unsloth’s copies, since Meta’s need a sign-in.
-- Simon Willison, [LMArena’s statement](https://simonwillison.net/2025/Apr/8/lmaren/) (2025), and Kyle Wiggers, [TechCrunch](https://techcrunch.com/2025/04/11/metas-vanilla-maverick-ai-model-ranks-below-rivals-on-a-popular-chat-benchmark/) (2025): the leaderboard and the released model.
-- Hugging Face, [Welcome Llama 4 Maverick and Scout](https://huggingface.co/blog/llama4-release) (2025): no technical report yet.
-- Engadget, [Meta’s Behemoth might still be months away](https://www.engadget.com/ai/metas-behemoth-llama-4-model-might-still-be-months-away-221240585.html) (2025): the delay, from the Wall Street Journal.
-- The Batch, [With Muse Spark, Meta pivots away from open weights](https://www.deeplearning.ai/the-batch/with-muse-spark-meta-pivots-away-from-its-open-weights-llama-strategy) (2026), and Meta, [Introducing Muse Spark Open](https://research.meta.ai/blog/muse-spark-open) (2026): what came next.
-</Sources>
+Config files tell you what a company built. They can’t tell you why it chose this or what else it tried, and for Llama 4 Meta hasn’t said. To see how a design gets chosen, you need a company that published its working.

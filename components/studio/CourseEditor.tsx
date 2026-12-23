@@ -9,13 +9,15 @@ import {
   checkCourse,
   OUTCOMES,
   PLAN_LIMITS,
+  SKETCHES,
   type CourseData,
   type CoverArt,
   type ModuleData,
+  type Sketch as SketchName,
   type Slot,
 } from "@/lib/content-schema";
 import { api, can, useLocation } from "./client";
-import { WordAnimal } from "@/components/dig/Pictures";
+import Sketch from "@/components/Sketch";
 import { ArtPicker, BookPreview, TonePicker } from "./BookPreview";
 import { useProblem } from "./Auth";
 import { PageHead, useStudio } from "./Shell";
@@ -47,16 +49,23 @@ const blank: CourseData = {
   start: "",
   tone: "sky",
   cover: { art: "network" },
-  dino: "",
+  sketch: "flow",
   modules: [{ title: "", blurb: "", lessons: [{ planned: "", question: "" }] }],
 };
 
-/** The layer with its extras changed. An empty one is left out of the file, so a plain part stays plain. */
-function layer(m: ModuleData, change: Pick<ModuleData, "fault" | "says" | "dino" | "side">): ModuleData {
+/** The part with its extras changed. An empty one is left out of the file, so a plain part stays plain. */
+function withExtras(m: ModuleData, change: Pick<ModuleData, "sketch" | "side">): ModuleData {
   const next = { ...m, ...change };
-  for (const k of ["fault", "says", "dino", "side"] as const) if (!next[k]) delete next[k];
+  for (const k of ["sketch", "side"] as const) if (!next[k]) delete next[k];
   return next;
 }
+
+/** the drawings to choose from, each called by what it shows */
+const DRAWINGS = (Object.entries(SKETCHES) as [SketchName, string][]).map(([k, what]) => (
+  <option key={k} value={k}>
+    {what}
+  </option>
+));
 
 export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
   const loc = useLocation();
@@ -150,9 +159,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
           parts: course.modules.map((m) => ({
             title: m.title,
             blurb: m.blurb,
-            fault: m.fault,
-            says: m.says,
-            dino: m.dino,
+            sketch: m.sketch,
             side: m.side,
             lessons: m.lessons
               .filter(
@@ -494,7 +501,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
             title="Colour and cover"
             lede={
               editor
-                ? "The colour tints the course’s charts and tools. The drawing is its cover here in the studio; readers see the layers and the animals."
+                ? "The drawing is what readers see beside the course. The colour and the cover are for its book here in the studio."
                 : "Editors and owners choose colours and covers."
             }
           >
@@ -518,32 +525,15 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                   />
                 )}
               </Row>
-              <Row
-                label="Its animal"
-                hint="One word, drawn from its spelling. Try a real dinosaur."
-              >
+              <Row label="Its drawing" hint="Shown wherever the course is listed.">
                 {(id, d) => (
-                  <div className="flex items-center gap-5">
-                    <Input
-                      id={id}
-                      value={course.dino}
-                      onChange={(e) =>
-                        set({
-                          dino: e.target.value
-                            .toLowerCase()
-                            .replace(/[^a-z]/g, "")
-                            .slice(0, 20),
-                        })
-                      }
-                      aria-describedby={d}
-                      placeholder="triceratops"
-                      className="max-w-[240px]"
-                    />
-                    {course.dino.length > 3 ? (
-                      <span className="[&>canvas]:h-[92px] [&>canvas]:w-[132px]">
-                        <WordAnimal key={course.dino} word={course.dino} />
-                      </span>
-                    ) : null}
+                  <div className="flex flex-wrap items-center gap-5">
+                    <Select id={id} value={course.sketch} disabled={!editor} onChange={(e) => set({ sketch: e.target.value as SketchName })} aria-describedby={d}>
+                      {DRAWINGS}
+                    </Select>
+                    <span className="block w-[150px]">
+                      <Sketch key={course.sketch} name={course.sketch} className="now" />
+                    </span>
                   </div>
                 )}
               </Row>
@@ -691,41 +681,21 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                           setModule(i, { ...m, blurb: e.target.value })
                         }
                       />
-                      <Input
-                        aria-label={`Part ${i + 1}, what’s wrong until then`}
-                        placeholder="What you can’t do until then (optional)"
-                        value={m.fault ?? ""}
-                        onChange={(e) =>
-                          setModule(i, layer(m, { fault: e.target.value }))
-                        }
-                      />
-                      <Input
-                        aria-label={`Part ${i + 1}, how it goes wrong`}
-                        placeholder="How it goes wrong, {the mistake} in braces (optional)"
-                        value={m.says ?? ""}
-                        onChange={(e) =>
-                          setModule(i, layer(m, { says: e.target.value }))
-                        }
-                      />
-                      <div className="flex items-center gap-4">
-                        <Input
-                          aria-label={`Part ${i + 1}, its dinosaur`}
-                          placeholder="Its dinosaur, like stegosaurus"
-                          value={m.dino ?? ""}
-                          onChange={(e) =>
-                            setModule(i, layer(m, { dino: e.target.value.toLowerCase().trim() }))
-                          }
-                        />
+                      <div className="flex items-center gap-4 sm:col-span-2">
+                        <Select aria-label={`Part ${i + 1}, its drawing`} value={m.sketch ?? ""} onChange={(e) => setModule(i, withExtras(m, { sketch: (e.target.value || undefined) as SketchName | undefined }))}>
+                          <option value="">The course’s own drawing</option>
+                          {DRAWINGS}
+                        </Select>
                         <label className="flex min-h-11 flex-none items-center gap-2 text-ui">
                           <input
                             type="checkbox"
                             className="size-4 accent-ink"
                             checked={!!m.side}
                             onChange={(e) =>
-                              setModule(i, layer(m, { side: e.target.checked }))
+                              setModule(i, withExtras(m, { side: e.target.checked }))
                             }
                           />
-                          Side tunnel
+                          Optional
                         </label>
                       </div>
                     </div>
@@ -918,7 +888,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const stepOf = (problem: string) =>
   /^(part|a course has)/.test(problem)
     ? "plan"
-    : /^(tone|cover|its dinosaur)/.test(problem)
+    : /^(tone|cover|drawing)/.test(problem)
       ? "look"
       : /^what you/.test(problem)
         ? "ends"

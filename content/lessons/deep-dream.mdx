@@ -2,7 +2,7 @@ export const meta = {
   slug: "deep-dream",
   title: "How Deep Dream makes a network exaggerate",
   description:
-    "Ask an image network to show you more of whatever it thinks it sees. Ours looked at a T. rex and grew it fur and a dog’s nose. Make your own.",
+    "The loop that makes a network exaggerate what it sees, in under forty lines of PyTorch, and what the result tells you about its training.",
   question: "What happens when you ask a network to exaggerate?",
   answer:
     "You get a picture of its habits. You show it a photo, find out which parts of a layer light up, and change the photo to make them light up more, over and over. Faint likenesses turn into animals, because about 400 of the 1,000 kinds of thing it learned are animals.",
@@ -12,40 +12,33 @@ export const meta = {
     "use an exaggeration to find out what a network was raised on",
   ],
   template: "build",
-  myth: "It’s being creative.",
-  minutes: 6,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Deep Dream",
   cover: { art: "globe", tone: "rose", title: "Deep Dream", kicker: "more of whatever you see" },
 };
 
-<Story when="18 June 2015" source="Google’s research blog" href="https://research.google/blog/inceptionism-going-deeper-into-neural-networks/">
-Three people at Google wanted to know what an image network thinks a dumbbell looks like. So they started with random speckle, and kept changing it until the network was sure it was looking at one.
+**Deep Dream** shows you what a network thinks it sees in a photo, by asking for more of it. Pick a layer, find out what lights up, change the pixels a little so that it lights up more, and go round again. After a few dozen rounds, faint likenesses have turned into animals.
 
-Out came dumbbells, and every one had an arm attached. “It seems no picture of a dumbbell is complete without a muscular weightlifter there to lift them,” they wrote. Perhaps it had never seen one lying on the floor.
-</Story>
-
-Then they tried something looser. Give it any photo, they said, and don’t tell it what to find. Pick a layer, and ask it: “Whatever you see there, I want more of it!” They called it **DeepDream**. We did it to a dinosaur.
-
-<Guess
-  question="We gave a network our T. rex, and kept changing the picture to show it more of whatever it thought it saw. What grew?"
-  options={["Bigger teeth and claws", "Fur, and a dog’s nose", "Speckle: nothing you could put a name to"]}
-  answer={1}
-  explain="Nobody mentioned dogs. The network brought them along, and further down you’ll see why it had so many."
-/>
+We gave it a photo of a wolf and told it nothing else.
 
 <Photos
-  label="What our T. rex turned into"
+  label="What went in, and what came out"
   items={[
-    { src: "/lessons/deep-dream-after.webp", alt: "A T. rex covered in pink fur, with a dog’s nose and eyes, and a second dog’s face on its shoulder. The moon behind it is full of rings and the sky is full of scrolls", w: 420, h: 420, note: "It started as the pink cartoon further down. This is 56 small changes later." },
+    { src: "/lessons/deep-dream-wolf.webp", alt: "A grey wolf standing on dry grass, with a small pine tree and fallen logs behind it and a dead branch in the bottom right corner", w: 420, h: 420, note: "What it was given" },
+    { src: "/lessons/deep-dream-wolf-dogs.webp", alt: "The same scene in garish colours. A second dog’s face looks out of the wolf’s hip, the dead branch has become two small dogs’ heads, and a furry animal with a black nose has appeared at the top", w: 420, h: 420, note: "56 small changes later" },
   ]}
-  caption="Look at its shoulder. There’s a second dog. The network is GoogLeNet, and there’s no filter or painting program involved: only the code below."
+  caption="There’s a second face on the wolf’s hip, two dogs’ heads where the dead branch was, and a furry animal in the fallen wood at the top. The network is GoogLeNet. There’s no filter or painting program involved, only the code below."
+  credit="Neal Herbert, US National Park Service, public domain"
 />
+
+There was never a dog in that branch. The dogs came from the network, and by the end you’ll see why it had so many.
 
 ## The loop behind Deep Dream
 
-You’ve got all the parts already. In [adversarial examples](/learn/ai/adversarial-examples) you changed the pixels to raise the score of one answer. Here you change them to make a whole layer louder, whatever it’s saying. Going uphill like that is called **gradient ascent**.
+For an [adversarial example](/learn/ai/adversarial-examples) you change the pixels to raise the score of one answer. Here you change them to make a whole layer louder, whatever it’s saying. Going uphill like that is called **gradient ascent**.
 
 ```python file=dream.py mark=14-16
 import torch
@@ -67,12 +60,14 @@ def more(picture):
     return (picture + push).clamp(0, 1), loud.item()
 ```
 
-The square matters. It means a part that’s already loud gets more of the push than one that’s quiet. So the network doesn’t get a bit of everything. It gets more of its first impression, and each round makes that impression stronger. The 0.022 sets how far a round goes: on average, a number moves by about 6 steps in 255.
+The hook at the top keeps what the layer gave out. The lit lines measure how loud that was, ask for the slope of the loudness at every pixel, and scale it to a fixed size. With 0.022, a number moves by about 6 steps in 255 each round, on average.
 
-Do that on its own and you get fine speckle, because tiny changes are the quickest way to please a network. Two tricks turn speckle into creatures. Start with a small picture and work up through bigger sizes, or **octaves**, so the big shapes come first. And before each step, slide the picture a few pixels in a random direction (**jitter**), so nothing survives that only works in one exact place.
+The square matters. It means a part that’s already loud gets more of the push than one that’s quiet. So the network doesn’t get a bit of everything. It gets more of its first impression, and each round makes that impression stronger.
+
+Do that on its own and you get fine speckle, because tiny changes are the quickest way to please a network. Two tricks turn speckle into creatures. Start with a small picture and work up through bigger sizes, called **octaves**, so that the big shapes come first. And before each step, slide the picture a few pixels in a random direction, called **jitter**, so that nothing survives if it only works in one exact place.
 
 ```python file=sleep.py after=dream.py mark=8-9,13-14
-photo = Image.open("deep-dream-before.webp").convert("RGB")
+photo = Image.open("deep-dream-wolf.webp").convert("RGB")
 photo = F.to_tensor(photo)[None]
 extra = torch.zeros_like(photo)
 torch.manual_seed(0)
@@ -93,59 +88,40 @@ F.to_pil_image((small + extra)[0]).save("dream.png")
 ```
 
 ```output
-150 pixels, step 1: 0.5
-150 pixels, step 14: 1.0
-210 pixels, step 1: 0.6
-210 pixels, step 14: 1.1
-300 pixels, step 1: 0.6
-300 pixels, step 14: 1.3
-420 pixels, step 1: 0.6
-420 pixels, step 14: 1.4
+150 pixels, step 1: 0.4
+150 pixels, step 14: 1.3
+210 pixels, step 1: 0.7
+210 pixels, step 14: 1.4
+300 pixels, step 1: 0.7
+300 pixels, step 14: 1.6
+420 pixels, step 1: 0.7
+420 pixels, step 14: 1.5
 ```
 
-That’s about half a minute on a laptop. [Our picture](/lessons/deep-dream-before.webp) is there to practise on, and any photo of yours will do.
+That’s under half a minute on a laptop, and at every size the layer ends up about twice as loud as it started, or more. [The wolf](/lessons/deep-dream-wolf.webp) is there to practise on, and any photo of yours will do.
 
 ## The layer you pick decides what appears
 
-Early layers know lines and texture, and later ones know [parts of things](/learn/ai/what-a-network-sees). So the layer you choose decides what the dream is made of. Put `inception3b` where the code says `inception4c`, and you get the ripples below. And the network decides what’s in there to find.
+Early layers know lines and texture, and later ones know [parts of things](/learn/ai/what-a-network-sees). So the layer you choose decides what the dream is made of. Put `inception3b` where the code says `inception4c`, and you get ripples and round eyes. The network you choose matters just as much.
 
 <Photos
-  label="The same dinosaur, two more ways"
+  label="The same picture, two more ways"
   items={[
-    { src: "/lessons/deep-dream-before.webp", alt: "A pink cartoon T. rex in front of a pale moon and green palm trees", w: 420, h: 420, note: "What it was given" },
-    { src: "/lessons/deep-dream-swirls.webp", alt: "The T. rex keeps its shape, with ripples everywhere and small round eyes scattered over the moon and the trees", w: 420, h: 420, note: "An earlier layer of the same network: ripples and eyes" },
-    { src: "/lessons/deep-dream-places.webp", alt: "The T. rex stands in front of a huge dome with rows of windows. There’s a small temple on a hill, arches under a bridge, and tiny crowds of people in the sand", w: 400, h: 400, note: "A different network: a dome, a temple, arches, crowds" },
+    { src: "/lessons/deep-dream-wolf-eyes.webp", alt: "Ripples cover the whole picture, with dozens of round eyes in them. The wolf can only just be made out underneath", w: 420, h: 420, note: "An earlier layer of the same network: ripples and eyes" },
+    { src: "/lessons/deep-dream-wolf-buildings.webp", alt: "The wolf’s body has become the mouth of a big round tunnel with a light inside. The dead branch is now a stone tower with an arched doorway, and the grass is full of rows of tiny windows and tiny people", w: 400, h: 400, note: "A different network: a tunnel, a tower, windows, crowds" },
   ]}
-  caption="The loop is the same as for the dogs. The last network, a ResNet-18 from MIT, never learned objects. It learned to tell 365 kinds of place apart."
+  caption="The loop is the same as for the dogs. The second network, a ResNet-18 from MIT, never learned objects. It learned to tell 365 kinds of place apart."
+  credit="Photo: Neal Herbert, US National Park Service, public domain. Second network: MIT Places project, Bolei Zhou and others, CC BY"
 />
 
 Now you can work out where the dogs came from. The first network learned from ImageNet, which has 1,000 kinds of thing in it, and 118 of them are breeds of dog. To tell a beagle from a basset it had to get very good at ears, noses and fur, so that’s what it finds. The network from MIT was never asked to name a dog. Bridges, arches, palaces and pagodas are all on its list.
 
-<Key>Exaggerate what a network sees and you get a picture of what it was raised on, painted over whatever you gave it.</Key>
+People often call this creative. The network can only offer what it has already learned to look for. Give it a bent branch and it hands you the nearest thing it knows, and with the same settings it hands you the same one every time. Train one on nothing but birds, show it clouds, and you should expect feathers and beaks. It takes so little to set it off because it has no way of saying “that’s only a branch”.
 
-<Mistake title="“It’s being creative.”">
-It can only offer what it has already learned to look for. Give it a curve and it hands you the nearest thing it knows, and with the same settings it hands you the same one every time. What’s surprising is how little it takes to set it off, and that’s because it has no way of saying “that’s only a curve”.
-</Mistake>
+## Use the loop to catch a bad habit
 
-<AtWork>
-Nobody ships dreams, but the loop is a working tool. People who study models use it to find out what one part of a network responds to, and it’s how the drawings in [the last lesson](/learn/ai/what-a-network-sees) were made.
+You won’t find dreams in many products, but the loop is a working tool. People who study models use it to find out what one part of a network responds to, and it’s how the drawings of scales and fur in [what a network sees](/learn/ai/what-a-network-sees) were made.
 
-It’s also a cheap way to catch a bad habit. If you’ve trained a model to spot something, run the loop towards that answer and look at what comes out. Google’s dumbbells came with arms. If your “faulty part” comes with a thumb in the corner, you’ve learned something about your photos, and it cost you half a minute.
-</AtWork>
+It’s also a cheap way to find a clue your model shouldn’t be using. Run the loop towards one answer and look at what comes out. The team at Google who came up with Deep Dream tried it with “dumbbell”. They got dumbbells, and every one had an arm attached, so to that network the arm was part of the thing. If your “faulty part” comes with a thumb in the corner, you’ve learned something about your photos, and it cost you half a minute.
 
-<Quiz
-  question="You train a network on nothing but photos of birds, and run this loop on a photo of clouds. What do you expect?"
-  options={[
-    "Better-looking clouds",
-    "Feathers, beaks and wings where the clouds had a hint of one",
-    "Dogs, because that’s what Deep Dream does",
-  ]}
-  answer={1}
-  explain="The dogs came from ImageNet, not from the loop. A network that has only ever needed birds has only birds to offer. That’s nearly the example Google gave: if a cloud looks a little like a bird, each round makes it look more like one."
-/>
-
-<Sources>
-- Alexander Mordvintsev, Christopher Olah and Mike Tyka, [Inceptionism: Going Deeper into Neural Networks](https://research.google/blog/inceptionism-going-deeper-into-neural-networks/) (2015): the dumbbells, “I want more of it” and the birds in the clouds. The [code](https://research.google/blog/deepdream-a-code-example-for-visualizing-neural-networks/) followed two weeks later, under the name DeepDream.
-- Bolei Zhou and others, [Places: A 10 million image database for scene recognition](https://doi.org/10.1109/TPAMI.2017.2723009) (2017): the network that dreams of buildings. Its weights come from [MIT’s Places project](http://places2.csail.mit.edu), CC BY.
-- PyTorch, [GoogLeNet](https://docs.pytorch.org/vision/stable/models/googlenet.html): the network in the code. The T. rex and the dreams are ours.
-</Sources>
+You can choose the layer and the network, and after that the picture goes where it likes. There’s no way here to say “like that painting”. For that you’d need to measure how close two pictures are in the way they’re painted, whatever they happen to show.

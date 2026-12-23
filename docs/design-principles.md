@@ -5,30 +5,25 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 
 ## 1. Taste
 
-- **A site needs a world of its own.** Tidy, tasteful and cold (cream paper, a serif, small black dots) looks like
-  everybody else and gives nobody a reason to care. Pick one idea and draw every page from it: a character, a place, a
-  story that carries you down the page.
-- **Loud pictures, quiet interface.** The scene can fill the screen. The buttons, fields and labels round it stay few
-  and plain.
-- **No AI slop:** no gradient washes, emoji decoration, pastel cards, giant rounded squares, generic hero art, or
-  decoration that explains nothing.
-- **It has to be about the person looking.** Their name, their guess, their mistake. People try it, then try a friend's.
-- **Every element earns its place.** If readers already know it, cut it. What they can't know yet, like what they'll be
-  able to do at the end, is worth a line.
-- **Say what it is before being clever.** A visitor knows in five seconds that this is a place to learn, and what they
-  can learn. Play is how it teaches, never what it seems to be selling.
-- **Learn from a reference, don't copy it.** Study how a great site solves a problem, then solve it in our own
-  visual language.
+- **Clean first.** As few things on the page as it can live with. When in doubt, take it out: a label, a box, a badge, a list
+  of promises, a second button.
+- **Say what it is, straight away.** A visitor knows in five seconds what we teach and where to start. Clear beats clever.
+- **Every picture is about the subject.** A slope, a network, a request going to a server. No mascots, no theme laid over the
+  content, nothing that's only there to be charming. If it doesn't teach, it goes.
+- **No gimmicks.** Stamps, slips of paper, joke answers, speech bubbles and “you go first” boxes all got between people and
+  what they came for.
+- **No AI slop:** no gradient washes, emoji, pastel cards, giant rounded squares, generic hero art, or headings that promise
+  instead of say.
+- **Learn from a reference, don't copy it.** Study how a great site solves a problem, then solve it in our own visual language.
 - **Craft lives in the details:** alignment, spacing and how a hover feels are what make people admire a site.
 
 ## 2. Show, don't tell
 
-- The first screen explains itself visually: a visitor understands it without reading a paragraph.
-- Visuals belong to the subject: a diagram of the actual idea, never stock decoration.
-- Visuals blend into the page: transparent backgrounds, the same palette, never pasted-on boxes.
-- Show the real thing: a preview of the actual content beats a description of it.
-- Let people do something first, then show them what really happened. A result they watch beats a sentence about it.
-- A mistake should be visible before it's explained: a wrong letter is a leg in the wrong place.
+- **Drawings look sketched by hand,** the way somebody good would at a whiteboard: ink lines gone over twice, hatching for a
+  fill, handwriting for the words. Straight on the page, with no box round them.
+- Every chart, table, diagram and tool uses the same pen, so a lesson looks like one person drew all of it.
+- Show the real thing working: the first screen has a real model's own next words on it, not a picture of the idea of AI.
+- Something to move beats something to read. What it does is obvious without instructions.
 - Nothing empty on arrival. The first screen already shows something happening, for people who only scroll.
 
 ## 3. Typography
@@ -37,8 +32,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Two weights: one to read, one for headings and buttons.
 - Body text that's comfortable at arm's length (19px in our face), lines capped at about 65-75 characters. Nothing under
   14px: small grey type makes a page feel like software.
-- Two faces with a job each: Departure Mono for titles, Newsreader for everything you read, subheadings included. No small
-  capitals.
+- Two faces with a job each: Departure Mono for titles, Newsreader for everything you read, subheadings included. A third,
+  Excalifont, is the handwriting inside drawings and never leaves them. No small capitals.
 - A title is the biggest thing on the page, never the whole page: it takes a third of the first screen at most. Work its
   size out from the column it sits in, not from the window.
 - The logo's wordmark uses the site's own type family.
@@ -55,22 +50,24 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 
 ## 5. Colour
 
-- Colour is a system, not a set of picks: each category owns one hue, and every shade comes from one formula.
-- Use a perceptual colour space (OKLCH) so different hues carry equal weight.
-- Colour carries meaning (calm, caution, safety, depth). It signals; it doesn't decorate.
-- One colour is kept for one meaning. Red is a mistake, so nothing else is red.
-- Every text colour passes contrast checks, small grey labels included.
+- A white page, black ink, one red. That's nearly all of it.
+- Red marks a mistake, or where you are. Nothing else is red, except a line in a drawing that needs a second colour to be read.
+- Drawings have a few coloured pens (blue first). Yellow is a marker: it picks out the one thing to look at.
+- Colour carries meaning. It signals; it doesn't decorate.
+- Every text colour passes contrast checks, small grey text included, by day and by night.
 
 ## 6. Structure and navigation
 
-- A path beats a grid of cards for anything with an order. Let its shape say what it is: a course goes down in layers.
+- A contents list beats a grid of cards for anything with an order: name, dotted line, minutes.
 - Order is the structure. Don't group by level or type when a sequence already exists.
+- **Beside the text, show only where you are:** the part you're in, the way back up, and what's next. A list of a hundred
+  lessons isn't a map.
 - Every item has the same weight. Some bold and some not reads as a mistake.
-- Remove clutter such as item numbers when the order already speaks.
 - It scales by getting longer, never by changing shape: 10 items or 1,000.
 - One view. A switch between two layouts means we couldn't decide.
 - Say what isn't finished, plainly, where people will meet it. Never let a plan look like a product.
 - The menu bar is minimal: the name and three words.
+- End with one thing to do next.
 
 ## 7. Interaction and motion
 
@@ -79,23 +76,30 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Motion is fast and smooth: when switching, fade the old out and pop the new in, with no lag.
 - Hover effects are for the mouse; touch and keyboard get a clean version that works without them.
 - Respect reduced-motion settings.
+- Nothing moves by itself for longer than five seconds.
+- **Sound only answers a tap.** Never on scroll, never on hover, never by itself. Quiet, soft notes, and one switch turns them off.
 - A text field looks like one before it's touched, and stays calm when it is: the edge darkens, the caret appears, no
   glowing box around it.
 
 ## 8. Components
 
-- Use a card only for a thing you'd pick up. Where there is one, it's paper with an ink line, no shadow.
+- No boxes. Space and size say what belongs together. A line goes where something ends.
 - One component language everywhere: menu, footer, reading page and admin share the same patterns.
 - Social and brand sections are designed, never left as default buttons.
 
 ## 9. Content
 
-- Plain language, no filler; a source for every fact.
-- Write the way a person talks, with real details. No mottos, no short clever lines in a row: they read as AI slop.
+- **Start on the topic.** The first sentence of a lesson is about the thing. No date, no story, no question, no list of what
+  you'll be able to do, no reading time.
+- **Teach each subject its own way.** Maths wants something to move by hand; code wants to be broken and fixed; operations want
+  a request to follow. One mould for every lesson is why courses feel dead (`docs/writing-lessons.md` has the table).
+- **One line to keep** in each lesson, short and true enough to remember next year, sitting in ordinary text.
+- **We're the source.** No reference lists and no quoting. What's on the page is measured by us, worked out on the page, or
+  plain fact. A name stays where a licence asks for one.
+- Titles name the thing and say what you'll get. No riddles, no jokes.
+- Plain words, the way a good teacher talks. No filler, no mottos, no summing up, no em dashes.
 - Written for everyone, everywhere: no example that only makes sense in one country.
-- Teach from things that really happened, with the date and the source, and say where somebody would use it at work.
 - Never present made-up numbers or placeholder text as real.
-- If nobody asked for it and it adds noise, remove it.
 
 ## 10. Engineering
 
@@ -109,6 +113,7 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 ## 11. Working together
 
 - Big visual changes start as a prototype (a design canvas); build once it's approved.
+- Get one page right before touching a hundred.
 - Approved work ships live without asking again.
 - Restate a complex request before building it.
 - Study a reference deeply, absorb the idea, make it our own.
