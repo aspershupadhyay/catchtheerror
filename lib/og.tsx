@@ -49,7 +49,7 @@ export function OgMarks({ marks, box: [x, y, w, h], width }: { marks: readonly M
   return (
     <div style={{ display: "flex", position: "relative", width, height: h * k }}>
       <svg width={width} height={h * k} viewBox={`${x} ${y} ${w} ${h}`}>
-        {marks.map((m, i) => ("d" in m ? <path key={i} d={m.d} fill="none" stroke={PENS[m.pen]} strokeWidth={m.w} strokeLinecap="round" strokeLinejoin="round" /> : null))}
+        {marks.map((m, i) => ("d" in m ? <path key={i} d={m.d} fill={m.pen === "paper" ? C.page : "none"} stroke={m.pen === "paper" ? "none" : PENS[m.pen]} strokeWidth={m.w} strokeLinecap="round" strokeLinejoin="round" /> : null))}
       </svg>
       {marks.map((m, i) => {
         if ("d" in m) return null;

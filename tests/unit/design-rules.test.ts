@@ -5,6 +5,7 @@ import { contrast, HUES, oklchHex, toneHex } from "@/lib/color";
 import { SKETCHES, type Sketch } from "@/lib/content-schema";
 import { slim } from "@/lib/draw";
 import { LESSONS } from "@/lib/courses";
+import { drawingsOf } from "@/lib/drawings/files";
 import { covers, roomFor } from "@/lib/mdx/room";
 import { frame, PAPER, picture, pictureInner, PICTURES } from "@/lib/pictures";
 import { SHEET, sketch } from "@/lib/sketches";
@@ -50,8 +51,10 @@ describe("design rules", () => {
 });
 
 describe("the lessons' pictures", () => {
-  it("there's one for every lesson, and none left over", () => {
-    expect([...PICTURES].sort()).toEqual(LESSONS.map((l) => l.slug).sort());
+  it("there's one for every lesson: its own card drawing, or the one it still has in code", () => {
+    // a lesson rebuilt in the Studio or through the MCP server gets a card without anybody touching code, and that's the one that's used
+    for (const l of LESSONS) expect(!!drawingsOf(l.slug)?.card || PICTURES.includes(l.slug), l.slug).toBe(true);
+    expect(PICTURES.filter((slug) => !LESSONS.some((l) => l.slug === slug))).toEqual([]);
   });
   it.each([...PICTURES])("%s is whole and on its sheet", (slug) => {
     const marks = picture(slug)!;

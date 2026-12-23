@@ -25,6 +25,14 @@ export default function Header() {
     return () => removeEventListener("cte:search", open);
   }, [open]);
   useEffect(() => dialog.current?.close(), [path]);
+  // pressed before this was running (lib/theme.ts): open it now. After the line above, which would close it again
+  useEffect(() => {
+    const d = document.documentElement.dataset;
+    d.ready = "";
+    if (d.asked === undefined) return;
+    delete d.asked;
+    open();
+  }, [open]);
 
   return (
     <header className="site-bar">
@@ -43,7 +51,7 @@ export default function Header() {
         </ul>
       </nav>
       <div className="tools">
-        <button type="button" onClick={open} aria-label="Search">
+        <button type="button" data-search onClick={open} aria-label="Search">
           <Icon name="search" size={21} />
         </button>
         <ThemeSwitch />

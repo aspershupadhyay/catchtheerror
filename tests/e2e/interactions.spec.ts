@@ -16,6 +16,20 @@ test("search: the shortcut opens it, typing finds a lesson, Enter opens it", asy
   await expect(page).toHaveURL(/\/learn\/web\/url-to-page$/);
 });
 
+test("search: a press before the page's code has arrived isn't lost", async ({ page, isMobile }) => {
+  // a slow phone: the page is there, and the code behind the button takes another second
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await new Promise((r) => setTimeout(r, 1200));
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await page.getByRole("button", { name: isMobile ? "Search the site" : "Search", exact: true }).click();
+  expect(await page.locator("dialog[open]").count()).toBe(0);
+  await expect(page.getByRole("combobox", { name: "Search" })).toBeVisible();
+  // and it offers something before anybody types
+  await expect(page.getByRole("option")).toHaveCount(5);
+});
+
 test("search: Escape closes it and nothing is found for nonsense", async ({ page, isMobile }) => {
   test.skip(isMobile, "keyboard only");
   await page.goto("/learn");

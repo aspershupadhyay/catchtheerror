@@ -2,8 +2,8 @@
 
 For whoever writes the next one, person or AI. The kinds of lesson are in `TEMPLATES`, and every block
 with an example is in `BLOCKS` (both in `lib/lesson-rules.ts`). This is what those can't tell you. Read
-[derivatives](../content/lessons/derivatives.mdx) first, then [Docker](../content/lessons/docker-containers.mdx): one is maths and
-one is a tool, and they're built the same way.
+[Tokens](../content/lessons/tokens.mdx) first, with [its drawings](../content/drawings/tokens.json): it's the standard. The lessons
+around it are being rebuilt to it, one part of a course at a time, so don't copy their shape.
 
 ## Who's reading
 
@@ -26,30 +26,31 @@ on to any of them.
 
 ## The shape
 
-Every lesson has the same bones, so people know where they are. What goes on them depends on the subject.
+A lesson is one story with a drawing every hundred words or so. We learned it from the best explainer we know of, an article on how
+screens work: 3,600 words, 30 drawings, six headings, no bullet points. It starts with the oldest screen, says what was wrong with
+it, and every section fixes what the last one couldn't do.
 
-1. **The title: the topic, and nothing else.** “Derivatives”, “Docker”. No “how”, no “why”, no promise. Up to 34 characters.
-   What people type into a search engine goes in `seo`, which only search results show.
-2. **The line under it:** one plain sentence saying what it is. “How fast something is changing, right now.”
-3. **The picture** (`lib/pictures/`): the example, drawn. Somebody who reads nothing else should get the idea from it. Under it,
-   `picture` says what's going on in it.
-4. **The first paragraph:** what the thing is, in two sentences, its name in bold. No date, no story, no question, no “imagine”.
-5. **The example, in words.** What's happening, and what we want to find out.
-6. **By hand,** with the small numbers, in a table if there's more than one step.
-7. **Then the formula or the proper name,** as a short way to write what they just did. Say how to read it out loud.
-8. **In code,** short, printing the same numbers they got by hand.
-9. **Where AI uses it.** Two or three short paragraphs. In a lesson on a tool: where it's used.
-10. **Common mistakes.** Two or three, each with what to do instead.
-11. **In short.** Three lines. Somebody coming back next month reads only these.
-12. **Your turn** (`Try` with an `Answer` in it). Three problems, easy to harder, each answer worked out in full. One of them
-    uses the idea somewhere new.
-13. **Words.** The page adds it from `words` in the settings: 3 to 10 entries from `lib/glossary.ts`, in the order they came up.
+1. **The title: the topic, and nothing else.** “Tokens”, “Docker”. No “how”, no “why”, no promise. Up to 34 characters. What people
+   type into a search engine goes in `seo`, which only search results show.
+2. **The line under it:** one plain sentence saying what it is.
+3. **The hero drawing:** the whole idea in one picture, everything in it named. Somebody who only looks at this should get it.
+4. **Two short paragraphs.** What the thing is. Then what knowing it explains, so they know why they're here.
+5. **The simplest thing that could work,** and how it breaks. Then the next thing, and how that breaks. The real thing is what's
+   left, and by now they'd have invented it themselves.
+6. **The whole thing, a piece at a time.** The hero comes back with one part in colour and the rest grey
+   (`<Drawing name="hero" lit="pieces" />`), then what that part does, then a close-up. Then the next part.
+7. **Code or a formula,** if somebody would really write it: once, short, giving numbers they've already seen by hand.
+8. **Where it goes wrong,** and what to do about it.
+9. **What's getting better,** with real numbers. The last paragraph says what they know now and hands them to the next lesson.
+   No summary.
+10. **Your turn** (`Try` with an `Answer` in it): three problems, easy to harder, each answer worked out in full.
+11. **Words.** The page adds it from `words` in the settings: 3 to 10 of them, in the order the text explains them.
 
-Leave out a step when the topic hasn't got one (Docker has no formula). Don't change the order.
-
-Headings are a few plain words that say what happens there: “Work out one bill”, “In code”. The page numbers them. About 900 to
-1,300 words with the code, which is four to six minutes. One idea for each lesson: if you're explaining a second one, it belongs
-to another lesson, so link to it.
+- **Four to seven headings,** each a few plain words for what's in the section. No numbers, no questions.
+- **No bullet points in the story,** no bold labels, one table at most. Paragraphs of two to five sentences.
+- **Every new word** is explained where it turns up, in ordinary words first, with `<Term id="…">` round it. It gets a small number,
+  and its meaning beside it when you point at it.
+- 1,000 to 1,500 words, five to eight minutes. A second idea belongs to another lesson, so link to it.
 
 ## Fit it to the subject
 
@@ -92,16 +93,25 @@ Write like the best article you've read on something hard: one person who knows 
 - British spelling, curly quotes and apostrophes (’ “ ”), a true minus (−) in text, numbers as people write them (1,280).
 - For everybody, everywhere: no example that needs one country's shops, sports, schools, politicians or money.
 
-## The picture
+## The drawings
 
-One for each lesson, in the file for its part in `lib/pictures/`, under the lesson's slug. It's on the lesson page, on the card you
-get when you rest on the lesson in a contents list, and on the image people see when they share it.
+They're content, like the text: lists of instructions in `content/drawings/<slug>.json`, drawn by one engine (`lib/drawings/`). So a
+lesson, drawings and all, can be written in the Studio or through the MCP server, and never needs code. `KINDS` in
+`lib/drawings/check.ts` is the whole language, with one of everything to copy. The Studio shows a drawing as you type it, and
+`preview_drawing` sends Claude a picture of it.
 
-- It shows the lesson's own example, with the lesson's own numbers. Not a symbol for the subject.
-- Few words, and each at least 14 on a sheet 400 wide: on the card it's drawn at three quarters of that.
-- Blue is the thing to look at, red is what goes wrong or the answer. One or two colours are enough.
-- `lib/pictures/things.ts` has things to reuse (a person, a car, a phone, a laptop). `npx vitest run
-  tests/unit/design-rules.test.ts` checks that it's whole and stays on its sheet.
+- **Ten to fourteen for a lesson,** never more than three paragraphs without one. The text says one thing, the drawing shows it, the
+  text goes on. It never says “as you can see”.
+- **Everything is said in the drawing:** no title over it, no caption under it. Names go beside things, with a thin line (`note`).
+- **One thing, drawn the same way every time.** The message in the first drawing is the message in the last.
+- **A colour means one thing** in the whole lesson. Red is only for something gone wrong. Grey is for what isn't the point.
+- **Too small to see?** Put a `glass` over it. **Made of layers?** Use `layers`, and lift one out at a time.
+- **Two layouts:** `wide` is 720 across and `narrow`, for a phone, is 360. A unit is a pixel, so words are the size you say: 17 to 20
+  for most, never under 14.
+- **Two that every lesson has:** `hero` is the big one at the top. `card` is small, 400 across, for the contents lists and for the
+  picture people see when they share the lesson.
+
+Lessons that haven't been rebuilt still have one picture each, in code, in `lib/pictures/`. Don't add to those.
 
 ## The true parts
 

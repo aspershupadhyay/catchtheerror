@@ -15,6 +15,10 @@ import {
   type ModuleData,
   type Slot,
 } from "../../lib/content-schema";
+import { checkDrawings } from "../../lib/drawings/check";
+import { drawingsFile } from "../../lib/drawings/format";
+import type { Drawing, Drawings } from "../../lib/drawings/spec";
+import { checkTerm, TERMS, termId, termsFile, withTerms, type TermRow } from "../../lib/glossary";
 import snapshot from "../../content/snapshot.json";
 import type { Env } from "./env";
 import * as git from "./github";
@@ -55,7 +59,7 @@ const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
 const branchFor = (kind: string, slug: string) => `studio/${today()}-${kind}-${slug}-${crypto.randomUUID().slice(0, 6)}`;
 
 // ------------------------------------------------------------------------------------------------ reading
-type Snapshot = { library: LibraryData; courses: Record<string, CourseData>; site: Record<string, unknown>; lessons: Record<string, LessonMeta>; health: Record<string, unknown>; bodies: Record<string, string> };
+type Snapshot = { library: LibraryData; courses: Record<string, CourseData>; site: Record<string, unknown>; lessons: Record<string, LessonMeta>; health: Record<string, unknown>; bodies: Record<string, string>; drawings: Record<string, Drawings> };
 const LIVE = snapshot as unknown as Snapshot;
 
 /** What's live on the site right now (built into this Worker at deploy), plus the open drafts if GitHub is connected. */
@@ -99,10 +103,56 @@ export async function lesson(env: Env, slug: string, ref = "main") {
   if (src === null) {
     const m = LIVE.lessons[slug];
     if (!m) throw new ContentError(`There's no lesson called "${slug}".`, 404);
-    return { meta: m, body: (LIVE.bodies[slug] ?? null) as string | null };
+    return { meta: m, body: (LIVE.bodies[slug] ?? null) as string | null, drawings: LIVE.drawings[slug] ?? {}, terms: wordsOf(m, TERMS) };
   }
-  return parseLesson(src);
+  const l = parseLesson(src);
+  return { ...l, drawings: (await readJson<Drawings>(env, drawingsPath(slug), ref)) ?? {}, terms: wordsOf(l.meta, await glossary(env, ref)) };
 }
+
+const drawingsPath = (slug: string) => `content/drawings/${slug}.json`;
+const GLOSSARY = "content/glossary.json";
+export const glossary = async (env: Env, ref = "main"): Promise<readonly TermRow[]> => (git.connected(env) ? await readJson<TermRow[]>(env, GLOSSARY, ref) : null) ?? TERMS.map(({ id: _, ...t }) => t);
+/** the glossary's entries for a lesson's own words, in the lesson's order */
+const wordsOf = (m: LessonMeta, all: readonly TermRow[]) => m.words.flatMap((id) => all.filter((t) => termId(t.term) === id).map(({ term, area, def, also, lesson }) => ({ term, area, def, ...(also ? { also } : {}), ...(lesson ? { lesson } : {}) })));
+
+/** what comes with a lesson besides its settings and text: drawings by name (null takes one out), and words the glossary needs */
+export type LessonExtras = { drawings?: Record<string, Drawing | null>; terms?: TermRow[] };
+
+/** Everything that would stop a lesson being published, each in words that say how to put it right. Nothing is saved. */
+export function checkWhole(meta: LessonMeta, body: string, drawings: Drawings, words: readonly TermRow[], added: readonly TermRow[] = []): string[] {
+  const known = new Set(words.map((t) => termId(t.term)));
+  return [
+    ...checkLessonMeta(meta),
+    ...added.flatMap(checkTerm),
+    ...(Array.isArray(meta.words) ? meta.words.filter((id) => !known.has(id)).map((id) => `“${id}” isn't in the glossary: send it in terms, with what it means`) : []),
+    ...[...body.matchAll(/<Term id="([^"]*)"/g)].filter((m) => !known.has(m[1])).map((m) => `The text explains “${m[1]}” with <Term>, and it isn't in the glossary: send it in terms`),
+    ...checkDrawings(drawings, body),
+    ...(drawings.hero && Array.isArray(meta.words) ? inOrder(meta.words, body) : []),
+  ];
+}
+
+/** in a lesson told the new way, each of its words is explained where it turns up, and the list at the end is in that order */
+export function inOrder(words: readonly string[], body: string): string[] {
+  const met = [...new Set([...body.matchAll(/<Term id="([^"]*)"/g)].map((m) => m[1]))].filter((id) => words.includes(id));
+  const missing = words.filter((id) => !met.includes(id));
+  if (missing.length) return [`The text never explains ${missing.map((id) => `“${id}”`).join(", ")}: put <Term id="${missing[0]}">…</Term> round it where it first turns up, or leave it out of words`];
+  return met.join() === words.join() ? [] : [`words should be in the order the text explains them: ${met.join(", ")}`];
+}
+
+/** a lesson's drawings and the glossary, with the changes that came with it, and the files they make */
+async function extras(env: Env, ref: string, slug: string, x: LessonExtras) {
+  const cur = (await readJson<Drawings>(env, drawingsPath(slug), ref)) ?? {};
+  const drawings = Object.fromEntries(Object.entries({ ...cur, ...(x.drawings ?? {}) }).filter((e): e is [string, Drawing] => !!e[1]));
+  const before = await glossary(env, ref);
+  // a new word is taught by the lesson it came with, unless it says otherwise
+  const terms = (x.terms ?? []).map((t) => ({ lesson: before.find((o) => termId(o.term) === termId(t.term ?? ""))?.lesson ?? slug, ...t }));
+  const words = terms.length && !terms.flatMap(checkTerm).length ? withTerms(before, terms) : before;
+  const files: Record<string, string | null> = {};
+  if (x.drawings) files[drawingsPath(slug)] = Object.keys(drawings).length ? drawingsFile(drawings) : null;
+  if (terms.length) files[GLOSSARY] = termsFile(words);
+  return { drawings, words, terms, files };
+}
+const came = (x: LessonExtras) => [x.drawings && `${Object.keys(x.drawings).length} drawings`, x.terms?.length && `${x.terms.length} glossary words`].filter(Boolean).join(" and ");
 
 // ------------------------------------------------------------------------------------------------ writing
 type Change = { title: string; summary: string; files: Record<string, string | null>; draft?: number; kind: string; slug: string };
@@ -318,7 +368,7 @@ export type LessonInput = Omit<LessonMeta, "slug" | "published" | "updated"> & {
  * Writes a new lesson and puts it in a course: it replaces the planned slot with the same title or question (or the one at
  * `replace`), or goes at `position` in the part.
  */
-export async function writeLesson(env: Env, actor: Actor, a: { course: string; part: number; meta: LessonInput; body: string; replace?: number; position?: number; draft?: number }) {
+export async function writeLesson(env: Env, actor: Actor, a: { course: string; part: number; meta: LessonInput; body: string; replace?: number; position?: number; draft?: number } & LessonExtras) {
   const { ref } = await base(env, a.draft);
   const s = await state(env, ref);
   const c = structuredClone(s.courses[a.course]);
@@ -328,7 +378,8 @@ export async function writeLesson(env: Env, actor: Actor, a: { course: string; p
   const slug = a.meta.slug?.trim() || slugify(a.meta.title);
   if (s.lessons.has(slug)) throw new ContentError(`A lesson called "${slug}" already exists. Use update_lesson to change it.`, 409);
   const meta = { ...a.meta, slug, published: today() };
-  const problems = checkLessonMeta(meta);
+  const more = await extras(env, ref, slug, a);
+  const problems = checkWhole(meta, a.body ?? "", more.drawings, more.words, more.terms);
   if (!a.body || a.body.trim().length < 200) problems.push("the lesson body is too short to publish (under 200 characters)");
   if (problems.length) throw new ContentError("The lesson isn't ready yet.", 422, problems);
   const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
@@ -347,29 +398,41 @@ export async function writeLesson(env: Env, actor: Actor, a: { course: string; p
       slug,
       draft: a.draft,
       title: `New lesson: ${meta.title}`,
-      summary: `Writes "${meta.title}" (${meta.minutes} min, ${meta.level}) into ${c.title}, part ${a.part}, place ${at + 1}.\n\nQuestion: ${meta.question}`,
-      files: { [`content/lessons/${slug}.mdx`]: `${metaBlock(meta)}\n${a.body.trim()}\n`, [`content/courses/${a.course}.json`]: json(c) },
+      summary: `Writes "${meta.title}" (${meta.minutes} min, ${meta.level}) into ${c.title}, part ${a.part}, place ${at + 1}${came(a) ? `, with ${came(a)}` : ""}.\n\nQuestion: ${meta.question}`,
+      files: { [`content/lessons/${slug}.mdx`]: `${metaBlock(meta)}\n${a.body.trim()}\n`, [`content/courses/${a.course}.json`]: json(c), ...more.files },
     },
     { ...s, courses: { ...s.courses, [a.course]: c }, lessons: new Set([...s.lessons, slug]) },
   );
 }
 
-export async function updateLesson(env: Env, actor: Actor, slug: string, a: { meta?: Partial<LessonInput>; body?: string; draft?: number }) {
+export async function updateLesson(env: Env, actor: Actor, slug: string, a: { meta?: Partial<LessonInput>; body?: string; draft?: number } & LessonExtras) {
   const { ref } = await base(env, a.draft);
   const src = await git.readFile(env, `content/lessons/${slug}.mdx`, ref);
   if (src === null) throw new ContentError(`There's no lesson called "${slug}".`, 404);
   const cur = parseLesson(src);
   const meta: LessonMeta = { ...cur.meta, ...(a.meta ?? {}), slug, published: cur.meta.published, updated: today() };
-  const problems = checkLessonMeta(meta);
-  if (problems.length) throw new ContentError("That change breaks the lesson's rules.", 422, problems);
   const body = a.body ?? cur.body;
+  const more = await extras(env, ref, slug, a);
+  const problems = checkWhole(meta, body, more.drawings, more.words, more.terms);
+  if (problems.length) throw new ContentError("That change breaks the lesson's rules.", 422, problems);
   const s = await state(env, ref);
   return save(
     env,
     actor,
-    { kind: "lesson", slug, draft: a.draft, title: `Edit lesson: ${meta.title}`, summary: `Updates "${meta.title}"${a.body ? " (text and settings)" : " (settings)"}.`, files: { [`content/lessons/${slug}.mdx`]: `${metaBlock(meta)}\n${body.trim()}\n` } },
+    { kind: "lesson", slug, draft: a.draft, title: `Edit lesson: ${meta.title}`, summary: `Updates "${meta.title}"${a.body ? " (text and settings)" : " (settings)"}${came(a) ? `, with ${came(a)}` : ""}.`, files: { [`content/lessons/${slug}.mdx`]: `${metaBlock(meta)}\n${body.trim()}\n`, ...more.files } },
     s,
   );
+}
+
+/** Adds words to the glossary, or changes what they mean, on their own. A lesson can bring its words with it. */
+export async function updateGlossary(env: Env, actor: Actor, a: { terms: TermRow[]; draft?: number }) {
+  if (!a.terms?.length) throw new ContentError("Which words? Give each as {term, area, def}.");
+  const problems = a.terms.flatMap(checkTerm);
+  if (problems.length) throw new ContentError("Some of those words aren't ready.", 422, problems);
+  const { ref } = await base(env, a.draft);
+  const words = withTerms(await glossary(env, ref), a.terms);
+  const names = a.terms.map((t) => t.term).join(", ");
+  return save(env, actor, { kind: "glossary", slug: "words", draft: a.draft, title: "Edit the glossary", summary: `Words: ${names}.`, files: { [GLOSSARY]: termsFile(words) } }, await state(env, ref));
 }
 
 const SITE_KEYS = ["site", "startLesson", "nav", "footer"] as const;

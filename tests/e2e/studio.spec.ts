@@ -30,7 +30,9 @@ async function signedIn(page: Page) {
       team: { users: [owner], invites: [] },
       activity: { items: [{ id: 1, at: Date.now(), actor: owner.email, via: "claude", action: "planned a lesson", target: "DNS", detail: "draft #7" }] },
       drafts: { drafts: [{ ...overview.drafts[0], checks: "passed", files: overview.drafts[0].touches }] },
-      lesson: { meta: snapshot.lessons["http-basics"], body: snapshot.bodies["http-basics"] },
+      lesson: route.request().url().includes("slug=tokens")
+        ? { meta: snapshot.lessons.tokens, body: snapshot.bodies.tokens, drawings: snapshot.drawings.tokens, terms: [] }
+        : { meta: snapshot.lessons["http-basics"], body: snapshot.bodies["http-basics"], drawings: {}, terms: [] },
       course: snapshot.courses.web,
     };
     const body = answers[path.split("?")[0]];
@@ -156,6 +158,50 @@ test.describe("the studio", () => {
     await expect.poll(() => sent?.slug).toBe("http-basics");
     const { slug: _slug, published: _published, updated: _updated, cover: _cover, ...was } = snapshot.lessons["http-basics"] as Record<string, unknown>;
     expect(sent!.meta).toMatchObject({ ...was, line: "How a browser asks for a page, and what comes back." });
+  });
+
+  test("lesson editor: drawings are drawn as you type, checked in words, and saved with the lesson", async ({ page }) => {
+    let sent: { drawings: Record<string, { alt: string; wide: object[] } | null>; terms?: { term: string; def: string }[] } | undefined;
+    await page.route("**/admin/api/lesson/update", async (route) => {
+      sent = route.request().postDataJSON();
+      await route.fulfill({ json: { draft: 9 } });
+    });
+    await page.goto("/admin/lesson?slug=tokens");
+    const panel = page.getByRole("region", { name: "Drawings" });
+    await panel.getByRole("button", { name: "bill", exact: true }).click();
+    // drawn twice: for a page and for a phone
+    await expect(panel.locator(".drawing .wide").first()).toBeVisible();
+    await expect(panel.locator(".drawing .narrow").last()).toBeVisible();
+    const lines = panel.getByRole("textbox", { name: /What to draw on a page/ });
+    const was = await lines.inputValue();
+    // a line that isn't finished is said by its number, and doesn't lose the drawing
+    await lines.fill(`${was}\n{"text": "new"`);
+    await expect(panel.getByText(/Line \d+ isn’t finished/)).toBeVisible();
+    await lines.fill(`${was}\n{"text":"off the page","at":[716,150]}`);
+    await expect(panel.getByText(/runs off the sheet/)).toBeVisible();
+    await lines.fill(`${was}\n{"text":"new words","at":[360,170]}`);
+    await expect(panel.getByText("To fix in", { exact: false })).toHaveCount(0);
+    await expect(panel.locator(".drawing .wide text", { hasText: "new words" }).first()).toBeVisible();
+    // a word the glossary doesn't have is explained right there
+    const words = page.getByRole("textbox", { name: "Words at the end" });
+    await words.fill(`${await words.inputValue()}\nScissors and glue`);
+    await page.getByRole("textbox", { name: "What “Scissors and glue” means" }).fill("All you need to make a tokenizer by hand, if you have a lot of time.");
+    await page.getByRole("button", { name: /^Save draft/ }).click();
+    await expect.poll(() => sent?.drawings.bill?.wide.length).toBe(was.split("\n").length + 1);
+    expect(sent!.terms).toEqual([{ term: "Scissors and glue", area: "AI", def: "All you need to make a tokenizer by hand, if you have a lot of time." }]);
+    // a drawing added, saved and then taken out again is really taken out, without opening the lesson afresh
+    const text = page.getByRole("textbox", { name: "Lesson text (Markdown with blocks)" });
+    const body = await text.inputValue();
+    await panel.getByRole("textbox", { name: "A new drawing's name" }).fill("one-more");
+    await panel.getByRole("button", { name: "Add", exact: true }).click();
+    await panel.getByRole("textbox", { name: /for somebody who can’t see it/ }).fill("Something goes in on the left and something else comes out on the right.");
+    await text.fill(`${body}\n<Drawing name="one-more" />\n`);
+    await page.getByRole("button", { name: /^Save draft/ }).click();
+    await expect.poll(() => !!sent?.drawings["one-more"]).toBe(true);
+    await panel.getByRole("button", { name: "Take this drawing out" }).click();
+    await text.fill(body);
+    await page.getByRole("button", { name: /^Save draft/ }).click();
+    await expect.poll(() => sent?.drawings["one-more"]).toBeNull();
   });
 
   test("lesson editor: a new lesson starts as an empty one of its kind, and changing the kind changes it", async ({ page }) => {

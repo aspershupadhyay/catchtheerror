@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BLOCKS, houseRules, lessonStats, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
-import { parseLesson } from "@/lib/content-schema";
+import { metaBlock, parseLesson, type LessonMeta } from "@/lib/content-schema";
 import * as content from "@/worker/studio/content";
 import { checkPassword, hashPassword, normalizeRecovery, passwordProblem, recoveryCodes, totpAt, verifyTotp } from "@/worker/studio/crypto";
 import { handleMcp } from "@/worker/studio/mcp";
+import glossary from "@/content/glossary.json";
+import { checkDrawings } from "@/lib/drawings/check";
+import type { Drawings } from "@/lib/drawings/spec";
 import snapshot from "@/content/snapshot.json";
 
 // The studio's security and its content operations. The content operations run against a fake GitHub kept in
@@ -310,6 +313,111 @@ describe("MCP server", () => {
   it("asks before anything that can't be taken back", async () => {
     const r = await rpc("o", "tools/call", { name: "delete_course", arguments: { slug: "web" } });
     expect(r.body.result.content[0].text).toMatch(/confirm/);
+  });
+
+  // the whole point: a complete new lesson, with its drawings and a word the glossary didn't have, and no code anywhere
+  describe("a lesson written from start to finish", () => {
+    const slot = snapshot.courses.web.modules[0].lessons[1] as { planned: string; question: string };
+    const body = `A **domain name** is a name for a computer, so that you don't have to remember its number. ${"It works like the list of names in your phone. ".repeat(6)}
+
+It's looked up by <Term id="name-server">name servers</Term>, and every computer has an <Term id="ip-address">address</Term>. ${"You ask for the name and get the number back. ".repeat(4)}
+
+## Ask somebody who knows
+
+${"One asks the next until somebody has the answer. ".repeat(8)}
+
+<Drawing name="asking" />
+
+<Drawing name="hero" lit="answer" />
+
+## What you've got now
+
+${"The number comes back and the page can open. ".repeat(8)} It starts with a <Term id="url">URL</Term>.
+`;
+    const both = (text: string) => ({ alt: "A name goes in on the left and its number comes out on the right.", wide: [{ box: [20, 20, 130, 50], text: "shop.example", size: 17, fill: "blue" }, { arrow: [[158, 45], [196, 45]] }, { box: [204, 20, 136, 50], text, size: 17, pen: "violet", part: "answer" }] });
+    const meta = { title: "Domain names", line: "The names computers go by, and how a name becomes a number.", picture: "You look a name up in a phone, and it gives you the number to call.", words: ["name-server", "ip-address", "url"], seo: "Domain names: how a name becomes an address", description: "What a domain name is, who keeps the list of them, and how your computer turns one into the number of another computer.", question: slot.question, answer: "Your computer asks a name server, which asks others until one of them knows. The answer is an IP address, and it's kept for a while so nobody has to ask again.", learn: ["say what a name server does", "follow a name to its number"], template: "idea", minutes: 3, level: "Starter" };
+    const lesson = { course: "web", part: 1, meta, body, drawings: { hero: both("203.0.113.10"), card: both("203.0.113.10"), asking: both("ask the next") }, terms: [{ term: "Name server", area: "Web", def: "A computer that knows which number belongs to a name, or who to ask." }] };
+    let gh: ReturnType<typeof fakeGitHub>;
+    const call = async (name: string, args: object) => {
+      const r = await handleMcp(new Request("https://x.test/admin/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }), { ...(env as object), GITHUB_TOKEN: "test", GITHUB_REPO: "o/r" } as never, { userId: "w" });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { result } = (await r.json()) as any;
+      return { ...result, said: JSON.parse(result.content.at(-1).text) };
+    };
+    beforeEach(() => {
+      const files: Record<string, string> = { "content/library.json": JSON.stringify(snapshot.library), "content/site.json": JSON.stringify(snapshot.site), "content/glossary.json": JSON.stringify(glossary) };
+      for (const [slug, c] of Object.entries(snapshot.courses)) files[`content/courses/${slug}.json`] = JSON.stringify(c);
+      for (const slug of Object.keys(snapshot.lessons)) files[`content/lessons/${slug}.mdx`] = "x";
+      gh = fakeGitHub(files);
+      vi.stubGlobal("fetch", gh.fetch);
+    });
+
+    it("the guide teaches the drawing language, with one of everything to copy", async () => {
+      const { said } = await call("writing_guide", {});
+      expect(Object.keys(said.drawings.kinds)).toEqual(expect.arrayContaining(["tiles", "layers", "plot", "note", "glass"]));
+      expect(said.shape[0]).toMatch(/get_lesson tokens/);
+    });
+    it("a drawing comes back as a picture, with what's wrong with it", async () => {
+      const ok = await call("preview_drawing", { name: "hero", drawing: lesson.drawings.hero });
+      expect(ok.content[0]).toMatchObject({ type: "image", mimeType: "image/png" });
+      expect(ok.said.problems).toEqual([]);
+      const off = await call("preview_drawing", { name: "hero", drawing: { ...lesson.drawings.hero, wide: [{ text: "far off to the right", at: [700, 30] }] } });
+      expect(off.content[0].type).toBe("image");
+      expect(off.said.problems.join()).toMatch(/runs off the sheet/);
+      const broken = await call("preview_drawing", { name: "hero", drawing: { ...lesson.drawings.hero, wide: [{ box: "big" }] } });
+      expect(broken.content).toHaveLength(1);
+      expect(broken.said.problems.join()).toMatch(/box should be/);
+    });
+    it("is checked as a whole before anything is saved", async () => {
+      expect((await call("check_lesson", lesson)).said.problems).toEqual([]);
+      const { terms: _, ...noWord } = lesson;
+      expect((await call("check_lesson", noWord)).said.problems.join()).toMatch(/name-server.*isn't in the glossary/);
+      expect((await call("check_lesson", { ...lesson, drawings: { hero: lesson.drawings.hero } })).said.problems.join()).toMatch(/called "asking"/);
+      expect(gh.prs).toHaveLength(0);
+    });
+    it("is saved as one draft: the text, the drawings, the word and its place in the course", async () => {
+      const r = await call("write_lesson", lesson);
+      expect(r.isError, JSON.stringify(r.said)).toBeFalsy();
+      const files = written(gh);
+      expect(Object.keys(files).sort()).toEqual(["content/courses/web.json", "content/drawings/domain-names.json", "content/glossary.json", "content/lessons/domain-names.mdx"]);
+      expect(JSON.parse(files["content/drawings/domain-names.json"]!)).toEqual(lesson.drawings);
+      expect(JSON.parse(files["content/glossary.json"]!).find((t: { term: string }) => t.term === "Name server")).toEqual({ ...lesson.terms[0], lesson: "domain-names" });
+      expect(JSON.parse(files["content/courses/web.json"]!).modules[0].lessons[1]).toBe("domain-names");
+      const saved = parseLesson(files["content/lessons/domain-names.mdx"]!);
+      expect(checkDrawings(JSON.parse(files["content/drawings/domain-names.json"]!), saved.body)).toEqual([]);
+    });
+    it("won't be saved with a drawing nobody could read", async () => {
+      const r = await call("write_lesson", { ...lesson, drawings: { ...lesson.drawings, asking: { ...both("x"), wide: [{ text: "a", at: [30, 30], size: 6 }] } } });
+      expect(r.isError).toBe(true);
+      expect(r.said.problems.join()).toMatch(/too small to read/);
+      expect(gh.prs).toHaveLength(0);
+    });
+    it("can be an old lesson told again: drawings where it had a picture in code, and that's all it takes", async () => {
+      gh.branches.main["content/lessons/http-basics.mdx"] = `${metaBlock(snapshot.lessons["http-basics"] as LessonMeta)}\n${snapshot.bodies["http-basics"]}\n`;
+      const args = { slug: "http-basics", meta: { words: meta.words }, body, drawings: lesson.drawings, terms: lesson.terms };
+      expect((await call("check_lesson", args)).said.problems).toEqual([]);
+      const r = await call("update_lesson", args);
+      expect(r.isError, JSON.stringify(r.said)).toBeFalsy();
+      expect(Object.keys(written(gh)).sort()).toEqual(["content/drawings/http-basics.json", "content/glossary.json", "content/lessons/http-basics.mdx"]);
+      // its words are numbered in the text and in the list, so the two have to agree
+      expect((await call("check_lesson", { ...args, meta: { words: ["url", "name-server", "ip-address"] } })).said.problems.join()).toMatch(/in the order the text explains them: name-server, ip-address, url/);
+      expect((await call("check_lesson", { ...args, meta: { words: [...meta.words, "http"] } })).said.problems.join()).toMatch(/never explains “http”/);
+    });
+    it("can have one drawing changed later, and the others stay", async () => {
+      const was = snapshot.drawings.tokens as unknown as Drawings;
+      gh.branches.main["content/lessons/tokens.mdx"] = `${metaBlock(snapshot.lessons.tokens as LessonMeta)}\n${snapshot.bodies.tokens}\n`;
+      gh.branches.main["content/drawings/tokens.json"] = JSON.stringify(was);
+      const bill = { ...was.bill, alt: "A new description of the same two bars, one for the text and one for the bill." };
+      const r = await call("update_lesson", { slug: "tokens", drawings: { bill } });
+      expect(r.isError, JSON.stringify(r.said)).toBeFalsy();
+      const now = JSON.parse(written(gh)["content/drawings/tokens.json"]!);
+      expect(Object.keys(now)).toEqual(Object.keys(was));
+      expect(now.bill.alt).toBe(bill.alt);
+      expect(now.hero).toEqual(was.hero);
+      expect(written(gh)["content/glossary.json"]).toBeUndefined();
+      // and one the text still shows can't be taken out
+      expect((await call("update_lesson", { slug: "tokens", drawings: { bill: null } })).said.problems.join()).toMatch(/"bill"/);
+    });
   });
   it("speaks the protocol", async () => {
     const r = await rpc("o", "initialize", { protocolVersion: "2025-06-18" });

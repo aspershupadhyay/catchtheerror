@@ -75,6 +75,8 @@ someone also cuts off every Claude connection they made.
 | Library | `content/library.json`: fields (subjects), goals (what people are here for, with courses in order) and the order of the courses |
 | Course | `content/courses/<slug>.json`: field, title, short, tagline, description, outcomes, what you need first, its drawing, tone, cover art, parts and their lessons |
 | Lesson | `content/lessons/<slug>.mdx`: meta (title, the line under it, the words under its picture, its glossary words, search title, description ≤ 160, question, short answer, what you can do afterwards, kind, minutes, level, dates) and the body |
+| Drawings | `content/drawings/<slug>.json`: a lesson's drawings by name, each `alt`, `wide` and `narrow`. `hero` and `card` are always there (docs/writing-lessons.md, "The drawings") |
+| Glossary | `content/glossary.json`: one word on a line, with `area`, `def`, and maybe `also` and the `lesson` that teaches it |
 | Site | `content/site.json`: menu, footer, channels, the starting lesson |
 
 The menu, footer and every count on the site are built from these files. Nothing is typed into a component.
@@ -94,11 +96,26 @@ under Account → Claude.
 
 | Group | Tools | Role |
 | ----- | ----- | ---- |
-| Read | `library_overview`, `get_course`, `get_lesson`, `writing_guide`, `check_lesson`, `list_drafts`, `activity` | Writer |
-| Write | `plan_lesson`, `write_lesson`, `update_lesson`, `update_course` | Writer |
+| Read | `library_overview`, `get_course`, `get_lesson`, `writing_guide`, `preview_drawing`, `check_lesson`, `list_drafts`, `activity` | Writer |
+| Write | `plan_lesson`, `write_lesson`, `update_lesson`, `update_glossary`, `update_course` | Writer |
 | Shape | `create_course`, `set_course_cover`, `move_course`, `update_library` | Editor |
 | Publish | `publish_draft`, `discard_draft` | Editor |
 | Run the site | `update_site_settings`, `list_people`, `invite_person`, `set_role`, `delete_course` | Owner |
+
+**A whole lesson in one go.** `write_lesson` takes the settings, the text, the drawings and any words the glossary is missing, and saves
+them as one draft. The order that works:
+
+1. `writing_guide`: how a lesson is told, the drawing language with one of everything to copy, the glossary. `get_lesson tokens` is the
+   standard.
+2. `preview_drawing` for each drawing. It answers with a picture, page and phone side by side, and with what's wrong with it: words off
+   the sheet, words on top of each other, too small, too many colours.
+3. `check_lesson` with everything. It runs what the build runs, and saves nothing.
+4. `write_lesson`, or `update_lesson` with only what changes. Then a person looks at the draft and publishes it.
+
+The Studio's lesson page does the same by hand: the Drawings panel draws as you type, and a word the glossary doesn't have can be
+explained right under the list.
+
+What still needs code: a new *kind* of drawing instruction, a new tool that readers play with, and the design itself.
 
 Anything that can't be taken back (publish, discard, delete, change a role) needs `confirm: true`, which Claude only
 sends after asking you. Every call by Claude is logged as "via Claude" in Activity.
@@ -133,7 +150,7 @@ emails can't be sent.
 ## Not built yet
 
 - **Posts** (`/posts`, with RSS and search), edited the same way as lessons.
-- **Glossary editing** in the Studio (terms are still edited in `content/glossary.json`).
+- **A page for the whole glossary** in the Studio. Today a word is explained where a lesson needs it, or with `update_glossary`.
 - **Image upload** to an R2 bucket for lesson figures.
 
 ## Ready for scale

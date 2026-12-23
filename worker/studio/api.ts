@@ -294,13 +294,21 @@ POST["course/cover"] = write("changed a cover", (env, a, b) => content.setCover(
 POST["course/move"] = write("reordered the library", (env, a, b) => content.moveCourse(env, a, text(b.slug, "slug", 60), int(b.position, "position"), optInt(b.draft)));
 POST["course/delete"] = write("removed a course", (env, a, b) => content.deleteCourse(env, a, text(b.slug, "slug", 60), optInt(b.draft)));
 POST["library"] = write("edited fields and goals", (env, a, b) => content.updateLibrary(env, a, { fields: b.fields as never, goals: b.goals as never, draft: optInt(b.draft) }));
+/** the drawings and glossary words that come with a lesson. What's in them is checked with the lesson (checkWhole) */
+const extras = (b: Record<string, unknown>): content.LessonExtras => {
+  if (JSON.stringify([b.drawings ?? null, b.terms ?? null]).length > 400_000) throw new HttpError("That's too many drawings for one lesson.");
+  return {
+    ...(b.drawings && typeof b.drawings === "object" && !Array.isArray(b.drawings) ? { drawings: b.drawings as never } : {}),
+    ...(Array.isArray(b.terms) ? { terms: b.terms as never } : {}),
+  };
+};
 POST["lesson/plan"] = write("planned a lesson", (env, a, b) =>
   content.planLesson(env, a, { course: text(b.course, "course", 60), part: int(b.part, "part"), title: text(b.title, "title", 90), question: text(b.question, "question", 200), position: optInt(b.position), draft: optInt(b.draft) }),
 );
 POST["lesson/write"] = write("wrote a lesson", (env, a, b) =>
-  content.writeLesson(env, a, { course: text(b.course, "course", 60), part: int(b.part, "part"), meta: b.meta as never, body: text(b.body, "Lesson text", 200_000), replace: optInt(b.replace), position: optInt(b.position), draft: optInt(b.draft) }),
+  content.writeLesson(env, a, { course: text(b.course, "course", 60), part: int(b.part, "part"), meta: b.meta as never, body: text(b.body, "Lesson text", 200_000), replace: optInt(b.replace), position: optInt(b.position), draft: optInt(b.draft), ...extras(b) }),
 );
-POST["lesson/update"] = write("edited a lesson", (env, a, b) => content.updateLesson(env, a, text(b.slug, "slug", 80), { meta: b.meta as never, body: b.body === undefined ? undefined : text(b.body, "Lesson text", 200_000), draft: optInt(b.draft) }));
+POST["lesson/update"] = write("edited a lesson", (env, a, b) => content.updateLesson(env, a, text(b.slug, "slug", 80), { meta: b.meta as never, body: b.body === undefined ? undefined : text(b.body, "Lesson text", 200_000), draft: optInt(b.draft), ...extras(b) }));
 POST["site"] = write("edited site settings", (env, a, b) => content.updateSite(env, a, (b.patch ?? {}) as Record<string, unknown>, optInt(b.draft)));
 POST["drafts/publish"] = write("published", (env, a, b) => content.publish(env, a, int(b.n, "draft")));
 POST["drafts/discard"] = write("discarded a draft", (env, a, b) => content.discard(env, a, int(b.n, "draft")));

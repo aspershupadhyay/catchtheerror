@@ -1,4 +1,3 @@
-import { slim } from "@/lib/draw";
 import { pad, type Mark, type Pad } from "@/lib/pad";
 import { BASICS } from "./basics";
 import { FIRST } from "./first";
@@ -6,11 +5,12 @@ import { LANGUAGE } from "./language";
 import { PRODUCTION } from "./production";
 import { TENSORS_AND_IMAGES } from "./tensors-and-images";
 import { TUNING_AND_AGENTS } from "./tuning-and-agents";
+import { inner } from "./svg";
 import { things, type Things } from "./things";
 
-// One picture for every lesson: the lesson's own real-life example, drawn so you get it at a glance. The lesson page shows it
-// under the title and opens it large, the contents lists show it on a card, and it's on the lesson's share image. To add
-// one, draw it in the file for its part, under the lesson's slug. A lesson without one borrows its part's drawing.
+// The pictures of lessons that haven't got drawings of their own yet (content/drawings/): one each, drawn in code. The lesson page
+// shows it under the title and opens it large, the contents lists show it on a card, and it's on the share image. Don't add to
+// these. When a lesson is rebuilt, its "hero" and "card" drawings take over and its picture here goes.
 
 export const PAPER = { w: 400, h: 220 } as const;
 export type Draw = (p: Pad, t: Things) => void;
@@ -64,14 +64,4 @@ export const view = (slug: string) => {
   return `${x} ${y} ${PAPER.w} ${h}`;
 };
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-/** marks as SVG, coloured by the page they're put on (styles/draw.css) */
-export const inner = (marks: readonly Mark[]) =>
-  marks
-    .map((m, i) =>
-      "d" in m
-        ? `<path d="${slim(m.d)}" data-pen="${m.pen}" stroke-width="${m.w}" pathLength="1" style="--i:${i}"/>`
-        : `<text x="${m.at[0]}" y="${m.at[1]}" data-pen="${m.pen}" font-size="${m.size}" text-anchor="${m.anchor}" style="--i:${i}">${esc(m.text)}</text>`,
-    )
-    .join("");
 export const pictureInner = (slug: string) => inner(picture(slug) ?? []);

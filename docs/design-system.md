@@ -19,7 +19,8 @@ shiver when you move a slider. `curve()` stays within about a pixel of the data;
 
 | What | Where |
 | --- | --- |
-| A lesson's picture | `lib/pictures/`, one for each lesson under its slug, with things to reuse in `things.ts`. Shown by `components/learn/Picture.tsx`, on the cards (`components/site/Peek.tsx`, from `/pictures/<slug>.svg`) and on share images |
+| A lesson's drawings | `content/drawings/<slug>.json`: lists of instructions, drawn by `lib/drawings/spec.ts`, checked by `lib/drawings/check.ts`, shown by `components/mdx/kit/Drawing.tsx`. `hero` is under the title, `card` is on the cards (`components/site/Peek.tsx`, from `/pictures/<slug>.svg`) and on share images |
+| The picture of a lesson that hasn't been rebuilt | `lib/pictures/`, in code. It goes when the lesson gets drawings |
 | A course's picture, a part's picture | `lib/sketches.ts`, drawn by `components/Sketch.tsx` and, on share images, `lib/og.tsx` |
 | Charts, tables | `components/mdx/kit/Charts.tsx`, drawn when the site is built |
 | Lines on axes, for charts and tools | `components/mdx/kit/Plot.tsx` |
@@ -28,7 +29,8 @@ shiver when you move a slider. `curve()` stays within about a pixel of the data;
 | Hatching, a line and an arrowhead for CSS | `public/draw/`, made by `scripts/draw-textures.mjs` |
 
 **The template** is `Fig` (`components/mdx/kit/Fig.tsx`): a name in handwriting, the drawing, and what to notice in a caption
-under it. No box. `credit` is a small line for whose picture or numbers they are. Every new drawing goes in one.
+under it. No box. `credit` is a small line for whose picture or numbers they are. Charts and tools go in one. A lesson's drawings
+don't: they say everything themselves.
 
 - Pens: ink, soft grey, blue, red, green, orange, violet (`data-pen`). Blue is the thing to look at, soft is what to compare it
   with. More than three pens in one drawing is too many.
@@ -62,8 +64,8 @@ and free to use (`public/fonts/EXCALIFONT-LICENSE.txt`); it loads with the first
 | --- | --- | --- | --- | --- |
 | `text-hero` | 55px | 33px | Departure | the home page's one line |
 | `text-h1` | 44px | 27.5px | Departure | one for each page |
-| `text-display` | 33px | 22px | Departure | a section of a page; a lesson's title is 33px (27.5px on phones) |
-| `text-h2` | 22px | 22px | Departure | section heads, in lessons too |
+| `text-display` | 33px | 22px | Departure | a section of a page |
+| `text-h2` | 22px | 22px | Departure | section heads, outside lessons |
 | `text-xl` | 24px | 21px | Newsreader | smaller heads |
 | `text-lede`, `text-lg` | 21px | 19px | Newsreader | under a title; running text on a band of colour |
 | `text-read` | 20px | 19px | Newsreader | lesson prose |
@@ -72,7 +74,20 @@ and free to use (`public/fonts/EXCALIFONT-LICENSE.txt`); it loads with the first
 | `text-xs`, `text-code` | 15px | 15px | Newsreader, Departure | notes under figures, code |
 | `text-2xs` | 14px | 14px | Newsreader | chart labels. Nothing is smaller |
 
-**How a title's size is worked out**
+**Reading a lesson** (`styles/reader.css`, inside `.rd`): one face, Newsreader, and every size is so many times the text. It's measured
+from the article our lessons are modelled on, where the title is 2.5 times the text in regular weight.
+
+| | Phone | Tablet | From 1024px | From 1600px | From 2200px |
+| --- | --- | --- | --- | --- | --- |
+| Text (`--rd-fs`) | 19px | 20px | 20px | 21px | 22px |
+| Title, regular | 2.1 × = 40px | 2.3 × = 46px | 2.5 × = 50px | 2.5 × = 52px | 2.5 × = 55px |
+| Section head, semibold | 1.42 × = 27px | 1.45 × = 29px | 1.5 × = 30px | 1.5 × = 31px | 1.5 × = 33px |
+
+Over a section head there's 3.9 times the text, under it less than one. The column is 33 times the text, about 66 characters. The
+reader's own larger text makes all of it bigger together. Code stays in Departure, and words in drawings in Excalifont. The list
+beside the text and the menus are as they are everywhere.
+
+**How a title's size is worked out** (everywhere else)
 
 1. Departure is drawn on a grid of 11 dots, so it's sharp at 11, 22, 33, 44 and 55, and soft in between. Titles only use
    those. A phone's screen has two or three dots to the pixel, so there a half step (27.5) is sharp as well.
@@ -146,6 +161,8 @@ the sections are in a dock where a thumb is.
   comes in under it, and Escape or a click anywhere puts it back. Every still drawing in a lesson does the same.
 - **The cards** (`components/site/Peek.tsx`), here and on the course page: `WAIT` is how long you rest on a lesson before the first
   one, `GRACE` how long you can take between two lessons before it waits again. For a mouse only.
+- **A lesson's drawings** have two layouts, 720 and 360 across, and the page shows the one that fits. They reach a little past the text
+  where there's room.
 - **The settings** (the gear): reading mode, sound, text size. Remembered in the browser.
 - **Sound** (`components/reader/sound.ts`): a felt mallet on wood, very quiet, only when something in a drawing is tapped, a menu
   opens or a setting changes. Taps walk round a five-note scale, so any two sound right together. A test fails if a scroll ever

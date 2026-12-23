@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toneVars } from "@/lib/color";
 import { checkLessonMeta, COVER_ARTS, LEARNS, LEVELS, TEMPLATE_NAMES, TONES, type CourseData, type CoverArt, type LessonMeta, type Template, type Tone } from "@/lib/content-schema";
-import { termId, TERMS } from "@/lib/glossary";
+import { checkDrawings } from "@/lib/drawings/check";
+import type { Drawings } from "@/lib/drawings/spec";
+import { AREAS, checkTerm, termId, TERMS, type TermRow } from "@/lib/glossary";
 import { BLOCKS, houseRules, lessonStats, starter, TEMPLATES } from "@/lib/lesson-rules";
 import { api, cached, load, useLocation } from "./client";
 import { BookPreview } from "./BookPreview";
+import { DrawingsEditor } from "./DrawingsEditor";
 import { useProblem } from "./Auth";
 import { useStudio } from "./Shell";
 import { Button, Field, Input, Leader, Marker, Notice, Select, Spinner, TextArea } from "./ui";
@@ -16,6 +19,8 @@ import { Button, Field, Input, Leader, Marker, Notice, Select, Spinner, TextArea
 // then the text, with every building block a click away. The course's contents sit on the left; the house rules are
 // checked on the right as you type. Saving makes (or adds to) a draft.
 
+/** a lesson as the server sends it: its settings and text, its drawings, and what its own words mean */
+type Whole = { meta: LessonMeta; body: string | null; drawings?: Drawings; terms?: TermRow[] };
 type Meta = Omit<LessonMeta, "published" | "updated"> & { published?: string; updated?: string };
 const empty = (title = "", question = ""): Meta => ({
   slug: "",
@@ -42,6 +47,10 @@ export default function LessonEditor() {
   const [draft, setDraft] = useState<number | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [readOnly, setReadOnly] = useState(false);
+  const [drawings, setDrawings] = useState<Drawings>({});
+  const [had, setHad] = useState<Drawings>({}); // the drawings as they were, to know which went
+  const [terms0, setTerms0] = useState<TermRow[]>([]); // what the lesson's words mean on this draft
+  const [added, setAdded] = useState<TermRow[]>([]); // words the glossary gets with this lesson
   const [typed, setTyped] = useState<string | null>(null); // the words as they're being typed, before they're ids
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -68,15 +77,17 @@ export default function LessonEditor() {
       if (!ov.connected) setReadOnly(true);
       // the lesson opens at once from the cache (warmed when you pointed at it), then refreshes unless you've started typing
       const path = `lesson?slug=${slug}${d ? `&draft=${d}` : ""}`;
-      const hit = cached<{ meta: LessonMeta; body: string | null }>(path);
-      if (hit) {
-        setMeta(hit.meta);
-        setBody(hit.body ?? "");
-      }
-      load<{ meta: LessonMeta; body: string | null }>(path).then((l) => {
-        if (touched.current) return;
+      const open = (l: Whole) => {
         setMeta(l.meta);
         setBody(l.body ?? "");
+        setDrawings(l.drawings ?? {});
+        setHad(l.drawings ?? {});
+        setTerms0(l.terms ?? []);
+      };
+      const hit = cached<Whole>(path);
+      if (hit) open(hit);
+      load<Whole>(path).then((l) => {
+        if (!touched.current) open(l);
       }, fail);
       return;
     }
@@ -102,13 +113,30 @@ export default function LessonEditor() {
   const stats = useMemo(() => lessonStats(body), [body]);
   // an untitled cover is left off when saving, so it isn't a problem here either
   const problems = useMemo(
-    () => (meta ? checkLessonMeta({ ...meta, cover: meta.cover?.title ? meta.cover : undefined, slug: meta.slug || "new-lesson", published: meta.published ?? "2026-01-01" }) : []),
-    [meta],
+    () =>
+      meta
+        ? [
+            ...checkLessonMeta({ ...meta, cover: meta.cover?.title ? meta.cover : undefined, slug: meta.slug || "new-lesson", published: meta.published ?? "2026-01-01" }),
+            ...added.filter((t) => meta.words.includes(termId(t.term))).flatMap(checkTerm),
+            ...meta.words.filter((id) => ![...added, ...terms0, ...TERMS].some((t) => termId(t.term) === id)).map((id) => `“${id}” isn’t in the glossary yet: say what it means`),
+            ...checkDrawings(drawings, body),
+          ]
+        : [],
+    [meta, added, terms0, drawings, body],
   );
   if (!loc || !ov || !meta) return <Spinner />;
 
-  const terms = typed ?? meta.words.map((id) => TERMS.find((t) => t.id === id)?.term ?? id).join("\n");
-  const unknown = meta.words.filter((id) => !TERMS.some((t) => t.id === id));
+  const row = (id: string) => [...added, ...terms0, ...TERMS].find((t) => termId(t.term) === id);
+  const terms = typed ?? meta.words.map((id) => row(id)?.term ?? id).join("\n");
+  // words nobody has explained yet: they're explained here, and go into the glossary with the lesson
+  const spelled = new Map((typed ?? "").split("\n").map((w) => [termId(w), w.trim()]));
+  const unknown = meta.words.filter((id) => ![...terms0, ...TERMS].some((t) => termId(t.term) === id));
+  const explain = (id: string, p: Partial<TermRow>) => {
+    const was = added.find((t) => termId(t.term) === id) ?? { term: spelled.get(id) || id, area: "AI" as const, def: "" };
+    setAdded([...added.filter((t) => termId(t.term) !== id), { ...was, ...p }]);
+    touched.current = true;
+    setDirty(true);
+  };
   const tone: Tone = where?.course.tone ?? meta.cover?.tone ?? "sky";
   const set = (p: Partial<Meta>) => {
     setMeta({ ...meta, ...p });
@@ -159,11 +187,17 @@ export default function LessonEditor() {
         level: meta.level,
         ...(meta.cover?.title ? { cover: meta.cover } : {}),
       };
+      const gone = Object.keys(had).filter((k) => !drawings[k]);
+      const more = {
+        ...(Object.keys(drawings).length || gone.length ? { drawings: { ...drawings, ...Object.fromEntries(gone.map((k) => [k, null])) } } : {}),
+        ...(unknown.length ? { terms: added.filter((t) => unknown.includes(termId(t.term))) } : {}),
+      };
       const r = isNew
-        ? await api<{ draft: number }>("lesson/write", { course: where?.course.slug, part: where?.part, meta: { ...m, slug: meta.slug || undefined }, body, replace: where?.slot || undefined, draft: draft ?? undefined })
-        : await api<{ draft: number }>("lesson/update", { slug, meta: m, body, draft: draft ?? undefined });
+        ? await api<{ draft: number }>("lesson/write", { course: where?.course.slug, part: where?.part, meta: { ...m, slug: meta.slug || undefined }, body, replace: where?.slot || undefined, draft: draft ?? undefined, ...more })
+        : await api<{ draft: number }>("lesson/update", { slug, meta: m, body, draft: draft ?? undefined, ...more });
       setDraft(r.draft);
       setSaved(r.draft);
+      setHad(drawings); // what's on the draft now, so taking one out later is noticed
       setDirty(false);
       await refresh();
     } catch (e) {
@@ -254,7 +288,7 @@ export default function LessonEditor() {
           <Field label="The line under the title" count={meta.line.length} max={95} className="mt-5">
             {(id) => <Input id={id} value={meta.line} onChange={(e) => set({ line: e.target.value })} placeholder="How fast something is changing, right now." />}
           </Field>
-          <Field label="Words under the picture" hint="The picture itself is drawn in code (lib/pictures). Until there is one, the part’s drawing stands in." count={meta.picture.length} max={160} className="mt-5">
+          <Field label="Words under the picture" hint="Shown under the picture until the lesson has a “hero” drawing of its own. Search engines always read it." count={meta.picture.length} max={160} className="mt-5">
             {(id, d) => <TextArea id={id} rows={2} value={meta.picture} onChange={(e) => set({ picture: e.target.value })} aria-describedby={d} className="field-sizing-content" placeholder="A taxi charges 3 to start and 2 for every kilometre." />}
           </Field>
           <Field label="Description" count={meta.description.length} max={160} className="mt-5">
@@ -295,9 +329,42 @@ export default function LessonEditor() {
             </div>
           </fieldset>
 
-          <Field label="Words at the end" hint={unknown.length ? `Not in the glossary yet: ${unknown.join(", ")}` : "The lesson’s own glossary: one word on a line, as the glossary spells it."} className="mt-6">
+          <Field label="Words at the end" hint="The lesson’s own glossary: one word on a line. A word the glossary doesn’t have yet can be explained right here." className="mt-6">
             {(id, d) => <TextArea id={id} rows={4} value={terms} onChange={(e) => (setTyped(e.target.value), set({ words: e.target.value.split("\n").map(termId).filter(Boolean) }))} aria-describedby={d} className="field-sizing-content" placeholder={"Derivative\nSlope\nLimit"} />}
           </Field>
+
+          {unknown.map((id) => {
+            const t = added.find((x) => termId(x.term) === id);
+            const word = t?.term ?? spelled.get(id) ?? id;
+            return (
+              <div key={id} className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
+                <Field label={`What “${word}” means`} count={(t?.def ?? "").length} max={260}>
+                  {(f) => <TextArea id={f} rows={2} value={t?.def ?? ""} readOnly={readOnly} onChange={(e) => explain(id, { def: e.target.value })} className="field-sizing-content" placeholder="In a sentence or two, for somebody who has never met it." />}
+                </Field>
+                <Field label="About">
+                  {(f) => (
+                    <Select id={f} value={t?.area ?? "AI"} onChange={(e) => explain(id, { area: e.target.value as TermRow["area"] })}>
+                      {AREAS.map((a) => (
+                        <option key={a}>{a}</option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              </div>
+            );
+          })}
+
+          <DrawingsEditor
+            key={slug ?? "new"}
+            drawings={drawings}
+            disabled={readOnly}
+            onInsert={insert}
+            onChange={(d) => {
+              setDrawings(d);
+              touched.current = true;
+              setDirty(true);
+            }}
+          />
 
           <div className="mt-8 flex items-baseline gap-3">
             <p className="label text-ink">The lesson</p>

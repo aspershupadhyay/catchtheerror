@@ -17,15 +17,16 @@ start on the topic; one type scale; nothing hardcoded; verify at every width in 
 ## Map
 
 - Design system and rules: `docs/design-system.md`, `styles/globals.css` (`@theme` tokens), `tests/unit/design-rules.test.ts`.
-- Drawings: `lib/draw.ts` and `lib/pad.ts` (the pen), `lib/pictures/` (one picture for each lesson), `lib/sketches.ts` (a course's and
+- Drawings: a lesson's are content, `content/drawings/<slug>.json`, drawn and checked by `lib/drawings/` (the language is `KINDS` in
+  `check.ts`); never draw one in code. `lib/draw.ts` and `lib/pad.ts` (the pen), `lib/pictures/` (old pictures, going), `lib/sketches.ts` (a course's and
   a part's), `components/site/Peek.tsx` (the cards in the contents lists), `components/mdx/kit/` (charts and tools, all
   on `Fig.tsx` and `Plot.tsx`), `styles/draw.css`. Pages: `components/site/`, `styles/site.css`. The site's words:
   `content/words.json`, `content/site.json`.
-- Content: `content/library.json` (fields, goals, course order), `content/courses/`, `content/lessons/`, `lib/glossary.ts`;
+- Content: `content/library.json` (fields, goals, course order), `content/courses/`, `content/lessons/`, `content/drawings/`, `content/glossary.json`;
   read through `lib/plan.ts` and `lib/courses.ts`; checked by `lib/content-schema.ts`. How it's shaped: `CURRICULUM.md`.
 - Lessons: the kinds are `TEMPLATES`, the blocks are `BLOCKS`, the ones we've dropped for good are `RETIRED`, all in
   `lib/lesson-rules.ts`; drawn by `components/mdx/`, `styles/kit.css`. A new block needs a plain-text version in `lib/markdown.ts`. How to write one:
   `docs/writing-lessons.md`; `scripts/check-lesson.mjs` and `scripts/run-code.py` check it.
 - Being found: `lib/seo.ts`, `app/sitemap.ts`, `app/llms.txt/`, `scripts/text.mjs`, `scripts/indexnow.mjs`.
-- Admin (Studio) and MCP server: `docs/admin.md`, `worker/`, `app/admin/`.
+- Admin (Studio) and MCP server: `docs/admin.md`, `worker/`, `app/admin/`. A whole lesson can be written through either, with no code.
 - Checks: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`.

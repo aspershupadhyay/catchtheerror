@@ -16,6 +16,7 @@ import { Blocks } from "@/components/mdx/kit/tools/Blocks";
 import { Combine } from "@/components/mdx/kit/tools/Combine";
 import { Convolve } from "@/components/mdx/kit/tools/Convolve";
 import { Descend } from "@/components/mdx/kit/tools/Descend";
+import { Glue } from "@/components/mdx/kit/tools/Glue";
 import { Knob } from "@/components/mdx/kit/tools/Knob";
 import { Learner } from "@/components/mdx/kit/tools/Learner";
 import { Network } from "@/components/mdx/kit/tools/Network";
@@ -28,6 +29,7 @@ import { Wager } from "@/components/mdx/kit/tools/Wager";
 import { Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
 import { Answer, Try } from "@/components/mdx/kit/Try";
 import { Def, Term } from "@/components/mdx/kit/Term";
+import { lessonBlocks } from "@/components/mdx/LessonBlocks";
 import { slugOf } from "@/lib/mdx/slug";
 
 function plain(node: ReactNode): string {
@@ -78,6 +80,9 @@ const components: MDXComponents = {
   pre: Pre,
   table: Table,
   Figure,
+  // a lesson page gives its own (lessonBlocks(slug)); anywhere else it's the first lesson that had them
+  Drawing: lessonBlocks("tokens").Drawing,
+  Glue,
   Flow,
   Runs,
   Pieces,
