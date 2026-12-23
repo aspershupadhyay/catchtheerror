@@ -193,8 +193,8 @@ export const BLOCKS = [
   {
     name: "Learning from rewards",
     tag: "Learner",
-    use: "A dinosaur learning its way to dinner by Q-learning, live. The map is rows of S (start), . (ground), # (rock), x (tar) and o (dinner).",
-    snippet: '<Learner label="Teach it with dinner" map={["...o", ".#.x", "S..."]} explore={20} caption="What to notice." />\n\n',
+    use: "A small robot learning its way to a flag by Q-learning, live. The map is rows of S (start), . (ground), # (wall), x (a pit) and o (the flag).",
+    snippet: '<Learner label="Teach it with rewards" map={["...o", ".#.x", "S..."]} explore={20} caption="What to notice." />\n\n',
   },
   {
     name: "Turn one thing",

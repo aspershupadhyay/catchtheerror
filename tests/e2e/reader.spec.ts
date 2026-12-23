@@ -68,7 +68,7 @@ test("reader: a section tick jumps to its heading", async ({ page, isMobile }) =
   await expect.poll(() => page.locator(".rd-now").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).f)).toBeGreaterThan(0);
 });
 
-test("reader: a word with a definition, explained on a slip", async ({ page }) => {
+test("reader: a word with a definition, explained beside it", async ({ page }) => {
   await page.goto(LESSON);
   const word = page.locator("dfn", { hasText: "logit" }).first();
   await word.scrollIntoViewIfNeeded();
