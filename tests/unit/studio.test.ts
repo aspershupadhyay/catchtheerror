@@ -386,10 +386,23 @@ ${"The number comes back and the page can open. ".repeat(8)} It starts with a <T
       const saved = parseLesson(files["content/lessons/domain-names.mdx"]!);
       expect(checkDrawings(JSON.parse(files["content/drawings/domain-names.json"]!), saved.body)).toEqual([]);
     });
-    it("won't be saved with a drawing nobody could read", async () => {
+    it("is kept when a drawing only needs tidying, and says what's left to do", async () => {
       const r = await call("write_lesson", { ...lesson, drawings: { ...lesson.drawings, asking: { ...both("x"), wide: [{ text: "a", at: [30, 30], size: 6 }] } } });
-      expect(r.isError).toBe(true);
+      expect(r.isError, JSON.stringify(r.said)).toBeFalsy();
+      expect(gh.prs).toHaveLength(1);
       expect(r.said.problems.join()).toMatch(/too small to read/);
+      expect(r.said.note).toMatch(/before it can be published/);
+      // then only that drawing has to be sent again
+      Object.assign(gh.branches[r.said.branch], written(gh)); // the stand-in doesn't keep what's committed
+      const slug = Object.keys(written(gh)).find((f) => f.startsWith("content/lessons/"))!.slice(16, -4);
+      const again = await call("update_lesson", { slug, draft: r.said.draft, drawings: { asking: lesson.drawings.asking } });
+      expect(again.isError, JSON.stringify(again.said)).toBeFalsy();
+      expect(again.said.problems).toBeUndefined();
+    });
+    it("won't be saved with a drawing that can't be drawn", async () => {
+      const r = await call("write_lesson", { ...lesson, drawings: { ...lesson.drawings, asking: { ...both("x"), wide: [{ circle: 4 }] } } });
+      expect(r.isError).toBe(true);
+      expect(r.said.problems.join()).toMatch(/doesn't say what to draw/);
       expect(gh.prs).toHaveLength(0);
     });
     it("can be an old lesson told again: drawings where it had a picture in code, and that's all it takes", async () => {

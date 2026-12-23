@@ -305,7 +305,7 @@ const TOOLS: Tool[] = [
   {
     name: "update_lesson",
     title: "Edit a lesson",
-    description: "Changes a written lesson: any of its settings, its text, its drawings, its glossary words. Give only what changes. Saved as a draft.",
+    description: "Changes a written lesson: any of its settings, its text, its drawings, its glossary words. Give only what changes. Saved as a draft; if a drawing still needs work it's saved all the same, and `problems` says what to put right.",
     role: "writer",
     input: { slug: s("Lesson slug"), meta: metaSchema(false), body: s("The whole new text, if it changes"), ...extraFields, draft },
     required: ["slug"],

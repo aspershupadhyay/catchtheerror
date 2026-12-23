@@ -7,7 +7,7 @@ import type { SearchEntry } from "@/lib/search-core";
 
 // The search index: every page worth finding, flattened to plain text at build time and served as /search.json.
 // It's built from the same data as the pages, so it can't go stale, and it holds no lesson bodies, so it stays small
-// as the library grows (about 150 bytes an entry).
+// as the library grows: a test holds it to about 200 bytes an entry, and a browser downloads a quarter of that.
 
 const PAGES: SearchEntry[] = [
   { kind: "page", title: copy.library.title, hint: copy.library.meta, href: "/learn" },
@@ -17,7 +17,10 @@ const PAGES: SearchEntry[] = [
 ];
 
 /** a definition's first sentence: enough to know it's the right word, and the index stays small */
-const gist = (def: string) => /^.{30,}?[.!?](?=\s|$)/.exec(def)?.[0] ?? def;
+const gist = (def: string) => {
+  const first = /^.{30,}?[.!?](?=\s|$)/.exec(def)?.[0] ?? def;
+  return first.length > 110 ? `${first.slice(0, 108).replace(/[\s,;:]+\S*$/, "")} …` : first;
+};
 
 export function buildSearchIndex(): SearchEntry[] {
   return [

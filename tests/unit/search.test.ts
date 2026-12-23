@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { LESSONS } from "@/lib/courses";
 import { buildSearchIndex } from "@/lib/search";
@@ -11,7 +12,11 @@ describe("search index", () => {
     for (const e of index) expect(e.href.startsWith("/"), e.title).toBe(true);
   });
   it("stays small enough to fetch on first open", () => {
-    expect(JSON.stringify(index).length).toBeLessThan(150_000);
+    // so many bytes for each thing in it, not in all: the library has to be able to grow
+    const all = JSON.stringify(index);
+    expect(all.length / index.length).toBeLessThan(205);
+    expect(gzipSync(all).length).toBeLessThan(100_000);
+    for (const e of index) expect(JSON.stringify(e).length, e.title).toBeLessThan(700);
   });
 });
 

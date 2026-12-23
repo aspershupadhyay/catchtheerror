@@ -6,6 +6,7 @@ import { evaluate } from "@mdx-js/mdx";
 import remarkGfm from "remark-gfm";
 import { describe, expect, it, vi } from "vitest";
 import { Pre } from "@/components/mdx/Code";
+import { lessonBlocks } from "@/components/mdx/LessonBlocks";
 import { tex } from "@/components/mdx/kit/Formula";
 import { outlineOf } from "@/lib/lesson-rules";
 import { plainLesson } from "@/lib/markdown";
@@ -26,7 +27,7 @@ describe("every lesson draws", () => {
   it.each(slugs)("%s", async (slug) => {
     const source = readFileSync(`${dir}/${slug}.mdx`, "utf8");
     const { default: Content } = await evaluate(source, { ...jsx, remarkPlugins: [remarkGfm], rehypePlugins: [rehypeRaised] });
-    const html = renderToStaticMarkup(createElement(Content, { components: useMDXComponents() }));
+    const html = renderToStaticMarkup(createElement(Content, { components: { ...useMDXComponents(), ...lessonBlocks(slug) } }));
     // it opens with its own words: a paragraph, not a box, a heading or a picture
     expect(html).toMatch(/^<p>/);
     expect(html).not.toMatch(/>(NaN|undefined|null|\[object Object\])</);
