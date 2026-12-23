@@ -82,10 +82,22 @@ test("a lesson: one face to read in, and headings that are clearly headings on e
       const h2 = document.querySelectorAll(".rd-article > h2")[1];
       const over = h2.getBoundingClientRect().top - h2.previousElementSibling!.getBoundingClientRect().bottom;
       const under = h2.nextElementSibling!.getBoundingClientRect().top - h2.getBoundingClientRect().bottom;
-      return { title: of(".rd-head h1"), head: of(".rd-article > h2"), text: of(".rd-article > p"), words: of(".rd-words h2"), over, under };
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const middle = (r: DOMRect) => r.left + r.width / 2;
+      const [plate, column, title] = [box(".rd-head > .drawing"), box(".rd-article"), box(".rd-head h1")];
+      return {
+        title: of(".rd-head h1"), head: of(".rd-article > h2"), text: of(".rd-article > p"), words: of(".rd-words h2"), over, under,
+        plate: plate.width, column: column.width, off: Math.max(Math.abs(middle(plate) - middle(column)), Math.abs(middle(title) - middle(column))),
+        line: parseFloat(getComputedStyle(document.querySelector(".rd-article > p")!).lineHeight),
+      };
     });
     for (const x of [m.title, m.head, m.text, m.words]) expect(x.face, `${width}px`).toMatch(/^"?Newsreader/);
-    expect(m.text.size, `${width}px: the text`).toBeGreaterThanOrEqual(19);
+    expect(m.text.size, `${width}px: the text`).toBeGreaterThanOrEqual(17);
+    expect(m.line / m.text.size, `${width}px: a line`).toBeCloseTo(1.7, 1);
+    // the column is no wider than 80 letters or so; the picture and the title sit over its middle, and the picture is wider than it
+    expect(m.column / m.text.size, `${width}px: the column`).toBeLessThanOrEqual(34.1);
+    expect(m.off, `${width}px: off the middle`).toBeLessThan(1);
+    expect(m.plate / m.column, `${width}px: the picture`).toBeGreaterThanOrEqual(width >= 1280 ? 1.2 : 1);
     expect(m.title.size / m.text.size, `${width}px: the title`).toBeGreaterThanOrEqual(2);
     expect(m.head.size / m.text.size, `${width}px: a heading`).toBeGreaterThanOrEqual(1.4);
     expect(m.head.weight).toBeGreaterThan(m.text.weight);

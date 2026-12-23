@@ -67,25 +67,36 @@ and free to use (`public/fonts/EXCALIFONT-LICENSE.txt`); it loads with the first
 | `text-display` | 33px | 22px | Departure | a section of a page |
 | `text-h2` | 22px | 22px | Departure | section heads, outside lessons |
 | `text-xl` | 24px | 21px | Newsreader | smaller heads |
-| `text-lede`, `text-lg` | 21px | 19px | Newsreader | under a title; running text on a band of colour |
-| `text-read` | 20px | 19px | Newsreader | lesson prose |
-| `text-base` | 19px | 19px | Newsreader | body, buttons |
-| `text-ui`, `text-sm` | 17px | 17px | Newsreader | menus, lists, secondary text |
+| `text-lede`, `text-lg` | 20px | 19px | Newsreader | under a title; running text on a band of colour |
+| `text-read` | 18px | 18px | Newsreader | lesson prose |
+| `text-base` | 18px | 18px | Newsreader | body, buttons |
+| `text-ui`, `text-sm` | 16px | 16px | Newsreader | menus, lists, secondary text |
 | `text-xs`, `text-code` | 15px | 15px | Newsreader, Departure | notes under figures, code |
 | `text-2xs` | 14px | 14px | Newsreader | chart labels. Nothing is smaller |
 
-**Reading a lesson** (`styles/reader.css`, inside `.rd`): one face, Newsreader, and every size is so many times the text. It's measured
-from the article our lessons are modelled on, where the title is 2.5 times the text in regular weight.
+**Reading a lesson** (`styles/reader.css`, inside `.rd`): one face, Newsreader, and **one number**. Pick the size of the text for the
+screen, and everything else is so many times that. The proportions are measured from the article our lessons are modelled on.
 
-| | Phone | Tablet | From 1024px | From 1600px | From 2200px |
-| --- | --- | --- | --- | --- | --- |
-| Text (`--rd-fs`) | 19px | 20px | 20px | 21px | 22px |
-| Title, regular | 2.1 × = 40px | 2.3 × = 46px | 2.5 × = 50px | 2.5 × = 52px | 2.5 × = 55px |
-| Section head, semibold | 1.42 × = 27px | 1.45 × = 29px | 1.5 × = 30px | 1.5 × = 31px | 1.5 × = 33px |
+| Screen | Phone, tablet | From 801px | From 1600px | From 2200px |
+| --- | --- | --- | --- | --- |
+| Text (`--rd-fs`) | 17px | 18px | 19px | 20px |
 
-Over a section head there's 3.9 times the text, under it less than one. The column is 33 times the text, about 66 characters. The
-reader's own larger text makes all of it bigger together. Code stays in Departure, and words in drawings in Excalifont. The list
-beside the text and the menus are as they are everywhere.
+| What | Times the text | On a laptop |
+| --- | --- | --- |
+| Title, regular | 2.5 (2.2 on a phone) | 45px |
+| Section head, semibold | 1.5 (1.4 on a phone) | 27px |
+| Head inside a section | 1.2 | 22px |
+| The line under the title | 1.1 | 20px |
+| Labels, the words at the end | 0.9 | 16px |
+| Notes | 0.82 | 15px |
+| A line (`--rd-line`) | 1.7 | 31px |
+| The column (`--rd-col`) | 34, which is 75 to 80 letters | 612px |
+| The plate, the big picture at the top (`--rd-plate`) | 1.6 columns, or all the room there is | 886 to 979px |
+
+Every space is so many lines: just under one between paragraphs, one and a half round a picture, two and a half over a heading and half a
+line under it, so a heading belongs to what follows it. The title, the line under it and the plate are centred over the column. The
+text itself starts at the left. The reader's own larger text makes all of it bigger together. Code stays in Departure, and words in
+drawings in Excalifont.
 
 **How a title's size is worked out** (everywhere else)
 
@@ -104,13 +115,13 @@ beside the text and the menus are as they are everywhere.
    of the screen's height.
 3. **Weights:** 400 to read, 500 inside lesson tools, 600 (`font-head`) for Newsreader's heads, buttons and names.
    Departure has one weight; never let a browser fake another.
-4. **50 to 75 characters a line.**
+4. **50 to 80 characters a line.**
 5. **No small capitals, no labels over headings.** A heading is a sentence that says something.
 
 **Why these numbers**
 
 - Body text at the size of a sans's 16 to 18px, with a line height near 1.5, reads best on screens. Newsreader is drawn
-  small, so ours is 19px.
+  small, so ours is 18px.
   ([UX Planet](https://uxplanet.org/typographical-dilemmas-the-experiment-on-positive-online-reading-experience-78e2f1897109),
   [Smashing Magazine](https://www.smashingmagazine.com/2013/05/17/typographic-design-patterns-practices-case-study-2013/))
 - 50–75 characters per line is the readable measure; WCAG asks for no more than 80.
