@@ -3,7 +3,8 @@ import type { Pad, Pen } from "@/lib/pad";
 import type { Drawings } from "./index";
 
 // The pictures in the lesson on tokens. One message goes through all of them, and one stack: what you type, the pieces it's cut
-// into, the numbers. It's drawn whole at the top, and then again a layer at a time. Every number is from o200k_base, the
+// into, the numbers. It's drawn whole at the top, and then again a layer at a time. A number is
+// always violet, and red is always something gone wrong. Every number is from o200k_base, the
 // tokenizer OpenAI made in 2024.
 
 const TEXT = "Where is my order?";
@@ -40,7 +41,7 @@ const stack = (lit?: 0 | 1 | 2) => (p: Pad, narrow: boolean) => {
     const word = TEXT.slice(from, from + n);
     p.say(word.trim(), [mid + (word.startsWith(" ") ? w * 0.45 : 0), row[1] + 24], narrow ? 16 : 18, on(1));
     p.arrow([mid, row[1] + 41], [mid, row[2] - 5], lit === undefined || lit === 2 ? "ink" : "soft", 1.6, 7);
-    p.say(id, [mid, row[2] + 17], narrow ? 16 : 19, lit === undefined || lit === 2 ? "red" : "soft");
+    p.say(id, [mid, row[2] + 17], narrow ? 16 : 19, lit === undefined || lit === 2 ? "violet" : "soft");
   });
   const names = ["what you type", "the pieces", "what the AI gets"];
   const counts = ["18 characters", "5 tokens", "5 numbers"];
@@ -79,14 +80,14 @@ export const TOKENS: Drawings = {
         const [cx, cy] = [x + (i % per) * w, y + Math.floor(i / per) * 76];
         p.box(cx, cy, w, 32, i ? undefined : "blue", i ? "soft" : "ink");
         if (c !== " ") p.say(c, [cx + w / 2, cy + 23], 19);
-        p.say(String(c.codePointAt(0)), [cx + w / 2, cy + 53], narrow ? 15 : 14, "blue");
+        p.say(String(c.codePointAt(0)), [cx + w / 2, cy + 53], narrow ? 15 : 14, "violet");
       });
       const [gx, gy, r] = narrow ? [92, 246, 74] : [100, 92, 78];
       const rays: [Pt, Pt][] = narrow ? [[[18, 52], [gx - 73, gy - 14]], [[54, 52], [gx + 60, gy - 44]]] : [[[222, 60], [gx + 34, gy - 71]], [[222, 92], [gx + 52, gy + 58]]];
       for (const [from, to] of rays) p.line(from, to, "soft", 1.4);
       p.oval(gx, gy, r, undefined, "ink");
       p.say("W", [gx, gy - 20], 44);
-      p.say("87", [gx, gy + 18], 26, "blue");
+      p.say("87", [gx, gy + 18], 26, "violet");
       p.say("01010111", [gx, gy + 45], 17, "ink");
       if (narrow) {
         note(p, "its number", [gx + 100, gy + 14], [gx + 24, gy + 10]);
@@ -181,7 +182,7 @@ export const TOKENS: Drawings = {
         p.line([at(id), top + 54], [at(id), y - 3], "soft", 1.3);
         p.box(cx - w / 2, top, w, 30, up ? "orange" : "blue", "ink", 6.5);
         p.say(s, [cx, top + 21], 18);
-        p.say(id.toLocaleString("en"), [cx, top + 47], 16, "red");
+        p.say(id.toLocaleString("en"), [cx, top + 47], 16, "violet");
       });
       p.say("glued early", [a, y + 48], 17, "ink", "start");
       p.say("glued late", [b, y + 48], 17, "ink", "end");
@@ -207,7 +208,7 @@ export const TOKENS: Drawings = {
         p.box(x, top, 74 + gap, 36);
         p.say("order", [x + gap + 37, top + 25], 21);
         p.arrow([x + 108, top + 18], [x + 156, top + 18], "ink", 1.8);
-        p.say(id, [x + 168, top + 25], 22, "red", "start");
+        p.say(id, [x + 168, top + 25], 22, "violet", "start");
         p.say(where, narrow ? [x, top + 57] : [x + 232, top + 24], 16, "soft", "start");
       });
     },
@@ -243,7 +244,7 @@ export const TOKENS: Drawings = {
       const ids = ["2,566", "2,567", "2,568", "2,569", "2,570", "2,571"];
       ids.forEach((s, i) => {
         const me = i === 3;
-        p.say(s, [x - 10, y + i * h + 19], 16, me ? "red" : "soft", "end");
+        p.say(s, [x - 10, y + i * h + 19], 16, me ? "violet" : "soft", "end");
         p.box(x, y + i * h, w, h, me ? "blue" : undefined, me ? "ink" : "soft", 6);
         if (!me) for (let k = 0; k < 5; k++) p.line([x + 14 + (k * (w - 28)) / 4, y + i * h + 8], [x + 14 + (k * (w - 28)) / 4, y + i * h + 20], "soft", 1.2);
       });
@@ -275,11 +276,11 @@ export const TOKENS: Drawings = {
       const x = narrow ? 20 : 30;
       const rows = narrow ? [34, 124] : [16, 98];
       [...word].forEach((c, i) => {
-        p.box(x + i * w, rows[0], w, 44, c === "r" ? "red" : undefined, c === "r" ? "red" : "soft", 6);
+        p.box(x + i * w, rows[0], w, 44, c === "r" ? "orange" : undefined, c === "r" ? "ink" : "soft", 6);
         p.say(c, [x + (i + 0.5) * w, rows[0] + 31], 25);
       });
-      p.box(x, rows[1], 10 * w, 44, "blue", "ink", 8);
-      p.say("101830", [x + 5 * w, rows[1] + 31], 25, "ink");
+      p.box(x, rows[1], 10 * w, 44, undefined, "ink");
+      p.say("101830", [x + 5 * w, rows[1] + 31], 25, "violet");
       if (narrow) {
         p.say("what you see: three r’s", [x, rows[0] - 9], 17, "ink", "start");
         p.say("what the AI gets: one number", [x, rows[1] - 9], 17, "ink", "start");
@@ -299,16 +300,16 @@ export const TOKENS: Drawings = {
       ([["the text", 100 / 900, "800 tokens in", "100 out"], ["the bill", 0.15 / 0.39, "0.24 cents", "0.15 cents"]] as const).forEach(([name, share, a, b], k) => {
         const cut = x + w * (1 - share);
         p.box(x, rows[k], cut - x, 46, undefined, "ink");
-        p.box(cut, rows[k], x + w - cut, 46, "red", "ink", 6);
+        p.box(cut, rows[k], x + w - cut, 46, "orange", "ink", 6);
         p.say(a, [(x + cut) / 2, rows[k] + 30], 19);
         if (k) p.say(b, [(cut + x + w) / 2, rows[k] + 30], narrow ? 18 : 19);
-        else if (narrow) p.say(b, [x + w, rows[k] - 9], 17, "red", "end");
-        else note(p, b, [x + w + 34, rows[k] + 28], [x + w - 16, rows[k] + 24], "red", 19);
+        else if (narrow) p.say(b, [x + w, rows[k] - 9], 17, "orange", "end");
+        else note(p, b, [x + w + 34, rows[k] + 28], [x + w - 16, rows[k] + 24], "orange", 19);
         if (narrow) p.say(name, [x, rows[k] - 9], 17, "ink", "start");
         else p.say(name, [x - 14, rows[k] + 29], 19, "ink", "end");
       });
-      p.line([x + w * (8 / 9), rows[0] + 50], [x + w * (1 - 0.15 / 0.39), rows[1] - 4], "red", 1.3);
-      p.line([x + w - 2, rows[0] + 50], [x + w - 2, rows[1] - 4], "red", 1.3);
+      p.line([x + w * (8 / 9), rows[0] + 50], [x + w * (1 - 0.15 / 0.39), rows[1] - 4], "orange", 1.3);
+      p.line([x + w - 2, rows[0] + 50], [x + w - 2, rows[1] - 4], "orange", 1.3);
     },
   },
 
@@ -321,9 +322,9 @@ export const TOKENS: Drawings = {
       const at = (v: number) => base - v * (narrow ? 3 : 2.8);
       /** the last number: how far over the ground its name goes, so four of them fit */
       const lines: [string, number[], Pen, number][] = [
-        ["Burmese", [75, 52, 14], "red", 72],
-        ["Hindi", [29, 18, 8], "orange", 49],
-        ["Chinese", [18, 7, 4], "blue", 3],
+        ["Burmese", [75, 52, 14], "orange", 72],
+        ["Hindi", [29, 18, 8], "blue", 49],
+        ["Chinese", [18, 7, 4], "green", 3],
         ["English", [5, 5, 5], "ink", 26],
       ];
       p.line([xs[0] - 14, base], [xs[2] + 14, base], "soft", 1.5);
