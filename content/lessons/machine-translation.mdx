@@ -2,7 +2,7 @@ export const meta = {
   slug: "machine-translation",
   title: "How machine translation works",
   description:
-    "Word order is what makes translation hard. Watch a real model look back at the right word, then build a small translator in Keras that reads four languages.",
+    "Watch a real model find the right word at the far end of a sentence, then build a small translator in Keras that reads dates in four languages.",
   question: "How do you turn a sentence into another language, word order and all?",
   answer:
     "One half of the network reads the whole sentence and leaves a note for every piece. The other half writes the translation one piece at a time, and before each one it looks back over the notes for the part it needs, wherever that is.",
@@ -12,28 +12,15 @@ export const meta = {
     "know which mistakes to check a translation for first",
   ],
   template: "build",
-  myth: "It swaps each word for the same word in the other language.",
-  minutes: 8,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Machine translation",
   cover: { art: "exchange", tone: "sage", title: "Machine translation", kicker: "word order and all" },
 };
 
-<Story when="7 January 1954" source="John Hutchins, a historian of translation by machine" href="https://open.unive.it/hitrade/books/HutchinsFirst.pdf">
-At IBM’s headquarters in New York, an operator who knew no Russian typed Russian sentences into a computer the size of a room. English came out, more than sixty times. The papers called it an electronic brain.
-
-It knew 250 words and six rules. Léon Dostert, the professor behind it, said that in “five, perhaps three, years” machines might well be translating several languages for real. Twelve years later a committee looked at what had been done with the money since, and saw “no immediate or predictable prospect of useful machine translation”.
-</Story>
-
-The very first of the six rules wasn’t about words at all. It was about swapping two of them round, so that Russian’s “general major” came out as “major general”. Finding the words was the easy bit. Languages don’t put them in the same order.
-
-<Guess
-  question="Here’s a Russian sentence, word for word: “This book to‑me gave sister.” You’re writing it in English, one word at a time. Which part of the Russian do you need first?"
-  options={["“This”, at the start", "“Gave”, in the middle", "“Sister”, at the end"]}
-  answer={2}
-  explain="English nearly always starts with who did it, so you go to the far end and work back: my sister gave me this book. And look at “my”. It isn’t in the Russian. You put it there because English wants to know whose sister."
-/>
+Swap each word of one Russian sentence for an English one and you get “This book to‑me gave sister”. **Machine translation** has to turn that into “My sister gave me this book”. The words are the easy part. English wants them in a different order, so a translator reads the whole sentence first, then writes the new one a piece at a time and looks back at whichever part it needs.
 
 ## Attention: look back at the part you need
 
@@ -56,11 +43,12 @@ That sentence went through a small free model from the University of Helsinki, w
     [0.03, 0.79, 0.01, 0.1, 0.07, 0, 0, 0, 0, 0, 0],
   ] }]}
   start={6}
-  caption="“Sister” looks at сестра and “gave” at подарила. “My” looks all over the place, because there’s nothing there to find. The Russian words look at each other, which is how the model reads the sentence before it writes."
-  source="Helsinki-NLP/opus-mt-ru-en, average of its heads, worked out here"
+  caption="“Sister” looks at сестра and “gave” at подарила. “My” looks all over the place, because there’s nothing there to find. The Russian words look at each other, which is how the model reads the sentence before it writes. We ran this on Helsinki-NLP/opus-mt-ru-en and averaged its heads."
 />
 
-This is a **sequence-to-sequence** model, and it has two halves. The **encoder** reads the whole sentence and leaves a note for each piece: a vector that stands for it in this sentence. The **decoder** writes, one piece at a time. Before each piece it looks back over the notes and takes more from some than from others. That looking back is **attention** (**cross-attention**, because one half looks at the other), and it gets [a lesson of its own](/learn/ai/attention) further down.
+English nearly always starts with who did it, so the first real word it needs, сестра, is the last one in the Russian. And there’s no “my” in the Russian at all. The model put it there because English wants to know whose sister.
+
+This is a **sequence-to-sequence** model, and it has two halves. The **encoder** reads the whole sentence and leaves a note for each piece: a vector that stands for it in this sentence. The **decoder** writes, one piece at a time. Before each piece it looks back over the notes and takes more from some than from others. That looking back is **attention**. When one half looks at the other like this, it’s called **cross-attention**, and [attention](/learn/ai/attention) has a lesson of its own.
 
 <Flow
   label="Writing the first few words"
@@ -77,9 +65,11 @@ This is a **sequence-to-sequence** model, and it has two halves. The **encoder**
   caption="The questions are lists of numbers, and nobody wrote them. The network learned what to ask."
 />
 
+Most of us picture something simpler: swap each word for its twin in the other language, then tidy up the order. The first translation machine shown in public, in 1954, did work like that, with 250 words and six rules. It doesn’t get far, because there’s no twin for “my”, and no rule that covers every sentence. A network has no list of word pairs. It writes a new sentence with the old one in view.
+
 ## Build a translator that reads dates
 
-A real translator needs millions of sentences and a graphics card. Dates give you the whole problem in miniature: different words, a different order, and little words that vanish. We’ll go from how people write them in four languages to how computers do, `2026-12-22`.
+A real translator needs millions of sentences and a graphics card. Dates give you the whole problem in miniature: different words, a different order, and little words that vanish. This one goes from how people write them in four languages to how computers do, `2026-12-22`. First, a file that makes up as many examples as you want.
 
 ```python file=dates.py
 import datetime
@@ -139,9 +129,15 @@ model.fit([asked, so_far], wanted, batch_size=128,
           epochs=2, verbose=0)
 ```
 
-The lit lines are the machine in the drawing: read and leave notes, keep track of what’s been said, look back. While it trains, `so_far` gives the writer the right answer up to that point, whatever it guessed itself. That’s called **teacher forcing**. A **GRU** is a layer that goes along a row and carries a memory with it. The reader goes both ways, so each note knows what comes before and after.
+`asked` is 9,000 dates as people write them, and `wanted` is the same dates as they should come out. The marked lines are the two halves and the looking back:
 
-To translate, it writes one character, adds it to what’s been said, and goes round again:
+- `both_ways` is the encoder. A **GRU** is a layer that goes along a row and carries a memory with it. This one goes both ways, so each note knows what comes before and after.
+- `state` is the decoder’s memory of what it has written so far.
+- `found` is attention. It compares `state` with every note and brings back a blend, mostly from the notes that match. The two have to be the same size to be compared, which is why the 48 numbers from each direction add up to the 96 in `state`.
+
+`known` lays `state` and `found` side by side, and the last layer turns them into a chance for each of the 44 characters.
+
+While it trains, `so_far` gives the decoder the right answer up to that point, whatever it guessed itself. That’s called **teacher forcing**. When it’s translating there’s no right answer to give it, so it writes one character, adds it to what’s been said, and goes round again.
 
 ```python file=translate.py after=model.py mark=8
 from dates import CHARS
@@ -177,11 +173,11 @@ We tried it on 600 new dates and it got 598 right. Look at where it was looking:
   caption="It starts at the far end for the year, then goes back. Nobody told it about word order. The rest of the year’s share went on the blank space just after the text."
 />
 
-<Key>A translator reads the whole sentence first. Then it writes one piece at a time, looking back at whichever part it needs.</Key>
+Google Translate moved Chinese to English over to a much bigger network of this shape in 2016. Today’s translators keep the two halves or drop one, and use [transformers](/learn/ai/transformer-block) in place of GRUs.
 
-## It always gives an answer, even a wrong one
+## Check what it does with something it can’t translate
 
-Give it things it’s never seen:
+It always gives an answer. Here are four things it has never seen:
 
 <DataTable
   cols={["You type", "It writes", "What happened"]}
@@ -189,39 +185,13 @@ Give it things it’s never seen:
     ["22 dicembre 2026", "2026-12-22", "Italian, which it was never taught. Close enough to Spanish."],
     ["31 february 2000", "2000-02-31", "There’s no such day."],
     ["22 de diciembre", "1964-12-22", "You didn’t say which year, so it picked one."],
-    ["dinosaur", "1162-06-03", "Out by at least 66 million years."],
+    ["dinosaur", "1162-06-03", "It isn’t a date in any language."],
   ]}
   caption="It learned to write dates, so a date is what you get. A network can’t hand back a blank unless somebody taught it to."
 />
 
-Big translators do this too, only better dressed. “My sister” was one: a sensible guess that was never in the Russian.
+Big translators do this too, and theirs are harder to spot. “My sister” was one: a sensible guess that was never in the Russian. It could have been “his sister”, and nothing in the translation tells you that it was a guess. If it matters, somebody has to go back to the original.
 
-<Mistake title="“It swaps each word for the same word in the other language.”">
-That’s how the 1954 machine worked, with six rules to tidy up afterwards, and it’s how most of us do it when we’re learning. But сестра became “my sister”, two “de”s became nothing, and the year moved from the end to the front. Nobody gave the network a list of word pairs. It writes a new sentence with the old one in view.
-</Mistake>
+So if you’re the one checking a translation, go to the numbers, the names and every “not” first. A clumsy sentence gets noticed by whoever reads it. A smooth one with the wrong dose in it doesn’t. For real text, use a translation service or a free model such as the Helsinki one, which runs on PyTorch. For dates themselves, use a date library: it’s exact, and it knows February.
 
-In September 2016 Google Translate moved Chinese to English over to a much bigger network of this shape, built with TensorFlow, and said it made 55 to 85% fewer mistakes than what came before on several pairs of languages. Today’s translators keep the two halves or drop one, and use [transformers](/learn/ai/transformer-block) in place of GRUs.
-
-<AtWork>
-For dates themselves, use a date library: it’s exact, and it knows February. This network was for learning on.
-
-For real text, people use a translation service or a free model such as the Helsinki one (it runs on PyTorch). If you’re the one checking the result, go to the numbers, the names and every “not” first. A clumsy sentence gets noticed by whoever reads it. A smooth one with the wrong dose in it doesn’t.
-</AtWork>
-
-<Quiz
-  question="A Russian letter mentions “sister” and never says whose. The English translation says “my sister”. What happened?"
-  options={[
-    "The model found “my” in the Russian grammar",
-    "English nearly always says whose, so it wrote the likeliest word",
-    "Attention looked at the wrong word",
-  ]}
-  answer={1}
-  explain="It’s writing English, and English wants a word there. It could have been “his sister”, and you couldn’t tell from the translation that it was a guess. If it matters, somebody has to go back to the letter."
-/>
-
-<Sources>
-- John Hutchins, [The first public demonstration of machine translation](https://open.unive.it/hitrade/books/HutchinsFirst.pdf) (2006): the operator, the 250 words and six rules, Dostert’s forecast, and the 1966 committee’s verdict.
-- Jörg Tiedemann and Santhosh Thottingal, [OPUS-MT: Building open translation services for the World](https://aclanthology.org/2020.eamt-1.61/) (2020), and [the Russian to English model](https://huggingface.co/Helsinki-NLP/opus-mt-ru-en) we ran.
-- Quoc Le and Mike Schuster, [A Neural Network for Machine Translation, at Production Scale](https://research.google/blog/a-neural-network-for-machine-translation-at-production-scale/) (2016): Google Translate’s switch.
-- Keras, [Attention layer](https://keras.io/api/layers/attention_layers/attention/): the line that does the looking back.
-</Sources>
+Everything here still starts from text. The decoder never sees that text, though. It only sees the notes, and it would work just as well from notes about something else, such as the squares of a photo.

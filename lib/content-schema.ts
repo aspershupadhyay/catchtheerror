@@ -23,6 +23,32 @@ export const COVER_ARTS = {
 } as const;
 export type CoverArt = keyof typeof COVER_ARTS;
 
+/** The drawings a course or one of its parts can have (lib/sketches.ts draws them). Each is the idea itself. */
+export const SKETCHES = {
+  words: "a sentence and the words that could come next",
+  dice: "a curve of chances with one part shaded",
+  slope: "a ball on a hill, with the line that touches it",
+  network: "circles in layers, wired up",
+  tensor: "a block of numbers",
+  filter: "a window sliding over a picture",
+  flow: "boxes joined by arrows",
+  attention: "words joined by lines, some thicker",
+  layers: "a tall stack of layers",
+  tune: "sliders set by hand",
+  reward: "an agent, a world and the loop between them",
+  scales: "bars with their margins of error",
+  tools: "a loop of steps with a tool in it",
+  pipeline: "a line of machines, one after another",
+  servers: "one request, and the machines behind it",
+  request: "a browser asking and a server answering",
+  code: "a page of code with one line marked",
+  branch: "a branch that leaves and comes back",
+  table: "a table with one row picked out",
+  lock: "a wall with one way in",
+} as const;
+export type Sketch = keyof typeof SKETCHES;
+const SKETCH_NAMES = Object.keys(SKETCHES) as unknown as readonly Sketch[];
+
 export const LEVELS = ["Starter", "Intermediate"] as const;
 export type Level = (typeof LEVELS)[number];
 
@@ -34,13 +60,9 @@ export type ModuleData = {
   title: string;
   blurb: string;
   lessons: Slot[];
-  /** what's wrong with our AI until you've done this part: "It loses the thread" */
-  fault?: string;
-  /** what the AI says at this depth; {braces} mark the part that's wrong */
-  says?: string;
-  /** the dinosaur buried in this layer: any name the AI could write, drawn from its spelling */
-  dino?: string;
-  /** a side tunnel: worth digging, but the course goes on without it */
+  /** the drawing beside it: one of lib/sketches.ts */
+  sketch?: Sketch;
+  /** optional: worth doing, but the course goes on without it */
   side?: boolean;
 };
 export type CourseData = {
@@ -59,8 +81,8 @@ export type CourseData = {
   start: string;
   tone: Tone;
   cover: { art: CoverArt };
-  /** the animal that stands for the course, drawn from its spelling */
-  dino: string;
+  /** the drawing that stands for the course: one of lib/sketches.ts */
+  sketch: Sketch;
   modules: ModuleData[];
 };
 /** a subject, like AI or Security: a shelf that courses go on */
@@ -69,12 +91,8 @@ export type FieldData = { slug: string; title: string; blurb: string };
 export type GoalData = { slug: string; title: string; text: string; courses: string[] };
 export type LibraryData = { fields: FieldData[]; goals: GoalData[]; courses: string[] };
 
-/** The lessons you play. Each is a scene in components/dig/game.ts; its notes are the lesson's text. */
-export const GAMES = ["letters", "order", "memory"] as const;
-export type Game = (typeof GAMES)[number];
-
-/** What kind of lesson it is. Each has a fixed order of parts (TEMPLATES in lib/lesson-rules.ts). */
-export const TEMPLATE_NAMES = ["idea", "build", "case", "play"] as const;
+/** What kind of lesson it is, which decides what it can't do without (TEMPLATES in lib/lesson-rules.ts). */
+export const TEMPLATE_NAMES = ["idea", "build", "case"] as const;
 export type Template = (typeof TEMPLATE_NAMES)[number];
 
 export type LessonCover = { art: CoverArt; tone: Tone; title: string; kicker: string };
@@ -87,14 +105,12 @@ export type LessonMeta = {
   seo?: string;
   /** the question the lesson answers */
   question: string;
-  /** the answer in a sentence or two: one tap from the top of the lesson, and given to search engines and AI assistants */
+  /** the answer in a sentence or two, for search engines and AI assistants */
   answer: string;
-  /** what you can do afterwards, each finishing the sentence "You can…" */
+  /** what you can do afterwards, each finishing the sentence "You can…", for search engines and AI assistants */
   learn: string[];
-  /** what kind of lesson it is, which decides its parts and their order */
+  /** what kind of lesson it is */
   template: Template;
-  /** a common belief the lesson corrects */
-  myth: string;
   minutes: number;
   level: Level;
   published: string;
@@ -102,8 +118,6 @@ export type LessonMeta = {
   /** a short title for menus and the lesson bar */
   short: string;
   cover?: LessonCover;
-  /** set on a lesson you play: the game comes first and the text is what you can read afterwards */
-  play?: Game;
 };
 
 // ------------------------------------------------------------------------------------------------ checks
@@ -126,8 +140,6 @@ const list = (p: Problems, v: unknown, name: string, [least, most]: readonly [nu
   if (!Array.isArray(v) || v.length < least || v.length > most) return void p.push(`${name}: give ${least} to ${most}`);
   v.forEach((x, i) => str(p, x, `${name} ${i + 1}`, min, max));
 };
-/** one dinosaur's name: any the AI could write */
-const DINO = /^[a-z]{4,20}$/;
 
 /** How big a course's plan may be: parts, and lessons in each part. Everything that edits a plan reads these. */
 export const PLAN_LIMITS = { parts: 16, lessons: 16 } as const;
@@ -150,7 +162,7 @@ export function checkCourse(v: unknown): Problems {
   if (typeof c.field !== "string" || !SLUG.test(c.field)) p.push("field must be one of the library's fields");
   list(p, c.outcomes, "what you can do at the end", OUTCOMES, [8, 90]);
   str(p, c.start, "what you need first", 8, 160);
-  if (!DINO.test(String(c.dino))) p.push("its dinosaur must be one name in lower-case letters, 4 to 20 of them");
+  oneOf(p, c.sketch, "drawing", SKETCH_NAMES);
   oneOf(p, c.tone, "tone", TONES);
   if (!c.cover || typeof c.cover !== "object") p.push("cover is missing");
   else oneOf(p, c.cover.art, "cover.art", Object.keys(COVER_ARTS) as unknown as readonly string[]);
@@ -160,10 +172,8 @@ export function checkCourse(v: unknown): Problems {
       const at = `part ${i + 1}`;
       str(p, m?.title, `${at} title`, 3, 60);
       str(p, m?.blurb, `${at} summary`, 3, 140);
-      if (m?.fault !== undefined) str(p, m.fault, `${at}, what's wrong with the AI`, 3, 60);
-      if (m?.says !== undefined) str(p, m.says, `${at}, what the AI says`, 3, 90);
-      if (m?.dino !== undefined && !DINO.test(String(m.dino))) p.push(`${at}, its dinosaur must be one name in lower-case letters, 4 to 20 of them`);
-      if (m?.side !== undefined && typeof m.side !== "boolean") p.push(`${at}, side tunnel must be true or false`);
+      if (m?.sketch !== undefined) oneOf(p, m.sketch, `${at}, drawing`, SKETCH_NAMES);
+      if (m?.side !== undefined && typeof m.side !== "boolean") p.push(`${at}, optional must be true or false`);
       if (!Array.isArray(m?.lessons) || m.lessons.length < 1 || m.lessons.length > PLAN_LIMITS.lessons) return void p.push(`${at} has 1 to ${PLAN_LIMITS.lessons} lessons`);
       m.lessons.forEach((s, j) => {
         if (typeof s === "string") {
@@ -190,8 +200,6 @@ export function checkLessonMeta(v: unknown): Problems {
   str(p, m.answer, "short answer", 40, 320);
   list(p, m.learn, "what you can do afterwards", LEARNS, [8, 90]);
   oneOf(p, m.template, "kind of lesson", TEMPLATE_NAMES);
-  if ((m.template === "play") !== (m.play !== undefined)) p.push("a lesson you play has a game, and only that kind does");
-  str(p, m.myth, "common belief", 3, 200);
   if (typeof m.minutes !== "number" || m.minutes < 1 || m.minutes > 60) p.push("minutes must be 1 to 60");
   oneOf(p, m.level, "level", LEVELS);
   if (typeof m.published !== "string" || !DATE.test(m.published)) p.push("published must be a date, YYYY-MM-DD");
@@ -202,7 +210,6 @@ export function checkLessonMeta(v: unknown): Problems {
     str(p, m.cover.title, "cover title", 1, 24);
     str(p, m.cover.kicker, "cover kicker", 1, 40);
   }
-  if (m.play !== undefined) oneOf(p, m.play, "play", GAMES);
   return p;
 }
 
@@ -275,14 +282,12 @@ export function metaBlock(m: LessonMeta) {
     `  answer:\n    ${q(m.answer)},`,
     `  learn: [\n${m.learn.map((x) => `    ${q(x)},`).join("\n")}\n  ],`,
     `  template: ${q(m.template)},`,
-    `  myth: ${q(m.myth)},`,
     `  minutes: ${m.minutes},`,
     `  level: ${q(m.level)},`,
     `  published: ${q(m.published)},`,
     ...(m.updated ? [`  updated: ${q(m.updated)},`] : []),
     `  short: ${q(m.short)},`,
     ...(m.cover ? [`  cover: { art: ${q(m.cover.art)}, tone: ${q(m.cover.tone)}, title: ${q(m.cover.title)}, kicker: ${q(m.cover.kicker)} },`] : []),
-    ...(m.play ? [`  play: ${q(m.play)},`] : []),
   ];
   return `export const meta = {\n${lines.join("\n")}\n};\n`;
 }

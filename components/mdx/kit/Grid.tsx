@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { num } from "@/lib/mdx/kit";
+import { Fig } from "./Fig";
 
 // Numbers in rows and columns, drawn at build time: a matrix, a table of attention, a picture made of pixels. Colour
 // says how big a number is and which side of zero it's on; the number itself is there too, unless it's a picture.
@@ -98,13 +99,10 @@ export function Cells({ name, rows, top, side, as = "numbers", digits, mark, ran
 }
 
 /** One grid or a few in a row, with the signs between them: a × b = c. */
-export function Grid({ label, grids, signs = [], caption, source }: { label: string; grids: GridOf[]; signs?: string[]; caption?: ReactNode; source?: string }) {
+export function Grid({ label, grids, signs = [], caption, credit }: { label: string; grids: GridOf[]; signs?: string[]; caption?: ReactNode; credit?: string }) {
   if (!grids?.length) throw new Error("<Grid>: needs at least one grid");
   return (
-    <figure className="kit tool">
-      <div className="kit-top">
-        <p>{label}</p>
-      </div>
+    <Fig label={label} caption={caption} credit={credit}>
       <div className="grids" data-alone={(grids.length === 1 && grids[0].as === "pixels") || undefined} tabIndex={0} role="group" aria-label={label}>
         {grids.map((g, i) => (
           <div key={i} className="contents">
@@ -113,12 +111,6 @@ export function Grid({ label, grids, signs = [], caption, source }: { label: str
           </div>
         ))}
       </div>
-      {caption || source ? (
-        <figcaption>
-          {caption}
-          {source ? <span className="src">Source: {source}</span> : null}
-        </figcaption>
-      ) : null}
-    </figure>
+    </Fig>
   );
 }

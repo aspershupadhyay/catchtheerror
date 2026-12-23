@@ -1,79 +1,105 @@
 # Writing a lesson
 
-For whoever writes the next one, person or AI. The kinds of lesson and their parts are in `TEMPLATES`, and every block
+For whoever writes the next one, person or AI. The kinds of lesson are in `TEMPLATES`, and every block
 with an example is in `BLOCKS` (both in `lib/lesson-rules.ts`). This is what those can't tell you. Read
-[loss](../content/lessons/loss.mdx), [entropy](../content/lessons/entropy.mdx) and
-[functions](../content/lessons/functions.mdx) first: they're the standard.
+[derivatives](../content/lessons/derivatives.mdx) first: it's the standard.
 
 ## Who's reading
 
-Somebody clever who doesn't know this yet, on a phone, in any country. They came because a friend sent a link or a search
-turned it up, so they may not have read the lesson before. They'll leave the moment it feels like school or like a machine
-wrote it. They should finish and be able to do something they couldn't.
+Somebody clever who doesn't know this yet, on a phone, in any country. A search or a friend's link brought them here, so they
+may not have read the lesson before. They decide in about ten seconds whether to stay. They should finish and be able to do
+something they couldn't.
 
-## The title and the outline
+## Start on the topic
 
-A reader decides from the title and the headings, so those have to make sense on their own.
+The first paragraph says what the thing is and what it does for you, in two to four plain sentences. The name of the thing is
+in the first or second sentence, in bold. That's the whole trick to keeping people: they see at once that they're in the right
+place and that somebody is going to explain it.
 
-- **The title** names the topic with the word people search for and says what you'll get: “How softmax turns scores into
-  probabilities”, “How to read tensor shapes and fix shape errors”. Up to 60 characters. No bare jargon (“Jacobians”), no
-  riddles, no jokes. The `short` title is the topic alone, for menus.
-- **The description** is the line under the title: what the thing is and what you'll do with it, in one or two sentences. It
-  doesn't repeat the title.
-- **Every heading** says what its section teaches: “Read a Jacobian: one row per output, one column per input”, never “The
-  bird and the taxi”. Read down the headings alone and you should have the lesson. The page numbers them and lists them at the
-  top, so don't number them yourself.
+- **No warm-up.** No date, no news story, no “imagine”, no question to the reader, no list of what they'll learn, no reading time.
+- **Something to look at or do comes early**, inside the first 150 words after the opening if the topic allows it.
+- **Don't open two lessons in a row the same way.** Ways in that work: say what it does (“A derivative is a speed”). Show two
+  outputs side by side and name what changed. Give a number from our own model that looks wrong. Run three lines of code and look
+  at what came out. Take the thing the last lesson couldn't do.
+
+## Teach it the way the subject wants
+
+One method for every subject is why courses feel dead. Each part has its own:
+
+| Part | How it goes |
+| --- | --- |
+| How a chatbot writes | Follow one sentence all the way through the machine. Show it doing the thing, then name the thing. |
+| Probability and loss | Count real things first. Turn the counts into a number. The formula comes last, as shorthand for what you just did. |
+| Calculus and training | Move one thing by hand and watch one number. When the hand knows it, write the symbols. |
+| Neural networks | Build it a piece at a time. Each piece is there because the last version failed at something you saw. |
+| PyTorch | Run it, change one thing, say what will happen, run it again. Start from the error message people really get. |
+| Computer vision | Picture first, always. Look at what the network got, then at what it made of it. |
+| TensorFlow | A program that works, whole. Then take it apart line by line. |
+| Attention and transformers | One sentence stays on the page, and each step does one thing to it. |
+| Large language models | Start from a size or a cost that sounds impossible and show the trick that made it possible. What did it give up? |
+| Fine-tuning | Before and after, side by side, on the same prompt. Then the settings that got you there. |
+| Reinforcement learning | Watch the agent do something. Work out the rule it's following. Then write the rule. |
+| Testing and research | Somebody claims a number. Check it. The reader leaves harder to fool. |
+| Agents, tools and safety | Read one run step by step, like a log. Find the step where it went wrong and close the hole. |
+| MLOps | Break it the way it breaks at work. Then the tool that would have stopped it, with the commands. |
+| Running models in production | Follow one request from the click to the answer. Then a thousand at once. |
+| The web | Read the real messages. You're the server, then you're the browser. |
 
 ## The voice
 
 Write like the best article you've read on something hard: one person who knows it well, telling another one, plainly.
 
-- **Say what it is, early.** The first paragraph after the story names the thing and says what it does in one plain sentence.
 - **Use the real word.** Start from something everyday, then give the proper name in bold, then use the proper name. “Blame” can
   explain a gradient; it can't replace it. Somebody learning this for a job has to know what their colleagues call it.
 - **Point first.** The first sentence of a paragraph carries it. Two to five sentences, one idea.
 - **Talk.** Read it out loud. If you wouldn't say it to a friend across a table, rewrite it. Contractions, short words, and
   sentences of different lengths: a run of tiny ones is as tiring as a run of long ones.
-- **Stop when you've said it.** No quip to close a paragraph, no motto, no summing up, no pep talk, no telling them what's coming.
+- **One line to keep.** Somewhere in the lesson is one sentence short and true enough to remember next year (“Nudge, measure,
+  divide.”). It sits in the text where it's earned, in ordinary type. One. Not one a section.
 - **Concrete beats clever.** Real names, real numbers, things you can picture. A comparison has to explain something; if it's
-  only there to be charming, it goes.
-- **Say it straight.** No riddles, no holding back a word to be coy. Numbers and grids don't have feelings. “Nobody” and
-  “nothing” only when it's literally true.
+  only there to be charming, it goes. No jokes for their own sake.
+- **Say it straight.** No riddles, no holding back a word to be coy. Numbers and grids don't have feelings.
 - **Tell them where to look.** Before a picture or a tool, what it is. After it, what they should have seen.
 - **Never sound like a machine:** no “not just X but Y”, no lists of three for the rhythm, no em dashes at all, no question
-  answered by its own next sentence more than once, no “Here's the thing”, no two neighbouring sentences built the same way for
-  effect, none of the words in `VOICE` in `scripts/check-lesson.mjs`.
+  answered by its own next sentence, no “Here's the thing”, no two neighbouring sentences built the same way for effect, none of
+  the words in `VOICE` in `scripts/check-lesson.mjs`.
 - British spelling, curly quotes and apostrophes (’ “ ”), a true minus (−) in text, numbers as people write them (1,280).
-- For everybody, everywhere: no example that needs one country's shops, sports, schools or money.
+- For everybody, everywhere: no example that needs one country's shops, sports, schools, politicians or money.
 
 ## The shape
 
-The template gives the order. What each part has to do:
+Title, one line under it, then the text. No boxes: `RETIRED` in `lib/lesson-rules.ts` lists the ones we've dropped. What they
+used to say goes in the text, where the reader is already looking.
 
-1. **Story.** Something that really happened because of this idea, with a person, a place or a number in it. Two short
-   paragraphs. It ends where the reader wants to know why. Each story is used once in the course.
-2. **A line or two that turns the story into the lesson's question.**
-3. **Guess.** The reader commits before you explain. Make it about the thing itself, and make the wrong answers ones a
-   sensible person would give. A number on a slider is best when there's a surprising number.
-4. **See it.** Two or three visuals, at least one the reader can move. The visual carries the explanation and the text says
-   what to look at. If a paragraph describes something that could be shown, show it.
-5. **The idea to keep** (`Key`). One sentence, two at most, that they could repeat tomorrow.
-6. **The wrong idea** (`Mistake`), in the words people really use, and why it's a reasonable thing to think.
-7. **At work.** Who does this in a job and what they do on a Tuesday. One specific tip that saves somebody an afternoon.
-8. **Quiz.** One question that needs the idea, not the vocabulary. The explanation teaches something too.
-9. **Sources.** At least two, the original one where there is one.
+- **The title** names the topic with the word people search for and says what you'll get: “How softmax turns scores into
+  probabilities”. Up to 60 characters. The `short` title is the topic alone, for menus.
+- **The description** is the line under the title. It says what the thing is and what you'll do with it, and doesn't repeat the
+  title or the first paragraph.
+- **Every heading** says what its section teaches: “Read a Jacobian: one row per output, one column per input”. Read down the
+  headings alone and you should have the lesson. The page numbers them.
+- **Two or three visuals**, at least one the reader can move. The visual carries the explanation and the text says what to look
+  at. If a paragraph describes something that could be shown, show it.
+- **The mistake everybody makes** is worth a paragraph at the moment they'd make it: what people think, why it's reasonable, what
+  happens instead.
+- **Where it's used at work** goes next to the idea it's about: who does this, and the one tip that saves an afternoon.
+- **A worked example** beats a test question. Put the numbers in, get the answer, say what you'd do about it.
+- **The end** says what this still can't do, so the next lesson has a reason to exist. Two or three sentences. No summary, no
+  well done, no list of links.
 
-Three to six `##` headings, about 700 to 1,100 words, five to eight minutes. One question for each lesson: if you're explaining a second idea, it belongs to another lesson, so link to it.
+Three to six `##` headings, about 600 to 1,100 words, three to seven minutes. One question for each lesson: if you're explaining
+a second idea, it belongs to another lesson, so link to it.
 
 ## The true parts
 
-- **Never invent anything.** No made-up numbers, quotes, people, dates, studies or customers. If you can't find a source,
-  leave it out. A made-up *example* (scores for four words) is fine when the page says it's made up.
-- **Open the source and read the bit you're using.** A search result's summary isn't a source. Link to the page that says
-  it: the paper, the company's own post, the court's own document.
-- **Numbers we can work out, we work out.** Run it, and say what you ran it on.
+We're the source. The page doesn't quote people or list references, so everything on it has to stand up by itself.
+
+- **Never invent anything.** No made-up numbers, quotes, people, dates, studies or customers. A made-up *example* (scores for
+  four words) is fine when the page says it's made up.
+- **Numbers we can work out, we work out.** Run it, and say what you ran it on: “We ran this on GPT-2 small.”
+- **Facts from elsewhere** are plain, settled ones the reader could look up in a minute: who made a model and how big it is, when
+  a method appeared. If a claim only holds because one paper says so, leave it out or test it ourselves.
 - **If people who are good at this disagree, say so.** If something changed lately, say when you mean.
-- **Quote exactly, briefly.**
+- **Licences are different.** A photo or a data set whose licence asks for a name gets one, in the picture's `credit`.
 
 ## Code
 
@@ -128,10 +154,8 @@ in light and dark.
 Then have somebody who didn't write it read it, start to finish, looking for these. They're what a review of all 130 lessons kept
 finding after the writer thought each one was done:
 
-- **A quiz that breaks its own page.** Try the marked answer on the lesson's own code and numbers. Then try to argue for each of the
-  others, as worded.
-- **A summary that says more than the page showed.** One run isn't a law, and one example isn't “most”. Check the key idea against
-  the table above it and the box below it.
+- **A line that says more than the page showed.** One run isn't a law, and one example isn't “most”. Check it against the table
+  above it.
 - **A rule of thumb nobody tried.** Follow the advice on our own small AI and see if it works there.
 - **A nickname that never turns into the real word.** List what a colleague would call each thing (parameter, validation set,
   overfitting, checkpoint) and check that each one is on the page.

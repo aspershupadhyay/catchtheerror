@@ -1,95 +1,15 @@
-// Six small sounds, made in the browser rather than loaded, exactly as the reader's reference design makes them.
-// Each part: [noise | tone, from Hz, to Hz, seconds, level, delay].
-type Part = readonly ["tone" | "noise", number, number, number, number, number];
-export const SOUND = {
-  down: [
-    ["tone", 1050, 420, 0.045, 0.16, 0],
-    ["noise", 1400, 900, 0.025, 0.1, 0],
-  ],
-  up: [
-    ["tone", 2300, 1500, 0.022, 0.07, 0],
-    ["noise", 3200, 2600, 0.016, 0.07, 0],
-  ],
-  click: [
-    ["noise", 4300, 3800, 0.02, 0.22, 0],
-    ["tone", 3400, 2400, 0.012, 0.05, 0],
-  ],
-  pop: [
-    ["tone", 720, 1650, 0.035, 0.14, 0],
-    ["tone", 1250, 520, 0.11, 0.11, 0.03],
-  ],
-  paper: [["noise", 7800, 7400, 0.28, 0.035, 0]],
-  slide: [["noise", 3000, 4400, 0.27, 0.05, 0]],
-} as const satisfies Record<string, readonly Part[]>;
-export type Sound = keyof typeof SOUND;
+// The site's sounds: a few soft notes, like a felt mallet on wood, made in the browser. They only ever answer a tap. Nothing
+// plays on scroll, on hover or by itself. Taps walk up and down a five-note scale, so however you poke at a drawing it
+// sounds like it was meant to.
 
-function voice(ac: AudioContext, name: Sound, t0: number) {
-  for (const [kind, a, b, d, level, late] of SOUND[name] as readonly Part[]) {
-    const t = t0 + late;
-    const g = ac.createGain();
-    let src: AudioScheduledSourceNode;
-    if (kind === "tone") {
-      const o = ac.createOscillator();
-      o.type = "sine";
-      o.frequency.setValueAtTime(a, t);
-      o.frequency.exponentialRampToValueAtTime(b, t + d);
-      o.connect(g);
-      src = o;
-    } else {
-      const n = Math.ceil(ac.sampleRate * (d + 0.02));
-      const buf = ac.createBuffer(1, n, ac.sampleRate);
-      const x = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
-      const s = ac.createBufferSource();
-      s.buffer = buf;
-      const f = ac.createBiquadFilter();
-      f.type = "bandpass";
-      f.Q.value = 1.2;
-      f.frequency.setValueAtTime(a, t);
-      f.frequency.linearRampToValueAtTime(b, t + d);
-      s.connect(f).connect(g);
-      src = s;
-    }
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(level, t + (d > 0.2 ? d * 0.4 : 0.002));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    g.connect(ac.destination);
-    src.start(t);
-    src.stop(t + d + 0.01);
-  }
-}
+const SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25]; // C D E G A, and round again
+export type Sound = "tap" | "open" | "close" | "done";
 
 let ac: AudioContext | null = null;
-let muted = false;
+let out: AudioNode | null = null;
+let at = 3;
 
-export const setMuted = (on: boolean) => {
-  muted = on;
-};
-
-/** Plays one sound, if the page has been pressed once (browsers allow sound only then) and sound isn't muted. */
-export function play(name: Sound) {
-  if (!ac || ac.state !== "running" || muted) return;
-  try {
-    voice(ac, name, ac.currentTime + 0.005);
-  } catch {}
-}
-
-/** Browsers allow sound only after the first press or key: wake the audio then. Returns the clean-up. */
-export function wakeOnInput() {
-  const wake = () => {
-    try {
-      ac = ac ?? new AudioContext();
-      if (ac.state === "suspended") void ac.resume();
-    } catch {}
-  };
-  const kinds = ["pointerdown", "pointerup", "keydown"] as const;
-  for (const k of kinds) addEventListener(k, wake, true);
-  return () => {
-    for (const k of kinds) removeEventListener(k, wake, true);
-  };
-}
-
-/** The reader's saved choices, under the same keys as its reference: reader-mute and reader-big. */
+/** the reader's saved choices */
 export const store = {
   get: (k: string) => {
     try {
@@ -104,3 +24,67 @@ export const store = {
     } catch {}
   },
 };
+
+/** Off is off, even where the browser won't let a page save anything: the choice is kept here, and saved if it can be. */
+let muted: boolean | null = null;
+export const isMuted = () => (muted ??= store.get("mute") === "1");
+export function setMuted(on: boolean) {
+  muted = on;
+  store.set("mute", on ? "1" : "0");
+}
+
+/** a small wooden room for the notes to ring in */
+function room(c: AudioContext) {
+  const dry = c.createGain();
+  const soft = c.createBiquadFilter();
+  soft.type = "lowpass";
+  soft.frequency.value = 2400;
+  dry.connect(soft).connect(c.destination);
+  const n = Math.floor(c.sampleRate * 0.7);
+  const echo = c.createBuffer(2, n, c.sampleRate);
+  for (const ch of [0, 1]) {
+    const x = echo.getChannelData(ch);
+    for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.4;
+  }
+  const verb = c.createConvolver();
+  verb.buffer = echo;
+  const wet = c.createGain();
+  wet.gain.value = 0.16;
+  soft.connect(verb).connect(wet).connect(c.destination);
+  return dry;
+}
+
+/** one note: the bar itself, and the knock of the mallet four times higher, gone in a blink */
+function note(c: AudioContext, hz: number, late: number, level: number, ring: number) {
+  const t = c.currentTime + 0.01 + late;
+  for (const [times, loud, long] of [[1, 1, ring], [3.94, 0.16, 0.07]] as const) {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = "sine";
+    o.frequency.value = hz * times;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level * loud, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    o.connect(g).connect(out!);
+    o.start(t);
+    o.stop(t + long + 0.02);
+  }
+}
+
+/** Plays one sound, straight from a tap or a key (browsers allow it only then), unless sound is off. */
+export function play(name: Sound) {
+  if (isMuted()) return;
+  try {
+    ac ??= new AudioContext();
+    out ??= room(ac);
+    if (ac.state === "suspended") void ac.resume();
+    const c = ac;
+    if (name === "tap") {
+      at = Math.max(0, Math.min(SCALE.length - 1, at + [-2, -1, 1, 2][Math.floor(Math.random() * 4)]));
+      note(c, SCALE[at], 0, 0.055, 0.42);
+    } else if (name === "done") [523.25, 659.25, 783.99].forEach((hz, i) => note(c, hz, i * 0.09, 0.045, 0.75));
+    else (name === "open" ? [392, 523.25] : [523.25, 392]).forEach((hz, i) => note(c, hz, i * 0.07, 0.035, 0.36));
+  } catch {
+    // no sound is fine
+  }
+}

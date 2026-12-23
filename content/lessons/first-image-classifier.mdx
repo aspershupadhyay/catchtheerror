@@ -2,7 +2,7 @@ export const meta = {
   slug: "first-image-classifier",
   title: "Build your first image classifier",
   description:
-    "Train a small network to read handwritten digits in under half a minute, turn a 4 into a 9 by drawing one line, and see if a bank would buy it.",
+    "Train a small network on 60,000 handwritten digits, find the ones it mixes up, and let it pass when it isn’t sure.",
   question: "How does a computer tell a handwritten 4 from a 9?",
   answer:
     "It gets the picture as a list of numbers, one for each pixel, and multiplies them by weights it learned from thousands of labelled examples. Nobody tells it what a 4 is. It works out for itself that ink across the top means 9, because that lowered its loss.",
@@ -12,32 +12,17 @@ export const meta = {
     "decide when a model should answer and when it should pass to a person",
   ],
   template: "build",
-  myth: "The ones it gets wrong are the messy ones.",
-  minutes: 7,
+  minutes: 5,
   level: "Starter",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Image classifier",
   cover: { art: "page", tone: "butter", title: "4 or 9?", kicker: "reading somebody’s handwriting" },
 };
 
-<Story when="1993" source="LeCun, Kavukcuoglu and Farabet, 2010" href="https://papers.baulab.info/papers/also/LeCun-2010.pdf">
-Somebody had to read the amount written on every cheque and type it in. That year, cash machines in Europe and the United States started doing it themselves, with a small neural network from AT&T inside. By the end of the decade it was reading more than one in ten of all the cheques in the US.
+An **image classifier** looks at a picture and picks one answer from a fixed list. The one you’ll train here reads a handwritten digit and says which of the ten it is. Small networks have done this inside cash machines, reading the amounts on cheques, and yours will learn it in under half a minute on an ordinary computer.
 
-The bank had set the bar, and it was lower than you’d think. Read half the cheques, get fewer than 1 in 100 wrong, and hand the rest to a person. That was enough to pay for the machine.
-</Story>
-
-A network like that is called an **image classifier**: a picture goes in, and one answer from a fixed list comes out. We’ll build one for the same job. It reads one handwritten digit and gives one of ten answers, and then we’ll see if it clears the bank’s bar.
-
-<Guess
-  question="Show a small network 60,000 handwritten digits, three times over. That takes seconds. Then give it 10,000 new ones. How many does it get right?"
-  min={0}
-  max={10000}
-  start={5000}
-  answer={9743}
-  explain="That’s ours, from the code below. If it guessed, it would get about 1,000. Getting to 97 in 100 is easy, and it’s the other three that make this interesting."
-/>
-
-## Turn a picture into numbers and train on it
+This is what it has to work with: a digit as you see it, and then one corner of it as the computer does.
 
 <Grid
   label="A 9, and what the computer gets"
@@ -46,10 +31,14 @@ A network like that is called an **image classifier**: a picture goes in, and on
     { name: "The start of its loop, up close", as: "heat", digits: 0, range: [0, 320], rows: [[0, 0, 0, 49, 180, 253], [0, 5, 68, 228, 252, 252], [0, 55, 252, 252, 227, 79], [43, 233, 252, 185, 50, 0], [168, 253, 178, 37, 0, 0], [253, 242, 42, 0, 0, 0]] },
   ]}
   caption="0 is bare paper and 255 is solid ink. There are 784 of these numbers in a digit, and nothing else: no lines, no loops, no word for either."
-  source="MNIST, test digit 12"
+  credit="MNIST, by LeCun, Cortes and Burges"
 />
 
-These come from **MNIST**, 70,000 digits collected by the US government, about half from census workers and half from high-school students. LeCun’s team tidied them up in the 1990s. We’ll lay each picture out as one long row of 784 numbers and feed it to the kind of network you already know.
+## Turn a picture into numbers and train on it
+
+The digits come from **MNIST**, a set of 70,000 collected by the US government, about half from census workers and half from high-school students. The network trains on 60,000 of them. The other 10,000 are kept back to test it.
+
+Lay each picture out as one long row of 784 numbers and feed it to an ordinary network: 128 neurons in the middle, and ten scores at the end, one for each digit.
 
 ```python file=digits.py mark=12-13
 import torch
@@ -85,14 +74,16 @@ lap 2: 9667 of 10,000 right
 lap 3: 9743 of 10,000 right
 ```
 
-That’s the whole thing: 101,770 parameters, all of them random when it started. The ten numbers that come out are scores, and [softmax](/learn/ai/softmax) turns them into chances.
+The two lit lines are the whole network: 101,770 parameters, all of them random when it starts. Below them is the usual [training loop](/learn/ai/training-loop). Take 128 digits, measure the loss, nudge every weight, and go on until all 60,000 have been through. One trip through the training set is called an **epoch**, or a lap. [Softmax](/learn/ai/softmax) turns the ten scores into chances, and the biggest one is the answer.
+
+Guessing would get about 1,000 right. Three laps get it to 9,743.
 
 ## Find out what makes it say 4 or 9
 
-Nobody told it what makes a 4 a 4. So let’s find out what it decided. We took a real 4 from the test and drew a line across the gap at the top, a little longer each time, and asked again.
+Nobody told it what makes a 4 a 4, so you have to test it to find out what it settled on. We took a real 4 from the test and drew a line across the gap at the top, a little longer each time.
 
 <Photos
-  label="What does it say now?"
+  label="One 4, with the gap at the top slowly closed"
   pixels
   items={[
     { src: "/lessons/first-image-classifier-gap-0.webp", alt: "A handwritten 4 with an open top", w: 28, h: 28, note: "4, 99.9% sure" },
@@ -102,14 +93,15 @@ Nobody told it what makes a 4 a 4. So let’s find out what it decided. We took 
     { src: "/lessons/first-image-classifier-gap-10.webp", alt: "The gap is nearly closed", w: 28, h: 28, note: "9, 98% sure" },
     { src: "/lessons/first-image-classifier-gap-12.webp", alt: "The top is closed. It looks like a square 9", w: 28, h: 28, note: "9, 98% sure" },
   ]}
-  caption="From the third picture to the fourth, the line got one pixel longer. That was enough to change its mind."
+  caption="From the third picture to the fourth, the line got one pixel longer. That was enough to change the answer."
+  credit="MNIST, by LeCun, Cortes and Burges"
 />
 
-It has learned that ink up there counts towards a 9 and against a 4. You’d have said the same, only you’d have used the word “closed”. It got there by going through nearly 12,000 fours and nines and having its weights nudged every time it was surprised.
+It has learned that ink up there counts towards a 9 and against a 4. A person would call it a closed top. The network has no such idea: it went through nearly 12,000 fours and nines in each lap, and had its weights nudged whenever it was surprised.
 
 ## Read its mistakes in a confusion matrix
 
-Count what it said for each digit, and you get a **confusion matrix**. The 9,743 right answers are left out, so what you see is all mistakes.
+Count what it said for each digit and you get a **confusion matrix**. The 9,743 right answers are left out here, so everything you see is a mistake.
 
 <Grid
   label="What it was (down the side) and what the network said (along the top)"
@@ -136,7 +128,7 @@ Count what it said for each digit, and you get a **confusion matrix**. The 9,743
   caption="4 and 9 are its worst pair: 13 fours called nines, and 9 nines called fours. The biggest single number is 15 threes called fives, but only 6 mistakes went the other way. It never once took a 0 for a 4."
 />
 
-A total score hides this. If you’re reading phone numbers, a 4 that turns into a 9 is a wrong call, and now you know to look there first.
+A total score hides this. If you’re reading phone numbers, a 4 that turns into a 9 is a wrong number, and now you know which pair to work on first.
 
 Then look at the mistakes themselves. These are some of the ones it was surest about.
 
@@ -151,29 +143,33 @@ Then look at the mistakes themselves. These are some of the ones it was surest a
     { src: "/lessons/first-image-classifier-wrong-5955.webp", alt: "A thick 3 with its top half nearly filled in", w: 28, h: 28, note: "Said 8, 98% sure" },
     { src: "/lessons/first-image-classifier-wrong-947.webp", alt: "A thick handwritten 9, labelled as an 8", w: 28, h: 28, note: "Said 9. The label says 8" },
   ]}
-  caption="You’d have got the first four without slowing down. The last one isn’t its mistake: somebody typed the wrong label."
+  caption="You’d have got the first four without slowing down. The last one isn’t the network’s mistake: it’s a 9 that somebody labelled as an 8."
+  credit="MNIST, by LeCun, Cortes and Burges"
 />
 
-<Mistake title="“The ones it gets wrong are the messy ones.”">
-Some are, like that 3. But the first 1 is as clear as a 1 can be, apart from the dot. So is it the dot? Rub it out and see.
-</Mistake>
+Do this with every model you train. Sort its mistakes by loss, worst first, and look at the top hundred. It takes ten minutes and it finds what’s wrong with the data as well as what’s wrong with the model. When people went back over the doubtful digits in this test, 15 of the labels turned out to be wrong, and nine of those 15 are among our network’s hundred worst mistakes.
+
+You’d expect it to fail on the messy ones, and some are messy, like that 3. But the first 1 is as clear as a 1 can be, apart from the dot. So rub out the dot.
 
 <Photos
-  label="What’s wrong with this 1?"
+  label="The same 1, with the dot gone, then moved over"
   pixels
   items={[
     { src: "/lessons/first-image-classifier-wrong-5642.webp", alt: "The 1 with a dot to its right", w: 28, h: 28, note: "As it was: 5, 95% sure" },
     { src: "/lessons/first-image-classifier-dot-gone.webp", alt: "The same 1 without the dot", w: 28, h: 28, note: "No dot: still 5, 64% sure" },
     { src: "/lessons/first-image-classifier-dot-moved.webp", alt: "The same 1 without the dot, one pixel further right", w: 28, h: 28, note: "No dot, and one pixel to the right: 1, 99% sure" },
   ]}
-  caption="It was one pixel too far left."
+  caption="The ink of the dot wasn’t what fooled it. The 1 was one pixel too far left."
+  credit="MNIST, by LeCun, Cortes and Burges"
 />
 
-Every MNIST digit was slid along until its ink balanced in the middle, and the dot had pulled this one off to the side. To the network, pixel 300 is only number 300 in a long list. It doesn’t know which pixels are neighbours. We shuffled all 784 of them, the same way in every picture, trained it again, and it still got 9,713 right. That’s a strange way to look at a picture, and [the next lesson](/learn/ai/convolutions) fixes it.
+Every MNIST digit was slid along until its ink balanced in the middle, and the dot had pulled this one off to the side. That’s enough to lose the network, because to it pixel 300 is only number 300 in a long list.
 
 ## Let it pass when it isn’t sure
 
-The bank’s machine didn’t have to answer. If it wasn’t sure, it passed. We can do the same, because we have the chances. Take the 10,000 test digits four at a time, pretend each four is an amount on a cheque, and only read it when the network’s at least 95% sure of every digit. A cut-off like that is called a **confidence threshold**.
+A machine that reads cheques doesn’t have to answer every time. The bank that first used one asked for this: read half the cheques, get fewer than 1 in 100 wrong, and hand the rest to a person.
+
+You can do the same, because you have the chances. Take the test digits four at a time, treat each four as an amount on a cheque, and only read it when the network is at least 95% sure of every digit. A cut-off like that is called a **confidence threshold**. An amount is only as sure as its least sure digit, and it only counts as right if all four digits are.
 
 ```python file=cheques.py after=digits.py mark=2-3
 four = 4
@@ -193,30 +189,8 @@ at least 0% sure: reads 100%, gets 9.6% wrong
 at least 95% sure: reads 60%, gets 0.4% wrong
 ```
 
-Answering everything, it gets nearly one amount in ten wrong, because one bad digit spoils all four. Allowed to pass, it reads 60% and gets 4 in 1,000 wrong. On these digits, that clears the bank’s bar. Real cheques were harder: first you had to find the amount, and then cut it into digits.
+Answering everything, it gets nearly one amount in ten wrong, because one bad digit spoils all four. Allowed to pass, it reads 60% of them and gets 4 in 1,000 wrong. On these digits that clears the bank’s bar. Real cheques are harder, because first you have to find the amount and cut it into digits. Still, a model that can say “I’m not sure” is often worth more than another point of accuracy.
 
-<Key>A classifier turns a picture into numbers, and numbers into a chance for each answer. The chances let it say “I’m not sure”, and that’s often worth more than another point of accuracy.</Key>
+The threshold only works on pictures like the ones it trained on. We moved every test digit down by 4 pixels, the way they’d land if people wrote a little low on a phone screen. The score went from 97% to 17%, and nearly a third of the wrong answers were at least 95% sure.
 
-<AtWork>
-Before you touch the network, sort its mistakes by loss, worst first, and look at the top hundred. It takes ten minutes, and it shows you what’s wrong with the data as well as what’s wrong with the model.
-
-In 2021, researchers had people look again at doubtful digits in this test, and 15 of the labels turned out to be wrong, like that 9 marked as an 8. Nine of the 15 are among our network’s hundred worst mistakes, so ten minutes would have found you most of them.
-</AtWork>
-
-<Quiz
-  question="You put this network in an app. People write their digits with a finger, and most of them come out a little low on the screen. What happens?"
-  options={[
-    "Nothing much: a 7 is a 7 wherever it is",
-    "It goes badly wrong, and it’s sometimes very sure of itself",
-    "It says it isn’t sure, so those get passed to a person",
-  ]}
-  answer={1}
-  explain="We moved every test digit down by 4 pixels, and it went from 97% right to 17%. Nearly a third of its wrong answers were at least 95% sure, so the bar doesn’t save you either. Being sure only means something on pictures like the ones it trained on. In a real app you’d centre each digit first, the way MNIST did."
-/>
-
-<Sources>
-- Yann LeCun, Koray Kavukcuoglu and Clément Farabet, [Convolutional Networks and Applications in Vision](https://papers.baulab.info/papers/also/LeCun-2010.pdf) (2010): cheque-reading cash machines in 1993, and over 10% of US cheques by the late 1990s.
-- Yann LeCun, Léon Bottou, Yoshua Bengio and Patrick Haffner, [Gradient-Based Learning Applied to Document Recognition](https://gwern.net/doc/ai/nn/cnn/1998-lecun.pdf) (1998): the bank’s bar, who wrote the digits, and how they were centred.
-- Curtis Northcutt, Anish Athalye and Jonas Mueller, [Pervasive Label Errors in Test Sets](https://arxiv.org/abs/2103.14749) (2021): the 15 wrong labels in MNIST’s test digits. Their [list](https://github.com/cleanlab/label-errors) says which they are. We checked it against our own mistakes.
-- PyTorch, [the MNIST dataset](https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.MNIST.html): what the code downloads. The scores and the drawn-on 4 are ours.
-</Sources>
+You can centre each digit first, as MNIST did. The deeper trouble is that the network has no idea which pixels are neighbours. We shuffled all 784 of them, the same way in every picture, trained it again, and it still got 9,713 right. It never learned what a stroke looks like, only which places usually have ink, so a stroke in a new place means nothing to it.

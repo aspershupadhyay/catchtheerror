@@ -38,7 +38,6 @@ const VOICE = [
 const paragraphs = (body) =>
   body
     .replace(/```[\s\S]*?```/g, "")
-    .replace(/<Sources>[\s\S]*<\/Sources>/, "")
     .split(/\n\s*\n|\n(?=<)|(?<=>)\n/)
     .map((p) => p.trim())
     .filter((p) => /^[A-Z“*[]/.test(p) && !/^[^.]{0,40}=/.test(p))
@@ -78,21 +77,25 @@ for (const slug of slugs.length ? slugs : all) {
   } catch (e) {
     say(e.message);
   }
-  for (const m of body.matchAll(/<(?:Term|Word) id="([^"]*)"/g)) if (!terms.has(m[1])) say(`"${m[1]}" isn't in the glossary`);
+  for (const m of body.matchAll(/<Term id="([^"]*)"/g)) if (!terms.has(m[1])) say(`"${m[1]}" isn't in the glossary`);
   for (const m of body.matchAll(/\]\(\/learn\/[\w-]+\/([\w-]+)/g)) if (!all.includes(m[1])) say(`links to a lesson that isn't there: ${m[1]}`);
   for (const m of body.matchAll(/src: "(\/lessons\/[^"]+)"/g)) if (!existsSync(join(root, "public", m[1]))) say(`no picture at public${m[1]}`);
-  // the words people read: no code, no addresses, no attribute names, and no titles in the sources, which aren't our words
-  const own = body.replace(/<Sources>[\s\S]*?<\/Sources>/, (s) => s.replace(/\[[^\]]*\]\([^)]*\)/g, " "));
-  const prose = [own.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ").replace(/\]\([^)]*\)/g, "]").replace(/(href|src|code|f|tex)="[^"]*"/g, " ").replace(/(code|src|f): "[^"]*"/g, " ").replace(/<M tex=[^>]*>/g, " "), meta.title, meta.description, meta.question, meta.answer, ...(meta.learn ?? []), meta.myth ?? ""].join("\n");
+  // the words people read: no code, no addresses, no attribute names
+  const own = body;
+  const prose = [own.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ").replace(/\]\([^)]*\)/g, "]").replace(/(href|src|code|f|tex)="[^"]*"/g, " ").replace(/(code|src|f): "[^"]*"/g, " ").replace(/<M tex=[^>]*>/g, " "), meta.title, meta.description, meta.question, meta.answer, ...(meta.learn ?? [])].join("\n");
   for (const [re, why] of VOICE) {
     const hits = [...prose.matchAll(re)].map((m) => m[0].trim());
     if (hits.length) say(`${why}: ${[...new Set(hits)].slice(0, 5).map((h) => `“${h}”`).join(", ")}`);
   }
   for (const [i, block] of body.split(/^```/m).entries()) if (i % 2 && !/^(\w+)?[^\n]*\n[\s\S]/.test(block)) say("an empty code block");
   const s = lessonStats(body);
-  if (meta.template !== "play" && s.words < 420) say(`only ${s.words} words: too thin to teach it`);
+  if (s.words < 420) say(`only ${s.words} words: too thin to teach it`);
   if (s.words > 1500) say(`${s.words} words: two lessons, or cut it`);
-  if (s.keys > 2) say(`${s.keys} key ideas: one or two`);
+  const open = body.trim().split(/\n\s*\n/)[0] ?? "";
+  if (/\b(1[5-9]|20)\d\d\b/.test(open)) say("the first paragraph has a year in it: open on the topic, not on something that happened");
+  if (/\?/.test(open)) say("the first paragraph asks a question: say what the thing is");
+  if (/\bsource=/.test(body.replace(/```[\s\S]*?```/g, ""))) say("a `source`: say in the caption what we ran it on, or use `credit` where a licence asks for a name");
+  if (/^\[?[^\n]*\]\(https?:/m.test(body.split(/\n\s*\n/).at(-1) ?? "")) say("ends on a link to somebody else's page");
   for (const m of body.matchAll(/https?:\/\/[^\s)"'<>]+/g)) (links.get(m[0]) ?? links.set(m[0], new Set()).get(m[0])).add(slug);
 }
 

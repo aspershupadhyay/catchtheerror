@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { globSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contrast, HUES, oklchHex, toneHex } from "@/lib/color";
-import { PLAN_LIMITS } from "@/lib/content-schema";
-import { COURSES } from "@/lib/courses";
-import { contrastOf, strata } from "@/lib/dig/strata";
-import { planOf } from "@/lib/plan";
+import { SKETCHES, type Sketch } from "@/lib/content-schema";
+import { slim } from "@/lib/draw";
+import { covers, roomFor } from "@/lib/mdx/room";
+import { SHEET, sketch } from "@/lib/sketches";
 
 // The design rules in docs/design-system.md, enforced.
 const files = globSync(["app/**/*.tsx", "components/**/*.tsx", "mdx-components.tsx"]);
@@ -37,22 +37,94 @@ describe("design rules", () => {
     expect(titles.filter((s) => parseFloat(s.size) % 5.5 !== 0)).toEqual([]);
     expect(titles.slice(0, 4).filter((s) => parseFloat(s.size) % 11 !== 0)).toEqual([]);
   });
-  it("draws every layer and animal from the data, never from a colour typed into a component", () => {
-    expect(offenders(/#[0-9a-f]{6}\b/gi).filter((o) => /^(components\/dig|app\/\((site|reader)\))/.test(o))).toEqual([]);
+  it("draws with the pens, never with a colour typed into a component", () => {
+    expect(offenders(/#[0-9a-f]{6}\b/gi).filter((o) => /^(components\/(site|mdx|reader|learn)|components\/Sketch|app\/\((site|reader)\))/.test(o))).toEqual([]);
+  });
+  it("uses the handwriting in drawings only", () => {
+    const css = globSync("styles/*.css").flatMap((f) => readFileSync(f, "utf8").split("\n").flatMap((l) => (/font-family: var\(--font-hand\)/.test(l) ? [`${f}: ${l.trim().split("{")[0]}`] : [])));
+    // a figure's own words, a table's headings, a comparison's names, a big number, the replay button
+    for (const rule of css) expect(rule).toMatch(/fig|text\[data-pen\]|\.sums th|\.compare|\.stats|\.again|\.tool-says b|\.runs-said b|\.step-name/);
   });
 });
 
-describe("the rock", () => {
-  // as many layers as a course may have, plus both side tunnels
-  const sides = [...Array(PLAN_LIMITS.parts).fill(false), true, true];
-  it.each(strata(sides).map((r, i) => [i + 1, r] as const))("layer %i: its words read at 4.5:1 or better", (_, r) => {
-    expect(contrastOf(r.fg, r.bg)).toBeGreaterThanOrEqual(4.5);
-  });
-  it("gives neighbouring layers different colours", () => {
-    for (const c of COURSES) {
-      const rocks = planOf(c.slug).layers.map((l) => l.rock);
-      rocks.slice(1).forEach((r, i) => expect(r.bg, `${c.slug}, layer ${i + 2}`).not.toBe(rocks[i].bg));
+describe("a chart's note", () => {
+  // lines a note could easily land on: rising, falling, a hill and a dip, with the note anywhere along them
+  const shapes: [string, (x: number) => number][] = [
+    ["rising", (x) => 100 - x],
+    ["falling", (x) => x],
+    ["a hill", (x) => 100 - 95 * Math.sin((x / 100) * Math.PI)],
+    ["a dip", (x) => 95 * Math.sin((x / 100) * Math.PI)],
+  ];
+  it.each(shapes)("keeps off the line when it's %s", (_, f) => {
+    const line = Array.from({ length: 51 }, (_, i): [number, number] => [i * 2, f(i * 2)]);
+    for (const at of [10, 30, 50, 70, 90]) {
+      const spot: [number, number] = [at, f(at)];
+      const usual = { left: at > 55, up: spot[1] > 46, far: 0 };
+      const now = covers(roomFor("Here it turns", spot, [line]), "Here it turns", spot, [line]);
+      expect(now).toBeLessThanOrEqual(covers(usual, "Here it turns", spot, [line]));
+      expect(now, `at ${at}`).toBeLessThan(80);
     }
+  });
+});
+
+describe("the page's colours", () => {
+  // the values behind the names, in both schemes
+  const css = readFileSync("styles/globals.css", "utf8");
+  const value = (name: string, dark: boolean) => {
+    const all = [...css.matchAll(new RegExp(`--color-${name}: (#[0-9a-f]{6})`, "g"))].map((m) => m[1]);
+    return all[dark ? all.length - 1 : 0];
+  };
+  it.each([
+    ["ink", 7],
+    ["ink-2", 7],
+    ["muted", 4.5],
+    ["pen", 4.5],
+    ["blue", 4.5],
+    ["green", 4.5],
+  ] as const)("%s reads at %f:1 or better, by day and by night", (name, least) => {
+    for (const dark of [false, true]) expect(contrast(value(name, dark), value("desk", dark)), dark ? "dark" : "light").toBeGreaterThanOrEqual(least);
+  });
+  it("code reads on its own ground too", () => {
+    for (const dark of [false, true]) for (const name of ["code-ink", "code-faint", "code-out"]) expect(contrast(value(name, dark), value("code-bg", dark)), `${name}, ${dark ? "dark" : "light"}`).toBeGreaterThanOrEqual(4.5);
+  });
+  it("ink reads on the marker", () => {
+    for (const dark of [false, true]) expect(contrast(value("ink", dark), value("sticky", dark))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("the drawings", () => {
+  it.each(Object.keys(SKETCHES) as Sketch[])("%s stays on its sheet", (name) => {
+    const marks = sketch(name);
+    expect(marks.length).toBeGreaterThan(2);
+    for (const m of marks) {
+      if (!("d" in m)) continue;
+      expect(m.d).not.toMatch(/NaN|undefined/);
+      const n = m.d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      n.forEach((v, i) => {
+        expect(v, m.d.slice(0, 60)).toBeGreaterThanOrEqual(-4);
+        expect(v, m.d.slice(0, 60)).toBeLessThanOrEqual((i % 2 ? SHEET.h : SHEET.w) + 4);
+      });
+    }
+  });
+  it.each(Object.keys(SKETCHES) as Sketch[])("%s is the same drawing in fewer letters", (name) => {
+    for (const m of sketch(name)) {
+      if (!("d" in m)) continue;
+      const small = slim(m.d);
+      expect(small).not.toMatch(/NaN|undefined/);
+      expect(small.length).toBeLessThan(m.d.length);
+      // walk both: the pen ends every stroke in the same place, to a tenth of a unit
+      const ends = [...m.d.matchAll(/[MLCQ]([^MLCQZ]*)/g)].map((x) => x[1].trim().split(/[\s,]+/).slice(-2).map(Number));
+      let at = [0, 0];
+      const walked = [...small.matchAll(/([mlcq])([^mlcqz]*)/g)].map((x) => {
+        const v = x[2].match(/-?(\d+\.?\d*|\.\d+)/g)!.map(Number).slice(-2);
+        return (at = [at[0] + v[0], at[1] + v[1]]);
+      });
+      expect(walked.length).toBe(ends.length);
+      walked.forEach((w, i) => w.forEach((v, k) => expect(Math.abs(v - ends[i][k])).toBeLessThan(0.11)));
+    }
+  });
+  it("comes out the same every time", () => {
+    expect(JSON.stringify(sketch("network"))).toBe(JSON.stringify(sketch("network")));
   });
 });
 

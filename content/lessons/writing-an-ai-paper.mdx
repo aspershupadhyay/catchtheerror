@@ -2,7 +2,7 @@ export const meta = {
   slug: "writing-an-ai-paper",
   title: "How to write an AI paper that others can check",
   description:
-    "We tried to write up our own result, that a small network beats counting. Five seeds, a fair rival and five new exams later, it had fallen apart.",
+    "Take one result, run it with five seeds, give the method it beat a fair chance, try five fresh exams, then write up whatever is still standing.",
   question: "How do you turn an experiment into something other people can check?",
   answer:
     "Write one claim that could turn out to be wrong, then try to break it: run it with several seeds, give the rival method as much care as your own, and test it on fresh data. Report the average, the spread and the limits, and hand over the code.",
@@ -12,32 +12,19 @@ export const meta = {
     "write a summary a stranger could test",
   ],
   template: "build",
-  myth: "It beat the baseline, so it works.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Writing a paper",
   cover: { art: "stack", tone: "lilac", title: "Our paper", kicker: "and how it fell apart" },
 };
 
-<Story when="September 2017" source="Deep Reinforcement Learning that Matters" href="https://arxiv.org/abs/1709.06560">
-Peter Henderson and his colleagues at McGill, in Canada, took one well-known training program and ran it ten times. They didn’t touch a setting. All that changed was the seed, the number that decides how the computer’s dice will fall.
-
-Then they split the ten runs into two groups of five, took the average of each, and drew them on one graph as if they were two different methods.
-</Story>
-
-<Guess
-  question="What did the graph look like?"
-  options={["Two lines, more or less on top of each other", "One method clearly beating the other", "Too messy to say"]}
-  answer={1}
-  explain="One “method” won, by enough that a standard test called them different (p = 0.0016). They were the same program. Plenty of papers at the time reported five runs or fewer."
-/>
-
-We have a result of our own that’s begging to be published. Our small network scores about 1.8 on dinosaur names it has never seen. The best our counting did was 2.02. Lower is better, so the network wins. Let’s write it up, and see if it lives.
+Our small network scores about 1.8 on names it has never seen, and simple counting scores 2.02, where lower is better. Before that can go in a **research paper**, you have to try to break it: run it again, give the losing method a fair chance, and test both on fresh data. The paper is what you write about whatever survives. This result doesn’t, and that turns out to be worth writing up as well.
 
 ## Run it more than once
 
-This is the network from [A full PyTorch workflow](/learn/ai/pytorch-workflow), 3,571 parameters in all, as a function you can call with any seed.
+The names are [1,280 dinosaurs](/lessons/dinosaurs.txt) from the Paleobiology Database. The network learns from 1,152 of them to guess the next letter, and the other 128 are the exam. It’s the one from [A full PyTorch workflow](/learn/ai/pytorch-workflow), 3,571 parameters in all, as a function you can call with any **seed**. That’s the number that decides how the computer’s dice will fall, and the marked line sets it.
 
 ```python file=network.py mark=13
 import torch
@@ -85,15 +72,17 @@ print(f"mean {mean(runs):.3f}, give or take {margin:.3f}")
 mean 1.810, give or take 0.014
 ```
 
-`stdev` is the standard deviation: how far a run typically lands from the average. The 2.78 comes from a list called the t-table. It’s bigger than the usual 1.96 because five runs isn’t many. For three it’s 4.30, and for ten it’s 2.26. Even so, the margin is tiny. Counting has no dice in it, so it gets 2.020 every time, and the gap between them is fifteen times the margin. It’s tempting to stop here and start typing.
+`stdev` is the **standard deviation**: how far a run typically lands from the average. The 2.78 comes from a list called the t-table. It’s bigger than the usual 1.96 because five runs isn’t many. For three it’s 4.30, and for ten it’s 2.26.
 
-<Mistake title="“It beat the baseline, so it works.”">
-The **baseline** is what you compare with, and it’s usually somebody else’s method. You spent a week on yours and ten minutes on theirs. So before you believe a win, give the other side a turn with somebody who wants it to win.
-</Mistake>
+One run would have told you nothing about that margin. Researchers at McGill once ran a well-known training program ten times, changing only the seed, and split the runs into two groups of five. A standard test said the groups were two different methods. So if yours scores 91.2 and the old one 90.4, and you’ve run each of them once, you don’t know yet if 0.8 is more than the dice can do on their own. Run both of them four more times. Don’t train yours for longer until the gap grows, because the other one didn’t get that chance.
+
+Here the margin is tiny. Counting has no dice in it, so it gets 2.020 every time, and the gap is fifteen times the margin. It’s tempting to stop here and start typing.
 
 ## Give the other method a fair chance
 
-Our counter was a bit simple. It looks back two letters, and when it meets a pair it has never seen, it shrugs. A better one looks back three. When it doesn’t know, it asks the table that looks back two, then one, then none, and blends what they say. That’s a kind of **smoothing**, and people were doing it in the 1990s.
+What you compare with is called the **baseline**, and it’s usually somebody else’s method. You spent a week on yours and ten minutes on theirs. So before you believe a win, give the other side a turn with somebody who wants it to win.
+
+Our counter was a bit simple. It looks back two letters, and when it meets a pair it has never seen, it has nothing to say. A better one looks back three. When it doesn’t know, it asks the table that looks back two, then one, then none, and blends what they say. That’s a kind of **smoothing**, and people were doing it in the 1990s.
 
 ```python file=counting.py mark=20-21
 from collections import Counter, defaultdict
@@ -121,7 +110,11 @@ def blend(seen, exam, back=3, hold=0.9):
     return sum(costs) / len(costs)
 ```
 
-The lit lines take a bit off every count, `hold`, and share it out using the table that looks back one letter less. We chose the two settings, `back=3` and `hold=0.9`, on names that aren’t in the exam. (The network’s were chosen in earlier lessons, where we’d been watching this very exam. If that helped anybody, it helped the network.) And we did one more thing. Our exam is 128 names out of 1,280, the ones we happened to pick on day one. So here’s the old exam, and then five new ones dealt at random.
+The marked lines take a bit off every count, `hold`, and share it out using the table that looks back one letter less. We chose the two settings, `back=3` and `hold=0.9`, on names that aren’t in the exam. The network’s settings were chosen in earlier lessons, where we’d been watching this very exam. If that helped anybody, it helped the network.
+
+## Test both on fresh data
+
+Our exam is 128 names out of 1,280, the ones we happened to pick on day one. So here’s the old exam, and then five new ones dealt at random.
 
 ```python file=exams.py
 import random
@@ -148,7 +141,7 @@ exam 4: counting 1.839, network 1.867
 exam 5: counting 1.818, network 1.779
 ```
 
-So much for the paper. On the old exam it’s 1.805 for counting against 1.810 for the network, and that’s closer than the dice alone can move it. Here are the new ones:
+On the old exam it’s 1.805 for counting against 1.810 for the network, and that’s closer than the dice alone can move it. Here are the new ones.
 
 <LineChart
   label="The same two methods, five different exams"
@@ -164,7 +157,7 @@ So much for the paper. On the old exam it’s 1.805 for counting against 1.810 f
   caption="Counting is ahead on four exams, by 0.030 at most, and the network is ahead on the fifth, by 0.039. Average the five gaps and you get 0.008, give or take 0.035. That’s a tie."
 />
 
-Earlier in this course we told you the network had beaten the best that counting could do. It had beaten the best counter *we’d built*. Nobody had asked for a better one, and we hadn’t noticed.
+The rest of this course compares its networks with 2.02, as the best that simple counting does. It was the best counter *we’d built*. Nobody had asked for a better one, and we hadn’t noticed.
 
 <Bars
   label="How far the score moved when we changed…"
@@ -177,11 +170,11 @@ Earlier in this course we told you the network had beaten the best that counting
   caption="From the lowest score to the highest each time. The seed is the one people usually report, and here it moved things least."
 />
 
-<Key>A result is a number, how much it moves, and what you compared it with. Leave one out and nobody can check it.</Key>
+A result is a number, how much it moves, and what you compared it with. Leave one out and nobody can check it.
 
 ## Write up the result that survived
 
-Here’s the paper that survived. Tap a part to see what it’s for and what ours says.
+Here’s the paper that’s left. Each part has a job, and each note says what ours puts there.
 
 <Blocks
   label="Our paper, from the top"
@@ -199,27 +192,6 @@ Here’s the paper that survived. Tap a part to see what it’s for and what our
 
 It isn’t the paper we wanted. It’s more use, though: somebody with a thousand examples and no graphics card now knows that counting is worth a try.
 
-<AtWork>
-You may never send a paper to a conference, and you’ll still write this page. “We changed the model. Complaints went from this many to that many. Here’s how much they move from week to week on their own, here’s what we compared, and here’s the command to run it again.” Your colleagues can check that. All they can do with “the new one’s better” is believe it or not.
+You may never send a paper to a conference, and you’ll still write this page. “We changed the model. Complaints went from this many to that many. Here’s how much they move from week to week on their own, here’s what we compared, and here’s the command to run it again.” Your colleagues can check that. All they can do with “the new one’s better” is believe it or not. If you do send one, look up the checklist that NeurIPS, one of the biggest AI conferences, prints online. It asks about limits, error bars, settings and code, and you’re allowed to answer “no” if you say why.
 
-If you do send one, NeurIPS, one of the biggest AI conferences, prints its checklist online. It asks about limits, error bars, settings and code. You’re allowed to answer “no” if you say why. It was brought in for 2019, and the share of accepted papers that came with code went from under half to about three in four.
-</AtWork>
-
-<Quiz
-  question="Your method scores 91.2 and the old one scores 90.4. You ran each of them once. What’s the most useful thing to do next?"
-  options={[
-    "Write it up, because 0.8 is a clear win",
-    "Run both of them four more times with other seeds",
-    "Train yours for longer until the gap is bigger",
-  ]}
-  answer={1}
-  explain="You don’t know yet if 0.8 is more than the dice can do on their own. Both sides need the extra runs. Training only yours for longer gives it a chance the other one didn’t get, and then the comparison is spoiled."
-/>
-
-<Sources>
-- Peter Henderson and others, [Deep Reinforcement Learning that Matters](https://arxiv.org/abs/1709.06560) (2017): ten runs of one program, split in two.
-- Joelle Pineau and others, [Improving Reproducibility in Machine Learning Research](https://arxiv.org/abs/2003.12206) (2020): the 2019 checklist, and how many papers came with code before and after.
-- NeurIPS, [Paper checklist guidelines](https://neurips.cc/public/guides/PaperChecklist): the questions as they stand now.
-- Stanley Chen and Joshua Goodman, [An Empirical Study of Smoothing Techniques for Language Modeling](https://arxiv.org/abs/cmp-lg/9606011) (1996): blending long and short counts, and how much it matters.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The scores are ours, from the code above.
-</Sources>
+Every score here is about one guess at a time. Put a model to work and it makes dozens of them in a row, each one built on the last. A mistake rate that looks fine in a table can sink a job like that, and no average will show it.

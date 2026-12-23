@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
 import { num, softmax } from "@/lib/mdx/kit";
 import { draw, shortlist } from "@/lib/mdx/maths";
 import { Dial, Tool } from "../parts";
 
 /** How the next word gets picked: the scores, three settings that change the odds, and a button that rolls the dice. */
-export function Sampler({ label, prompt, words, scores, source, caption }: { label: string; prompt: string; words: string[]; scores: number[]; source?: string; caption?: ReactNode }) {
+export function Sampler({ label, prompt, words, scores, credit, caption }: { label: string; prompt: string; words: string[]; scores: number[]; credit?: string; caption?: ReactNode }) {
   if (words.length !== scores.length) throw new Error("<Sampler>: a score for every word");
   const t = copy.kit.sampler;
   const [temp, setTemp] = useState(1);
@@ -23,7 +23,7 @@ export function Sampler({ label, prompt, words, scores, source, caption }: { lab
   const times = words.map((_, i) => got.filter((g) => g === i).length);
   const last = got.at(-1);
   return (
-    <Tool label={label} className="sampler" caption={caption || source ? <>{caption}{source ? <span className="src">Source: {source}</span> : null}</> : null}>
+    <Tool label={label} className="sampler" caption={caption} credit={credit}>
       <p className="prompt">
         {prompt} <b>{last === undefined ? "…" : words[last]}</b>
       </p>
@@ -31,7 +31,7 @@ export function Sampler({ label, prompt, words, scores, source, caption }: { lab
         {words.map((w, i) => (
           <li key={w} data-out={odds[i] === 0 || undefined} data-last={i === last || undefined}>
             <span>{w}</span>
-            <i aria-hidden="true" style={{ "--w": `${odds[i] * 100}%` } as CSSProperties} />
+            <i aria-hidden="true" className="hatched" style={{ "--w": `${odds[i] * 100}%`, "--fill": i === last ? "var(--color-red)" : "var(--pen-blue)" } as CSSProperties} />
             <span className="num">{odds[i] === 0 ? t.out : `${num(odds[i] * 100)}%`}</span>
             <span className="num tally">{got.length ? times[i] : ""}</span>
           </li>

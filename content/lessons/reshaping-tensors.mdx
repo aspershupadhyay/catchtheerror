@@ -2,7 +2,7 @@ export const meta = {
   slug: "reshaping-tensors",
   title: "How to reshape a tensor without scrambling it",
   description:
-    "reshape, view, flatten, squeeze and −1, with what each one prints. And the reshape that scrambles your data while the network carries on learning.",
+    "reshape, view, flatten, squeeze and −1, with what each one prints, and a ten-second test for the reshape that scrambles your data.",
   question: "How do you change a tensor’s shape without changing its numbers?",
   answer:
     "Call x.reshape with the new sides. It pours the same numbers, in the same order, into a new shape, and −1 means “work this side out for me”. If the order has to change too, reshape is the wrong tool and you want a transpose.",
@@ -12,32 +12,19 @@ export const meta = {
     "test a reshape so that a scramble can’t hide",
   ],
   template: "build",
-  myth: "If the shape came out right, the reshape was right.",
-  minutes: 6,
+  minutes: 4,
   level: "Starter",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Reshaping",
   cover: { art: "pieces", tone: "butter", title: "reshape(4, -1)", kicker: "same numbers, new shape" },
 };
 
-<Story when="25 April 2019" source="Andrej Karpathy, A Recipe for Training Neural Networks" href="https://karpathy.github.io/2019/04/25/recipe/">
-Andrej Karpathy ran AI at Tesla, and one day he wrote down everything he’d learned about networks that quietly don’t work. One of the bugs on his list is a mix-up between two PyTorch calls. People change a tensor’s shape with `view` where they needed a transpose, and the numbers of one example end up in the middle of another.
+**Reshaping** gives the same numbers new rows and columns. They stay in the order they were in, and only the places where the lines break change. When that’s what you need, it’s one call. When it isn’t, the call still works: you get the exact shape you asked for with everything in it scrambled, and a network will train on it without complaint.
 
-You’d expect that to wreck everything. “It is a depressing fact that your network will typically still train okay,” he wrote.
-</Story>
+## Check that the order is already right
 
-We tried it on ours, and he’s right. The calls that cause it are `view` and `reshape`, which give the same numbers a new shape. See if you’d have made the same mistake.
-
-<Guess
-  question="Three names arrive standing up, one in each column, so the shape is (4, 3). You want one name in each row, which is (3, 4). You write x.reshape(3, 4). What do you get?"
-  options={["One name in each row", "The right shape, with the names mixed up", "An error"]}
-  answer={1}
-  explain="You asked for three rows of four and that’s what you get. Reshape doesn’t know there are names in there. It takes the numbers in the order they come and starts a new row after every fourth one."
-/>
-
-## Reshape never changes the order
-
-Here they are. Try both buttons and read the rows.
+Three names arrive standing up, one in each column: Anzu, Tawa and Zuul. You want one in each row. Try both ways and read the rows.
 
 <Reshape
   label="Three names, standing up"
@@ -50,9 +37,11 @@ Here they are. Try both buttons and read the rows.
   caption="Reshape is like re-typing a paragraph on narrower paper: the words stay in order and the lines break in new places. If you need the words in a different order, that isn’t what it’s for."
 />
 
-So before you reshape, ask one question. Read out the numbers you have, line by line, and then the ones you want. Is it the same list? Then reshape. If it isn’t, [transpose](/learn/ai/transposing-tensors) first.
+Reshape doesn’t know there are names in there. You asked for three rows of four, so it took the letters as they came and started a new row after every fourth one.
 
-## Every way to change a shape
+Before you reshape, read out the numbers you have, line by line, and then the ones you want. If it’s the same list, reshape. If it isn’t, [transpose](/learn/ai/transposing-tensors) first.
+
+## Pick the call: reshape, view, flatten, squeeze
 
 ```python file=toolbox.py
 import torch
@@ -90,18 +79,13 @@ torch.Size([256, 24])
 | `x[:, None]` | a new side of 1 in the middle |
 | `x.squeeze(0)` | takes that side of 1 away again |
 
-A side of 1 holds no extra numbers. You add one so that shapes line up, either because a layer expects a batch or because you want something to [broadcast](/learn/ai/broadcasting).
+The −1 is a division. With 60 numbers, `x.reshape(4, -1, 5)` has 4 × 5 = 20 spoken for, and 60 ÷ 20 is 3, so you get (4, 3, 5). If it doesn’t divide exactly, or your sides multiply to the wrong count, you get something like `shape '[5, -1]' is invalid for input of size 12`.
 
-<Checkpoint
-  question="x has 60 numbers. You write x.reshape(4, -1, 5). What does the −1 become?"
-  options={["3", "12", "15"]}
-  answer={0}
-  explain="4 × 5 is 20, and 60 ÷ 20 is 3. If it didn’t divide exactly, you’d get an error saying the shape is invalid."
-/>
+A side of 1 holds no extra numbers. You add one so that shapes line up, either because a layer expects a batch or because you want something to [broadcast](/learn/ai/broadcasting). When you take one away, always say which. A bare `x.squeeze()` removes every side of 1, and one day your batch will have a single example in it. Code that worked all week then loses its batch dimension.
 
 ## See what a wrong reshape does to a picture
 
-With names you can read the mistake. With a picture you can see it. This one is 10 rows of 16 dots, and somebody needs 16 rows of 10.
+With names you can read the mistake. With a picture you can see it. This one is 10 rows of 16 pixels, and it’s needed as 16 rows of 10.
 
 <Grid
   label="Two ways to get (16, 10)"
@@ -110,12 +94,14 @@ With names you can read the mistake. With a picture you can see it. This one is 
     { name: "x.T, lying on its side", as: "pixels", rows: [[0,0,0,0,0,0,0,1,0,0],[0,0,0,0,0,0,1,0,0,0],[0,0,0,0,0,0,1,0,0,0],[0,0,0,0,0,0,1,0,0,0],[0,0,0,0,0,1,1,1,1,1],[0,0,0,0,0,1,1,1,0,0],[0,0,0,0,0,1,1,1,1,1],[0,0,0,0,0,1,1,1,1,1],[0,0,0,0,0,1,1,1,0,0],[0,0,1,1,1,1,1,1,1,1],[0,1,1,1,1,0,0,0,0,0],[0,1,1,0,0,0,0,0,0,0],[0,1,1,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0]] },
     { name: "x.reshape(16, 10)  ", as: "pixels", rows: [[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,0],[0,0,0,0,0,0,0,0,0,0],[0,1,1,1,1,0,0,0,0,0],[0,0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,1,1,0,0,0,0,0],[0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,1,1,1],[1,1,1,1,1,1,0,0,0,0],[0,0,1,0,0,0,1,1,1,1],[1,1,0,0,0,0,0,0,0,0],[0,0,1,0,1,1,0,1,0,0],[0,0,0,0,0,0,0,0,1,0],[1,1,0,1,0,0,0,0,0,0]] },
   ]}
-  caption="Transposed, the dinosaur is lying on its side and it’s still a dinosaur. Reshaped, it’s been through a shredder. When you see that slanting, torn look in a picture, somebody reshaped where they should have permuted."
+  caption="Transposed, the animal is lying on its side and you can still tell what it is. Reshaped, it’s in shreds. When a picture has that slanting, torn look, somebody reshaped where they should have transposed."
 />
 
-## The network still trains on scrambled data
+Photos are where this happens most. One comes in as (224, 224, 3), rows by columns by colour, and the network wants (3, 224, 224). In memory, each pixel’s red, green and blue sit next to each other. So `photo.reshape(3, 224, 224)` takes the top third of the photo, all three colours of it, and calls that the red picture. `photo.permute(2, 0, 1)` gives you the same shape with the right numbers in it.
 
-Our names network reads three letters and guesses the fourth. We gave it the letters standing up, `(3, 256)`, and turned them round in two ways. One run used `.T`. The other used `.reshape(256, 3)`, so each example got letters out of other dinosaurs’ names.
+## Know that the network trains on it anyway
+
+Our small names network reads three letters and guesses the next. It learns from 1,280 dinosaur names in the Paleobiology Database. We gave it the letters standing up, `(3, 256)`, and turned them round in two ways. One run used `.T`. The other used `.reshape(256, 3)`, so each example got letters out of other names.
 
 <Bars
   label="Loss on hidden names after 1,000 steps"
@@ -131,34 +117,27 @@ Our names network reads three letters and guesses the fourth. We gave it the let
   caption="One line of code apart, same seed. If you only had the middle bar, you’d think you had a weak network."
 />
 
-It did what Karpathy said it would: it learned to ignore the letters it was given, since they were no help, and settled for knowing which letters are common. Counting letters got the same score, 2.833, in [Loss](/learn/ai/loss). That’s a real improvement on knowing nothing. So the loss goes down, and you spend a week looking for a better network.
+The scrambled run learned to ignore the letters it was given, since they were no help, and settled for knowing which letters are common. [Counting letters](/learn/ai/loss) gets the same score, 2.833. That’s a real improvement on knowing nothing, so the loss goes down, and you could spend a week looking for a better network.
 
-<Key>Reshape keeps the order and moves the line breaks. If the order has to change, you need a transpose.</Key>
+## Test every reshape on arange
 
-<Mistake title="“If the shape came out right, the reshape was right.”">
-The shape is the one thing that a wrong reshape gets right. PyTorch checks that the count fits, and it does. Look at the numbers themselves, even just the first row.
-</Mistake>
+The shape is the one thing a wrong reshape gets right, so checking the shape proves nothing. Check the numbers. Fill the starting shape with 0, 1, 2, 3 and so on, run your line on it, and look at the first row that comes out. Here it is for the three names, where the first name is the first column:
 
-<AtWork>
-Test every reshape on `torch.arange` before you trust it. Fill the shape with 0, 1, 2, 3, print the first row that comes out, and ask if those are the numbers that belong together. With the three names above, the right first row is 0, 3, 6, 9, and `reshape` gives you 0, 1, 2, 3.
+```python file=check.py
+import torch
 
-And always give `squeeze` a number. A bare `x.squeeze()` removes every side of 1, and one day your batch will have a single example in it. The code that worked all week then loses its batch dimension and crashes, or worse, doesn’t.
-</AtWork>
+x = torch.arange(12).reshape(4, 3)
+print(x[:, 0])
+print(x.reshape(3, 4)[0])
+print(x.T[0])
+```
 
-<Quiz
-  question="A photo comes in as (224, 224, 3): rows, columns, colour. The network wants (3, 224, 224). What do you write?"
-  options={[
-    "`photo.reshape(3, 224, 224)`",
-    "`photo.view(3, 224, 224)`",
-    "`photo.permute(2, 0, 1)`",
-  ]}
-  answer={2}
-  explain="Each dot’s red, green and blue sit next to each other. A reshape would take the top third of the photo, all three colours of it, and call that the red picture. All three lines run, and all three give you (3, 224, 224)."
-/>
+```output
+tensor([0, 3, 6, 9])
+tensor([0, 1, 2, 3])
+tensor([0, 3, 6, 9])
+```
 
-<Sources>
-- Andrej Karpathy, [A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/) (2019): view where you needed transpose, and the depressing fact.
-- PyTorch, [torch.reshape](https://docs.pytorch.org/docs/stable/generated/torch.reshape.html) and [Tensor.view](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.view.html): when each one copies.
-- PyTorch, [torch.squeeze](https://docs.pytorch.org/docs/stable/generated/torch.squeeze.html): the warning about batches of one.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The picture and the runs are ours.
-</Sources>
+The first name is numbers 0, 3, 6 and 9. `.T` keeps them together and `.reshape` doesn’t. It takes ten seconds, and it works on any chain of reshapes and permutes, however long.
+
+Everything here keeps every number. A lot of the time you want only some of them: one column, the first 100 rows, everything above zero, or the one score in each row that belongs to the right answer.

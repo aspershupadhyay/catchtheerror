@@ -1,4 +1,3 @@
-import { counted, type Counted } from "@/lib/dig/counts";
 import { byX, fenceMeta, softmax } from "@/lib/mdx/kit";
 import { combine, FORMATS, keep, type Format, type Op } from "@/lib/mdx/maths";
 
@@ -7,7 +6,7 @@ import { combine, FORMATS, keep, type Format, type Op } from "@/lib/mdx/maths";
 // /llms-full.txt is all of them in one file.
 //
 // The lesson's text is MDX, so its blocks have to be said in words: a moving picture becomes its steps, a chart its
-// numbers, a question its answer. SAY holds how each block reads. A block that isn't there stops the build, so a new one
+// numbers. SAY holds how each block reads. A block that isn't there stops the build, so a new one
 // can't go missing here without anybody noticing.
 
 type Attrs = Record<string, unknown>;
@@ -21,11 +20,6 @@ const table = (head: readonly unknown[], rows: readonly (readonly unknown[])[]) 
 const quote = (text: string) => text.trim().split("\n").map((l) => `> ${l}`.trimEnd()).join("\n");
 const tex = (t: unknown) => s(t).replace(/\\class\{k\d\}\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g, "$1");
 
-const question: Say = (a) => {
-  const options = a.options as string[] | undefined;
-  const right = options ? options[a.answer as number] : `${s(a.answer)}${s(a.unit)}`;
-  return block(`**Question:** ${s(a.question)}`, options && list(options), `**Answer:** ${right}. ${s(a.explain)}`.replace(/([.?!”])\. /, "$1 "));
-};
 const tool = (what: string): Say => () => `*(On the page there’s a tool here: ${what}.)*`;
 const through: Say = (_, inside) => inside;
 
@@ -36,10 +30,6 @@ type View = { code: string; shape: number[]; says?: string };
 type Part = { name: string; note?: string };
 
 export const SAY: Record<string, Say> = {
-  Story: (a, inside) => block(`**${s(a.when)}.**`, quote(inside), `Source: [${s(a.source)}](${s(a.href)})`),
-  Guess: question,
-  Quiz: question,
-  Checkpoint: question,
   Flow: (a) => {
     const lanes = a.lanes as string[];
     const steps = (a.steps as Flow[]).map((x, i) => `${i + 1}. ${x.from === x.to ? lanes[x.from] : `${lanes[x.from]} → ${lanes[x.to]}`}: ${x.says}${x.bad ? " (this is the step that goes wrong)" : ""}`);
@@ -50,16 +40,10 @@ export const SAY: Record<string, Say> = {
     return block(`100 ${s(a.what)} each try ${steps} steps, and each step works ${each}% of the time. On average ${Math.round(100 * (each / 100) ** steps)} of them finish.`, a.caption);
   },
   Pieces: (a) => block(`**${s(a.label)}**`, list((a.rows as { cut: string[]; note?: string }[]).map((r) => `${r.cut.map((c) => `\`${c}\``).join(" ")}${r.note ? ` (${r.note})` : ""}`)), a.caption),
-  AtWork: (_, inside) => block("**At work**", inside),
-  Key: (_, inside) => quote(`**The idea to keep:** ${inside.trim()}`),
-  Mistake: (a, inside) => block(`**A common belief:** ${s(a.title)}`, inside),
-  Fix: (a, inside) => block(`**${s(a.title) || "Do this instead"}**`, inside),
-  Note: through,
-  Pair: through,
   Compare: through,
   Side: (a, inside) => block(`**${s(a.title)}**`, inside),
   Stats: through,
-  Stat: (a) => `- **${s(a.value)}** ${s(a.label)}${a.source ? ` (${s(a.source)})` : ""}`,
+  Stat: (a) => `- **${s(a.value)}** ${s(a.label)}${a.credit ? ` (${s(a.credit)})` : ""}`,
   Figure: (a, inside) => block(inside, a.caption),
   CodeTabs: through,
   Steps: (a, inside) => block(a.label && `**${s(a.label)}**`, inside),
@@ -70,7 +54,7 @@ export const SAY: Record<string, Say> = {
       table(["", "Score", "Give or take"], (a.rows as { label: string; value: number; ci?: number }[]).map((r) => [r.label, `${r.value}${s(a.unit)}`, r.ci === undefined ? "" : `±${r.ci}`])),
       a.example && "(Example numbers.)",
       a.caption,
-      a.source && `Source: ${s(a.source)}`,
+      a.credit && `(${s(a.credit)})`,
     ),
   LineChart: (a) => {
     const series = (a.series as Series[] | undefined) ?? [{ name: s(a.y), data: a.data as [number, number][] }];
@@ -78,7 +62,7 @@ export const SAY: Record<string, Say> = {
       a.label && `**${s(a.label)}**`,
       table([s(a.x), ...series.map((x) => x.name)], byX(series)),
       a.caption,
-      a.source && `Source: ${s(a.source)}`,
+      a.credit && `(${s(a.credit)})`,
     );
   },
   DataTable: (a) => block(table(a.cols as string[], [...(a.rows as string[][]), ...(a.total ? [a.total as string[]] : [])]), a.caption),
@@ -91,7 +75,7 @@ export const SAY: Record<string, Say> = {
         .map((g) => (g.as === "pixels" ? `*(A picture made of ${g.rows.length} × ${g.rows[0].length} pixels${g.name ? `: ${g.name}` : ""}.)*` : block(g.name && `${g.name}:`, table([...(g.side ? [""] : []), ...(g.top ?? g.rows[0].map((_, j) => j + 1))], g.rows.map((r, i) => [...(g.side ? [g.side[i]] : []), ...r])))))
         .join(`\n\n`),
       a.caption,
-      a.source && `Source: ${s(a.source)}`,
+      a.credit && `(${s(a.credit)})`,
     ),
   Combine: (a) => {
     const op = (a.op as Op | undefined) ?? "dot";
@@ -114,12 +98,12 @@ export const SAY: Record<string, Say> = {
       `**${s(a.label)}**`,
       heads.map((h) => list(words.map((w, i) => `${heads.length > 1 ? `${h.name}: ` : ""}“${w}” looks at ${h.rows[i].map((v, j) => ({ v, j })).sort((p, q) => q.v - p.v).slice(0, 3).filter((x) => x.v >= 0.03).map((x) => `“${words[x.j]}” ${Math.round(x.v * 100)}%`).join(", ")}`))).join("\n"),
       a.caption,
-      a.source && `Source: ${s(a.source)}`,
+      a.credit && `(${s(a.credit)})`,
     );
   },
   Sampler: (a) => {
     const chances = softmax(a.scores as number[]);
-    return block(`**${s(a.label)}**`, `“${s(a.prompt)} …” The chances of each next word at temperature 1:`, list((a.words as string[]).map((w, i) => `${w}: ${(chances[i] * 100).toFixed(1)}%`)), a.caption, a.source && `Source: ${s(a.source)}`);
+    return block(`**${s(a.label)}**`, `“${s(a.prompt)} …” The chances of each next word at temperature 1:`, list((a.words as string[]).map((w, i) => `${w}: ${(chances[i] * 100).toFixed(1)}%`)), a.caption, a.credit && `(${s(a.credit)})`);
   },
   Wager: (a) => {
     const truth = a.truth as number[];
@@ -129,7 +113,7 @@ export const SAY: Record<string, Say> = {
   Space: (a) => {
     const groups = (a.groups as string[] | undefined) ?? [];
     const points = a.points as { name: string; group?: number }[];
-    return block(`**${s(a.label)}** (a map where close means alike)`, groups.length ? list(groups.map((g, i) => `${g}: ${points.filter((p) => (p.group ?? 0) === i).map((p) => p.name).join(", ")}`)) : points.map((p) => p.name).join(", "), a.caption, a.source && `Source: ${s(a.source)}`);
+    return block(`**${s(a.label)}** (a map where close means alike)`, groups.length ? list(groups.map((g, i) => `${g}: ${points.filter((p) => (p.group ?? 0) === i).map((p) => p.name).join(", ")}`)) : points.map((p) => p.name).join(", "), a.caption, a.credit && `(${s(a.credit)})`);
   },
   Blocks: (a) => {
     const line = (p: Part) => `${p.name}${p.note ? `: ${p.note}` : ""}`;
@@ -138,23 +122,18 @@ export const SAY: Record<string, Say> = {
   },
   Schedule: (a) => {
     const unit = a.unit ? ` ${s(a.unit)}` : "";
-    return block(`**${s(a.label)}**`, list((a.rows as { name: string; spans: { from: number; to: number; says?: string; is?: string }[] }[]).map((r) => `${r.name}: ${r.spans.map((x) => `${x.says ?? (x.is === "wait" ? "waiting" : "busy")} from ${x.from} to ${x.to}${unit}`).join("; ")}`)), a.caption, a.source && `Source: ${s(a.source)}`);
+    return block(`**${s(a.label)}**`, list((a.rows as { name: string; spans: { from: number; to: number; says?: string; is?: string }[] }[]).map((r) => `${r.name}: ${r.spans.map((x) => `${x.says ?? (x.is === "wait" ? "waiting" : "busy")} from ${x.from} to ${x.to}${unit}`).join("; ")}`)), a.caption, a.credit && `(${s(a.credit)})`);
   },
   Timeline: (a) => block(`**${s(a.label)}**`, list((a.rows as { when: string; what: string }[]).map((r) => `${r.when}: ${r.what}`)), a.caption),
-  Learner: (a) => block(tool("teach a small dinosaur the way to its dinner by letting it try, and see what it has learned")({}, ""), a.caption),
-  Knob: (a) => block(`**${s(a.label)}** (${s(a.knob)} changes)`, list((a.stops as { at: string; data: [number, number][]; says?: string }[]).map((x) => `${s(a.knob)} ${x.at}: ${x.says ?? ""} It starts at ${x.data[0][1]} and ends at ${x.data[x.data.length - 1][1]}.`.replace(/ {2,}/g, " "))), a.caption, a.source && `Source: ${s(a.source)}`),
+  Learner: (a) => block(tool("teach an agent the way to a goal by letting it try, and see what it has learned")({}, ""), a.caption),
+  Knob: (a) => block(`**${s(a.label)}** (${s(a.knob)} changes)`, list((a.stops as { at: string; data: [number, number][]; says?: string }[]).map((x) => `${s(a.knob)} ${x.at}: ${x.says ?? ""} It starts at ${x.data[0][1]} and ends at ${x.data[x.data.length - 1][1]}.`.replace(/ {2,}/g, " "))), a.caption, a.credit && `(${s(a.credit)})`),
   Bits: (a) => {
     const formats = (a.formats as Format[] | undefined) ?? ["fp32", "bf16", "fp16"];
     return block(`**${s(a.label)}**`, list(formats.map((f) => `${s(a.value)} in ${FORMATS[f].name} is kept as ${keep(a.value as number, f, a.range as number | undefined).value}`)), a.caption);
   },
-  Photos: (a) => block(`**${s(a.label)}**`, list((a.items as { alt: string; note?: string }[]).map((p) => `${p.note ? `${p.note}: ` : ""}${p.alt}`)), a.caption, a.source && `Source: ${s(a.source)}`),
-  Slip: (a) => block(`The AI wrote: “${s(a.says).replace(/[{}]/g, "")}”`, a.note),
-  Proof: through,
-  Count: (a) => counted(a.of as Counted, !!a.round),
-  Word: (a, inside) => `[${inside}](/glossary#${s(a.id)})`,
+  Photos: (a) => block(`**${s(a.label)}**`, list((a.items as { alt: string; note?: string }[]).map((p) => `${p.note ? `${p.note}: ` : ""}${p.alt}`)), a.caption, a.credit && `(${s(a.credit)})`),
   Term: through,
   Def: (a, inside) => `${inside} (${s(a.d)})`,
-  Sources: (_, inside) => block("## Sources", inside),
   TemperatureDial: tool("turn the temperature and watch the shares change"),
   CompoundingCalc: tool("set how often each step works and how many there are"),
   TokenCost: tool("what a job costs in tokens"),

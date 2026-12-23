@@ -1,6 +1,5 @@
 import { LESSONS } from "@/lib/courses";
-import { CREAM } from "@/lib/dig/strata";
-import { C, og, ogTitle, OgWordmark, OG_SIZE } from "@/lib/og";
+import { C, og, OgSketch, ogTitle, OgWordmark, OG_SIZE } from "@/lib/og";
 import { placeOf } from "@/lib/plan";
 
 export const dynamic = "force-static";
@@ -12,15 +11,17 @@ export const generateStaticParams = () => LESSONS.map((l) => ({ course: l.course
 export default async function Image({ params }: { params: Promise<{ course: string; lesson: string }> }) {
   const p = await params;
   const l = LESSONS.find((x) => x.slug === p.lesson)!;
-  const { rock, title } = placeOf(l).layer;
+  const { part, plan } = placeOf(l);
   return og(
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: rock.bg, color: rock.fg, padding: 68, fontFamily: "Serif" }}>
-      <OgWordmark height={62} color={rock.fg} mistake={rock.fg === CREAM ? C.yellow : C.red} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: C.page, color: C.ink, padding: "60px 64px 52px", fontFamily: "Serif" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 34 }}>
+        <OgWordmark height={58} />
         <div style={ogTitle(l.title, 40)}>{l.title}</div>
-        <div style={{ display: "flex", fontSize: 38, lineHeight: 1.3 }}>{l.question}</div>
       </div>
-      <div style={{ display: "flex", fontSize: 30 }}>{title}</div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+        <div style={{ display: "flex", fontSize: 32, color: C.soft }}>{part.title}</div>
+        <OgSketch name={part.sketch ?? plan.sketch} width={330} />
+      </div>
     </div>,
   );
 }

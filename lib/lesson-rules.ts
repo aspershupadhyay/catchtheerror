@@ -15,18 +15,6 @@ export const VISUALS = [
 /** Everything a lesson's text can contain beyond plain Markdown, with a snippet to insert. */
 export const BLOCKS = [
   {
-    name: "True story",
-    tag: "Story",
-    use: "Something real that happened because of this idea, to open the lesson. It needs a date and a source; never invent one.",
-    snippet: '<Story when="4 October 2021" source="Who says so" href="https://example.com">\nWhat happened, in three or four sentences, and why somebody should care.\n</Story>\n\n',
-  },
-  {
-    name: "Guess first",
-    tag: "Guess",
-    use: "The reader commits to an answer before you explain. A number on a slider (min, max, unit, answer), or options with the 0-based answer.",
-    snippet: '<Guess\n  question="Out of 100 tries, how many work?"\n  min={0}\n  max={100}\n  answer={36}\n  explain="Why it\'s that number, in a sentence or two."\n/>\n\n',
-  },
-  {
     name: "Who talks to whom",
     tag: "Flow",
     use: "An animated exchange between two to four parts: requests, lookups, tool calls, handoffs. from and to are 0-based lanes; bad marks the step that goes wrong.",
@@ -46,40 +34,10 @@ export const BLOCKS = [
     snippet: '<Pieces\n  label="What the model gets"\n  rows={[{ cut: ["un", "believ", "able"], note: "3 tokens" }]}\n  caption="How it was cut, and by what."\n/>\n\n',
   },
   {
-    name: "At work",
-    tag: "AtWork",
-    use: "Where somebody uses this in a real job, with the thing they'd do. One or two short paragraphs.",
-    snippet: "<AtWork>\nWho runs into this, and what they do about it.\n</AtWork>\n\n",
-  },
-  {
     name: "Section",
     tag: "##",
     use: "A numbered section heading. Two to five per lesson.",
     snippet: "## A plain claim about the idea\n\n",
-  },
-  {
-    name: "Key idea",
-    tag: "Key",
-    use: "The one sentence to remember from a section.",
-    snippet: "<Key>The one sentence a reader should remember.</Key>\n\n",
-  },
-  {
-    name: "Common belief",
-    tag: "Mistake",
-    use: "The belief the lesson corrects, then why it's wrong.",
-    snippet: '<Mistake title="“The belief, in the reader’s words.”">\nWhy it seems right, and what is actually true.\n</Mistake>\n\n',
-  },
-  {
-    name: "Do this instead",
-    tag: "Fix",
-    use: "A short checklist the reader can act on.",
-    snippet: '<Fix title="Do this instead">\n1. First step.\n2. Second step.\n</Fix>\n\n',
-  },
-  {
-    name: "Note",
-    tag: "Note",
-    use: "A caveat that would break the flow in the main text.",
-    snippet: "<Note>\nA caveat or a detail for the curious.\n</Note>\n\n",
   },
   {
     name: "Figure",
@@ -111,14 +69,14 @@ export const BLOCKS = [
     tag: "LineChart",
     use: "Something changing over a range. One line in the course colour, more in grey, one note on the moment that matters. Add example when the numbers are placeholders.",
     snippet:
-      '<LineChart\n  data={[[0, 4], [5, 2.6], [10, 2.1]]}\n  x="step"\n  y="loss"\n  note={{ at: 5, text: "What happened here" }}\n  caption="What the line shows."\n  source="Where the numbers come from"\n/>\n\n',
+      '<LineChart\n  data={[[0, 4], [5, 2.6], [10, 2.1]]}\n  x="step"\n  y="loss"\n  note={{ at: 5, text: "What happened here" }}\n  caption="What the line shows."\n/>\n\n',
   },
   {
     name: "Score bars",
     tag: "Bars",
     use: "Scores side by side. Give each row a ci (its ± error range) and the chart says in words whether the lead is real. best=\"low\" lights the shortest bar, for times, costs and losses.",
     snippet:
-      '<Bars\n  rows={[\n    { label: "Model A", value: 71.2, ci: 2.1 },\n    { label: "Model B", value: 69.8, ci: 2.3 },\n  ]}\n  unit="%"\n  caption="What was measured."\n  source="Where the scores come from"\n/>\n\n',
+      '<Bars\n  rows={[\n    { label: "Model A", value: 71.2, ci: 2.1 },\n    { label: "Model B", value: 69.8, ci: 2.3 },\n  ]}\n  unit="%"\n  caption="What was measured."\n/>\n\n',
   },
   {
     name: "Formula",
@@ -189,7 +147,7 @@ export const BLOCKS = [
   {
     name: "Who looks at whom",
     tag: "Attend",
-    use: "Attention between words: tap one to see what it looks at. Each row of rows is one word's shares and adds up to 1. Use a real model's numbers and name it in source, or say the numbers are made up.",
+    use: "Attention between words: tap one to see what it looks at. Each row of rows is one word's shares and adds up to 1. Use a real model's numbers and name it in the caption, or say the numbers are made up.",
     snippet:
       '<Attend\n  label="Tap a word"\n  words={["the", "cat", "sat"]}\n  heads={[{ name: "head 1", rows: [[1, 0, 0], [0.6, 0.4, 0], [0.1, 0.7, 0.2]] }]}\n  start={2}\n  caption="Made-up numbers, to show the idea."\n/>\n\n',
   },
@@ -229,14 +187,14 @@ export const BLOCKS = [
   {
     name: "What happened, in order",
     tag: "Timeline",
-    use: "Real events with their times: an outage, how an idea developed. bad marks the moment it went wrong. The dates need a source.",
+    use: "Real events with their times: an outage, how an idea developed. bad marks the moment it went wrong. Only dates you're sure of.",
     snippet: '<Timeline\n  label="How it went"\n  rows={[\n    { when: "14:27", what: "The change goes out." },\n    { when: "14:31", what: "The first alarm.", bad: true },\n  ]}\n  caption="What to notice."\n/>\n\n',
   },
   {
     name: "Learning from rewards",
     tag: "Learner",
-    use: "A dinosaur learning its way to dinner by Q-learning, live. The map is rows of S (start), . (ground), # (rock), x (tar) and o (dinner).",
-    snippet: '<Learner label="Teach it with dinner" map={["...o", ".#.x", "S..."]} explore={20} caption="What to notice." />\n\n',
+    use: "A small robot learning its way to a flag by Q-learning, live. The map is rows of S (start), . (ground), # (wall), x (a pit) and o (the flag).",
+    snippet: '<Learner label="Teach it with rewards" map={["...o", ".#.x", "S..."]} explore={20} caption="What to notice." />\n\n',
   },
   {
     name: "Turn one thing",
@@ -265,13 +223,6 @@ export const BLOCKS = [
       '<Steps label="What this walks through">\n<Step title="First">\nWhat happens first.\n</Step>\n<Step title="Then">\nWhat happens next.\n</Step>\n</Steps>\n\n',
   },
   {
-    name: "Checkpoint",
-    tag: "Checkpoint",
-    use: "A one-tap question between sections, so the reader knows the idea landed. Counted in the rail. answer is the 0-based index.",
-    snippet:
-      '<Checkpoint\n  question="A quick question about the section above?"\n  options={["The right answer", "A tempting wrong one"]}\n  answer={0}\n  explain="Why, in one or two sentences."\n/>\n\n',
-  },
-  {
     name: "Compare",
     tag: "Compare",
     use: "Two options side by side, on the same points, so the difference is the only thing that changes.",
@@ -279,18 +230,11 @@ export const BLOCKS = [
       '<Compare>\n<Side title="The first way">\nHow it works and what it costs.\n</Side>\n<Side title="The second way">\nThe same points, for this one.\n</Side>\n</Compare>\n\n',
   },
   {
-    name: "Mistake and fix",
-    tag: "Pair",
-    use: "A mistake and its fix side by side.",
-    snippet:
-      '<Pair>\n<Mistake title="“The mistake, in the reader’s words.”">\nWhy it goes wrong.\n</Mistake>\n<Fix title="Do this instead">\nThe fix.\n</Fix>\n</Pair>\n\n',
-  },
-  {
     name: "Big numbers",
     tag: "Stats",
     use: "Only when the number is the point. Each says where it comes from.",
     snippet:
-      '<Stats>\n<Stat value="64%" label="What the number is" source="Where it comes from" />\n<Stat value="1.6%" label="What this one is" source="Where it comes from" />\n</Stats>\n\n',
+      '<Stats>\n<Stat value="64%" label="What the number is" />\n<Stat value="1.6%" label="What this one is" />\n</Stats>\n\n',
   },
   {
     name: "Glossary word",
@@ -304,66 +248,43 @@ export const BLOCKS = [
     use: 'A word explained in the margin for this lesson only: <Def d="What it means, in one sentence.">word</Def>.',
     snippet: '<Def d="What it means, in one sentence.">word</Def>',
   },
-  {
-    name: "Check question",
-    tag: "Quiz",
-    use: "One question near the end. answer is the 0-based index of the right option.",
-    snippet:
-      '<Quiz\n  question="A question that needs the lesson to answer?"\n  options={[\n    "A tempting wrong answer",\n    "The right answer",\n    "Another wrong answer",\n  ]}\n  answer={1}\n  explain="Why the right answer is right."\n/>\n\n',
-  },
-  {
-    name: "What the AI said",
-    tag: "Slip",
-    use: "The AI's own words on a slip of paper. {braces} put a red caret under the part that's wrong; note is the line under it.",
-    snippet: '<Slip says="They ate {doors}." note="What went wrong here." />\n\n',
-  },
-  {
-    name: "Sources",
-    tag: "Sources",
-    use: "At least two, one per line: who, a linked title, the year, and what it supports.",
-    snippet:
-      "<Sources>\n- Author, [Title](https://example.com) (2026): what it supports.\n- Author, [Title](https://example.com) (2026): what it supports.\n</Sources>\n",
-  },
 ] as const;
 
+/** Boxes lessons used to have. They stood between the reader and the subject, so the page no longer draws them. */
+export const RETIRED = ["Story", "Guess", "Key", "Mistake", "Fix", "Note", "Pair", "AtWork", "Quiz", "Checkpoint", "Sources", "Slip", "Proof", "Count", "Word"] as const;
+
 /**
- * The kinds of lesson. Each is a fixed order of parts, so every lesson of a kind goes the same way and a new one is
- * only new words. `any` lists the blocks that count as that part.
+ * The kinds of lesson. The kind says what a lesson can't do without; how it's taught is the subject's business
+ * (docs/writing-lessons.md). `any` lists the blocks that count as that part.
  */
 export type Part = { id: string; label: string; ask: string; any: readonly string[]; snippet: readonly string[] };
 const SEEN = [...VISUALS, ...LABS, "Figure"];
 const PART = {
-  story: { id: "story", label: "Something that really happened", ask: "Open with a true story, dated and sourced.", any: ["Story"], snippet: ["Story"] },
-  guess: { id: "guess", label: "The reader guesses first", ask: "Ask for a guess before you explain anything.", any: ["Guess"], snippet: ["Guess"] },
-  see: { id: "see", label: "Watch it or try it", ask: "Add something that moves, a chart or a tool to try.", any: SEEN, snippet: ["##", "Flow"] },
-  why: { id: "key", label: "The one idea to keep", ask: "Add a Key idea: the sentence to remember.", any: ["Key"], snippet: ["##", "Key", "Mistake"] },
+  see: { id: "see", label: "Something to look at or move", ask: "Add a drawing, a chart or a tool that shows the idea.", any: SEEN, snippet: ["##", "LineChart"] },
   code: { id: "code", label: "Code that runs, and what it prints", ask: "Show code the reader can run, with its output.", any: ["```"], snippet: ["##", "```"] },
-  fix: { id: "fix", label: "What to do about it", ask: "Add a Do this instead checklist.", any: ["Fix"], snippet: ["##", "Fix"] },
-  work: { id: "work", label: "Where you'd use it", ask: "Say who uses this in a real job, and for what.", any: ["AtWork"], snippet: ["AtWork"] },
-  quiz: { id: "quiz", label: "Ends with a check question", ask: "Add one Check question near the end.", any: ["Quiz"], snippet: ["Quiz"] },
-  sources: { id: "sources", label: "At least two sources", ask: "List two or more sources in a Sources block, linked where they're online.", any: ["Sources"], snippet: ["Sources"] },
 } satisfies Record<string, Part>;
 export const TEMPLATES = {
-  idea: { name: "Explain an idea", use: "How something works: softmax, DNS, tokens.", parts: [PART.story, PART.guess, PART.see, PART.why, PART.work, PART.quiz, PART.sources] },
-  build: { name: "Make something", use: "The reader writes or runs code and ends up with a thing that works.", parts: [PART.story, PART.guess, PART.code, PART.why, PART.work, PART.quiz, PART.sources] },
-  case: { name: "What went wrong", use: "A real failure, taken apart, and how to stop it happening again.", parts: [PART.story, PART.guess, PART.see, PART.why, PART.fix, PART.quiz, PART.sources] },
-  play: { name: "Play it", use: "A game built in code, with short notes underneath. The game is the guess, so the text only needs sources.", parts: [PART.sources] },
+  idea: { name: "Explain an idea", use: "How something works: softmax, DNS, tokens.", parts: [PART.see] },
+  build: { name: "Make something", use: "The reader writes or runs code and ends up with a thing that works.", parts: [PART.code] },
+  case: { name: "What goes wrong", use: "A failure people meet at work, how to spot it and how to stop it.", parts: [PART.see] },
 } as const satisfies Record<string, { name: string; use: string; parts: readonly Part[] }>;
 export type TemplateName = keyof typeof TEMPLATES;
 
 /** where a block first appears in a lesson's text, or -1 */
 const first = (body: string, tag: string) => (tag === "```" ? body.search(/^```(?!output|text|diff)/m) : body.search(new RegExp(`<${tag}\\b`)));
-const where = (body: string, part: Part) => Math.min(...part.any.map((t) => first(body, t)).map((i) => (i < 0 ? Infinity : i)));
+const has = (body: string, part: Part) => part.any.some((t) => first(body, t) >= 0);
 
-/** A new lesson of this kind, with every part in place and nothing written yet. */
+const OPENING = "Say what the thing is and what it does for you, in two or three plain sentences.\n\n";
+
+/** A new lesson of this kind, with what it can't do without in place and nothing written yet. */
 export function starter(kind: TemplateName) {
   const block = (tag: string) => BLOCKS.find((b) => b.tag === tag)!.snippet;
-  return TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("");
+  return OPENING + TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("");
 }
 
 // The example sentences the blocks come with, so one that nobody replaced can be found again
 const EXAMPLES = [
-  "[Title](https://example.com)",
+  OPENING.trim(),
   ...BLOCKS.flatMap((b) => b.snippet.split(/["\n]|<[^>]*>/)).map((x) => x.trim()).filter((x) => x.length > 18 && /^[A-Z][a-z]* .* /.test(x)),
 ];
 
@@ -379,31 +300,27 @@ export function lessonStats(body: string) {
     .replace(/<[^>]+>/g, " ")
     .replace(/[#*_`>[\]()]/g, " ");
   const words = text.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
-  const src = body.match(/<Sources>([\s\S]*?)<\/Sources>/)?.[1] ?? "";
   return {
     words,
     sections: (body.match(/^## /gm) ?? []).length,
-    sources: src.split("\n").filter((x) => /^\s*-\s/.test(x)).length,
-    links: (src.match(/\]\(https:\/\//g) ?? []).length,
-    quizzes: (body.match(/<Quiz\b/g) ?? []).length,
-    checkpoints: (body.match(/<Checkpoint\b/g) ?? []).length,
     labs: (body.match(new RegExp(`<(${LABS.join("|")})\\b`, "g")) ?? []).length,
     visuals: (body.match(new RegExp(`<(${VISUALS.join("|")})\\b`, "g")) ?? []).length,
-    keys: (body.match(/<Key>/g) ?? []).length,
-    mistakes: (body.match(/<Mistake\b/g) ?? []).length,
   };
 }
 
-type Meta = { description?: string; minutes?: number; cover?: unknown; play?: unknown; template?: string };
-/** A lesson's text and settings against the house rules (CURRICULUM.md). Every rule says how to pass it. */
+type Meta = { description?: string; minutes?: number; template?: string };
+/** the first paragraph: what somebody reads before they decide to stay */
+const opening = (body: string) => body.trim().split(/\n\s*\n/)[0] ?? "";
+
+/** A lesson's text and settings against the house rules (docs/writing-lessons.md). Every rule says how to pass it. */
 export function houseRules(meta: Meta, body: string): Rule[] {
   const s = lessonStats(body);
-  const reading = s.words / 200; // minutes at an unhurried pace, before the labs and the quiz
+  const reading = s.words / 200; // minutes at an unhurried pace
   const kind: TemplateName = meta.template && meta.template in TEMPLATES ? (meta.template as TemplateName) : "idea";
-  const { parts, name } = TEMPLATES[kind];
-  const at = parts.map((p) => where(body, p));
-  const there = at.filter(Number.isFinite);
   const example = EXAMPLES.find((x) => body.includes(x));
+  const top = opening(body);
+  const topWords = top.split(/\s+/).length;
+  const old = RETIRED.filter((t) => new RegExp(`<${t}\\b`).test(body));
   return [
     {
       id: "description",
@@ -411,17 +328,18 @@ export function houseRules(meta: Meta, body: string): Rule[] {
       ok: (meta.description ?? "").length > 0 && (meta.description ?? "").length <= 160,
       hint: "Keep the description under 160 characters.",
     },
-    ...parts.map((p, i) => ({
-      id: p.id,
-      label: p.label,
-      ok: p.id === "sources" ? s.sources >= 2 && s.links >= 1 : Number.isFinite(at[i]),
-      hint: p.ask,
-    })),
     {
-      id: "order",
-      label: `Parts in the order of “${name}”`,
-      ok: there.length > 0 && there.every((v, i) => !i || v > there[i - 1]),
-      hint: `The order is: ${parts.map((p) => p.label.toLowerCase()).join(", ")}.`,
+      id: "opening",
+      label: "Opens on the topic",
+      ok: /^[A-Z“*`[]/.test(top) && topWords >= 12 && topWords <= 90,
+      hint: "Start with a plain paragraph, 12 to 90 words, that says what the thing is and what it does. No box, heading or picture first.",
+    },
+    ...TEMPLATES[kind].parts.map((p) => ({ id: p.id, label: p.label, ok: has(body, p), hint: p.ask })),
+    {
+      id: "retired",
+      label: "No boxes round the text",
+      ok: !old.length,
+      hint: `Say it in the text instead: ${old.map((t) => `<${t}>`).join(", ")}.`,
     },
     {
       id: "examples",
@@ -433,24 +351,8 @@ export function houseRules(meta: Meta, body: string): Rule[] {
       id: "sections",
       label: "Split into sections",
       ok: s.sections >= 2 && s.sections <= 9,
-      hint: "Use two to nine ## headings, each a plain claim.",
+      hint: "Use two to nine ## headings, each saying what its section teaches.",
     },
-    ...(kind === "play"
-      ? []
-      : [
-          {
-            id: "belief",
-            label: "Corrects a common belief",
-            ok: s.mistakes >= 1,
-            hint: "Add a Common belief block for the myth this lesson fixes.",
-          },
-          {
-            id: "cover",
-            label: "Has its own cover",
-            ok: !!meta.cover,
-            hint: "Pick a drawing, a colour and two short lines for the cover.",
-          },
-        ]),
     {
       id: "time",
       label: "Stated time matches the text",

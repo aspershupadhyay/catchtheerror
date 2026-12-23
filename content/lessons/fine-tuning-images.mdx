@@ -2,7 +2,7 @@ export const meta = {
   slug: "fine-tuning-images",
   title: "How much of a trained network should you fine-tune?",
   description:
-    "Teach a borrowed network to spot sick bean leaves. Choose how much of it may change, and at what speed, and see which choice wrecks it.",
+    "Teach a borrowed network to spot sick bean leaves. Choose how much of it may change and how fast, and see which choice wrecks it.",
   question: "How much of a borrowed network should you change?",
   answer:
     "Start with the last layer only, then let the last block change too, in much smaller steps. Go further when you have more pictures, or when yours look nothing like what it learned from. Big steps wipe out what you borrowed, however few layers you touch.",
@@ -12,33 +12,17 @@ export const meta = {
     "test a fine-tuned model in the place it’s going to work",
   ],
   template: "build",
-  myth: "The more of the network you train, the better it gets.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Fine-tuning images",
   cover: { art: "stack", tone: "sage", title: "Fine-tuning", kicker: "how much to change, and how fast" },
 };
 
-<Story when="August 2016" source="Google Cloud’s blog" href="https://cloud.google.com/blog/products/ai-machine-learning/how-a-japanese-cucumber-farmer-is-using-deep-learning-and-tensorflow">
-Makoto Koike used to design computers for cars. Then he went home to help on his parents’ cucumber farm in Japan, where his mother sorted the whole crop by hand into nine grades. In the busy season it took her up to eight hours a day.
+**Fine-tuning** a network means letting some of its trained layers change to suit your own photos. Free the right ones, in small steps, and it beats training a new last layer alone. Free them all, in big steps, and the network forgets everything you borrowed it for.
 
-He spent three months photographing 7,000 cucumbers she’d graded, trained a network on them for two or three days, and built a sorting machine around it. On photos he’d kept back it was right over 95% of the time. On the farm it was right about 70% of the time.
-</Story>
-
-His network started from nothing. Those 7,000 cucumbers were all it had ever seen. These days you’d [borrow](/learn/ai/transfer-learning) a **pretrained** network, one that has already looked at more than a million photos, and swap its last layer for your own. Then you have to decide about the rest of it. You can leave it exactly as it came, or let some of it change to suit cucumbers. That’s **fine-tuning**, and you can do too much of it.
-
-<Guess
-  question="We borrowed a network and taught it three kinds of leaf. With only its last layer allowed to change, it got 78 in 100 new leaves right. Then we let every layer change, and in much bigger steps. How many did it get right?"
-  min={0}
-  max={100}
-  answer={33}
-  explain="With three kinds of leaf, rolling a dice gets 33. Everything useful it came with was gone in fifteen steps. You’ll see it happen below."
-/>
-
-## The job: healthy, rust or leaf spot?
-
-We haven’t got cucumbers. We’ve got beans: 1,295 leaves photographed on farms in Uganda with an ordinary phone, by a university lab in Kampala. Plant experts went along and said what was wrong with each one while it was still on the plant.
+The job here is to tell a healthy bean leaf from two kinds of sick one.
 
 <Photos
   label="Healthy, rust, or leaf spot?"
@@ -47,13 +31,15 @@ We haven’t got cucumbers. We’ve got beans: 1,295 leaves photographed on farm
     { src: "/lessons/fine-tuning-images-rust.webp", alt: "A green bean leaf with two small yellow-ringed dots near the middle", w: 360, h: 360, note: "Bean rust: small dots with a yellow ring" },
     { src: "/lessons/fine-tuning-images-spot.webp", alt: "A yellowing bean leaf with brown patches that have straight edges", w: 360, h: 360, note: "Leaf spot: brown patches with corners" },
   ]}
-  caption="Nothing in here is a thing the borrowed network has a name for. It knows 1,000 kinds of object, and “leaf with rust” isn’t one."
-  source="Makerere AI Lab, the iBean dataset (MIT licence)"
+  caption="The borrowed network knows 1,000 kinds of object, and “leaf with rust” isn’t one of them."
+  credit="Makerere AI Lab, the iBean dataset, MIT licence"
 />
+
+There are 1,295 of these leaves, photographed on farms in Uganda with an ordinary phone by a university lab in Kampala. Plant experts went along and said what was wrong with each leaf while it was still on the plant.
 
 ## Which layers hold what
 
-This is ResNet-18, the network we’re borrowing. Tap the parts.
+This is ResNet-18, the **pretrained** network we’re borrowing. It has already learned from more than a million everyday photos.
 
 <Blocks
   label="ResNet-18, from the photo to the answer"
@@ -65,10 +51,10 @@ This is ResNet-18, the network we’re borrowing. Tap the parts.
     { name: "Block 4", note: "8,393,728 numbers, three quarters of the whole network. This is where it’s most tied to the photos it learned from, so it has the most to unlearn.", key: true },
     { name: "New last layer", note: "1,539 numbers, all random when we start. People call it the head. It turns what block 4 found into three scores: healthy, rust, spot." },
   ]}
-  caption="The further down you go, the more a part belongs to the old job. So people unfreeze from the bottom up."
+  caption="Tap a part. The further down you go, the more a part belongs to the old job. So people unfreeze from the bottom up."
 />
 
-**Freezing** a part means its numbers can’t move. You train the rest around it. (The `.eval()` below keeps the averages in its [batch norm](/learn/ai/normalization) as they came, too.) Count what each choice sets free:
+**Freezing** a part means its numbers can’t move, and you train the rest around it. The `.eval()` below also keeps the averages in its [batch norm](/learn/ai/normalization) as they came. The lit line does the freezing. Run it to count what each choice sets free:
 
 ```python file=borrow.py mark=8
 from torch import nn
@@ -113,12 +99,12 @@ We gave it 300 leaves and 60 steps of training, and every 15 steps we checked it
   y="new leaves right, %"
   from={0}
   to={100}
-  caption="Each line is the average of three runs, or two for the last one, with different leaves each time. For the borrowed layers, small steps are a learning rate of 0.0001 and big ones 0.01."
+  caption="Each line is the average of three runs, or two for the last one, with different leaves each time. For the borrowed layers, small steps are a learning rate of 0.0001 and big ones 0.01. With three kinds of leaf, guessing gets 33."
 />
 
-Look at the last two. The same numbers were free to move, and only the size of the step was different. If you get one thing right in fine-tuning, make it that.
+Compare the last two settings. The same numbers were free to move, and only the size of the step was different. One climbed to 78. The other had lost everything useful within fifteen steps and never got off 33. If you get one thing right in fine-tuning, make it the size of the step.
 
-Is block 4 always the answer? No. We did it with fewer leaves, and then with all of them:
+Freeing block 4 won here, and that depends on how many leaves you have. So we did it with fewer, and then with all of them:
 
 <Grid
   label="New leaves right, out of 100"
@@ -136,7 +122,7 @@ Is block 4 always the answer? No. We did it with fewer leaves, and then with all
   caption="The more leaves you have, the more of the network is worth changing. The bottom row is one run each, of 200 steps. With 261 leaves in the test, don’t make much of a gap under five."
 />
 
-From 300 leaves to 1,032, the last layer hardly gained. It only has 1,539 numbers, and it had run out of things to adjust.
+It’s natural to think that the more you train, the better it gets. It does if you have enough pictures. With 60, training everything was no better than training the last layer. And from 300 leaves to 1,032 the last layer hardly gained, because it only has 1,539 numbers and had run out of things to adjust.
 
 ## Give old and new layers different learning rates
 
@@ -194,36 +180,20 @@ fc: 70%
 layer4 + fc: 83%
 ```
 
-That’s one run on one pick of 300 leaves. The first score is 8 points under the average above, so don’t judge by a single run. A frozen part never gets a gradient, so the optimizer leaves it alone, even though it’s on the list.
+The two lit lines are the point: 0.0001 for the borrowed block and 0.003 for the new layer, which is thirty times bigger. A frozen part never gets a gradient, so the optimizer leaves it alone even though it’s on the list.
 
-<Key>Change the last layer first, then as much of the rest as your pictures can pay for, in much smaller steps.</Key>
+That’s one run on one pick of 300 leaves, and the first score is 8 points under the average above. Don’t judge by a single run.
 
-<Mistake title="“The more of the network you train, the better it gets.”">
-It does if you have enough pictures. With 60, training everything was no better than training the last layer. And there’s a second bill. A team at Stanford compared the two on ten sets of photos where the real world looked different from the training photos, which is called **distribution shift**. Training everything won by 2 points on familiar photos and lost by 7 on unfamiliar ones. The more you bend a network to fit your photos, the more it forgets about everybody else’s.
-</Mistake>
+At work, go in this order. Train the last layer alone and write down the score. Free the last block, with steps ten to thirty times smaller. Free more only if you have the pictures to pay for it. Stop when the score on photos you kept back stops improving, whatever the training score is doing, and keep some photos that you only score once, at the very end.
 
-Koike ran into that gap himself: over 95% on his own photos, about 70% on the farm. He put it down to having too few of them.
+## Test it in the place it’s going to work
 
-<AtWork>
-People do this for crops, X-rays, scratched phone screens and shelves in shops. The training takes an afternoon. What takes the week is the test, and it’s where to be fussy: keep back photos from a different day, a different camera or a different building, and never from the same session you trained on.
+Makoto Koike built a cucumber sorter for his parents’ farm in Japan. He photographed 7,000 cucumbers that his mother had graded by hand, trained a network on them from nothing, and built a machine around it. On photos he’d kept back, it was right over 95% of the time. On the farm it was right about 70% of the time.
 
-Then go in order. Train the last layer alone and write down the score. Free the last block, with steps ten to thirty times smaller. Stop when that fussy test stops improving, not when training does, and keep some photos you only score once, at the very end.
-</AtWork>
+A gap like that is what you get when the real world looks different from the training photos, which is called **distribution shift**. Borrowing a network doesn’t save you from it, and fine-tuning can make it worse. The more you bend a network to fit your photos, the more it forgets about everybody else’s. So training everything can win on familiar photos and lose on unfamiliar ones.
 
-<Quiz
-  question="You have 200 photos of mushrooms, all taken with your phone in one wood. People will send you photos from everywhere. Changing only the last layer scores 86% on the photos you kept back. Changing everything scores 90%. Which do you use?"
-  options={[
-    "The one with 90%",
-    "The one with 86%, because less changed",
-    "Neither yet: test both on photos from somewhere else",
-  ]}
-  answer={2}
-  explain="Your test photos come from the same wood as your training photos, so 90% may only mean it has learned that wood. Changing everything is the one more likely to have done that, but likely isn’t good enough. Fifty photos from other places will tell you."
-/>
+Say you have 200 photos of mushrooms, all taken with your phone in one wood, and people will send you photos from everywhere. Changing the last layer gets 86% on the ones you kept back. Changing everything gets 90%. Don’t pick either yet. Your test photos come from the same wood as the training photos, so the 90% may only mean it has learned that wood. Fifty photos from other places will tell you.
 
-<Sources>
-- Kaz Sato, [How a Japanese cucumber farmer is using deep learning and TensorFlow](https://cloud.google.com/blog/products/ai-machine-learning/how-a-japanese-cucumber-farmer-is-using-deep-learning-and-tensorflow) (2016): the farm, the 7,000 photos, the 95% and the 70%.
-- Ananya Kumar and others, [Fine-Tuning can Distort Pretrained Features and Underperform Out-of-Distribution](https://arxiv.org/abs/2202.10054) (2022): 2 points up on familiar photos, 7 down on unfamiliar ones, and training the last layer first.
-- Jason Yosinski and others, [How transferable are features in deep neural networks?](https://arxiv.org/abs/1411.1792) (2014): early layers are general, and later ones belong to the job they learned.
-- Makerere AI Lab, [iBean](https://huggingface.co/datasets/AI-Lab-Makerere/beans) (2020): the leaves, photographed in Uganda and labelled with the National Crops Resources Research Institute. The scores are ours.
-</Sources>
+The training takes an afternoon. The test takes the week, and it’s where to be fussy: keep back photos from a different day, a different camera or a different building, never from the session you trained on.
+
+Even a fussy test assumes that nobody is trying to trick you. Our best network gets 93 leaves in 100. Somebody who knows its weights can change a photo by less than you can see, and pick the answer it gives.

@@ -2,7 +2,7 @@ export const meta = {
   slug: "tensor-puzzles",
   title: "Five tensor puzzles to solve without a loop",
   description:
-    "Five small puzzles, no loops allowed. Draw a chessboard, blow up a dinosaur, rank without sorting, and find dinosaurs whose names are nearly the same.",
+    "Draw a chessboard, enlarge a picture, rank without sorting and find near-copies in a list of names. One line each, with the answer explained.",
   question: "Can you do it without writing a loop?",
   answer:
     "Nearly always. Wherever a loop would count, make a tensor of everything it would have counted, usually with arange. Then use broadcasting to do the sum for all of them at once. These five puzzles use the same two or three moves.",
@@ -12,49 +12,33 @@ export const meta = {
     "tell when you’d be better off keeping the loop",
   ],
   template: "build",
-  myth: "One clever line is always better than a loop.",
-  minutes: 8,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Puzzles",
   cover: { art: "pieces", tone: "sky", title: "no loops", kicker: "five puzzles, one line each" },
 };
 
-<Story when="Spring 2022" source="Tensor Puzzles, on GitHub" href="https://github.com/srush/Tensor-Puzzles">
-Sasha Rush, then a professor at Cornell, noticed what people do when they need something done to a tensor. They go looking for “a magic function for everything”, usually on Stack Overflow. So he picked 21 of the functions they look up and dared them to write each one themselves.
+**Vectorising** means replacing a loop with one sum on whole tensors. Wherever the loop would have counted, you make a tensor of everything it would have counted, then ask the question once, of all of them. It’s mostly two moves, `arange` and [broadcasting](/learn/ai/broadcasting), and five small puzzles are enough to get them into your hands.
 
-The rules were strict: one line, under 80 characters, and little more than arithmetic, comparing and square brackets. “Like chess puzzles,” he wrote, they aren’t meant to look like a real program. They’re for practice.
-</Story>
-
-His are well worth an evening. These five are ours, and they’re about dinosaurs wherever we could manage it. The last one answers this:
-
-<Guess
-  question="Centrosaurus and Kentrosaurus are both real dinosaurs. Change one letter of the first and you have the second. Among all 1,280 names, how many pairs are like that?"
-  min={0}
-  max={200}
-  start={100}
-  answer={14}
-  explain="Fourteen, out of more than 800,000 possible pairs. You’d never find them by reading. You’ll find them with one line."
-/>
-
-Replacing a loop with one sum on whole tensors is called **vectorising**. Our rules are a little kinder than his: one line, no loop, and you may use `sum` as well as `arange`. Pick an answer before you scroll.
+The rules: one line, no loop, and you may use arithmetic, comparing, square brackets, `arange` and `sum`. Each puzzle shows three lines and only one of them works. Pick before you scroll.
 
 ## Draw a chessboard
 
-An 8 by 8 tensor of 0s and 1s, like this:
+You want an 8 by 8 tensor of 0s and 1s, like this:
 
 <Grid
-  label="Dark squares are 1"
+  label="The chessboard"
   grids={[{ name: "what we want (8, 8)", as: "pixels", rows: [[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0]] }]}
-  caption="Look at one row. Then look at the one below it. What changed?"
+  caption="Look at one row, then at the one below it, and work out what changed."
 />
 
-<Checkpoint
-  question="Which line draws it?"
-  options={["`arange(64).view(8, 8) % 2`", "`(arange(8)[:, None] + arange(8)) % 2`", "`arange(8)[:, None] % 2 + arange(8) % 2`"]}
-  answer={1}
-  explain="Row number plus column number, and ask if it’s odd. The first line gives stripes: 8 is even, so every row starts again on the same colour. The third gives 0s, 1s and 2s."
-/>
+- `arange(64).view(8, 8) % 2`
+- `(arange(8)[:, None] + arange(8)) % 2`
+- `arange(8)[:, None] % 2 + arange(8) % 2`
+
+It’s the second:
 
 ```python file=board.py mark=4
 import torch
@@ -70,11 +54,13 @@ tensor([[0, 1, 0, 1, 0, 1, 0, 1],
         [0, 1, 0, 1, 0, 1, 0, 1]])
 ```
 
-A loop would go over the rows and then the columns. Here `arange(8)[:, None]` *is* all the rows, as a column, and `arange(8)` is all the columns. Broadcasting adds every row number to every column number, and `% 2` asks if the total is odd.
+A square is dark when its row number plus its column number is odd. A loop would go over the rows and then the columns. Here `arange(8)[:, None]` *is* all the rows, as a column, and `arange(8)` is all the columns. Broadcasting adds every row number to every column number, and `% 2` asks if the total is odd.
+
+The first line gives stripes: 8 is even, so every row starts again on the same colour. The third gives 0s, 1s and 2s.
 
 ## Make a picture twice as big
 
-Each dot should become four: two across and two down.
+Each pixel should become four, two across and two down.
 
 <Grid
   label="From (6, 9) to (12, 18)"
@@ -82,15 +68,14 @@ Each dot should become four: two across and two down.
     { name: "x, the small one: (6, 9)", as: "pixels", rows: [[0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0]] },
     { name: "what we want, twice the size: (12, 18)", as: "pixels", rows: [[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0],[0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],[0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0]] },
   ]}
-  caption="The dot in row 5, column 2 of the small one covers rows 10 and 11, columns 4 and 5 of the big one."
+  caption="The pixel in row 5, column 2 of the small one covers rows 10 and 11, columns 4 and 5 of the big one."
 />
 
-<Checkpoint
-  question="Which line does it?"
-  options={["`x.repeat(2, 2)`", "`x.view(12, 18)`", "`x[arange(12) // 2][:, arange(18) // 2]`"]}
-  answer={2}
-  explain="Go backwards. For each row of the big picture, ask which row of the small one it came from: 0, 0, 1, 1, 2, 2. That’s a whole number divided by 2 with the rest thrown away. The second line can’t work at all, because 54 numbers don’t fill 216 places."
-/>
+- `x.repeat(2, 2)`
+- `x.view(12, 18)`
+- `x[arange(12) // 2][:, arange(18) // 2]`
+
+It’s the third, and the way to find it is to go backwards. For each row of the big picture, ask which row of the small one it came from: 0, 0, 1, 1, 2, 2. That’s the row number divided by 2, with the remainder thrown away.
 
 ```python file=bigger.py mark=8
 import torch
@@ -110,24 +95,23 @@ tensor([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5])
 torch.Size([12, 18])
 ```
 
-`repeat` is the one that catches people. It repeats the picture, and you wanted to repeat the dots, which is what `repeat_interleave` does. This is `repeat`:
+The second line can’t work at all, because 54 numbers don’t fill 216 places. The first is the one that catches people. `repeat` repeats the whole picture, and you wanted to repeat each pixel, which is what `repeat_interleave` does.
 
 <Grid
   label="What x.repeat(2, 2) gives you"
   grids={[{ name: "also (12, 18)", as: "pixels", rows: [[0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0,0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0,0,0,1,0,0,1,0,0,0],[0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0,0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0,0,0,1,0,0,1,0,0,0]] }]}
-  caption="The shape is right, and there are four small dinosaurs."
+  caption="The shape is right, and there are four small copies of the picture."
 />
 
 ## Rank numbers without sorting them
 
-Four names have 11, 4, 12 and 5 letters. Give each its place from the shortest, counting from 0: that’s 2, 0, 3, 1. No sorting.
+Four names have 11, 4, 12 and 5 letters. Give each its place from the shortest, counting from 0: that’s 2, 0, 3, 1. Your place is the number of names that are shorter than you, so the job is to count them.
 
-<Checkpoint
-  question="Your place is the number of names that are shorter than you. Which line counts them?"
-  options={["`(x[:, None] > x).sum(1)`", "`(x[:, None] > x).sum(0)`", "`(x > x).sum()`"]}
-  answer={0}
-  explain="Put yourself in the column and everybody in the row, then add along the row. Adding down the column counts who’s longer than you, so you’d get the places from the other end."
-/>
+- `(x[:, None] > x).sum(1)`
+- `(x[:, None] > x).sum(0)`
+- `(x > x).sum()`
+
+It’s the first. Put yourself in the column and everybody in the row, then add along the row.
 
 ```python file=places.py mark=4
 import torch
@@ -146,11 +130,13 @@ tensor([[0, 1, 0, 1],
 tensor([2, 0, 3, 1])
 ```
 
-Read the first row: is 11 more than 11? Than 4? Than 12? Than 5? Two yeses, so it’s in place 2.
+Read the first row it prints: is 11 more than 11? Than 4? Than 12? Than 5? Two yeses, so it’s in place 2. The second line adds down the columns, which counts who’s longer than you, so the places come out from the other end. The third compares each number with itself and gets no yeses at all.
+
+You can grade a model with the same move. Say `scores` is (256, 27) and `best` is (256), the score each example gave to the right answer. `(scores > best[:, None]).sum(1)` counts how many answers scored higher than the right one. Wherever it says 0, the right answer came top.
 
 ## Cut out every three letters in a row
 
-This is what [our network](/learn/ai/pytorch-workflow) trains on, and there we cut them with a loop inside a loop.
+A model that guesses the next letter from the last three trains on windows like these. In [the full workflow](/learn/ai/pytorch-workflow) we cut them with a loop inside a loop.
 
 <Reshape
   label="All the windows of three"
@@ -159,15 +145,14 @@ This is what [our network](/learn/ai/pytorch-workflow) trains on, and there we c
     { code: "x", shape: [6], says: "Six letters." },
     { code: "what we want", shape: [4, 3], cells: [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5], says: "Four windows. The letters in the middle are used up to three times." },
   ]}
-  caption="Write down where each letter came from, and you get a grid of numbers: 0 1 2, then 1 2 3, then 2 3 4, then 3 4 5. Now, how would you make that grid?"
+  caption="Write down where each letter came from and you get a grid of numbers: 0 1 2, then 1 2 3, then 2 3 4, then 3 4 5. Make that grid and you’re done."
 />
 
-<Checkpoint
-  question="Which line cuts them?"
-  options={["`x.view(-1, 3)`", "`x[arange(4)[:, None] + arange(3)]`", "`x[arange(4)][:, arange(3)]`"]}
-  answer={1}
-  explain="Where the window starts, plus how far into it you are. It’s the chessboard again, used to look things up. The first line gives RAP and TOR and misses the two in between."
-/>
+- `x.view(-1, 3)`
+- `x[arange(4)[:, None] + arange(3)]`
+- `x[arange(4)][:, arange(3)]`
+
+It’s the second: where the window starts, plus how far into it you are. That’s the chessboard again, used to look things up.
 
 ```python file=windows.py mark=5
 import torch
@@ -185,16 +170,17 @@ tensor([[18,  1, 16],
         [20, 15, 18]])
 ```
 
+The first line gives RAP and TOR and misses the two in between. The third asks for a second side that `x` doesn’t have, so it stops with an error.
+
 ## Find every pair of names with one letter changed
 
-Now all 1,280 names, padded to 16 places. For every pair, count the places where they differ.
+*Centrosaurus* and *Kentrosaurus* are both real dinosaurs, one letter apart. Our list has 1,280 names, from the Paleobiology Database, and that makes more than 800,000 possible pairs. Pad the names to 16 places, so `x` is (1280, 16). For every pair, count the places where they differ.
 
-<Checkpoint
-  question="x is (1280, 16). Which line gives a (1280, 1280) table of differences?"
-  options={["`(x != x.T).sum(1)`", "`(x[:, None] != x).sum(1)`", "`(x[:, None] != x).sum(2)`"]}
-  answer={2}
-  explain="x[:, None] is (1280, 1, 16) and x is (1280, 16). Line them up from the right and you get (1280, 1280, 16): every name against every name, place by place. The places are side 2, so that’s the one to add up."
-/>
+- `(x != x.T).sum(1)`
+- `(x[:, None] != x).sum(1)`
+- `(x[:, None] != x).sum(2)`
+
+It’s the third. `x[:, None]` is (1280, 1, 16) and `x` is (1280, 16). Line them up from the right and you get (1280, 1280, 16): every name against every name, place by place. The places are side 2, so that’s the one to add up.
 
 ```python file=twins.py mark=10
 import torch
@@ -224,35 +210,14 @@ oviraptor ovoraptor
 wulong yulong
 ```
 
-All of these are real. *Kerberosaurus* was named after the dog that guards the underworld, and *Berberosaurus* after the Berbers of North Africa. The line compares place with place, so it misses a letter that’s been added: *Torosaurus* and *Torvosaurus* slip past, because everything after the V has moved along one.
+Fourteen pairs. The line compares place with place, so it misses a letter that’s been added. *Torosaurus* and *Torvosaurus* slip past, because everything after the V has moved along one.
 
-<Key>Wherever a loop would count, make a tensor of everything it would have counted. Then ask the question once, of all of them.</Key>
+This is a check people run at work. Before you trust a test score, look for examples in the test set with a near-copy in the training set, because the model may only be remembering. That’s called [contamination](/learn/ai/benchmark-contamination). We ran it on our own split and found one: *Lanzhousaurus* is in the test names, and *Ganzhousaurus* is in the training ones.
 
-<Mistake title="“One clever line is always better than a loop.”">
-It’s faster, and sometimes it’s neater. It can also be a riddle to whoever reads it next, and that will be you. And look at what puzzle 5 did on the way: it made 26 million yeses and noes to find 14 pairs. With a million names it would need 16 trillion of them. Then a loop that takes a hundred names at a time is the clever answer.
-</Mistake>
+## Know when to keep the loop
 
-<AtWork>
-Puzzle 5 is a real check. Before you trust a score, look for examples in your test set that have a near-copy in the training set, because the model may be remembering and not thinking. That’s called [contamination](/learn/ai/benchmark-contamination). We ran it on ours and found one: *Lanzhousaurus* is hidden, and *Ganzhousaurus* isn’t.
+The last puzzle made 26 million yeses and noes on the way to finding 14 pairs. With a million names it would need 16 trillion, and no ordinary computer has room for them. A loop that takes a hundred names at a time is the better answer then.
 
-When you turn a loop into a line at work, keep the loop. Run both on something small, ask `torch.equal`, and leave the loop in the test. If the line ever breaks, it’ll tell you what the line was meant to do.
-</AtWork>
+One clever line can also be a riddle to whoever reads it next. So write the loop first, turn it into a line, and check them against each other on something small with `torch.equal`. Keep the loop in the test. If the line ever breaks, it says what the line was meant to do.
 
-<Quiz
-  question="scores is (256, 27), and best is (256): each name’s score for the right letter. You want to know, for each name, how many letters scored higher than the right one. Which line?"
-  options={[
-    "`(scores > best).sum(1)`",
-    "`(scores > best[:, None]).sum(1)`",
-    "`(scores > best[:, None]).sum(0)`",
-  ]}
-  answer={1}
-  explain="It’s puzzle 3 with a twist: best needs to stand up as a column so each name’s row is compared with its own number. Without the None, 27 meets 256 and you get an error. Where the answer is 0, the right letter came top."
-/>
-
-<Sources>
-- Sasha Rush, with Marcos Treviso, [Tensor Puzzles](https://github.com/srush/Tensor-Puzzles): the 21 originals and their rules.
-- Andrej Karpathy, [A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/) (2019): write the loop first, then replace it one piece at a time.
-- Wikipedia, [Kerberosaurus](https://en.wikipedia.org/wiki/Kerberosaurus) and [Berberosaurus](https://en.wikipedia.org/wiki/Berberosaurus): where the two names come from, and where the bones did.
-- PyTorch, [Broadcasting semantics](https://docs.pytorch.org/docs/stable/notes/broadcasting.html): the rule behind all five.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. We found the 14 pairs.
-</Sources>
+A photo is a tensor too, and these moves will enlarge it, flip it or compare it with another one pixel by pixel. None of them can tell you what’s in it. Nobody knows how to write that line, so a network has to work it out from examples.

@@ -2,7 +2,7 @@ export const meta = {
   slug: "convolutions",
   title: "How convolutions find patterns in a picture",
   description:
-    "Slide one small window of weights over a whole picture. Try it on a real digit, then move the digit and see which network still knows what it is.",
+    "One small window of weights, slid over a whole picture. Try four of them on a real digit, then move the digit and see which network still reads it.",
   question: "How can a network find the same thing anywhere in a picture?",
   answer:
     "You don’t learn each pixel on its own. You learn a small window of weights that looks for one thing, such as an edge, and slide it over the whole picture. The next layer looks for patterns in what the first one found, and so on, until the pattern is a cat, wherever it’s sitting.",
@@ -12,32 +12,19 @@ export const meta = {
     "explain what happens when the thing in the picture moves",
   ],
   template: "idea",
-  myth: "A convolutional network doesn’t care where things are.",
-  minutes: 7,
+  minutes: 4,
   level: "Starter",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Convolutions",
   cover: { art: "rings", tone: "sage", title: "Convolutions", kicker: "one small window, everywhere" },
 };
 
-<Story when="1958" source="David Hubel’s Nobel lecture" href="https://www.nobelprize.org/uploads/2018/06/hubel-lecture.pdf">
-In a basement in Baltimore, David Hubel and Torsten Wiesel were listening to one cell in a cat’s brain through a loudspeaker. They’d put a black spot on a glass slide and were shining it into the cat’s eye, first in one place and then another. After three or four hours they’d got almost nowhere.
-
-Then, while they were pushing the slide into its slot, the cell “went off like a machine gun”.
-</Story>
-
-<Guess
-  question="What had the cell seen?"
-  options={["The black spot, in the right place at last", "The edge of the glass slide", "One of the scientists, leaning over"]}
-  answer={1}
-  explain="The edge threw a faint, straight shadow as it slid past. The cell didn’t care about spots. It wanted a line, at one angle, in one small patch of what the cat could see. Work that started there won them a share of a Nobel Prize in 1981."
-/>
-
-So that cell was watching one small patch for one thing, a line at one angle, and they went on to find many more like it. Computers were taught to look at pictures in the same way. It’s called a **convolution**, and it fixes the trouble with [our first classifier](/learn/ai/first-image-classifier), which got lost when a digit slid a few pixels.
+Slide a small square of weights over a picture and, at each stop, write down how well the patch under it matches. That’s a **convolution**, and it finds the same little pattern wherever it happens to be. A network built from them still knows a 7 when the 7 has moved, and it gets by on far fewer weights.
 
 ## Slide one small window over the whole picture
 
-Take nine weights in a square. Lay them on a corner of the picture, multiply each weight by the pixel under it, and add it all up. That’s one number. Move along by one and do it again. The grid of answers is a picture too: a **feature map**, showing where the thing was found.
+Take nine weights in a square. Lay them on one corner of the picture, multiply each weight by the pixel under it, and add it all up. That’s one number. Move along by one pixel and do it again. The answers make a picture of their own, called a **feature map**, which shows where the pattern was found.
 
 <Convolve
   label="A real 7, and four things to look for"
@@ -48,12 +35,12 @@ Take nine weights in a square. Lay them on a corner of the picture, multiply eac
     { name: "learned, no. 2", grid: [[0, 0, -0.2, 0.2, 0.3], [-0.2, -0.3, -0.2, 0.1, 0.3], [-0.4, -0.1, 0, 0.2, 0.2], [-0.5, -0.3, 0, 0.2, 0.2], [-0.2, 0.2, 0.2, 0.4, 0.4]] },
     { name: "learned, no. 15", grid: [[0.2, 0.3, 0.4, 0.4, 0.4], [0.2, 0, 0.3, 0.1, 0.1], [-0.1, 0.1, -0.1, -0.2, 0.2], [-0.2, -0.4, -0.2, -0.4, -0.2], [-0.4, -0.5, -0.4, 0, 0.1]] },
   ]}
-  caption="We wrote the first two by hand. The last two are from the network further down, which started with random weights. Nobody told it to look for edges. No. 2 wants ink on its right, and no. 15 wants ink above and bare paper below."
+  caption="We wrote the first two by hand. The last two are from the network further down, which started with random weights. Nobody told it to look for edges. No. 2 wants ink on its right, and no. 15 wants ink above and bare paper below. The 7 is from MNIST, by LeCun, Cortes and Burges."
 />
 
-The window of weights is called a **filter** or a **kernel**. Each stop is a [dot product](/learn/ai/dot-products): how much does this patch look like what I’m looking for?
+The square of weights is called a **filter**, or a **kernel**. Each answer is a [dot product](/learn/ai/dot-products) between the filter and one patch of the picture: the more the patch looks like what the filter wants, the higher it comes out.
 
-It’s short enough to write yourself. Here’s a thick upright stroke, and a filter that looks for ink on the right:
+It’s short enough to write yourself. The picture here is a thick upright stroke, and the filter looks for ink on the right and none on the left.
 
 ```python file=slide.py mark=11-12
 import torch
@@ -83,11 +70,13 @@ print("the same as PyTorch’s:", torch.equal(found, same))
 the same as PyTorch’s: True
 ```
 
-Up to 3 where the ink starts, down to −3 where it stops, and 0 where nothing changes.
+It reaches 3 where the ink starts, falls to −3 where the ink stops, and gives 0 where nothing changes. The two lit lines do all of it: cut out a patch, multiply, add.
+
+Slide the same filter over a photo of a plain white wall and you get zeros everywhere. Bright on the left counts against, bright on the right counts for, and the two cancel. A black wall gives the same zeros. A filter like this only answers to change, and a change from dark to light is what an edge is.
 
 ## Stack layers to find bigger patterns
 
-One edge isn’t a cat. But the first layer’s maps are pictures, so a second layer can slide windows over those. Each of its filters looks at the same spot on all 16 maps together, so it can ask for an upright edge on one and a flat edge on another, and that’s a corner. A third layer finds shapes made of corners. Each layer’s window covers more of the original picture than the one before.
+One edge isn’t a cat. But a feature map is a picture too, so a second layer can slide its own windows over the first layer’s maps. Each of its filters looks at the same spot on all 16 maps at once, so it can ask for an upright edge on one and a flat edge on another, and that’s a corner. A third layer finds shapes made of corners.
 
 <Blocks
   label="The network we’ll train"
@@ -100,14 +89,12 @@ One edge isn’t a cat. But the first layer’s maps are pictures, so a second l
     { name: "Keep each filter’s best score", note: "Not where it was, only how strong. This is the step that lets a digit move about. It’s called max pooling." },
     { name: "Ten scores", note: "An ordinary layer: 64 numbers in, a score for each digit out." },
   ]}
-  caption="Tap a part. A network for photos goes on like this for dozens of layers, and by the end its windows cover the whole picture."
+  caption="Tap a part. Each layer’s window covers more of the original picture than the one before. A network for photos goes on like this for dozens of layers, until its windows cover the whole picture."
 />
-
-<Key>A convolution learns to look for one small thing, and then looks for it everywhere with the same few weights.</Key>
 
 ## Test it on digits that have moved
 
-Our first classifier was lost if a digit slid a few pixels, because each weight belonged to one place. Here are both kinds, trained the same way: one lap, or **epoch**, through 60,000 digits. Then we push the test digits down.
+[Our first classifier](/learn/ai/first-image-classifier) was lost when a digit slid a few pixels, because each of its weights belonged to one place. Here is that network beside one made of windows. Both get one **epoch**, a single lap through 60,000 digits, and then we push the test digits down.
 
 ```python file=nets.py mark=18-22
 import torch
@@ -170,35 +157,27 @@ windows: 24,202 weights, 97% right, 97% when moved down 4 pixels
   digits={0}
   from={0}
   to={100}
-  caption="Neither network ever trained on a digit that was out of place."
+  caption="Neither network ever trained on a digit that was out of place. We ran both on all 10,000 test digits."
 />
 
-A quarter of the weights, and it doesn’t fall over. The filters found the same strokes in a new place, and the step that keeps the best score threw the place away.
+The one made of windows has a quarter of the weights and holds up. It learned to look for a stroke once, with a few weights, and used those same weights at every stop. So it found the same strokes in the new place, and the last step, **max pooling**, kept each filter’s best score and threw the place away.
 
-<Mistake title="“A convolutional network doesn’t care where things are.”">
-It cares less. We trained ours again from other random starts, and the score on moved digits came out anywhere from 89% to 97%. Its first two layers move their windows two pixels at a time to save work, so a digit that slides by one lands under them differently. Big networks have the same trouble. In 2019, two researchers moved photos by a single pixel, and some well-known networks changed their answer up to 30% of the time.
-</Mistake>
+It would be easy to conclude that a network like this doesn’t care where things are. It cares less. We trained ours again from other random starts, and the score on moved digits came out anywhere from 89% to 97%. Its first two layers move their windows two pixels at a time to save work, so a digit that slides by one lands under them differently. Big photo networks have the same trouble, and moving a photo by a single pixel can change the answer.
 
-<AtWork>
-Before a model meets real cameras, make some awkward copies of your test pictures and score each one. We did it to this network. Half as dark: 97% right. Turned by 45 degrees: 36%. Pale ink on dark paper instead of dark on pale: 10%, the same as guessing.
+## Score it on awkward copies of your test pictures
 
-Sliding a window copes with things that move. It does nothing for things that turn, dim or swap colours. Each bad number tells you which pictures to add to the training set, and it’s better to hear it from your own test than from whoever’s using it.
-</AtWork>
+Sliding a window copes with things that move. It does nothing for things that turn, dim or swap colours. So before a model meets real cameras, make some awkward copies of your test pictures and score each lot. Here’s ours on three:
 
-<Quiz
-  question="A filter has these weights: −1 in the left column, 0 in the middle and 1 on the right. You slide it over a photo of a plain white wall. What comes out?"
-  options={[
-    "High numbers everywhere, because the wall is bright",
-    "Zero everywhere",
-    "Random numbers, because there’s nothing to find",
+<DataTable
+  cols={["The same test digits", "Right"]}
+  rows={[
+    ["Half as dark", "97%"],
+    ["Turned by 45 degrees", "36%"],
+    ["Pale ink on dark paper", "10%"],
   ]}
-  answer={1}
-  explain="Bright on the left counts against, bright on the right counts for, and on a plain wall they cancel. This filter only speaks up when something changes from one side to the other. A black wall gives the same zeros."
+  caption="We ran this on the network above. 10% is what guessing gets."
 />
 
-<Sources>
-- David Hubel, [Evolution of Ideas on the Primary Visual Cortex](https://www.nobelprize.org/uploads/2018/06/hubel-lecture.pdf) (1981): his Nobel lecture, with the glass slide.
-- Yann LeCun, Léon Bottou, Yoshua Bengio and Patrick Haffner, [Gradient-Based Learning Applied to Document Recognition](https://gwern.net/doc/ai/nn/cnn/1998-lecun.pdf) (1998): small windows with shared weights, and where the idea came from: the cat, and Kunihiko Fukushima’s Neocognitron.
-- Aharon Azulay and Yair Weiss, [Why do deep convolutional networks generalize so poorly to small image transformations?](https://arxiv.org/abs/1805.12177) (2019): what skipping pixels does, and the 30%.
-- PyTorch, [Conv2d](https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html): what stride and padding do. The digits are from MNIST, and the scores are ours.
-</Sources>
+Each bad number tells you which pictures to add to the training set. It’s better to hear it from your own test than from whoever is using the model.
+
+There’s one more thing this network shares with the last one: the training loop. Batch, loss, gradients, step. You’ve now written the same dozen lines for two very different networks, and each time was another chance to leave one out.

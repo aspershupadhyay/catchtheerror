@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   authors: [{ name: SITE.name, url: SITE.url }],
   creator: SITE.name,
   publisher: SITE.name,
-  keywords: ["learn AI", "how the web works", "tech explained", "free courses", "tutorials", "AI agents", "HTTP", "software"],
+  keywords: ["learn AI from scratch", "free AI course", "build a language model", "PyTorch course", "machine learning maths", "how ChatGPT works", "transformers explained", "MLOps course"],
   alternates: {
     canonical: "/",
     types: { "application/rss+xml": [{ url: "/feed.xml", title: `${SITE.name}: new lessons` }] },
@@ -29,8 +29,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbe6b8" },
-    { media: "(prefers-color-scheme: dark)", color: "#504966" },
+    { media: "(prefers-color-scheme: light)", color: "#fefefd" },
+    { media: "(prefers-color-scheme: dark)", color: "#151514" },
   ],
   colorScheme: "light dark",
   width: "device-width",

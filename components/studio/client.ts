@@ -178,7 +178,7 @@ export function useLocation() {
 }
 
 // ------------------------------------------------------------------------------------------------ content types
-export type Health = { stats: { words: number; sections: number; sources: number; quizzes: number; labs: number }; rules: Rule[] };
+export type Health = { stats: { words: number; sections: number; labs: number; visuals: number }; rules: Rule[] };
 export type DraftInfo = { number: number; title: string; url: string; updated: string; touches: string[] };
 export type Overview = {
   connected: boolean;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import copy from "@/content/dig.json";
+import copy from "@/content/words.json";
 
 // Levenshtein distance, for "did you mean".
 function dist(a: string, b: string) {

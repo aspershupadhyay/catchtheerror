@@ -2,7 +2,7 @@ export const meta = {
   slug: "http-basics",
   title: "How HTTP works: what browsers and servers say",
   description:
-    "Web pages and most apps share one short conversation. Methods, headers and codes like 404, and why one plain link deleted people’s work in 2005.",
+    "How to read the messages browsers and servers send each other: methods, headers and codes like 404. Tell whose problem it is, and what’s safe to resend.",
   question: "What do a browser and a server actually say to each other?",
   answer:
     "HTTP is a request and a response. The request names a method, such as GET or POST, and a path. The response starts with a status code: 2xx worked, 3xx moved, 4xx means the request was wrong, 5xx means the server was.",
@@ -12,33 +12,19 @@ export const meta = {
     "choose a method that’s safe to retry",
   ],
   template: "idea",
-  myth: "An error code means the server is broken.",
-  minutes: 5,
+  minutes: 4,
   level: "Starter",
   published: "2026-12-15",
-  updated: "2026-12-22",
+  updated: "2026-12-23",
   short: "How HTTP works",
   cover: { art: "exchange", tone: "lilac", title: "HTTP", kicker: "ask, then answer" },
 };
 
-<Story when="6 May 2005" source="37signals, who made Backpack" href="https://signalvnoise.com/archives2/google_web_accelerator_hey_not_so_fast_an_alert_for_web_app_designers">
-People who used an app called Backpack said their pages were disappearing. Nobody had deleted anything.
+Browsers and servers talk by sending each other short messages, and the rules for writing them are called **HTTP**. One side asks and the other answers. Most of it is plain text that you can read by eye, and once you can, you know what an app asked for, whether it worked, and whose problem it is when it didn’t.
 
-It turned out they’d installed a new Google tool that made browsing faster by opening the links on a page before you clicked them. All the links, including the ones that said “delete this”. The “are you sure?” box didn’t help. The tool ignored it.
-</Story>
+## A request says what to do, and to what
 
-<Guess
-  question="How should “delete this” have been built?"
-  options={["With a scarier warning", "As a request that says it changes something", "Hidden in a menu"]}
-  answer={1}
-  explain="A plain link sends a GET, which means “just show me”. Anything may open a GET whenever it likes. A delete should be sent as a DELETE or a POST, and nothing opens those on its own."
-/>
-
-Web pages and most apps use the same short conversation: one side asks, the other answers. The rules are called **HTTP**, and you can read them by eye.
-
-## A request and a response, line by line
-
-Here’s somebody saving a note. This is the request, with a few headers left out:
+You’re the server. This has just arrived from somebody saving a note, with a few headers left out:
 
 ```http
 POST /api/notes HTTP/1.1
@@ -48,7 +34,9 @@ Content-Type: application/json
 {"title": "Buy milk"}
 ```
 
-The first word is the **method**: what you want done. Then the **path**: what you want it done to. Then **headers**, which are facts about the request, and last the **body**, which is the thing you’re sending. The answer looks much the same, with a code at the top instead of a method, and a header saying where the new note lives:
+The first word is the **method**: what they want done. `POST` means make something. After it comes the **path**, what they want it done to. The lines below are **headers**, which are facts about the request: which site it’s for, and that what follows is JSON. After the empty line comes the **body**, the thing they’re sending.
+
+You save the note and write back. Now you’re the browser, reading this:
 
 ```http
 HTTP/1.1 201 Created
@@ -57,7 +45,28 @@ Location: /api/notes/42
 {"id": 42, "title": "Buy milk"}
 ```
 
-## What each method promises
+It has the same shape, with a code at the top instead of a method. `201 Created` says it worked, the `Location` header says where the new note lives, and the body is the note, now with a number of its own.
+
+## The first digit of the code says whose problem it is
+
+| Code | Means | You’ll meet |
+| --- | --- | --- |
+| `2xx` | It worked | `200 OK`, `201 Created` |
+| `3xx` | Look somewhere else: a new address, or the copy you already have | `301 Moved`, `304 Not Modified` |
+| `4xx` | Something’s wrong with what you asked | `401` sign in, `403` not allowed, `404` no such thing, `429` slow down |
+| `5xx` | Something’s wrong at our end | `500` it broke, `503` too busy |
+
+People see a 404 and say the website is broken. The server’s fine. It heard you, looked, and there’s nothing at that address. If the code starts with 4, something has to change at your end, even if it’s only waiting a minute. If it starts with 5, it isn’t you.
+
+That one digit saves a lot of time at work. Somebody in support sees “403” and knows it’s about permissions before anybody opens the code. You can look for yourself in a terminal, on almost any computer:
+
+```bash
+curl -i https://example.com/nope
+```
+
+The first line that comes back has the code in it, such as `HTTP/2 404`. The 2 is a newer version of HTTP, which says the same things packed tighter.
+
+## The method says whether it’s safe to send twice
 
 | Method | Says | Safe to send twice? |
 | --- | --- | --- |
@@ -79,55 +88,15 @@ A method that leaves things the same whether you send it once or twice is called
     { from: 0, to: 1, says: "No answer. POST /pay again" },
     { from: 1, to: 1, says: "Takes 20 more", bad: true },
   ]}
-  caption="The app can’t tell “it never arrived” from “it worked and the answer got lost”. So good payment systems send a unique key with each payment, and the bank ignores a key it’s already seen."
+  caption="The app can’t tell “it never arrived” from “it worked and the answer got lost”. Both look like silence."
 />
 
-## What the status codes mean
+Trying again is reasonable, and it’s how the customer pays twice. The fix is to send a unique key with each payment, called an **idempotency key**. When the second request turns up with a key the bank has already seen, it takes no money and sends back the first result.
 
-The first digit tells you nearly everything.
-
-| Code | Means | You’ll meet |
-| --- | --- | --- |
-| `2xx` | It worked | `200 OK`, `201 Created` |
-| `3xx` | Look somewhere else: a new address, or the copy you already have | `301 Moved`, `304 Not Modified` |
-| `4xx` | Something’s wrong with what you asked | `401` sign in, `403` not allowed, `404` no such thing, `429` slow down |
-| `5xx` | Something’s wrong at our end | `500` it broke, `503` too busy |
-
-<Mistake title="“A 404 means the website is broken.”">
-The server’s fine. It heard you, looked, and there’s nothing at that address. Only the codes that start with 5 mean the server has a problem.
-</Mistake>
-
-<Key>Starts with 4: something has to change at your end, even if it’s only waiting. Starts with 5: it isn’t you.</Key>
+The promise that a `GET` changes nothing matters just as much, because a plain link sends a `GET`, and programs open links whenever they like. Build “delete this” as a plain link and it’ll work in every test you do. Then one of your users installs a tool that speeds up browsing by opening links in advance, and it opens all of them. That really happened to an app in 2005, and people’s pages vanished. An “are you sure?” box didn’t help, because the tool ignored it. Send a delete as a `DELETE` or a `POST`, and nothing will press it by itself.
 
 ## HTTP forgets you after every request
 
-HTTP is **stateless**: every request stands on its own, and the server doesn’t remember the last thing you said. You stay signed in because your browser sends proof of who you are with every single one, usually in a **cookie**, a small piece of data the site asked it to keep. It’s also why a stolen cookie is as good as a stolen password while it lasts.
+HTTP is **stateless**: every request stands on its own, and the server doesn’t remember the last thing you said. You stay signed in because your browser sends proof of who you are with every single one, usually in a **cookie**, a small piece of data the site asked it to keep. That’s also why a stolen cookie is as good as a stolen password while it lasts.
 
-<AtWork>
-Nearly every job that touches software reads these. A support person sees “403” and knows it’s about permissions, before anybody opens the code. A developer decides whether it’s safe to retry. You can have the conversation by hand in a terminal, on almost any computer:
-
-```bash
-curl -i https://example.com/nope
-```
-
-The first line that comes back has the code in it, such as `HTTP/2 404`. The 2 is a newer version of HTTP, which says the same things packed tighter.
-</AtWork>
-
-<Quiz
-  question="A payment request gets no answer. How can the app safely try again?"
-  options={[
-    "Send it as a GET, because those are safe to repeat",
-    "Send the same unique key, so the bank can spot a repeat",
-    "Try again faster",
-    "Wait an hour first",
-  ]}
-  answer={1}
-  explain="A POST isn’t safe to send twice on its own. With a key, often called an idempotency key, the bank recognises the second one and sends back the first result."
-/>
-
-<Sources>
-- 37signals, [Google Web Accelerator: Hey, not so fast](https://signalvnoise.com/archives2/google_web_accelerator_hey_not_so_fast_an_alert_for_web_app_designers) (2005): the disappearing pages.
-- IETF, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) (2022): the standard itself; sections 9 (methods) and 15 (status codes).
-- MDN Web Docs, [“An overview of HTTP”](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview).
-- MDN Web Docs, [HTTP response status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status).
-</Sources>
+Forgetting keeps servers simple, and you pay for it in repetition. The same proof goes out with every click, and the same logo can get asked for on every page. `304 Not Modified`, the one that says to use the copy you already have, is the start of a way out.

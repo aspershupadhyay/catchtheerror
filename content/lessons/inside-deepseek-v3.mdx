@@ -2,7 +2,7 @@ export const meta = {
   slug: "inside-deepseek-v3",
   title: "Inside DeepSeek V3: four ways it cuts the cost",
   description:
-    "How DeepSeek built a 671-billion-number model without paying for all of it at once, what its famous $5.576 million covers, and what it leaves out.",
+    "How a model of 671 billion parameters gets trained and run on a budget. Take apart each saving, work out the memory yourself, and read the real bill.",
   question: "How do you build a model this big without paying for all of it at once?",
   answer:
     "Use a slice of it for each token, keep a squeezed memory of what came before, do most of the sums in 8-bit numbers, and train it to guess two tokens ahead. The $5.576 million is the rent on the final run only.",
@@ -12,35 +12,19 @@ export const meta = {
     "say what the $5.576 million includes and what it doesn’t",
   ],
   template: "idea",
-  myth: "DeepSeek V3 cost $5.6 million to make.",
-  minutes: 8,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "DeepSeek V3",
   cover: { art: "shares", tone: "butter", title: "Inside DeepSeek V3", kicker: "pay for a slice at a time" },
 };
 
-<Story when="27 December 2024" source="DeepSeek-V3 Technical Report" href="https://arxiv.org/abs/2412.19437">
-DeepSeek, a Chinese AI company, published a long technical report on DeepSeek-V3, two days after its weights had appeared online. Near the start was a table of what training had taken: 2.788 million hours on Nvidia’s H800 chips. “Assuming the rental price of the H800 GPU is $2 per GPU hour, our total training costs amount to only $5.576M.”
+DeepSeek trained **DeepSeek V3**, a model with 671 billion parameters, in a final run it priced at $5.576 million. It saves in four places. Each token uses only 37 billion of the parameters, each conversation takes a small part of the usual memory, most of the heavy sums in training were done in 8-bit numbers, and it can write two tokens at a time. The company published how, so you can check it piece by piece.
 
-A month later, DeepSeek’s reasoning model R1, built on V3, made that number famous. On 27 January 2025 Nvidia’s shares fell nearly 17%, wiping out $589 billion of its value, the biggest one-day loss for any company in history.
-</Story>
+## V3 uses one parameter in eighteen for each token
 
-How do you build a model this big without paying for all of it at once? DeepSeek published more about that than most companies do, so we can check it piece by piece.
-
-<Guess
-  question="To remember what it has read, ordinary attention with V3’s 128 heads would keep 40,960 numbers for every token, in every layer. How many does V3 keep?"
-  min={0}
-  max={10000}
-  start={5000}
-  answer={576}
-  unit=" numbers"
-  explain="576, about 71 times fewer. V3 squeezes each token’s keys and values into 512 numbers, plus 64 for its position, and unpacks them when it needs them."
-/>
-
-## V3 saves four ways: experts, memory, bits and a second guess
-
-Here’s the model, from its config.json and the report. Tap each part:
+Here’s the whole model, from its config.json and DeepSeek’s report. Tap each part:
 
 <Blocks
   label="DeepSeek V3, 61 layers"
@@ -58,9 +42,15 @@ Here’s the model, from its config.json and the report. Tap each part:
   caption="The heads, widths and counts are from DeepSeek’s config.json on Hugging Face."
 />
 
-**A slice for each token.** V3 is a [mixture of experts](/learn/ai/mixture-of-experts): 671 billion numbers, of which each token uses 37 billion, about one in eighteen. To keep the experts evenly loaded, DeepSeek turned the usual balancing term in the loss down to almost nothing. Instead each expert has a small bonus that’s nudged down when it gets too busy and up when it’s idle.
+V3 is a [mixture of experts](/learn/ai/mixture-of-experts), and 37 billion out of 671 billion is about one in eighteen. A router picks 8 experts for each token out of 256, and every token also goes through one shared expert.
 
-**A squeezed memory.** As a model reads, it keeps the keys and values of every token so far, so it doesn’t have to work them out again. That store is called the **KV cache**, and it grows with every token. Here’s what one conversation of 128,000 tokens would need, at 16 bits a number:
+A router left alone sends too much to its favourites, and the usual cure is a balancing term in the loss. DeepSeek turned that down to almost nothing. Each expert has a small bonus instead, nudged down when it gets too busy and up when it’s idle.
+
+## It squeezes what it remembers of a conversation
+
+As a model reads, it keeps the keys and values of every token so far, so it doesn’t have to work them out again. That store is the **KV cache**, and it grows with every token. Ordinary attention with V3’s 128 heads would keep 40,960 numbers for each token, in every layer. V3 squeezes them into 576, about 71 times fewer: 512 for the keys and values, and 64 for the token’s position. It unpacks them when it needs them, and DeepSeek calls this **multi-head latent attention**.
+
+Here’s what one conversation of 128,000 tokens would need, at 16 bits a number:
 
 ```python file=cache.py
 layers, heads = 61, 128
@@ -92,22 +82,22 @@ V3's squeezed version: 576 numbers, 9 GB
   ]}
   unit=" GB"
   best="low"
-  caption="Worked out from V3’s config: 61 layers, 128 heads, 16 bits a number. The first two are what V3 would need if it stored keys and values the usual ways. The weights themselves take about 688 GB on disk, shared by every conversation; this is for each one."
+  caption="Worked out from V3’s config: 61 layers, 128 heads, 16 bits a number. The first two are what V3 would need if it stored keys and values the usual ways. The weights take about 688 GB on disk and are shared by every conversation. This is for each one."
 />
 
-That’s the saving that lets one machine hold many long conversations at once. DeepSeek first used it in V2, and the report says it keeps “performance comparable to standard Multi-Head Attention”. That comparison is DeepSeek’s own.
+Against plain attention that’s 71 times smaller. Against the shared sets that Llama uses, it’s about three and a half times. That’s what lets one machine hold many long conversations at once. DeepSeek says the squeeze does no harm to the quality, and that comparison is its own.
 
-**Eight-bit sums.** Most of the big multiplications in training were done in FP8, a number with 8 bits, which in theory doubles the speed of those sums. It’s the step past [mixed precision](/learn/ai/mixed-precision), and riskier, so DeepSeek tested it first on two smaller models. After about a trillion tokens, their loss stayed within 0.25% of the same models trained in 16 bits.
+Do this sum before you choose a model for long conversations. All the sizes are in config.json. For V3, add `kv_lora_rank` and `qk_rope_head_dim`. For an ordinary model, take two times the key-value heads times `head_dim`. Then multiply by the layers, by the tokens, and by 2 bytes for each number. That memory, more than the weights, decides how many people one machine can serve.
 
-**Two tokens at once.** During training, a small extra module also guesses the token after next. It’s called **multi-token prediction**, and DeepSeek says it may help the model plan ahead. Afterwards the module can draft a second token cheaply for the big model to check, which is **speculative decoding**. The report says the draft is right 85 to 90% of the time, which makes writing about 1.8 times faster.
+## It trains in 8 bits and guesses two tokens ahead
 
-<Key>Each saving is a choice about what not to pay for: experts that sit idle, keys and values you don’t store in full, bits you don’t need.</Key>
+Most of the big multiplications in training were done in FP8, a number with 8 bits, which in theory doubles the speed of those sums. It’s the step past [mixed precision](/learn/ai/mixed-precision), and riskier, so DeepSeek tried it first on two smaller models. After about a trillion tokens, their loss was within 0.25% of the same models trained in 16 bits.
 
-## What DeepSeek measured and what it claims
+During training, a small extra module also guesses the token after next. That’s **multi-token prediction**. Afterwards the module can draft a second token cheaply for the big model to check, which is called **speculative decoding**. DeepSeek reports that the draft is right 85 to 90% of the time, which makes writing about 1.8 times faster.
 
-DeepSeek tested its choices on smaller models first and published the results, which most companies don’t. Guessing two tokens ahead, tried on models of 16 billion and 229 billion numbers, raised most of the benchmark scores in its table. But the plainest measure, how well the model predicts text it hasn’t seen, hardly moved. In bits for each byte of text, where lower is better, it was 0.729 with and without on the small model, 0.658 and 0.657 on the large. The new way of balancing the experts, tested the same way, came out ahead on most benchmarks too, and nudged that measure down a little. Each comparison was one run of each.
+It’s less clear that guessing ahead makes the model itself better. DeepSeek’s benchmark scores mostly went up. But the plainest measure, how well the model predicts text it hasn’t seen, hardly moved: 0.729 bits for each byte of text with it and without it on a small model, and 0.657 against 0.658 on a large one.
 
-We tried guessing two ahead on our small GPT. An extra layer takes what the model has at each letter, plus the next letter, and guesses the one after that. Its mistakes count 0.3 as much as the main guess. Three runs each way, scored only on the next letter, on animal names it hadn’t read:
+We tried it on our small GPT, which writes animal names one letter at a time. An extra layer takes what the model has at each letter, plus the next letter, and guesses the one after that. Its mistakes count 0.3 as much as the main guess. We did three runs each way, scored only on the next letter:
 
 <DataTable
   cols={["Run", "Without", "With the extra guess"]}
@@ -119,11 +109,9 @@ We tried guessing two ahead on our small GPT. An extra layer takes what the mode
   caption="Loss on 2,000 hidden animal names, after 64,000 names of training. Lower is better. On the hidden dinosaurs the averages were 2.084 without and 2.083 with."
 />
 
-Every run was a little better with it, by 0.003 to 0.005. On the dinosaurs we couldn’t see a difference, and each training step took about half as long again. So at our size it barely changes how well the model predicts the next letter, much like DeepSeek’s own text measure. The gain that’s easy to see is V3’s faster writing.
+Every run was a little better with it, by 0.003 to 0.005. On dinosaur names, which none of the runs had read, we couldn’t see a difference, and each training step took about half as long again. At our size it barely changes how well the model predicts, much like DeepSeek’s own measure. The gain that’s easy to see is the faster writing.
 
 ## What the $5.576 million covers
-
-The report breaks the number down:
 
 <DataTable
   cols={["Stage", "H800 hours", "At $2 an hour"]}
@@ -134,38 +122,15 @@ The report breaks the number down:
     ["Total", "2,788,000", "$5.576 million"],
   ]}
   mark={3}
-  caption="Table 1 of the DeepSeek-V3 report. The dollars are DeepSeek’s own sum, at a rental price it chose."
+  caption="The dollars are DeepSeek’s own sum, at a rental price it chose."
 />
 
-And straight after it: “Note that the aforementioned costs include only the official training of DeepSeek-V3, excluding the costs associated with prior research and ablation experiments on architectures, algorithms, or data.”
+It’s easy to read that as what V3 cost to make. It’s the rent on the final run, priced as if you hired the chips by the hour. It leaves out the research and the practice runs, as DeepSeek’s report says right after the table. It leaves out the chips, because DeepSeek trained on its own cluster of 2,048 H800s. And the chat training borrowed reasoning from an earlier model, whose cost isn’t there either.
 
-<Mistake title="“DeepSeek V3 cost $5.6 million to make.”">
-It’s the rent on the final run, priced as if you hired the chips by the hour. It leaves out the research and the practice runs, which the report says. It leaves out the chips themselves: DeepSeek trained on its own cluster of 2,048 H800s. And the chat training borrowed reasoning from an earlier model in the R1 series, whose cost isn’t in the table either. The run really was cheap for its size, which is news enough, but it’s one line of a bigger bill.
-</Mistake>
+The run really was cheap for its size, and it’s still one line of a bigger bill. When any company says its model cost $3 million to train, ask whether that covers only the final run or the research before it too.
 
-What’s missing is the data. The report says 14.8 trillion “high-quality and diverse tokens”, more maths and code than before, and more languages. It doesn’t say where they came from.
+The report is quieter about the data. It says 14.8 trillion tokens, with more maths, more code and more languages than before. It doesn’t say where they came from.
 
-<AtWork>
-If you’ll serve long conversations, work out the memory for keys and values before you choose a model, because it grows with every token and every user. The sizes are in config.json. For V3 it’s kv_lora_rank plus qk_rope_head_dim, times the layers. For an ordinary model it’s two times the key-value heads, times head_dim, times the layers. Multiply by the tokens and by 2 bytes for each number. That memory, more than the weights, decides how many people one machine can serve at once.
-</AtWork>
+DeepSeek has kept going. A preview of V4 came in April 2026 in two sizes: V4-Pro, with 1.6 trillion parameters and 49 billion used per token, and V4-Flash, with 284 billion and 13 billion.
 
-DeepSeek has kept going. In April 2026 it released a preview of V4, in two sizes: V4-Pro with 1.6 trillion numbers, 49 billion per token, and V4-Flash with 284 billion and 13 billion. Both take a million tokens, with a new kind of compressed attention.
-
-<Quiz
-  question="A company says its model cost $3 million to train. Which question matters most?"
-  options={[
-    "Does that cover only the final run, or the research before it too?",
-    "Which chips did they use?",
-    "How many experts does it have?",
-  ]}
-  answer={0}
-  explain="The final run is often a small part of the bill. DeepSeek said so plainly. Not everyone does."
-/>
-
-<Sources>
-- DeepSeek-AI, [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437) (2024): the design, the ablations, the FP8 tests, Table 1 and the note under it.
-- DeepSeek-AI, [DeepSeek-V3 on Hugging Face](https://huggingface.co/deepseek-ai/DeepSeek-V3) (2024): config.json, and the 685 billion that includes the extra module.
-- Jowi Morales, [Nvidia loses $589 billion in market cap](https://www.tomshardware.com/tech-industry/artificial-intelligence/nvidia-loses-usd589-billion-in-market-cap-broad-stock-plunge-triggered-by-deepseek-ai-release), Tom’s Hardware (2025): 27 January.
-- DeepSeek, [DeepSeek V4 Preview Release](https://api-docs.deepseek.com/news/news260424) (2026): where it stands now.
-- Our runs: the course’s small GPT with two layers, with and without a second-token module, three seeds each.
-</Sources>
+V3 is one design at one size, and at that size the weights alone are 688 GB. You can’t tell from it which of these choices only pay when a model is enormous, or what you’d keep if you had to fit it on one card.

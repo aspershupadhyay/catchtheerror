@@ -2,8 +2,8 @@ export const meta = {
   slug: "adversarial-examples",
   title: "Adversarial examples: tiny changes that fool an AI",
   description:
-    "Two pictures of a dinosaur that look the same to you. A network calls one a comic book and the other a pug. See how it’s done, and do it yourself.",
-  question: "How can an invisible change turn a panda into a gibbon?",
+    "Change every pixel of a picture by less than you can see, and pick what a well-known network calls it. How it’s done, in a few lines of PyTorch.",
+  question: "How can a change you can’t see make a network get a picture wrong?",
   answer:
     "A picture is hundreds of thousands of numbers, and a network adds them all up. Nudge every one by an amount too small to see, each in the direction that helps the wrong answer, and the nudges add up to a different result. Random nudges of the same size cancel out.",
   learn: [
@@ -12,44 +12,32 @@ export const meta = {
     "say when this is a real danger and when it isn’t",
   ],
   template: "idea",
-  myth: "Networks get confused by noise.",
-  minutes: 6,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Adversarial examples",
   cover: { art: "shares", tone: "rose", title: "It’s a pug", kicker: "a change you can’t see" },
 };
 
-<Story when="20 December 2014" source="Goodfellow, Shlens and Szegedy" href="https://arxiv.org/abs/1412.6572">
-Three researchers at Google showed a network a photo of a panda. “Panda”, it said, 57.7% sure.
-
-Then they changed the photo. Every pixel moved, but only by the smallest step an ordinary picture file can store, so the two photos look exactly alike. This time the network said “gibbon”, and it was 99.3% sure.
-</Story>
-
-A picture changed like that is called an **adversarial example**, and you can make one from nearly any photo. We made one from a dinosaur.
-
-<Guess
-  question="We showed this site’s stegosaurus to ResNet-18, a network that knows 1,000 kinds of thing. It said “comic book”, 46% sure, and that’s fair for a drawing. Now we move every pixel by at most 2 steps out of 255. What does it say?"
-  options={["Still a comic book, a bit less sure", "It gives up: no answer over 5%", "A pug, and it’s certain"]}
-  answer={2}
-  explain="99.5% certain. We picked pug because we felt like it. Toaster worked too."
-/>
+An **adversarial example** is a picture that has been changed too little for you to notice and enough to make a network say something absurd. The first and last pictures below look the same. A well-known network calls one of them a timber wolf, which is right, and says it’s more than 99.99% certain that the other is a pug.
 
 <Photos
-  label="Nice dog"
+  label="The picture, the change, and the picture again"
   items={[
-    { src: "/lessons/adversarial-examples-before.webp", alt: "A drawing of a purple stegosaurus in front of a pale sun and palm trees", w: 216, h: 216, note: "“Comic book”, 46%" },
-    { src: "/lessons/adversarial-examples-change.webp", alt: "Bright speckle in every colour, with faint swirls in it", w: 216, h: 216, note: "The change, 64 times stronger so you can see it" },
-    { src: "/lessons/adversarial-examples-after.webp", alt: "The same purple stegosaurus. It looks identical to the first picture", w: 216, h: 216, note: "“Pug”, 99.5%" },
+    { src: "/lessons/adversarial-examples-wolf.webp", alt: "A grey wolf standing on dry grass, looking to the left, with a small pine tree behind it", w: 216, h: 216, note: "“Timber wolf”, 95%" },
+    { src: "/lessons/adversarial-examples-speckle.webp", alt: "Bright speckle in every colour, with no wolf or any other shape to be seen in it", w: 216, h: 216, note: "The change, 64 times stronger so you can see it" },
+    { src: "/lessons/adversarial-examples-wolf-pug.webp", alt: "The same grey wolf on the same grass. It looks identical to the first picture", w: 216, h: 216, note: "“Pug”, over 99.99%" },
   ]}
-  caption="Look as hard as you like. No number in the third picture is more than 2 away from the first."
+  caption="No number in the third picture is more than 2 away from the first, on a scale that runs to 255."
+  credit="Neal Herbert, US National Park Service, public domain"
 />
 
-Those are the real files. Save the [first](/lessons/adversarial-examples-before.webp) and the [last](/lessons/adversarial-examples-after.webp), and you can check both with the code further down.
+The network is ResNet-18, which knows 1,000 kinds of thing. There’s nothing special about pugs, and the answer doesn’t have to be a dog. We tried toaster and banana, and both worked just as well. These are the real files, so you can save the [first](/lessons/adversarial-examples-wolf.webp) and the [last](/lessons/adversarial-examples-wolf-pug.webp) and check them both with the code further down.
 
 ## Why tiny pushes add up when they’re aimed
 
-Inside, a network is mostly multiplying inputs by weights and [adding up](/learn/ai/dot-products). Here’s one tiny sum with four inputs. We move each input by 1. In the first column we choose the direction by looking at the weight: up if it’s positive, down if it’s negative. In the second we toss a coin.
+Inside, a network is mostly multiplying inputs by weights and [adding up](/learn/ai/dot-products). Here’s one tiny sum with four inputs, and we move each input by 1. In the first column we choose the direction by looking at the weight: up if it’s positive, down if it’s negative. In the second we toss a coin.
 
 <Combine
   label="Four nudges, aimed and not aimed"
@@ -60,22 +48,24 @@ Inside, a network is mostly multiplying inputs by weights and [adding up](/learn
   caption="Made-up weights. Tap the 10, then the −2. Aimed, every piece of the sum is positive. At random, they mostly cancel."
 />
 
-With four inputs, that’s 10 against −2. The stegosaurus has 139,968: a red, a green and a blue number for each of its 46,656 pixels. So we worked out the same two things for the real network, from its slopes.
+With four inputs, that’s 10 against −2. The picture has 139,968 of them: a red, a green and a blue number for each of its 46,656 pixels. So we worked out the same two things for the real network.
 
 <DataTable
   cols={["Move every number by up to 2 steps", "Change in the pug score"]}
   rows={[
-    ["The one that matters most, on its own", "0.002"],
-    ["All of them, at random", "about 0.05"],
-    ["All of them, each the way that helps", "16.2"],
+    ["The one that matters most, on its own", "0.005"],
+    ["All of them, at random", "about 0.1"],
+    ["All of them, each the way that helps", "30.1"],
   ]}
   mark={2}
-  caption="ResNet-18 on our stegosaurus, worked out from the slope at each pixel. “Comic book” was ahead by 8.8."
+  caption="ResNet-18 on the first picture, worked out from the slope at each pixel. “Timber wolf” was ahead of “pug” by 17.6."
 />
 
-No single number matters, and a lead of 8.8 looks safe. But 139,968 of them pulling the same way are more than enough. (The slopes change as you move, so one big push really adds only 2.8. That’s why the code below takes small steps and works out the slopes again each time.)
+No single number matters, and a lead of 17.6 looks safe. But 139,968 of them pulling the same way are more than enough.
 
-How do you know which way each one should go? You already have the tool. [Backpropagation](/learn/ai/backpropagation) works out which way to move each *weight* to make the loss smaller. Ask it about the *pixels* instead, and leave the weights alone.
+## Find the direction from the slopes of the pixels
+
+You already have the tool for this. [Backpropagation](/learn/ai/backpropagation) works out which way to move each weight to make the loss smaller. Ask it about the pixels instead, and leave the weights alone.
 
 <Formula
   tex="\text{change} = \class{k1}{\varepsilon} \times \text{sign}(\class{k2}{\text{slope}})"
@@ -85,7 +75,9 @@ How do you know which way each one should go? You already have the tool. [Backpr
   ]}
 />
 
-That’s the whole **fast gradient sign method**, from the panda paper: one step that pushes the loss for the right answer up. To choose *which* wrong answer comes out, you make a **targeted attack**. Take twenty small steps that bring the loss for “pug” down, so the code subtracts where the formula adds.
+That’s the **fast gradient sign method**: one step that pushes the loss for the right answer up, so that some wrong answer wins. To choose which wrong answer comes out, you make a **targeted attack**. Bring the loss for “pug” down instead, by subtracting where the formula adds.
+
+The slopes change as you move, so one big push gets you less than the table promises. It adds 15.9 to the pug score instead of 30.1, and that isn’t enough: another breed, the Norwegian elkhound, goes up as well and comes out on top. The code takes twenty small steps and works out the slopes again each time.
 
 ```python file=look.py
 import torch
@@ -106,13 +98,13 @@ def says(x):
     chance, i = scores(x).softmax(1)[0].max(0)
     return f"{names[i]}, {chance.item():.1%}"
 
-photo = Image.open("adversarial-examples-before.webp")
+photo = Image.open("adversarial-examples-wolf.webp")
 x = F.to_tensor(photo.convert("RGB"))[None]
 print(says(x))
 ```
 
 ```output
-comic book, 46.1%
+timber wolf, 95.1%
 ```
 
 ```python file=fool.py after=look.py mark=7-8
@@ -129,14 +121,14 @@ print(says(x + change))
 ```
 
 ```output
-pug, 99.3%
+pug, 100.0%
 ```
 
-Rounded to whole steps and saved as a file, the way you see it at the top, it’s 99.5%.
+The two lit lines are the attack. The first gets the slope of the loss for every pixel, and the second moves each pixel a little way against it. The line after them pulls back any pixel that has gone more than 2 steps from where it started. The 100.0% is rounded up from a little over 99.99%, and it stays there when the picture is rounded to whole steps and saved as a file, the way you see it at the top.
 
-## How small a change is enough?
+## One step in 255 is enough for most photos
 
-Our dinosaur might have been an easy one. So we took 300 real photos, and changed each of them with a single step of the method, by more and more. The dashed line is the same amount of change in random directions.
+One wolf might be an easy target. So we took 300 other photos and changed each of them with a single step of the method, by more and more. Then we did the same with random directions.
 
 <LineChart
   label="Photos ResNet-18 still gets right, out of 100"
@@ -150,42 +142,17 @@ Our dinosaur might have been an easy one. So we took 300 real photos, and change
   from={0}
   to={100}
   note={{ at: 1, text: "One step: 64 becomes 6" }}
-  caption="Nobody can see a change of one step in 255. It’s the smallest a normal picture file can hold, and it was enough for nine photos out of ten that the network used to get right."
-  source="our run: 300 photos from Imagenette, 160 pixels across, picking from all 1,000 kinds"
+  caption="We ran this on 300 photos from Imagenette, 160 pixels across, with all 1,000 answers to choose from. A change of one step in 255 is the smallest a normal picture file can hold, and it was enough for nine photos out of ten that the network used to get right."
 />
 
-<Mistake title="“Networks get confused by noise.”">
-They’re good with a bit of noise. Look at the dashed line: random speckle hardly touched it. What fools them is a change that somebody worked out, using the network’s own slopes. If you test a model by throwing random damage at it, it’ll pass, and you’ll have learned nothing about this.
-</Mistake>
+It’s common to say that networks get confused by noise. They cope with noise very well: the same amount of change in random directions hardly touched the score, because random nudges cancel out. What fools them is a change that somebody worked out, using the network’s own slopes. So if you add speckle to 1,000 photos and your model’s score holds up, you know that it copes with speckle. You know nothing about attacks until you attack it.
 
-<Key>A tiny nudge does nothing. A hundred thousand tiny nudges, all aimed the same way, can change a network’s answer completely.</Key>
+## When it’s a real danger, and when it isn’t
 
-## Does it work in the real world?
+To aim, you need the slopes, so you need the network. Keeping your model secret helps, though not completely. A picture made to fool one network often fools another, which is called a **transfer attack**. It doesn’t always work. We showed our pug to a different network, GoogLeNet, and it still said timber wolf.
 
-To aim, you need the slopes, so you need the network. That sounds like a safe place to hide, but it isn’t quite: people found early on that a picture made to fool one network often fools another, which is called a **transfer attack**. Not always. We showed our pug to GoogLeNet, and it still said comic book.
+The change doesn’t have to be invisible either. Researchers put a few black and white stickers on a real stop sign, made to pass for graffiti, and filmed it from a moving car. In most of the frames, a network read it as “speed limit 45”.
 
-It doesn’t have to be invisible, either. In 2018 a group of researchers put a few black and white stickers on a real stop sign, made to pass for graffiti. Filmed from a moving car, the sign was read as “speed limit 45” in 84.8% of the frames.
+It matters when somebody gains by fooling your model: filters for banned pictures, checks on ID photos, anything that decides about money. If that’s you, run the attack above on your own model before they do. If nobody gains, spend your week on blurry photos and bad light, which will cost you more.
 
-<AtWork>
-This matters when somebody gains by fooling your model: filters for banned pictures, checks on ID photos, anything that decides about money. If nobody gains, spend your week on blurry photos and bad light instead. They’ll cost you more.
-
-If somebody does, run those ten lines against your own model before they do. And don’t relax if something harmless seems to stop it. We saved our pug as an ordinary JPEG and it turned back into a comic book. An attacker who knows you do that will plan for it, and [the next lesson](/learn/ai/adversarial-training) is about people who found that out.
-</AtWork>
-
-<Quiz
-  question="You add random speckle to 1,000 photos, and your model’s score hardly drops. What do you know now?"
-  options={[
-    "It’s safe from adversarial examples",
-    "It copes with random speckle, and that’s all",
-    "It isn’t really looking at the pixels",
-  ]}
-  answer={1}
-  explain="Random nudges cancel each other out, so nearly any network passes that test. An attacker doesn’t choose at random. To find out about attacks, you have to attack it."
-/>
-
-<Sources>
-- Ian Goodfellow, Jonathon Shlens and Christian Szegedy, [Explaining and Harnessing Adversarial Examples](https://arxiv.org/abs/1412.6572) (2014): the panda, the fast gradient sign method, and why small pushes add up.
-- Christian Szegedy and others, [Intriguing properties of neural networks](https://arxiv.org/abs/1312.6199) (2013): the first of these found in image networks, and that one picture can fool several.
-- Kevin Eykholt and others, [Robust Physical-World Attacks on Deep Learning Models](https://arxiv.org/abs/1707.08945) (2018): the stickers on the stop sign.
-- fast.ai, [Imagenette](https://huggingface.co/datasets/frgfm/imagenette): the 300 photos. The dinosaur is ours, and so are the scores.
-</Sources>
+Don’t relax if something harmless seems to stop it. We saved our pug as an ordinary JPEG, at quality 75, and the pug was gone. It wasn’t a wolf again either: the network said Norwegian elkhound. At quality 95 it was still a pug, and an attacker who knows you use JPEGs will plan for them. Everything on this page takes a finished network and finds its weak spots, and nothing on it makes one stronger. For that you have to go back to when it was learning.

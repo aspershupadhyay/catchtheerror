@@ -2,7 +2,7 @@ export const meta = {
   slug: "model-behind-an-api",
   title: "How to put a model behind an API",
   description:
-    "Put a small AI on a server so any app can ask it questions, turn away the questions it can’t handle, and stop one bad request spoiling it for everybody.",
+    "Give a small model a web address that any app can call, with rules for what may be asked, and keep one bad or slow question from stopping the rest.",
   question: "How does an app ask your model a question?",
   answer:
     "It sends an HTTP request with the question written as JSON, and gets JSON back. The server in between checks that the question makes sense, hands it to the model, and answers with a code: 200 if it worked, 422 if the question was wrong, 500 if the server was.",
@@ -12,34 +12,40 @@ export const meta = {
     "keep one slow question from blocking all the others",
   ],
   template: "build",
-  myth: "If somebody sends rubbish, that’s their problem.",
-  minutes: 6,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "APIs",
   cover: { art: "exchange", tone: "lilac", title: "The API", kicker: "how apps ask your model" },
 };
 
-<Story when="28 August 2023, 08:32" source="The independent review of the failure" href="https://caa.co.uk/publication/download/23337">
-The computer that reads flight plans for the UK’s airspace was sent one for a flight from Los Angeles to Paris. The route went over two places with the same three-letter code, DVL: Devil’s Lake in North Dakota and Deauville in France. The computer mixed them up, saw a plane leaving the country before it had arrived, and switched itself off to be safe.
+An app on somebody’s phone can’t open your model file. It sends a question over the web and waits for an answer, and the rules for what it may ask and what comes back are called an **API**, short for application programming interface. Here you’ll put a small model behind one in 20 lines of Python, and make sure that one bad question can’t spoil it for everybody else.
 
-The backup took over. It was handed the same plan, and did the same thing. That took about 20 seconds. The system had read more than 15 million plans without meeting one like it. Over 700,000 people had their flights cancelled or delayed.
-</Story>
+## Follow two questions to the model and back
 
-Your model is about to get messages from people you’ve never met. Some will be nonsense, and every one of them will be standing in front of somebody else.
+The model finishes names. It knows the small letters a to z and nothing else. An app sends it two questions, a good one and a bad one:
 
-<Guess
-  question="Our AI has only ever seen the small letters a to z. An app asks it to finish a name starting with “T-Rex”. What should the server do?"
-  options={["Stop until a person has had a look", "Do its best and send something back", "Refuse that one, say why, and carry on"]}
-  answer={2}
-  explain="Stopping is what happened in the story. Doing its best sounds kinder, but when we let ours try, it answered “T-Rexiuparcomimend” with a code that means all went well. The app had no way to know it was rubbish."
+<Flow
+  label="One good question, one bad one"
+  lanes={["An app", "The server", "The model"]}
+  steps={[
+    { from: 0, to: 1, says: "start: tyr, count: 2" },
+    { from: 1, to: 1, says: "Fits the rules" },
+    { from: 1, to: 2, says: "Finish “tyr”, twice" },
+    { from: 2, to: 1, says: "tyra, tyroniasaurus" },
+    { from: 1, to: 0, says: "200, and two names" },
+    { from: 0, to: 1, says: "start: T-Rex, count: 2", bad: true },
+    { from: 1, to: 0, says: "422: a to z only" },
+  ]}
+  caption="The second question never gets as far as the model. The app is told what’s wrong with it, and the next caller doesn’t notice a thing."
 />
 
-## Decide what a question may look like
+The number at the front of each answer is an HTTP status code. 200 means it worked. One in the 400s means the question was wrong, and one in the 500s means the server was.
 
-An **API**, short for application programming interface, is a promise about what you may ask a program, and what you’ll get back. Ours will take the start of a name and a count, and give back that many names.
+## Write down what a question may look like
 
-First the AI, wrapped in one function. This one counts which letter follows each pair, and it could be any model at all. Nothing below will know the difference.
+First the model, wrapped in one function. This one learned from 1,280 dinosaur names ([dinosaurs.txt](/lessons/dinosaurs.txt)) by counting which letter follows each pair, and it could be any model at all. Nothing below will know the difference.
 
 ```python file=model.py
 import random
@@ -62,7 +68,7 @@ def write(start, seed):
     return text[2:]
 ```
 
-Then the server, with FastAPI. The two lit lines are the promise: a start of up to 12 letters, a to z only, and a count from 1 (`ge`, at least) to 20 (`le`, at most). Each address it answers at, `/names` and `/health`, is called an **endpoint**.
+Then the server, with FastAPI. The two marked lines are the rules: a start of up to 12 letters, a to z only, and a count from 1 (`ge`, at least) to 20 (`le`, at most). Each address it answers at, `/names` and `/health`, is called an **endpoint**.
 
 ```python file=app.py mark=6-7
 from fastapi import FastAPI
@@ -84,8 +90,6 @@ def names(ask: Ask):
 def health():
     return {"ok": True}
 ```
-
-## Any program can ask it
 
 Start it with `uvicorn app:app`, and your laptop is listening at port 8000. It speaks [HTTP](/learn/web/http-basics), so whoever’s asking doesn’t need Python, or to know there’s a model in there:
 
@@ -123,24 +127,9 @@ print(r.status_code, r.json()["names"])
 
 </CodeTabs>
 
-Open `localhost:8000/docs` in a browser and there’s a page for trying it by hand. FastAPI wrote it from those two lit lines. (To call the API from a web page of your own, add FastAPI’s `CORSMiddleware` first. Without it, the browser blocks the request.)
+Open `localhost:8000/docs` in a browser and there’s a page for trying it by hand. FastAPI wrote it from those two marked lines. (To call the API from a web page of your own, add FastAPI’s `CORSMiddleware` first. Without it, the browser blocks the request.)
 
 ## Refuse a bad question before it reaches the model
-
-<Flow
-  label="One good question, one bad one"
-  lanes={["An app", "The server", "The model"]}
-  steps={[
-    { from: 0, to: 1, says: "start: tyr, count: 2" },
-    { from: 1, to: 1, says: "Fits the rules" },
-    { from: 1, to: 2, says: "Finish “tyr”, twice" },
-    { from: 2, to: 1, says: "tyra, tyroniasaurus" },
-    { from: 1, to: 0, says: "200, and two names" },
-    { from: 0, to: 1, says: "start: T-Rex, count: 2", bad: true },
-    { from: 1, to: 0, says: "422: a to z only" },
-  ]}
-  caption="The second question never gets as far as the model. The app is told what’s wrong with it, and the next caller doesn’t notice a thing."
-/>
 
 You don’t need to start a server to test one. FastAPI’s test client puts questions straight to it. Here are five, and only two of them get any names back.
 
@@ -170,24 +159,19 @@ for question in [
 200 tyr tyra tyroniasaurus
 ```
 
-The million would have worked, by the way. It would also have kept your computer busy while everybody else waited. Limits on size are there for the people behind.
+You could let the model do its best with T-Rex. When we let ours try, it answered “T-Rexiuparcomimend”, with a 200. The app had no way to know it was rubbish.
 
-<Checkpoint
-  question="“xq” is made of small letters, so it got past the rules, and then the server answered 500. Whose job is it to fix that?"
-  options={["Ours", "The app’s, for asking about xq"]}
-  answer={0}
-  explain="A code in the 400s says the question was wrong. One in the 500s says we were. No dinosaur has an x followed by a q, so our model had nothing to pick from and fell over. We could make it start again from a fresh letter when that happens. And look at the last line: the next question was fine."
-/>
+The million would have worked, and it would have kept your computer busy while everybody else waited. Limits on size are there for the people behind. The same goes for anything big. If your model shrinks every photo to 224 by 224, a 400 MB photo still has to be received and opened first, and a few of those at once would fill the memory. Turn it away at the door with a 413, “Content Too Large”.
 
-<Key>Say exactly what may be asked, and refuse the rest one at a time. No single question should be able to stop the others.</Key>
+The 500 is ours to fix. “xq” is made of small letters, so it got past the rules, but no dinosaur has an x followed by a q. The model had nothing to pick from and fell over. We could make it start again from a fresh letter when that happens. What matters more is the last line: the next question was fine.
 
-<Mistake title="“If somebody sends rubbish, that’s their problem.”">
-They did get it wrong. But their mistake is running on your computer now, ahead of everyone else in the queue. And sometimes they didn’t. The review found that the airline had filed its flight plan correctly. The program had met something its makers hadn’t planned for, and all it knew how to do about that was stop.
-</Mistake>
+It’s tempting to say that bad input is the sender’s problem. But their mistake is running on your computer now, ahead of everyone else in the queue. And sometimes there’s no mistake. In August 2023 the computer that reads flight plans for the UK’s airspace was sent a correct plan of a kind it had never met. All it knew how to do was switch itself off, and over 700,000 people had their flights cancelled or delayed. Refuse the one you can’t handle, say why, and carry on.
+
+Once it’s live, read the failures in the logs. The 500s are your own bugs. The 422s are a list of what people wish your API did. If half of them are names with a capital letter, don’t write a better error message. Make the capital small and answer.
 
 ## Keep one slow question from blocking the rest
 
-There’s a quieter way to stop everybody, and it’s five letters long. A lot of examples online start the function with `async def`. That tells the server “I’ll pause politely when I’m waiting”. A model doesn’t pause. It computes, and the server can’t do anything else until it’s done. That’s called **blocking the event loop**, the one loop that looks after every request.
+There’s a quieter way to stop everybody. A lot of examples online start the function with `async def`, which tells the server “I’ll pause politely when I’m waiting”. A model doesn’t pause. It computes, and the server can’t do anything else until it’s done. That’s called **blocking the event loop**, the one loop that looks after every request.
 
 We put in a pretend model that takes two seconds, asked it three things, and then asked `/health` if the server was all right.
 
@@ -206,26 +190,6 @@ We put in a pretend model that takes two seconds, asked it three things, and the
 
 Whatever watches your server asks that last question every few seconds. It’s called a **health check**. If it hears nothing, it may decide the server’s dead and restart it, with three people’s answers half done.
 
-<AtWork>
-Teams that run a model look at two piles in the logs. The 500s are their own bugs, so somebody goes through them. The 422s are more interesting: that’s a list of what people wish your API did. If half of them are names with a capital letter, don’t write a better error message. Make the capital small and answer.
+One more thing slows every question down, and it’s easy to miss with a small model. Load the model once, at the top of the file. Put it inside the function and each question waits for the whole thing to be read from disk again, which can take a minute for a big one.
 
-And load the model once, at the top of the file. Put it inside the function and every question waits for the whole model to be read from disk again. It’s hard to notice with a small one, and a big one can take a minute.
-</AtWork>
-
-<Quiz
-  question="Somebody sends your API a photo that’s 400 MB. Your model shrinks every photo to 224 by 224 before it looks. Where should that request stop?"
-  options={[
-    "Nowhere: it’ll be shrunk anyway, so the size doesn’t matter",
-    "At the door, with a code in the 400s and the biggest size you allow",
-    "In the model, with a code in the 500s",
-  ]}
-  answer={1}
-  explain="To shrink it you’d first have to receive and open all of it, and a few of those at once would fill the memory. A limit at the door costs nothing. The code is 413, “Content Too Large”. It’s in the 400s because the sender can fix it."
-/>
-
-<Sources>
-- Independent review for the UK Civil Aviation Authority, [NATS’s flight planning system failure on 28 August 2023](https://caa.co.uk/publication/download/23337) (2024): the two DVLs, the 20 seconds, the 15 million plans and the 700,000 people.
-- FastAPI, [Concurrency and async / await](https://fastapi.tiangolo.com/async/): why a plain def runs in a thread and async def doesn’t.
-- FastAPI, [Body fields](https://fastapi.tiangolo.com/tutorial/body-fields/): the rules on a question.
-- Internet Engineering Task Force, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html) (2022): what 422 and the 500s mean.
-</Sources>
+This server treats every question as a separate job. For a model that answers in a moment, that’s fine. A language model can spend many seconds on one reply, writing it a piece at a time, and if a hundred people ask at once then a hundred separate jobs fight over the same processor.

@@ -1,26 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { setDone } from "@/components/learn/progress";
 import Bar, { Top } from "./Bar";
 import Dock from "./Dock";
 import Ruler, { glide, room, type RulerHandle } from "./Ruler";
-import { play, setMuted, store, wakeOnInput } from "./sound";
+import { isMuted, play, setMuted, store } from "./sound";
 import { DEFAULT_SIZE, LARGE_SIZE, type ReaderData } from "./types";
 
-// The chapter reader: every lesson you read. The band at the top (the layer's colour, the title, the skeleton with this
-// lesson's bone lit), the lesson (the <article>) and the course rail are rendered on the server and passed in; this adds
-// the bars and their settings, the ruler, the definitions, the enlarged figures and the sounds. Once the band has
-// scrolled away the lesson's own bar (Top) stays at the top. Layouts: 1024px and up (course | lesson | ruler), under
-// that the course is a drawer, and under 640px the sections are in a dock at the bottom. styles/reader.css holds every
-// size and colour, the reading sizes included.
+// The lesson reader. The page renders the lesson and the course beside it on the server and passes them in; this adds the bars
+// and their settings, the ruler, the definitions, the enlarged figures and the sounds. Once the title has scrolled away the
+// lesson's own bar (Top) stays at the top. Layouts: 1024px and up (course | lesson | ruler), under that the course is a
+// drawer, and under 640px the sections are in a dock at the bottom. styles/reader.css holds every size and colour, the
+// reading sizes included.
 
-const KEYS = ".rd-btn, .rd-dock button, .rd .ctl button, .rd-exit";
+/** what answers a tap with a note: the controls inside a drawing */
+const TAPS = ".rd-article .fig button";
 const HEAD = 60; // the reading bar's height (--rd-bar)
 
-type Props = { data: ReaderData; band: ReactNode; sidebar: ReactNode; style?: CSSProperties; children: ReactNode };
+type Props = { data: ReaderData; /** the lesson's title, over its text */ head: ReactNode; sidebar: ReactNode; children: ReactNode };
 
-export default function Reader({ data, band, sidebar, style, children }: Props) {
+export default function Reader({ data, head, sidebar, children }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const ruler = useRef<RulerHandle>(null);
   const note = useRef<HTMLParagraphElement>(null);
@@ -34,7 +34,7 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
   const [big, setBig] = useState(false);
   const [tools, setTools] = useState(false);
   const [moved, setMoved] = useState(false); // scrolled at all: the first arrow can go back to the top
-  const [inside, setInside] = useState(false); // reading: the band has scrolled away
+  const [inside, setInside] = useState(false); // reading: the title has scrolled away
   const [sec, setSec] = useState({ at: -1, total: 0 });
   const [away, setAway] = useState(false);
 
@@ -125,7 +125,7 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
       i.textContent = `fig. ${n}`;
       c.replaceChildren(i, " - ", fig.dataset.cap ?? "");
       box.showModal();
-      play("pop");
+      play("open");
     };
     const pics = [...a.querySelectorAll<HTMLElement>(".rd-fig .pic")];
     const undo = pics.map((p) => {
@@ -150,28 +150,23 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
     const box = dialog.current;
     if (box?.open) {
       box.close();
-      play("pop");
+      play("close");
     }
   }, []);
 
   /* ---------- sounds, keys and scrolling ---------- */
   useEffect(() => {
-    const unwake = wakeOnInput();
-    const hit = (e: Event) => (e.target as Element | null)?.closest?.(KEYS);
-    const down = (e: PointerEvent) => hit(e) && play("down");
-    const up = (e: PointerEvent) => hit(e) && play("up");
     const click = (e: MouseEvent) => {
-      if (!e.detail && hit(e)) play("down");
+      if ((e.target as Element | null)?.closest?.(TAPS)) play("tap");
     };
-    let last = 0;
     let done = false;
     let raf = 0;
     const where = () => {
       raf = 0;
       const a = article();
       if (!a) return;
-      const head = root.current?.querySelector(".rd-band");
-      const on = !!head && head.getBoundingClientRect().bottom < HEAD;
+      const title = root.current?.querySelector(".rd-head h1");
+      const on = !!title && title.getBoundingClientRect().bottom < HEAD;
       setMoved(scrollY > 4);
       setInside(on);
       const hs = [...a.querySelectorAll<HTMLElement>("h2")];
@@ -185,25 +180,17 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
     const scroll = () => {
       if (!raf) raf = requestAnimationFrame(where);
       hideNote();
-      const t = performance.now();
-      if (t - last > 350) play("paper");
-      last = t;
       if (!done && scrollY / room() > 0.98) {
         done = true;
         setDone(data.current, true);
       }
     };
-    addEventListener("pointerdown", down);
-    addEventListener("pointerup", up);
     addEventListener("click", click);
     addEventListener("scroll", scroll, { passive: true });
     addEventListener("resize", scroll);
     return () => {
       cancelAnimationFrame(raf);
       removeEventListener("resize", scroll);
-      unwake();
-      removeEventListener("pointerdown", down);
-      removeEventListener("pointerup", up);
       removeEventListener("click", click);
       removeEventListener("scroll", scroll);
     };
@@ -234,10 +221,9 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
   const pickMute = useCallback((on: boolean) => {
     setMute(on);
     setMuted(on);
-    store.set("mute", on ? "1" : "0");
   }, []);
   useEffect(() => {
-    pickMute(store.get("mute") === "1");
+    pickMute(isMuted());
     // "big" is the key the reader used before the sizes had numbers
     const saved = store.get("size") ?? (store.get("big") === "1" ? String(LARGE_SIZE) : null);
     if (saved && Number(saved) > DEFAULT_SIZE) resize(true);
@@ -246,7 +232,6 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
   const step = useCallback(
     (by: -1 | 1) => {
       const hs = [...(article()?.querySelectorAll<HTMLElement>("h2") ?? [])];
-      play("click");
       // back: first to the start of the section you're in, if you're past it
       const here = hs[sec.at];
       if (by < 0 && here && here.getBoundingClientRect().top < HEAD) return glide(here.getBoundingClientRect().top + scrollY - 72);
@@ -269,12 +254,15 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
     canNext: sec.at < sec.total - 1,
     onMenu: () => {
       setMenu(true);
-      play("slide");
+      play("open");
     },
     onStep: step,
     onGear: () => setTools((t) => !t),
     onRead: () => setRead((r) => !r),
-    onSound: () => pickMute(!mute),
+    onSound: () => {
+      pickMute(!mute);
+      if (mute) play("done"); // so you hear what you turned on
+    },
     onSize: () => {
       resize(!big);
       store.set("size", String(big ? DEFAULT_SIZE : LARGE_SIZE));
@@ -284,10 +272,9 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
   const cls = ["rd", menu && "menu", secs && "secs", read && "read", mute && "mute", inside && "in"].filter(Boolean).join(" ");
 
   return (
-    <div ref={root} className={cls} style={style} data-size={big ? LARGE_SIZE : DEFAULT_SIZE}>
+    <div ref={root} className={cls} data-size={big ? LARGE_SIZE : DEFAULT_SIZE}>
       <Top {...controls} shown={inside} />
       <main id="main">
-        {band}
         <div className="rd-grid">
           {/* the course beside the lesson; a drawer from the bar under 1024px. Choosing a lesson closes the drawer. */}
           <div
@@ -295,7 +282,6 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
             className="rd-toc"
             onClick={(e) => {
               if (!(e.target as Element).closest("a")) return;
-              play("click");
               shut();
             }}
           >
@@ -303,6 +289,7 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
           </div>
           <div className="rd-main">
             <Bar {...controls} />
+            {head}
             {children}
           </div>
         </div>
@@ -311,7 +298,7 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
         className="rd-veil"
         aria-hidden="true"
         onClick={() => {
-          if (menu) play("slide");
+          if (menu) play("close");
           shut();
         }}
       />
@@ -344,7 +331,6 @@ export default function Reader({ data, band, sidebar, style, children }: Props) 
         onList={() => {
           setSecs(true);
           requestAnimationFrame(() => ruler.current?.build());
-          play("click");
         }}
       />
     </div>

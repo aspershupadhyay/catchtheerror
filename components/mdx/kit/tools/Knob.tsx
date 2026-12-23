@@ -7,7 +7,7 @@ import { Dial, Plot, Tool } from "../parts";
 export type Setting = { at: string; data: [number, number][]; says?: string };
 
 /** One thing to turn, and the line it changes: each stop was worked out beforehand, so it's a real result, not a sketch. */
-export function Knob({ label, knob, stops, start = 0, base, dots, x, y, from, to, source, caption }: { label: string; knob: string; stops: Setting[]; start?: number; /** a line that stays put underneath, such as the raw numbers */ base?: { name: string; data: [number, number][] }; /** a cloud of points underneath */ dots?: [number, number][]; x?: string; y?: string; from?: number; to?: number; source?: string; caption?: ReactNode }) {
+export function Knob({ label, knob, stops, start = 0, base, dots, x, y, from, to, credit, caption }: { label: string; knob: string; stops: Setting[]; start?: number; /** a line that stays put underneath, such as the raw numbers */ base?: { name: string; data: [number, number][] }; /** a cloud of points underneath */ dots?: [number, number][]; x?: string; y?: string; from?: number; to?: number; credit?: string; caption?: ReactNode }) {
   if (stops.length < 2) throw new Error("<Knob>: at least two stops");
   const [i, setI] = useState(start);
   const box = useMemo(() => {
@@ -17,7 +17,7 @@ export function Knob({ label, knob, stops, start = 0, base, dots, x, y, from, to
   }, [stops, base, dots, from, to]);
   const s = stops[i];
   return (
-    <Tool label={label} className="knob" caption={caption || source ? <>{caption}{source ? <span className="src">Source: {source}</span> : null}</> : null}>
+    <Tool label={label} className="knob" caption={caption} credit={credit}>
       <Plot box={box} dots={dots} x={x} y={y} lines={[...(base ? [{ points: base.data, as: "other" as const }] : []), { points: s.data }]} />
       <div className="dials">
         <Dial label={knob} value={i} min={0} max={stops.length - 1} say={s.at} onChange={setI} />

@@ -1,13 +1,16 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
 import { num } from "@/lib/mdx/kit";
+import { arrow as drawn, line } from "@/lib/draw";
 import { alike, dot, size, type Vec } from "@/lib/mdx/maths";
 import { Tool } from "../parts";
 
 const snap = (v: number, most: number) => Math.max(-most, Math.min(most, Math.round(v * 2) / 2));
+/** the board is about 340 pixels across, and 100 units */
+const PX = [3.4, 3.4] as const;
 const KEYS: Record<string, Vec> = { ArrowUp: [0, 0.5], ArrowDown: [0, -0.5], ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0] };
 
 /**
@@ -44,14 +47,7 @@ export function Arrows({ label, a, b, names = ["a", "b"], show = "dot", most = 5
     const [x2, y2] = at(to);
     const l = Math.hypot(x2 - x1, y2 - y1);
     if (l < 1) return null;
-    const [ux, uy] = [(x2 - x1) / l, (y2 - y1) / l];
-    const [bx, by] = [x2 - ux * 5, y2 - uy * 5];
-    return (
-      <g className={cls}>
-        <line x1={x1} y1={y1} x2={bx} y2={by} />
-        <polygon points={`${x2},${y2} ${bx - uy * 2.4},${by + ux * 2.4} ${bx + uy * 2.4},${by - ux * 2.4}`} />
-      </g>
-    );
+    return <path className={cls} data-pen="ink" d={drawn([x1, y1], [x2, y2], { seed: cls.length + 3, scale: PX, size: 11 })} />;
   };
   const words = c > 0.985 ? t.same : c > 0.5 ? t.near : c > 0.12 ? t.bit : c > -0.12 ? t.square : c > -0.985 ? t.away : t.opposite;
   return (
@@ -62,12 +58,7 @@ export function Arrows({ label, a, b, names = ["a", "b"], show = "dot", most = 5
             {Array.from({ length: 2 * most + 1 }, (_, i) => {
               const p = (i / (2 * most)) * 100;
               const cls = i === most ? "zero" : "rule";
-              return (
-                <g key={i}>
-                  <line x1={p} x2={p} y1="0" y2="100" className={cls} />
-                  <line x1="0" x2="100" y1={p} y2={p} className={cls} />
-                </g>
-              );
+              return <path key={i} data-pen={i === most ? "ink" : "soft"} className={cls} d={line([p, 0], [p, 100], { seed: i + 2, scale: PX, wobble: 0.5 }) + line([0, p], [100, p], { seed: i + 40, scale: PX, wobble: 0.5 })} />;
             })}
             {show === "length" ? <polyline className="walk" points={[[0, 0], [one[0], 0], one].map((p) => at(p as Vec).join(",")).join(" ")} /> : null}
             {show === "dot" ? (

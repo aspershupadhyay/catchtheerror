@@ -39,19 +39,19 @@ describe("schema", () => {
     start: "Nothing. Being online is enough.",
     tone: "sage",
     cover: { art: "network" },
-    dino: "stegosaurus",
+    sketch: "network",
     modules: [{ title: "Packets", blurb: "Small pieces, sent separately.", lessons: [{ planned: "What a packet is", question: "Why is data sent in pieces?" }] }],
   };
 
   it("accepts a well-formed course", () => expect(checkCourse(good)).toEqual([]));
 
   it("rejects bad slugs, tones, cover art and empty parts", () => {
-    const bad = { ...good, slug: "Bad Slug", outcomes: ["only one of them"], dino: "T-Rex", tone: "neon", cover: { art: "unicorn" }, modules: [] };
+    const bad = { ...good, slug: "Bad Slug", outcomes: ["only one of them"], sketch: "unicorn", tone: "neon", cover: { art: "unicorn" }, modules: [] };
     const p = checkCourse(bad).join(" | ");
     expect(p).toMatch(/slug/);
     expect(p).toMatch(/tone/);
     expect(p).toMatch(/give 3 to 6/);
-    expect(p).toMatch(/dinosaur/);
+    expect(p).toMatch(/drawing/);
     expect(p).toMatch(/cover.art/);
     expect(p).toMatch(/1 to 16 parts/);
   });

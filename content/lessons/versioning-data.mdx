@@ -2,7 +2,7 @@ export const meta = {
   slug: "versioning-data",
   title: "How to version your data with DVC",
   description:
-    "The same file name can hold different data next month. Fingerprint a dataset in a few lines, then use DVC to go back to last year’s list in one command.",
+    "Fingerprint a dataset in a few lines of Python, then use DVC to keep every version of it and bring last year’s back when you need it.",
   question: "How do you go back to last month’s dataset?",
   answer:
     "Give every version of the data a fingerprint, worked out from what’s in it. Keep the fingerprint in Git with the code, and keep the data in a store that files it by fingerprint. Going back to a commit then tells you exactly which data to fetch. DVC does both halves for you.",
@@ -12,29 +12,19 @@ export const meta = {
     "stop hidden examples slipping into training when the data grows",
   ],
   template: "build",
-  myth: "The date’s in the file name, so we know which one it is.",
-  minutes: 8,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Versioning data",
   cover: { art: "decay", tone: "lilac", title: "Data versions", kicker: "same name, different file" },
 };
 
-<Story when="7 September 1998" source="Bezdek and others, Will the Real Iris Data Please Stand Up?" href="https://www.lucykuncheva.co.uk/papers/jbjkrklknptfs99.pdf">
-Five researchers downloaded the iris data: 150 flowers, four measurements each, used in perhaps a thousand papers. They checked it against the table that was printed in 1936. Flowers 35 and 38 were wrong. A textbook they looked at had a different mistake, in flower 90.
+Download the same list in January and again in December, and you can end up with two different files that share a name. **Data versioning** gives each state of a dataset a fingerprint, worked out from what’s in it, and keeps that fingerprint next to the code that used it. Going back to last year’s data then takes two short commands.
 
-“YIKES!!” says the paper they wrote. They tried to find out which version other people had used in all those experiments, and found it “nearly impossible”. The same file is still there to download today, mistakes and all, with a corrected one beside it.
-</Story>
+## The same file name can hold different data
 
-Everybody had called it “iris”, and that was the only label there was. A name tells you what a file’s about. It doesn’t tell you what’s in it, and what’s in it changes.
-
-<Guess
-  question="Our dinosaur names come from a database that scientists keep adding to. Of the 1,280 names on the list, how many were added in 2026?"
-  min={0}
-  max={150}
-  answer={39}
-  explain="About one every nine days. Nyana went in on 13 November. Anybody who downloaded “the dinosaur list” in January and anybody who did it in December have different lists, with the same name."
-/>
+Our small model learns from a list of dinosaur names. The list comes from the Paleobiology Database, which scientists keep adding to. Of the 1,280 names on it, 39 were added in 2026, about one every nine days.
 
 <LineChart
   label="The list, at the end of each year"
@@ -45,9 +35,11 @@ Everybody had called it “iris”, and that was the only label there was. A nam
   from={0}
   to={1400}
   note={{ at: 2026, text: "1,280" }}
-  caption="Counted by the day each name was entered. A year ago it was 1,241. Real data nearly always looks like this: it grows while you’re using it."
-  source="Paleobiology Database, 22 December 2026"
+  caption="Counted by the day each name was entered, up to 22 December 2026. A year ago it was 1,241. Real data nearly always looks like this: it grows while you’re using it."
+  credit="Paleobiology Database, CC BY 4.0"
 />
+
+Putting the date in the file name is the obvious fix, and it doesn’t work. Nothing stops somebody opening `names_2026-01.csv`, correcting one row and saving it, and the name won’t change. A name tells you what a file is about. You need something that tells you what’s in it.
 
 ## Give each version of the data a fingerprint
 
@@ -72,13 +64,13 @@ f81e532391867cf6f5b6e155dd936a64
 
 One name out of 1,280 went missing, and 30 of the 32 characters changed. So if you and a colleague both get `f81e5323…`, you have the same data, down to the last letter. You don’t need to send each other the file to find out. (MD5 is fine for catching accidents. It can be fooled on purpose, so where that matters people use SHA-256.)
 
-That’s already enough to settle arguments. It isn’t enough to go back, because a fingerprint can’t be turned into the file again. For that, somebody has to keep every version.
+That’s enough to settle an argument. It isn’t enough to go back, because a fingerprint can’t be turned into the file again. For that, somebody has to keep every version.
 
 ## Git keeps the note, DVC keeps the data
 
 [Git](/learn/ai/git-for-models) is the wrong place for big files. **DVC**, which stands for Data Version Control, is a free program that sits beside it. It keeps the data in a store of its own, called the **cache**, filed by fingerprint. For Git, it leaves you a tiny note called a **.dvc file**.
 
-To see it go back, we need two versions. Here are the 39 names that were added this year, and the list as it was before them:
+To see it go back, we need two versions. Here are the 39 names that were added this year, and the list as it was before them. It needs [dinosaurs.txt](/lessons/dinosaurs.txt) beside it.
 
 ```python file=last_year.py
 added = """
@@ -153,7 +145,7 @@ There’s our `f81e5323…` again, the same one we worked out by hand.
     { name: "dinosaurs.txt", note: "The one in your folder. DVC puts whichever version the note asks for here." },
   ]}
   open={2}
-  caption="Tap your way down either side. Each note points at one file in the store, and the last box holds a copy of whichever you asked for."
+  caption="Follow either commit down. Its note points at one file in the store, and dinosaurs.txt is a copy of whichever one you asked for."
 />
 
 ## Go back to last year’s data
@@ -175,11 +167,13 @@ $ wc -l dinosaurs.txt
 
 `HEAD~1` means one commit ago. There and back again, and nothing was downloaded, copied by hand or renamed.
 
-<Key>A file’s name says what it’s about. Its fingerprint says what’s in it. Keep the fingerprint with the code and you can always get back to the data.</Key>
+The note is also the first place to look when a score moves for no reason. Say the code, the settings and the seed are all the same, and a model that scored 1.86 last month scores 1.84 today. Compare the `md5` line now with the one in last month’s commit. If they differ, the data changed and there’s your suspect. If they match, cross the data off completely and look at something else, such as the version of PyTorch.
+
+A store on your own laptop doesn’t help anybody else, so teams point DVC at shared storage, a **remote**, with `dvc remote add`. You send versions there with `dvc push`, and your colleagues fetch them with `dvc pull`. A push sends only the version you’re on, so do it every time you commit new data. We pushed once, at the end, and last year’s list wasn’t there. And if somebody asks for their data to be deleted, remember that the old versions have it too.
 
 ## Keep the hidden examples fixed as the data grows
 
-There’s a trap here. Since part two we’ve hidden every tenth name on the list. But the list is in alphabetical order, so when Ahvaytum goes in near the top, everything after it moves down by one.
+There’s a trap here, and it isn’t DVC’s fault. We keep every tenth name out of training, 128 of them, and score the model on those. But the list is in alphabetical order, so when Ahvaytum goes in near the top, everything after it moves down by one.
 
 <DataTable
   cols={["Place", "Last year", "Today"]}
@@ -189,7 +183,7 @@ There’s a trap here. Since part two we’ve hidden every tenth name on the lis
     ["41", "Albertaceratops", "Albalophosaurus"],
   ]}
   mark={1}
-  caption="Alaskacephale was in the training pile last year. This year it’s in the exam. Albalophosaurus went the other way."
+  caption="Alaskacephale was in the training pile last year. This year it’s one of the hidden names. Albalophosaurus went the other way."
 />
 
 With 39 new names, that happened nearly everywhere:
@@ -222,7 +216,7 @@ Of the 128 names that are hidden today, 117 were in last year’s training pile.
   from={1.5}
   to={2}
   note="Lower is better, so last year’s looks like the winner. It had read 117 of the 128 before."
-  caption="The same network, trained the same way on each list. The bars start at 1.5."
+  caption="The same network, trained the same way on each list. The scale starts at 1.5."
 />
 
 The cure is to choose the hidden names once, write them down, and never choose again. They’re small, so they can live in Git. New dinosaurs all go into training.
@@ -232,30 +226,4 @@ names = open("dinosaurs.txt").read().split()
 open("hidden.txt", "w").write("\n".join(names[9::10]) + "\n")
 ```
 
-<Mistake title="“The date’s in the file name, so we know which one it is.”">
-A date in a name is somebody’s promise. Nothing stops a person opening `names_2026-01.csv`, fixing one row and saving it, and the name won’t change. A fingerprint will. The two iris files would have had different ones from the first day.
-</Mistake>
-
-<AtWork>
-A store on your own laptop doesn’t help anybody else, so teams point DVC at shared storage, a **remote**, with `dvc remote add`. You send versions there with `dvc push` and your colleagues fetch them with `dvc pull`. A push sends only the version you’re on, so do it every time you commit new data. We found that out while making this lesson: we pushed once, at the end, and last year’s list wasn’t there.
-
-One more thing people forget: if somebody asks for their data to be deleted, the old versions have it too.
-</AtWork>
-
-<Quiz
-  question="Same code, same settings, same seed. Last month the model scored 1.86 and today it scores 1.84. What do you look at first?"
-  options={[
-    "The learning rate",
-    "The `md5` line in `dinosaurs.txt.dvc`, now and in last month’s commit",
-    "The size of the saved model",
-  ]}
-  answer={1}
-  explain="If the two lines differ, the data changed and there’s your suspect. If they match, you can cross the data off the list completely and look at something else, such as the version of PyTorch."
-/>
-
-<Sources>
-- James Bezdek, James Keller, Raghu Krishnapuram, Ludmila Kuncheva and Nikhil Pal, [Will the Real Iris Data Please Stand Up?](https://www.lucykuncheva.co.uk/papers/jbjkrklknptfs99.pdf) (1999): the two wrong flowers, the textbook, and “nearly impossible”.
-- UCI Machine Learning Repository, [Iris](https://archive.ics.uci.edu/dataset/53/iris): says which numbers are wrong. We downloaded it on 22 December 2026, and the original file still has them.
-- DVC, [dvc add](https://dvc.org/doc/command-reference/add) and [dvc push](https://dvc.org/doc/command-reference/push): what the note holds, and what gets sent.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, and the day each was entered. CC BY 4.0. The fingerprints, counts and scores are ours.
-</Sources>
+DVC will bring back any version you’ve saved, the bad ones included. If half the list goes missing on its way to you, the fingerprint changes, and it changes in just the same way when 39 good names arrive. It can’t tell you which of the two has happened.

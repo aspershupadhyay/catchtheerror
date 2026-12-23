@@ -73,8 +73,8 @@ someone also cuts off every Claude connection they made.
 | Type | Stored as |
 | ---- | --------- |
 | Library | `content/library.json`: fields (subjects), goals (what people are here for, with courses in order) and the order of the courses |
-| Course | `content/courses/<slug>.json`: field, title, short, tagline, description, outcomes, what you need first, its animal, tone, cover art, parts and their lessons |
-| Lesson | `content/lessons/<slug>.mdx`: meta (title, search title, description ≤ 160, question, short answer, what you can do afterwards, kind, common belief, minutes, level, dates) and the body |
+| Course | `content/courses/<slug>.json`: field, title, short, tagline, description, outcomes, what you need first, its drawing, tone, cover art, parts and their lessons |
+| Lesson | `content/lessons/<slug>.mdx`: meta (title, search title, description ≤ 160, question, short answer, what you can do afterwards, kind, minutes, level, dates) and the body |
 | Site | `content/site.json`: menu, footer, channels, the starting lesson |
 
 The menu, footer and every count on the site are built from these files. Nothing is typed into a component.
@@ -82,8 +82,8 @@ The menu, footer and every count on the site are built from these files. Nothing
 **A new subject is only content.** Add a field in "Fields and goals", make a course in it, and the home page, the courses
 page, the sitemap, `/llms.txt`, the search and the structured data all pick it up. No code changes.
 
-**A new lesson starts from its kind.** The editor's "Kind of lesson" fills the page with that kind's parts in order, and
-the house rules beside it say which are missing, out of order, or still have example text in them. The kinds and blocks are
+**A new lesson starts from its kind.** The editor's "Kind of lesson" fills the page with what that kind
+can't do without, and the house rules beside it say what's missing or still has example text in it. The kinds and blocks are
 `TEMPLATES` and `BLOCKS` in `lib/lesson-rules.ts`.
 
 ## The MCP server

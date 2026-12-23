@@ -3,17 +3,21 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import type { ReactNode } from "react";
 import { WORDMARK } from "@/lib/brand-paths";
+import type { Sketch } from "@/lib/content-schema";
+import { SHEET, sketch, type Pen } from "@/lib/sketches";
 
 // Social cards, drawn at build time. Satori (inside next/og) needs .woff/.ttf, so these are static cuts of the brand
 // fonts in assets/og/, used only here.
 export const OG_SIZE = { width: 1200, height: 630 };
-export const C = { ink: "#1c1b19", sand: "#fbe6b8", red: "#d9281c", yellow: "#ffd45e" };
+export const C = { ink: "#1a1a19", soft: "#69675f", page: "#fefefd", red: "#d9281c" };
+const PENS: Record<Pen, string> = { ink: C.ink, soft: "#9d998e", blue: "#2f7fe0", red: C.red, green: "#2b9348", orange: "#dd7413", violet: "#7a55d6" };
 
 async function fonts() {
   const f = (n: string) => readFile(join(process.cwd(), "assets/og", n));
   return [
     { name: "Serif", data: await f("serif-500.woff"), weight: 500 as const, style: "normal" as const },
     { name: "Title", data: await f("departure.woff"), weight: 400 as const, style: "normal" as const },
+    { name: "Hand", data: await f("excalifont.woff"), weight: 400 as const, style: "normal" as const },
   ];
 }
 
@@ -32,6 +36,29 @@ export function OgWordmark({ height, color = C.ink, mistake = C.red }: { height:
       <path d={WORDMARK.r} fill={mistake} />
       <path d={WORDMARK.caret} fill="none" stroke={mistake} strokeWidth={WORDMARK.stroke} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+/** one of the site's drawings (lib/sketches.ts), `width` across; its words are laid over it, because Satori draws no text in an SVG */
+export function OgSketch({ name, width }: { name: Sketch; width: number }) {
+  const k = width / SHEET.w;
+  const marks = sketch(name);
+  return (
+    <div style={{ display: "flex", position: "relative", width, height: SHEET.h * k }}>
+      <svg width={width} height={SHEET.h * k} viewBox={`0 0 ${SHEET.w} ${SHEET.h}`}>
+        {marks.map((m, i) => ("d" in m ? <path key={i} d={m.d} fill="none" stroke={PENS[m.pen]} strokeWidth={m.w} strokeLinecap="round" strokeLinejoin="round" /> : null))}
+      </svg>
+      {marks.map((m, i) => {
+        if ("d" in m) return null;
+        const wide = 260 * k;
+        const left = m.at[0] * k - (m.anchor === "start" ? 0 : m.anchor === "end" ? wide : wide / 2);
+        return (
+          <div key={i} style={{ display: "flex", position: "absolute", left, top: (m.at[1] - m.size) * k, width: wide, justifyContent: m.anchor === "start" ? "flex-start" : m.anchor === "end" ? "flex-end" : "center", fontFamily: "Hand", fontSize: m.size * k, lineHeight: 1.2, color: PENS[m.pen] }}>
+            {m.text}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

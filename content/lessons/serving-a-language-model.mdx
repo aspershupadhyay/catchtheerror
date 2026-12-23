@@ -2,7 +2,7 @@ export const meta = {
   slug: "serving-a-language-model",
   title: "Serving: how one language model answers thousands of people",
   description:
-    "Why there’s a pause and then a stream of words, how a model avoids reading everything twice, and how one graphics card talks to dozens of people.",
+    "Follow one prompt from the request to the last word of the reply, then see how the KV cache and batching let a single card answer dozens of people.",
   question: "What happens between an API call and the reply?",
   answer:
     "Your prompt waits its turn, the model reads all of it at once, and then it writes the reply one token at a time, sending each as it goes. It keeps notes on everything it has read so it never starts again, and it writes for many people in the same step.",
@@ -12,33 +12,19 @@ export const meta = {
     "order a prompt so that the slow part is only done once",
   ],
   template: "idea",
-  myth: "Twice the users need twice the graphics cards.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Serving a model",
   cover: { art: "exchange", tone: "sky", title: "One at a time?", kicker: "how a reply gets made" },
 };
 
-<Story when="June 2023" source="the vLLM team’s own account" href="https://vllm.ai/blog/2023-06-20-vllm">
-Chatbot Arena is a site where you chat with two AIs at once and vote for the better one. It ran on a few graphics cards paid for by universities, and then it got popular. Traffic went up as much as five times.
-
-Woosuk Kwon, Zhuohan Li and others at Berkeley looked at how the cards were being used. Programs like the one running the site were wasting 60% to 80% of the memory set aside for each chat. They wrote a new one. They didn’t change the models at all, and the site carried its crowd on half the cards.
-</Story>
-
-You can’t save half of anything until you know where it’s going. So follow one question through.
-
-<Guess
-  question="Somebody sends 200 tokens, and the model writes 200 back, one at a time. Suppose it starts from the top for every one. How many tokens does it read in all?"
-  min={0}
-  max={100000}
-  start={400}
-  unit=""
-  answer={59900}
-  explain="It reads 200 to write the first, 201 to write the second, and 399 to write the last. That comes to 59,900, and it’s why nobody does it that way."
-/>
+When you send a chatbot a message there’s a pause, and then the words arrive one after another. Making that happen for thousands of people at once, on as few graphics cards as possible, is called **serving** the model. Follow one question through it and you’ll see what the pause is made of, and how one card can talk to dozens of people in the same moment.
 
 ## First the model reads, then it writes
+
+Here’s one question, from the moment it leaves your app.
 
 <Flow
   label="One call, from the outside"
@@ -55,13 +41,17 @@ You can’t save half of anything until you know where it’s going. So follow o
   caption="The pause you feel is the first four steps. After that, each token is sent the moment it’s made, which is why chatbots seem to type."
 />
 
-Running a trained model to get an answer is called **inference**, and it has two halves: reading, called **prefill**, and writing, called **decode**. The whole prompt is there from the start, so the model can work on every token of it side by side. The reply can only be made one token at a time, because each one depends on the one before. On one core of our own processor, a small model called SmolLM2 took 0.37 seconds to read 400 tokens. Writing took about 0.05 seconds for each token after that.
+Running a trained model to get an answer is called **inference**, and it has two halves: reading, called **prefill**, and writing, called **decode**. The whole prompt is there from the start, so the model can work on every token of it side by side. The reply can only be made one token at a time, because each one depends on the one before.
 
-But hold on. To write token 401 it needs all 400 before it. Why doesn’t that take another 0.37?
+On one core of our own processor, a small model called SmolLM2 took 0.37 seconds to read 400 tokens. Writing took about 0.05 seconds for each token after that. So a chat service has two speeds: the time to first token, or **TTFT**, and the tokens per second after that. People feel the first, and the second decides how long a page takes. When you compare services, ask for both, because one hides the other.
 
-## The KV cache: notes that save rereading
+There’s something odd in those numbers. To write token 401, the model needs all 400 before it. Reading them took 0.37 seconds the first time, and now it takes 0.05.
 
-When a model reads a token, [attention](/learn/ai/attention) works out two short lists of numbers for it: a **key**, which says what it’s about, and a **value**, which is what it has to say. Later tokens look back at those. And a token never looks forward, so once its key and value are worked out, nothing that comes afterwards can change them.
+## The KV cache saves rereading everything
+
+Say somebody sends 200 tokens and the model writes 200 back. If it started from the top for every one, it would read 200 to write the first, 201 to write the second, and 399 to write the last. That comes to 59,900 tokens read, for a reply of 200.
+
+It doesn’t have to. When a model reads a token, [attention](/learn/ai/attention) works out two short lists of numbers for it: a **key**, which says what it’s about, and a **value**, which is what it has to say. Later tokens look back at those. A token never looks forward, so once its key and value are worked out, nothing that comes afterwards can change them.
 
 So keep them. That’s the **KV cache**: the keys and values of everything read so far.
 
@@ -76,8 +66,7 @@ So keep them. That’s the **KV cache**: the keys and values of everything read 
   from={0}
   to={2}
   note={{ at: 1600, text: "0.06 s, against 1.97 s" }}
-  caption="With notes, the thousandth token costs about the same as the fiftieth. Without them, every token is slower than the last."
-  source="SmolLM2-135M-Instruct on one processor core, December 2026"
+  caption="With notes, the thousandth token costs about the same as the fiftieth. Without them, every token is slower than the last. We ran this on SmolLM2-135M-Instruct, on one processor core."
 />
 
 Most libraries do this without being asked. You can switch it off to see what you’ve been getting for free:
@@ -109,13 +98,19 @@ notes on : 1.2 seconds
 
 Your times will be different from ours. You’ll see the gap all the same, and it grows with the length of the chat.
 
-The notes aren’t free either. This tiny model keeps 23,040 bytes for every token: a key and a value of 192 numbers each, in each of 30 layers, at 2 bytes a number. For a model a hundred times the size, Llama 13B, the notes on one long chat can take 1.7 gigabytes. Forty of those would fill most of a big graphics card, so memory is what decides how many people it can talk to at once.
+The cache isn’t free either. This tiny model keeps 23,040 bytes for every token: a key and a value of 192 numbers each, in each of 30 layers, at 2 bytes a number. For a model a hundred times the size, Llama 13B, the notes on one long chat can take 1.7 gigabytes. Forty of those would fill most of a big graphics card, so memory is what decides how many people it can talk to at once.
 
-That’s where the waste was. A server didn’t know how long a reply would be, so it set aside room for the longest one possible, and most replies are short. The Berkeley program, **vLLM**, hands out memory in small blocks, as it’s needed. The waste went from more than half to under 4%.
+That makes wasted memory expensive. A server can’t know how long a reply will be, and the simple answer is to set aside room for the longest one possible, though most replies are short. **vLLM**, a free serving program, hands out memory in small blocks as it’s needed. Its makers measured the waste falling from more than half to under 4%.
+
+## Put the part that never changes first
+
+The cache can do more. If two prompts begin the same way, the notes on that beginning can be used again. It’s called **prompt caching**, and the big providers charge less for the part they reuse.
+
+It only counts from the very first token, so the order of your prompt decides whether you get it. Put what never changes at the top, such as your instructions and your examples, and put the customer’s question last. Say your instructions are 3,000 tokens long, and somebody adds the exact time to the first line so that the bot always knows it. Every prompt now starts differently, the saved notes never match, and all 3,000 get read again each time. Replies start more slowly and the bill goes up. Move the time to the end and it’s fixed.
 
 ## Batching: write for many people in one step
 
-Here’s what to do with the memory you’ve saved. A graphics card spends much of its time fetching the model’s numbers. Once they’re there, using them for one chat or for thirty takes nearly as long. So let people share.
+A graphics card spends much of its time fetching the model’s numbers. Once they’re there, using them for one chat or for thirty takes nearly as long. So let people share. Here are four people, first in a line:
 
 <Schedule
   label="One at a time"
@@ -127,8 +122,10 @@ Here’s what to do with the memory you’ve saved. A graphics card spends much 
     { name: "Cy", spans: [{ from: 0, to: 9, is: "wait", says: "waits" }, { from: 9, to: 13, says: "writing" }] },
     { name: "Di", spans: [{ from: 0, to: 13, is: "wait", says: "waits" }, { from: 13, to: 15, says: "" }] },
   ]}
-  caption="Di only wanted a two-token answer."
+  caption="Di only wanted a two-token answer, and waited for everybody else’s."
 />
+
+And here they are writing together, with three more behind them:
 
 <Schedule
   label="All at once, and a free seat goes to the next in line"
@@ -143,7 +140,7 @@ Here’s what to do with the memory you’ve saved. A graphics card spends much 
   caption="The same four are finished by beat 6, and three more are done by beat 9. The lengths are made up to show the idea."
 />
 
-The second trick matters as much as the first. If everybody had to wait for the slowest, Di’s seat would sit empty for four beats. Letting somebody new on at every step is called **continuous batching**.
+If nobody new could start until the slowest had finished, Di’s seat would sit empty for four beats. Letting somebody new on at every step is called **continuous batching**. We measured what sharing does on one core:
 
 <LineChart
   label="Tokens a second, by how many chats share a step"
@@ -154,37 +151,9 @@ The second trick matters as much as the first. If everybody had to wait for the 
   from={0}
   to={250}
   note={{ at: 32, text: "12 times as many as one alone" }}
-  caption="One core, one small model. Each person waits nearly three times as long for each token, 0.14 seconds where it was 0.05, and the machine gets twelve times as much done. Engineers call that worse latency and better throughput."
-  source="SmolLM2-135M-Instruct, December 2026"
+  caption="We ran this on SmolLM2-135M-Instruct, on one processor core. With 32 chats at once, each person waits nearly three times as long for each token, 0.14 seconds where it was 0.05, and the machine gets twelve times as much done."
 />
 
-<Key>The model reads a prompt once, keeps its notes in the KV cache, and writes for many people in the same step. The cache takes memory, and memory sets how many people fit.</Key>
+Each person waits longer for each token, which is worse **latency**, and the machine gets far more done, which is better **throughput**. It also means that twice the users don’t need twice the cards. A model works like a bus: until it’s full, one more passenger adds very little. When a card really is full, the first thing to look at is what its memory is doing.
 
-<Mistake title="“Twice the users need twice the graphics cards.”">
-It’s true of taxis. A model works more like a bus: until it’s full, one more passenger hardly slows the others down. Chatbot Arena’s crowd grew and its cards were halved. When a card really is full, the first thing to look at is what its memory is doing.
-</Mistake>
-
-<AtWork>
-Ask any AI service for two numbers, because one hides the other: the time to first token, or **TTFT**, and the tokens per second after that. People feel the first. The second decides how long a page takes.
-
-There’s a cheap way to improve the first. If two prompts begin the same, the notes on that beginning can be used again. It’s called **prompt caching**, and the big providers charge less for the part they reuse. It only counts from the very first token, so put what never changes at the top, such as your instructions and your examples, and put the customer’s question last. Look for a date or a user’s name in the opening line. One of those up there makes every prompt new from the start.
-</AtWork>
-
-<Quiz
-  question="Your chatbot’s instructions are 3,000 tokens long and never change. Somebody adds the exact time to the first line, so the bot always knows it. Replies now start more slowly and the bill goes up. Why?"
-  options={[
-    "The time is hard for the model to read",
-    "The notes on those 3,000 tokens can’t be reused any more",
-    "The prompt is too long for the model now",
-  ]}
-  answer={1}
-  explain="Every prompt now starts differently, so the saved notes don’t match and all 3,000 get read again each time. Move the time to the end, after the instructions, and the beginning is the same for everybody again."
-/>
-
-<Sources>
-- Woosuk Kwon, Zhuohan Li and others, [vLLM: Easy, Fast, and Cheap LLM Serving with PagedAttention](https://vllm.ai/blog/2023-06-20-vllm) (2023): the waste, the 1.7 gigabytes, and half the cards.
-- Woosuk Kwon and others, [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180) (2023): the paper, with the measurements.
-- Gyeong-In Yu and others, [Orca: A Distributed Serving System for Transformer-Based Generative Models](https://www.usenix.org/conference/osdi22/presentation/yu) (2022): letting somebody new on at every step.
-- OpenAI, [Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching), and Anthropic, [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): why the part that never changes goes first.
-- Hugging Face, [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct): the model we timed. The times are ours.
-</Sources>
+Everything here makes better use of the room that’s left on the card once the model is on it. Some models don’t leave any. At 16 bits a number, one with 27 billion numbers takes up 54 GB before the first person has said a word.

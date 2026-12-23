@@ -2,8 +2,8 @@ import { MARK } from "@/lib/brand-paths";
 import { toneHex } from "@/lib/color";
 import type { Tone } from "@/lib/courses";
 
-// The studio's notebook covers, generated. The public site draws dinosaurs instead (components/dig), so these are only
-// seen in the studio, on its shelf and in its cover picker: a cloth spine, a page block, an index tab and an elastic
+// The studio's notebook covers, generated. The public site uses the drawings in lib/sketches.ts instead, so these are
+// only seen in the studio, on its shelf and in its cover picker: a cloth spine, a page block, an index tab and an elastic
 // band, with a halftone drawing of one idea on the front and one red element, the error the brand is named for.
 //
 // They're SVG files at /covers/art-<art>-<tone>.svg (see app/covers), with a transparent background. The title is set

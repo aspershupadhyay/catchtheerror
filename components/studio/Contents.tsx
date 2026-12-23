@@ -64,7 +64,7 @@ function build(ov: Overview): { courses: CourseView[]; attention: { title: strin
           facts: [
             ["House rules", `${(h?.rules.length ?? 0) - failing.length} / ${h?.rules.length ?? 0} pass`, failing.length ? "text-pen" : "text-green"],
             ["Words", h ? `${h.stats.words.toLocaleString("en")} · ${meta?.minutes} min` : "–"],
-            ["Sources", String(h?.stats.sources ?? "–")],
+            ["Drawings", String(h ? h.stats.visuals + h.stats.labs : "–")],
             ["Updated", meta?.updated ?? meta?.published ?? "–"],
           ],
         };

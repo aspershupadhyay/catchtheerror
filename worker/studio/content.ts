@@ -149,15 +149,15 @@ async function state(env: Env, ref: string) {
   return { library, courses, lessons };
 }
 
-/** What makes a part a layer of the dig. All optional: a part without them is drawn from its title. */
-type Layer = Pick<ModuleData, "fault" | "says" | "dino" | "side">;
-const layerOf = (p: Layer): Layer => ({ ...(p.fault ? { fault: p.fault } : {}), ...(p.says ? { says: p.says } : {}), ...(p.dino ? { dino: p.dino } : {}), ...(p.side ? { side: true } : {}) });
+/** What a part can also have. A part with no drawing of its own borrows the course's where there has to be one: the home page and share images. */
+type Extras = Pick<ModuleData, "sketch" | "side">;
+const extrasOf = (p: Extras): Extras => ({ ...(p.sketch ? { sketch: p.sketch } : {}), ...(p.side ? { side: true } : {}) });
 
-/** A replanned course keeps each layer's extras: a part that doesn't mention them takes the ones it had, by title. */
-export const keepLayers = (before: ModuleData[], after: ModuleData[]): ModuleData[] =>
+/** A replanned course keeps each part's extras: a part that doesn't mention them takes the ones it had, by title. */
+export const keepExtras = (before: ModuleData[], after: ModuleData[]): ModuleData[] =>
   after.map((m) => {
     const old = before.find((o) => o.title === m.title);
-    return { title: m.title, blurb: m.blurb, ...layerOf({ fault: m.fault ?? old?.fault, says: m.says ?? old?.says, dino: m.dino ?? old?.dino, side: m.side ?? old?.side }), lessons: m.lessons };
+    return { title: m.title, blurb: m.blurb, ...extrasOf({ sketch: m.sketch ?? old?.sketch, side: m.side ?? old?.side }), lessons: m.lessons };
   });
 
 export type CourseInput = {
@@ -169,10 +169,10 @@ export type CourseInput = {
   description: string;
   outcomes: string[];
   start: string;
-  dino: string;
+  sketch: CourseData["sketch"];
   tone: CourseData["tone"];
   art: CourseData["cover"]["art"];
-  parts?: (Layer & { title: string; blurb: string; lessons?: { title: string; question: string }[] })[];
+  parts?: (Extras & { title: string; blurb: string; lessons?: { title: string; question: string }[] })[];
   /** 1-based place in the library; the end if left out */
   position?: number;
   draft?: number;
@@ -197,8 +197,8 @@ export async function createCourse(env: Env, actor: Actor, i: CourseInput) {
     start: i.start,
     tone: i.tone,
     cover: { art: i.art },
-    dino: i.dino,
-    modules: parts.map((p) => ({ title: p.title, blurb: p.blurb, ...layerOf(p), lessons: (p.lessons?.length ? p.lessons : [{ title: "To be planned", question: "What will this lesson answer?" }]).map((l) => ({ planned: l.title, question: l.question })) })),
+    sketch: i.sketch,
+    modules: parts.map((p) => ({ title: p.title, blurb: p.blurb, ...extrasOf(p), lessons: (p.lessons?.length ? p.lessons : [{ title: "To be planned", question: "What will this lesson answer?" }]).map((l) => ({ planned: l.title, question: l.question })) })),
   };
   const problems = checkCourse(c);
   if (problems.length) throw new ContentError("The course isn't ready yet.", 422, problems);
@@ -246,7 +246,7 @@ export async function saveCourse(env: Env, actor: Actor, slug: string, next: Cou
 
 function describeCourseChange(a: CourseData, b: CourseData) {
   const out: string[] = [];
-  for (const k of ["title", "short", "tagline", "description", "field", "start", "dino", "tone"] as const) if (a[k] !== b[k]) out.push(`${k}: "${a[k]}" → "${b[k]}"`);
+  for (const k of ["title", "short", "tagline", "description", "field", "start", "sketch", "tone"] as const) if (a[k] !== b[k]) out.push(`${k}: "${a[k]}" → "${b[k]}"`);
   if (a.cover.art !== b.cover.art) out.push(`cover: ${a.cover.art} → ${b.cover.art}`);
   if (JSON.stringify(a.outcomes) !== JSON.stringify(b.outcomes)) out.push(`what you can do at the end: ${b.outcomes.join("; ")}`);
   const count = (c: CourseData) => `${c.modules.length} parts, ${c.modules.reduce((n, m) => n + m.lessons.length, 0)} lessons`;

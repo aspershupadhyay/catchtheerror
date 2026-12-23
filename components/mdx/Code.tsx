@@ -2,8 +2,8 @@ import { Children, isValidElement, type ComponentProps, type ReactElement, type 
 import { highlight, type LanguageName } from "sugar-high";
 import Copy from "@/components/mdx/Copy";
 import CodeTabsClient from "@/components/mdx/kit/CodeTabsClient";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
 import { fenceMeta, lineSet } from "@/lib/mdx/kit";
 
 // Code blocks are highlighted at build time (no highlighter shipped to the browser). sugar-high escapes the source
@@ -138,7 +138,7 @@ export function CodeBody({ f }: { f: ReturnType<typeof fence> }) {
 
 export function Output({ src, label = "Output" }: { src: string; label?: string }) {
   return (
-    <div className="code-out flex gap-4 border-t border-white/10 px-5 py-3 font-mono text-code">
+    <div className="code-out flex gap-4 border-t border-line px-5 py-3 font-mono text-code">
       <span className="flex-none pt-px text-2xs uppercase tracking-[0.08em] text-code-faint">{label}</span>
       {/* focusable for the same reason as the code: a keyboard can scroll a long line */}
       <samp tabIndex={0} className="min-w-0 overflow-x-auto whitespace-pre text-code-out">{src}</samp>
@@ -149,7 +149,7 @@ export function Output({ src, label = "Output" }: { src: string; label?: string 
 function Bar({ label, lang, after, copy: text, children }: { label: string; lang?: string; /** the box this one carries on from */ after?: string; copy?: string | null; children?: ReactNode }) {
   const more = after ? fill(copy.kit.code.below, { file: after }) : lang && lang !== label ? lang : null;
   return (
-    <figcaption className="flex min-h-10 items-center gap-3 border-b border-white/10 py-1 pl-4 pr-1.5">
+    <figcaption className="flex min-h-10 items-center gap-3 border-b border-line py-1 pl-4 pr-1.5">
       {children ?? (
         // the file's name comes first: on a phone, what's said about it goes on a line of its own rather than squeeze it
         <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 font-mono text-2xs text-code-ink">

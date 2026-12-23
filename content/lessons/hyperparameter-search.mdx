@@ -2,7 +2,7 @@ export const meta = {
   slug: "hyperparameter-search",
   title: "How to search for good hyperparameters",
   description:
-    "Learning rate, layer sizes, batch size: somebody has to choose them. Why picking at random beats a tidy grid, and why 59 tries goes a surprisingly long way.",
+    "Write a random search in a dozen lines, see why it beats a tidy grid, and work out how many tries are enough before you pay for them.",
   question: "How do you search for good settings without trying them all?",
   answer:
     "Pick settings at random inside sensible limits, train a small model with each, and keep the best. It beats a tidy grid because only a few settings usually matter and random picks try more values of those. Then stop the bad runs early.",
@@ -12,34 +12,19 @@ export const meta = {
     "pick learning rates on the right scale",
   ],
   template: "build",
-  myth: "A grid is thorough, so it’s the safe choice.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Hyperparameter search",
   cover: { art: "shares", tone: "rose", title: "Searching settings", kicker: "59 tries go a long way" },
 };
 
-<Story when="2017" source="Google’s paper, Bayesian Optimization for a Better Dessert" href="https://research.google.com/pubs/archive/46507.pdf">
-A team at Google had a program for tuning AI models. To show people in other trades what it was good for, they gave it a recipe for chocolate chip cookies. It suggested the amounts, people baked them, and volunteers at the office marked each one, eating about 13 half-cookies a head.
-
-It took 144 recipes and more than a hundred thousand cookies. The best one in California scored between “very good” and “excellent”, with much less sugar than the classic recipe. In Pittsburgh, the winners had cayenne pepper in them.
-</Story>
-
-Nobody could have baked every possible cookie. You’re in the same position each time you train a network. Somebody has to choose the learning rate, the sizes of the layers and the size of a batch before it starts. They’re called **hyperparameters**: the settings that training doesn’t set for you.
-
-<Guess
-  question="Say one combination of settings in 20 is good, and you can’t tell which from the outside. You try them at random. How many tries before you’re 95% sure of having hit a good one?"
-  min={1}
-  max={500}
-  start={250}
-  answer={59}
-  explain="Each try misses 19 times in 20. Miss 59 times in a row and you’ve been unlucky: the chance is 0.95 multiplied by itself 59 times, just under 5%. It makes no difference how many settings there are, or how many combinations. Only how rare the good ones are."
-/>
+The learning rate, the size of each layer and the size of a batch all have to be chosen before training starts. They’re called **hyperparameters**: the settings that training doesn’t set for you. **Random search** is the simplest good way to choose them. Pick settings at random inside sensible limits, train with each, and keep the best.
 
 ## Every try is a whole training run
 
-Here’s what you’re looking for, on the small network that writes dinosaur names. We tried seven learning rates with five sizes of **embedding**, the list of numbers that stands for each letter, and trained all 35.
+Here’s what a search is looking for. Our small model writes names one letter at a time, and learns how from [1,280 dinosaur names](/lessons/dinosaurs.txt) out of the Paleobiology Database. We tried seven learning rates with five sizes of **embedding**, the list of numbers that stands for each letter, and trained all 35.
 
 <Grid
   label="How much better than knowing nothing"
@@ -58,48 +43,14 @@ Here’s what you’re looking for, on the small network that writes dinosaur na
       digits: 1,
     },
   ]}
-  caption="Learning rate along the top, numbers for each letter down the side. 0 is no better than a blind guess, which scores 3.30. Bottom right, big steps have made it worse than that."
-  source="400 steps each, scored on 128 names kept back for choosing"
+  caption="Learning rate along the top, numbers for each letter down the side. 0 is no better than a blind guess, which scores 3.30. Bottom right, big steps have made it worse than that. We gave each run 400 steps and scored it on 128 names kept back for choosing."
 />
 
 There’s a good patch, and a cliff right next to it. You don’t get to see this map in real life. Every square costs a training run, and if one run takes a day, you’ll never colour it in.
 
-## Random search beats a tidy grid
+## Write a random search in a dozen lines
 
-The obvious plan is a **grid search**: pick three values for each setting and try every combination. The other plan is **random search**, which is like throwing darts. Nine tries each:
-
-<Grid
-  label="Nine tries, two ways"
-  grids={[
-    { name: "Grid: 3 learning rates", as: "pixels", rows: [[0,0,0,0,0,0,0,0,0],[0,1,0,0,1,0,0,1,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,1,0,0,1,0,0,1,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,1,0,0,1,0,0,1,0],[0,0,0,0,0,0,0,0,0]] },
-    { name: "Random: 9 of them", as: "pixels", rows: [[0,0,0,0,0,1,0,0,0],[0,1,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,1,0],[0,0,0,1,0,0,0,0,0],[0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,0,0],[0,0,1,0,0,0,0,0,0],[0,0,0,0,1,0,0,0,0]] },
-  ]}
-  caption="Learning rate runs left to right, something else runs top to bottom. If the something else hardly matters, the grid has tried three things three times over. The darts have tried nine."
-/>
-
-With two settings that both matter, a grid does fine. On our map it did slightly better than the darts. The trouble starts when you add more. James Bergstra and Yoshua Bengio showed in 2012 that in most problems only a few settings count, and you don’t know which ones beforehand.
-
-So we ran it again with five settings: the two above, and three that turned out to do almost nothing. A grid with only two values of each is already 32 runs.
-
-<LineChart
-  label="The best score found so far"
-  series={[
-    { name: "random", data: [[1,2.508],[2,2.141],[3,2.064],[4,2.024],[6,1.985],[8,1.964],[10,1.951],[12,1.942],[16,1.931],[20,1.922],[24,1.917],[28,1.912],[32,1.909]] },
-    { name: "grid", data: [[1,2.18],[2,2.084],[3,2.051],[4,2.032],[6,2.011],[8,2.0],[10,1.994],[12,1.991],[16,1.986],[20,1.983],[24,1.98],[28,1.978],[32,1.975]] },
-  ]}
-  x="tries"
-  y="loss, lower is better"
-  digits={1}
-  from={1.8}
-  to={2.6}
-  note={{ at: 8, text: "8 random tries beat all 32 in the grid" }}
-  caption="A single dart is a worse bet than a single point of the grid. By the eighth, random has gone past the best the grid will ever find."
-  source="our runs: all 32 of the grid, and draws from 120 random ones, averaged over thousands of orders"
-/>
-
-## Write a random search yourself
-
-First the examples, and a function that takes two settings and gives back a score. We pick on one set of names (the **validation set**) and leave the usual hidden ones alone, because you mustn’t choose with the exam paper. When you’ve chosen, score the winner on the hidden ones, once. The best of many tries usually looks a little better than it is.
+First the examples, and a function that takes two settings and gives back a score. That function is all a search needs to know about your model.
 
 ```python file=score.py mark=16
 import keras
@@ -129,6 +80,8 @@ def score(rate, size):
     return model.evaluate(*check, batch_size=512, verbose=0)
 ```
 
+It scores each try on a **validation set**, `check`, which is a tenth of the names. The last tenth, the ones the course uses for its final scores, isn’t touched here, because you mustn’t choose with the exam paper. When you’ve chosen, score the winner on those, once. The best of many tries usually looks a little better than it is.
+
 Then the search, and it’s hardly anything:
 
 ```python file=search.py after=score.py mark=4
@@ -156,13 +109,47 @@ loss  rate    size
 3.10  0.0002  3
 ```
 
-The lit line is the one people get wrong. A learning rate of 0.001 is as different from 0.01 as 0.01 is from 0.1, so you pick the power of ten at random. That’s called searching on a **log scale**. Pick the rate itself evenly between 0.0001 and 0.3, and nine tries in ten land above 0.03, where our map is falling off its cliff.
+The best of the eight has a learning rate of 0.0064 and seven numbers for each letter. The two with a rate of 0.0002 barely learned at all.
 
-<Key>Try settings at random. The few that matter get a new value every time, and you don’t have to know which they are.</Key>
+The marked line is the one people get wrong. A learning rate of 0.001 is as different from 0.01 as 0.01 is from 0.1, so you pick the power of ten at random. That’s called searching on a **log scale**. Pick the rate itself evenly between 0.0001 and 0.3, and nine tries in ten land above 0.03, where our map is falling off its cliff. In a hundred tries between 0.0001 and 0.1, about one would land below 0.001. Picking the power of ten puts 33 there.
 
-## How many tries are enough?
+## Why random search beats a tidy grid
 
-It depends on how fussy you are. This is for “one combination in 20 will do”.
+The obvious plan is a **grid search**: pick three values for each setting and try every combination. It looks thorough, because it’s tidy. Random search looks like throwing darts. Nine tries each:
+
+<Grid
+  label="Nine tries, two ways"
+  grids={[
+    { name: "Grid: 3 learning rates", as: "pixels", rows: [[0,0,0,0,0,0,0,0,0],[0,1,0,0,1,0,0,1,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,1,0,0,1,0,0,1,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,1,0,0,1,0,0,1,0],[0,0,0,0,0,0,0,0,0]] },
+    { name: "Random: 9 of them", as: "pixels", rows: [[0,0,0,0,0,1,0,0,0],[0,1,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,1,0],[0,0,0,1,0,0,0,0,0],[0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,0,0],[0,0,1,0,0,0,0,0,0],[0,0,0,0,1,0,0,0,0]] },
+  ]}
+  caption="Learning rate runs left to right, something else runs top to bottom. If the something else hardly matters, the grid has tried three things three times over. The darts have tried nine."
+/>
+
+With two settings that both matter, a grid does fine. On our map it did slightly better than the darts. The trouble starts when you add more. Usually only a few settings matter much, and you don’t know which ones beforehand.
+
+So we ran it again with five settings: the two above, and three that turned out to do almost nothing. A grid with only two values of each is already 32 runs.
+
+<LineChart
+  label="The best score found so far"
+  series={[
+    { name: "random", data: [[1,2.508],[2,2.141],[3,2.064],[4,2.024],[6,1.985],[8,1.964],[10,1.951],[12,1.942],[16,1.931],[20,1.922],[24,1.917],[28,1.912],[32,1.909]] },
+    { name: "grid", data: [[1,2.18],[2,2.084],[3,2.051],[4,2.032],[6,2.011],[8,2.0],[10,1.994],[12,1.991],[16,1.986],[20,1.983],[24,1.98],[28,1.978],[32,1.975]] },
+  ]}
+  x="tries"
+  y="loss, lower is better"
+  digits={1}
+  from={1.8}
+  to={2.6}
+  note={{ at: 8, text: "8 random tries beat all 32 in the grid" }}
+  caption="A single dart is a worse bet than a single point of the grid. By the eighth, random has gone past the best the grid will ever find. These are our runs: all 32 of the grid, and draws from 120 random ones, averaged over thousands of orders."
+/>
+
+Those 32 runs tried two learning rates, sixteen times each. Every random try had a new one. That’s the whole reason it wins, and you don’t have to know which setting matters for it to work. Bigger grids don’t help: three values for each of seven settings is 2,187 runs, and still only three learning rates. Keep grids for one setting, or for two when you want a picture to show somebody.
+
+## Work out how many tries are enough
+
+It depends on how fussy you are. Say one combination in 20 would do. Each random try misses 19 times in 20, so the chance of missing 59 times in a row is 0.95 multiplied by itself 59 times, which is just under 5%. After 59 tries you’re 95% sure of having hit a good one. It makes no difference how many settings there are, only how rare the good combinations are.
 
 <Slope
   label="Chance of having found a good one"
@@ -176,32 +163,10 @@ It depends on how fussy you are. This is for “one combination in 20 will do”
   caption="Twenty tries gets you to about 64%. Past 60, you’re paying a lot for a little. If you want the best 1 in 100, you’ll need five times as many."
 />
 
-You can also make each try cheaper. Start 32 runs, stop after a short while, drop the worse half, let the rest go on for longer, and drop half again. With our 120 random runs, that found settings just as good for less than a third of the training. It’s called **successive halving**, and it works because the losers mostly look like losers early on.
+You can also make each try cheaper. Start 32 runs, stop after a short while, drop the worse half, let the rest go on for longer, and drop half again. It’s called **successive halving**, and it works because the losers mostly look like losers early on. With our 120 random runs, it found settings just as good for less than a third of the training.
 
-Google’s cookie program did something cleverer. It used the marks so far to guess which recipe would be worth baking next. That pays off when a try is expensive, and a hundred-odd batches of cookies is expensive. It’s called **Bayesian optimization**, and libraries such as Optuna and KerasTuner will do something like it for you.
+When a single try is really expensive, use the scores so far to guess which settings are worth trying next. That’s **Bayesian optimization**. Google once tuned a recipe for chocolate chip cookies with it, because every try had to be baked and eaten. Libraries such as [Optuna](https://optuna.org) and [KerasTuner](https://keras.io/keras_tuner/getting_started/) will do something like it for you.
 
-<Mistake title="“A grid is thorough, so it’s the safe choice.”">
-It looks thorough, because it’s tidy. Ours made 32 runs and tried two learning rates, sixteen times each. Three values for each of seven settings is 2,187 runs, and still only three learning rates. A grid is fine for one setting, or for two when you want a picture to show somebody.
-</Mistake>
+If there’s only time to tune one thing, make it the learning rate. It’s often the setting that matters most, and on our map it is. And write every try down as you go, with its settings and its score, the bad ones too. In a month somebody will ask why you didn’t use a bigger batch, and you’d like to have an answer that isn’t another week of runs.
 
-<AtWork>
-If there’s only time to tune one thing, make it the learning rate. Bengio’s own advice to people training networks says it’s often the single most important setting, and our map agrees.
-
-Write every try down as you go, with its settings and its score, the bad ones too. In a month somebody will ask why you didn’t use a bigger batch, and you’d like to have an answer that isn’t another week of runs.
-</AtWork>
-
-<Quiz
-  question="A colleague’s search picks learning rates evenly between 0.0001 and 0.1, and has done 100 runs. About how many of them had a rate below 0.001?"
-  options={["About 33", "About 10", "About 1"]}
-  answer={2}
-  explain="The stretch from 0.0001 to 0.001 is less than a hundredth of the way to 0.1, so about one dart lands there. If the good rates were small, the search has barely looked. Picking the power of ten would have put 33 there."
-/>
-
-<Sources>
-- Greg Kochanski, Daniel Golovin and others, [Bayesian Optimization for a Better Dessert](https://research.google.com/pubs/archive/46507.pdf) (2017): the cookies, the tasters and the 144 recipes.
-- James Bergstra and Yoshua Bengio, [Random Search for Hyper-Parameter Optimization](https://www.jmlr.org/papers/volume13/bergstra12a/bergstra12a.pdf) (2012): why random beats a grid, and the picture ours is based on.
-- Yoshua Bengio, [Practical recommendations for gradient-based training of deep architectures](https://arxiv.org/abs/1206.5533) (2012): learning rate first, and picking on a log scale.
-- Liam Li and others, [A System for Massively Parallel Hyperparameter Tuning](https://arxiv.org/abs/1810.05934) (2020): halving, and stopping the losers early.
-- KerasTuner, [getting started](https://keras.io/keras_tuner/getting_started/), and [Optuna](https://optuna.org): the same thing, ready made.
-- The names are from the [Paleobiology Database](https://paleobiodb.org), CC BY 4.0. All the training runs are ours.
-</Sources>
+A search only tunes the network you give it. It can’t tell you that the examples are misleading, or that a good score came from a shortcut. For that you have to open the model and look at what it learned, and it helps to start with one small enough to read.

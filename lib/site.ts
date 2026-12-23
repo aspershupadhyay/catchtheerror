@@ -19,7 +19,7 @@ export const CHANNELS = [
 /** The places in the menu. */
 export const NAV: readonly Link[] = data.nav;
 
-/** The bottom of every page: who we are, everywhere else to go, and the small print. */
-export const FOOTER: { note: string; links: readonly Link[]; fine: string } = data.footer;
+/** The bottom of every page: who we are, and everywhere else to go. */
+export const FOOTER: { note: string; links: readonly Link[] } = data.footer;
 
 export const absolute = (path = "/") => new URL(path, SITE.url).toString();

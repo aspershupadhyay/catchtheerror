@@ -2,7 +2,7 @@ export const meta = {
   slug: "pytorch-workflow",
   title: "Build a complete PyTorch project, from data to results",
   description:
-    "One complete program in four short files: a text file goes in, a network trains in seconds, new dinosaurs come out. Copy it and change it for your own data.",
+    "Four short files take you from a list of names to a trained network that writes new ones. Copy them, then change them for your own data.",
   question: "What does tensor code look like from raw data to an answer?",
   answer:
     "Turn the raw data into numbers and hide some of it. Describe the network. Then loop: take a batch, guess, measure the loss, go backwards, take a step, and check the hidden part now and then. Save it, load it somewhere else and use it.",
@@ -12,32 +12,17 @@ export const meta = {
     "test the whole machine on one batch before you trust it",
   ],
   template: "build",
-  myth: "The network is where all the work is.",
-  minutes: 7,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Full workflow",
   cover: { art: "route", tone: "lilac", title: "text to names", kicker: "one whole program, four files" },
 };
 
-<Story when="February 2003" source="A Neural Probabilistic Language Model" href="https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf">
-Yoshua Bengio and three colleagues in Montreal had a network that guessed the next word. Each word became a short list of numbers, the lists were laid end to end, one hidden layer looked at them all, and out came a chance for every word it knew.
+A **PyTorch workflow** has the same parts whatever you’re building: data, a network, a training loop, and a program that uses the result. Here’s one complete and small enough to read in a sitting. A list of dinosaur names goes in, a network with 3,571 parameters trains in seconds on an ordinary computer, and new names come out.
 
-They gave it 14 million words of news. It read them through five times, and that took about three weeks on 40 processors. It beat the best counting they could do by 8%.
-</Story>
-
-You have the same network. It’s been cut down to letters and dinosaurs, 3,571 numbers in all, and on one processor it trains in seconds. This is the whole program, from a text file to new names.
-
-<Guess
-  question="Each step shows the network 256 examples. The best we ever got by counting was 2.020. How many steps until it beats that?"
-  min={0}
-  max={2000}
-  start={1000}
-  answer={125}
-  explain="About 125. By then it has seen 32,000 examples, which is just over twice through the file. The other 1,875 steps are for the last fifth of a point."
-/>
-
-## The program in four files, one job each
+## Give each file one job
 
 <Blocks
   label="The whole program"
@@ -55,7 +40,11 @@ You have the same network. It’s been cut down to letters and dinosaurs, 3,571 
   caption="The loop in the middle is train.py. Swap the names for photos or prices and the picture stays the same."
 />
 
-First, the text becomes tensors. If you copy one file, copy this one, because the `hidden` line is what makes every later number mean something. At work, `seen` is called the training set and `hidden` the validation set.
+To follow along, save [dinosaurs.txt](/lessons/dinosaurs.txt) and the four files in one folder. The names are from the Paleobiology Database.
+
+## Turn the data into tensors, and hide some of it
+
+If you copy one file, copy this one. The `hidden` line puts every tenth name away before anything else happens, and that’s what makes every later number mean something. At work, `seen` is called the **training set** and `hidden` the **validation set**.
 
 ```python file=data.py mark=18
 import torch
@@ -89,7 +78,9 @@ aardonyx [[0, 0, 0], [0, 0, 1], [0, 1, 1]] [1, 1, 18]
 
 Always print one example and read it. *Aardonyx* starts with nothing, nothing, nothing, then an A. After one A comes another. After two comes R, which is 18. That’s right.
 
-Then the network. You’ve met every line of it.
+## Describe the network, then train it
+
+The network is the shortest file. Each comment is the shape that comes out of that line.
 
 ```python file=model.py
 from torch import nn
@@ -104,9 +95,7 @@ def make():
     )
 ```
 
-## Train the network
-
-Five lines do the work: pick, guess and measure, clear, go back, step. Everything around them is for looking.
+In the training loop, five lines do the work: pick a batch, guess and measure, clear the old gradients, go back, step. Everything around them is for looking. `AdamW` is the [optimizer](/learn/ai/optimizers), the part that decides how far each parameter moves.
 
 ```python file=train.py mark=17-21
 import torch
@@ -143,6 +132,29 @@ torch.save(model.state_dict(), "names.pt")
 2000 1.80
 ```
 
+Every 500 steps it scores itself on the hidden names, with the recording turned off. The [loss](/learn/ai/loss) there ends at 1.80, where the best that plain counting managed was 2.020. It got past that after about 125 steps, by which time it had been just over twice through the names. The rest of the run was for the last fifth of a point.
+
+`slower` shrinks the [learning rate](/learn/ai/learning-rate) to nothing by the last step, so the network settles instead of rattling about. With other seeds we got between 1.79 and 1.82.
+
+The batch is what makes it fast. We timed one pass through all 14,451 examples, called an **epoch**, changing nothing but how many go through together.
+
+<Bars
+  label="One pass through the names, in seconds"
+  best="low"
+  rows={[
+    { label: "one at a time", value: 11.71 },
+    { label: "16 at a time", value: 0.71 },
+    { label: "256 at a time", value: 0.07 },
+  ]}
+  digits={2}
+  note="165 times faster, on the same processor, doing the same multiplications."
+  caption="Python spends its time setting up each call, so give each call more to do."
+/>
+
+## Tell learning from overfitting
+
+Watch both scores, the one on names it trains on and the one on names it has never seen.
+
 <LineChart
   label="The run, checked every 50 steps"
   series={[
@@ -153,15 +165,17 @@ torch.save(model.state_dict(), "names.pt")
   y="loss"
   from={1.4}
   to={3.4}
-  note={{ at: 125, text: "Past 2.020, the best that counting did" }}
-  caption="The gap between the lines is what it has learned about these particular names and can’t use on new ones. That’s overfitting, and it’s growing slowly. If the top line turned upwards you’d stop there, which is called early stopping."
+  note={{ at: 125, text: "Past 2.020, the best that simple counting did" }}
+  caption="At step 500 the two scores are 0.12 apart. By step 2,000 it’s 0.22."
 />
 
-The same network got 1.86 in [A layer of neurons](/learn/ai/layer-of-neurons). Here it trains for longer, and `slower` shrinks the [learning rate](/learn/ai/learning-rate) to nothing by the last step, so it settles instead of rattling about. With other seeds we got between 1.79 and 1.82.
+Both fall, and the gap between them grows. The gap is what the network has learned about these particular names and can’t use on new ones, and that’s called **overfitting**. A little is normal. The sign to act on is the hidden score turning upwards while the other keeps falling: from there on it’s only memorising. Stop at the lowest point, which is called **early stopping**.
 
-## Load the saved network and write new names
+If you only ever measured on the names it trained on, you’d report 1.58 and never know.
 
-This would normally be another program on another machine, weeks later. It knows nothing about the training. It needs the shape of the network, from `model.py`, and the file of numbers, which PyTorch calls a `state_dict`.
+## Load the saved network and use it
+
+This would normally be another program on another machine, weeks later. It knows nothing about the training. It needs the shape of the network, from `model.py`, and the file of numbers, which PyTorch calls a `state_dict`. The last line of `train.py` saved it.
 
 ```python file=write.py mark=6
 import torch
@@ -198,51 +212,14 @@ ypbulrinia
 0 were in the file
 ```
 
-*Borgomasaurus* could have a museum. *Ypbulrinia* needs work: with only three letters to look back on, it can’t remember how it started. We let it write 2,000 names, and nine of them were real. That’s mostly memory: in six tries like that, 46 of its 49 real names were ones it had trained on.
+*Borgomasaurus* is convincing. *Ypbulrinia* isn’t: with only three letters to look back on, it can’t remember how it started. Read what comes out as well as the score. We let it write 2,000 names and nine of them were real, and that’s mostly memory. In six tries like that, 46 of its 49 real names were ones it had trained on.
 
-<Key>Numbers, network, loss, step, check. Hide some data before you do anything else, and look at what comes out at both ends.</Key>
+## Test the whole thing on one batch first
 
-<Mistake title="“The network is where all the work is.”">
-It gets the diagrams and the prizes, so you’d think so. Count the lines. Here `model.py` has 10, and the other three files have more than 60 between them. And when 20 people who build these were asked [what goes wrong most](/learn/ai/tensor-shapes), the top answer was data that hadn’t been prepared properly.
-</Mistake>
+Before you train on everything, train on one batch of 32 and nothing else. The network should learn it almost by heart. Ours went from 3.31 to 0.10 in a hundred steps. (It can’t reach zero, because a few of the 32 have the same three letters before and different ones after.)
 
-## Why batches make training so fast
+If yours gets stuck, there’s a bug, and more data or a bigger network won’t fix it. Stuck at about 2.4, for example, it knows which letters are common in that batch and nothing else, so the three letters going in aren’t getting through to the scores. You’ve found that out in ten seconds instead of tomorrow morning.
 
-We measured one pass through all 14,451 examples, called an **epoch**, changing nothing but how many go through together.
+The test has one blind spot. If the letters are lined up with the wrong answers, the network learns the scrambled batch by heart too. Ours did. For that you have to print an example and read it.
 
-<Bars
-  label="One pass through the names, in seconds"
-  best="low"
-  rows={[
-    { label: "one at a time", value: 11.71 },
-    { label: "16 at a time", value: 0.71 },
-    { label: "256 at a time", value: 0.07 },
-  ]}
-  digits={2}
-  note="165 times faster, on the same processor, doing the same multiplications."
-  caption="That’s what tensors are for. Python spends its time setting up each call, so give each call more to do."
-/>
-
-<AtWork>
-Before you train on everything, train on one batch of 32 and nothing else. The network should learn it almost by heart. Ours went from 3.31 to 0.10 in a hundred steps. If yours can’t do that, there’s a bug, and more data won’t fix it. You’ve found out in ten seconds instead of tomorrow morning.
-
-(Why 0.10 and not zero? A few of the 32 examples have the same three letters before and different ones after. Nobody could get both right.)
-</AtWork>
-
-<Quiz
-  question="You try the one-batch test and the loss gets stuck at 2.4. What do you do?"
-  options={[
-    "Train on the full data, since it obviously needs more examples",
-    "Make the network bigger",
-    "Look for a bug that stops the letters reaching the scores",
-  ]}
-  answer={2}
-  explain="A network with 3,571 numbers can memorise 32 examples. Stuck at about 2.4, it knows which letters are common in that batch and nothing else, so the three letters going in aren’t getting through. The test won’t catch letters lined up with the wrong answers: ours learned a scrambled batch by heart too. For that, print an example and read it."
-/>
-
-<Sources>
-- Yoshua Bengio, Réjean Ducharme, Pascal Vincent and Christian Jauvin, [A Neural Probabilistic Language Model](https://www.jmlr.org/papers/volume3/bengio03a/bengio03a.pdf) (2003): the design, the 14 million words, and three weeks on 40 processors.
-- Andrej Karpathy, [A Recipe for Training Neural Networks](https://karpathy.github.io/2019/04/25/recipe/) (2019): overfitting a single batch first.
-- PyTorch, [Saving and loading models](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html): state_dict, and why you save the numbers and not the object.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The scores and timings are ours, on one core.
-</Sources>
+One part of this wouldn’t survive bigger data. `data.py` cuts up the names with a loop inside a loop, one example at a time, and the timings above show how slow one at a time can be. The same windows can be cut in a single line.

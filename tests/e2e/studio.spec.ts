@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import snapshot from "../../content/snapshot.json";
+import { SKETCHES } from "../../lib/content-schema";
+import { BLOCKS } from "../../lib/lesson-rules";
 
 // The studio's screens, with its API answered here from the real library (the Worker isn't running under these
 // tests; its logic has unit tests in tests/unit/studio.test.ts). Checks that each screen renders what the library
@@ -98,8 +100,8 @@ test.describe("the studio", () => {
     await page.getByRole("textbox", { name: "Lesson text (Markdown with blocks)" }).fill("Too short now.");
     await expect(rules.getByText("Fix").first()).toBeVisible();
     // the building blocks insert their snippets
-    await page.getByRole("button", { name: "+ Check question" }).click();
-    await expect(page.getByRole("textbox", { name: "Lesson text (Markdown with blocks)" })).toHaveValue(/<Quiz/);
+    await page.getByRole("button", { name: `+ ${BLOCKS.find((b) => b.tag === "Bars")!.name}`, exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Lesson text (Markdown with blocks)" })).toHaveValue(/<Bars/);
   });
 
   test("course editor: the cover changes with the colour and drawing", async ({ page }) => {
@@ -142,14 +144,14 @@ test.describe("the studio", () => {
     await expect(page.getByText(/to fix ·/)).toBeVisible();
   });
 
-  test("lesson editor: a new lesson starts as an empty one of its kind, and the parts it needs are checked", async ({ page }) => {
+  test("lesson editor: a new lesson starts as an empty one of its kind, and changing the kind changes it", async ({ page }) => {
     await page.goto("/admin/lesson?course=web&part=1");
     const text = page.getByRole("textbox", { name: "Lesson text (Markdown with blocks)" });
     const kind = page.getByRole("combobox", { name: "Kind of lesson" });
-    await expect(text).toHaveValue(/<Story/);
+    await expect(text).toHaveValue(/^Say what the thing is/);
     const idea = await text.inputValue();
     await kind.click();
-    await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(3); // the played kind is written in code
+    await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(3);
     await page.getByRole("listbox").getByRole("option").nth(1).click();
     await expect(text).not.toHaveValue(idea);
     // once there are words of yours in it, changing the kind leaves them alone
@@ -161,11 +163,11 @@ test.describe("the studio", () => {
     await expect(page.getByRole("textbox", { name: "Afterwards, you can, 2" })).toBeVisible();
   });
 
-  test("course editor: its field, its animal, and what you can do at the end", async ({ page }) => {
+  test("course editor: its field, its drawing, and what you can do at the end", async ({ page }) => {
     await page.goto("/admin/course?slug=web");
     const web = snapshot.courses.web;
     await expect(page.getByRole("combobox", { name: "Field" })).toHaveText(snapshot.library.fields.find((f) => f.slug === web.field)!.title);
-    await expect(page.getByRole("textbox", { name: "Its animal" })).toHaveValue(web.dino);
+    await expect(page.getByRole("combobox", { name: "Its drawing", exact: true })).toHaveText(SKETCHES[web.sketch as keyof typeof SKETCHES]);
     await expect(page.getByRole("textbox", { name: "By the end, you can", exact: true })).toHaveValue(web.outcomes[0]);
     await expect(page.getByRole("textbox", { name: "What you need first" })).toHaveValue(web.start);
     await page.getByRole("textbox", { name: "By the end, you can", exact: true }).fill("x");

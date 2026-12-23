@@ -1,6 +1,6 @@
 # CURRICULUM.md
 
-How every course here is shaped, and the order they're meant to be taken in. The routes themselves (every layer,
+How every course here is shaped, and the order they're meant to be taken in. The routes themselves (every part,
 lesson and planned lesson, with the question each one answers) are data in `content/courses/<slug>.json`, so the site,
 the course pages and this file can't drift apart.
 
@@ -16,55 +16,46 @@ the course pages and this file can't drift apart.
 
 ## The shape of a course
 
-- **It says where it gets you.** Three to six outcomes, each finishing the sentence "You can…", and what you need before
-  lesson one. Only what the lessons teach.
-- **Parts are topics, named the way you'd look them up:** "Transformers", "Joining tables". A part can also carry a
-  `fault`, what you can't do until you've done it, and what goes wrong without it on a slip of paper (`says`). In the AI
-  course that's one small AI answering the same question worse or better all the way down.
-- **Nothing arrives before it's needed.** The maths turns up in the parts where the AI can't go on without it, never as
-  a course of its own at the start.
-- **Each part assumes only the ones above it.** Up to 16 parts of up to 16 lessons (`PLAN_LIMITS` in
-  `lib/content-schema.ts`). A side tunnel (`"side": true`) is worth digging but nothing below depends on it.
-- **On the page it's a hole in the ground.** Each part is a layer of rock that hides a skeleton (`dino`, drawn from its
-  spelling), with one bone for each lesson. Do them all and it stands up.
-- **Titles that make sense on their own.** A lesson's title names its topic and says what you'll get: "How softmax turns
-  scores into probabilities". 60 characters at most (`TITLE_MAX`), no bare jargon and no puns. The topic alone ("Softmax") is
-  its `short` title, for menus.
+- **It opens with what people came for.** The AI course starts with how a chatbot writes, not with the maths behind it. The
+  maths turns up in the parts that need it.
+- **Parts are topics, named the way you'd look them up:** “Attention and transformers”, “Joining tables”. Each has one line and a
+  drawing of the idea (`sketch`, one of `SKETCHES` in `lib/content-schema.ts`).
+- **Each part assumes only the ones above it.** Up to 16 parts of up to 16 lessons (`PLAN_LIMITS` in `lib/content-schema.ts`). An
+  optional part (`"side": true`) is worth doing but nothing below depends on it.
+- **On the page it's a contents list:** every lesson by name, with its minutes, numbered straight through the course.
+- **What you'll be able to do** (`outcomes`) and what you need first (`start`) are for search engines and AI assistants. The page
+  says what it is in one line and lists what's in it. Only claim what the lessons teach.
+- **Titles that make sense on their own.** A lesson's title names its topic and says what you'll get: “How softmax turns scores
+  into probabilities”. 60 characters at most (`TITLE_MAX`), no bare jargon and no puns. The topic alone (“Softmax”) is its
+  `short` title, for menus.
 
 ## The kinds of lesson
 
-A lesson is one of four kinds. Each is a fixed order of parts, so a new lesson is only new words. The kinds are data
-(`TEMPLATES` in `lib/lesson-rules.ts`), and the Studio, Claude and the tests all read the same list.
+The kind says what a lesson can't do without (`TEMPLATES` in `lib/lesson-rules.ts`). How it's taught depends on the subject:
+[docs/writing-lessons.md](docs/writing-lessons.md) has a way for each part of the course.
 
-| Kind | For | In this order |
-| ---- | --- | ------------- |
-| `idea` | How something works | A true story · your guess · watch it or try it · the one idea to keep · where you'd use it · a check question · sources |
-| `build` | Something the reader makes | A true story · your guess · code that runs, and what it prints · the one idea · where you'd use it · a check question · sources |
-| `case` | A real failure, taken apart | A true story · your guess · watch it · the one idea · what to do about it · a check question · sources |
-| `play` | A game built in code | The game, then short notes and sources |
+| Kind | For | It must have |
+| ---- | --- | ------------ |
+| `idea` | How something works | Something to look at or move |
+| `build` | Something the reader makes | Code that runs, and what it prints |
+| `case` | What goes wrong at work, and how to stop it | Something to look at or move |
 
-A fifth kind is one more entry in `TEMPLATES`. Nothing else needs to change.
+A new kind is one more entry in `TEMPLATES`. Nothing else needs to change.
 
 ## The rules for one lesson
 
-1. **Open with something that really happened,** with its date and a link to who says so. Never invent one.
-2. **The reader guesses before you explain.** The explanation comes after, and it's short.
-3. **One question.** A lesson is planned when its question is written. If the question doesn't make you curious, the
-   lesson isn't ready to be written. Ten minutes at most; if it runs longer, it's two lessons.
-4. **Answer it straight, too.** `answer` is the question answered in a sentence or two. It's one tap from the top of the
-   lesson, and it's what search engines and AI assistants quote.
-5. **Say what they'll be able to do** (`learn`), two to four things, and teach every one of them.
-6. **No word gets past you.** Explain it there and then, or link it to the glossary.
-7. **A source for every number,** at the end of the lesson. Numbers we can count ourselves are counted by the page.
-8. **Name the wrong idea.** The reasonable belief that happens to be false, and why it's easy to hold.
-9. **Say where it's used.** Somebody's real job, and the thing they'd do. If people who are good at this disagree, say so.
-10. **Fix mistakes in public.** Correct the lesson, change its `updated` date, and say what changed.
+1. **Start on the topic.** The first paragraph says what the thing is and what it does for you. Nothing comes before it.
+2. **Show it, then name it.** The proper word lands better once there's something for it to stick to.
+3. **One question.** A lesson is planned when its question is written. Ten minutes at most; if it runs longer, it's two lessons.
+4. **No boxes round the text.** No opening story, guess box, key idea, stamped myth, quiz or source list (`RETIRED`).
+5. **No word gets past you.** Explain it there and then, or link it to the glossary.
+6. **We're the source.** Numbers are measured by us or worked out on the page. Where a licence asks for a name, it gets one.
+7. **Tell people about the mistake they're about to make,** at the moment they'd make it.
+8. **Put the practical tip next to the idea it's about.** If people who are good at this disagree, say so.
+9. **End on what this still can't do,** so the next lesson has a reason to exist.
+10. **Fix mistakes in public.** Correct the lesson and change its `updated` date.
 
-`houseRules` in `lib/lesson-rules.ts` checks the ones a program can check, including example text nobody replaced. The
-Studio and Claude see the same list.
-
-How to write one, the voice, and what the small AI scores at each point of the AI course are in
-[docs/writing-lessons.md](docs/writing-lessons.md).
+`houseRules` in `lib/lesson-rules.ts` checks the ones a program can check. The Studio and Claude see the same list.
 
 ## The order
 
@@ -72,7 +63,7 @@ How to write one, the voice, and what the small AI scores at each point of the A
 How the web works ──┬──> Security for builders
    (start here)     └──> System design, plainly
 
-Python from zero ───┬──> AI from the ground up, once you write code in it
+Python from zero ───┬──> Build AI from scratch, once you write code in it
                     └──> SQL and databases
 
 Git without fear
@@ -81,7 +72,7 @@ Git without fear
 
 - **How the web works** comes first for most people: nearly everything else (security, system design, and much of
   building with AI) happens over the web.
-- **AI from the ground up** starts with no code at all. Knowing some Python helps from the second part on.
+- **Build AI from scratch** starts with no code at all. Knowing some Python helps from the second part on.
 - **Git without fear** stands alone.
 - **Security** and **System design** build on the web course; their lessons link back to it where it matters.
 
@@ -90,8 +81,7 @@ Git without fear
 Every course, part and planned lesson is in `content/courses/`, and [/learn](https://catchtheerror.com/learn) shows all of
 them with how many are ready, so this file doesn't repeat the counts.
 
-The AI course covers what paid AI research courses cover, in our own order and our own words, and it's free. Its first
-part is played: three fixes to a letter model that names dinosaurs.
+The AI course covers what paid AI research courses cover, in our own order and our own words, and it's free.
 
 ## Writing order
 
@@ -103,10 +93,7 @@ part is played: three fixes to a letter model that names dinosaurs.
 
 Use the Studio or Claude (docs/admin.md), or by hand:
 
-1. Write `content/lessons/<slug>.mdx` with its `meta` (title, description, question, answer, learn, template, myth, minutes,
-   level, published). `seo` is a different title for search results, and lessons hardly ever need one.
-2. In the course's file, replace the planned slot (`{ "planned", "question" }`) with the slug. The bone turns yellow.
+1. Write `content/lessons/<slug>.mdx` with its `meta` (title, description, question, answer, learn, template, minutes, level,
+   published). `seo` is a different title for search results, and lessons hardly ever need one.
+2. In the course's file, replace the planned slot (`{ "planned", "question" }`) with the slug.
 3. Link any new terms from `lib/glossary.ts`.
-
-A lesson you play also has `play` in its `meta`, which names a scene in `components/dig/game.ts`. Its words are in
-`content/game.json`, and the MDX is the notes under it.

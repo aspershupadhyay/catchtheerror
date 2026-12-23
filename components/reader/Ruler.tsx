@@ -1,9 +1,8 @@
 "use client";
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { play } from "./sound";
 
-// The ruler down the right edge: a tick every 10px, longer ticks where the lesson's sections start, a blue marker that
+// The ruler down the right edge: a tick every 10px, longer ticks where the lesson's sections start, a red marker that
 // snaps from tick to tick as you read, and the section names on hover. Clicking a tick glides there.
 const GAP = 10;
 
@@ -76,7 +75,6 @@ const Ruler = forwardRef<RulerHandle, { article: () => HTMLElement | null; away:
         const s = heads.get(i);
         const past = i < at;
         const go = () => {
-          play("click");
           onJump();
           glide(s ? s.y : (i / n) * room());
         };

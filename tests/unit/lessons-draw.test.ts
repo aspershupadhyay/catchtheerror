@@ -27,13 +27,14 @@ describe("every lesson draws", () => {
     const source = readFileSync(`${dir}/${slug}.mdx`, "utf8");
     const { default: Content } = await evaluate(source, { ...jsx, remarkPlugins: [remarkGfm], rehypePlugins: [rehypeRaised] });
     const html = renderToStaticMarkup(createElement(Content, { components: useMDXComponents() }));
-    expect(html).toContain('id="sources"');
+    // it opens with its own words: a paragraph, not a box, a heading or a picture
+    expect(html).toMatch(/^<p>/);
     expect(html).not.toMatch(/>(NaN|undefined|null|\[object Object\])</);
     expect(html).not.toMatch(/"(NaN|undefined)(%|px)?"/);
     // section addresses are used by the ruler and by links, so each can only be there once
     const ids = [...html.matchAll(/<h[23] id="([^"]*)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
-    // and every line of the outline at the top leads to one
+    // and every heading in the text made it onto the page
     expect(outlineOf(source).map(slugOf).filter((x) => !ids.includes(x))).toEqual([]);
   });
 });

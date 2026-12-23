@@ -2,7 +2,7 @@ export const meta = {
   slug: "inception-network",
   title: "How the Inception network sees several sizes at once",
   description:
-    "What if you can’t decide how big a network’s windows should be? Use three sizes at once. Then see the cheap trick that paid for it, and outlived it.",
+    "Windows of three sizes over the same maps, made affordable by squeezing first. Count what a layer costs, then build the block in PyTorch.",
   question: "What if a network looks at every size at once?",
   answer:
     "Then you don’t have to guess how big things will be. An Inception block slides small, medium and large windows over the same maps and lays the results side by side. That gets expensive, so it first squeezes the maps down with windows one pixel wide, and that squeeze is the part nearly everybody still uses.",
@@ -12,34 +12,17 @@ export const meta = {
     "build an Inception block in PyTorch",
   ],
   template: "idea",
-  myth: "It won because it looks at several sizes at once.",
-  minutes: 7,
+  minutes: 5,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Inception",
   cover: { art: "branch", tone: "lilac", title: "Inception", kicker: "every size at once" },
 };
 
-<Story when="17 September 2014" source="Going deeper with convolutions" href="https://arxiv.org/abs/1409.4842">
-A team at Google published the network that had just won the year’s biggest contest for naming what’s in a photo. It was 22 layers deep. The one that had won two years before was eight layers deep, and the paper says theirs had twelve times fewer numbers in it.
+The **Inception** network looks at a picture through small, medium and large windows at once, so nobody has to guess which size is right. That should cost a fortune in computing. It doesn’t, thanks to a squeeze with windows one pixel wide, and that squeeze turned out to be the part worth keeping.
 
-They’d called the design Inception. If you want to know why, turn to the back of the paper and look up reference number one.
-</Story>
-
-<Guess
-  question="What’s the very first reference in the paper?"
-  options={["A study of how the eye works", "A page on Know Your Meme", "Their own paper from the year before"]}
-  answer={1}
-  explain="“We need to go deeper”, the joke that came out of the film *Inception*. They’d looked it up on 15 September, and say so. It’s a proper reference, because that’s where the name came from."
-/>
-
-The joke is only half the story. It’s easy to say you’ll make a network deeper. The hard part is paying for it, because every extra layer costs computing. The **Inception** design looks at a picture at several sizes at once and still finds a way to spend less.
-
-## Use several window sizes at once
-
-When you built a [convolution](/learn/ai/convolutions), you had to pick the size of the window: 3 pixels across, or 5, or 7. Somebody chose those numbers. But a dog’s eye might be five pixels wide in one photo and fifty in the next.
-
-Inception’s answer is not to choose. Slide windows of several sizes over the same **feature maps** (one for each filter, also called channels), and lay everything they find side by side. The next layer can take its pick.
+Here’s one block of it. The same maps go into four paths, side by side.
 
 <Blocks
   label="One Inception block, the first of nine"
@@ -54,14 +37,22 @@ Inception’s answer is not to choose. Slide windows of several sizes over the s
     ],
     { name: "256 maps come out", note: "64 + 128 + 32 + 32, stacked up like a deck of cards. All of them are still 28 pixels across, so they fit." },
   ]}
-  caption="Tap a part. The sizes are the real ones, from the paper’s table. The whole network is nine of these with a few plain layers before them."
+  caption="Tap a part. These are the real sizes. The whole network is nine of these blocks with a few plain layers before them."
 />
+
+## Use several window sizes at once
+
+When you build a [convolution](/learn/ai/convolutions) you have to pick the size of the window: 3 pixels across, or 5, or 7. But a dog’s eye might be five pixels wide in one photo and fifty in the next.
+
+Inception doesn’t choose. It slides windows of several sizes over the same **feature maps** (one for each filter, also called **channels**) and lays everything they find side by side. The next layer takes its pick.
+
+Stacked up, that made a network 22 layers deep. It won 2014’s biggest contest for naming what’s in a photo, with twelve times fewer numbers in it than the eight-layer network that had won two years before. Every extra layer has to be paid for in computing, so the rest of this is about how they paid.
 
 ## What a 1 × 1 convolution does
 
-Three of those four ways start or end with a **1 × 1 convolution**, and it sounds like a mistake. A window one pixel wide can’t see an edge. It can’t see a neighbour. What’s it looking at?
+Every one of the four paths has a **1 × 1 convolution** in it, and that sounds like a mistake. A window one pixel wide can’t see an edge or a neighbour. What it can see is down through the stack.
 
-Down through the stack. At any one place in the picture there are 192 numbers, one from each map: a bit of edge, some yellow, no fur. A 1 × 1 filter adds those up with its own weights and gives you one number. Sixteen filters give you sixteen. So 192 opinions about that place become 16.
+At any one place in the picture there are 192 numbers, one from each map: a bit of edge, some yellow, no fur. A 1 × 1 filter adds those up with its own weights and gives you one number. Sixteen filters give you sixteen. So 192 opinions about that place become 16.
 
 <Combine
   label="Four maps become two, at one place"
@@ -76,7 +67,7 @@ You do lose something. But if two of the maps nearly always light up together, y
 
 ## How the squeeze makes it affordable
 
-Now count. A filter 5 pixels across over 192 maps has 5 × 5 × 192 numbers in it, and it has to do that many multiplications at each of the 784 places it stops. Here’s that block with and without the squeezing:
+Now count. A filter 5 pixels across over 192 maps has 5 × 5 × 192 numbers in it, which is 4,800. It does that many multiplications at each of the 784 places it stops. Here’s the whole block with and without the squeezing:
 
 ```python file=count.py mark=12-14
 from torch import nn
@@ -103,9 +94,9 @@ straight in: 387,072 numbers, 303 million sums
 squeezed: 163,328 numbers, 128 million sums
 ```
 
-Look at the 5 × 5s on their own. Straight in, 32 of them need 153,600 numbers. Squeeze to 16 maps first and it’s 15,872, and that includes the squeeze. Ten times less, for one extra line.
+Look at the 5 × 5s on their own. Straight in, 32 of them need 153,600 numbers. Squeeze to 16 maps first and it’s 15,872, and that includes the squeeze. That’s nearly ten times less, for one extra line. The windows that can see shapes have fewer maps to wade through.
 
-And as a block you can use:
+As a block you can use, it’s four paths and one line to join them:
 
 ```python file=block.py mark=14-17
 import torch
@@ -138,11 +129,11 @@ print(Inception()(x).shape)
 torch.Size([1, 256, 28, 28])
 ```
 
-<Key>A window one pixel wide can’t see shapes. It boils many maps down to a few, so that the windows that can see shapes have less to wade through.</Key>
+If a network of yours is too slow, do this count before you change anything. For each layer, multiply the height and width of what comes out by the numbers in its filters. Many tools call the result **MACs**, short for multiply-accumulates. Usually one or two layers do most of the work, and they’re rarely the ones with the most numbers in them: an early layer has a small filter and a huge picture to slide it over. Then put a squeeze in front of the most expensive one, halve its maps, train again and look at the score. If it hasn’t moved, halve them once more.
 
-## Does it work on real photos?
+## Squeezed first, it’s as good for a third of the work
 
-We built three small networks for [CIFAR-10’s photos](/learn/ai/cifar-10). They’re the same shape, with four of these blocks each, and what’s in the blocks is all that’s different. One lap of training, twice each.
+We built three small networks for [CIFAR-10’s photos](/learn/ai/cifar-10). They’re the same shape, with four blocks each, and what’s in the blocks is all that’s different.
 
 <DataTable
   cols={["In each block", "Million sums a photo", "Photos right"]}
@@ -152,35 +143,13 @@ We built three small networks for [CIFAR-10’s photos](/learn/ai/cifar-10). The
     ["The same, squeezed first", "25", "70%"],
   ]}
   mark={2}
-  caption="Every size at once was slightly better, and cost more. Squeezed first, it’s as good and does less than a third of the work."
+  caption="We trained each for one lap, twice. Every size at once was slightly better than 3 × 3 alone, and cost more. Squeezed first, it’s as good and does less than a third of the work."
 />
 
-<Mistake title="“It won because it looks at several sizes at once.”">
-It’s what everybody remembers, and it may be true. The authors weren’t sure. It’s “still questionable”, their paper says, whether the network is good for the reasons it was designed that way. We tried it on digits blown up and shrunk to five different sizes. A network with only small windows got 71%. One with a mixture got 81%. One with only large windows got 87%, and cost more than twice as much to run as the mixture.
-</Mistake>
+It’s natural to put Inception’s success down to the several sizes. That may be right, but even its authors said they weren’t sure. We tried it on digits blown up and shrunk to five different sizes. A network with only small windows got 71%, and one with a mixture got 81%. One with only large windows got 87%, and cost more than twice as much to run as the mixture. On that test, seeing far mattered more than having a choice.
 
-Look at what people kept. A year later the same group threw out the 5 × 5 windows and used two layers of 3 × 3 in their place, because two small windows in a row see as far as one big one and cost less. ResNet, which came out the same month and is still one of the most used image networks there is, has a single window size nearly all the way through. But in the version with 50 layers, 36 of its 53 convolutions are one pixel wide. Squeeze, look, unsqueeze, sixteen times over. A squeeze like that is called a **bottleneck**.
+Look at what people kept. A year later the same team dropped the 5 × 5 windows for two layers of 3 × 3, because two small windows in a row see as far as one big one and cost less. **ResNet**, still one of the most used image networks there is, has a single window size nearly all the way through. But in the version with 50 layers, 36 of its 53 convolutions are one pixel wide.
 
-<AtWork>
-If a network is too slow, count before you change anything. Print the sums for each layer: height × width of what comes out × numbers in the filters. Many tools call them MACs, short for multiply-accumulates. Usually one or two layers are doing most of the work, and they’re rarely the ones with the most numbers in them: an early layer has a small filter and a huge picture to slide it over.
+Its block squeezes, looks and unsqueezes, and the shape is called a **bottleneck**. Take a layer with 256 maps in, 256 filters and windows 3 across: 256 × 256 × 9, about 590,000 numbers. Squeeze to 64 maps, run 64 filters 3 across, then go back out to 256, and it’s about 70,000. That’s three layers in place of one, with eight times fewer numbers.
 
-Then try a squeeze in front of the most expensive one. Halve the maps, train again and look at the score. If it hasn’t moved, halve them once more.
-</AtWork>
-
-<Quiz
-  question="A layer takes 256 maps and has 256 filters, 3 across. You swap it for three layers: squeeze to 64 maps, 64 filters 3 across, then back out to 256. How many numbers has it got now?"
-  options={[
-    "More, because there are three layers",
-    "About the same",
-    "About 8 times fewer",
-  ]}
-  answer={2}
-  explain="Before: 256 × 256 × 9, about 590,000. After: 256 × 64, then 64 × 64 × 9, then 64 × 256, and that’s about 70,000. It’s the block that ResNet-50 is made of."
-/>
-
-<Sources>
-- Christian Szegedy and others, [Going deeper with convolutions](https://arxiv.org/abs/1409.4842) (2014): the block, its sizes, the twelve times, the doubt and the joke.
-- Min Lin, Qiang Chen and Shuicheng Yan, [Network In Network](https://arxiv.org/abs/1312.4400) (2013): where the one-pixel windows came from.
-- Christian Szegedy and others, [Rethinking the Inception Architecture](https://arxiv.org/abs/1512.00567) (December 2015): two 3 × 3s for a 5 × 5.
-- Kaiming He and others, [Deep Residual Learning](https://arxiv.org/abs/1512.03385) (December 2015): squeeze, look, unsqueeze. We counted the 36. The tests on photos and digits are ours.
-</Sources>
+A cheaper network still has everything to learn. Ours started from random numbers and needed all 50,000 photos to get to 70%. Most people with a job to do have a few hundred photos, and no clever block makes up for the rest.

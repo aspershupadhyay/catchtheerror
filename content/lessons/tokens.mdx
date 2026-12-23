@@ -1,8 +1,8 @@
 export const meta = {
   slug: "tokens",
-  title: "Tokens: the pieces of text an AI reads and charges for",
+  title: "Tokens: the pieces an AI cuts your words into",
   description:
-    "What a token is, how your text gets cut into them, and why the same paragraph costs four times as much in Burmese as in English. With a live cost tool.",
+    "How your words get cut up before a chatbot sees them, and what that does to its spelling and your bill. Work out what a request of your own would cost.",
   question: "What does a language model actually read, and why does that decide what you pay?",
   answer:
     "A token is a piece of text from a fixed list: a common word, or a chunk of a rarer one. Models read, remember and charge by the token. In English one token is about three quarters of a word.",
@@ -12,56 +12,53 @@ export const meta = {
     "work out how much text fits in a context window",
   ],
   template: "idea",
-  myth: "One token is one word.",
-  minutes: 6,
+  minutes: 5,
   level: "Starter",
   published: "2026-12-15",
-  updated: "2026-12-22",
+  updated: "2026-12-23",
   short: "Tokens",
   cover: { art: "pieces", tone: "sky", title: "Tokens", kicker: "how models read" },
 };
 
-<Story when="May 2023" source="Petrov and others, NeurIPS 2023" href="https://arxiv.org/abs/2305.15425">
-Four researchers took the same text in many languages and cut it up the way an AI model does before it reads. The words meant the same thing every time. In some languages the text came out up to 15 times longer, and AI companies charge by the length.
-</Story>
+A chatbot never sees the words you type. A small program cuts your message into pieces called **tokens**, swaps each piece for a number, and passes on the numbers. AI companies charge by the token, so the way your text gets cut decides what a request costs. It’s also why a model that can explain a contract may lose count of the r’s in “strawberry”.
 
-The AI wasn’t reading words. Before a language model sees anything you type, a small program called a **tokenizer** cuts it into pieces called **tokens**, and tokens are all it ever gets. You pay by the token, the model’s memory is measured in tokens, and when it can’t spell, tokens are usually why.
+## Text is cut into pieces, and each piece becomes a number
 
-<Guess
-  question="One paragraph is 33 tokens in English. How many is it in Burmese?"
-  min={20}
-  max={200}
-  start={40}
-  answer={134}
-  explain="We counted it ourselves: Article 1 of the Universal Declaration of Human Rights, cut up by o200k_base, one of OpenAI’s own tokenizers. It’s the same paragraph and four times the pieces."
-/>
-
-## See how a tokenizer cuts up text
-
-Here’s what that tokenizer does to four bits of text. Look at where the cuts land.
+The part of a chatbot that does the writing is called a **language model**. Here’s one sentence on its way in, and the second row is all the model gets.
 
 <Pieces
-  label="What the model gets"
+  label="One sentence, as you type it and as the model gets it"
+  rows={[
+    { cut: ["The", " largest", " dinosaur", " that", " ever", " lived", " was"], note: "7 tokens" },
+    { cut: ["976", "10574", "109752", "484", "4862", "18755", "673"], note: "7 numbers" },
+  ]}
+  caption="Cut by o200k_base, one of OpenAI’s own tokenizers. A space belongs to the word after it."
+/>
+
+The program that does the cutting is called a **tokenizer**. Its pieces come from a fixed list, the model’s **vocabulary**, and each number is a place in that list. This one has about 200,000 entries, and “ dinosaur”, with the space in front, is number 109,752 in every sentence anybody types. Each family of models has a tokenizer of its own, so another model may cut the same text differently.
+
+All seven words there are common enough to stay whole. A rarer word gets built out of parts.
+
+<Pieces
+  label="Where the cuts land"
   rows={[
     { cut: ["hello"], note: "1 token" },
     { cut: ["un", "bel", "ievable"], note: "3 tokens" },
-    { cut: ["The", " answer", " is", " in", " the", " foot", "notes"], note: "7 tokens" },
-    { cut: ["P", "ach", "y", "ce", "ph", "alos", "aurus"], note: "7 tokens, one dinosaur" },
+    { cut: ["The", " answer", " is", " in", " the", " foot", "notes"], note: "7 tokens, 6 words" },
+    { cut: ["P", "ach", "y", "ce", "ph", "alos", "aurus"], note: "7 tokens, 1 word" },
   ]}
-  caption="Cut by o200k_base. A space belongs to the word after it, and a common word stays whole."
+  caption="The same tokenizer. A piece can be a word, a part of a word or a single letter."
 />
 
-Then every piece is swapped for its number in the model’s fixed list, called its **vocabulary**. “The answer is in the footnotes” reaches the model as 976, 6052, 382, 306, 290, 6428, 38705. That’s all it sees.
+So if you count words to guess the size of a text, you’ll guess too low. In everyday English a token is about three quarters of a word, which makes 1,000 words around 1,300 tokens. Code, long numbers, names and many other languages take more.
 
-<Mistake title="“One token is one word.”">
-It’s close enough for a rough guess, and wrong on a bill. In English a token is about three quarters of a word, so 1,000 words is around 1,300 tokens. Code, long numbers, names and many other languages take more.
-</Mistake>
+## The list is made by merging the commonest pair
 
-## How the list of tokens is made
+Nobody chose those pieces. They came from counting. Take a pile of text and split it into single characters. Find the two neighbours that turn up together most often, and glue them into one piece everywhere they meet. Then count again and glue again, until the list is as long as you want it.
 
-The list comes from counting, like the letters in your first model. Start with single characters (real tokenizers start a step lower, with bytes, the units a computer stores letters in). Find the pair that turns up together most often and glue it together. Do that again and again until the list is as long as you want. It’s called **byte-pair encoding**.
+That’s **byte-pair encoding**. The name comes from bytes, the units a computer stores letters in, which is where the real ones start. Here are the first four rounds on five short words. If you don’t read code yet, go straight to what it prints: each line is one round.
 
-```python
+```python mark=17-19
 from collections import Counter
 
 def merge(tokens, pair):
@@ -84,24 +81,37 @@ for step in range(1, 5):
     print(f"merge {step}: {pair[0]!r} + {pair[1]!r} -> {words}")
 ```
 
-Run it and you get:
-
-```text
+```output
 merge 1: 'l' + 'o' -> [['lo', 'w'], ['lo', 'w', 'e', 'r'], ['lo', 'w', 'e', 's', 't'], ['s', 'lo', 'w'], ['s', 'lo', 'w', 'e', 'r']]
 merge 2: 'lo' + 'w' -> [['low'], ['low', 'e', 'r'], ['low', 'e', 's', 't'], ['s', 'low'], ['s', 'low', 'e', 'r']]
 merge 3: 'low' + 'e' -> [['low'], ['lowe', 'r'], ['lowe', 's', 't'], ['s', 'low'], ['s', 'lowe', 'r']]
 merge 4: 'lowe' + 'r' -> [['low'], ['lower'], ['lowe', 's', 't'], ['s', 'low'], ['s', 'lower']]
 ```
 
-Four rounds in, `lower` is one piece and `lowest` is still three. Text that’s common gets short codes, and text that’s rare gets chopped up.
+The three lit lines are the whole method: count the pairs, take the commonest, merge it. Nobody told the program that “low” is a word. It’s in all five, so it was glued together first. By round four `lower` is a single piece, and `lowest` still takes three.
 
-<Key>Text the tokenizer saw often takes few tokens. Rare words, code and many languages take more, and you pay for every one.</Key>
+Do that to a mountain of text for nearly 200,000 rounds and you have a real vocabulary. What people write often ends up short, and what they rarely write gets chopped up.
 
-## Why tokens make spelling hard
+## Why a model can miscount the r’s in “strawberry”
 
-Ask an older model how many r’s are in “strawberry” and it might say two. With a space in front, “ strawberry” is a single token: number 101830. There are no r’s in 101830. To get it right, the model has to have learned how that piece is spelled, or stop and write the letters out one by one. Newer models are far better at it, but they’re still reading pieces.
+Ask how many r’s are in “strawberry”, and this is what the model has to work from:
 
-## Some languages take four times as many tokens as English
+<Pieces
+  label="A question about spelling, with no letters in it"
+  rows={[
+    { cut: ["How", " many", " r", "’s", " are", " in", " strawberry", "?"], note: "8 tokens" },
+    { cut: ["5299", "1991", "428", "802", "553", "306", "101830", "30"], note: "8 numbers" },
+  ]}
+  caption="Cut by o200k_base. The whole word is one token."
+/>
+
+There are no r’s in 101830. To get the answer right, the model has to have learned how that piece is spelled, and an older one might tell you two. Newer models are far better at it, and they’re still reading pieces.
+
+You can help. Ask for the word spelled out first, with a space between the letters. That makes ten tokens, one for each letter, and now there’s something to count. The same trick helps when you ask for a word backwards.
+
+## Work out what a request costs, in any language
+
+The same paragraph comes out at a different length in every language. We took one in eight of them and counted.
 
 <Bars
   label="Tokens for one paragraph"
@@ -117,32 +127,17 @@ Ask an older model how many r’s are in “strawberry” and it might say two. 
   ]}
   from={0}
   digits={0}
-  caption="Article 1 of the Universal Declaration of Human Rights in eight languages. We counted it with o200k_base in December 2026. Another tokenizer would give other numbers."
+  caption="Article 1 of the Universal Declaration of Human Rights. We counted it with o200k_base in December 2026. Another tokenizer would give other numbers."
 />
 
-<AtWork>
-Anyone who pays for an AI model works in tokens. Before you launch something, count the tokens in a typical request, multiply by the price, and do it again in every language your customers write in. The most a model can read at once is its **context window**, and that’s counted in tokens too. A million tokens is about 750,000 English words, and a lot less Burmese.
-</AtWork>
+Burmese takes four times as many tokens as English to say the same thing. There was less of it in the text the list was made from, so fewer of its pieces are long.
 
-Put your own numbers in. The tool uses the English rate, so for another language, scale the answer up from the chart above. Prices change, so check the provider’s page first:
+If you build anything on top of a model, you pay for every token that goes in and every one that comes out. Say your app sends 2,000 English words and gets 500 back, and the model costs 3 dollars for a million tokens in and 15 for a million out. (We made those prices up. Your provider’s page has the real ones.) That’s 2,667 tokens in and 667 out, which comes to 1.8 cents. Do the same job in Burmese and it’s about 7 cents, at exactly the same price per token. Before you launch anything, count a typical request in every language your customers write in. You can try it here with your own numbers.
 
 <TokenCost />
 
-<Quiz
-  question="You translate a help page out of English. It says the same thing, but the AI bill goes up. Why?"
-  options={[
-    "Providers charge more for other languages",
-    "The tokenizer cuts that language into more pieces",
-    "The translation has more ideas in it",
-    "The model has to think harder",
-  ]}
-  answer={1}
-  explain="The price for a token is the same. There are just more of them, because that language turned up less when the tokenizer was being made."
-/>
+It works at the English rate, so for another language, scale the answer up from the chart.
 
-<Sources>
-- Petrov, La Malfa, Torr and Bibi, [Language Model Tokenizers Introduce Unfairness Between Languages](https://arxiv.org/abs/2305.15425) (NeurIPS 2023): the “up to 15 times”.
-- Sennrich, Haddow and Birch, [Neural Machine Translation of Rare Words with Subword Units](https://arxiv.org/abs/1508.07909) (ACL 2016): byte-pair encoding for language models.
-- OpenAI, [tiktoken](https://github.com/openai/tiktoken): the o200k_base tokenizer we counted with.
-- United Nations, [Universal Declaration of Human Rights](https://www.un.org/en/about-us/universal-declaration-of-human-rights): the paragraph. We took the other languages from the copies [Unicode](https://www.unicode.org/udhr/) keeps.
-</Sources>
+How much a model can read at once is counted in tokens too. That limit is its [context window](/learn/ai/context-windows), and one of a million tokens holds about 750,000 words of English, or a quarter as much in Burmese.
+
+A tokenizer understands none of this. It turns “The largest dinosaur that ever lived was” into seven numbers and stops. Something still has to read those seven and work out what the eighth should be.

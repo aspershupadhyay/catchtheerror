@@ -2,7 +2,7 @@ export const meta = {
   slug: "kubernetes",
   title: "What Kubernetes does, and when you need it",
   description:
-    "Kubernetes keeps your model running by comparing what you asked for with what’s there. We killed a copy of our AI on a real cluster and timed what happened.",
+    "Ask for three copies of a model in one file, kill one, and time what happens next. Then decide whether you need Kubernetes at all.",
   question: "Who restarts your model at three in the morning?",
   answer:
     "A program that never sleeps. You tell Kubernetes what you want, such as three copies of your model, and it keeps comparing that with what’s running. When a copy dies it starts another, and it doesn’t send that one any questions until it says it’s ready.",
@@ -12,31 +12,15 @@ export const meta = {
     "decide if you need it at all",
   ],
   template: "idea",
-  myth: "With Kubernetes, your app can’t go down.",
-  minutes: 6,
+  minutes: 4,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Kubernetes",
   cover: { art: "network", tone: "rose", title: "Kubernetes", kicker: "always three, even at 3 a.m." },
 };
 
-<Story when="July 2016" source="Google, who ran the servers" href="https://cloud.google.com/blog/products/containers-kubernetes/bringing-pokemon-go-to-life-on-google-cloud">
-The people behind Pokémon GO had worked out how many players to expect. In case it went mad, they’d also planned for five times that. Then they opened in Australia and New Zealand, and within 15 minutes they were far past what they’d expected.
-
-It ended up at fifty times the plan. Google gave the game tens of thousands of processor cores, and before it opened in Japan they made room for more than a thousand extra machines, with people playing the whole time.
-</Story>
-
-Nobody starts that many copies of a program by hand, and nobody has to. The game ran on **Kubernetes**, a program whose job is to run other programs, on as many machines as you give it. You probably won’t get fifty times the crowd. What you’ll get is a crash at three in the morning, and it deals with that the same way.
-
-<Guess
-  question="We put one copy of our AI on Kubernetes and asked it ten questions a second. Then we killed it, without warning, and touched nothing. How many seconds until it was answering again?"
-  min={0}
-  max={120}
-  start={60}
-  answer={7}
-  unit=" seconds"
-  explain="It noticed the crash and started the program again in about two. The other five were our own program waking up. No alarm, no phone call, and nobody had to know."
-/>
+We killed a running copy of our model without warning, and seven seconds later it was answering again, with nobody touching anything. **Kubernetes** had noticed and started another one. It’s a program that runs your programs, on as many machines as you give it, and its whole job is to keep things the way you asked for them.
 
 ## You say what you want, and it keeps checking
 
@@ -87,7 +71,9 @@ spec:
             limits: {memory: 128Mi}
 ```
 
-It says: run three copies of the [image](/learn/ai/docker-containers) we built. Each one is promised a tenth of a processor core (`100m`) and 64 MB of memory, and is killed if it goes over 128 MB. The other lit lines are the ones people leave out. A program that’s started isn’t always ready, and a model that takes a minute to load would spend that minute failing everyone. So Kubernetes asks `/health` every two seconds and sends it nobody until it answers. That’s a **readiness probe**. (The questions are shared out by a second, shorter object, a **Service**. There’s one in [the last project](/learn/ai/project-ship-it).)
+It says: run three copies of `names-api:1`, an [image](/learn/ai/docker-containers) that holds a small model for writing names and the API in front of it. Each one is promised a tenth of a processor core (`100m`) and 64 MB of memory, and is killed if it goes over 128 MB.
+
+The marked lines at the end are the ones people leave out. A program that’s started isn’t always ready, and a model that takes a minute to load would spend that minute failing everyone. So Kubernetes asks `/health` every two seconds and sends it nobody until it answers. That’s a **readiness probe**. (The questions are shared out by a second, shorter object, a **Service**. There’s one in [the last project](/learn/ai/project-ship-it).)
 
 ```console
 $ kubectl apply -f names.yaml
@@ -103,6 +89,8 @@ That’s from a real cluster running version 1.37. Its machines are containers o
 
 ## What happens when a copy dies
 
+With one copy, everybody waits. Of the seven seconds that took, Kubernetes used about two to notice the crash and start the program again. The other five were our own program waking up. With three copies, two of them carry on:
+
 <Schedule
   label="One of three dies"
   unit="s"
@@ -112,10 +100,10 @@ That’s from a real cluster running version 1.37. Its machines are containers o
     { name: "Copy 2", spans: [{ from: 0, to: 6.1 }, { from: 6.1, to: 11.1, is: "bad", says: "dead" }, { from: 11.1, to: 19.7, is: "wait", says: "waking up" }, { from: 19.7, to: 30, is: "key", says: "answering" }] },
     { name: "Copy 3", spans: [{ from: 0, to: 30, says: "answering" }] },
   ]}
-  caption="Measured on our cluster, on a busy machine. It’s a different run from the one in the question, and it took 14 seconds, not 7. The kill is at 6 seconds. Copies 1 and 3 take all the questions until copy 2 is back."
+  caption="Measured on our cluster, on a busy machine. It’s a different run from the one with a single copy, and it took 14 seconds where that took 7. The kill is at 6 seconds. Copies 1 and 3 take all the questions until copy 2 is back."
 />
 
-What did the people asking see? That depends on how many copies there were to begin with. We ran it three times.
+What people see depends on how many copies there were to begin with. We asked ten questions a second and ran it three times.
 
 <Knob
   label="How many questions got an answer"
@@ -129,14 +117,16 @@ What did the people asking see? That depends on how many copies there were to be
   y="% answered in that second"
   from={0}
   to={105}
-  caption="One copy recovers and two copies carry on. That’s the biggest step on the slider."
+  caption="One copy recovers and two copies carry on. Going from one to two is what helps most."
 />
 
-<Key>You tell Kubernetes how things should be, and it keeps closing the gap between that and how they are.</Key>
+## It can restart a program and it can’t fix one
 
-<Mistake title="“With Kubernetes, your app can’t go down.”">
-It can restart a program. It can’t fix one. If yours crashes because of a bug, the new copy has the same bug. We killed the same pod twice within a minute. The first time it was restarted after about 2 seconds, and the second time after 13. It leaves longer each time, up to five minutes, and calls that `CrashLoopBackOff`. If you see that word, stop looking at Kubernetes and look at your program.
-</Mistake>
+If yours crashes because of a bug, the new copy has the same bug. We killed the same pod twice within a minute. The first time it was restarted after about 2 seconds, and the second time after 13. It leaves longer each time, up to five minutes, and calls that `CrashLoopBackOff`. If you see that word, stop looking at Kubernetes and look at your program.
+
+For a model, the usual reason is memory. A copy that keeps dying with exit code 137 and no error message has nearly always run out. It loads, it goes over the `memory` limit in the file, and the system kills it before it can say anything. We gave a container 128 MB and loaded an 800 MB model. It printed “loading the model”, and that was all. `kubectl describe pod` will say `OOMKilled`, which is out of memory. And `kubectl logs --previous` shows you what the copy that died was saying. Without `--previous` you get the new one’s log, and the new one is fine.
+
+It can’t judge your model either. Suppose a new version answers `/health` happily, and every name it writes is “aaaaaaa”. Kubernetes does nothing at all. You asked for three copies that answer `/health`, and it has them.
 
 ## When you don’t need Kubernetes
 
@@ -146,29 +136,6 @@ Kubernetes was made for many programs on many machines. It’s a lot to learn an
 $ docker run -d --restart unless-stopped names-api:1
 ```
 
-What that doesn’t give you is a second machine. When the whole server goes, there’s nobody left to restart anything. That’s the point where Kubernetes starts to pay, and it’s what the [next lesson](/learn/ai/running-a-cluster) tests.
+What that doesn’t give you is a second machine. When the whole server goes, there’s nobody left to restart anything, and that’s the point where Kubernetes starts to pay.
 
-<AtWork>
-A model that keeps dying with exit code 137 and no error message has nearly always run out of memory. It loads, it goes over the `memory` limit in the file, and the system kills it before it can say anything. We gave a container 128 MB and loaded an 800 MB model. It printed “loading the model”, and that was all.
-
-`kubectl describe pod` will say `OOMKilled`, which is out of memory. And `kubectl logs --previous` shows you what the copy that died was saying. Without `--previous` you get the new one’s log, and the new one is fine.
-</AtWork>
-
-<Quiz
-  question="A new version of your model has a fault: /health answers happily, but every name it writes is “aaaaaaa”. What does Kubernetes do?"
-  options={[
-    "Restarts it, because it’s broken",
-    "Goes back to the version before",
-    "Nothing at all",
-  ]}
-  answer={2}
-  explain="You asked for three copies that answer /health, and it has them. It has no idea what a good name looks like. Knowing whether the answers are any good is a separate job, and it’s yours."
-/>
-
-<Sources>
-- Google Cloud, [Bringing Pokémon GO to life](https://cloud.google.com/blog/products/containers-kubernetes/bringing-pokemon-go-to-life-on-google-cloud) (2016): the 15 minutes, the fifty times, and the extra thousand machines.
-- Kubernetes, [Controllers](https://kubernetes.io/docs/concepts/architecture/controller/): the loop, and the thermostat.
-- Kubernetes, [Pod lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/): readiness, restarts, and the longer waits between them.
-- Docker, [Start containers automatically](https://docs.docker.com/engine/containers/start-containers-automatically/): restarting without Kubernetes.
-- The crashes are ours: k3s 1.37 with four machines, each a container on one computer.
-</Sources>
+A lost machine is a harder case than anything on this page. A crash gets noticed in seconds, because the machine under it is still there to report it. A machine that’s lost power reports nothing. And one of the machines that could go is the one Kubernetes itself runs on.

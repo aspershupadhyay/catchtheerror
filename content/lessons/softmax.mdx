@@ -2,7 +2,7 @@ export const meta = {
   slug: "softmax",
   title: "How softmax turns scores into probabilities",
   description:
-    "The step that gives an AI’s scores a total of 100%. Do it by hand, see what temperature does to the result, and avoid the overflow that fills a run with NaN.",
+    "The step between a model’s raw scores and the chances it picks from. Do it by hand, see what temperature does to it, and avoid the overflow that prints NaN.",
   question: "How does a model turn a list of raw scores into chances that add up to 100%?",
   answer:
     "Softmax raises e to the power of each score, then divides each result by the total. The results are all positive and add up to 100%, so a model can treat them as the chance of each next word.",
@@ -12,33 +12,27 @@ export const meta = {
     "avoid the overflow that fills a training run with NaN",
   ],
   template: "idea",
-  myth: "The biggest score just wins.",
-  minutes: 6,
+  minutes: 4,
   level: "Starter",
   published: "2026-12-17",
-  updated: "2026-12-22",
+  updated: "2026-12-23",
   short: "Softmax",
   cover: { art: "shares", tone: "sky", title: "Softmax", kicker: "scores into chances" },
 };
 
-<Story when="20 February 2024" source="OpenAI’s own report" href="https://status.openai.com/incidents/ssg8fh7sfyz3">
-For several hours, ChatGPT started answering people in nonsense. Sentences began normally and then slid into words that didn’t belong together.
+A model’s raw answer is a list of scores, one for each thing that could come next, and a score can be anything: 3.2, 1.6, minus a half. **Softmax** turns that list into chances. Every result is positive, the highest score still comes first, and together they make exactly 100%.
 
-OpenAI explained it afterwards. The model picks each word from a list of chances, and a bug on some of its graphics cards had made it choose slightly wrong numbers. Slightly wrong numbers gave wrong words, all the way down the page.
-</Story>
+The scores have a name of their own: <Term id="logit">logits</Term>. You’ll meet that word in every library and every paper.
 
-So where does that list of chances come from? A model doesn’t start with chances. For every word it knows it works out a score, called a <Term id="logit">logit</Term>, and a score can be anything: 3.2, 1.6, minus a half. **Softmax** is the step that turns scores into chances.
+## Dividing by the total isn’t enough
 
-<Guess
-  question="“The cat sat on the…” The model gives mat a score of 3.2 and moon minus 0.5. What chance does moon get?"
-  options={["None. It lost.", "A small one", "Less than zero"]}
-  answer={1}
-  explain="About 1.6%. Softmax never rules anything out, it only makes it unlikely. Roughly once in 60 tries, the cat sits on the moon."
-/>
+Take “The cat sat on the…” and four of the words that could follow. The scores are made up for this page. Mat gets 3.2, floor 2.1, sofa 1.6 and moon minus 0.5.
+
+The obvious way to share out 100% is to add the scores up and divide each one by the total. They add up to 6.4, so mat gets 50%, floor 33% and sofa 25%. That’s 108% already, and moon gets minus 8%. A chance below zero means nothing. Something has to make every score positive first, and keep them in the same order.
 
 ## Softmax in two steps: stretch, then share
 
-First, raise the number e (about 2.718) to the power of each score. Everything comes out positive, and the gaps stretch: a score one point higher ends up about 2.7 times as big. Then add those up and divide each one by the total, so they share 100% between them.
+First, raise the number *e*, which is about 2.718, to the power of each score. Whatever the score was, the result is positive. The gaps stretch as well: a score that’s one point higher ends up about 2.7 times as big. Then do what we tried before: add the results up, and divide each one by the total.
 
 <DataTable
   cols={["Next word", "Score", "e to the score", "Chance"]}
@@ -51,10 +45,10 @@ First, raise the number e (about 2.718) to the power of each score. Everything c
   bar={3}
   mark={0}
   total={["Total", "", "38.26", "100%"]}
-  caption="Four of the model’s scores for the next word. The scores are made up for the example; the maths is exact."
+  caption="Mat’s chance is 24.53 ÷ 38.26, which is 64.1%. Moon’s is 0.61 ÷ 38.26."
 />
 
-As a formula, each word’s chance is its own stretched score divided by all of them added together:
+Moon keeps 1.6%. Softmax never rules anything out, it only makes it unlikely, so roughly once in 60 tries the cat sits on the moon. As a formula, it’s the sum you just did:
 
 <Formula
   tex="p_i = \frac{\class{k1}{e^{z_i}}}{\class{k2}{\sum_j e^{z_j}}}"
@@ -64,17 +58,17 @@ As a formula, each word’s chance is its own stretched score divided by all of 
   ]}
 />
 
-<Key>Softmax doesn’t pick a winner. It gives every option a share, and something else decides what to do with the shares.</Key>
+Here’s one more to do by hand. Three words score 2, 2 and 0. *e*² is about 7.39 and *e*⁰ is 1, so the total is 15.78. The first two get 7.39 ÷ 15.78, or 46.8% each, and the third gets the last 6.3%.
 
-<Mistake title="“The biggest score just wins.”">
-Only if you ask for that. The model can take the top word every time, or it can roll a dice that’s weighted by the chances. Most chatbots roll the dice, which is why you can ask the same thing twice and get two answers.
-</Mistake>
+The name makes people think the biggest score wins. It doesn’t. Softmax hands out shares, and something after it decides what to do with them. A program can take the top word every time, or [draw one by chance](/learn/ai/sampling), which is what most chatbots do.
 
-## What temperature does to the chances
+## Temperature decides how far ahead the favourite is
 
-Before softmax, many models divide every score by a number called the <Term id="temperature">temperature</Term>. Below 1, the gaps grow and the favourite takes a bigger share, until near 0 it takes everything. Above 1, they shrink and the outsiders get a look in. Drag it:
+Before softmax, many models divide every score by a number called the <Term id="temperature">temperature</Term>. Below 1, the gaps grow and the favourite takes a bigger share, until near 0 it takes everything. Above 1, they shrink and the outsiders catch up.
 
 <TemperatureDial words={["mat", "floor", "sofa", "moon"]} scores={[3.2, 2.1, 1.6, -0.5]} />
+
+Try 0.3 and then 3. Mat goes from 97% down to 39%, on the same four scores, and it stays in front the whole way.
 
 <LineChart
   label="Chance as the temperature changes"
@@ -90,9 +84,11 @@ Before softmax, many models divide every score by a number called the <Term id="
   caption="The four scores from the table, worked out at every temperature from 0.1 to 3."
 />
 
-## Write softmax in PyTorch and by hand
+If you call a model through an API, temperature is one of the settings you’ll be given. For pulling dates out of invoices, turn it right down, because you want the same answer every time. For twenty ideas for a name, turn it up.
 
-Two lines in PyTorch, where `dim=0` means share out along the list. The second tab does it by hand, where `np.exp` raises e to the power of each score, and it shows a trick that keeps the sum from breaking.
+## In code, take away the largest score first
+
+It’s one line in PyTorch, where `dim=0` means share out along the list. The second tab does it by hand, and its lit line is the trick that keeps the sum from breaking.
 
 <CodeTabs>
 
@@ -123,25 +119,8 @@ print(probs.round(3))
 
 </CodeTabs>
 
-Why take away the largest score first? Because e grows so fast that big scores break the arithmetic. A normal 64-bit number can’t hold anything past about e⁷⁰⁹, and the 32-bit ones PyTorch normally uses stop at about e⁸⁸. So a score of 1,000 becomes infinity, and infinity divided by infinity is “not a number”, which prints as NaN. Only the gaps between scores matter, so moving them all down together changes nothing and keeps every number small.
+*e* grows so fast that big scores break the arithmetic. A normal 64-bit number can’t hold anything past about *e*⁷⁰⁹, and the 32-bit ones PyTorch normally uses stop at about *e*⁸⁸. A score of 1,000 becomes infinity, and infinity divided by infinity is “not a number”, which prints as NaN. From there it spreads to everything it touches.
 
-<AtWork>
-If you call a model through an API, temperature is one of the settings you’ll be given. For pulling dates out of invoices, turn it right down: you want the same answer every time. For twenty ideas for a name, turn it up.
+Only the gaps between scores matter, so you can take the same amount off all of them and the chances stay the same. Take off the largest, and the biggest number you ever raise *e* to is 0. PyTorch’s own softmax copes with big scores by itself. When you write it yourself and your training run fills up with NaN, look here first.
 
-If you build models that choose between options, softmax is usually the last step, and forgetting to take away the largest score is a well-known way to fill your training run with NaNs.
-</AtWork>
-
-<Quiz
-  question="A model scores three words 2, 2 and 0. What does softmax give the first word?"
-  options={["50%", "Just under 50%", "100%", "33%"]}
-  answer={1}
-  explain="e² ≈ 7.39 for each of the first two and e⁰ = 1 for the third. 7.39 ÷ (7.39 + 7.39 + 1) ≈ 46.8%: the two tied words split almost everything, and the third still keeps a small share."
-/>
-
-<Sources>
-- OpenAI, [Unexpected responses from ChatGPT](https://status.openai.com/incidents/ssg8fh7sfyz3) (2024): what went wrong on 20 February, in their words.
-- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning, section 6.2.2.3: Softmax units](https://www.deeplearningbook.org/contents/mlp.html) (2016): the definition of softmax and why models use it to choose among options.
-- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning, section 4.1: Overflow and underflow](https://www.deeplearningbook.org/contents/numerical.html) (2016): why subtracting the largest score keeps softmax from overflowing.
-- Geoffrey Hinton, Oriol Vinyals and Jeff Dean, [Distilling the Knowledge in a Neural Network](https://arxiv.org/abs/1503.02531) (2015): dividing scores by a temperature to soften the chances.
-- PyTorch, [torch.nn.functional.softmax](https://pytorch.org/docs/stable/generated/torch.nn.functional.softmax.html): the function used in the code above.
-</Sources>
+Softmax will turn any scores into tidy chances, including the scores of a model that knows nothing. If the next word turns out to be “moon”, this one gave it 1.6%, and it ought to lose marks for that. To say how many, you need a way to measure surprise.

@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
 import { Choose, Tool } from "../parts";
 
 export type Head = { name: string; rows: number[][] };
 
 /** Tap a word to see which words it looks at, and how much. Each row of `rows` is one word's shares of the others. */
-export function Attend({ label, words, heads, start = 0, source, caption }: { label: string; words: string[]; heads: Head[]; start?: number; source?: string; caption?: ReactNode }) {
+export function Attend({ label, words, heads, start = 0, credit, caption }: { label: string; words: string[]; heads: Head[]; start?: number; credit?: string; caption?: ReactNode }) {
   for (const h of heads) if (h.rows.length !== words.length || h.rows.some((r) => r.length !== words.length)) throw new Error(`<Attend>: "${h.name}" needs ${words.length} rows of ${words.length}`);
   const [at, setAt] = useState(start);
   const [head, setHead] = useState(0);
@@ -21,7 +21,7 @@ export function Attend({ label, words, heads, start = 0, source, caption }: { la
     .slice(0, 3)
     .filter((x) => x.v >= 0.03);
   return (
-    <Tool label={label} className="attend" caption={caption || source ? <>{caption}{source ? <span className="src">Source: {source}</span> : null}</> : null}>
+    <Tool label={label} className="attend" caption={caption} credit={credit}>
       {heads.length > 1 ? <Choose label={t.pick} options={heads.map((h) => h.name)} at={head} onPick={setHead} /> : null}
       <div className="attend-words" role="group" aria-label={t.words}>
         {words.map((w, i) => (

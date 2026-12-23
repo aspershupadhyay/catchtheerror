@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import snapshot from "../../content/snapshot.json" with { type: "json" };
-import dig from "../../content/dig.json" with { type: "json" };
+import copy from "../../content/words.json" with { type: "json" };
 import plan from "../../content/courses/ai.json" with { type: "json" };
 import site from "../../content/site.json" with { type: "json" };
 
@@ -40,7 +40,7 @@ test("theme: the choice survives a reload and applies before paint", async ({ pa
   // set by the inline script in <head>, before React runs
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe("rgb(80, 73, 102)"); // the sand at night
+  expect(bg).toBe("rgb(21, 21, 20)"); // the page at night
   await pick("Auto", 1); // dark -> system
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
 });
@@ -62,85 +62,42 @@ test("keyboard: the skip link is the first stop and jumps to the content", async
   await expect(skip).toBeFocused();
 });
 
-const ready = (m: (typeof plan.modules)[number]) => m.lessons.filter((l) => typeof l === "string").length;
+const lessons = plan.modules.flatMap((m) => m.lessons);
 
-test("the course: every layer and every lesson, saying which are ready", async ({ page }) => {
+test("the course: every part and every lesson in order, numbered straight through", async ({ page }) => {
   await page.goto("/learn/ai");
-  const layers = page.locator(".layer");
-  await expect(layers).toHaveCount(plan.modules.length);
-  await expect(layers.locator("details li")).toHaveCount(plan.modules.flatMap((m) => m.lessons).length);
-  // only a written lesson is a link; the rest say so
-  await expect(layers.locator("details li a")).toHaveCount(plan.modules.reduce((n, m) => n + ready(m), 0));
-  const last = layers.last();
-  await expect(last.locator("details")).not.toHaveAttribute("open", /.*/);
-  await last.locator("summary").click();
-  await expect(last.locator("details li").first()).toBeVisible();
-  const unwritten = plan.modules.reduce((n, m) => n + m.lessons.length - ready(m), 0);
-  await expect(layers.locator("details li").filter({ hasText: dig.course.planned })).toHaveCount(unwritten);
-});
-
-test("a course that isn't written yet says so on every lesson", async ({ page }) => {
-  await page.goto("/learn/python");
-  const lessons = page.locator(".layer details li");
-  const n = await lessons.count();
-  expect(n).toBeGreaterThan(5);
-  await expect(lessons.filter({ hasText: dig.course.planned })).toHaveCount(n);
-  await expect(lessons.locator("a")).toHaveCount(0);
-});
-
-test("the course: the list at the top goes to a part and opens it", async ({ page }) => {
-  await page.goto("/learn/ai");
-  const parts = page.locator(".layer-list a");
+  const parts = page.locator(".toc > section");
   await expect(parts).toHaveCount(plan.modules.length);
-  const k = 8;
-  await parts.nth(k).click();
-  const layer = page.locator(`#layer-${k + 1}`);
-  await expect(layer.locator("details")).toHaveAttribute("open", /.*/);
-  await expect(layer.getByRole("heading", { name: plan.modules[k].title })).toBeInViewport();
+  const rows = page.locator(".toc-rows > li");
+  await expect(rows).toHaveCount(lessons.length);
+  await expect(rows.locator("i")).toHaveText(lessons.map((_, i) => String(i + 1)));
+  // only a written lesson is a link; the rest say so
+  await expect(rows.locator("a")).toHaveCount(lessons.filter((l) => typeof l === "string").length);
+  await expect(rows.filter({ hasText: copy.course.planned })).toHaveCount(lessons.filter((l) => typeof l !== "string").length);
 });
 
-test("the course: the button at the top goes to the next lesson you haven't done", async ({ page }) => {
+test("the course: a lesson you've read has a tick, and the button goes to the next one", async ({ page }) => {
+  const [first, second] = lessons as string[];
   await page.goto("/learn/ai");
-  const next = page.locator(".sky .go");
-  await expect(next).toHaveText(dig.course.start);
-  await expect(next).toHaveAttribute("href", "/learn/ai/counting-letters");
-  await page.evaluate(() => localStorage.setItem("cte:done", JSON.stringify(["counting-letters"])));
+  const go = page.locator(".course-top .go");
+  await expect(go).toHaveAttribute("href", `/learn/ai/${first}`);
+  await page.evaluate((s) => localStorage.setItem("cte:done", JSON.stringify([s])), first);
   await page.reload();
-  await expect(next).toHaveText(dig.course.next.replace("{title}", snapshot.lessons["what-comes-next"].title));
-  await next.click();
-  await expect(page).toHaveURL(/\/learn\/ai\/what-comes-next$/);
-});
-
-test("the course: a bone is its lesson", async ({ page, isMobile }) => {
-  test.skip(isMobile, "touch lights a bone's lesson first; the list has the links");
-  await page.goto("/learn/ai");
-  const layer = page.locator("#layer-1");
-  await layer.scrollIntoViewIfNeeded();
-  const cv = layer.locator("canvas");
-  await expect.poll(() => cv.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(300);
-  // sweep the skeleton until the pointer is on a bone
-  const box = (await cv.boundingBox())!;
-  let found = false;
-  for (let y = 0.2; y < 1 && !found; y += 0.08)
-    for (let x = 0.1; x < 0.95 && !found; x += 0.05) {
-      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
-      found = await layer.locator("details li.hot").count().then(Boolean);
-    }
-  expect(found).toBe(true);
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect(page).toHaveURL(/\/learn\/ai\/(counting-letters|what-comes-next|how-far-back)$/);
+  await expect(page.locator(".toc-rows > li").first().locator(".tick")).toBeVisible();
+  await expect(page.locator(".toc-rows .tick")).toHaveCount(1);
+  await go.click();
+  await expect(page).toHaveURL(new RegExp(`/${second}$`));
 });
 
 test("words: typing keeps the ones that match, and an address opens on its word", async ({ page }) => {
   await page.goto("/glossary#token");
   await expect(page.locator("#token")).toBeInViewport();
-  const words = page.locator(".words li:visible");
+  const words = page.locator(".terms > li:visible");
   const all = await words.count();
-  await page.getByRole("searchbox", { name: dig.words.find }).fill("nameserver qq");
+  await page.getByRole("searchbox", { name: copy.words.find }).fill("nameserver qq");
   await expect(words).toHaveCount(0);
-  await expect(page.getByRole("status")).toHaveText(dig.words.none);
-  await page.getByRole("searchbox", { name: dig.words.find }).fill("domain name");
+  await expect(page.getByRole("status")).toHaveText(copy.words.none);
+  await page.getByRole("searchbox", { name: copy.words.find }).fill("domain name");
   await expect(page.locator("#dns")).toBeVisible();
   expect(await words.count()).toBeLessThan(all);
 });
@@ -155,28 +112,19 @@ test("menu: the three places, with the one you're in marked", async ({ page }) =
   await expect(menu.getByRole("link", { name: "Courses" })).toHaveAttribute("aria-current", "page");
 });
 
-test("footer: where the names come from, and the channels open in a new tab", async ({ page }) => {
+test("footer: everywhere else to go, and the channels open in a new tab", async ({ page }) => {
   await page.goto("/about");
+  // the licence of the names our small model learns from asks for this
+  await expect(page.locator("main")).toContainText("Paleobiology Database");
   const footer = page.locator("footer").last();
-  await expect(footer).toContainText("Paleobiology Database");
   await expect(footer.getByRole("link", { name: "Every course" })).toHaveAttribute("href", "/learn");
   const yt = footer.getByRole("link", { name: /YouTube/ });
   await expect(yt).toHaveAttribute("target", "_blank");
   await expect(yt).toHaveAttribute("rel", /noopener/);
 });
 
-test("lesson kit: one question at the end, code tabs switch, the dial recalculates", async ({ page, isMobile }) => {
+test("lesson kit: code tabs switch, the dial recalculates", async ({ page, isMobile }) => {
   await page.goto("/learn/ai/softmax");
-
-  // the last question can't be checked until something's picked, then says which was right and why
-  const quiz = page.locator("form.quiz");
-  await expect(quiz.getByRole("button", { name: "Check answer" })).toBeDisabled();
-  await quiz.getByText("100%", { exact: true }).click();
-  await quiz.getByRole("button", { name: "Check answer" }).click();
-  await expect(quiz.getByText("Not quite.")).toBeVisible();
-  await quiz.getByText("Just under 50%").click();
-  await quiz.getByRole("button", { name: "Check answer" }).click();
-  await expect(quiz.getByText("Correct.")).toBeVisible();
 
   // code tabs, by mouse and by keyboard
   const tabs = page.getByRole("tablist", { name: "Versions of this example" });
@@ -189,7 +137,7 @@ test("lesson kit: one question at the end, code tabs switch, the dial recalculat
   }
 
   // the temperature dial: the same maths as the table, at any temperature
-  const dial = page.getByRole("region", { name: "Temperature dial" });
+  const dial = page.locator(".calc").filter({ has: page.getByLabel("Temperature") }).first();
   await expect(dial.getByText("64.1%")).toBeVisible();
   await dial.getByLabel("Temperature").fill("0.5");
   await expect(dial.getByText("86.8%")).toBeVisible();
@@ -200,7 +148,7 @@ test("lesson kit: formulas are real maths, charts carry their numbers for screen
   await page.goto("/learn/ai/softmax");
   await expect(page.locator(".formula math")).toHaveCount(1);
   await expect(page.locator(".formula annotation")).toContainText("\\frac");
-  const table = page.locator(".kit-figure .sr-only table");
+  const table = page.locator(".fig table");
   await expect(table.first()).toContainText("64.1");
   // a marked line and line numbers that aren't part of the copied text
   await expect(page.locator(".code .line.mark").first()).toContainText("torch.softmax");

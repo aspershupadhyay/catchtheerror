@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import copy from "@/content/dig.json";
-import { fill } from "@/lib/dig/words";
+import copy from "@/content/words.json";
+import { fill } from "@/lib/words";
 import { domain } from "@/lib/mdx/kit";
 import { along, Tool } from "../parts";
 
@@ -35,7 +35,7 @@ function apart(spots: { x: number; y: number; name: string }[]) {
 const FLIP = 74;
 
 /** Things placed so that alike ones are close: words, pictures, songs. Tap one to see what's nearest. */
-export function Space({ label, points, groups = [], near = 3, source, caption }: { label: string; points: Place[]; /** what each colour stands for */ groups?: string[]; near?: number; source?: string; caption?: ReactNode }) {
+export function Space({ label, points, groups = [], near = 3, credit, caption }: { label: string; points: Place[]; /** what each colour stands for */ groups?: string[]; near?: number; credit?: string; caption?: ReactNode }) {
   const [at, setAt] = useState(-1);
   const t = copy.kit.space;
   const xs = points.map((p) => p.at[0]);
@@ -59,7 +59,7 @@ export function Space({ label, points, groups = [], near = 3, source, caption }:
         .slice(0, near)
     : [];
   return (
-    <Tool label={label} className="space" caption={caption || source ? <>{caption}{source ? <span className="src">Source: {source}</span> : null}</> : null}>
+    <Tool label={label} className="space" caption={caption} credit={credit}>
       <div className="space-in">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {closest.map(({ p, i }) => (

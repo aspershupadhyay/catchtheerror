@@ -2,7 +2,7 @@ export const meta = {
   slug: "project-ship-it",
   title: "Project: put a model online and keep it running",
   description:
-    "Take the dinosaur-names AI from a folder on a laptop to a running service: tested, packed, released in steps, swapped for a better one, and taken back.",
+    "Take a small model from a folder on a laptop to a running service: tested, packed, released in steps, swapped for a better one, and taken back.",
   question: "Can you put a model online and keep it there?",
   answer:
     "Yes, in six steps: give every model the same shape, put it behind an API with a few tests, pack it in an image, run three copies, let the next version in beside them for a few people, then move everyone over. Before any of it matters, check that you can go back.",
@@ -12,28 +12,15 @@ export const meta = {
     "do the same with a model and a list of your own",
   ],
   template: "build",
-  myth: "It’s shipped, so it’s finished.",
-  minutes: 8,
+  minutes: 6,
   level: "Intermediate",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Ship it",
   cover: { art: "page", tone: "butter", title: "Ship it", kicker: "off the laptop, for good" },
 };
 
-<Story when="June 2022" source="BBC Science Focus" href="https://www.sciencefocus.com/news/dall-e-mini-creator-explains-blurred-faces-going-viral-and-the-future-of-the-project">
-Boris Dayma read OpenAI’s paper about a program that drew pictures from words, and thought he’d “never understand it, it was so complicated”. In July 2021 he entered a competition with a few other people, and they built a small one of their own. It went on a web page, and for most of a year hardly anybody came.
-
-Then the internet found it. “I could handle more traffic,” he said, “but then the traffic would increase again, and I could never keep up.” By the next month people were typing in about five million requests a day.
-</Story>
-
-You can’t plan for that. You can have something online that’s easy to change, so that the day people turn up is a good day. Here’s the whole of this part, done once from beginning to end with our own AI.
-
-<Guess
-  question="You have two models. One counts letters and scores 2.02. The other’s a small neural network, and it’s better, at 1.82. Nothing’s online yet. Which do you put up first?"
-  options={["The better one, because first impressions count", "The simple one, then swap it", "Both, and let people choose"]}
-  answer={1}
-  explain="Google’s guide to machine learning has this as rule 4: “Keep the first model simple and get the infrastructure right.” The first release will have problems, and you want them to be about servers. When you then swap in the better model, you’ve also tested the swap."
-/>
+**Shipping** a model means putting it where other people can use it, and being able to change it afterwards without them noticing. By the end of this page a small model that writes names will be answering questions from three copies on a cluster. You’ll have swapped it for a better one while people were asking, and you’ll have taken it back.
 
 ## The whole path, from file to service
 
@@ -50,12 +37,14 @@ You can’t plan for that. You can have something online that’s easy to change
   ]}
   loop={{ from: 0, to: 6, says: "the next model" }}
   open={4}
-  caption="Tap a step to see what it’s for. Each one has a lesson of its own above this one."
+  caption="Tap a step to see what it’s for. Each one has a lesson of its own earlier in this part of the course."
 />
+
+There are two models here, and both learned from the same 1,280 dinosaur names. One counts letters and scores 2.02. The other is a small neural network and scores 1.82, and lower is better. Put the worse one online first. The first release will have problems, and you want them to be about servers. When you then swap in the better model, you’ve also tested the swap.
 
 ## Give both models the same shape
 
-Version 1 is the counting AI, looking back two letters:
+Version 1 is the one that counts, looking back two letters. It needs [dinosaurs.txt](/lessons/dinosaurs.txt) beside it:
 
 ```python file=make.py
 import numpy as np
@@ -141,6 +130,8 @@ v2.npz 1.821 omaator luaurus deratopelta
 
 ## Write one app and three tests
 
+This is the whole server. It reads which model to use from a setting called `MODEL`, so one file serves both versions.
+
 ```python file=app.py
 import os
 from fastapi import FastAPI
@@ -169,6 +160,8 @@ def name(ask: Ask):
 def health():
     return {"ok": True, "version": version}
 ```
+
+The tests check a normal question, a strange one and a bad one, and you run them once for each model.
 
 ```python file=test_app.py
 from fastapi.testclient import TestClient
@@ -199,7 +192,7 @@ $ MODEL=v2 pytest -q
 
 ## Pack it and put version 1 online
 
-The three lit lines put one model in each image. `requirements.txt` holds numpy, fastapi, uvicorn and prometheus-client, each with its exact version.
+The three marked lines put one model in each image. `requirements.txt` holds numpy, fastapi, uvicorn and prometheus-client, each with its exact version.
 
 ```dockerfile file=Dockerfile mark=5-7
 FROM python:3.14-slim
@@ -274,7 +267,7 @@ This is a [canary release](/learn/ai/automatic-deploys). Copy `names.yaml` to `n
 +          image: names:v2
 ```
 
-Both kinds still carry the label `app: names`, and that’s all the **Service** looks at. (It’s the part of `names.yaml` after the `---`: one address that shares questions out among the copies.) So with three old copies and one new one, about a quarter of the questions should land on version 2. This sends 400 and counts:
+Both kinds still carry the label `app: names`, and that’s all the **Service** looks at. (It’s the part of `names.yaml` after the `---`: one address that shares questions out among the copies.) So with three old copies and one new one, about a quarter of the questions should land on version 2. This sends 400 and counts. What it types comes from [animals.txt](/lessons/animals.txt), the names of 90,331 other animals from the Paleobiology Database.
 
 ```python file=compare.py run=no
 import random, sys, time
@@ -308,9 +301,11 @@ v2: 102 answers, 105 ms
 failed: 0
 ```
 
-A hundred answers, no failures, and no slower. (Most of that tenth of a second was our computer being busy.) If one in five had failed, as in [the deploys lesson](/learn/ai/automatic-deploys), you’d take `next.yaml` away again here, and about one visitor in twenty would have seen an error.
+A hundred answers, no failures, and hardly any slower. (Most of that tenth of a second was our computer being busy.) If one in five had failed, as in [the deploys lesson](/learn/ai/automatic-deploys), you’d take `next.yaml` away again here, and about one visitor in twenty would have seen an error.
 
 ## Move everyone over, and back again
+
+Three commands: put everybody on version 2, take the trial copy away, and go back.
 
 ```console
 $ kubectl set image deploy/names api=names:v2
@@ -335,15 +330,12 @@ The last line is the rollback, and it’s the one to try before you need it. We 
   caption="970 questions, and every one was answered. Going forward took 58 seconds and going back took 68, on a very busy computer."
 />
 
-<Key>Put something simple online first, and use the way back once before you need it.</Key>
+Practise that on a quiet day. Somebody says “version 2 is broken, go”, and the newest person on the team takes it back while the others keep their hands in their pockets. The first time, it often turns out that they haven’t got permission, or the instructions are for last year’s setup. Write down how long it took, because that’s how long your next bad release will last.
 
-<Mistake title="“It’s shipped, so it’s finished.”">
-It feels like the end, because it’s the end of the part you planned. But from now on people use it in ways you didn’t think of, the libraries inside it get old, and what they type drifts away from what it learned. So leave [the bell](/learn/ai/monitoring-a-model) on, and make sure it rings for a person.
-</Mistake>
+Then you’ll know what to do when it’s real. Say version 2 has been live for a week, and someone reports that it sometimes writes a rude word. You could retrain it without whatever taught it that, or add a list of banned words. Both are good ideas, and both are new changes, made in a hurry, on top of something you know is wrong. Go back to version 1 first, which takes about a minute, and then take your time.
 
 ## Check that it’s really shipped
 
-<Fix title="It’s shipped when">
 1. The files you’re shipping have been scored, and the score is the one you expected.
 2. A bad question gets a 422, and the next question is fine.
 3. Every answer says which version gave it.
@@ -351,35 +343,11 @@ It feels like the end, because it’s the end of the part you planned. But from 
 5. You released a new version with somebody asking questions, and none were lost.
 6. You went back, and you know how long it takes.
 7. Somebody gets a message when the input stops looking normal.
-</Fix>
 
-<AtWork>
-Teams that are good at this practise on a quiet Tuesday. Someone says “version 2 is broken, go”, and the newest person on the team takes it back while the others keep their hands in their pockets. The first time, it turns out that they haven’t got permission, or the instructions are for last year’s setup.
-
-Write down how long it took. That’s how long your next bad release will last.
-</AtWork>
-
-<Quiz
-  question="Version 2 has been live for a week. Someone reports that it sometimes writes a rude word. What do you do first?"
-  options={[
-    "Retrain it without whatever taught it that",
-    "Go back to version 1, then work out why",
-    "Add a list of banned words and release that today",
-  ]}
-  answer={1}
-  explain="Going back takes about a minute and you’ve already practised it. The other two are both good ideas, and both are new changes, made in a hurry, on top of something you know is wrong. Stop the harm first, then take your time."
-/>
+The last one is what makes it stay shipped. From now on people will use it in ways you didn’t think of, the libraries inside it will get old, and what they type will drift away from what it learned.
 
 ## Do it again with a list of your own
 
 Swap `dinosaurs.txt` for another list with one word on each line, in small letters from a to z: towns, medicines, names for boats. In the pipeline project, run `freeze.py` again to hide some of the new words, and tell the checks what a good list and a good score look like now. Run it, and then take these steps again. Nothing else in this folder needs to change.
 
-What it writes will still be mostly nonsense. But it’ll be your nonsense, with an address, and it’ll be there in the morning.
-
-<Sources>
-- Boris Dayma, talking to [BBC Science Focus](https://www.sciencefocus.com/news/dall-e-mini-creator-explains-blurred-faces-going-viral-and-the-future-of-the-project) (2022): the competition, the quiet months and the traffic.
-- CNN, [This AI image generator lets you type in words and get weird pictures back](https://www.cnn.com/2022/07/14/tech/craiyon-dalle-mini-ai) (14 July 2022): about five million prompts a day.
-- Martin Zinkevich, [Rules of Machine Learning](https://developers.google.com/machine-learning/guides/rules-of-ml), Google: rule 4, on keeping the first model simple.
-- Kubernetes, [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/): rolling out, and rolling back.
-- Everything on this page was run for it: k3s 1.37 and Docker 29.9, with four machines that are containers on one computer.
-</Sources>
+What you have running is a small model at an address, with three copies answering. You can make it again from nothing with one command. You can put a better one in its place while people are using it, and be back on the old one in about a minute.

@@ -63,7 +63,7 @@ export const courseData = (p: Plan) =>
         about: p.field.title,
         teaches: p.outcomes,
         coursePrerequisites: p.start,
-        hasPart: p.layers.flatMap((l) => l.lessons.flatMap((x) => (x.href ? [{ "@type": "LearningResource", "@id": absolute(`${x.href}#lesson`), name: x.title, description: x.question, url: absolute(x.href) }] : []))),
+        hasPart: p.parts.flatMap((l) => l.lessons.flatMap((x) => (x.href ? [{ "@type": "LearningResource", "@id": absolute(`${x.href}#lesson`), name: x.title, description: x.question, url: absolute(x.href) }] : []))),
       }
     : { "@type": "WebPage", "@id": absolute(`${p.href}#page`), name: p.title, description: p.description, url: absolute(p.href), publisher: org };
 
@@ -88,7 +88,6 @@ export const lessonData = (l: Lesson) => ({
   about: { "@type": "Thing", name: planOf(l.course.slug).field.title },
   ...FREE,
   isPartOf: { "@id": absolute(`${l.course.href}#course`) },
-  mainEntity: { "@type": "Question", name: l.question, acceptedAnswer: { "@type": "Answer", text: l.answer, url: absolute(`${l.href}#answer`) } },
   encoding: { "@type": "MediaObject", encodingFormat: "text/markdown", contentUrl: absolute(`${l.href}.md`) },
 });
 

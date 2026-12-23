@@ -2,7 +2,7 @@ export const meta = {
   slug: "creating-tensors",
   title: "How to create tensors in PyTorch",
   description:
-    "Zeros, ones, ranges and noise in PyTorch: the call for each, what it prints, and the random number bug that hid in thousands of AI projects.",
+    "The one-line call for each kind of filling, what it prints, and how to get the same random numbers twice.",
   question: "What are the quick ways to make zeros, ones, ranges and noise?",
   answer:
     "Say the shape and what goes in it: torch.zeros(3, 4), torch.ones(3, 4), torch.arange(10), torch.linspace(0, 1, 5), torch.randn(3, 4). Set torch.manual_seed first and the random ones come out the same every time.",
@@ -12,35 +12,17 @@ export const meta = {
     "repeat a run exactly, and spot noise that isn’t random",
   ],
   template: "build",
-  myth: "Random numbers from a computer are different every time.",
-  minutes: 7,
+  minutes: 4,
   level: "Starter",
   published: "2026-12-22",
+  updated: "2026-12-23",
   short: "Creating tensors",
   cover: { art: "bars", tone: "rose", title: "randn(3, 4)", kicker: "zeros, ranges and noise" },
 };
 
-<Story when="10 April 2021" source="Tanel Pärnamaa’s own write-up" href="https://tanelp.github.io/posts/a-bug-that-plagues-thousands-of-open-source-ml-projects/">
-Tanel Pärnamaa had just fixed a bug in his own code, and he wondered who else had it. So he downloaded more than a hundred thousand PyTorch projects and wrote a program to read them. He kept the ones where several helpers load the data at once, each of them adding a little randomness as it goes.
+To make a tensor you give PyTorch a shape and say what goes in it: zeros, ones, a range or random noise. There’s a **creation function** for each, and it takes one line. The noise deserves most of your attention, because a network that doesn’t start from it hardly learns at all.
 
-The bug was in PyTorch’s official tutorial. It was in code from OpenAI and in code from NVIDIA. It never crashes, and everything it makes looks random.
-</Story>
-
-The bug was about random numbers. They’re one of the four things you’ll fill new tensors with, along with zeros, ones and ranges.
-
-<Guess
-  question="Of the projects he kept, how many had the bug?"
-  min={0}
-  max={100}
-  start={20}
-  unit="%"
-  answer={95}
-  explain="Over 95%. Each helper was handed a copy of the same random numbers. Four helpers were told to change the data each in their own way, and all four did exactly the same thing."
-/>
-
-## Make tensors of zeros, ones and any other value
-
-To make a tensor you decide on its shape and on what goes in it. PyTorch has a short name for each common choice.
+## Fill a shape with zeros, ones or any value
 
 ```python file=makers.py
 import torch
@@ -60,7 +42,7 @@ tensor([[1., 0., 0.],
         [0., 0., 1.]])
 ```
 
-The dots after the zeros mean they’re floats, numbers with a decimal point. `full` copies the kind of number you give it, so 7 stays whole and 7.0 wouldn’t.
+The dots after the zeros mean they’re floats, numbers with a decimal point. `full` copies the kind of number you give it, so 7 stays whole. Write 7.0 and you’d get floats.
 
 This is the table to come back to:
 
@@ -83,7 +65,9 @@ This is the table to come back to:
   caption="Every one of them also takes dtype= and device=."
 />
 
-## Ranges: arange stops short, linspace doesn’t
+`zeros_like` saves the most trouble. It copies the shape, the dtype and the device of a tensor you already have, so the new one is sure to fit it.
+
+## Make a range: arange stops short, linspace doesn’t
 
 ```python file=ranges.py mark=6
 import torch
@@ -101,13 +85,13 @@ tensor([0.0000, 0.2500, 0.5000, 0.7500, 1.0000])
 tensor([1.0000, 1.1000, 1.2000, 1.3000])
 ```
 
-`arange` takes start, stop and step, and it leaves out the stop. `linspace` takes start, stop and how many, and it keeps both ends.
+`arange` takes start, stop and step, and it leaves out the stop. `linspace` takes start, stop and how many you want, and it keeps both ends.
 
-Now look at the last line. The stop was 1.3 and 1.3 is in there anyway. A computer can’t store 0.1 exactly, so the steps miss by a hair, and sometimes the last one lands on the wrong side of the line. If your steps aren’t whole numbers, use `linspace`.
+Now look at the last line. The stop was 1.3, and 1.3 is in there anyway. A computer can’t store 0.1 exactly, so the steps miss by a hair, and sometimes the last one lands on the wrong side of the line. If your steps aren’t whole numbers, use `linspace`.
 
-## Random numbers: rand and randn
+## Draw random numbers with rand and randn
 
-`rand` gives you anything from 0 to 1, all equally likely, which is called a **uniform** distribution. `randn` is the one you’ll see everywhere: numbers around zero, mostly small, now and then a big one. Draw a few and it looks like nothing. Draw more.
+`rand` gives you anything from 0 to 1, all equally likely, which is called a **uniform** distribution. `randn` is the one you’ll see everywhere: numbers around zero, mostly small, now and then a big one. Draw ten and it looks like nothing. Draw more.
 
 <Knob
   label="What randn gives you"
@@ -123,7 +107,9 @@ Now look at the last line. The stop was 1.3 and 1.3 is in there anyway. A comput
   caption="The n in randn is for normal: this curve is called the normal distribution."
 />
 
-A network needs noise to start from too. Filling in its first numbers is called **initialisation**. We trained our small names network twice. Once its 3,571 numbers began as noise, the way PyTorch does it by itself. Once they all began at zero.
+## Start a network from noise, never from zeros
+
+Filling in a network’s first numbers is called **initialisation**. To see why it matters, we trained one small network twice. It has 3,571 parameters, it reads three letters and guesses the next, and it learns from 1,280 dinosaur names in the Paleobiology Database. Once its parameters began as noise, the way PyTorch does it by itself. Once they all began at zero.
 
 <LineChart
   label="The same network, from two starting points"
@@ -135,10 +121,12 @@ A network needs noise to start from too. Filling in its first numbers is called 
   y="loss on hidden names"
   from={1.6}
   to={3.4}
-  caption="From zeros it stops at 2.834. You’ve met that score before: counting letters got 2.833."
+  caption="Scored on 128 names it never trained on. Lower is better. From zeros it stops at 2.834."
 />
 
-With zeros everywhere, the gradient that flows backwards gets multiplied by zero on its way. Only the 27 biases of the last layer ever moved, one for each symbol, and all you can learn with those is how common each letter is. The other 3,544 were still zero at the end. Noise makes every neuron a little different from its neighbour, so each has something of its own to get better at.
+You’d score 2.833 by [counting how common each letter is](/learn/ai/loss) and ignoring everything that came before. That’s all the network from zeros managed. With zeros everywhere, the gradient that flows backwards gets multiplied by zero on its way, so only the 27 biases of the last layer ever moved, one for each symbol. The other 3,544 parameters were still zero at the end.
+
+Starting everything at 0.5 doesn’t rescue it. Two neurons that begin the same see the same inputs and count the same in the next layer, so they get the same gradient and make the same move, for ever. A layer of 64 then does the work of one. Noise makes every neuron a little different from its neighbour, so each has something of its own to get better at.
 
 ## Set a seed to get the same noise again
 
@@ -160,43 +148,21 @@ print(torch.equal(a, b), torch.equal(a, c))
 False True
 ```
 
-That’s how somebody else can run your code and get your result. It’s also the bug in the story. PyTorch calls a helper a **worker**. When it started four of them, each got a copy of everything in memory, including the place NumPy had reached in its list. NumPy is the older number library that a lot of people reach for by habit. So all four read the same list from the same place:
+`a` and `b` differ because the second call carries on down the list. `c` matches `a` because setting the seed again went back to the top. Leave the seed out and PyTorch picks a new one each time the program starts, which is why random numbers look different on every run.
+
+Set it when you want somebody else to be able to repeat your result. Then change it, to see how much of the result was luck. We trained our names network eight times with nothing different except the seed, and it scored anywhere from 1.79 to 1.82. If somebody says their change took a model from 1.82 to 1.80, ask how many seeds they tried.
+
+Copy a program while it’s running and you copy its place in the list as well. That caused a bug that was very easy to miss. PyTorch can load data with several helpers at once, called **workers**, each adding a little randomness as it goes. Every worker used to start with a copy of everything in memory, including the place that NumPy, an older number library, had reached in its own list. So all of them made the same “random” changes:
 
 <Grid
-  label="Three random numbers from each of four helpers"
+  label="Three random numbers from each of four workers"
   grids={[
     { name: "How it was", side: ["1", "2", "3", "4"], rows: [[684, 559, 629], [684, 559, 629], [684, 559, 629], [684, 559, 629]], mark: ["col 0", "col 1", "col 2"] },
     { name: "Now", side: ["1", "2", "3", "4"], rows: [[905, 612, 538], [742, 566, 346], [510, 359, 539], [55, 435, 391]] },
   ]}
-  caption="From our own run. We put the old behaviour back for the grid on the left. PyTorch fixed it in 2021, after the post, by giving each helper a seed of its own."
+  caption="From our own run. We put the old behaviour back for the first grid. PyTorch fixed it in 2021, by giving each worker a seed of its own."
 />
 
-<Key>To make a tensor, give a shape and what to fill it with. If the filling is random, set the seed, so you can get the same numbers again.</Key>
+It never crashed, and everything it made looked random. The first time you load data with workers (`num_workers` in PyTorch’s `DataLoader`), print the first few numbers from each one, side by side.
 
-<Mistake title="“Random numbers from a computer are different every time.”">
-Only if the starting point is. They look different because a program normally picks a new seed whenever it starts. Copy the program while it’s running, as those helpers were, and you’ve copied its luck too.
-</Mistake>
-
-<AtWork>
-Somebody says their change made the model better: 1.80 instead of 1.82. Ask how many seeds. We trained our names network eight times with nothing changed except the seed, and it scored anywhere from 1.79 to 1.82. A gap smaller than that is luck until you’ve seen it three or four times.
-
-And the first time you load data with workers (`num_workers` in PyTorch’s `DataLoader`), print the first few numbers from each one, side by side. It takes a minute, and it’s the check that all those projects were missing.
-</AtWork>
-
-<Quiz
-  question="To be tidy, somebody starts every number in a network at exactly 0.5 instead of zero. What happens?"
-  options={[
-    "It trains normally, because nothing is multiplied by zero any more",
-    "Every neuron in a hidden layer gets the same correction, so they all stay the same",
-    "It crashes on the first step",
-  ]}
-  answer={1}
-  explain="The trouble was never only the zero. Two hidden neurons that start the same see the same inputs and count the same in the next layer, so they get the same gradient and make the same move, forever. A layer of 64 then does the work of one."
-/>
-
-<Sources>
-- Tanel Pärnamaa, [Using PyTorch + NumPy? You’re making a mistake](https://tanelp.github.io/posts/a-bug-that-plagues-thousands-of-open-source-ml-projects/) (2021): the search through the projects, the 95%, and the note that PyTorch fixed it.
-- PyTorch, [Creation ops](https://docs.pytorch.org/docs/stable/torch.html#creation-ops): the full list, and what each one takes.
-- PyTorch, [Reproducibility](https://docs.pytorch.org/docs/stable/notes/randomness.html): seeds, helpers, and what can still differ between two machines.
-- Paleobiology Database, [every dinosaur genus on record](https://paleobiodb.org): the names, without the birds. CC BY 4.0. The training runs are ours.
-</Sources>
+You can now make a tensor in any shape you like. PyTorch will take your word for it. It only objects when that tensor meets another one and the two don’t fit, and the message it gives you then takes some decoding.

@@ -2,14 +2,10 @@ import type { MDXComponents } from "mdx/types";
 import Link from "@/components/SmartLink";
 import type { ComponentProps, ReactNode } from "react";
 import { BlastRadius, CompoundingCalc, LeadCheck, TokenCost, UrlAnatomy } from "@/components/mdx/Calculators";
-import { Compare, Figure, Fix, Key, Mistake, Note, Pair, Side, Sources, Stat, Stats } from "@/components/mdx/Callouts";
+import { Compare, Figure, Side, Stat, Stats } from "@/components/mdx/Callouts";
 import { CodeTabs, Pre } from "@/components/mdx/Code";
-import Quiz from "@/components/mdx/Quiz";
-import { Count, Proof, Slip, Word } from "@/components/mdx/Slip";
 import { Bars, DataTable, LineChart } from "@/components/mdx/kit/Charts";
-import { Guess } from "@/components/mdx/kit/Guess";
 import { Flow, Pieces, Runs } from "@/components/mdx/kit/Motion";
-import { AtWork, Story } from "@/components/mdx/kit/Story";
 import { Formula, M } from "@/components/mdx/kit/Formula";
 import { Grid } from "@/components/mdx/kit/Grid";
 import { Photos, Schedule, Timeline } from "@/components/mdx/kit/Still";
@@ -29,7 +25,7 @@ import { Sampler } from "@/components/mdx/kit/tools/Sampler";
 import { Slope } from "@/components/mdx/kit/tools/Slope";
 import { Space } from "@/components/mdx/kit/tools/Space";
 import { Wager } from "@/components/mdx/kit/tools/Wager";
-import { Checkpoint, Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
+import { Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
 import { Def, Term } from "@/components/mdx/kit/Term";
 import { slugOf } from "@/lib/mdx/slug";
 
@@ -80,21 +76,11 @@ const components: MDXComponents = {
   a: A,
   pre: Pre,
   table: Table,
-  Mistake,
-  Fix,
-  Note,
-  Key,
   Figure,
-  Sources,
-  Quiz,
-  Story,
-  Guess,
   Flow,
   Runs,
   Pieces,
-  AtWork,
   // the lesson kit: see lib/lesson-rules.ts for what each is for
-  Pair,
   Compare,
   Side,
   Stats,
@@ -107,7 +93,6 @@ const components: MDXComponents = {
   M,
   Steps,
   Step,
-  Checkpoint,
   Term,
   Def,
   Grid,
@@ -136,11 +121,6 @@ const components: MDXComponents = {
   UrlAnatomy,
   BlastRadius,
   LeadCheck,
-  // the lessons you play, and anything the AI says
-  Slip,
-  Proof,
-  Count,
-  Word,
 };
 
 export function useMDXComponents(): MDXComponents {

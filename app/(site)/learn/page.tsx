@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Scene } from "@/components/dig/Pictures";
-import { Edge } from "@/components/dig/Rock";
 import JsonLd from "@/components/JsonLd";
-import { CourseBand, CourseRows } from "@/components/library/Course";
-import copy from "@/content/dig.json";
-import { FIELDS, OPEN, PLANS } from "@/lib/plan";
+import Sketch from "@/components/Sketch";
+import Link from "@/components/SmartLink";
+import copy from "@/content/words.json";
+import { GOALS, OPEN, PLANNED, type Plan } from "@/lib/plan";
 import { breadcrumbs, courseList, graph } from "@/lib/seo";
+import { fill } from "@/lib/words";
 
-// Every course there is or will be, by subject. A course you can start gets a band, one that's planned gets a line.
+// Every course there is or will be: the ones you can start, the ones that are a plan, and which to take for what.
 
 const t = copy.library;
 
@@ -17,43 +17,62 @@ export const metadata: Metadata = {
   alternates: { canonical: "/learn" },
 };
 
+const Rows = ({ plans }: { plans: readonly Plan[] }) => (
+  <ul className="courses">
+    {plans.map((p) => (
+      <li key={p.slug} id={p.slug}>
+        <Sketch name={p.sketch} />
+        <div>
+          <h3>
+            <Link href={p.href}>{p.title}</Link>
+          </h3>
+          <p>{p.tagline}</p>
+        </div>
+        <p className="fact">{!p.open ? fill(t.plan, { total: p.total }) : p.ready === p.total ? fill(t.all, { total: p.total }) : fill(t.ready, { ready: p.ready, total: p.total })}</p>
+      </li>
+    ))}
+  </ul>
+);
+
 export default function LearnPage() {
-  let band = 0;
   return (
     <>
-      <section className="sky">
-        <Scene name="library" dinos={PLANS.map((p) => p.dino)} />
-        <div>
-          <h1>{t.title}</h1>
-          <p>{t.lead}</p>
-        </div>
+      <section className="wrap top">
+        <h1>{t.title}</h1>
+        <p className="lead">{t.lead}</p>
       </section>
-      <nav className="jump" aria-label={t.jump}>
-        <ul>
-          {FIELDS.map((f) => (
-            <li key={f.slug}>
-              <a href={`#${f.slug}`}>{f.title}</a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      {FIELDS.map((f, n) => {
-        const [open, planned] = [f.courses.filter((c) => c.open), f.courses.filter((c) => !c.open)];
-        return (
-          <section key={f.slug} id={f.slug} className="subject" aria-labelledby={`${f.slug}-h`}>
-            {/* the ground comes back over a course's rock the way the rock came up over it */}
-            {n && FIELDS[n - 1].courses.every((c) => c.open) ? <Edge i={n + 1} /> : null}
-            <h2 id={`${f.slug}-h`} className="band-h">
-              {f.title}
-            </h2>
-            <p className="lede">{f.blurb}</p>
-            {open.map((c) => (
-              <CourseBand key={c.slug} plan={c} i={band++} field={false} />
+      <section className="wrap band first" aria-labelledby="open-h">
+        <h2 id="open-h">{t.open}</h2>
+        <Rows plans={OPEN} />
+      </section>
+      {PLANNED.length ? (
+        <section className="wrap band" aria-labelledby="planned-h">
+          <h2 id="planned-h">{t.planned}</h2>
+          <Rows plans={PLANNED} />
+        </section>
+      ) : null}
+      {GOALS.length ? (
+        <section className="wrap band" aria-labelledby="goals-h">
+          <h2 id="goals-h">{t.goals}</h2>
+          <dl className="ways">
+            {GOALS.map((g) => (
+              <div key={g.slug}>
+                <dt>{g.title}</dt>
+                <dd>
+                  <p>{g.text}</p>
+                  <ol>
+                    {g.courses.map((c) => (
+                      <li key={c.slug}>
+                        <Link href={c.href}>{c.title}</Link>
+                      </li>
+                    ))}
+                  </ol>
+                </dd>
+              </div>
             ))}
-            {planned.length ? <CourseRows plans={planned} /> : null}
-          </section>
-        );
-      })}
+          </dl>
+        </section>
+      ) : null}
       <JsonLd
         data={graph(
           courseList(),

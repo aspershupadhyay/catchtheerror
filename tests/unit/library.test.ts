@@ -5,11 +5,9 @@ import { evaluate } from "@mdx-js/mdx";
 import { describe, expect, it } from "vitest";
 import sitemap from "@/app/sitemap";
 import { GET as llms } from "@/app/llms.txt/route";
-import copy from "@/content/dig.json";
 import snapshot from "@/content/snapshot.json";
 import { COURSES, LESSONS } from "@/lib/courses";
-import { lessonPart } from "@/lib/lesson-part";
-import { BLOCKS, LABS, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
+import { BLOCKS, LABS, RETIRED, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
 import { plainLesson, SAY } from "@/lib/markdown";
 import { FIELDS, GOALS, OPEN, PLANNED, PLANS, TOTALS } from "@/lib/plan";
 import { courseData, courseList, lessonData } from "@/lib/seo";
@@ -24,25 +22,28 @@ describe("the library", () => {
     expect(FIELDS.flatMap((f) => f.courses).length).toBe(PLANS.length);
     expect(OPEN.length + PLANNED.length).toBe(PLANS.length);
     expect(TOTALS.ready).toBe(LESSONS.length);
-    expect(TOTALS.total).toBe(PLANS.flatMap((p) => p.layers.flatMap((l) => l.lessons)).length);
+    expect(TOTALS.total).toBe(PLANS.flatMap((p) => p.parts.flatMap((l) => l.lessons)).length);
     for (const f of FIELDS) expect(f.courses.map((c) => c.open), f.slug).toEqual([...f.courses.map((c) => c.open)].sort((a, b) => Number(b) - Number(a)));
   });
   it("opens a course with its first written lesson, and says so nowhere else", () => {
     for (const p of PLANS) {
       expect(p.open, p.slug).toBe(COURSES.some((c) => c.slug === p.slug));
       expect(!!p.first?.href, p.slug).toBe(p.open);
-      expect(p.layers.every((l) => l.lessons.every((x) => !!x.href === !!x.slug)), p.slug).toBe(true);
+      expect(p.parts.every((l) => l.lessons.every((x) => !!x.href === !!x.slug)), p.slug).toBe(true);
     }
   });
   it("leads every goal somewhere", () => {
     for (const g of GOALS) expect(g.courses.length, g.slug).toBeGreaterThan(0);
   });
-  it("shows a real question from a real lesson on the home page", () => {
-    const g = lessonPart<{ question: string; answer: number; explain: string }>(copy.home.sample, "Guess");
-    expect(g.question.length).toBeGreaterThan(10);
-    expect(typeof g.answer).toBe("number");
-    expect(g.explain.length).toBeGreaterThan(10);
-    expect(() => lessonPart(copy.home.sample, "Nope")).toThrow(/no <Nope/);
+  it("numbers a course's lessons straight through its parts", () => {
+    for (const p of PLANS) {
+      let from = 1;
+      for (const part of p.parts) {
+        expect(part.from, `${p.slug} / ${part.title}`).toBe(from);
+        from += part.lessons.length;
+      }
+      expect(from - 1).toBe(p.total);
+    }
   });
 });
 
@@ -59,7 +60,9 @@ describe("search engines", () => {
     for (const p of PLANNED) expect(courseData(p)["@type"], p.slug).not.toBe("Course");
     for (const l of LESSONS) {
       const d = lessonData(l);
-      expect(d.mainEntity.acceptedAnswer.text).toBe(l.answer);
+      expect(d.abstract).toBe(l.answer);
+      // search engines punish a question and answer that people can't see on the page
+      expect(JSON.stringify(d)).not.toContain("acceptedAnswer");
       expect(d.headline.length, l.slug).toBeLessThanOrEqual(60);
     }
   });
@@ -87,10 +90,18 @@ describe("AI assistants", () => {
     const text = plainLesson(body, absolute);
     const prose = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
     expect(prose).not.toMatch(/<\/?[A-Z]|undefined|\[object|\]\(\//);
-    expect(text).toContain("## Sources");
     // nothing got lost: the headings are all there
-    expect(text.match(/^## /gm)!.length).toBe(body.match(/^## /gm)!.length + 1);
+    expect(text.match(/^## /gm)!.length).toBe(body.match(/^## /gm)!.length);
     expect(readFileSync(`content/lessons/${slug}.mdx`, "utf8")).toContain(body.slice(0, 40));
+  });
+});
+
+describe("boxes that lessons used to have", () => {
+  const known = new Set(Object.keys(useMDXComponents()));
+  it.each(RETIRED.map((t) => [t]))("<%s> is gone from the page, the plain text and every lesson", (tag) => {
+    expect(known.has(tag)).toBe(false);
+    expect(SAY[tag]).toBeUndefined();
+    for (const [slug, body] of Object.entries(snapshot.bodies)) expect(body.includes(`<${tag}>`) || body.includes(`<${tag} `) || body.includes(`<${tag}\n`), slug).toBe(false);
   });
 });
 
@@ -111,12 +122,12 @@ describe("what the studio hands a writer", () => {
 describe("a lesson as plain text", () => {
   const plain = (s: string) => plainLesson(s, (p) => p);
   it("leaves backticks alone, matched or not", () => {
-    for (const s of ["One ` on its own.", "An escaped \\` one.", "It ends in `", "``a ` b`` and `<Key>`.", "```\nnever closed"]) expect(plain(s)).toBe(s);
+    for (const s of ["One ` on its own.", "An escaped \\` one.", "It ends in `", "``a ` b`` and `<Steps>`.", "```\nnever closed"]) expect(plain(s)).toBe(s);
   });
   it("still reads the blocks after a stray backtick", () => {
-    expect(plain("A stray ` here.\n\n<Key>\nHold on to `this`.\n</Key>")).not.toContain("<Key>");
+    expect(plain("A stray ` here.\n\n<Steps>\nHold on to `this`.\n</Steps>")).not.toContain("<Steps>");
   });
   it("says so when a tag never ends, instead of looking for the end for ever", () => {
-    for (const s of ['<Guess question="never', "<Guess options={['never }"]) expect(() => plain(s)).toThrow(/never ends/);
+    for (const s of ['<Bars label="never', "<Bars rows={['never }"]) expect(() => plain(s)).toThrow(/never ends/);
   });
 });
