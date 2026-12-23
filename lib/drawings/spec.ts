@@ -28,7 +28,10 @@ export type Item = Common &
     | { thing: string; at: P; size?: number; fill?: Pen; pen?: Pen; text?: string }
     | { glass: [number, number, number]; on?: [number, number, number, number] }
   );
-export type Drawing = { alt: string; wide: Item[]; narrow?: Item[] };
+/** `alt` is what's in it, for somebody who can't see it; `say` is the sentence under it when it's opened */
+export type Drawing = { alt: string; say?: string; wide: Item[]; narrow?: Item[] };
+/** the sentence under an opened drawing: its own, or else the first one of its description */
+export const sayOf = (d: Drawing) => d.say ?? /^.{12,}?[.!?](?=\s|$)/.exec(d.alt)?.[0] ?? d.alt;
 export type Drawings = Record<string, Drawing>;
 
 export const PENS: readonly Pen[] = ["ink", "soft", "blue", "orange", "green", "violet", "red"];

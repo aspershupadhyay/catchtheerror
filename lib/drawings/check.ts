@@ -79,7 +79,7 @@ function checkItem(i: unknown, at: string): string[] {
 }
 
 /** the biggest a drawing may be, and the smallest words in it */
-export const LIMITS = { items: 90, alt: [30, 420], tall: { wide: 520, narrow: 640, card: 260 }, small: 14 } as const;
+export const LIMITS = { items: 90, alt: [30, 420], say: [12, 110], tall: { wide: 520, narrow: 640, card: 260 }, small: 14 } as const;
 
 /** what you'd see wrong if you looked: words off the sheet, words over words, too tall */
 /** the things with a straight frame round them, that words can run into */
@@ -129,9 +129,10 @@ export function checkSheet(items: readonly Item[], kind: keyof typeof ROOM, name
 /** `looks: false` leaves out how it looks (words on top of each other, off the sheet, too small): the drawing can be drawn and kept, and
  *  only has to be put right before it's published. */
 export function checkDrawing(name: string, d: Drawing, { looks = true } = {}): string[] {
-  if (!d || typeof d !== "object") return [`${name}: a drawing is {alt, wide, narrow}`];
+  if (!d || typeof d !== "object") return [`${name}: a drawing is {alt, say, wide, narrow}`];
   const out: string[] = [];
   if (typeof d.alt !== "string" || d.alt.length < LIMITS.alt[0] || d.alt.length > LIMITS.alt[1]) out.push(`${name}: alt says what's in the drawing for somebody who can't see it, ${LIMITS.alt[0]} to ${LIMITS.alt[1]} characters`);
+  if (d.say !== undefined && (typeof d.say !== "string" || d.say.length < LIMITS.say[0] || d.say.length > LIMITS.say[1])) out.push(`${name}: say is the sentence under it when it's opened, ${LIMITS.say[0]} to ${LIMITS.say[1]} characters`);
   const card = name === "card";
   if (!Array.isArray(d.wide) || !d.wide.length) return [...out, `${name}: wide is the list of what to draw`];
   if (d.narrow !== undefined && (!Array.isArray(d.narrow) || !d.narrow.length)) return [...out, `${name}: narrow is the list for a phone`];

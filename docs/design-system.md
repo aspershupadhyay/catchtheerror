@@ -62,36 +62,39 @@ and free to use (`public/fonts/EXCALIFONT-LICENSE.txt`); it loads with the first
 
 | Token | Desktop | Phone | Face | Use |
 | --- | --- | --- | --- | --- |
-| `text-hero` | 55px | 33px | Departure | the home page's one line |
-| `text-h1` | 44px | 27.5px | Departure | one for each page |
-| `text-display` | 33px | 22px | Departure | a section of a page |
-| `text-h2` | 22px | 22px | Departure | section heads, outside lessons |
-| `text-xl` | 24px | 21px | Newsreader | smaller heads |
-| `text-lede`, `text-lg` | 20px | 19px | Newsreader | under a title; running text on a band of colour |
-| `text-read` | 18px | 18px | Newsreader | lesson prose |
-| `text-base` | 18px | 18px | Newsreader | body, buttons |
-| `text-ui`, `text-sm` | 16px | 16px | Newsreader | menus, lists, secondary text |
-| `text-xs`, `text-code` | 15px | 15px | Newsreader, Departure | notes under figures, code |
-| `text-2xs` | 14px | 14px | Newsreader | chart labels. Nothing is smaller |
+| `text-hero` | 44px | 33px | Departure | the home page's one line |
+| `text-h1` | 33px | 27.5px | Departure | one for each page |
+| `text-display`, `text-h2` | 22px | 22px | Departure | a section of a page |
+| `text-xl` | 20px | 21px | Newsreader | smaller heads |
+| `text-lede`, `text-lg` | 18px | 19px | Newsreader | under a title |
+| `text-base`, `text-read` | 16px | 17px | Newsreader | body, buttons |
+| `text-ui`, `text-sm` | 15px | 16px | Newsreader | menus, lists, secondary text |
+| `text-xs`, `text-code` | 14px | 14px | Newsreader, Departure | notes under figures, code |
+| `text-2xs` | 13px | 13px | Newsreader | chart labels. Nothing is smaller |
+
+The desktop sizes are four fifths of what they first were: the owner wants the site to look the way it does with the browser zoomed out to
+80%, with room round everything. A phone keeps bigger text, because it's held, not looked at from a chair. A browser test
+(`layout.spec.ts`) fails if any page has a size that isn't in this table.
 
 **Reading a lesson** (`styles/reader.css`, inside `.rd`): one face, Newsreader, and **one number**. Pick the size of the text for the
 screen, and everything else is so many times that. The proportions are measured from the article our lessons are modelled on.
 
-| Screen | Phone, tablet | From 801px | From 1600px | From 2200px |
-| --- | --- | --- | --- | --- |
-| Text (`--rd-fs`) | 17px | 18px | 19px | 20px |
+| Screen | Phone | Tablet | From 1180px | From 1600px | From 1920px | From 2400px |
+| --- | --- | --- | --- | --- | --- | --- |
+| Text (`--rd-fs`) | 17px | 16px | 15px | 16px | 17px | 18px |
 
 | What | Times the text | On a laptop |
 | --- | --- | --- |
-| Title, regular | 2.5 (2.2 on a phone) | 45px |
-| Section head, semibold | 1.5 (1.4 on a phone) | 27px |
-| Head inside a section | 1.2 | 22px |
-| The line under the title | 1.1 | 20px |
-| Labels, the words at the end | 0.9 | 16px |
-| Notes | 0.82 | 15px |
-| A line (`--rd-line`) | 1.7 | 31px |
-| The column (`--rd-col`) | 34, which is 75 to 80 letters | 612px |
-| The plate, the big picture at the top (`--rd-plate`) | 1.6 columns, or all the room there is | 886 to 979px |
+| Title, regular | 2.5 (2.2 on a phone) | 38px |
+| Section head, semibold | 1.5 (1.4 on a phone) | 23px |
+| Head inside a section | 1.2 | 18px |
+| The line under the title | 1.1 | 17px |
+| The lists on either side | 0.96, and 13px for the ones in Departure | 14px |
+| Labels, the words at the end | 0.9 | 14px |
+| A line (`--rd-line`) | 1.7 | 26px |
+| The column (`--rd-col`) | 38, which is 80 letters or so (34 on a tablet) | 570px |
+| The plate, the big picture at the top (`--rd-plate`) | 50, or all the room there is | 750px |
+| The sheet all of it is on (`--rd-sheet`) | 57 | 855px, three fifths of the window |
 
 Drawings and code are 2.4 times the text wider than the column on each side where there's room, so 64 letters of code fit on a line.
 
@@ -122,10 +125,10 @@ drawings in Excalifont.
 
 **Why these numbers**
 
-- Body text at the size of a sans's 16 to 18px, with a line height near 1.5, reads best on screens. Newsreader is drawn
-  small, so ours is 18px.
+- Body text near 16px with a line height near 1.5 to 1.7 reads well on screens.
   ([UX Planet](https://uxplanet.org/typographical-dilemmas-the-experiment-on-positive-online-reading-experience-78e2f1897109),
   [Smashing Magazine](https://www.smashingmagazine.com/2013/05/17/typographic-design-patterns-practices-case-study-2013/))
+  A lesson on a laptop is a step under that, because it's one of three things on the screen; `Ab` makes it 18px.
 - 50–75 characters per line is the readable measure; WCAG asks for no more than 80.
   ([Baymard Institute](https://baymard.com/blog/line-length-readability))
 - Interfaces use a smaller ratio between steps (about 1.2) than editorial pages, because the type is dense and functional.
@@ -136,7 +139,7 @@ drawings in Excalifont.
 
 ## Space and shape
 
-- Every page is a column 1200px wide in the middle of the window (`--column`), with a gutter of 18 to 64px once the window is
+- Every page is a column 1080px wide in the middle of the window (`--column`), with a gutter of 18 to 64px once the window is
   narrower than that. The logo, the title and the footer all start on its left edge.
 - Sections are 64 to 112px apart, and a thing is always closer to what it belongs with than to anything else.
 - No bands of colour, no boxes, no shadows. Where something has to end, a 1px line.
@@ -164,22 +167,32 @@ drawings in Excalifont.
 
 ## The lesson page
 
-`components/reader/`. From 1024px: the part you're in on the left (`components/learn/Curriculum.tsx`), the text at about 66
-characters a line, a ruler down the right edge with a tick for each section. Under that the list is a drawer, and on a phone
-the sections are in a dock where a thumb is.
+`components/reader/`. Three things share a wide window (from 1180px), and the lesson is exactly in the middle of it:
 
-- **The list beside the text** shows one part: the course over it, its lessons on dotted lines, the next part under it, and a line
-  that goes green as you read. Never the whole course.
-- **The picture opens large** when it's pressed: the page blurs, the picture grows into the middle and draws itself, its caption
-  comes in under it, and Escape or a click anywhere puts it back. Every still drawing in a lesson does the same.
+| Left edge | Middle | Right edge |
+| --- | --- | --- |
+| the site's name, the course, the way to the rest of the site | a white sheet with the lesson, and a slim bar along its top | the ruler, with the name of every section beside it |
+
+The page behind the sheet (`--color-table`) is a hair darker than it. Under 1180px there's no room for sides: the course is a drawer, the
+section names come up when you point at the ruler, and on a phone they're in a dock where a thumb is.
+
+- **The course** (`components/learn/Curriculum.tsx`, `lib/rail.ts`): every part by its name, and only the one you're in open. A tick is a
+  lesson you've read; the red one is where you are. No bars, counts, minutes or dotted lines. A lesson's page only carries its own
+  part; the first other part somebody opens fetches the rest (`/learn/<course>/contents.json`).
+- **The bar**: the lessons before and after, where you are, and the settings.
+- **Reading mode** takes both sides away and moves nothing. The same button, or Escape, brings them back.
+- **Every picture opens** (`components/reader/Lightbox.tsx`): a drawing, a photo, a chart. It grows out of its place onto a sheet five sixths
+  of the window wide, the rest of the page blurs, and `fig. 3 - ` and its sentence are typed under it. A drawing's sentence is its
+  `say`; a chart's is its caption. One you can play with moves to the sheet itself and keeps working, and goes back the way you left
+  it. Press its drawing, or the corner. Escape, Exit or a click outside closes it. With less motion asked for, it's all just there.
 - **The cards** (`components/site/Peek.tsx`), here and on the course page: `WAIT` is how long you rest on a lesson before the first
   one, `GRACE` how long you can take between two lessons before it waits again. For a mouse only.
 - **A lesson's drawings** have two layouts, 720 and 360 across, and the page shows the one that fits. They reach a little past the text
   where there's room.
-- **The settings** (the gear): reading mode, sound, text size. Remembered in the browser.
+- **The settings** (the gear): reading mode, sound, text size, light or dark. Remembered in the browser.
 - **Sound** (`components/reader/sound.ts`): a felt mallet on wood, very quiet, only when something in a drawing is tapped, a menu
-  opens or a setting changes. Taps walk round a five-note scale, so any two sound right together. A test fails if a scroll ever
-  makes a sound.
+  opens or a setting changes. Taps walk round a five-note scale, so any two sound right together. A picture pops upwards (330 to 880 Hz)
+  as it opens and downwards, lower (520 to 175 Hz), as it closes. A test fails if a scroll ever makes a sound.
 
 ## The lesson kit
 

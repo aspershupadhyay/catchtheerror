@@ -1,9 +1,9 @@
 // The site's sounds: a few soft notes, like a felt mallet on wood, made in the browser. They only ever answer a tap. Nothing
-// plays on scroll, on hover or by itself. Taps walk up and down a five-note scale, so however you poke at a drawing it
+// plays on scroll, on hover or by itself. A picture pops upwards as it opens and downwards as it closes. Taps walk up and down a five-note scale, so however you poke at a drawing it
 // sounds like it was meant to.
 
 const SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25]; // C D E G A, and round again
-export type Sound = "tap" | "open" | "close" | "done";
+export type Sound = "tap" | "open" | "close" | "done" | "grow" | "shrink";
 
 let ac: AudioContext | null = null;
 let out: AudioNode | null = null;
@@ -71,6 +71,39 @@ function note(c: AudioContext, hz: number, late: number, level: number, ring: nu
   }
 }
 
+/** a pop: one tone that slides, with a puff of air on it. Up as something opens, down as it goes back */
+function pop(c: AudioContext, from: number, to: number, long: number, level: number) {
+  const t = c.currentTime + 0.005;
+  for (const [times, loud] of [[1, 1], [2.02, 0.22]] as const) {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(from * times, t);
+    o.frequency.exponentialRampToValueAtTime(to * times, t + long * 0.55);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level * loud, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    o.connect(g).connect(out!);
+    o.start(t);
+    o.stop(t + long + 0.02);
+  }
+  const air = c.createBufferSource();
+  const n = Math.floor(c.sampleRate * long);
+  const puff = c.createBuffer(1, n, c.sampleRate);
+  const x = puff.getChannelData(0);
+  for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  air.buffer = puff;
+  const band = c.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = 1.2;
+  band.frequency.setValueAtTime(from * 2, t);
+  band.frequency.exponentialRampToValueAtTime(to * 2.4, t + long);
+  const g = c.createGain();
+  g.gain.value = level * 0.14;
+  air.connect(band).connect(g).connect(out!);
+  air.start(t);
+}
+
 /** Plays one sound, straight from a tap or a key (browsers allow it only then), unless sound is off. */
 export function play(name: Sound) {
   if (isMuted()) return;
@@ -82,7 +115,9 @@ export function play(name: Sound) {
     if (name === "tap") {
       at = Math.max(0, Math.min(SCALE.length - 1, at + [-2, -1, 1, 2][Math.floor(Math.random() * 4)]));
       note(c, SCALE[at], 0, 0.055, 0.42);
-    } else if (name === "done") [523.25, 659.25, 783.99].forEach((hz, i) => note(c, hz, i * 0.09, 0.045, 0.75));
+    } else if (name === "grow") pop(c, 330, 880, 0.2, 0.075);
+    else if (name === "shrink") pop(c, 520, 175, 0.24, 0.075);
+    else if (name === "done") [523.25, 659.25, 783.99].forEach((hz, i) => note(c, hz, i * 0.09, 0.045, 0.75));
     else (name === "open" ? [392, 523.25] : [523.25, 392]).forEach((hz, i) => note(c, hz, i * 0.07, 0.035, 0.36));
   } catch {
     // no sound is fine

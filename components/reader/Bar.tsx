@@ -3,12 +3,13 @@
 import Link from "@/components/SmartLink";
 import type { ReactNode } from "react";
 import { Mark } from "@/components/Logo";
+import ThemeSwitch from "@/components/ThemeSwitch";
 import { SITE } from "@/lib/site";
 import type { ReaderData } from "./types";
 
-// The lesson's two bars, one at a time. Over the title, Bar: the contents (under 1024px) and the settings behind the gear
-// (reading mode, sound, text size). Once the title has scrolled away, Top stays at the top of the window with the mark, the
-// lesson's title, the arrows that step between its sections and the same settings.
+// The lesson's two bars. Top runs along the top of the sheet: the lessons before and after, where you are, and the settings behind
+// the gear (reading mode, sound, text size, light or dark). On a wide window it's always there. On a smaller one it comes when
+// the title has scrolled away, and until then Bar, over the title, has the contents and the settings.
 
 const Svg = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 18 18" aria-hidden="true">
@@ -23,10 +24,7 @@ export type Controls = {
   read: boolean;
   big: boolean;
   mute: boolean;
-  canPrev: boolean;
-  canNext: boolean;
   onMenu: () => void;
-  onStep: (by: -1 | 1) => void;
   onGear: () => void;
   onRead: () => void;
   onSound: () => void;
@@ -44,20 +42,26 @@ function Menu({ menu, onMenu }: Pick<Controls, "menu" | "onMenu">) {
   );
 }
 
-function Arrows(p: Pick<Controls, "canPrev" | "canNext" | "onStep">) {
+/** to the lesson before this one, and the one after it */
+function Arrows({ prev, next }: Pick<ReaderData, "prev" | "next">) {
   return (
-    <>
-      <button type="button" className="rd-btn rd-prev" aria-label="Previous section" data-tip="Previous section" disabled={!p.canPrev} onClick={() => p.onStep(-1)}>
-        <Svg>
-          <path d="M11 5 7 9l4 4" />
-        </Svg>
-      </button>
-      <button type="button" className="rd-btn rd-next" aria-label="Next section" data-tip="Next section" disabled={!p.canNext} onClick={() => p.onStep(1)}>
-        <Svg>
-          <path d="m7 5 4 4-4 4" />
-        </Svg>
-      </button>
-    </>
+    <span className="rd-arrows">
+      {([["prev", "Previous lesson", prev, "M11 5 7 9l4 4"], ["next", "Next lesson", next, "m7 5 4 4-4 4"]] as const).map(([k, name, to, d]) =>
+        to ? (
+          <Link key={k} href={to.href} className={`rd-btn rd-${k}`} aria-label={`${name}: ${to.title}`} data-tip={to.title}>
+            <Svg>
+              <path d={d} />
+            </Svg>
+          </Link>
+        ) : (
+          <span key={k} className={`rd-btn rd-${k}`} aria-hidden="true">
+            <Svg>
+              <path d={d} />
+            </Svg>
+          </span>
+        ),
+      )}
+    </span>
   );
 }
 
@@ -66,15 +70,20 @@ function Gear(p: Pick<Controls, "tools" | "read" | "big" | "mute" | "onGear" | "
   const soundTip = p.mute ? "Turn sounds on" : "Mute sounds";
   const sizeTip = p.big ? "Reset text size" : "Larger text";
   const gearTip = p.tools ? "Close settings" : "Settings";
+  const glass = (
+    <button type="button" className="rd-btn rd-glass" aria-pressed={p.read} aria-label={readTip} data-tip={readTip} onClick={p.onRead}>
+      <Svg>
+        <path className="lens" d="M1 6h6v5H1zM11 6h6v5h-6z" />
+        <path d="M1 6h6v5H1zM11 6h6v5h-6zM7 7.5h4" />
+      </Svg>
+    </button>
+  );
   return (
     <>
+      {/* reading mode can be left with one press, whether or not the settings are open */}
+      {p.read && !p.tools ? glass : null}
       <span className="rd-tools" hidden={!p.tools}>
-        <button type="button" className="rd-btn rd-glass" aria-pressed={p.read} aria-label={readTip} data-tip={readTip} onClick={p.onRead}>
-          <Svg>
-            <path className="lens" d="M1 6h6v5H1zM11 6h6v5h-6z" />
-            <path d="M1 6h6v5H1zM11 6h6v5h-6zM7 7.5h4" />
-          </Svg>
-        </button>
+        {glass}
         <button type="button" className="rd-btn rd-sound" aria-label={soundTip} data-tip={soundTip} onClick={p.onSound}>
           <Svg>
             <path d="M2 7v4h3l4 3V4L5 7z" fill="currentColor" />
@@ -85,6 +94,7 @@ function Gear(p: Pick<Controls, "tools" | "read" | "big" | "mute" | "onGear" | "
         <button type="button" className="rd-btn rd-size" aria-pressed={p.big} aria-label={sizeTip} data-tip={sizeTip} onClick={p.onSize}>
           Ab
         </button>
+        <ThemeSwitch />
       </span>
       <button type="button" className="rd-btn rd-gear" aria-expanded={p.tools} aria-label={gearTip} data-tip={gearTip} onClick={p.onGear}>
         <Svg>
@@ -120,10 +130,12 @@ export function Top(p: Controls & { shown: boolean }) {
           <Link href="/" className="group rd-home" aria-label={`${SITE.name}, home`}>
             <Mark className="h-[22px] w-auto" />
           </Link>
+          <Arrows {...p.data} />
         </span>
-        <p className="rd-top-c">{p.data.title}</p>
+        <p className="rd-top-c">
+          <Link href={p.data.part.href}>{p.data.part.title}</Link> <span aria-hidden="true">/</span> <b>{p.data.title}</b>
+        </p>
         <span className="rd-top-r">
-          <Arrows {...p} />
           <Gear {...p} />
           <button type="button" className="rd-btn rd-search" aria-label="Search the library" data-tip="Search" onClick={() => dispatchEvent(new Event("cte:search"))}>
             <Svg>

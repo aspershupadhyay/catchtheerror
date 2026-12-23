@@ -169,9 +169,9 @@ test("lesson kit: code tabs switch, the dial recalculates", async ({ page, isMob
   }
 
   // the temperature dial: the same maths as the table, at any temperature
-  const dial = page.locator(".calc").filter({ has: page.getByLabel("Temperature") }).first();
+  const dial = page.locator(".calc").filter({ has: page.getByRole("slider", { name: "Temperature" }) }).first();
   await expect(dial.getByText("64.1%")).toBeVisible();
-  await dial.getByLabel("Temperature").fill("0.5");
+  await dial.getByRole("slider", { name: "Temperature" }).fill("0.5");
   await expect(dial.getByText("86.8%")).toBeVisible();
   await expect(dial.getByText(/the favourite pulls ahead/)).toBeVisible();
 });

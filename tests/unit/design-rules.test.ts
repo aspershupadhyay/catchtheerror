@@ -35,7 +35,7 @@ describe("design rules", () => {
     const sizes = [...css.matchAll(/--text-(hero|h1|display|h2|[\w]+): ([^;]+);/g)].map(([, name, size]) => ({ name, size }));
     expect(sizes.filter((s) => /vw|clamp/.test(s.size))).toEqual([]);
     const titles = sizes.filter((s) => ["hero", "h1", "display", "h2"].includes(s.name));
-    expect(titles.length).toBeGreaterThanOrEqual(7); // four on a desktop, three of them again on a phone
+    expect(titles.length).toBeGreaterThanOrEqual(6); // four on a desktop, and the two biggest again on a phone
     // half a step is only sharp on a phone's denser screen
     expect(titles.filter((s) => parseFloat(s.size) % 5.5 !== 0)).toEqual([]);
     expect(titles.slice(0, 4).filter((s) => parseFloat(s.size) % 11 !== 0)).toEqual([]);

@@ -119,6 +119,11 @@ function One({ name, drawing, onChange, onInsert, onRemove, disabled }: { name: 
       <Field label="What’s in it, for somebody who can’t see it" count={drawing.alt.length} max={420} className="mt-4">
         {(id) => <TextArea id={id} rows={2} value={drawing.alt} readOnly={disabled} onChange={(e) => onChange({ ...drawing, alt: e.target.value })} className="field-sizing-content" />}
       </Field>
+      {card ? null : (
+        <Field label="The sentence under it when a reader opens it" count={(drawing.say ?? "").length} max={110} className="mt-4">
+          {(id) => <Input id={id} value={drawing.say ?? ""} readOnly={disabled} onChange={(e) => onChange({ ...drawing, say: e.target.value || undefined })} />}
+        </Field>
+      )}
       {(card ? (["wide"] as const) : (["wide", "narrow"] as const)).map((k) => (
         <Field key={k} label={card ? `What to draw, ${ROOM.card} across` : k === "wide" ? `What to draw on a page, ${ROOM.wide} across` : `And on a phone, ${ROOM.narrow} across`} className="mt-4">
           {(id) => <textarea id={id} value={text[k]} readOnly={disabled} spellCheck={false} onChange={(e) => type(k, e.target.value)} className="field-sizing-content block max-h-[46svh] min-h-24 w-full resize-y overflow-x-auto rounded-md bg-sheet p-4 font-mono text-code leading-[1.7] whitespace-pre text-ink shadow-[inset_0_0_0_1px_var(--color-line-2)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]" />}

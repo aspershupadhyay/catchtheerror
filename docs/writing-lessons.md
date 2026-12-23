@@ -102,7 +102,9 @@ lesson, drawings and all, can be written in the Studio or through the MCP server
 
 - **Ten to fourteen for a lesson,** never more than three paragraphs without one. The text says one thing, the drawing shows it, the
   text goes on. It never says “as you can see”.
-- **Everything is said in the drawing:** no title over it, no caption under it. Names go beside things, with a thin line (`note`).
+- **Give each one a `say`:** the one sentence that's typed under it when a reader opens it. Say what to notice, not what it is, in at most 110
+  characters. It isn't on the page.
+- **Everything is said in the drawing:** no title over it, no caption under it on the page. Names go beside things, with a thin line (`note`).
 - **One thing, drawn the same way every time.** The message in the first drawing is the message in the last.
 - **A colour means one thing** in the whole lesson. Red is only for something gone wrong. Grey is for what isn't the point.
 - **Too small to see?** Put a `glass` over it. **Made of layers?** Use `layers`, and lift one out at a time.

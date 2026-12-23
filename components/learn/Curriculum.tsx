@@ -1,87 +1,100 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Wordmark } from "@/components/Logo";
 import Link from "@/components/SmartLink";
 import { useDone } from "@/components/learn/progress";
 import { Tick } from "@/components/site/Parts";
 import Peek from "@/components/site/Peek";
 import copy from "@/content/words.json";
+import type { Rail, RailLesson } from "@/lib/rail";
+import { NAV, SITE } from "@/lib/site";
 import { fill } from "@/lib/words";
 
-// The course beside every lesson: only the part you're in. The way back to the whole course is over it and the next part is
-// under it. A course can have 200 lessons, and a list of all of them beside the text is a wall, not a map.
-
-export type Rail = {
-  course: { title: string; href: string; parts: number };
-  part: { title: string; href: string; lessons: { slug: string; short: string; title: string; href?: string; minutes?: number }[] };
-  next?: { title: string; href: string };
-};
+// The course down the left of a lesson: every part by its name, and the one you're in open, with its lessons. A tick is a lesson
+// you've read and the red one is where you are. That's all there is to it: no bars, no counts, no lines. On a wide window it also
+// holds the site's name and the way to the rest of the site, because a lesson has no menu bar of its own.
 
 export default function Curriculum({ rail, current }: { rail: Rail; current: string }) {
   const done = useDone();
   const nav = useRef<HTMLElement>(null);
-  const t = copy.lesson;
-  const { course, part, next } = rail;
+  const [all, setAll] = useState<RailLesson[][] | null>(null);
+  const asked = useRef(false);
+  const { course, parts } = rail;
+
   // on a short window, start the list where you are, without moving the page
   useEffect(() => {
     const here = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    const box = nav.current?.closest<HTMLElement>(".rd-toc");
+    const box = nav.current;
     if (!here || !box) return;
     const at = here.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-    if (at > box.clientHeight - 80) box.scrollTop = at - box.clientHeight * 0.45;
+    if (at > box.clientHeight - 120) box.scrollTop = at - box.clientHeight * 0.45;
   }, [current]);
-  const read = part.lessons.filter((l) => done.includes(l.slug)).length;
+
+  // the other parts' lessons come the first time one is opened
+  const fetchAll = () => {
+    if (asked.current) return;
+    asked.current = true;
+    fetch(`${course.href}/contents.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(setAll)
+      .catch(() => (asked.current = false));
+  };
+
   return (
-    <nav ref={nav} aria-label="Course" className="rail">
-      <Link href={course.href} className="up">
-        {course.title}
+    <div className="rail">
+      <Link href="/" className="rail-logo" aria-label={`${SITE.name}, home`}>
+        <Wordmark />
       </Link>
-      <Link href={part.href} className="part">
-        {part.title}
-      </Link>
-      {/* how far you are through the part, as a line being gone over with a pen */}
-      <p className="far">
-        <span style={{ inlineSize: `${(read / part.lessons.length) * 100}%` }} aria-hidden="true" />
-        <em>{fill(t.rail, { done: read, of: part.lessons.length })}</em>
-      </p>
-      <Peek>
-        <ol>
-        {part.lessons.map((l) => {
-          const ticked = done.includes(l.slug);
-          return (
-            <li key={l.slug}>
-              {l.href ? (
-                <Link href={l.href} aria-current={l.slug === current ? "page" : undefined} data-peek={l.slug} data-name={l.title} data-n={l.minutes ? fill(copy.course.minutes, { n: l.minutes }) : ""}>
-                  {l.short}
-                </Link>
-              ) : (
-                <span>{l.short}</span>
-              )}
-              <b aria-hidden="true" />
-              <em>
-                {ticked ? (
-                  <>
-                    <Tick />
-                    <span className="sr-only">{copy.course.read}</span>
-                  </>
-                ) : l.minutes ? (
-                  l.minutes
-                ) : (
-                  ""
-                )}
-                {!ticked && l.minutes ? <span className="sr-only"> minutes</span> : null}
-              </em>
-            </li>
-          );
-        })}
-      </ol>
-      </Peek>
-      {next ? (
-        <Link href={next.href} className="after">
-          <small>{t.after}</small>
-          {next.title}
+      <nav ref={nav} aria-label="Course">
+        <Link href={course.href} className="up">
+          {course.title}
         </Link>
-      ) : null}
-    </nav>
+        <Peek>
+          {parts.map((p, i) => {
+            const lessons = p.lessons ?? all?.[i];
+            return (
+              <details key={p.n} open={!!p.lessons} onToggle={(e) => e.currentTarget.open && !lessons && fetchAll()}>
+                <summary>
+                  <span>{p.n}.</span>
+                  <b>{p.title}</b>
+                </summary>
+                <ul>
+                  {lessons ? (
+                    lessons.map((l) => {
+                      const read = done.includes(l.slug);
+                      return (
+                        <li key={l.slug} data-read={read || undefined}>
+                          {read ? <Tick /> : null}
+                          {l.href ? (
+                            <Link href={l.href} aria-current={l.slug === current ? "page" : undefined} data-peek={l.slug} data-name={l.title} data-n={l.minutes ? fill(copy.course.minutes, { n: l.minutes }) : ""}>
+                              {l.short}
+                            </Link>
+                          ) : (
+                            <span>{l.short}</span>
+                          )}
+                          {read ? <span className="sr-only">, {copy.course.read}</span> : null}
+                        </li>
+                      );
+                    })
+                  ) : (
+                    <li>
+                      <Link href={p.href}>{copy.lesson.part}</Link>
+                    </li>
+                  )}
+                </ul>
+              </details>
+            );
+          })}
+        </Peek>
+      </nav>
+      <nav aria-label="Site" className="rail-site">
+        {NAV.map((n) => (
+          <Link key={n.href} href={n.href}>
+            {n.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }

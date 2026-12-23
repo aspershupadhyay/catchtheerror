@@ -102,6 +102,7 @@ const drawingSchema = {
   description: "One drawing: what it shows in words, what to draw on a page, and what to draw on a phone. writing_guide has the language it's written in.",
   properties: {
     alt: s(`What's in it, for somebody who can't see it: ${LIMITS.alt[0]} to ${LIMITS.alt[1]} characters`),
+    say: s(`The one sentence typed under it when a reader opens it: what to notice, ${LIMITS.say[0]} to ${LIMITS.say[1]} characters`),
     wide: { ...items, description: `Instructions for a sheet ${ROOM.wide} across (the "card" drawing: ${ROOM.card} across)` },
     narrow: { ...items, description: `The same drawing laid out for a phone, ${ROOM.narrow} across. Needed unless the wide one already fits; never for "card"` },
   },

@@ -24,6 +24,8 @@ start on the topic; one type scale; nothing hardcoded; verify at every width in 
   `content/words.json`, `content/site.json`.
 - Content: `content/library.json` (fields, goals, course order), `content/courses/`, `content/lessons/`, `content/drawings/`, `content/glossary.json`;
   read through `lib/plan.ts` and `lib/courses.ts`; checked by `lib/content-schema.ts`. How it's shaped: `CURRICULUM.md`.
+- The lesson page: `components/reader/` (the bar, the ruler, `Lightbox.tsx` for opened pictures, `sound.ts`), `components/learn/Curriculum.tsx` and
+  `lib/rail.ts` (the course beside it), `styles/reader.css`. How it's laid out: `docs/design-system.md`, "The lesson page".
 - Lessons: the kinds are `TEMPLATES`, the blocks are `BLOCKS`, the ones we've dropped for good are `RETIRED`, all in
   `lib/lesson-rules.ts`; drawn by `components/mdx/`, `styles/kit.css`. A new block needs a plain-text version in `lib/markdown.ts`. How to write one:
   `docs/writing-lessons.md`; `scripts/check-lesson.mjs` and `scripts/run-code.py` check it.

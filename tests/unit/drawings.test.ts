@@ -3,7 +3,7 @@ import snapshot from "@/content/snapshot.json";
 import { forPhone, ROOM, sheet, svg } from "@/lib/drawings";
 import { checkDrawing, checkDrawings, KINDS } from "@/lib/drawings/check";
 import { drawingsFile } from "@/lib/drawings/format";
-import { draw, THINGS, type Drawing, type Drawings, type Item } from "@/lib/drawings/spec";
+import { draw, sayOf, THINGS, type Drawing, type Drawings, type Item } from "@/lib/drawings/spec";
 import { pad } from "@/lib/pad";
 import { preview } from "@/worker/studio/preview";
 
@@ -46,6 +46,19 @@ describe("the language", () => {
     expect(pens()).toContain("violet");
     expect([...pens("pieces")].sort()).toEqual(["blue", "ink", "orange", "soft"]);
     expect(sheet(all.tokens.hero.wide, "x", "pieces").height).toBeLessThan(sheet(all.tokens.hero.wide, "x").height);
+  });
+});
+
+describe("the sentence typed under an opened drawing", () => {
+  it.each(Object.entries(all))("%s: every drawing has one of its own, short enough to read while you look", (_, drawings) => {
+    for (const [name, d] of Object.entries(drawings)) if (name !== "card") expect(d.say, name).toMatch(/^.{12,110}$/);
+  });
+  it("is the start of the description where there's none, and is checked where there is", () => {
+    const d: Drawing = { alt: "A wall of drawers with a word on each. One of them is red.", wide: [{ text: "a", at: [20, 20] }] };
+    expect(sayOf(d)).toBe("A wall of drawers with a word on each.");
+    expect(sayOf({ ...d, say: "One word has no drawer." })).toBe("One word has no drawer.");
+    expect(checkDrawing("test", { ...d, say: "Too short" }).join()).toMatch(/say is the sentence under it when it's opened, 12 to 110/);
+    expect(JSON.parse(drawingsFile({ test: { ...d, say: "One word has no drawer." } })).test.say).toBe("One word has no drawer.");
   });
 });
 
