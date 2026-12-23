@@ -538,6 +538,7 @@ export const TERMS: readonly Term[] = [
   T("Trend", "AI", "Where numbers are heading once you look past the ups and downs of each day. One cold day doesn’t stop a month from getting warmer.", { lesson: "moving-averages" }),
   T("Type checker", "AI", "A program that reads code without running it and points out where the wrong kind of thing is used, such as text where a number should be.", { lesson: "compounding-errors" }),
   T("Underflow", "AI", "When a number is too close to zero for the space it’s kept in, so it turns into exactly zero.", { lesson: "mixed-precision" }),
+  T("Unicode", "General", "The list that gives every letter, sign and emoji in the world a number of its own. A capital W is 87.", { lesson: "tokens" }),
   T("Uniform distribution", "AI", "When every value in a range is equally likely, like rolling a fair die, where a 1 comes up as often as a 6.", { lesson: "creating-tensors" }),
   T("Unit test", "AI", "A check on one small piece of code by itself. You give it an input with a known answer, and see if that’s what comes out.", { lesson: "continuous-integration" }),
   T("URL", "Web", "A web address. It says how to connect (the scheme), who to connect to (the host) and what to ask for (the path and query).", { also: "Uniform Resource Locator", lesson: "url-to-page" }),

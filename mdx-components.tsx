@@ -6,6 +6,7 @@ import { Compare, Figure, Side, Stat, Stats } from "@/components/mdx/Callouts";
 import { CodeTabs, Pre } from "@/components/mdx/Code";
 import { Bars, DataTable, LineChart } from "@/components/mdx/kit/Charts";
 import { Flow, Pieces, Runs } from "@/components/mdx/kit/Motion";
+import { Drawing } from "@/components/mdx/kit/Drawing";
 import { Formula, M } from "@/components/mdx/kit/Formula";
 import { Grid } from "@/components/mdx/kit/Grid";
 import { Photos, Schedule, Timeline } from "@/components/mdx/kit/Still";
@@ -16,6 +17,7 @@ import { Blocks } from "@/components/mdx/kit/tools/Blocks";
 import { Combine } from "@/components/mdx/kit/tools/Combine";
 import { Convolve } from "@/components/mdx/kit/tools/Convolve";
 import { Descend } from "@/components/mdx/kit/tools/Descend";
+import { Glue } from "@/components/mdx/kit/tools/Glue";
 import { Knob } from "@/components/mdx/kit/tools/Knob";
 import { Learner } from "@/components/mdx/kit/tools/Learner";
 import { Network } from "@/components/mdx/kit/tools/Network";
@@ -78,6 +80,8 @@ const components: MDXComponents = {
   pre: Pre,
   table: Table,
   Figure,
+  Drawing,
+  Glue,
   Flow,
   Runs,
   Pieces,

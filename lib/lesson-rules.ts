@@ -7,6 +7,9 @@ export const LABS = ["CompoundingCalc", "TokenCost", "LeadCheck", "UrlAnatomy", 
 
 /** Visual blocks from the lesson kit (components/mdx/kit): each counts as something to look at or touch. */
 export const VISUALS = [
+  "Drawing", "Glue",
+  "Drawing",
+  "Glue",
   "Flow", "Runs", "Pieces", "LineChart", "Bars", "DataTable", "Formula", "Steps", "Compare", "Stats", "CodeTabs",
   "Grid", "Combine", "Reshape", "Slope", "Descend", "Arrows", "Neuron", "Network", "Convolve", "Attend", "Sampler", "Space",
   "Blocks", "Schedule", "Timeline", "Learner", "Knob", "Bits", "Photos", "Wager",
@@ -32,6 +35,18 @@ export const BLOCKS = [
     tag: "Pieces",
     use: "Text that comes apart into its pieces: tokens, the parts of an address, a file path.",
     snippet: '<Pieces\n  label="What the model gets"\n  rows={[{ cut: ["un", "believ", "able"], note: "3 tokens" }]}\n  caption="How it was cut, and by what."\n/>\n\n',
+  },
+  {
+    name: "Drawing",
+    tag: "Drawing",
+    use: "One of the lesson's own pictures from lib/drawings/, by name. It says everything in the drawing, so it has no title and no caption.",
+    snippet: '<Drawing name="tokens/stack" />\n\n',
+  },
+  {
+    name: "Glue the letters",
+    tag: "Glue",
+    use: "How a tokenizer's list is made: count which two pieces sit together most, glue them, count again.",
+    snippet: '<Glue words={["low", "lower", "slow"]} />\n\n',
   },
   {
     name: "Section",

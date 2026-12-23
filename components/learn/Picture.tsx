@@ -1,8 +1,11 @@
 import type { Lesson } from "@/lib/courses";
+import { Drawing } from "@/components/mdx/kit/Drawing";
+import { hasHero } from "@/lib/drawings";
 import { lessonPicture } from "@/lib/pictures/lesson";
 
 /** A lesson's picture, under its title. It opens large when it's pressed (components/reader/Reader.tsx). */
 export default function Picture({ lesson }: { lesson: Lesson }) {
+  if (hasHero(lesson.slug)) return <Drawing name={`${lesson.slug}/stack`} />;
   const { box, inner } = lessonPicture(lesson);
   return (
     <figure className="rd-fig" data-cap={lesson.picture}>

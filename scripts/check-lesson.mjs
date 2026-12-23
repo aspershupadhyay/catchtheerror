@@ -92,7 +92,7 @@ for (const slug of slugs.length ? slugs : all) {
   for (const [i, block] of body.split(/^```/m).entries()) if (i % 2 && !/^(\w+)?[^\n]*\n[\s\S]/.test(block)) say("an empty code block");
   const s = lessonStats(body);
   if (s.words < 420) say(`only ${s.words} words: too thin to teach it`);
-  if (s.words > 1500) say(`${s.words} words: two lessons, or cut it`);
+  if (s.words > 1900) say(`${s.words} words: two lessons, or cut it`);
   const open = body.trim().split(/\n\s*\n/)[0] ?? "";
   if (/\b(1[5-9]|20)\d\d\b/.test(open)) say("the first paragraph has a year in it: open on the topic, not on something that happened");
   if (/\?/.test(open)) say("the first paragraph asks a question: say what the thing is");

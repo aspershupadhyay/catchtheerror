@@ -1,3 +1,5 @@
+import { drawing } from "@/lib/drawings/index";
+import { bestPair, glue } from "@/lib/mdx/glue";
 import { byX, fenceMeta, softmax } from "@/lib/mdx/kit";
 import { combine, FORMATS, keep, type Format, type Op } from "@/lib/mdx/maths";
 
@@ -40,6 +42,18 @@ export const SAY: Record<string, Say> = {
     return block(`100 ${s(a.what)} each try ${steps} steps, and each step works ${each}% of the time. On average ${Math.round(100 * (each / 100) ** steps)} of them finish.`, a.caption);
   },
   Pieces: (a) => block(`**${s(a.label)}**`, list((a.rows as { cut: string[]; note?: string }[]).map((r) => `${r.cut.map((c) => `\`${c}\``).join(" ")}${r.note ? ` (${r.note})` : ""}`)), a.caption),
+  Drawing: (a) => `*In the drawing:* ${drawing(s(a.name)).alt}`,
+  // the rounds, played to the end
+  Glue: (a) => {
+    let rows = (a.words as string[]).map((w) => [...w]);
+    const said = [`Start: ${rows.map((r) => r.join(" ")).join(", ")}`];
+    for (let best = bestPair(rows); best; best = bestPair(rows)) {
+      const { pair, n } = best;
+      rows = rows.map((r) => glue(r, pair));
+      said.push(`Glue “${pair[0]}” and “${pair[1]}” (neighbours ${n} times): ${rows.map((r) => r.join(" ")).join(", ")}`);
+    }
+    return said.map((x, i) => `${i + 1}. ${x}`).join("\n");
+  },
   Compare: through,
   Side: (a, inside) => block(`**${s(a.title)}**`, inside),
   Stats: through,
