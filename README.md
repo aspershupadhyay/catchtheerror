@@ -2,7 +2,8 @@
 
 **Catch the Error** is a small tech media house. Short videos live on YouTube and Instagram; this site is a free
 library of courses on how AI and tech really work, for people who want the job, a career change or just to understand it.
-Every lesson starts on its topic, shows it with a drawing you can move, and ends with what to learn next.
+Every lesson takes one topic and one example from ordinary life: a picture, the sum by hand, the formula, the code, problems to
+try, and its words explained.
 
 | Route | What |
 | --- | --- |
@@ -53,7 +54,7 @@ into a page.
 | Content | `content/lessons/*.mdx`, with the library's shape in `lib/courses.ts` and terms in `lib/glossary.ts` | Content lives in git, reviewable like code |
 | Styling | Tailwind CSS v4. Tokens live in one `@theme` in `styles/globals.css`, with the default palette, type scale, radii and shadows cleared so only house values exist. Scheme-aware colours flip in one place, so markup needs no `dark:` | Utilities in the markup; a small component layer only for MDX prose, syntax colours and range inputs |
 | Drawings | SVG paths from `lib/draw.ts`, no library; most are made when the site is built. Motion is CSS | A chart costs the browser nothing, and `prefers-reduced-motion` goes straight to the result |
-| Social cards | `next/og` at build time for courses and lessons, with the part's own drawing; a photograph of the real first screen for the home page | Every link previews with its own title and question |
+| Social cards | `next/og` at build time for courses and lessons, with the lesson's own picture; a photograph of the real first screen for the home page | Every link previews with its own title and question |
 
 ### Lessons and courses
 
@@ -66,8 +67,8 @@ All content is data, so the studio and the MCP server can add it by writing file
   parts. A part has a `title` (the topic), a line about it (`blurb`), a drawing (`sketch`), `side` if it's optional, and its
   lessons, which are written lesson slugs or planned ones
   (`{ "planned": "Working title", "question": "The question it will answer" }`).
-- `content/lessons/<slug>.mdx` is a written lesson. Its `meta` holds the title, short title, description (under 160),
-  question, short `answer`, what you can do afterwards (`learn`), kind (`template`), minutes, level and dates.
+- `content/lessons/<slug>.mdx` is a written lesson. Its `meta` holds the title (the topic), the `line` under it, the words
+  under its `picture`, its glossary `words`, the search title (`seo`), description (under 160), question, short `answer`, what you can do afterwards (`learn`), kind (`template`), minutes, level and dates.
 - `content/words.json` is every sentence the site says outside a lesson.
 - `content/site.json` is the site's own text: menu, footer, channels and the start lesson.
 

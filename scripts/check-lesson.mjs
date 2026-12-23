@@ -62,8 +62,10 @@ for (const slug of slugs.length ? slugs : all) {
   if (meta.slug !== slug) say(`the slug in its settings is "${meta.slug}"`);
   for (const p of checkLessonMeta(meta)) say(p);
   for (const r of houseRules(meta, body)) if (!r.ok) say(`${r.label}. ${r.hint}`);
-  // the title and the headings have to make sense on their own
-  if (meta.title.split(/\s+/).length < 3) say(`the title “${meta.title}” only names the topic: say what you'll get`);
+  // the title is the topic and nothing else; the line under it is a statement
+  if (/[?]|^(how|why|what|when|which)\b/i.test(meta.title) && !/^When to\b|^What a network sees$/.test(meta.title)) say(`the title “${meta.title}” asks or explains: name the topic, and leave the rest to the line under it`);
+  if (/[?:;]|^(how to|learn|why|discover)\b/i.test(meta.line)) say(`the line “${meta.line}” should say plainly what the thing is or does`);
+  for (const w of meta.words) if (!TERMS.some((t) => t.id === w)) say(`the word "${w}" isn't in lib/glossary.ts`);
   for (const h of outlineOf(body)) {
     if (h.length > 64) say(`the heading “${h}” is ${h.length} characters: keep it to 64`);
     if (/^\d+[.:)]|^(one|two|three|four|five|step \d+):/i.test(h)) say(`the heading “${h}” numbers itself: the page does that`);

@@ -223,6 +223,12 @@ export const BLOCKS = [
       '<Steps label="What this walks through">\n<Step title="First">\nWhat happens first.\n</Step>\n<Step title="Then">\nWhat happens next.\n</Step>\n</Steps>\n\n',
   },
   {
+    name: "Your turn",
+    tag: "Try",
+    use: "A problem to work out, with the lesson's own example, and its worked answer behind one press. Three at the end of a lesson, easiest first.",
+    snippet: "<Try>\nThe problem, in the lesson's own example.\n\n<Answer>\nThe answer, worked step by step.\n</Answer>\n</Try>\n\n",
+  },
+  {
     name: "Compare",
     tag: "Compare",
     use: "Two options side by side, on the same points, so the difference is the only thing that changes.",
@@ -274,12 +280,12 @@ export type TemplateName = keyof typeof TEMPLATES;
 const first = (body: string, tag: string) => (tag === "```" ? body.search(/^```(?!output|text|diff)/m) : body.search(new RegExp(`<${tag}\\b`)));
 const has = (body: string, part: Part) => part.any.some((t) => first(body, t) >= 0);
 
-const OPENING = "Say what the thing is and what it does for you, in two or three plain sentences.\n\n";
+const OPENING = "Say what the thing is, in one or two plain sentences.\n\nThen the real-life example that the whole lesson is taught with, as in the picture.\n\n";
 
 /** A new lesson of this kind, with what it can't do without in place and nothing written yet. */
 export function starter(kind: TemplateName) {
   const block = (tag: string) => BLOCKS.find((b) => b.tag === tag)!.snippet;
-  return OPENING + TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("");
+  return OPENING + TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("") + "## In short\n\n- The first thing to keep.\n- The second.\n- The third.\n\n## Your turn\n\n" + block("Try").repeat(3);
 }
 
 // The example sentences the blocks come with, so one that nobody replaced can be found again
@@ -331,8 +337,8 @@ export function houseRules(meta: Meta, body: string): Rule[] {
     {
       id: "opening",
       label: "Opens on the topic",
-      ok: /^[A-Z“*`[]/.test(top) && topWords >= 12 && topWords <= 90,
-      hint: "Start with a plain paragraph, 12 to 90 words, that says what the thing is and what it does. No box, heading or picture first.",
+      ok: /^[A-Z“*`[]/.test(top) && topWords >= 8 && topWords <= 90,
+      hint: "Start with a plain paragraph, 8 to 90 words, that says what the thing is. No box, heading or picture first.",
     },
     ...TEMPLATES[kind].parts.map((p) => ({ id: p.id, label: p.label, ok: has(body, p), hint: p.ask })),
     {
@@ -350,8 +356,8 @@ export function houseRules(meta: Meta, body: string): Rule[] {
     {
       id: "sections",
       label: "Split into sections",
-      ok: s.sections >= 2 && s.sections <= 9,
-      hint: "Use two to nine ## headings, each saying what its section teaches.",
+      ok: s.sections >= 2 && s.sections <= 12,
+      hint: "Use two to twelve ## headings, a few plain words each: Work it out by hand, In code.",
     },
     {
       id: "time",

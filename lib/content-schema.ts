@@ -98,11 +98,18 @@ export type Template = (typeof TEMPLATE_NAMES)[number];
 export type LessonCover = { art: CoverArt; tone: Tone; title: string; kicker: string };
 export type LessonMeta = {
   slug: string;
+  /** the topic, in as few words as it takes: "Derivatives", "RAG" */
   title: string;
+  /** one plain line under the title: what the thing is or does */
+  line: string;
+  /** what the lesson's picture shows (lib/pictures), as the words under it */
+  picture: string;
+  /** the lesson's own glossary, in the order the words come up: ids in lib/glossary.ts */
+  words: string[];
   /** under 160 characters: the meta description and the card text */
   description: string;
-  /** the title in search results, when the lesson's own is too short to say what it's about */
-  seo?: string;
+  /** the title in search results, where there's nothing round it to say what it's about: "Derivatives: how to measure the rate of change" */
+  seo: string;
   /** the question the lesson answers */
   question: string;
   /** the answer in a sentence or two, for search engines and AI assistants */
@@ -115,8 +122,8 @@ export type LessonMeta = {
   level: Level;
   published: string;
   updated?: string;
-  /** a short title for menus and the lesson bar */
-  short: string;
+  /** a shorter title for the list beside a lesson, if the title is too long for it */
+  short?: string;
   cover?: LessonCover;
 };
 
@@ -143,9 +150,10 @@ const list = (p: Problems, v: unknown, name: string, [least, most]: readonly [nu
 
 /** How big a course's plan may be: parts, and lessons in each part. Everything that edits a plan reads these. */
 export const PLAN_LIMITS = { parts: 16, lessons: 16 } as const;
-/** A lesson's title names the topic and says what you'll get, in words that make sense on their own ("How softmax turns
- *  scores into probabilities"). Its short title is the topic alone, for menus. */
-export const TITLE_MAX = 60;
+/** A lesson's title is its topic and nothing else. What it's about goes in the line under it, and in `seo` for search results. */
+export const TITLE_MAX = 34;
+/** A planned lesson has no line under it yet, so its title may say more. */
+export const PLANNED_MAX = 60;
 /** How many things a course, and a lesson, says you'll be able to do. */
 export const OUTCOMES = [3, 6] as const;
 export const LEARNS = [2, 4] as const;
@@ -179,7 +187,7 @@ export function checkCourse(v: unknown): Problems {
         if (typeof s === "string") {
           if (!SLUG.test(s)) p.push(`${at}, lesson ${j + 1}: "${s}" is not a lesson slug`);
         } else {
-          str(p, s?.planned, `${at}, lesson ${j + 1} title`, 3, TITLE_MAX);
+          str(p, s?.planned, `${at}, lesson ${j + 1} title`, 3, PLANNED_MAX);
           str(p, s?.question, `${at}, lesson ${j + 1} question`, 8, 200);
         }
       });
@@ -192,10 +200,13 @@ export function checkLessonMeta(v: unknown): Problems {
   const m = v as Partial<LessonMeta>;
   if (!m || typeof m !== "object") return ["meta must be an object"];
   if (typeof m.slug !== "string" || !SLUG.test(m.slug) || m.slug.length > 60) p.push("slug must be lower-case words joined by hyphens");
-  str(p, m.title, "title", 3, TITLE_MAX);
-  str(p, m.short, "short title", 2, 32);
+  str(p, m.title, "title", 2, TITLE_MAX);
+  str(p, m.line, "line under the title", 20, 95);
+  str(p, m.picture, "words under the picture", 20, 160);
+  list(p, m.words, "words", [3, 10], [1, 60]);
+  if (m.short !== undefined) str(p, m.short, "short title", 2, 26);
   str(p, m.description, "description", 40, 160);
-  if (m.seo !== undefined) str(p, m.seo, "title in search results", 15, 60);
+  str(p, m.seo, "title in search results", 12, 60);
   str(p, m.question, "question", 8, 200);
   str(p, m.answer, "short answer", 40, 320);
   list(p, m.learn, "what you can do afterwards", LEARNS, [8, 90]);
@@ -276,8 +287,11 @@ export function metaBlock(m: LessonMeta) {
   const lines = [
     `  slug: ${q(m.slug)},`,
     `  title: ${q(m.title)},`,
-    `  description:\n    ${q(m.description)},`,
-    ...(m.seo ? [`  seo: ${q(m.seo)},`] : []),
+    `  line: ${q(m.line)},`,
+    `  picture: ${q(m.picture)},`,
+    `  words: [${m.words.map(q).join(", ")}],`,
+    `  seo: ${q(m.seo)},`,
+    `  description: ${q(m.description)},`,
     `  question: ${q(m.question)},`,
     `  answer:\n    ${q(m.answer)},`,
     `  learn: [\n${m.learn.map((x) => `    ${q(x)},`).join("\n")}\n  ],`,
@@ -286,7 +300,7 @@ export function metaBlock(m: LessonMeta) {
     `  level: ${q(m.level)},`,
     `  published: ${q(m.published)},`,
     ...(m.updated ? [`  updated: ${q(m.updated)},`] : []),
-    `  short: ${q(m.short)},`,
+    ...(m.short ? [`  short: ${q(m.short)},`] : []),
     ...(m.cover ? [`  cover: { art: ${q(m.cover.art)}, tone: ${q(m.cover.tone)}, title: ${q(m.cover.title)}, kicker: ${q(m.cover.kicker)} },`] : []),
   ];
   return `export const meta = {\n${lines.join("\n")}\n};\n`;

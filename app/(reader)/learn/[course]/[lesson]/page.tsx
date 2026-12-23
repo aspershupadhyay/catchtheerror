@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import Header from "@/components/Header";
 import JsonLd from "@/components/JsonLd";
 import Curriculum, { type Rail } from "@/components/learn/Curriculum";
+import Picture from "@/components/learn/Picture";
+import Words from "@/components/learn/Words";
 import { EMAIL } from "@/components/Legal";
 import Reader from "@/components/reader/Reader";
 import { SkipLink } from "@/components/SiteChrome";
@@ -11,6 +13,7 @@ import { PhoneTools } from "@/components/ThemeSwitch";
 import copy from "@/content/words.json";
 import { courseBySlug, LESSONS, lessonBySlug, type Lesson } from "@/lib/courses";
 import { day } from "@/lib/format";
+import { TERMS } from "@/lib/glossary";
 import { placeOf } from "@/lib/plan";
 import { breadcrumbs, graph, lessonData } from "@/lib/seo";
 import { fill } from "@/lib/words";
@@ -28,7 +31,7 @@ const find = async (params: Props["params"]) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const l = await find(params);
   if (!l) return {};
-  const name = l.seo ?? l.title;
+  const name = l.seo;
   return {
     title: name,
     description: l.description,
@@ -60,9 +63,15 @@ export default async function LessonPage({ params }: Props) {
   const after = plan.parts[plan.parts.indexOf(part) + 1];
   const rail: Rail = {
     course: { title: c.title, href: c.href, parts: plan.parts.length },
-    part: { title: part.title, href: `${plan.href}#${part.id}`, lessons: part.lessons.map((x) => ({ slug: x.slug ?? x.title, short: (x.slug && lessonBySlug(x.slug)?.short) || x.title, href: x.href, minutes: x.minutes })) },
+    part: { title: part.title, href: `${plan.href}#${part.id}`, lessons: part.lessons.map((x) => ({ slug: x.slug ?? x.title, short: (x.slug && lessonBySlug(x.slug)?.short) || x.title, title: x.title, href: x.href, minutes: x.minutes })) },
     next: after && { title: after.title, href: `${plan.href}#${after.id}` },
   };
+  // the lesson's own glossary; a word another lesson teaches leads there
+  const words = l.words.map((id) => {
+    const t = TERMS.find((x) => x.id === id);
+    if (!t) throw new Error(`${l.slug}: "${id}" isn't in lib/glossary.ts`);
+    return { ...t, href: t.lesson && t.lesson !== l.slug ? lessonBySlug(t.lesson)?.href : undefined };
+  });
   return (
     <>
       <SkipLink to="#rd-article">{t.skip}</SkipLink>
@@ -82,12 +91,14 @@ export default async function LessonPage({ params }: Props) {
               <Link href={rail.part.href}>{part.title}</Link> <span>{fill(t.place, { n: at + 1, of: part.lessons.length })}</span>
             </p>
             <h1 id="lesson-title">{l.title}</h1>
-            <p className="sub">{l.description}</p>
+            <p className="sub">{l.line}</p>
+            <Picture lesson={l} />
           </header>
         }
       >
         <article id="rd-article" className="rd-article" aria-labelledby="lesson-title">
           <Content />
+          <Words terms={words} />
         </article>
         <nav className="rd-end" aria-label="After this lesson">
           {next ? (
@@ -96,7 +107,7 @@ export default async function LessonPage({ params }: Props) {
                 {t.next} <span>{fill(t.minutes, { n: next.minutes })}</span>
               </small>
               <b>{next.title}</b>
-              <span>{next.description}</span>
+              <span>{next.line}</span>
             </Link>
           ) : (
             <Link href={c.href}>

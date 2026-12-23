@@ -12,13 +12,14 @@ page. The red is the pen that catches mistakes: it's in the logo, under where yo
 
 ## The drawings
 
-`lib/draw.ts` is the pen. A stroke goes over itself twice, bows a little and overshoots its ends; a fill is hatching. It's how
+`lib/draw.ts` is the pen, and `lib/pad.ts` puts it on a sheet. A stroke goes over itself twice, bows a little and overshoots its ends; a fill is hatching. It's how
 Excalidraw draws (the method is rough.js), in a tenth of the code, and it returns plain SVG paths, so a chart costs the
 browser nothing. The wobble is seeded: the same drawing is the same on the server and in the browser, and a line doesn't
 shiver when you move a slider. `curve()` stays within about a pixel of the data; the others can stray further.
 
 | What | Where |
 | --- | --- |
+| A lesson's picture | `lib/pictures/`, one for each lesson under its slug, with things to reuse in `things.ts`. Shown by `components/learn/Picture.tsx`, on the cards (`components/site/Peek.tsx`, from `/pictures/<slug>.svg`) and on share images |
 | A course's picture, a part's picture | `lib/sketches.ts`, drawn by `components/Sketch.tsx` and, on share images, `lib/og.tsx` |
 | Charts, tables | `components/mdx/kit/Charts.tsx`, drawn when the site is built |
 | Lines on axes, for charts and tools | `components/mdx/kit/Plot.tsx` |
@@ -129,8 +130,8 @@ and free to use (`public/fonts/EXCALIFONT-LICENSE.txt`); it loads with the first
 - **Courses** (`/learn`): what's ready, what's planned, and which to take for what.
 - **A course** (`app/(site)/learn/[course]/page.tsx`): its name, one line, the button, and its contents. A tick stands in for the
   minutes on a lesson you've read.
-- **A lesson** (`app/(reader)/…/page.tsx`): the part it's in, the title, one line, and then the lesson. Nothing else comes before
-  the first sentence. It ends with the next lesson and who to tell about a mistake.
+- **A lesson** (`app/(reader)/…/page.tsx`): the part it's in, the title, one line, its picture, and then the lesson. It ends with
+  its own words explained, the next lesson, and who to tell about a mistake.
 - **Glossary, About, Logo, 404** (`app/(site)/`, `app/not-found.tsx`): a word or a promise on the left, what it means on the right.
 
 ## The lesson page
@@ -141,6 +142,10 @@ the sections are in a dock where a thumb is.
 
 - **The list beside the text** shows one part: the course over it, its lessons on dotted lines, the next part under it, and a line
   that goes green as you read. Never the whole course.
+- **The picture opens large** when it's pressed: the page blurs, the picture grows into the middle and draws itself, its caption
+  comes in under it, and Escape or a click anywhere puts it back. Every still drawing in a lesson does the same.
+- **The cards** (`components/site/Peek.tsx`), here and on the course page: `WAIT` is how long you rest on a lesson before the first
+  one, `GRACE` how long you can take between two lessons before it waits again. For a mouse only.
 - **The settings** (the gear): reading mode, sound, text size. Remembered in the browser.
 - **Sound** (`components/reader/sound.ts`): a felt mallet on wood, very quiet, only when something in a drawing is tapped, a menu
   opens or a setting changes. Taps walk round a five-note scale, so any two sound right together. A test fails if a scroll ever
@@ -150,7 +155,7 @@ the sections are in a dock where a thumb is.
 
 What a lesson can hold is in `BLOCKS` (`lib/lesson-rules.ts`), each with when to use it and an example to copy. The Studio, the
 MCP server and the build all read that list. What it can't hold any more is in `RETIRED`: opening stories, guess boxes, key
-ideas, stamped myths, quizzes, source lists. The tests fail if one comes back.
+ideas, stamped myths, quizzes, source lists. `Try` is the only question left: a problem with its answer worked out. The tests fail if one comes back.
 
 A new block needs four things: a component on `Fig`, an entry in `BLOCKS`, a line in `mdx-components.tsx`, and how it reads as
 plain text in `SAY` (`lib/markdown.ts`).

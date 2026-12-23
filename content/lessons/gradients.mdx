@@ -1,156 +1,141 @@
 export const meta = {
   slug: "gradients",
-  title: "Gradients: how a model knows which way to improve",
-  description:
-    "Follow a gradient downhill on a map with two directions, then read all 729 slopes in a small model before it has learned a thing.",
-  question: "Which way is downhill when there are a million directions?",
-  answer:
-    "Take the dials one at a time and find the slope for each, with all the others held still. That list of slopes is the gradient. It points straight uphill, so you move every dial at once the opposite way, each by an amount that matches its slope.",
-  learn: [
-    "find the gradient of anything by nudging it",
-    "take a step downhill with every dial at once",
-    "read a gradient and say what the next step will change",
-  ],
+  title: "Gradients",
+  line: "The steepest way up, when there’s more than one thing to change.",
+  picture: "A valley seen from above. Each ring joins places of the same height. The slope east and the slope north together point the steepest way up.",
+  words: ["gradient", "partial-derivative", "gradient-descent", "learning-rate", "parameter", "loss"],
+  seo: "Gradients and gradient descent, step by step",
+  description: "What a gradient is, worked out by hand for a walker in a foggy valley, then in code, and how an AI walks downhill with one to correct itself.",
+  question: "When you can change several things at once, which way is downhill?",
+  answer: "Measure the slope in each direction separately and put the answers in a list. That list is the gradient, and it points the steepest way up. Step the opposite way, measure again, and you walk down to the bottom.",
+  learn: ["find a gradient by nudging one thing at a time", "take a step downhill and check that it worked", "say how an AI uses gradients to train"],
   template: "idea",
   minutes: 5,
   level: "Starter",
   published: "2026-12-22",
   updated: "2026-12-23",
-  short: "Gradients",
   cover: { art: "decay", tone: "clay", title: "Gradients", kicker: "which way is down" },
 };
 
-Every number a model can change has a slope: how fast the loss, the measure of how wrong it is, grows as you turn that number up. Put all the slopes in a list and you have the **gradient**. It points the way the loss climbs fastest, so the model moves every number the opposite way at once and ends up a little less wrong. Training is that step, repeated.
+A **gradient** is a list of slopes, one for each thing you can change. Together they point in the direction that goes up the fastest.
 
-The numbers it can change are its **parameters**. We’ll call them dials here, because you can turn each one up or down.
+You’re standing on the side of a valley in thick fog, and you want to get to the bottom. You can’t see it. You can feel the ground under your feet, though: how much it rises if you step east, and how much if you step north. Those two slopes are enough.
 
-## Read a gradient off a map of the loss
+Here’s our valley as a rule. If you’re *x* steps east and *y* steps north of the lowest point, your height is *x*² + 2*y*². You’re at 3 east and 1 north, so your height is 9 + 2 = **11**.
 
-Our small model writes names one letter at a time, and it learns from a list of 1,280 dinosaur names. In [Derivatives](/learn/ai/derivatives) we turned one of its dials, the score it gives an S after a U. Now there’s a second, for an R after a U. Between them they cover most of what follows a U in the list: S comes next 44.2% of the time, R 37.6%.
+## One slope at a time
 
-Across is the S dial, up is the R dial, and the number is how wrong the model is with that setting.
+Take a tiny step east and leave north alone. Then go back, and take a tiny step north and leave east alone. Each time, divide the change in height by the size of the step, as you did with the car in [Derivatives](/learn/ai/derivatives).
 
-<Grid
-  label="How wrong it is, for every setting of two dials"
-  grids={[
-    {
-      as: "heat",
-      digits: 1,
-      top: ["S 0", "1", "2", "3", "4", "5"],
-      side: ["R 5", "4", "3", "2", "1", "0"],
-      rows: [
-        [3.3, 2.8, 2.4, 2.1, 1.8, 1.7],
-        [2.9, 2.5, 2.1, 1.8, 1.6, 1.7],
-        [2.7, 2.3, 1.9, 1.7, 1.7, 1.9],
-        [2.8, 2.4, 2.0, 1.9, 1.9, 2.2],
-        [3.0, 2.6, 2.3, 2.2, 2.3, 2.6],
-        [3.3, 2.9, 2.6, 2.5, 2.6, 3.0],
-      ],
-      mark: ["5,0", "4,1", "4,2", "3,2", "3,3", "2,3", "2,4", "1,4"],
-    },
+<DataTable
+  cols={["A tiny step", "New height", "Change ÷ step", "Slope"]}
+  rows={[
+    ["0.01 east", "11.0601", "0.0601 ÷ 0.01", "6"],
+    ["0.01 north", "11.0402", "0.0402 ÷ 0.01", "4"],
   ]}
-  caption="The marked squares are the way down from the bottom left corner, worked out by the code below. It ends at 1.6, the lowest these two dials can go."
+  caption="Rounded. The smaller the step, the closer it gets to exactly 6 and 4."
 />
 
-At every stop you need two numbers: the slope if you move across, and the slope if you move up. In the corner where we start, the gradient is [−0.405, −0.339]. Both are negative, so both dials should go up, the first by slightly more.
+The slope for one direction, with everything else left alone, is called a **partial derivative**.
 
-Say you can take one step from there, one unit long. Spend it all on the S dial, the steeper of the two, and the loss goes from 3.30 to 2.92. Split it between them in proportion to their slopes, and a step of the same length gets you to 2.79. You do this without thinking on a hillside. You face straight down, even if that’s neither due north nor due east.
+## Put them together
+
+Write the two slopes as a list: **[6, 4]**. That’s the gradient where you’re standing. It’s a [vector](/learn/ai/vectors), so it has a direction: 6 parts east for every 4 parts north. Of all the ways you could step, that one climbs the fastest.
+
+You want to go down, so you go exactly the other way.
+
+## Step the other way
+
+How far? Take a tenth of the gradient. You move 0.6 west and 0.4 south, and you’re at 2.4 east, 0.6 north. The height there is 2.4² + 2 × 0.6² = 6.48. One step has taken you from 11 to 6.48.
+
+The ground has a different slope here, so you measure again and take another step.
+
+<DataTable
+  cols={["Step", "East", "North", "Height", "Gradient"]}
+  rows={[
+    ["start", "3.00", "1.00", "11.00", "[6.0, 4.0]"],
+    ["1", "2.40", "0.60", "6.48", "[4.8, 2.4]"],
+    ["2", "1.92", "0.36", "3.95", "[3.8, 1.4]"],
+    ["3", "1.54", "0.22", "2.45", "[3.1, 0.9]"],
+  ]}
+  caption="The steps get shorter by themselves, because the ground gets flatter near the bottom."
+/>
+
+Walking downhill like this is called **gradient descent**. The tenth is called the **learning rate**: how much of the gradient you take for each step.
+
+## Write it down
 
 <Formula
-  tex="\class{k1}{\nabla L} = \left[ \frac{\partial L}{\partial \class{k2}{w_1}},\; \frac{\partial L}{\partial \class{k2}{w_2}},\; \dots \right]"
-  keys={[
-    "The gradient of the loss. The triangle is called nabla, and you can read it as “all the slopes of”.",
-    "One dial. The curly d means “move this one and hold the rest still”, and each of these slopes is called a partial derivative.",
-  ]}
+  tex="\text{new place} = \text{old place} - \class{k1}{\eta} \times \class{k2}{\nabla f}"
+  keys={["The learning rate, 0.1 for us. The letter is called eta.", "The gradient, [6, 4] at the start. The triangle is called nabla."]}
 />
 
-You can read what a model is about to do straight off the list. If the gradient for three dials is [−2, 0, 0.5], the next step turns the first one up a lot, leaves the second, and turns the third down a little. A zero means the loss doesn’t care about that dial right now. It may care again once the others have moved.
+## In code
 
-## Turn every dial at once, because they pull on each other
+```python file=valley.py mark=8-9
+def height(x, y):
+    return x ** 2 + 2 * y ** 2
 
-You could find the best spot for one dial, then the next, and be done. It doesn’t work, because S and R share the same 100%. Turn the R dial and watch the best place for S slide away.
-
-<Knob
-  label="Where should the S dial go? It depends on R"
-  knob="The R dial is at"
-  start={0}
-  stops={[
-    { at: "0", data: [[0, 3.30], [0.5, 3.10], [1, 2.92], [1.5, 2.75], [2, 2.62], [2.5, 2.54], [3, 2.50], [3.5, 2.53], [4, 2.62], [4.5, 2.76], [5, 2.95], [5.5, 3.17], [6, 3.41], [6.5, 3.67], [7, 3.93], [7.5, 4.20], [8, 4.47]], says: "The lowest point is at S = 3.03. Loss 2.50." },
-    { at: "2", data: [[0, 2.76], [0.5, 2.55], [1, 2.36], [1.5, 2.19], [2, 2.05], [2.5, 1.94], [3, 1.88], [3.5, 1.88], [4, 1.95], [4.5, 2.07], [5, 2.24], [5.5, 2.44], [6, 2.67], [6.5, 2.92], [7, 3.18], [7.5, 3.45], [8, 3.72]], says: "Now it’s at 3.24. Loss 1.88." },
-    { at: "4", data: [[0, 2.89], [0.5, 2.67], [1, 2.46], [1.5, 2.26], [2, 2.08], [2.5, 1.91], [3, 1.77], [3.5, 1.67], [4, 1.63], [4.5, 1.64], [5, 1.72], [5.5, 1.85], [6, 2.02], [6.5, 2.24], [7, 2.47], [7.5, 2.72], [8, 2.99]], says: "Now it’s at 4.14. This is the best pair: loss 1.62." },
-    { at: "6", data: [[0, 3.81], [0.5, 3.59], [1, 3.37], [1.5, 3.15], [2, 2.94], [2.5, 2.73], [3, 2.52], [3.5, 2.33], [4, 2.16], [4.5, 2.01], [5, 1.89], [5.5, 1.82], [6, 1.82], [6.5, 1.87], [7, 1.98], [7.5, 2.14], [8, 2.34]], says: "Now it’s at 5.83, and things are getting worse. Loss 1.81." },
-    { at: "8", data: [[0, 5.00], [0.5, 4.78], [1, 4.56], [1.5, 4.34], [2, 4.12], [2.5, 3.90], [3, 3.68], [3.5, 3.46], [4, 3.25], [4.5, 3.04], [5, 2.84], [5.5, 2.65], [6, 2.47], [6.5, 2.33], [7, 2.22], [7.5, 2.16], [8, 2.15]], says: "R’s score is so high that S needs a huge one to get a fair share. Best at 7.78. Loss 2.15." },
-  ]}
-  x="the S dial"
-  y="loss"
-  caption="Set S perfectly for the wrong R and the work is wasted. So take a small step with all of them, then find all the slopes again."
-/>
-
-That’s **gradient descent**: find the gradient, move each dial the opposite way by an amount that matches its slope, and repeat. The three numbers in the loss below are the shares of S, R and everything else after a U. The marked lines nudge one dial and hold the other still, and each step moves a dial by exactly its slope.
-
-```python file=downhill.py mark=11-12
-from math import exp, log
-
-def loss(s, r):   # two scores; the other 25 get 0
-    total = exp(s) + exp(r) + 25
-    return -(0.442 * log(exp(s) / total)
-             + 0.376 * log(exp(r) / total)
-             + 0.182 * log(1 / total))
-
-def gradient(s, r, h=1e-6):
-    now = loss(s, r)
-    across = (loss(s + h, r) - now) / h
-    up = (loss(s, r + h) - now) / h
-    return across, up
-
-s, r = 0, 0
-for step in range(41):
-    across, up = gradient(s, r)
-    if step % 10 == 0:
-        print(step, f"{s:.2f} {r:.2f} {loss(s, r):.3f}")
-    s, r = s - across, r - up
+x, y, nudge = 3.0, 1.0, 0.0001
+for step in range(4):
+    print(f"at ({x:.2f}, {y:.2f}) the height is {height(x, y):.2f}")
+    # one slope at a time, the other thing left alone
+    east = (height(x + nudge, y) - height(x, y)) / nudge
+    north = (height(x, y + nudge) - height(x, y)) / nudge
+    x -= 0.1 * east
+    y -= 0.1 * north
 ```
 
 ```output
-0 0.00 0.00 3.296
-10 2.84 2.55 1.792
-20 3.63 3.43 1.645
-30 3.90 3.73 1.628
-40 4.01 3.85 1.625
+at (3.00, 1.00) the height is 11.00
+at (2.40, 0.60) the height is 6.48
+at (1.92, 0.36) the height is 3.95
+at (1.54, 0.22) the height is 2.45
 ```
 
-Each line is the step, the two dials and the loss. After 40 steps the model gives S 43% and R 37%, and it’s still closing in on the 44% and 38% in the real names.
+Change `range(4)` to `range(30)` and it gets to a height of 0.00.
 
-## Read the gradient of a whole model: 729 slopes
+## Where AI uses it
 
-Two dials fit on a map. The whole model looks at one symbol and guesses the next, with 27 to choose from: the 26 letters and a mark for where a name ends. One score for each pair makes 729 dials. Nobody can draw a map with 729 directions, but the list of slopes works just as well. Here’s part of it before any training, when every score is zero.
+An AI model is standing in a valley too. The height is its [loss](/learn/ai/loss), the number that says how wrong it is. The things it can change are its parameters. There are two directions in our valley, and in a large model there are billions.
 
-<Grid
-  label="Which dials want turning up? (slopes, in thousandths)"
-  grids={[
-    {
-      as: "heat",
-      digits: 0,
-      top: ["A", "U", "R", "S", "end", "N"],
-      side: ["S", "A", "U", "R", "O", "N"],
-      rows: [
-        [-32.6, 2.8, 3.8, 3.2, -45.1, 3.9],
-        [4.2, -31, -2.6, -4.4, -4, -15],
-        [0.7, 3.6, -34.3, -40.8, 3.3, 1.6],
-        [-12.3, -30.9, 2.2, 1.9, -3.9, 1.9],
-        [2.4, 1.4, -8.7, -17.1, 2.2, -9],
-        [-6.2, 0.5, 1.8, 0.2, -3.6, 0.8],
-      ],
-      mark: ["0,0", "1,1", "2,2", "3,1", "2,3", "0,4"],
-    },
-  ]}
-  caption="Down the side is the letter it has just seen, along the top is the one that comes next. Minus means turn it up. The six strongest pulls of all 729 are marked. Read them in order: S to A, A to U, U to R, R to U, U to S, S to the end."
-/>
+It does what you did. It finds the slope for every parameter, puts them in one long list, and moves every parameter a little the other way. Then it measures again. Do that many thousands of times, and a model that knew nothing has learned something.
 
-The model hasn’t written a name yet. All it has is a list of which way to turn, and the list already spells *saurus*.
+It can’t nudge billions of parameters one at a time, because that would take for ever. There’s a way to get all the slopes at once, called [backpropagation](/learn/ai/backpropagation).
 
-People worry that a model going downhill will get stuck in the first dip it finds. With two dials that can happen. But a dip has to go up in every direction to hold you, and with millions of directions one of them nearly always still leads down. Ours is safe either way, because its map has only one valley.
+## Common mistakes
 
-On the first step of any new model, print the size of the gradient for each part of it. If a part shows exactly zero, nothing is reaching it: it’s been left out of the sum or frozen by accident, and you could train for a week without changing it. It’s one line of code for each part, and it finds a kind of bug that never shows an error message.
+- **Going the way the gradient points.** It points up. To make a loss smaller you subtract it.
+- **Taking steps that are too big.** Take 0.9 of the gradient from the same start, and you land at a height of 19.28, on the other side of the valley and higher than before.
 
-Finding that grid by nudging means running the model once as it is and once more for every dial. That’s 730 runs for a single step. A model with 8 billion dials would need 8 billion. The slopes have to come out of the calculation itself, and the way in is to follow one small change from step to step.
+## In short
+
+- A gradient is one slope for each thing you can change.
+- It points the steepest way up, so you step the opposite way.
+- Measure, step, measure again. That’s how AI models are trained.
+
+## Your turn
+
+<Try>
+In the same valley you’re at 1 east and 2 north. The slope east is 2*x* and the slope north is 4*y*. What’s the gradient, and which direction is steeper?
+
+<Answer>
+[2 × 1, 4 × 2] = **[2, 8]**. North is four times as steep as east.
+</Answer>
+</Try>
+
+<Try>
+Take one step from there with a learning rate of 0.1. Where are you, and what’s the height?
+
+<Answer>
+1 − 0.2 = 0.8 east, and 2 − 0.8 = 1.2 north. The height is 0.8² + 2 × 1.2² = 0.64 + 2.88 = **3.52**. You started at 1 + 8 = 9.
+</Answer>
+</Try>
+
+<Try>
+Where in this valley is the gradient [0, 0], and what does that tell a walker in the fog?
+
+<Answer>
+At 0 east and 0 north, the lowest point. The ground is level in both directions, so there’s nowhere lower to step to. That’s how you know you’ve **arrived**.
+</Answer>
+</Try>

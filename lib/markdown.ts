@@ -48,6 +48,8 @@ export const SAY: Record<string, Say> = {
   CodeTabs: through,
   Steps: (a, inside) => block(a.label && `**${s(a.label)}**`, inside),
   Step: (a, inside) => block(`**${s(a.title)}**`, inside),
+  Try: (_, inside) => block("**Your turn**", inside),
+  Answer: (_, inside) => block("*Answer:*", inside),
   Bars: (a) =>
     block(
       a.label && `**${s(a.label)}**`,

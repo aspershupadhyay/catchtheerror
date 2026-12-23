@@ -26,6 +26,7 @@ import { Slope } from "@/components/mdx/kit/tools/Slope";
 import { Space } from "@/components/mdx/kit/tools/Space";
 import { Wager } from "@/components/mdx/kit/tools/Wager";
 import { Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
+import { Answer, Try } from "@/components/mdx/kit/Try";
 import { Def, Term } from "@/components/mdx/kit/Term";
 import { slugOf } from "@/lib/mdx/slug";
 
@@ -93,6 +94,8 @@ const components: MDXComponents = {
   M,
   Steps,
   Step,
+  Try,
+  Answer,
   Term,
   Def,
   Grid,

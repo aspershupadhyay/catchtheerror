@@ -31,7 +31,7 @@ export function Sampler({ label, prompt, words, scores, credit, caption }: { lab
         {words.map((w, i) => (
           <li key={w} data-out={odds[i] === 0 || undefined} data-last={i === last || undefined}>
             <span>{w}</span>
-            <i aria-hidden="true" className="hatched" style={{ "--w": `${odds[i] * 100}%`, "--fill": i === last ? "var(--color-red)" : "var(--pen-blue)" } as CSSProperties} />
+            <i aria-hidden="true" className="hatched" style={{ "--w": `${(odds[i] * 100).toFixed(2)}%`, "--fill": i === last ? "var(--color-red)" : "var(--pen-blue)" } as CSSProperties} />
             <span className="num">{odds[i] === 0 ? t.out : `${num(odds[i] * 100)}%`}</span>
             <span className="num tally">{got.length ? times[i] : ""}</span>
           </li>

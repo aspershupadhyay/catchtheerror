@@ -1,3 +1,4 @@
+import { TERMS } from "@/lib/glossary";
 import { COVER_ARTS, LEARNS, LEVELS, OUTCOMES, PLAN_LIMITS, SKETCHES, TEMPLATE_NAMES, TITLE_MAX, TONES, checkLessonMeta } from "../../lib/content-schema";
 import { BLOCKS, LABS, TEMPLATES, houseRules, starter } from "../../lib/lesson-rules";
 import * as content from "./content";
@@ -71,11 +72,14 @@ const metaSchema = (all: boolean) => ({
   type: "object",
   description: "The lesson's settings.",
   properties: {
-    slug: s("Its address under the course, lower-case-with-hyphens. Made from the short title if left out."),
-    title: s(`Names the topic and says what you'll get, in words that make sense on their own, 3 to ${TITLE_MAX} characters ("How softmax turns scores into probabilities"). No bare jargon, no puns`),
-    short: s("The topic alone, for menus, 2 to 32 characters (\"Softmax\")"),
-    description: s("For search results and cards, 40 to 160 characters. It's also the line under the title: what the thing is and what the reader will do with it"),
-    seo: s("The title in search results, 15 to 60 characters, only if it has to differ from the lesson's own. An empty one clears it."),
+    slug: s("Its address under the course, lower-case-with-hyphens. Made from the title if left out."),
+    title: s(`The topic and nothing else, up to ${TITLE_MAX} characters: "Derivatives", "RAG". No question, no promise`),
+    line: s("One plain line under the title that says what the thing is or does, 20 to 95 characters: \"How fast something is changing, right now.\""),
+    picture: s("The words under the lesson's picture, 20 to 160 characters: what you're looking at, in the terms of the lesson's one real-life example. The picture itself is drawn in code (lib/pictures); ask for one"),
+    words: strings("The lesson's own glossary, in the order the words come up: 3 to 10 ids from writing_guide's glossary", [3, 10]),
+    seo: s("The title in search results, 12 to 60 characters, where nothing round it says what it's about: \"Derivatives: how to measure the rate of change\""),
+    short: s("A shorter title for menus, only if the title is over 22 characters"),
+    description: s("For search results and cards, 40 to 160 characters: what the reader gets"),
     question: s("The one question the lesson answers"),
     answer: s("The answer in a sentence or two, 40 to 320 characters, for search engines and AI assistants. Readers don't see it, so the lesson has to say it too"),
     learn: strings(`What the reader can do afterwards, ${LEARNS[0]} to ${LEARNS[1]} of them, each finishing "You can…" in 8 to 90 characters`, LEARNS),
@@ -84,7 +88,7 @@ const metaSchema = (all: boolean) => ({
     level: s("Level", { enum: LEVELS }),
     cover: coverSchema,
   },
-  ...(all ? { required: ["title", "short", "description", "question", "answer", "learn", "template", "minutes", "level"] } : {}),
+  ...(all ? { required: ["title", "line", "picture", "words", "seo", "description", "question", "answer", "learn", "template", "minutes", "level"] } : {}),
 });
 
 const str = (v: unknown, name: string) => {
@@ -148,9 +152,20 @@ const TOOLS: Tool[] = [
         TEMPLATE_NAMES.map((k) => [k, { name: TEMPLATES[k].name, use: TEMPLATES[k].use, parts: TEMPLATES[k].parts.map((p) => `${p.label}: ${p.ask}`), start: starter(k) }]),
       ),
       blocks: BLOCKS,
+      glossary: TERMS.map((t) => t.id),
       labs: { names: LABS, note: "Labs are interactive components that already exist; use them by name. New ones are built in code, not here." },
       rules: houseRules({}, "").map(({ id, label, hint }) => ({ id, label, hint })),
-      voice: "Write like a very good teacher at a whiteboard: calm, exact, quick. The first paragraph says what the thing is and what it does for the reader, in two to four plain sentences: no date, no story, no question, no list of what they'll learn. Then show it: a drawing or a tool early, and the proper word after they've seen the thing. Teach each subject its own way (count first for probability, move something by hand for calculus, break it first for operations). Plain words, one idea in a paragraph, for somebody anywhere in the world. Never invent numbers, quotes or examples that pretend to be real; run the code and print what it really printed. No boxes, no quizzes, no list of sources, no summing up. No long dashes, no “not just X but Y”, no motto at the end of a paragraph. The last lines say what this still can't do, which is what the next lesson is for. The full standard is docs/writing-lessons.md in the repository.",
+      shape: [
+        "One real-life example, all the way through: a taxi fare for functions, a car pulling away for derivatives, a café's orders for matrices. Small round numbers. Never switch to another example halfway, and never use a chatbot to explain a chatbot.",
+        "First paragraph: what the thing is, in one or two plain sentences. Second: the example, as in the picture.",
+        "By hand: work it out with the small numbers, one step at a time, in a table.",
+        "Only then the formula, with every symbol pointed at a number they've already met. Then the same numbers in code, giving the same answer.",
+        "Where AI uses it: a short section that says which part of the example is which part of the AI.",
+        "Common mistakes: two or three. In short: three lines.",
+        "Your turn: three problems with the same example, each in <Try> with a worked <Answer>.",
+        "Headings are a few plain words: Work it out by hand, In code, Where AI uses it.",
+      ],
+      voice: "Write for one bright person who has never met this. Short sentences, one idea in each, common words. Say the new word right after they've seen the thing it names, in bold, once. Never use a word before it's explained. No question as a heading or a title, no story before the subject, no clever last line, no long dashes, no “not just X but Y”. Never invent numbers, quotes or results: work them out, or run the code and print what it really printed. The full standard is docs/writing-lessons.md.",
     }),
   },
   {
@@ -199,7 +214,7 @@ const TOOLS: Tool[] = [
     name: "write_lesson",
     title: "Write a lesson",
     description:
-      "Writes a new lesson into a course. It takes the place of the planned lesson with the same title (or the one at `replace`), or goes at `position`. Call writing_guide first and check_lesson before this. Saved as a draft.",
+      "Writes a new lesson into a course. It takes the place of the planned lesson with the same title or question (or the one at `replace`), or goes at `position`. Call writing_guide first and check_lesson before this. Saved as a draft.",
     role: "writer",
     input: { course: s("Course slug"), part: n("Part number, from 1"), meta: metaSchema(true), body: s("The lesson text in MDX, without the meta block"), replace: n("Place of the planned lesson to replace, from 1"), position: n("Place in the part, from 1"), draft },
     required: ["course", "part", "meta", "body"],

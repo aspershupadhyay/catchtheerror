@@ -16,17 +16,20 @@ const PAGES: SearchEntry[] = [
   { kind: "page", title: "Privacy", hint: "No cookies, no trackers", href: "/privacy" },
 ];
 
+/** a definition's first sentence: enough to know it's the right word, and the index stays small */
+const gist = (def: string) => /^.{30,}?[.!?](?=\s|$)/.exec(def)?.[0] ?? def;
+
 export function buildSearchIndex(): SearchEntry[] {
   return [
     ...LESSONS.map((l) => ({
       kind: "lesson" as const,
       title: l.title,
-      hint: l.question,
+      hint: l.line,
       href: l.href,
-      keys: `${l.short} ${l.seo ?? ""} ${l.course.title} ${l.description}`,
+      keys: `${l.seo} ${l.question} ${l.course.title}`,
     })),
     ...PLANS.map((p) => ({ kind: "course" as const, title: p.title, hint: p.tagline, href: p.href, keys: `${p.field.title} ${p.parts.map((l) => l.title).join(" ")}` })),
-    ...TERMS.map((t) => ({ kind: "term" as const, title: t.term, hint: t.def, href: `/glossary#${t.id}`, keys: t.also })),
+    ...TERMS.map((t) => ({ kind: "term" as const, title: t.term, hint: gist(t.def), href: `/glossary#${t.id}`, keys: t.also })),
     ...PLANS.flatMap((p) =>
       p.parts.flatMap((l) =>
         l.lessons.flatMap((x) =>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COURSE_FILES } from "@/content/generated";
 import { COURSES, LESSONS } from "@/lib/courses";
-import { TITLE_MAX, type CourseData } from "@/lib/content-schema";
+import { PLANNED_MAX, TITLE_MAX, type CourseData } from "@/lib/content-schema";
 import { TERMS } from "@/lib/glossary";
 
 // The library's rules (CURRICULUM.md and the house rules), checked on every build. If a lesson or a plan breaks one,
@@ -32,9 +32,10 @@ describe("courses", () => {
         for (const l of m.lessons)
           if (typeof l !== "string") {
             expect(l.question, l.planned).toMatch(/\?$/);
-            expect(l.planned.length, l.planned).toBeLessThanOrEqual(TITLE_MAX);
+            expect(l.planned.length, l.planned).toBeLessThanOrEqual(PLANNED_MAX);
           }
     for (const l of LESSONS) expect(l.title.length, l.slug).toBeLessThanOrEqual(TITLE_MAX);
+    expect(new Set(LESSONS.map((l) => l.title)).size, "two lessons with one title").toBe(LESSONS.length);
   });
 
   it("number lessons by module and position, uniquely", () => {
@@ -52,7 +53,10 @@ describe("lessons", () => {
   });
 
   it.each(LESSONS.map((l) => [l.slug, l] as const))("%s follows the house rules", (_, l) => {
-    expect(l.title.length).toBeGreaterThanOrEqual(3);
+    // the title is the topic and nothing else; what it's about is in the line under it
+    expect(l.title.replace(/^Project: /, "")).not.toMatch(/[?:]|^(how|why)\b/i);
+    expect(l.line).not.toMatch(/[?:]/);
+    expect(l.words.filter((id) => !TERMS.some((t) => t.id === id)), "words that aren't in the glossary").toEqual([]);
     expect(l.description.length, "meta description").toBeLessThanOrEqual(160);
     expect(l.question).toMatch(/\?$/);
     expect(l.minutes, "under ten minutes, give or take").toBeLessThanOrEqual(12);

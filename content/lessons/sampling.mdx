@@ -1,144 +1,160 @@
 export const meta = {
   slug: "sampling",
-  title: "Why AI gives a different answer each time",
-  description:
-    "A model’s words are drawn by chance, and three settings bend the odds: temperature, top-k and top-p. Try them on real scores and learn which one to turn.",
-  question: "Why does the same prompt give a different answer each time?",
-  answer:
-    "Because the model gives a chance to every possible next word, and then a word is drawn at random from those chances. Always taking the likeliest one makes it repeat itself. Temperature, top-k and top-p decide how wild the draw is allowed to be.",
-  learn: [
-    "say which of the three settings to turn, and which way",
-    "stop a model repeating itself, or talking nonsense",
-    "test a program whose answers keep changing",
-  ],
+  title: "Sampling",
+  line: "Letting chance pick the next word, by how likely each one is.",
+  picture: "Every slice of the wheel is as big as its chance. Pizza wins most evenings, and tonight it’s pasta.",
+  words: ["sampling", "temperature", "top-k", "top-p", "greedy-decoding", "seed"],
+  seo: "Sampling and temperature: why AI answers vary",
+  description: "Why an AI gives a different answer each time, explained with a dinner wheel, and what temperature, top-k and top-p do to it, worked out by hand.",
+  question: "Why does an AI give a different answer each time you ask?",
+  answer: "Because it doesn’t always take the likeliest word. It draws one by chance, so a word with a 30% chance comes up about 3 times in 10. Settings such as temperature make the draw safer or more daring.",
+  learn: ["say why the same question gets different answers", "work out what a temperature does to three chances", "choose low or high for a job of your own"],
   template: "idea",
   minutes: 5,
   level: "Starter",
   published: "2026-12-22",
   updated: "2026-12-23",
-  short: "Sampling",
   cover: { art: "shares", tone: "rose", title: "Sampling", kicker: "who rolls the dice?" },
 };
 
-Ask a chatbot the same thing twice and you get two different answers, because its words are drawn by chance. That draw is called **sampling**. The model says how likely each possible next word is, something outside the model rolls the dice, and you get three settings that decide how daring the roll can be.
+**Sampling** is picking the next word by chance, where likely words get picked more often. It’s why you can ask an AI the same thing twice and get two different answers.
 
-## Draw a word, then turn up the temperature
+At home you choose dinner with a wheel. Pizza has 60% of it, pasta 30% and soup 10%. You spin. Most evenings it’s pizza, some evenings it’s pasta, and now and then it’s soup. Nobody can say what tonight will be, but over a year you know what you’ll eat.
 
-GPT-2, a small language model anybody can download, has just read “For breakfast, the dinosaur ate a bowl of”. It gives every possible next word a score, and the higher the score, the bigger the chance. ([Softmax](/learn/ai/softmax) is the step that turns one into the other.) Here are eight of the words. Pick fifty, turn the temperature up, and pick fifty more.
+An AI spins a wheel like that for every word. The slices are its [chances for the next piece of text](/learn/ai/next-token-prediction).
 
-<Sampler
-  label="What’s in the bowl?"
-  prompt="For breakfast, the dinosaur ate a bowl of"
-  words={["cereal", "rice", "soup", "fish", "meat", "grass", "leaves", "rocks"]}
-  scores={[3.0, 2.37, 1.67, 0.69, -0.04, -0.42, -1.8, -3.44]}
-  caption="We ran this on GPT-2 small, and moved all the scores up by the same amount, which changes nothing. The real list has 50,257 entries. These eight share out 100% between them only so that you can see what’s going on."
-/>
+## Why not always take the biggest slice
 
-At a low temperature you get cereal nearly every time. At a high one, sooner or later, you get rocks. Each setting bends the odds in its own way:
+It could. That’s called **greedy** picking, and you’d eat pizza every evening for the rest of your life. A text written like that is stiff, and it often gets stuck and says the same sentence again and again.
 
-- **Temperature** stretches or squashes the gaps between the scores. Below 1 the favourite pulls ahead. Above 1 the outsiders catch up.
-- **Top-k** keeps a fixed number of words, the k likeliest, and drops the rest.
-- **Top-p** keeps the likeliest words until their chances add up to a share you choose, such as 90%, and drops the rest.
-
-Turning chances into words, by any of these rules, is called **decoding**. It happens after the model has finished, so you can change it without changing the model at all. Here’s the same breakfast with only the rule changed:
-
-<DataTable
-  cols={["How it picks", "For breakfast, the dinosaur ate…"]}
-  rows={[
-    ["always the top word", "a lot of meat, and the meat was cooked in a way that made it hard to digest. The dinosaur ate a lot of meat, and the meat was cooked in a way that made it hard to digest."],
-    ["temperature 1.5", "along button seven between bell stories… is “tree legs diffuse the spill"],
-    ["temperature 1", "a button-down shirt with an ish-like bipartisan slogan on the back"],
-    ["top-p 0.9", "a jumbo hamburger with lettuce, tomatoes, onions, dressing on top."],
-  ]}
-  mark={3}
-  caption="GPT-2 small, word for word. The last three rolled the same dice. The first one goes on repeating those two sentences for as long as you let it."
-/>
-
-## The likeliest word every time goes round in circles
-
-Always taking the top word is called **greedy** decoding, and it sounds like the careful choice. It’s the safest word at each step. A text made only of safe words goes nowhere, and then it goes round.
-
-Once a model has said something, saying it again looks a bit more likely. So it says it again, and now it looks much more likely. We gave GPT-2 one sentence over and over and asked it, each time, how likely that sentence was to come next.
-
-<LineChart
-  label="Chance that it says “The dinosaur ate a lot of meat.” once more"
-  data={[[0, 0], [1, 0], [2, 0.7], [3, 3.4], [4, 28.3], [5, 51.7], [6, 72.7], [7, 81.6], [8, 85.6], [9, 88.2], [10, 89.7], [11, 90.6]]}
-  x="times it has already said it"
-  y="chance of the whole sentence again, %"
-  from={0}
-  to={100}
-  digits={0}
-  caption="We ran this on GPT-2 small. After three times it’s still only 3%. Two more and it’s better than a coin toss."
-/>
-
-People don’t write like that. We ran 8,000 tokens of Charles Darwin past GPT-2, and the word he’d really used was its favourite only 33% of the time.
-
-Giving every word its fair chance is no good either. The list is long, and most of it is hopeless. After “the dinosaur ate”, 49,000 of GPT-2’s tokens are below its top thousand, and together they have a 7.6% chance. That’s about one pick in 13, and once a bad word is in the text, the model has to carry on from it. Cutting the list short is what keeps “bipartisan” out of breakfast.
-
-## Top-p keeps more words when more words would do
-
-The trouble with keeping a fixed number is that some places have one good answer and some have hundreds. Top-p adjusts to fit.
+With a wheel, the likely words still win most of the time, and there’s room for something else.
 
 <Bars
-  label="Words that top-p 0.9 leaves in"
+  label="1,000 evenings with the wheel"
   rows={[
-    { label: "…of the lack", value: 1 },
-    { label: "…in New York", value: 8 },
-    { label: "…dinosaur ate", value: 692 },
-    { label: "…lived was a", value: 1749 },
+    { label: "pizza", value: 587 },
+    { label: "pasta", value: 310 },
+    { label: "soup", value: 103 },
   ]}
+  from={0}
   digits={0}
-  note="After “of the lack”, only “of” will do. After “lived was a”, nearly anything will."
-  caption="How many of GPT-2’s 50,257 tokens it takes to reach 90%, after four different openings. We ran this on GPT-2 small."
+  caption="We spun it 1,000 times on a computer. It’s close to 600, 300 and 100, and never exactly."
 />
 
-A top-k of 40 would let 39 wrong words in at the first of those, and at the last it would shut out about 1,700 that top-p keeps.
+## Temperature: make the slices more equal, or less
 
-All three settings fit in one short function. We’ve rounded the scores and left out the leaves:
+You can redraw the wheel before you spin. The setting for that is called the **temperature**.
 
-```python file=pick.py mark=7,9,11-12
-import torch
+At a temperature of 0.5, square each chance, and then share them out again so that they make 100%.
 
-words = "cereal rice soup fish meat grass rocks".split()
-scores = torch.tensor([3.0, 2.4, 1.7, 0.7, 0.0, -0.4, -3.4])
+<DataTable
+  cols={["", "Chance", "Squared", "Out of 0.46", "New slice"]}
+  rows={[
+    ["pizza", "0.6", "0.36", "0.36 ÷ 0.46", "78%"],
+    ["pasta", "0.3", "0.09", "0.09 ÷ 0.46", "20%"],
+    ["soup", "0.1", "0.01", "0.01 ÷ 0.46", "2%"],
+  ]}
+  bar={4}
+  caption="0.46 is 0.36 + 0.09 + 0.01. The favourite has grown, and soup has almost gone."
+/>
 
-def chances(temperature=1.0, top_k=7, top_p=1.0):
-    p = (scores / temperature).softmax(dim=0)
-    best, place = p.sort(descending=True)
-    best[top_k:] = 0
-    before = best.cumsum(dim=0) - best   # kept so far
-    if top_p < 1: best[before >= top_p] = 0
-    best /= best.sum()
-    return {words[i]: b for i, b in zip(place, best) if b}
+At a temperature of 2 you take the square root, and it goes the other way: 47%, 33% and 19%. Now soup is a real possibility. At 1, nothing changes.
 
-def show(p):
-    print(", ".join(f"{w} {c:.0%}" for w, c in p.items()))
+So a **low** temperature makes the AI careful and repetitive. A **high** one makes it surprising, and more likely to say something silly.
 
-show(chances())
-show(chances(temperature=0.3))
-show(chances(top_k=2))
-show(chances(top_p=0.9))
+## Top-k and top-p: take slices off the wheel
+
+An AI has about 200,000 pieces to choose from. Nearly all of them have a tiny chance, but together they add up, and sometimes the wheel stops on nonsense. Two settings take the thin slices away before you spin.
+
+- **Top-k** keeps a fixed number. Top-k of 2 keeps pizza and pasta. Shared out again, that’s 67% and 33%.
+- **Top-p** keeps the biggest slices until they add up to enough. With a top-p of 0.8, pizza’s 60% isn’t enough, so pasta comes in too, and together they make 90%. Soup is out.
+
+Try all three on another sentence. Press the button a few times before you change anything.
+
+<Sampler
+  label="What are you having tonight?"
+  prompt="Tonight I’m having"
+  words={["pizza", "pasta", "curry", "soup", "salad", "cereal", "gravel"]}
+  scores={[3.6, 2.9, 2.6, 1.8, 1.6, 0.4, -2.2]}
+  caption="We made these scores up. Turn the temperature right up and see how long it takes to get gravel."
+/>
+
+## In code
+
+```python file=dinner.py mark=5-6
+import random
+
+def redraw(chances, temperature):
+    """bigger or smaller slices, still 100% in total"""
+    new = {dish: p ** (1 / temperature) for dish, p in chances.items()}
+    return {dish: p / sum(new.values()) for dish, p in new.items()}
+
+wheel = {"pizza": 0.6, "pasta": 0.3, "soup": 0.1}
+for temperature in [0.5, 1, 2]:
+    slices = redraw(wheel, temperature)
+    print(temperature, {dish: f"{p:.0%}" for dish, p in slices.items()})
+
+random.seed(1)
+print(random.choices(list(wheel), list(wheel.values()), k=10))
 ```
 
 ```output
-cereal 50%, rice 27%, soup 14%, fish 5%, meat 2%, grass 2%, rocks 0%
-cereal 87%, rice 12%, soup 1%, fish 0%, meat 0%, grass 0%, rocks 0%
-cereal 65%, rice 35%
-cereal 55%, rice 30%, soup 15%
+0.5 {'pizza': '78%', 'pasta': '20%', 'soup': '2%'}
+1 {'pizza': '60%', 'pasta': '30%', 'soup': '10%'}
+2 {'pizza': '47%', 'pasta': '33%', 'soup': '19%'}
+['pizza', 'pasta', 'pasta', 'pizza', 'pizza', 'pizza', 'pasta', 'pasta', 'pizza', 'pizza']
 ```
 
-Read the lit lines from the top. Temperature divides every score before softmax. Top-k sets everything after the first k to zero. Top-p does the same to every word that comes after the running total has reached the share you chose. What’s left is shared out again so that it adds up to 100%, and one word is drawn from it with `torch.multinomial`, a dice with as many uneven sides as you like.
+`random.seed(1)` makes the computer’s dice fall the same way every time you run it. Take that line out, and you’ll get ten different dinners.
 
-## Turn it down and it repeats, turn it up and it rambles
+## Which setting for which job
 
-That’s most of what you need to choose a setting. A story generator that keeps getting stuck on one phrase needs a higher temperature. Somebody will suggest going from 0.8 down to 0.2 “so it concentrates”, and that makes it worse, because a phrase that’s just been said is a favourite and favourites now win more often. If it’s wandering into nonsense, lower top-p to cut off the hopeless words before you touch the temperature.
+<DataTable
+  cols={["The job", "Temperature", "Why"]}
+  rows={[
+    ["Pull a date out of an email", "0", "There’s one right answer"],
+    ["Write code", "low", "Small surprises break it"],
+    ["Answer a customer", "middle", "Correct, and not a robot"],
+    ["Ten names for a café", "high", "You want ones you wouldn’t have thought of"],
+  ]}
+  caption="A temperature of 0 means: always take the biggest slice."
+/>
 
-For pulling dates out of invoices, turn the temperature right down. For twenty ideas for a name, turn it up. And look up which settings your model takes: as of December 2026, some of OpenAI’s reasoning models send back an error if you set temperature or top-p at all.
+Many chat apps don’t show you these settings. If you call a model from your own program, you can usually set them.
 
-## Test for what must be true, since the words will change
+## Common mistakes
 
-Take the dice away and you’d expect the same answer every time. You mostly get it. But computers round, and the order they add in changes the rounding: in Python, `(0.1 + 0.2) + 0.3` gives 0.6000000000000001, and `0.1 + (0.2 + 0.3)` gives 0.6. A busy model answers many people at once, in batches of different sizes, and that changes the order in which a graphics card adds things up. Usually nobody can tell. Now and then two words are nearly tied, and the last digit decides.
+- **Thinking that a low temperature makes answers true.** It makes them the same each time. If the model’s favourite word is wrong, you’ll get the wrong word every time.
+- **Testing a question once.** One good answer may have been luck. Ask five times before you trust it.
 
-So when you test a program with a model in it, don’t check that the reply is exactly some sentence. It’ll fail one day when nothing is wrong. Check what has to be true instead, such as the date being right, the total adding up or the reply being valid JSON, and run each case several times.
+## In short
 
-None of these settings can put anything into the model’s head. They choose between words it already thinks are likely, going by the text in front of it. If the thing you told it an hour ago is no longer in that text, no temperature will bring it back.
+- The model gives chances, and a wheel picks the word.
+- Low temperature: safer and more alike. High temperature: more varied and more mistakes.
+- Top-k and top-p take the unlikely words off the wheel first.
+
+## Your turn
+
+<Try>
+The wheel is pizza 60%, pasta 30%, soup 10%. What are the chances that you get pizza two evenings in a row?
+
+<Answer>
+0.6 × 0.6 = 0.36, so **36%**.
+</Answer>
+</Try>
+
+<Try>
+You set top-k to 1. What does the wheel look like, and what does that do to an AI’s answers?
+
+<Answer>
+Only **pizza** is left, with 100%. The AI always takes its likeliest word, so the same question gets the same answer every time.
+</Answer>
+</Try>
+
+<Try>
+Another evening the chances are curry 50% and rice 50%. What does a temperature of 0.5 do to them?
+
+<Answer>
+**Nothing.** 0.5 squared is 0.25 for both, and 0.25 out of 0.5 is 50% again. Temperature makes differences bigger or smaller, and here there isn’t one.
+</Answer>
+</Try>

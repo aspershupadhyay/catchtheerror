@@ -233,18 +233,19 @@ describe("content operations (against a fake GitHub)", () => {
   });
 
   it("writes a lesson in place of its planned slot", async () => {
-    const planned = snapshot.courses.web.modules[0].lessons[1] as { planned: string };
+    const planned = snapshot.courses.web.modules[0].lessons[1] as { planned: string; question: string };
     const body = "## One\n\nWords. ".repeat(30);
     await content.writeLesson(env, writer, {
       course: "web",
       part: 1,
-      meta: { title: planned.planned, short: "DNS", description: "How a name like example.com becomes an address your computer can reach, and why it is usually instant.", question: "How does a name become an address?", answer: "Your computer asks a DNS server, which looks the name up and sends back a number.", learn: ["say what DNS does", "work out when it’s the thing that broke"], template: "idea", seo: "", minutes: 8, level: "Starter" },
+      meta: { title: "DNS", line: "The phone book that turns a name into an address.", picture: "You look a name up in a phone book, and it gives you the number to call.", words: ["dns", "ip-address", "url"], description: "How a name like example.com becomes an address your computer can reach, and why it is usually instant.", question: planned.question, answer: "Your computer asks a DNS server, which looks the name up and sends back a number.", learn: ["say what DNS does", "work out when it’s the thing that broke"], template: "idea", seo: "DNS: how a name becomes an address", minutes: 8, level: "Starter" },
       body,
     });
     const files = written(gh);
     const lesson = parseLesson(files["content/lessons/dns.mdx"]!);
-    expect(lesson.meta).toMatchObject({ slug: "dns", short: "DNS", template: "idea" });
-    expect(lesson.meta.seo, "an empty search title is left out").toBeUndefined();
+    expect(lesson.meta).toMatchObject({ slug: "dns", title: "DNS", template: "idea" });
+    // everything the page needs came through the file and back
+    expect(lesson.meta).toMatchObject({ line: "The phone book that turns a name into an address.", words: ["dns", "ip-address", "url"], seo: "DNS: how a name becomes an address" });
     expect(JSON.parse(files["content/courses/web.json"]!).modules[0].lessons[1]).toBe("dns");
   });
 

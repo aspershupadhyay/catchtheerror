@@ -23,6 +23,7 @@ of them is specific to it: hand this file to any designer or AI as the brief for
   fill, handwriting for the words. Straight on the page, with no box round them.
 - Every chart, table, diagram and tool uses the same pen, so a lesson looks like one person drew all of it.
 - Show the real thing working: the first screen has a real model's own next words on it, not a picture of the idea of AI.
+- **Every lesson has its own picture,** and you get the idea from it at one glance. It opens large over a blurred page.
 - Something to move beats something to read. What it does is obvious without instructions.
 - Nothing empty on arrival. The first screen already shows something happening, for people who only scroll.
 
@@ -72,6 +73,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 ## 7. Interaction and motion
 
 - Pointing at a thing shows what it is, in place, without anything jumping.
+- **A card in a list waits, then keeps up.** Rest on a lesson for 950ms and its picture comes up. Move straight on to another and it
+  swaps at once. Leave, and it waits again. So it never gets in the way of somebody who's only passing.
 - Never lose what somebody typed or pressed because the page was still loading.
 - Motion is fast and smooth: when switching, fade the old out and pop the new in, with no lag.
 - Hover effects are for the mouse; touch and keyboard get a clean version that works without them.
@@ -92,12 +95,17 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - **Start on the topic.** The first sentence of a lesson is about the thing. No date, no story, no question, no list of what
   you'll be able to do, no reading time.
 - **Teach each subject its own way.** Maths wants something to move by hand; code wants to be broken and fixed; operations want
-  a request to follow. One mould for every lesson is why courses feel dead (`docs/writing-lessons.md` has the table).
-- **One line to keep** in each lesson, short and true enough to remember next year, sitting in ordinary text.
+  a request to follow. The bones stay the same so people know where they are; what does the teaching changes.
+- **A title is the topic, and nothing else.** “Derivatives”, not “How a derivative tells you…”. One plain line under it says what
+  it is. What people search for goes where only search engines see it.
+- **One example from ordinary life, all the way through.** A taxi, a café, a walk. Never AI to explain AI. By hand with small
+  numbers first, then the formula, then code that prints the same numbers.
+- **Every lesson has the same bones:** picture, what it is, the example, by hand, in code, where it's used, common mistakes, in short,
+  problems with worked answers, and its own words explained at the end (`docs/writing-lessons.md`).
 - **We're the source.** No reference lists and no quoting. What's on the page is measured by us, worked out on the page, or
   plain fact. A name stays where a licence asks for one.
-- Titles name the thing and say what you'll get. No riddles, no jokes.
-- Plain words, the way a good teacher talks. No filler, no mottos, no summing up, no em dashes.
+- Titles have no riddles and no jokes.
+- Plain words, the way a good teacher talks. No filler, no mottos, no em dashes.
 - Written for everyone, everywhere: no example that only makes sense in one country.
 - Never present made-up numbers or placeholder text as real.
 

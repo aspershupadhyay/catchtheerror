@@ -16,6 +16,7 @@ registerHooks({
     next(name.startsWith("@/") ? pathToFileURL(join(root, `${name.slice(2)}.ts`)).href : /^\.\.?\/[\w/-]+$/.test(name) ? `${name}.ts` : name, context),
 });
 const { plainLesson } = await import("../lib/markdown.ts");
+const { TERMS } = await import("../lib/glossary.ts");
 
 const dir = process.argv[2] ?? "out";
 const { library, courses, site, lessons, bodies } = JSON.parse(readFileSync(join(root, "content/snapshot.json"), "utf8"));
@@ -28,9 +29,10 @@ const list = (items) => items.map((x) => `- ${x}`).join("\n");
 
 const lessonText = (slug, course) => {
   const m = lessons[slug];
+  const words = m.words.map((id) => TERMS.find((t) => t.id === id)).filter(Boolean);
   return `# ${m.title}
 
-> ${m.question} ${m.answer}
+> ${m.line} ${m.question} ${m.answer}
 
 - Page: ${absolute(`/learn/${course.slug}/${slug}`)}
 - Course: ${course.title} (${absolute(`/learn/${course.slug}`)})
@@ -40,7 +42,13 @@ After this lesson you can:
 
 ${list(m.learn)}
 
-${plainLesson(bodies[slug], absolute)}`;
+The picture: ${m.picture}
+
+${plainLesson(bodies[slug], absolute)}
+
+## Words
+
+${list(words.map((t) => `**${t.term}:** ${t.def}`))}`;
 };
 
 const full = [];

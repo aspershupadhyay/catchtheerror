@@ -67,7 +67,7 @@ export const COURSES: readonly Course[] = DEFS.map((def) => {
     slugs.forEach((slug, li) => {
       const w = WRITTEN[slug];
       if (!w) throw new Error(`${def.slug}: part "${md.title}" lists a lesson that doesn't exist: ${slug}`);
-      const lesson: Lesson = { ...w, code: `${pad(mod.n)}.${pad(li + 1)}`, course, module: mod, index: course.lessons.length, href: `/learn/${def.slug}/${w.slug}` };
+      const lesson: Lesson = { ...w, short: w.short ?? w.title, code: `${pad(mod.n)}.${pad(li + 1)}`, course, module: mod, index: course.lessons.length, href: `/learn/${def.slug}/${w.slug}` };
       course.lessons.push(lesson);
       mod.entries.push({ kind: "lesson", lesson });
     });

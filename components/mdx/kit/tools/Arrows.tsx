@@ -81,6 +81,7 @@ export function Arrows({ label, a, b, names = ["a", "b"], show = "dot", most = 5
               key={i}
               type="button"
               className={i ? "end b" : "end"}
+              data-left={p[0] > most * 0.3 || undefined} /* its name goes on the side where there's room */
               style={{ left: `${at(p)[0]}%`, top: `${at(p)[1]}%` }}
               aria-label={fill(t.end, { name: names[i], at: pair(p) })}
               onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}

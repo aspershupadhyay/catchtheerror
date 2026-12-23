@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "@/components/SmartLink";
 import { useDone } from "@/components/learn/progress";
 import { Tick } from "@/components/site/Parts";
+import Peek from "@/components/site/Peek";
 import copy from "@/content/words.json";
 import { fill } from "@/lib/words";
 
@@ -12,7 +13,7 @@ import { fill } from "@/lib/words";
 
 export type Rail = {
   course: { title: string; href: string; parts: number };
-  part: { title: string; href: string; lessons: { slug: string; short: string; href?: string; minutes?: number }[] };
+  part: { title: string; href: string; lessons: { slug: string; short: string; title: string; href?: string; minutes?: number }[] };
   next?: { title: string; href: string };
 };
 
@@ -43,13 +44,14 @@ export default function Curriculum({ rail, current }: { rail: Rail; current: str
         <span style={{ inlineSize: `${(read / part.lessons.length) * 100}%` }} aria-hidden="true" />
         <em>{fill(t.rail, { done: read, of: part.lessons.length })}</em>
       </p>
-      <ol>
+      <Peek>
+        <ol>
         {part.lessons.map((l) => {
           const ticked = done.includes(l.slug);
           return (
             <li key={l.slug}>
               {l.href ? (
-                <Link href={l.href} aria-current={l.slug === current ? "page" : undefined}>
+                <Link href={l.href} aria-current={l.slug === current ? "page" : undefined} data-peek={l.slug} data-name={l.title} data-n={l.minutes ? fill(copy.course.minutes, { n: l.minutes }) : ""}>
                   {l.short}
                 </Link>
               ) : (
@@ -73,6 +75,7 @@ export default function Curriculum({ rail, current }: { rail: Rail; current: str
           );
         })}
       </ol>
+      </Peek>
       {next ? (
         <Link href={next.href} className="after">
           <small>{t.after}</small>
