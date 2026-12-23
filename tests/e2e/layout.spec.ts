@@ -174,6 +174,13 @@ test("a lesson's code: a line of 64 letters fits on a laptop", async ({ page, is
   expect(room).toBeGreaterThanOrEqual(0);
 });
 
+test("what a piece of code printed is under it, exactly as wide", async ({ page }) => {
+  await page.goto("/learn/ai/tensor-puzzles");
+  const pairs = await page.locator(".rd-article > .code:has(+ .code-out)").evaluateAll((all) => all.map((c) => [c, c.nextElementSibling!].map((e) => ({ l: Math.round(e.getBoundingClientRect().left), r: Math.round(e.getBoundingClientRect().right) }))));
+  expect(pairs.length).toBeGreaterThan(2);
+  for (const [code, out] of pairs) expect(out).toEqual(code);
+});
+
 test("a lesson's drawings: a phone gets its own version, with words big enough to read", async ({ page, isMobile }) => {
   await page.goto("/learn/ai/tokens");
   const drawings = page.locator(".drawing");
