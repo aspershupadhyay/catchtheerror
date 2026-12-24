@@ -1,0 +1,157 @@
+export const meta = {
+  slug: "testing-a-claim",
+  title: "Testing a claim",
+  line: "How often luck alone would do as much as you just saw.",
+  picture: "10,000 shuffles of the same 200 beans into two piles. The gaps gather round 0, and about 12 in 100 are at least as big as the one you found.",
+  words: ["null-hypothesis", "p-value", "statistical-significance", "false-positive", "statistical-power"],
+  seo: "P-values and hypothesis tests explained by shuffling",
+  description: "Could a difference be only luck? Shuffle and see how often. What a p-value says and doesn’t, how many you need, and how A/B tests and AI comparisons go wrong.",
+  question: "How do you test whether a difference is real?",
+  answer:
+    "Suppose there’s no difference, and work out how often luck alone would give a gap at least as big as yours. That share is the p-value. If it’s tiny, luck is a poor explanation. It isn’t the chance that the claim is true, it doesn’t say how big the difference is, and a large one doesn’t prove that things are the same.",
+  learn: [
+    "test a difference by shuffling, with no formula",
+    "say what a p-value means and three things it doesn’t",
+    "decide how many you need before you start",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "clay", title: "Or only luck", kicker: "shuffle and see" },
+};
+
+**Testing a claim** means asking how often luck alone would do at least as much as you just saw. If the answer is “hardly ever”, luck is a poor explanation. If it’s “quite often”, you can’t rule luck out yet.
+
+A new medicine has to pass a test like this, and so does a new version of a website in a shop that’s careful. It’s also how you tell a better AI from a luckier one. All of it rests on one trick, and you could do it on a kitchen table.
+
+## Two jars, twelve beans apart
+
+You scoop 100 beans from each of two jars. The first scoop has 62 red ones and the second has 50.
+
+<Drawing name="two" />
+
+Does the first jar have a bigger share of red beans? You know that [scoops wobble](/learn/maths/samples). Two scoops from the *same* jar would hardly ever match. What you need to know is how often they’d be 12 or more apart.
+
+So suppose for a moment that the two jars are the same. That’s called the <Term id="null-hypothesis">null hypothesis</Term>, and “null” means that nothing is going on. If so, it’s pure luck which scoop a bean ended up in. You have 200 beans, 112 of them red, and they might as well have been dealt out any other way.
+
+Try it. Pour both scoops into one pot, shuffle, deal two piles of 100, and look at the gap.
+
+<Drawing name="shuffle" />
+
+The second time, luck alone made a gap of 12, although it went the other way. Now let a program do it 10,000 times.
+
+<Drawing name="hero" />
+
+Most shuffles come out close to 0. In about 12 out of every 100, the piles are 12 or more apart. (That it’s 12 both times is a coincidence. And count both sides: you’d have been just as struck if the second jar had been ahead.)
+
+That share, 0.12, is the <Term id="p-value">p-value</Term>: how often luck alone gives a gap at least as big as yours. Doing it this way is called a **permutation test**. There are formulas that get there faster, and this is what they’re all trying to work out.
+
+## How small is small enough
+
+It’s the custom to draw a line at 0.05, which is 1 in 20. A result below it is called <Term id="statistical-significance">statistically significant</Term>. The line is a habit and not a law, and people who look for new particles ask for less than one in a million. Yours is 0.12, so you can’t rule out luck.
+
+What would help is more beans. Say you take 400 from each jar, and get 62% and 50% again.
+
+<Drawing name="more" />
+
+```python file=shuffle.py mark=9-10
+import random
+random.seed(5)
+
+def by_luck(first, second, beans, times=10_000):
+    red = first + second
+    pot = [1] * red + [0] * (2 * beans - red)
+    hits = 0
+    for _ in range(times):
+        pile = sum(random.sample(pot, beans))
+        hits += abs(pile - (red - pile)) >= abs(first - second)
+    return hits / times
+
+print(by_luck(62, 50, 100))
+print(by_luck(248, 200, 400))
+```
+
+```output
+0.119
+0.0009
+```
+
+The marked lines deal one pile of beans and ask whether the gap to the other one is at least as big as yours. It’s the same 12 points both times. With 400 beans, luck gets there about once in a thousand shuffles.
+
+## Three things a p-value doesn’t say
+
+It isn’t the chance that the jars are the same. You got it by *supposing* that they’re the same. How likely such a big gap is if the jars match, and how likely it is that the jars match now you’ve seen the gap, are [two different questions](/learn/maths/conditional-probability).
+
+It doesn’t say how big the difference is. And a large one doesn’t say that the jars are the same. For both of those, look at the [range of the gap](/learn/maths/confidence-intervals).
+
+<Drawing name="says" />
+
+At the bottom, 100,000 beans from each jar have shown that one is 51% red and the other 50%. Luck alone would do that about 8 times in a million, and the difference is one bean in a hundred. At the top, with a p-value of 0.12, the gap could be nothing at all or twice what you saw. “Not significant” means that you don’t know yet.
+
+## Test twenty things and one may shine
+
+When there’s nothing going on, luck still puts a result below 0.05 about 1 time in 20. That’s called a <Term id="false-positive">false positive</Term>. Here are twenty pairs of scoops. We took all forty from the same jar.
+
+<Drawing name="twenty" />
+
+One pair has a p-value of 0.03. If somebody showed you only that one, you’d believe it. With twenty tests of nothing at all, the chance of at least one false alarm is 1 − 0.95²⁰, which is 64%. So always ask how many things were tried. If you try twenty yourself, a simple cure is to divide the line by twenty: 0.05 ÷ 20 = 0.0025.
+
+## How many beans you need
+
+A test can also miss something that’s there. How often it notices a real difference is called its <Term id="statistical-power">power</Term>.
+
+<Drawing name="power" />
+
+If the jars really are 62% and 50% red, then scoops of 100 will show it only 36 times in 100. Most of the time you’d shrug and walk away from a real difference. People usually aim for 80 in 100. With a line at 0.05, that takes about 16 times the share times the rest, divided by gap², from each jar. Near a half that’s 4 ÷ gap². Here the gap is 12 points, or 0.12 as a number, so it’s 4 ÷ 0.12², or about 280 beans. For a gap half that size, it’s 1,100.
+
+So do this sum before you start. Decide on the smallest difference you’d care about, and it tells you how many beans to take.
+
+## Where AI uses it
+
+An **A/B test** is your two jars. Half the visitors, picked at random, see the old page and half see the new one, and a red bean is somebody who buys. It takes a lot of visitors. If 3 in 100 buy now, you’d need about 20,000 for each page to notice a rise to 3.5.
+
+For two AI models there’s something better, because you can give both the same questions. Say A gets 164 out of 200 and B gets 152 (we’ve made these up). Treat them as two separate scoops, and the p-value is 0.18. Now go through them question by question.
+
+<Drawing name="pairs" />
+
+On 176 of the questions both were right or both were wrong, and those say nothing about who’s better. Look at the 24 where they differ. If the models were equally good, each of those would be the toss of a coin, and 24 tosses split 18 to 6 or worse about 2 times in 100. The answers are the same and the p-value is 0.02, because the questions that were easy or hard for both no longer blur the picture.
+
+## Where it goes wrong
+
+The usual mistake is to keep looking and stop as soon as it’s significant. We scooped 1,000 beans from each of two identical jars, 20,000 times over, and stopped at the first look that gave a p-value below 0.05.
+
+<Drawing name="peek" />
+
+If you look once, at the end, you’re fooled 5 times in 100. If you look twenty times along the way, it’s 25. Each look is another chance for luck. So fix the number first and look once, or use a method that’s made for looking early, called a sequential test.
+
+The other mistake is to report only the best of many tries. It’s the twenty pairs again, with nineteen of them left out.
+
+So far you’ve asked whether one story fits: that the jars are the same. You could ask it of every possible jar, and keep the one that fits what you saw best.
+
+## Your turn
+
+<Try>
+A test of a new button gives a p-value of 0.03. Somebody says: “So there’s a 97% chance that the new button is better.” What’s wrong with that?
+
+<Answer>
+The 0.03 says how often luck would do this or more **if the buttons were equally good**. It isn’t the chance that they are. To get that, you’d also need to know how often new buttons turn out better, which is the [base rate](/learn/maths/bayes-rule). If hardly any do, this one may well be luck.
+</Answer>
+</Try>
+
+<Try>
+You try 40 new versions of a page, and in truth none is any different from the old one. With a line at 0.05, how many do you expect to look different? Which line would you use?
+
+<Answer>
+40 × 0.05 = **2** of them, by luck. Divide the line by how many you try: 0.05 ÷ 40 = **0.00125**.
+</Answer>
+</Try>
+
+<Try>
+Two models answer the same questions and differ on 8 of them. A is the one that’s right on all 8. If they were equally good, how often would one of them win all 8?
+
+<Answer>
+Each is the toss of a coin. A wins all eight with a chance of ½ multiplied by itself 8 times, 1 in 256. B could have done the same, so it’s 2 in 256, which is **about 0.008**, or 8 times in 1,000. Luck is a poor explanation.
+</Answer>
+</Try>

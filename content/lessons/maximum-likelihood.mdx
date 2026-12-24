@@ -1,0 +1,176 @@
+export const meta = {
+  slug: "maximum-likelihood",
+  title: "Maximum likelihood",
+  line: "Pick the explanation that makes what you saw least surprising.",
+  picture: "Ten beans, 7 of them red, and nine jars they could have come from. The jar that’s 70% red would give a scoop like this most often, 267 times in 1,000.",
+  words: ["maximum-likelihood", "likelihood", "prior", "least-squares", "add-one-smoothing", "overfitting"],
+  seo: "Maximum likelihood estimation explained with a jar of beans",
+  description: "Which jar did these beans come from? How to find the explanation that fits best, why AI adds up logarithms, and why least squares and the loss are one idea.",
+  question: "What is maximum likelihood estimation?",
+  answer:
+    "It’s a way to choose: take the explanation that gives what you saw the highest chance. For 7 red beans in 10, that’s a jar that’s 70% red. Multiplying many chances gives tiny numbers, so people add up logarithms and turn the sign round. The average of that is the loss language models are trained to make small.",
+  learn: [
+    "work out which jar makes a scoop least surprising",
+    "say why a likelihood isn’t the chance of the jar",
+    "explain what a language model’s loss is really doing",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "butter", title: "Best fit", kicker: "the least surprise" },
+};
+
+**Maximum likelihood** is a way to choose between explanations. You take the one that makes what you saw least surprising.
+
+A great many models are trained this way, from a straight line through some dots to a chatbot. Counting, least squares and the loss of a language model look like three different methods, and they’re all this one.
+
+## Which jar did they come from
+
+You know how to say what a scoop from a jar will probably look like. Turn that round. Here’s a scoop of 10 beans, and 7 of them are red. Which jar did it come from?
+
+Try one. Suppose that it’s 70% red, and so big that taking a few beans out changes nothing.
+
+<Drawing name="row" />
+
+Each red bean had a chance of 0.7 and each white one 0.3. Multiply all ten, and you get the chance of exactly this row: 0.002224. But they could have come out in another order. There are 120 orders with 7 red beans (`math.comb(10, 7)` counts them), all just as likely, so it’s 120 × 0.002224 = 0.267. (That’s the [binomial](/learn/maths/common-distributions).)
+
+Now do the same for the other jars.
+
+<Drawing name="hero" />
+
+A jar that’s 10% red hardly ever gives a scoop like yours. The one that’s 70% red gives it most often, 267 times in 1,000, so that’s your answer. The method is called <Term id="maximum-likelihood">maximum likelihood</Term>.
+
+## It isn’t the chance of the jar
+
+The number for each jar is called its <Term id="likelihood">likelihood</Term>, and it’s easy to misread. 0.267 is how often a 70% jar would give this scoop. It isn’t the chance that your jar is 70% red. The bars come from nine different jars, so they aren’t shares of one whole. Try every whole percent from 1 to 99, and they add up to about 9.
+
+To give the jar itself a chance, you’d have to say what you believed before the scoop. That’s a <Term id="prior">prior</Term>, and it takes [Bayes’ rule](/learn/maths/bayes-rule).
+
+What you *can* do with likelihoods is compare them. The 70% jar explains your scoop 2.3 times as well as the 50% one, but not much better than 60% or 80%. Ten beans can’t settle it, and more of them can.
+
+<Drawing name="sharp" />
+
+We’ve drawn all three to the same height, so that you can compare the widths. The sharper the top, the fewer jars explain the scoop nearly as well. It’s the [standard error](/learn/maths/samples) again: a hundred times the beans, and the top is a tenth as wide.
+
+## Add up surprises instead
+
+Multiply a few thousand chances, and the result is so small that a computer stores it as 0. So [take logarithms](/learn/maths/logarithms), and multiplying turns into adding. A bigger number always has a bigger logarithm, so the same jar still wins.
+
+Then put a minus in front. Now every bean has a cost, −ln of the chance the jar gave it. A likely bean costs little and an unlikely one a lot, so it measures surprise. The best jar has the smallest total. Divide that by the 10 beans, and you have the surprise for each bean. (The 120 orders are left out. They’re the same for every jar, so they can’t change which one wins.)
+
+<Drawing name="flip" />
+
+The hill has become a valley, and [at the bottom of a valley the slope is 0](/learn/maths/gradients). Move the point until the line is flat.
+
+<Slope
+  label="Find the least surprising jar"
+  f="-(7 * ln(x) + 3 * ln(1 - x)) / 10"
+  from={0.1}
+  to={0.95}
+  at={0.4}
+  x="share of red in the jar"
+  y="surprise for each bean"
+  caption="At 0.7 the slope is 0 and the surprise is 0.61. No jar does better."
+/>
+
+You can also find it with a pen. Call the share of red p. The slope of ln *x* is [1 ÷ *x*](/learn/maths/derivative-rules), so the seven red beans pull one way with 7 ÷ p, and the three white ones pull back with 3 ÷ (1 − p). It’s flat where they’re equal, and at p = 0.7 both are 10. So the best jar is simply the share you counted. Whenever you count and divide to get a chance, this is what you’re doing.
+
+Here it is for any model, as long as the things you saw are separate, so that their chances multiply. θ (theta) is whatever you can turn, and p(…) means “the chance of”, no longer the share of red.
+
+<Formula
+  tex="\hat\theta = \arg\max_\theta \prod_i \class{k1}{p(x_i \mid \theta)} = \arg\min_\theta \; \class{k2}{-\sum_i \ln p(x_i \mid \theta)}"
+  keys={["The chance that a model with these settings gives to one thing you saw. Multiply them all and make it as big as possible.", "The same thing as a total of surprises, to make as small as possible. It’s called the negative log-likelihood."]}
+/>
+
+[The big Π](/learn/maths/sums) multiplies as Σ adds, and the hat on θ marks the one we choose. “Arg max” is the setting where it’s highest, not how high it gets, and “arg min” is the one where it’s lowest.
+
+## For a bell, it’s least squares
+
+Now measure three beans. They’re 13, 14 and 18 millimetres long. If the lengths in the jar make [a bell curve](/learn/maths/bell-curve), where’s its middle? Keep its width the same, slide it along, and see where it makes these three least surprising. The blue lines show how high it is at each bean.
+
+<Drawing name="bell" />
+
+The surprise of a value on a bell is [half its squared distance from the middle](/learn/maths/common-distributions), measured in standard deviations, plus something that never changes. So the least surprise is the smallest total of squares. With the middle at 14 the squares add up to 17, at 16 it’s 17 again, and at 15 it’s 14. And 15 is the mean.
+
+A line through a cloud of dots works the same way, with the middle of the bell on the line. So <Term id="least-squares">least squares</Term> is what you get if you think that the misses make a bell, equally wide all along the line.
+
+## Three beans, all red
+
+You scoop three beans, and all three are red.
+
+<Drawing name="three" />
+
+The likelihood is p × p × p, and that climbs all the way to 100%. So the best jar has no white beans in it, going by three beans. When the first white one turns up, its chance was 0, and the surprise has no end.
+
+The cure is to imagine that you’ve already seen one bean of each colour. It’s <Term id="add-one-smoothing">add-one smoothing</Term>, which you’ve used on [a weather diary](/learn/maths/probability), and you can read it as a mild prior: “there’s probably some of both”. As the real beans pile up, the two imaginary ones stop mattering.
+
+<Drawing name="fade" />
+
+Many AI models get a prior too. Weight decay, which pulls every weight a little [towards zero](/learn/deep-learning/optimizers), says beforehand that big weights are unlikely.
+
+## Where AI uses it
+
+A language model has the same job, with [pieces of words](/learn/ai/tokens) for beans. For GPT-2 they come in 50,257 kinds, and what’s been said so far decides which jar the next one comes from. (Each chance takes that in, so they still multiply.) There are far too many jars to count, so the model works out the chances from its parameters. Training turns those to make the likelihood of the text as high as it can. The cost of each piece is −ln of the chance the model gave it, and the average cost is [the loss](/learn/deep-learning/loss).
+
+Here’s that kind of training for a single jar.
+
+```python file=train.py mark=10
+from math import exp, log
+
+beans = [1, 1, 0, 1, 1, 1, 0, 1, 0, 1]      # 1 is red, 0 is white
+score = 0.0
+for step in range(41):
+    red = 1 / (1 + exp(-score))             # any score, as a chance
+    loss = -sum(log(red if b else 1 - red) for b in beans) / 10
+    if step in [0, 1, 5, 10, 40]:
+        print(f"step {step}: {red:.1%} red, loss {loss:.3f}")
+    score -= sum(red - b for b in beans) / 10
+```
+
+```output
+step 0: 50.0% red, loss 0.693
+step 1: 55.0% red, loss 0.658
+step 5: 64.9% red, loss 0.617
+step 10: 68.5% red, loss 0.611
+step 40: 70.0% red, loss 0.611
+```
+
+The marked line goes downhill. The slope for each bean is [the chance of red, minus the truth](/learn/maths/chain-rule), and the truth is 1 for a red bean and 0 for a white one. Nobody told the program to count, and it still ends up at the share in the scoop.
+
+## Where it goes wrong
+
+It picks the best of the explanations you offer, and they can all be bad. Here are the lengths of a thousand beans of two kinds, which we made up, and the likeliest bell for them.
+
+<Drawing name="bad" />
+
+And it fits the scoop, not the jar. Give a model more to turn and it can always do at least as well on what it has seen, until it knows every bean by heart. That’s <Term id="overfitting">overfitting</Term>, so compare models on beans that neither has seen.
+
+The best jar for your ten beans still leaves a surprise of 0.61 for each bean, and no jar does better. So some of the surprise isn’t the model’s fault. How much of it is there in a thing to begin with?
+
+## Your turn
+
+<Try>
+You draw 4 beans in the order red, red, white, red. Work out the chance of exactly that for a jar that’s 50% red and for one that’s 75% red, and say which explains it better.
+
+<Answer>
+50%: 0.5 × 0.5 × 0.5 × 0.5 = **0.0625**. 75%: 0.75 × 0.75 × 0.25 × 0.75, about **0.105**. The **75%** jar does, by about 1.7 times, and it’s the best of all jars, because 3 of the 4 were red.
+</Answer>
+</Try>
+
+<Try>
+Two models read the same two words. The first gave them the chances 0.9 and 0.1, and the second gave them 0.4 and 0.4. Which model has the higher likelihood? Which has the lower loss?
+
+<Answer>
+0.9 × 0.1 = 0.09, and 0.4 × 0.4 = 0.16, so the **second** has the higher likelihood. It has the lower loss **as well**, because the loss is the same thing with a logarithm and a minus. The first was nearly right about one word and paid a lot for the other.
+</Answer>
+</Try>
+
+<Try>
+Five beans, and all of them are white. What share of red does maximum likelihood give? And what if you imagine one bean of each colour first?
+
+<Answer>
+0 out of 5 is **0%**. With the two imaginary beans it’s 1 red out of 7, about **14%**.
+</Answer>
+</Try>
