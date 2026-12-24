@@ -59,6 +59,9 @@ describe("what the page says about a box", () => {
     const body = 'A <Term id="limit">limit</Term>, a <Term id="derivative">derivative</Term> and a <Term id="slope">slope</Term>.';
     expect(voice({ words }, body).join()).not.toContain("out of order");
     expect(voice({ words: [...words].reverse() }, body).join()).toContain("limit, derivative, slope");
+    // a word that isn't marked in the text comes last, or a reader looks for a note that isn't there
+    expect(voice({ words: ["limit", "area", "derivative", "slope"] }, body).join()).toContain("limit, derivative, slope, area");
+    expect(voice({ words: [...words, "area"] }, body).join()).not.toContain("out of order");
   });
 
   it("code that carries on from an earlier box says which one", () => {

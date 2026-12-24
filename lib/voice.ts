@@ -46,11 +46,12 @@ export function voice(meta: Partial<LessonMeta>, body: string): string[] {
     const hits = [...new Set([...prose.matchAll(re)].map((m) => m[0].trim()))];
     if (hits.length) out.push(`${why}: ${list(hits, 5)}`);
   }
-  // the notes are numbered from the list of words, so the list follows the text: nobody should meet note 3 before note 1
-  const met = [...new Set([...body.matchAll(/<Term id="([^"]*)"/g)].map((m) => m[1]!))];
-  const listed = (meta.words ?? []).filter((w) => met.includes(w));
-  const wanted = met.filter((w) => listed.includes(w));
-  if (listed.join() !== wanted.join()) out.push(`its words are listed out of order: put them the way the text meets them, ${wanted.join(", ")}`);
+  // the notes are numbered from the list of words, so the list follows the text and the words that aren't marked in it come last:
+  // nobody should meet note 3 before note 1, or look for a note 5 that isn't there
+  const listed = meta.words ?? [];
+  const met = [...new Set([...body.matchAll(/<Term id="([^"]*)"/g)].map((m) => m[1]!))].filter((w) => listed.includes(w));
+  const wanted = [...met, ...listed.filter((w) => !met.includes(w))];
+  if (listed.join() !== wanted.join()) out.push(`its words are listed out of order: put them the way the text meets them, and any that aren't marked in it last: ${wanted.join(", ")}`);
   const { words } = lessonStats(body);
   if (words < 420) out.push(`only ${words} words: too thin to teach it`);
   if (words > 1900) out.push(`${words} words: two lessons, or cut it`);
