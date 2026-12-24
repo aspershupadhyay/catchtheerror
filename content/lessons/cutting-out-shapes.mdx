@@ -1,0 +1,149 @@
+export const meta = {
+  slug: "cutting-out-shapes",
+  title: "Segmentation",
+  line: "Saying for every single pixel what it belongs to, so that things get an outline.",
+  picture: "A network that shrinks a picture and enlarges it again gets 63 of 100 for its outlines. With short cuts from the way down to the way up, it’s 82.",
+  words: ["semantic-segmentation", "instance-segmentation", "u-net", "iou", "segmentation"],
+  seo: "Image segmentation: U-Net, masks and IoU explained",
+  description: "A box around a car also has tarmac in it. Decide for every pixel what it is, see why networks need a way down and a way up, and why 97 percent right can be bad.",
+  question: "What is image segmentation?",
+  answer:
+    "A network gives every pixel a kind: car, person, background. Semantic segmentation stops there, so ten cars side by side are one patch. Instance segmentation also keeps each car apart. The usual network makes the picture smaller to see what’s in it, and then larger again, with short cuts to keep the outlines sharp.",
+  learn: [
+    "tell the two kinds of segmentation apart",
+    "say what the short cuts in a U-Net are for",
+    "give a mask an honest mark",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sky", title: "Along the edge", kicker: "segmentation" },
+};
+
+**Segmentation** means deciding for every single pixel what it belongs to. Then a thing no longer gets a box, but an outline.
+
+With [boxes](/learn/computer-vision/finding-objects) we counted the cars in a car park. The one around the yellow car also had a lot of tarmac in it, and a piece of the red one. For counting that’s all right. But if you want to cut somebody out of a photo, tell a tumour from healthy tissue, or stop a robot from driving over the kerb, you need **the edge**. For that, somebody has to colour in 400,000 pixels. We’ll get a network to do it.
+
+<Photos label="Every pixel gets a kind. Blue: car, red: person" items={[{ src: "/lessons/cars-every-pixel.webp", alt: "The car park with all the cars tinted blue and the people red. Most of the edges fit. On the red car there’s a patch of red, as if it was a person, and parts of the yellow bonnet are left out", w: 960, h: 638 }]} credit="Photo: NASA, public domain" />
+
+## The colouring book
+
+A child with a colouring book does just that: this here’s the car, so it’s blue. It doesn’t ask how many there are. It colours in whatever’s a car.
+
+<Drawing name="three" />
+
+In the middle, that’s <Term id="semantic-segmentation">semantic segmentation</Term>. Look at the photo: all the cars that touch one another are **one** blue patch. The network has no idea where one stops and the next one begins.
+
+If you need them one by one, that’s <Term id="instance-segmentation">instance segmentation</Term>:
+
+<Photos label="Every car by itself" items={[{ src: "/lessons/cars-one-by-one.webp", alt: "The same photo, with each car in a colour of its own. 17 were found. The orange of the yellow car in front spills over on to the bonnet of the blue one behind it", w: 960, h: 638 }]} credit="Photo: NASA, public domain" />
+
+17 cars, each in its own colour. It’s done in two steps: first a box, and then in every box the question “Which of these pixels belong to the thing?” Look at the front left: the colour of the yellow car spills over on to the blue one. It isn’t perfect.
+
+## Down, and up again
+
+How do you build something like that? A network that recognises things [makes the picture smaller and smaller](/learn/computer-vision/cifar-10). At the end it knows **what** it is and has forgotten **where**. That was on purpose. But now we need both.
+
+So people turn it round afterwards. Down first, until it’s understood what’s in there, and then up again, until the picture’s as large as before.
+
+<Drawing name="unet" />
+
+Only, on the way down the fine edges have been lost, and nobody can bring them back from a tiny picture. So there are **short cuts**. The network keeps the large, sharp version from the way down and passes it straight across to the way up. That’s called a <Term id="u-net">U-Net</Term>, after its shape.
+
+We tried it out, with digits lying on bits of the car park photo. Which pixels belong to the digit?
+
+<Drawing name="hero" />
+
+Without short cuts, the shapes come out like something seen through frosted glass. (You’ve met the idea before, [in deep networks](/learn/deep-learning/skip-connections). There it was about learning, and here it’s about details.)
+
+## A ready-made one
+
+```python file=pixels_car.py mark=15,18
+import torch
+from PIL import Image
+from torchvision.models import segmentation
+
+kind = segmentation.LRASPP_MobileNet_V3_Large_Weights.DEFAULT
+net = segmentation.lraspp_mobilenet_v3_large(weights=kind).eval()
+names = kind.meta["categories"]
+
+photo = Image.open("cars.webp").convert("RGB")
+with torch.no_grad():
+    scores = net(kind.transforms()(photo)[None])["out"][0]
+print(tuple(scores.shape))
+
+best = scores.argmax(0)        # for every pixel, the kind that scored most
+for i in best.unique():
+    print(f"{names[i]:15}{(best == i).float().mean():.1%}")
+```
+
+```output
+(21, 520, 782)
+__background__ 43.9%
+car            55.3%
+person         0.8%
+```
+
+([The photo](/lessons/cars.webp) is the same as last time.) Look at the first line. For each of 520 × 782 pixels there are **21 scores**, one for every kind that it knows. The rest is one line: take the best.
+
+## 97 percent right, and useless
+
+How good is an outline? The obvious thing would be to count how many pixels are right. Our network without short cuts gets **98.7 percent** of all the pixels right, and that sounds splendid.
+
+Then we took one that marks **nothing at all**, ever. It gets 97.1 percent. Most of the picture’s background, and that’s always right. It’s [the old trap with rare things](/learn/machine-learning/rare-cases).
+
+So the background doesn’t count. We take what **both** have marked, and divide it by what **either** of them has marked. You know that from the boxes, it’s the <Term id="iou">IoU</Term>:
+
+<Drawing name="mask" />
+
+With that, the one that marks nothing gets 0. That’s as it should be.
+
+## Pointing at things
+
+Somebody has to colour in the examples that a network like that learns from, by hand, pixel by pixel. For one street scene that takes an hour and a half.
+
+That’s why it was such a relief when models came along in 2023 to which you only have to **point**. You click on something, no matter what, and they cut it out, even if they’ve never seen such a thing. They don’t know what it is. But they know what an edge is. Hardly anybody colours in by hand from scratch any more, since clicking and correcting is so much quicker.
+
+## Where it’s used
+
+Your phone does it when it blurs the background of a portrait, and a video call when it puts you on a beach. Doctors have tumours measured like that. From satellites, people measure how much forest there still is. And a car wants to know which pixels are road, all the way to the edge.
+
+## Where it goes wrong
+
+Thin things disappear. A lamp post is two pixels wide, and in the small picture it’s gone.
+
+The mask doesn’t fit the photo. If you’ve made the photo smaller for the network, you have to make the mask larger again afterwards, and **without** blending. Between car (7) and person (15) there’s no 11.
+
+Holes and islands. A few pixels in the middle of the bonnet are supposed to be a person. A simple rule such as “throw away everything under fifty pixels” often helps more than a bigger network.
+
+And the people who coloured it in don’t agree. Is the wing mirror part of the car? What about its shadow? Two people get to about 0.9 with each other. No network can be better than that.
+
+So far, everything we’ve done was flat. But the yellow car’s in front of the blue one. How would a computer know that?
+
+## Your turn
+
+<Try>
+A box, semantic or instance? (a) How much of the picture is sky? (b) How many sheep are in the field? (c) Cut out each apple in a basket.
+
+<Answer>
+(a) **Semantic**, every pixel is sky or it isn’t. (b) **Boxes** are enough. (c) **Instance**, since they touch one another, and semantic would give you one big patch of apple.
+</Answer>
+</Try>
+
+<Try>
+The truth has 40 pixels and the network marks 50. They have 30 in common. Work out the IoU.
+
+<Answer>
+Together they cover 40 + 50 − 30 = 60. 30 ÷ 60 = **0.5**. It’s found three quarters of the thing, and nearly half of what it marked was wrong.
+</Answer>
+</Try>
+
+<Try>
+A network’s supposed to find cracks in concrete. The cracks are 0.5 percent of all the pixels. The maker says that it’s 99.5 percent right.
+
+<Answer>
+Ask: “Does it mark **anything**?” Because with an empty mask you get 99.5 percent, too. Ask for the IoU of the cracks alone, and have a few pictures shown to you.
+</Answer>
+</Try>
