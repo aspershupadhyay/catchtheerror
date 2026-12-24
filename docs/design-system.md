@@ -189,7 +189,7 @@ you point at the ruler, and on a phone they're in a dock where a thumb is.
 - **Reading mode** takes both sides away and moves nothing. The same button, or Escape, brings them back.
 - **Every picture opens** (`components/reader/Lightbox.tsx`): a drawing, a photo, a chart. It grows out of its place onto a sheet five sixths
   of the window wide, the rest of the page blurs, and `fig. 3 - ` and its sentence are typed under it. A drawing's sentence is its
-  `say`; a chart's is its caption. One you can play with moves to the sheet itself and keeps working, and goes back the way you left
+  `say`; a chart's is its caption. A chart is laid out at the size it has on the page and then scaled in one piece, so nothing in it changes place. One you can play with moves to the sheet itself and keeps working, and goes back the way you left
   it. Press its drawing, or the corner. Escape, Exit or a click outside closes it. With less motion asked for, it's all just there.
 - **The cards** (`components/site/Peek.tsx`), here and on the course page: `WAIT` is how long you rest on a lesson before the first
   one, `GRACE` how long you can take between two lessons before it waits again. For a mouse only.
