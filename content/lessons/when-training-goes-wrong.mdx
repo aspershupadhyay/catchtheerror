@@ -1,0 +1,175 @@
+export const meta = {
+  slug: "when-training-goes-wrong",
+  title: "Debugging a training run",
+  line: "The usual faults leave a mark on the loss curve, and a few quick checks find the rest.",
+  picture: "Four loss curves that went wrong, each over a healthy one in grey. One stays flat, one jumps about, one stops too soon and one splits in two.",
+  words: ["loss-curve", "nan", "frozen", "overfitting", "one-batch-test"],
+  seo: "Why is my neural network not learning? How to debug training",
+  description: "Ten faults that stop a network learning, each one run for real. See the loss curve that every fault makes, and learn the five checks that find it.",
+  question: "Why isn’t my neural network learning?",
+  answer:
+    "It’s usually one of about ten faults, such as a learning rate that’s far too high or low, a forgotten zero_grad or shuffled labels. Look at one example as the network gets it, check the first loss, then train on a single batch. If it can’t learn 50 examples by heart, something in the program is broken.",
+  learn: [
+    "name a likely fault from the shape of a loss curve",
+    "tell overfitting from hidden data that was prepared differently",
+    "check a new training run in five quick steps",
+  ],
+  template: "case",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "rose", title: "Debugging", kicker: "ten faults and their curves" },
+};
+
+**Debugging a training run** means finding out why a network isn’t learning, or why it learns less than it should. The network rarely tells you. Most faults don’t stop the program. It runs to the end and prints a bad number.
+
+There are about ten usual faults, and most of them leave their mark on the <Term id="loss-curve">loss curve</Term>. If you know the shapes, you can often tell in a minute what might otherwise take you a day.
+
+<Drawing name="hero" />
+
+## A run with nothing wrong
+
+You need to know what healthy looks like first. Our network reads handwritten digits. (They come with scikit-learn, so you can try all of this yourself.) Each one is a picture of 8 by 8 dots, and the answer is a number from 0 to 9. It has a hidden layer of 64 neurons with some [dropout](/learn/deep-learning/dropout), and Adam trains it on 1,297 pictures for 600 steps, with a learning rate of 0.003. Another 500 pictures are kept hidden, as a validation set.
+
+<Drawing name="healthy" />
+
+It starts at about 2.30, because that’s what you pay for sharing evenly between ten answers: [−ln(1/10)](/learn/deep-learning/loss). Both lines fall, quickly at first and then more slowly, and they stay close together. At the end it gets 97% of the hidden digits right.
+
+Now we’ll break it in ten ways, one at a time, and leave everything else alone. We ran each fault five times, from different starts, and the shape was the same each time. In the drawings the grey line is the healthy run.
+
+## It stays flat
+
+<Drawing name="flat" />
+
+On the left the learning rate is a thousand times too low. The network is learning, but so slowly that you can’t see it. On the right the labels have been shuffled, so that a picture of a 7 may well say 2. That happens when somebody mixes the order of the pictures and forgets to mix the labels with them. There’s no rule to find, and all the network can do is learn a few pictures by heart.
+
+The two look alike and need opposite cures. Raise the learning rate ten times, twice if you have to. If nothing moves, stop, and look at the data.
+
+## It jumps about
+
+<Drawing name="jumpy" />
+
+On the left the learning rate is fifty times too high. The loss drops at once, which looks like good news, and then every step jumps over the goal. If it’s higher still, the loss can shoot up and turn into <Term id="nan">nan</Term>.
+
+On the right somebody forgot `zero_grad`, so each step is pushed by all the old slopes as well as its own. For about 50 steps that looks just like a healthy run. Then it begins to swing. (The names network didn’t swing, it [climbed](/learn/deep-learning/training-loop). What they share is the good start.) If a curve starts well and goes bad later, look for that line before you touch the learning rate.
+
+## It stops too soon
+
+<Drawing name="stuck" />
+
+On the left the network ends in a softmax, and `cross_entropy` does [another one](/learn/deep-learning/loss). The scores that go into the second are never further apart than 0 and 1, so even a perfect answer gets a share of only *e* ÷ (*e* + 9), which is 23%. That costs 1.46, and no training can get below it. There’s a clue that gives it away. This network gets 96% of the hidden digits right, and a loss of 1.5 doesn’t go with that.
+
+On the right the first layer is <Term id="frozen">frozen</Term>: `requires_grad` was switched off, or the optimizer was never given its weights. The last layer does what it can with whatever comes out of a random first one. That’s enough to learn something, which hides the fault.
+
+## It starts in the wrong place
+
+<Drawing name="start" />
+
+Here somebody filled the first weights with `torch.randn`, which makes them [much too big](/learn/deep-learning/starting-weights). So the very first scores are huge. The network is sure of itself before it has learned anything, and mostly wrong. That costs 28 here, and up to 57 from other starts. Adam gets it out of there, but 600 steps aren’t enough to catch up. It ends at about 0.47 on hidden pictures, against 0.12 for the healthy run, and gets 88% right.
+
+Pictures that go from 0 to 255 when the network expects 0 to 1 give a huge first loss too, so [scale the inputs](/learn/machine-learning/features). (These go from 0 to 16, and we’ve divided them by 16.)
+
+## The hidden pictures tell another story
+
+For the last three you need the loss on hidden examples too.
+
+<Drawing name="hidden" />
+
+The first is <Term id="overfitting">overfitting</Term>. This run only had 50 pictures to learn from. It knows them by heart, and the hidden loss falls, turns round at about step 130, and climbs. [More data, more dropout](/learn/machine-learning/overfitting) or stopping at the turn will help.
+
+The second looks similar, and it’s a bug. The hidden pictures went through other code, which swapped rows and columns, so every digit lies on its side in a mirror. The hidden loss never falls at all, and only 9% are right. If you call that overfitting and collect more data, you’ll lose a month.
+
+In the third, nobody called `model.eval()`, so dropout is still switching neurons off while the network is being scored. The line is higher than it should be, and unsteady. (That graph has a finer scale, or you’d hardly see it.)
+
+## The order to check in
+
+Start with what’s quick and settles the most.
+
+<Drawing name="order" />
+
+You’ve done the third one before, with ten names. It’s called the <Term id="one-batch-test">one-batch test</Term>, and if you only ever do one of these, do that. Take 50 examples, train on nothing else, and see if the network can learn them by heart. Ours gets from 2.30 to less than 0.01 in 300 steps. With the learning rate too low it stays at 2.30, with softmax twice it stops at 1.5, and with a frozen layer it’s still at 0.9. Without `zero_grad` it ended somewhere between 0 and 0.4, so that one can slip through.
+
+```python file=checks.py mark=18
+import copy
+import torch
+import torch.nn.functional as F
+from sklearn.datasets import load_digits
+from torch import nn
+
+digits = load_digits()
+x = torch.tensor(digits.data / 16).float()[:50]
+y = torch.tensor(digits.target)[:50]
+print(x[0].reshape(8, 8).numpy().round(1), "is a", y[0].item())
+torch.manual_seed(0)
+net = nn.Sequential(nn.Linear(64, 64), nn.ReLU(),
+                    nn.Dropout(0.3), nn.Linear(64, 10))
+print(f"first loss: {F.cross_entropy(net(x), y):.2f}")
+old = copy.deepcopy(net.state_dict())
+adam = torch.optim.Adam(net.parameters(), lr=0.003)
+for step in range(300):
+    loss = F.cross_entropy(net(x), y)
+    adam.zero_grad()
+    loss.backward()
+    adam.step()
+for name, now in net.state_dict().items():
+    print(name, "moved" if (now != old[name]).any() else "FROZEN")
+print("same twice:", torch.equal(net(x), net(x)))
+print(f"one batch: {F.cross_entropy(net.eval()(x), y):.3f}")
+```
+
+```output
+[[0.  0.  0.3 0.8 0.6 0.1 0.  0. ]
+ [0.  0.  0.8 0.9 0.6 0.9 0.3 0. ]
+ [0.  0.2 0.9 0.1 0.  0.7 0.5 0. ]
+ [0.  0.2 0.8 0.  0.  0.5 0.5 0. ]
+ [0.  0.3 0.5 0.  0.  0.6 0.5 0. ]
+ [0.  0.2 0.7 0.  0.1 0.8 0.4 0. ]
+ [0.  0.1 0.9 0.3 0.6 0.8 0.  0. ]
+ [0.  0.  0.4 0.8 0.6 0.  0.  0. ]] is a 0
+first loss: 2.33
+0.weight moved
+0.bias moved
+3.weight moved
+3.bias moved
+same twice: False
+one batch: 0.003
+```
+
+You can see the 0 in the numbers at the top. The marked line trains on the same 50 pictures every time. “Same twice” is false because dropout is still on at that point. After `net.eval()` it would be true. ([Batch norm](/learn/deep-learning/normalization) slips through that check, so also print `net.training` before you score. It should say False.)
+
+The one-batch test can’t see shuffled labels. A network can learn 50 wrong answers by heart as well, and ours very nearly did. That’s why reading an example comes first.
+
+## Where it goes wrong
+
+People change two things at once. Then it works, and they don’t know why, or it still doesn’t, and one of the two has made it worse. Change one, run it, write down what happened.
+
+And a healthy curve doesn’t prove that the data is right. We gave our network a wrong label for one picture in ten. It still got 96% of the hidden digits right, and the curves fell smoothly. The only sign was that the loss on its training pictures stopped at 0.6, above the hidden one.
+
+A run can pass all five checks and still be slow for a dull reason: the network spends half its time waiting for the next batch. How do you keep it busy?
+
+## Your turn
+
+<Try>
+You build a network that sorts photos into 100 kinds. What should its first loss be? Yours starts at 60. What do you look at?
+
+<Answer>
+Sharing evenly between 100 costs −ln(1/100) = **4.61**. At 60 it’s very sure of wrong answers before any training, so something is much too big: **the photos**, if nobody scaled them down from 0 to 255, or **the starting weights**.
+</Answer>
+</Try>
+
+<Try>
+The training loss falls from 2.3 to 0.1. The hidden loss starts at 2.3 and climbs to 4, without ever having fallen. A colleague says it’s overfitting, and wants to collect more data. Is she right?
+
+<Answer>
+**Probably not.** In overfitting the hidden loss falls first, while the network learns things that are true in general, and turns round later. If it never falls, what the network learns doesn’t fit the hidden examples at all. **Check that both are prepared by the same code**, and print one of each.
+</Answer>
+</Try>
+
+<Try>
+A network that sorts fruit into four kinds stops at a loss of 0.75, and yet it’s right 98% of the time. What’s the likely fault? Work out the lowest loss it could reach. (Take *e* as 2.72.)
+
+<Answer>
+The two numbers don’t go together, so suspect **softmax twice**. A perfect answer goes into the second softmax as 1, 0, 0 and 0, and gets a share of 2.72 ÷ (2.72 + 3) = 0.476. That costs −ln(0.476) = **0.74**, so 0.75 is about as good as it can get.
+</Answer>
+</Try>

@@ -2,151 +2,200 @@ export const meta = {
   slug: "gpu-or-cpu",
   title: "GPU or CPU",
   line: "A CPU does a few things quickly, and a GPU does thousands of the same thing at once.",
-  picture: "The sports car is quicker, but it only takes 2 people. The bus is slower, and 50 people arrive together.",
-  words: ["gpu", "cpu", "in-parallel", "matrix-multiplication", "overhead", "batch", "amdahl-s-law"],
+  picture: "A van takes 2 minutes for each letter, one after the other. A thousand bicycles need 30 minutes, and deliver a thousand letters in that time.",
+  words: ["cpu", "gpu", "in-parallel", "overhead", "matrix-multiplication", "amdahl-s-law"],
   seo: "GPU or CPU: which should you train on?",
-  description:
-    "Check whether TensorFlow can see your card, find the size of job where a card starts to win, and work out how much time one would save you.",
-  question: "When is a graphics card faster, and when does it not matter?",
+  description: "When a graphics card is worth it and when it’s slower than the processor you’ve got: find the size where it wins, and what it does for a whole program.",
+  question: "When is a graphics card faster than a processor for training?",
   answer:
-    "It’s faster when the same sum has to be done to a great many numbers at once, as in a big neural network. For small models, or work that’s mostly reading files, sending the data to the card and back can cost more than it saves.",
+    "When the same sum has to be done on a great many numbers at once, as in a big neural network. For small networks, or work that’s mostly reading files, starting the card and sending it the data can cost more than it saves. And it only speeds up the sums, not the rest of the program.",
   learn: [
-    "guess whether a job is big enough to need a graphics card",
-    "work out how much faster the whole program would get",
-    "check whether TensorFlow is using the card you’ve got",
+    "work out how big a job must be before a card wins",
+    "work out how much faster the whole program gets",
+    "check whether PyTorch is using the card you’ve got",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "clay", title: "GPU or CPU", kicker: "big jobs, small jobs" },
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "clay", title: "GPU or CPU", kicker: "one van or a thousand bicycles" },
 };
 
-A **GPU**, or graphics card, does the same small sum to thousands of numbers at once. An ordinary processor, the **CPU**, does a few things at a time and gets through each one quickly. That makes a card far faster at training a big neural network, and it can make it slower at training a small one.
+A **GPU**, or graphics card, does the same small sum on thousands of numbers at the same moment. An ordinary processor, the **CPU**, does a few things at a time and gets each one done quickly.
 
-## Check that TensorFlow is using your GPU
+That’s why a card is far faster at training a big network, and why it can be slower at training a small one. A card costs a lot to buy or to rent, so it’s worth knowing which of the two you’ve got.
 
-Start with what your own machine has. This asks TensorFlow which cards it can see, then does one multiplication and asks where it was done.
+## One van or a thousand bicycles
 
-```python file=where.py mark=3
-import tensorflow as tf
+You have to deliver letters all over a city, one to each address. You could send a van. It’s quick, and needs 2 minutes for each letter, one after the other. Or you could send a thousand people on bicycles. Calling them together and handing out the letters takes 10 minutes. Then they all set off at once, and each needs 20 minutes to get to an address.
 
-print(tf.config.list_physical_devices("GPU"))
-grid = tf.random.normal([1000, 1000])
-print(tf.matmul(grid, grid).device.split("/")[-1])
-```
+<Drawing name="hero" />
 
-```output
-[]
-device:CPU:0
-```
+The <Term id="cpu">CPU</Term> is the van. It has a few fast cores, usually somewhere between 4 and 100, and each can do something different. The <Term id="gpu">GPU</Term> is the bicycles. A big card has thousands of cores, and each is slow by itself. They’re only strong together, when they do the same thing to different numbers at the same time. That’s called working <Term id="in-parallel">in parallel</Term>.
 
-The empty list means no card, which is true of the machine we ran it on. If TensorFlow finds yours, it’s in the list, and the last line says `device:GPU:0` without you changing anything else.
+## How many letters it takes
 
-Run it even if you know there’s a card in your computer. Every game would use it, so it’s fair to think TensorFlow does too. But TensorFlow stopped supporting cards on plain Windows after version 2.10, and it has no official support for them on a Mac. You don’t get an error. It uses the CPU, and you wonder why everybody else’s tutorial is so quick. On Windows, install it inside WSL2, which is Linux running within Windows. On Linux, ask for `tensorflow[and-cuda]`.
+With 5 letters, the van is back in 10 minutes, and the bicycles have only just set off. With 1,000 letters it’s another story.
 
-## How a CPU and a GPU divide the work
+<Drawing name="thousand" />
 
-A CPU has a handful of cores. Each is quick, and each can be doing something different.
+Somewhere in between, they draw level. The van needs 2 minutes a letter, and the bicycles need 30 however many there are, up to a thousand. So that’s at 30 ÷ 2 = 15 letters.
 
-A GPU has thousands. NVIDIA’s H100 has 16,896. One of them alone is slow, but they work **in parallel**: big groups all do the same sum at the same moment, to different numbers. That suits a screen, where millions of dots need the same treatment. It also suits a [matrix multiply](/learn/maths/matrix-multiplication), where no number in the answer has to wait for any other.
+<Drawing name="race" />
 
-<Schedule
-  label="Eight jobs, two ways"
-  rows={[
-    { name: "CPU, core 1", spans: [{ from: 0, to: 2, says: "1" }, { from: 2, to: 4, says: "3" }, { from: 4, to: 6, says: "5" }, { from: 6, to: 8, says: "7" }] },
-    { name: "CPU, core 2", spans: [{ from: 0, to: 2, says: "2" }, { from: 2, to: 4, says: "4" }, { from: 4, to: 6, says: "6" }, { from: 6, to: 8, says: "8" }] },
-    { name: "GPU", spans: [{ from: 0, to: 3, is: "wait", says: "send" }, { from: 3, to: 5, is: "key", says: "1 to 8" }, { from: 5, to: 6, is: "wait", says: "back" }] },
-  ]}
-  caption="Drawn to show the idea, not measured. With two jobs, the CPU is done before the card starts. With a thousand, the CPU’s bars run off the page and the card’s hardly change."
-/>
-
-How much a card wins by depends on the job. In 2010 Intel took 14 kinds of heavy calculation, tuned each one for both sorts of chip and raced them. The card won by 2.5 times on average, and lost two. Here are six of the fourteen.
-
-<Bars
-  label="How many times faster the card was"
-  rows={[
-    { label: "Spotting collisions", value: 14.9 },
-    { label: "Softening a photo", value: 5.7 },
-    { label: "Multiplying grids", value: 3.9 },
-    { label: "Searching an index", value: 1.8 },
-    { label: "Sorting a list", value: 0.8 },
-    { label: "Game physics", value: 0.5 },
-  ]}
-  caption="Under 1 means the ordinary processor won. The physics comes in small batches, and everybody has to wait at the end of each one. Both chips are long out of date, but the pattern still holds."
-  credit="Lee and others, 2010"
-/>
-
-Those times leave out one thing: moving the numbers to the card and back. On a small job, that’s most of the wait.
-
-## Why small jobs are slower on a GPU
-
-You can see half of this without a card. Ask TensorFlow for one matrix multiply at a few sizes, twenty times each, and keep the quickest. The marked line does the sum and fetches the answer.
+The 10 minutes at the start are the <Term id="overhead">overhead</Term>: what it costs to begin at all. A processor has one too. We asked PyTorch to multiply two small grids.
 
 ```python file=sizes.py mark=9 loose
 import time
-import tensorflow as tf
+import torch
 
-for n in [2, 32, 128, 512, 2048]:
-    a = tf.random.normal([n, n])
+for n in [2, 32, 512]:
+    a = torch.randn(n, n)
     times = []
-    for _ in range(20):
+    for _ in range(30):
         start = time.perf_counter()
-        tf.matmul(a, a).numpy()
+        a @ a
         times.append(time.perf_counter() - start)
-    ms = min(times) * 1000
-    print(f"{n:4} wide: {ms:6.2f} ms")
+    print(f"{n:4} wide: {min(times) * 1000:8.4f} ms")
 ```
 
 ```output
-   2 wide:   0.03 ms
-  32 wide:   0.03 ms
- 128 wide:   0.06 ms
- 512 wide:   2.17 ms
-2048 wide: 347.94 ms
+   2 wide:   0.0015 ms
+  32 wide:   0.0022 ms
+ 512 wide:   1.2438 ms
 ```
 
-The first multiply is 8 small sums. The second is 32,768, and it takes the same time. Nearly all of that time is **overhead**, the cost of being asked at all: finding the right routine, checking the shapes, making room for the answer. Your times will differ from ours (two cores of a rented machine), but the first two lines should match each other.
+A grid 32 wide needs 4,096 times as many sums as one that’s 2 wide, and it takes less than twice as long. Nearly all of that time goes on finding the right routine, checking the shapes and making room for the answer. The last grid keeps the processor busy: 2 × 512 × 512 × 512 sums, at roughly 200 billion a second. (Your times will differ. We used two cores of an ordinary server.)
 
-A card has that cost and the trip on top. A group at the University of Bristol measured where the line falls on three supercomputers. They sent the data across once, then used it 1, 8, 32 or 128 times before bringing the answer back.
+## Why networks suit a card
 
-<DataTable
-  cols={["Multiplies for each trip", "Intel card", "AMD card", "NVIDIA, CPU on the same board"]}
-  rows={[
-    ["1", 629, 502, 26],
-    ["8", 572, 153, 26],
-    ["32", 514, 2, 26],
-    ["128", 514, 2, 26],
-  ]}
-  mark={0}
-  caption="How wide the grids must be before the card wins. On the second machine, once you’ve done 32 multiplies for each trip, the card wins at just about any size. On the third there’s hardly a trip to make."
+Not every job can be shared out. Say each letter has the next address inside it.
+
+<Drawing name="hunt" />
+
+A thousand riders are no use here, because 999 have to wait. Much of an ordinary program is like that, one step resting on the last, and it belongs on the CPU.
+
+A neural network is the opposite. Nearly all its work is <Term id="matrix-multiplication">matrix multiplication</Term>, and [every number in the answer](/learn/maths/matrix-multiplication) can be worked out without the others.
+
+<Drawing name="grids" />
+
+In a layer of 1,000 neurons with a batch of 1,000 examples, that’s a million numbers that don’t have to wait for each other.
+
+## The trip to the card and back
+
+A card has a memory of its own. Before it can do anything, the numbers have to get there, and afterwards the answer has to come back. That road is far slower than either end of it.
+
+We don’t have a card here, so let’s do it as a sum, with round numbers. The processor does its 200 billion sums a second, and the card 100 times as many, as a middling one can. The card needs 0.02 milliseconds to start, and the road carries 25 billion bytes a second. Take two grids of 1,000 by 1,000. Multiplying them is 1,000 × 1,000 × 1,000 multiplications and as many additions, 2 billion sums in all. That’s 10 milliseconds for the processor, and 0.1 for the card.
+
+The road takes longer than that. Two grids go there and one comes back, 3 million numbers of 4 bytes each. That’s 12 million bytes, or 0.48 milliseconds.
+
+<Drawing name="trip" />
+
+So the card needs 0.6 milliseconds. It’s about 17 times as fast, not 100 times. Here’s the same sum for smaller and bigger grids.
+
+```python file=trip.py mark=5
+def processor(n):
+    return 2 * n**3 / 200e9
+
+def card(n, trips=1):
+    road = trips * 3 * n * n * 4 / 25e9
+    return 0.02e-3 + road + 2 * n**3 / 20_000e9
+
+for n in [100, 1000, 10_000]:
+    a, b, c = processor(n), card(n), card(n, trips=0)
+    print(f"{n:6,} wide: {a / b:4.1f} times as fast,",
+          f"{a / c:4.1f} without the trip")
+```
+
+```output
+   100 wide:  0.4 times as fast,  0.5 without the trip
+ 1,000 wide: 16.7 times as fast, 83.3 without the trip
+10,000 wide: 67.6 times as fast, 100.0 without the trip
+```
+
+At 100 wide, the card loses. It draws level at about 150 with these numbers, and later if the processor is faster. If the numbers are already on the card it does better at every size, and that’s why a training program puts the whole network on the card once and leaves it there. Only the next batch travels.
+
+## What it does for the whole program
+
+Before anybody can deliver a letter, one clerk has to sort them. That takes 2 hours for 240 letters, and he can’t be hurried. The van then needs 240 × 2 minutes, which is 8 hours. The bicycles need half an hour.
+
+<Drawing name="day" />
+
+The delivering got 16 times faster, and the day only 4 times. Even with bicycles that took no time at all, it would still last 2 hours. This is <Term id="amdahl-s-law">Amdahl’s law</Term>: speeding up one part of a job only helps as much as that part mattered.
+
+<Formula
+  tex="\text{speed-up} = \frac{1}{\class{k1}{(1 - p)} + \class{k2}{\frac{p}{s}}}"
+  keys={["The share of the time that stays as it was: 2 of 10 hours, 0.2.", "The rest, 0.8, made s times faster: 0.8 ÷ 16 = 0.05. Together that’s 0.25, and 1 ÷ 0.25 = 4."]}
 />
 
-Take the first number. For a single multiply on the first machine, the grids had to be 629 wide. That’s 629 × 629 × 629, or 249 million small sums, and with anything less the CPU had finished before the card made up for the trip.
-
-So a graphics card pays off when there’s a lot of the same thing to do for every trip you make to it. That’s why training code puts the whole network on the card once and leaves it there. Only the next batch of examples travels.
-
-Plenty of models never need one. Our own small model learns to write names from a list of 1,280 dinosaur names, and it has 3,571 parameters. We trained it in Keras, reading all 14,451 letters 20 times over, and it took half a minute on two CPU cores.
-
-## Work out how much faster the whole program gets
-
-A card only speeds up the sums. Say it does them 50 times faster, and they’re 90% of your program’s time. The 90% shrinks to 1.8%, and the other 10% takes as long as before. The run now takes 11.8% of the old time, so it’s about 8.5 times faster. This is **Amdahl’s law**. Slide to the share of your own program that really goes on sums.
+Slide to the share of your own program that goes on sums, with a card that does them 50 times as fast.
 
 <Slope
   label="How much faster does the whole program get?"
   f="1 / ((1 - x/100) + x/100/50)"
   from={0}
   to={100}
-  at={50}
+  at={80}
   show="height"
   x="% of the time spent on sums"
   y="speed-up"
-  caption="At half, a card that’s 50 times faster doesn’t even double your speed. At 90 it’s about 8 times. The last few per cent are worth more than all the rest."
+  caption="At half, the program isn’t even twice as fast. The last few per cent are worth more than all the rest."
 />
 
-Put some hours on it. A training run takes 10: 8 on the network’s sums and 2 on unpacking photos. A card that does the sums 100 times faster brings the 8 hours down to about 5 minutes. The unpacking still takes 2 hours, so the run takes a little over 2, and 96% of that is unpacking. An even faster card wouldn’t touch it.
+## Use the one you have
 
-If you rent a card by the hour, this is the first thing to look at. While training runs, type `nvidia-smi` in another window and find “GPU-Util”: how much of the last moment the card spent doing anything at all. If it’s stuck at 20%, don’t rent a bigger card, because yours is mostly idle. Either each batch is too small to be worth the trip, so try a larger one, or the card is waiting for data.
+```python file=where.py mark=4-5
+import torch
 
-No card fixes that last one. Files have to be opened and photos unpacked before there are any numbers to send, and the CPU does that work. It has to get the next batch ready while the card is still busy with this one.
+device = "cpu"
+if torch.accelerator.is_available():
+    device = torch.accelerator.current_accelerator()
+net = torch.nn.Linear(1000, 10).to(device)
+x = torch.randn(64, 1000, device=device)
+print(device, net(x).device, torch.__version__)
+```
+
+```output
+cpu cpu 2.16.0+cpu
+```
+
+On a computer with an NVIDIA card this says `cuda`, and on a recent Mac `mps`. (An Apple chip shares one memory between both, so there’s hardly a trip to make. Google has chips of its own for this, called TPUs.) If you have a card and it still says `cpu`, look at the version. An ending of `+cpu` means that you’ve installed a PyTorch that can’t use one.
+
+You may not need one. The small network that writes dinosaur names trains in seconds on a processor. A network that reads photos wants a card, and training a big language model takes thousands.
+
+## Where it goes wrong
+
+The usual error says that it expected all tensors to be on the same device. Most often the network has moved and the batch hasn’t, so send it along with `.to(device)`.
+
+It’s also easy to time a card wrongly. Python hands over the work and goes straight on, before the card is done. Call `torch.cuda.synchronize()` before you read the clock.
+
+If a card seems slow, run `nvidia-smi` while you train. It shows in what share of the time the card did anything at all. If that’s 20%, don’t rent a bigger one. (100% doesn’t mean that all of it was busy.) Your batches are too small to be worth calling a thousand riders for, or [the data comes too slowly](/learn/deep-learning/feeding-data).
+
+More often, though, it isn’t the speed of a card that stops you. It’s the memory: the network doesn’t fit. Do all those numbers have to be so long?
+
+## Your turn
+
+<Try>
+A van needs 3 minutes for each letter. A crowd of bicycles needs 12 minutes to get going and 30 minutes to ride. From how many letters on are the bicycles faster?
+
+<Answer>
+The bicycles need 12 + 30 = 42 minutes. The van does 42 ÷ 3 = 14 letters in that time, so they draw level at 14, and **from 15 letters on** the bicycles are faster.
+</Answer>
+</Try>
+
+<Try>
+A training run takes 10 hours: 9 for the network’s sums and 1 for unpacking photos. A card does the sums 30 times as fast. How long does the run take now, and how much faster is that? What’s the most that any card could do?
+
+<Answer>
+The sums take 9 ÷ 30 = 0.3 hours and the unpacking still takes 1, so it’s 1.3 hours, **about 7.7 times faster**. With an endlessly fast card it would take 1 hour, so **10 times** is the limit.
+</Answer>
+</Try>
+
+<Try>
+A small network needs 200,000 sums for each step. With the numbers from this lesson, how long does the processor take for its sums? Would the card be faster, even without a trip?
+
+<Answer>
+200,000 ÷ 200 billion is 0.000001 seconds, or 0.001 milliseconds. The card needs **0.02 milliseconds just to start**, twenty times as long. So **no**. This network is a job for the van.
+</Answer>
+</Try>

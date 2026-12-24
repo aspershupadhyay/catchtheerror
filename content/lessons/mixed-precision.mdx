@@ -1,88 +1,98 @@
 export const meta = {
   slug: "mixed-precision",
   title: "Mixed precision",
-  line: "Doing most of the sums with shorter numbers, and keeping long ones where it matters.",
-  picture: "The long price and the short one come to the same bill, and the short one needs half the paper.",
-  words: ["mixed-precision", "bit", "bf16", "floating-point", "overflow", "underflow", "gradient", "loss-scaling"],
-  seo: "How mixed precision makes training faster",
-  description:
-    "Training in 16-bit numbers, with a 32-bit copy where it counts. See what’s left of a number in each format, then turn it on in PyTorch and check it.",
-  question: "How do models train faster by keeping fewer digits?",
+  line: "Doing the big sums with short numbers, and keeping long ones where small changes count.",
+  picture: "In three digits, a day’s sales come out right to within 1. The shop’s balance doesn’t move at all, though 400 is added to it every day.",
+  words: ["mixed-precision", "floating-point", "bit", "bf16", "overflow", "underflow", "gradient", "loss-scaling"],
+  seo: "Mixed precision training, bf16 and fp16 explained",
+  description: "Why training in 16-bit numbers is faster and takes less memory, which numbers have to stay long, and how to turn it on in PyTorch and check it.",
+  question: "How do models train faster with fewer digits?",
   answer:
-    "They do the big multiplications in 16-bit numbers, which take half the memory and run several times faster, and keep a 32-bit copy of the weights for the small updates that 16 bits would round away. With fp16 they also scale the loss up so small gradients don’t vanish.",
+    "They do the big multiplications in 16-bit numbers, which take half the memory and run several times faster on chips made for them. The weights themselves are kept in 32 bits, because the tiny change that each step makes would be rounded away in 16. In PyTorch that’s torch.autocast with bfloat16.",
   learn: [
     "say what fp32, fp16 and bf16 each give up",
-    "spot overflow, underflow and lost updates in a training run",
-    "turn on mixed precision in PyTorch and check it did no harm",
+    "spot overflow, underflow and lost updates in a run",
+    "turn on mixed precision in PyTorch and check that it did no harm",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "bars", tone: "clay", title: "Mixed precision", kicker: "half the bits, same answer" },
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "clay", title: "Mixed precision", kicker: "short for the sums, long for the balance" },
 };
 
-**Mixed precision** means doing the big multiplications of training in 16-bit numbers and keeping the few that need care in 32. The 16-bit ones take half the memory and run several times faster. Done properly it costs nothing you can measure: we trained our small model both ways and the improvement was the same to three decimals.
+**Mixed precision** means doing the big multiplications of training with short numbers, 16 bits each, and keeping 32-bit numbers in the few places where small changes count.
 
-It has to be done properly, because some numbers can’t take the squeeze. Say a weight in the model is exactly 1 and a training step wants to add 0.001. In bf16, the 16-bit format most models train in now, the answer is 1. The next number bf16 can hold after 1 is 1.0078, so the 0.001 rounds away. A million small nudges later, the weight still hasn’t moved.
+Nearly every large model is trained this way today. It’s faster on chips that are made for it, and it needs much less memory. If you get it wrong, though, a network can stop learning without a word, or fill up with `nan`. A shop’s accounts show why. Here they’re kept once in full, and once with only three digits of every number.
 
-## What fp32, fp16 and bf16 each give up
+<Drawing name="hero" />
 
-The fp stands for **floating point**, the way a computer keeps a number. It’s scientific notation in binary: a sign, a power of two (the **exponent**), and the digits that go in front of it (the **fraction**). More exponent bits reach further, to huge and tiny numbers. More fraction bits keep more digits. Sixteen bits can’t have both, so the two 16-bit formats split them differently. Type a number and see:
+## A shop with short numbers
+
+You run a shop, and you do your sums in your head. That’s quick as long as you round each number to its first three digits: 1,234 becomes 1,230, and 2,347 becomes 2,350. Here’s a day’s sales, in full and in short. (We made the numbers up.)
+
+<Drawing name="sales" />
+
+You’re 1 out in 9,019, because some numbers went up and some down, and most of that cancels. For a sum like this three digits are plenty, and you’re done much sooner.
+
+Then you do the same with the balance in your book. It stands at 100,000, and each day you make 400. The next number after 100,000 that has only three digits is 101,000. So 100,400 is written down as 100,000, and tomorrow you start from there.
+
+<Drawing name="balance" />
+
+After 250 days you’ve earned another 100,000, and the book hasn’t noticed.
+
+So use short numbers for the day’s sums, and keep the balance in full. That’s all <Term id="mixed-precision">mixed precision</Term> is. A network’s weights are the balance. Every step adds something tiny to them, and that has to survive. The multiplications in between are the day’s sales.
+
+## What a short number gives up
+
+A computer writes a number as you’d write 1.23 × 10⁵: a sign, some digits, and [a power](/learn/maths/powers) that says how big it is. That’s called <Term id="floating-point">floating point</Term>. A computer counts in twos, so the power is a power of two, and the digits are <Term id="bit">bits</Term>. The usual number has 32 of them. With 16 you have to choose what to give up.
+
+<Drawing name="bits" />
+
+More bits for the power means bigger and smaller numbers. More for the digits means finer steps. <Term id="bf16">bf16</Term>, short for bfloat16, keeps the whole range and only two or three digits. It’s the usual choice for training now. fp16 is older. It’s finer, but it stops at 65,504. Type a number and see what’s left of it.
 
 <Bits
   label="What’s left of your number"
   value={1.001}
-  formats={["fp32", "fp16", "bf16"]}
-  caption="Try 65504 and then 65520, then 0.00000001. fp16 runs out of room at the top and the bottom. bf16 reaches as far as fp32 but keeps far fewer digits."
+  formats={["fp32", "bf16", "fp16"]}
+  caption="The last one is fp16. Try 65504 and then 65520, which is infinity in fp16, and then 0.00000001, which is 0."
 />
 
-<DataTable
-  cols={["Format", "Bits for size, digits", "Biggest", "Next after 1"]}
-  rows={[
-    ["fp32", "8, 23", "3.4 × 10³⁸", "1.00000012"],
-    ["fp16", "5, 10", "65,504", "1.00098"],
-    ["bf16", "8, 7", "3.4 × 10³⁸", "1.0078"],
-  ]}
-  mark={2}
-  caption="Each also has one bit for plus or minus. bf16 is fp32 with most of its digits cut off. It was made at Google Brain for Google’s own AI chips, and it’s now the usual choice for training."
-/>
+## Three ways a short number goes wrong
 
-## Three ways a 16-bit number goes wrong
-
-All three fit in a few lines of PyTorch:
-
-```python file=limits.py
+```python file=limits.py mark=8
 import torch
+from torch import bfloat16 as bf16, float16 as fp16
 
-big = torch.tensor(65504.0, dtype=torch.float16)
-print(float(big + 15), float(big + 16))
-
-tiny = torch.tensor(1e-8)
-print(float(tiny.half()), f"{float(tiny.bfloat16()):.5g}")
-
-one = torch.tensor(1.0, dtype=torch.bfloat16)
-print(float(one + 0.001), float(one.half() + 0.001))
+big = torch.tensor(60000.0, dtype=fp16)
+print("fp16:", (big + 6000).item(), (big + 6000 - big * 2).item())
+tiny = torch.tensor(0.00000002)
+print("fp16:", tiny.to(fp16).item())
+print("bf16:", (torch.tensor(1.0, dtype=bf16) + 0.001).item())
 ```
 
 ```output
-65504.0 inf
-0.0 1.0012e-08
-1.0 1.0009765625
+fp16: inf nan
+fp16: 0.0
+bf16: 1.0
 ```
 
-The first line is **overflow**. The number is too big, and fp16 gives up and says infinity. One infinity soon turns every number it touches into nonsense. If a run in fp16 goes happily for an hour, then the loss turns into `nan` and stays there, suspect this first: something passed 65,504, became infinity, and infinity minus infinity is nan.
+The first is <Term id="overflow">overflow</Term>. 66,000 is too big for fp16, so it writes infinity, and as soon as one infinity is taken away from another, the result is `nan`. If a run in fp16 goes well for an hour and then turns to `nan`, look for this first.
 
-The second is **underflow**, and it’s quiet. The smallest number fp16 can hold is about 0.00000006. A gradient less than half that size becomes exactly zero, and the weight it belonged to stops learning without a word.
+The second is <Term id="underflow">underflow</Term>. The number is too small, and becomes exactly 0. A weight whose <Term id="gradient">gradient</Term> is rounded to 0 stops learning.
 
-The third is the lost update from the top of the page. Each update is tiny next to the weight it’s added to, and in bf16 a lot of them round away. We checked on our small GPT, a transformer that writes names one letter at a time. If each of its weights were nudged by 0.0001, a usual size for a step, 77% of the nudges would vanish.
+The third is the balance in the book. The next number after 1 in bf16 is 1.0078, so adding 0.001 to a weight of 1 changes nothing, however often you do it.
 
-## Keep the weights in 32 bits
+## Keep the weights long
 
-So a 32-bit master copy of the weights is kept on the side. At each step a 16-bit copy does the heavy work, forward and back. Then the gradients are added to the 32-bit copy, where small updates survive. Sums over many numbers, like a softmax or the loss, are done in 32 bits too. In PyTorch it’s one line:
+So a training step with mixed precision goes round like this.
 
-```python file=autocast.py mark=5-6
+<Drawing name="loop" />
+
+In PyTorch it’s one line around the forward pass. On a graphics card, write `"cuda"` where it says `"cpu"`, and don’t leave out the `dtype`, or you get fp16.
+
+```python file=autocast.py mark=5
 import torch
 
 layer = torch.nn.Linear(512, 512)
@@ -98,7 +108,15 @@ print(y.dtype, layer.weight.dtype, layer.weight.grad.dtype)
 torch.bfloat16 torch.float32 torch.float32
 ```
 
-The multiplication came out in bf16. The weights and their gradients never left fp32. On the computer we wrote this on, a big multiplication runs about four times faster that way:
+The multiplication came out in bf16, and the weights and their gradients are still long. On a graphics card, `autocast` also leaves a few sums in 32 bits on purpose, such as the softmax and the loss.
+
+Does it matter? We trained the small network that writes [dinosaur names](/lessons/dinosaurs.txt) for 2,000 steps, with four learning rates and three kinds of numbers: all in 32 bits, mixed, and all in bf16, weights included. Each dot is the average of five runs.
+
+<Drawing name="sweep" />
+
+Mixed did as well as long to two decimals, at every learning rate. With everything in bf16 it depends on how big the steps are. At a learning rate of 0.003, half of all the updates were rounded away, and that cost only 0.03. At 0.0001, 96% were, and the network had learned next to nothing. (Knowing nothing is 3.30.) That’s the size of step you’d use for [fine-tuning](/learn/llms/fine-tuning-settings) a finished model, where the mistake costs the most.
+
+## What it saves
 
 ```python file=speed.py loose
 import time
@@ -106,46 +124,57 @@ import torch
 
 torch.manual_seed(0)
 a = torch.randn(1024, 1024)
-for kind in torch.float32, torch.bfloat16:
+for kind in [torch.float32, torch.bfloat16]:
     x = a.to(kind)
-    x @ x
-    start = time.perf_counter()
-    for _ in range(20):
+    times = []
+    for _ in range(30):
+        start = time.perf_counter()
         x @ x
-    took = (time.perf_counter() - start) / 20
-    print(f"{kind}: {took * 1000:.1f} ms")
+        times.append(time.perf_counter() - start)
+    print(f"{kind}: {min(times) * 1000:.1f} ms")
 ```
 
 ```output
-torch.float32: 65.3 ms
-torch.bfloat16: 14.3 ms
+torch.float32: 36.0 ms
+torch.bfloat16: 8.7 ms
 ```
 
-Then we fine-tuned our small GPT on a list of dinosaur names for 150 steps, three ways: all in 32 bits, mixed, and everything in bf16 with no careful copy.
+This processor has special circuits for bf16, and so do NVIDIA’s graphics cards from about 2020 on. Without them bf16 can even be slower. To find out, ask `torch.cuda.is_bf16_supported(including_emulation=False)`. The T4, an older card that you can often use for free, should say no. For a network as small as ours it saves nothing, because the multiplications aren’t what takes the time.
 
-<Bars
-  label="How much 150 steps improved our small GPT"
-  rows={[
-    { label: "fp32", value: 0.306 },
-    { label: "mixed", value: 0.306 },
-    { label: "all bf16", value: 0.253 },
-  ]}
-  digits={3}
-  to={0.35}
-  note="Its loss on the hidden dinosaurs fell from 1.875 to 1.569 in fp32 and in mixed, the same to three decimals. All in bf16, it only got to 1.622."
-  caption="Same starting point, same seed, same 150 steps, with torch.autocast on an ordinary processor. All-bf16 also forgot less of the names it knew before, for the same reason: it learned less of anything."
-/>
+Memory is the other half. The weights stay long, and so does what Adam remembers. What shrinks by half is everything [kept on the way forward](/learn/deep-learning/backpropagation) for the trip back. With large batches that’s often the biggest part.
 
-Fewer bits sound as if they must make a worse model, because 16 bits really do hold less. But a model’s weights are a blur of millions of small pushes, and the noise of picking a different batch is far bigger than the rounding. What matters is where the bits are cut. Cut them in the multiplications and nothing changed that we could measure. Cut them in the master copy, or let a number fall off the end of the range, and you lose what you came for.
+## Where it goes wrong
 
-## Turn it on, then check it did no harm
+If your card can only do fp16, small gradients turn to 0. In the shop you’d count in cents, so that the small amounts fit on the form. Here you multiply the loss by a big number, such as 65,536, before going back, and divide it out again before the step. It’s called <Term id="loss-scaling">loss scaling</Term>, and PyTorch’s `GradScaler` does it for you. bf16 reaches as far down as fp32, so it doesn’t need it.
 
-It’s often the first thing an engineer does when a training job is too slow or doesn’t fit on the card. The activations, the numbers saved for the backward pass, are most of the memory, and they halve.
+Long lists are another trap. Add up a thousand ones in bf16, one at a time, and you get 256. At that size the next number is 258, so 256 + 1 is 256 again. If you write a sum or an average over many numbers yourself, turn them into 32 bits first with `.float()`.
 
-If your card only does fp16, there’s one more step, because of its short range. It’s called **loss scaling**. Multiply the loss by a big number (PyTorch starts at 65,536) before working out the gradients, so the small ones land inside the range, then divide them back before the update. PyTorch’s `GradScaler` does it, and lowers the number by itself whenever an infinity turns up. bf16 reaches as far as fp32, so it doesn’t need it.
+And check it. Run a few hundred steps both ways from the same seed, and compare the losses. They won’t agree to the last digit. If the gap is bigger than the one you get from another seed, something short is in the wrong place.
 
-Before you trust it, run 150 steps both ways from the same seed and compare the losses. They should agree to two decimals. If they don’t, look for a sum done in 16 bits by hand, outside `autocast`.
+Sixteen bits aren’t the end. [DeepSeek V3](/learn/llms/inside-deepseek-v3), a large language model from 2024, did most of its multiplications in training in 8. But even with short numbers, a model like that doesn’t fit on one card. How do you train it on a thousand?
 
-Sixteen isn’t the end of it. [DeepSeek V3](/learn/llms/inside-deepseek-v3) did most of its training multiplications in 8 bits, and NVIDIA has trained a model with 12 billion parameters in 4.
+## Your turn
 
-Fewer bits make each multiplication cheaper. They don’t make fewer of them. Every token still goes through every parameter in the model, so a model with twice the parameters is still twice the work, whatever they’re stored in.
+<Try>
+The shop’s balance is 45,678, written with three digits. Then 30 comes in. What does the book say before and after?
+
+<Answer>
+Before: **45,700**. Adding 30 makes 45,730, and with three digits that’s **45,700** again. The 30 is lost.
+</Answer>
+</Try>
+
+<Try>
+A weight is 1, and 500 steps in a row each add 0.002. What is it at the end in 32 bits? And in bf16, where the next number after 1 is 1.0078?
+
+<Answer>
+In 32 bits it’s 1 + 500 × 0.002 = **2**. In bf16, 1.002 is much closer to 1 than to 1.0078, so each step is rounded away, and it’s still **1**.
+</Answer>
+</Try>
+
+<Try>
+You count the visitors to a fair, one at a time, and every total is rounded to three digits. Where do you get stuck? 300 people come every hour for 10 hours. How could you still get the right total?
+
+<Answer>
+You get to 1,000. The next number would be 1,001, which is rounded to 1,000, so you’re **stuck at 1,000**. Start again at 0 **every hour**, and add up the hours at the end: 300, 600, 900, 1,200 and so on to **3,000**. Those all fit into three digits, and nothing small is ever added to something huge.
+</Answer>
+</Try>
