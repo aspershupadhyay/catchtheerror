@@ -1,113 +1,144 @@
 export const meta = {
   slug: "batch-size-and-sequence-length",
   title: "Batch size and sequence length",
-  line: "How many pieces of text a model reads in one step, and how long each piece is.",
-  picture: "The van holds 16 short parcels or 4 long ones. It’s the same van, and it’s full both times.",
-  words: ["batch-size", "sequence-length", "loss", "gradient", "critical-batch-size", "gradient-noise-scale", "learning-rate"],
-  seo: "How to choose a batch size and sequence length",
-  short: "Batch and length",
-  description:
-    "Two settings decide how fast a model gets through its reading. Measure where a bigger batch stops paying, and pick a length that suits your text.",
-  question: "How do you split a fixed budget between more examples and longer ones?",
+  line: "How many examples go into one step, and how long each of them is.",
+  picture: "Eight people taste a soup and say how many pinches of salt it needs. Their answers go from −1 to +4, and the average, +1, goes into the pot.",
+  words: ["batch-size", "critical-batch-size", "gradient-noise-scale", "gradient-accumulation", "sequence-length"],
+  seo: "How to choose a batch size and a sequence length",
+  description: "Ask one taster or a thousand before you salt the soup? What bigger batches give and cost, measured, with gradient accumulation and the length of each example.",
+  question: "How do I choose a batch size and a sequence length?",
   answer:
-    "Make each piece as long as the things worth looking back at, and no longer. Then make the batch as big as you can while doubling it still halves the number of steps. Past that point, which grows as the model improves, extra pieces only cost more reading.",
+    "Make the batch as big as you can while doubling it still nearly halves the number of steps, and raise the learning rate along with it. If it doesn’t fit in memory, add up the gradients of several small batches before each step. Make each piece of text long enough to hold what’s worth looking back at, and no longer.",
   learn: [
-    "say what a batch and a sequence length are, in tokens",
-    "find the batch size past which bigger stops paying",
-    "choose a sequence length from what the text needs",
+    "say what a bigger batch gives you and what it costs",
+    "get the effect of a big batch on a small graphics card",
+    "choose how long each piece of text should be",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 6,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "pieces", tone: "sky", title: "Batch and length", kicker: "many short pieces, or a few long" },
+  updated: "2026-12-24",
+  short: "Batch and length",
+  cover: { art: "pieces", tone: "sky", title: "Batch and length", kicker: "how many do you ask?" },
 };
 
-Every training step reads some text, and somebody has to decide how it’s cut up. The number of pieces in a step is the **batch size**, and the number of tokens in each piece is the **sequence length**. Get them right and training needs fewer steps for the same reading. Get them wrong and you pay for reading the model didn’t need.
+The **batch size** is how many examples a network looks at before each step. If the examples are pieces of text, there’s a second number to choose, the **sequence length**: how long each piece is.
 
-It’s easy to pay for a lot of it. We trained our small model, which reads animal names one letter at a time, with 4 pieces of text in each step, and it took 1,086 steps to reach a loss of 2.3. With 1,024 pieces, 256 times as many, it took 37. That’s only 29 times fewer steps, and to get there it read nearly nine times as many letters.
+Together they say how much a model reads for one step. Choose them well, and training gets done sooner. Choose them badly, and you pay for reading that teaches it nothing, or run out of memory before the first step is over.
 
-## Bigger batches take fewer steps, up to a point
+## Salting the soup
 
-At each step the model works out a [gradient](/learn/maths/gradients), which way to nudge its parameters, from every piece in the **batch**, and takes the average. One piece gives a noisy direction. A hundred give a clearer one, so a bigger batch takes better steps and needs fewer of them.
+You’re cooking soup for 500 guests. Does it need more salt? You ask somebody to taste it, and they say 3 more pinches. The next one says 1 less. People’s tastes differ, so you ask a few, take the average, and salt the pot. Then you ask again.
 
-Once the direction is clear, though, more pieces add nothing to it. You read more and take the same step. Turn the batch up and watch the line slide right, towards more reading:
+<Drawing name="hero" />
+
+That’s [the training loop](/learn/deep-learning/training-loop). A taster is an example, what they say is a slope, and salting the pot is a step. How many you ask each time is the <Term id="batch-size">batch size</Term>.
+
+## Four times as many, half the error
+
+Say that the soup really needs 1 pinch, and that people are out by about 2 either way. (We made those numbers up.) How close do you get?
+
+<Drawing name="spread" />
+
+One taster is out by about 2 pinches. The average of 4 is out by about 1, and of 16 by about half a pinch. To [halve the error you have to ask four times as many](/learn/maths/samples). So the first few tasters help you a lot. If you’ve asked 64, another 192 only take you from a quarter of a pinch to an eighth.
+
+## What we measured
+
+Is it like that in a real network? We trained another small one for this, which can look back over a whole piece of text and not only three letters. It reads [animal names](/lessons/animals.txt), with 4 pieces of 16 letters in each step, then with 16, and so on up to 1,024. For each size we tried six learning rates and kept the best.
 
 <Knob
   label="Turn up the batch"
   knob="Pieces of 16 letters in each step"
   start={0}
-  base={{ name: "4 pieces", data: [[16, 2.408], [23, 2.386], [33, 2.344], [46, 2.327], [66, 2.308], [93, 2.261], [131, 2.245], [185, 2.208], [262, 2.178], [371, 2.143], [524, 2.106], [742, 2.071]] }}
+  base={{ name: "4 pieces", data: [[16, 2.38], [19, 2.37], [23, 2.36], [28, 2.35], [34, 2.34], [42, 2.32], [51, 2.31], [62, 2.31], [76, 2.28], [93, 2.26], [113, 2.22], [138, 2.21], [169, 2.18], [206, 2.17], [251, 2.16], [306, 2.13], [373, 2.11], [455, 2.1], [555, 2.08], [677, 2.07]] }}
   stops={[
-    { at: "4", data: [[16, 2.408], [23, 2.386], [33, 2.344], [46, 2.327], [66, 2.308], [93, 2.261], [131, 2.245], [185, 2.208], [262, 2.178], [371, 2.143], [524, 2.106], [742, 2.071]], says: "4 pieces a step: 1,086 steps to reach 2.3, reading 70,000 letters." },
-    { at: "16", data: [[16, 2.459], [23, 2.414], [33, 2.368], [47, 2.34], [66, 2.318], [93, 2.275], [131, 2.246], [186, 2.212], [262, 2.184], [371, 2.145], [524, 2.113], [742, 2.071]], says: "16 pieces: 296 steps, and still only 76,000 letters. Four times the batch, nearly four times fewer steps." },
-    { at: "64", data: [[16, 2.737], [24, 2.558], [33, 2.474], [47, 2.404], [66, 2.348], [93, 2.322], [131, 2.286], [186, 2.244], [262, 2.201], [372, 2.163], [524, 2.128], [742, 2.092]], says: "64 pieces: 112 steps, 115,000 letters. The steps are falling more slowly than the batch is growing." },
-    { at: "256", data: [[16, 3.278], [25, 3.084], [33, 2.91], [49, 2.694], [66, 2.552], [94, 2.468], [131, 2.385], [188, 2.321], [262, 2.281], [373, 2.242], [524, 2.194], [745, 2.14]], says: "256 pieces: 55 steps, but 224,000 letters." },
-    { at: "1,024", data: [[16, 3.457], [33, 3.361], [49, 3.233], [66, 3.093], [98, 2.855], [131, 2.708], [197, 2.537], [262, 2.479], [377, 2.381], [524, 2.322], [754, 2.27]], says: "1,024 pieces: 37 steps and 611,000 letters, nearly nine times the reading of the smallest batch." },
+    { at: "4", data: [[16, 2.38], [19, 2.37], [23, 2.36], [28, 2.35], [34, 2.34], [42, 2.32], [51, 2.31], [62, 2.31], [76, 2.28], [93, 2.26], [113, 2.22], [138, 2.21], [169, 2.18], [206, 2.17], [251, 2.16], [306, 2.13], [373, 2.11], [455, 2.1], [555, 2.08], [677, 2.07]], says: "4 pieces a step: 823 steps to reach 2.3, and 53,000 letters read." },
+    { at: "16", data: [[16, 2.4], [19, 2.39], [23, 2.38], [28, 2.37], [35, 2.36], [42, 2.33], [51, 2.34], [62, 2.32], [76, 2.29], [93, 2.27], [113, 2.24], [138, 2.24], [168, 2.21], [205, 2.18], [250, 2.18], [305, 2.14], [371, 2.12], [453, 2.11], [553, 2.09], [674, 2.07]], says: "16 pieces: 262 steps and 67,000 letters. Four times the batch, and about three times fewer steps." },
+    { at: "64", data: [[17, 2.42], [20, 2.4], [25, 2.39], [30, 2.39], [36, 2.37], [43, 2.36], [52, 2.35], [63, 2.33], [77, 2.31], [93, 2.29], [114, 2.28], [138, 2.25], [168, 2.23], [205, 2.21], [250, 2.19], [304, 2.17], [371, 2.14], [452, 2.1], [551, 2.08], [672, 2.07]], says: "64 pieces: 84 steps and 86,000 letters. Three times fewer steps again." },
+    { at: "256", data: [[16, 2.54], [20, 2.47], [25, 2.45], [29, 2.44], [33, 2.43], [37, 2.42], [41, 2.41], [49, 2.4], [57, 2.39], [70, 2.37], [82, 2.36], [98, 2.35], [119, 2.33], [143, 2.31], [172, 2.3], [209, 2.28], [254, 2.25], [307, 2.24], [373, 2.21], [455, 2.18], [553, 2.15], [672, 2.13]], says: "256 pieces: 40 steps, but 165,000 letters." },
+    { at: "1,024", data: [[16, 2.84], [33, 2.65], [49, 2.61], [66, 2.51], [82, 2.47], [98, 2.45], [115, 2.44], [131, 2.47], [147, 2.42], [164, 2.41], [180, 2.41], [197, 2.4], [213, 2.39], [229, 2.38], [246, 2.37], [262, 2.37], [279, 2.36], [311, 2.36], [344, 2.36], [377, 2.35], [410, 2.34], [459, 2.33], [508, 2.31], [557, 2.3], [623, 2.29], [688, 2.28]], says: "1,024 pieces: 35 steps and 568,000 letters, nearly eleven times the reading of the smallest batch." },
   ]}
   x="thousands of letters read"
   y="loss on hidden animal names"
   from={2}
   to={2.8}
-  caption="The line that stays put is the batch of 4, for comparison. Each line is one run, with the learning rate grown to suit the batch. The further right a line sits, the more reading it took."
+  caption="The line that stays put is the batch of 4. Each line is one run, with the learning rate that suited that batch best. The further right a line sits, the more reading it took."
   credit="Paleobiology Database, CC BY 4.0"
 />
 
+What counts is how many steps each of them took to get to a loss of 2.3, and how much it had read by then.
+
 <DataTable
-  cols={["Pieces in a step", "Steps to reach 2.3", "Letters read"]}
+  cols={["Pieces", "Steps to 2.3", "Letters read"]}
   rows={[
-    ["4", "1,086", "70,000"],
-    ["16", "296", "76,000"],
-    ["64", "112", "115,000"],
-    ["256", "55", "224,000"],
-    ["1,024", "37", "611,000"],
+    ["4", "823", "53,000"],
+    ["16", "262", "67,000"],
+    ["64", "84", "86,000"],
+    ["256", "40", "165,000"],
+    ["1,024", "35", "568,000"],
   ]}
-  mark={1}
-  caption="The same runs, read off where each line crosses 2.3. We measured at fixed points, so the steps are worked out between them."
+  mark={2}
+  caption="Averages of three runs. We checked the loss at fixed points, so the steps are worked out between them."
 />
 
-Up to 16 pieces, four times the batch meant nearly four times fewer steps for about the same reading. On a machine that works on the pieces side by side, that’s training four times faster for free. From 64 pieces up, the steps fall more slowly and the reading climbs.
+Up to 64 pieces, four times the batch means about three times fewer steps, for a little more reading. From 256 to 1,024 it saves 5 steps and reads more than three times as much. Somewhere in between, a bigger batch stops paying. That’s the <Term id="critical-batch-size">critical batch size</Term>.
 
-The size where that starts is the **critical batch size**. It depends on how much the examples disagree about which way to go, which has a name too, the **gradient noise scale**. It also grows as training goes on. Early on, almost any batch points roughly the right way. Later the model is near the bottom, the useful signal is fainter, and it takes more pieces to hear it.
+Where it lies depends on how much the examples disagree, which is called the <Term id="gradient-noise-scale">gradient noise scale</Term>. It also moves. While a model is still bad, nearly every example points the same way, and a handful will do. Later on they disagree more, and it takes a bigger batch to hear what they have in common. The largest Llama 3 began with 4 million [tokens](/learn/ai/tokens) in each step, and went up to 8 million and then 16.
 
-## Double the batch while the steps still halve
+## Everybody tastes at once
 
-To find the critical size, double the batch and count the steps. Say going from 512 pieces to 1,024 cuts the steps you need from 10,000 to 9,000. Below the critical size they’d have nearly halved. Here you saved a tenth of the steps and doubled the reading in each one, so go back to 512.
+Then why not always take 4? It did the least reading of all, and if you’re in no hurry, it’s a good choice. But sixteen people can taste at the same time. We timed one step of the network from the last lesson, with more and more cards in it.
 
-When you change the batch size, change the learning rate with it, or you’ll blame the batch for what the rate did. For Adam, a common rule is to multiply the rate by the square root of how much the batch grew: four times the batch, twice the rate. That’s what we did for every run here.
+<Drawing name="timing" />
 
-Big batches are for finishing sooner on many chips at once. If you have one card, small is fine. In the table above, the batch of 4 got to 2.3 with less reading than any of the others.
+4,096 cards take only 7 times as long as one, and up to 64 there’s hardly any difference. A graphics card goes much further before it’s busy. So as long as a step takes about the same time, and you need clearly fewer of them, a bigger batch means you’re done sooner.
 
-## Choose a sequence length that fits the text
+## The learning rate goes with it
 
-The other way to cut the same reading is by length. Here’s one step’s 2,048 letters of [animal names](/lessons/animals.txt), cut three ways:
+After asking one person, you’d add the salt carefully. After asking a hundred, you can trust the answer, and be bolder. So when the batch grows, let the [learning rate](/learn/deep-learning/learning-rate) grow too. For Adam, a common rule is the square root: four times the batch, twice the rate. For plain descent people often multiply both by the same number. Neither is a law. In the runs above, the best rate only went from 0.004 for 4 pieces to 0.016 for 256, and stayed there for 1,024.
 
-```python file=cut.py
-import random
+## When it doesn’t fit
 
-names = open("animals.txt").read().split()
-random.seed(0)
-random.shuffle(names)
-text = "." + ".".join(names) + "."
+Every example in a batch leaves its [activations](/learn/deep-learning/backpropagation) in memory until the way back is done. What if you have 8 spoons and want 32 opinions?
 
-budget = 2048
-for length in 4, 16, 64:
-    pieces = budget // length
-    start = random.randrange(len(text) - length)
-    piece = text[start:start + length]
-    if length > 24:
-        piece = piece[:24] + "…"
-    print(f"{pieces:4} pieces of {length:2} letters, like {piece}")
+<Drawing name="groups" />
+
+Ask four groups of 8, add up what they say, and only then salt the pot. It’s called <Term id="gradient-accumulation">gradient accumulation</Term>. In PyTorch it needs hardly any code, because `backward` adds to the slopes that are already there.
+
+```python file=groups.py mark=12-14
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+torch.manual_seed(0)
+x, y = torch.randn(32, 10), torch.randn(32, 1)
+net = nn.Linear(10, 1)
+
+F.mse_loss(net(x), y).backward()       # all 32 at once
+whole = net.weight.grad.clone()
+net.zero_grad()
+for some_x, some_y in zip(x.split(8), y.split(8)):
+    loss = F.mse_loss(net(some_x), some_y) / 4
+    loss.backward()                    # 8 at a time
+print("same slopes:", torch.allclose(whole, net.weight.grad))
 ```
 
 ```output
- 512 pieces of  4 letters, like nacc
- 128 pieces of 16 letters, like ara.hollwedicera
-  32 pieces of 64 letters, like na.cratogryllus.exilcrus…
+same slopes: True
 ```
 
-The sequence length is how many tokens the model can look back over at once. With pieces of 4 letters it can’t learn anything that depends on letters further back than that. A piece of 64 holds five names, and the first four are no help with the fifth. We trained the same model every way, reading 400,000 letters each time, and scored it on 128 dinosaur names it had never seen:
+The `/ 4` matters. Each loss is the average of its own 8, and you want the average of all 32. Leave it out, and your slopes are four times too big. You save memory this way, and no time.
+
+## How long a piece should be
+
+One sip tells you about the salt. Whether the dinner is too heavy, you only find out from somebody who has eaten all of it. With text it’s the same. A model can’t learn that two words belong together if it never gets both in one piece. That’s what the <Term id="sequence-length">sequence length</Term> decides.
+
+For the same amount of reading, you can have many short pieces or a few long ones.
+
+<Drawing name="cut" />
+
+We trained the animal model in fifteen ways, reading 400,000 letters each time, and scored it on hidden dinosaur names.
 
 <Grid
   label="How much worse than the best, on the hidden dinosaurs"
@@ -115,23 +146,49 @@ The sequence length is how many tokens the model can look back over at once. Wit
     {
       top: ["4", "8", "16", "32", "64"],
       side: ["256", "1,024", "4,096"],
-      rows: [
-        [0.034, 0, 0.017, 0.108, 0.214],
-        [0.071, 0.062, 0.076, 0.181, 0.227],
-        [0.231, 0.2, 0.205, 0.217, 0.259],
-      ],
+      rows: [[0.08, 0.02, 0.0, 0.03, 0.1], [0.06, 0.03, 0.03, 0.04, 0.15], [0.12, 0.12, 0.12, 0.17, 0.29]],
       as: "heat",
       digits: 2,
-      mark: ["0,1"],
+      mark: ["0,2"],
     },
   ]}
-  caption="Across: letters in each piece. Down: letters read in each step. The best run scored 2.196, and each cell says how far behind it that run was, so 0 is best. Every run read the same 400,000 letters, so the bottom row took 16 times fewer steps than the top."
+  caption="Across: letters in each piece. Down: letters read in each step. The best, marked, scored 2.17, and the others say how far behind it they were, so 0 is best. Each is the average of three starts, and from one start to the next the score moves by about 0.03."
 />
 
-The best was pieces of 8 letters, with 32 of them in each step. The names are about 12 symbols long with the full stop, but the next letter mostly depends on the last few, so 8 is enough to see what matters. Longer pieces only meant fewer of them. At 64 letters, a step held 4 pieces from 4 places in the list instead of 32. The bottom row is the batch story again: at 4,096 letters a step, there were too few steps.
+Pieces of 8, 16 and 32 letters did about equally well. A name has about 12, and what comes next mostly depends on the last few. With 4 letters the model sees too little. In a piece of 64 there are several names, and one is no help with the next. The bottom row is the soup again: 4,096 letters in each step, and too few steps.
 
-For ordinary writing the answer is longer, because the thing worth looking back at can be a page ago. So the rule is to make each piece long enough to reach what’s worth looking back at, and no longer.
+In ordinary writing, what’s worth looking back at can be pages away. So language models get far longer pieces. The largest Llama 3 did nearly all its reading in pieces of 8,192 tokens, and only went up to 128,000 near the end of its training, because long pieces cost a lot of memory and time.
 
-Big runs change both settings as they go. Meta started its largest Llama 3 on 4 million tokens a step, in pieces of 4,096. Early on it doubled both, and after 2.87 trillion tokens it doubled the batch again. It only stretched the pieces to 128,000 tokens at the very end, because the cost of attention grows with the square of the length.
+## Where it goes wrong
 
-All of this assumes the batch fits. Every piece in it leaves numbers in the graphics card’s memory until the step is finished, and longer pieces leave more. On one card you can run out of room long before you reach the critical batch size. The way round it is to make every one of those numbers smaller.
+If you compare two batch sizes step by step, the big one nearly always looks better, because it has read more by then. Compare them after the same amount of reading, or after the same time.
+
+If you run out of memory, halve the batch and take two groups for each step. And when you do change the batch, change the learning rate with it, or you’ll blame one for what the other did.
+
+All through this part, numbers have travelled in blocks: 256 cards at a time, with 3 letters on each. PyTorch has a name for such a block, and a lot of tools that work on it.
+
+## Your turn
+
+<Try>
+One taster is out by about 2 pinches. How far out is the average of 100 tasters? How many do you need to be out by only 0.1?
+
+<Answer>
+100 is 10 × 10, so the error is 10 times smaller: **0.2**. For 0.1, half of that, you need four times as many, **400**.
+</Answer>
+</Try>
+
+<Try>
+With 512 examples in a step you need 10,000 steps. With 1,024 you need 9,000. How many examples does each run read? Is the bigger batch worth it?
+
+<Answer>
+512 × 10,000 is about **5.1 million**, and 1,024 × 9,000 is about **9.2 million**. That’s 80% more reading for 10% fewer steps, so **512 is the better choice**, unless a step with 1,024 takes you no longer and the extra work costs you nothing.
+</Answer>
+</Try>
+
+<Try>
+A recipe uses AdamW with a batch of 256 and a learning rate of 0.0004. Your graphics card only holds 64 examples. Name two ways to go on, with the learning rate for each.
+
+<Answer>
+Add up the slopes of **4 groups of 64** before each step. That’s a batch of 256 again, so keep **0.0004**. Or train with a **batch of 64**. That’s a quarter of the batch, so by the square root rule take half the rate, **0.0002**.
+</Answer>
+</Try>

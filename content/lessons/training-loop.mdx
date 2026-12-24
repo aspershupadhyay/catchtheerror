@@ -1,147 +1,218 @@
 export const meta = {
   slug: "training-loop",
   title: "The training loop",
-  line: "Guess, see how wrong you were, adjust a little, and go round again.",
-  picture: "The first two throws land short. After each one you aim a little higher, and the third goes in.",
-  words: ["training-loop", "batch", "loss", "backpropagation", "learning-rate", "checkpoint", "validation-set"],
-  seo: "The training loop, line by line",
-  description:
-    "Write the five steps in PyTorch, watch a table of zeros train itself into the same table counting gives, and check a loop before you trust it.",
-  question: "What repeats, millions of times, while a model trains?",
+  line: "Five lines of code, run again and again until the network is good.",
+  picture: "Pick some cards, guess, clear the old slopes, find the new ones, take a step. An arrow leads from the last box back to the first, 800 times.",
+  words: ["training-loop", "batch", "epoch", "overfitting", "validation-set", "checkpoint"],
+  seo: "The PyTorch training loop, line by line",
+  description: "Build a small network that writes dinosaur names, train it with five lines of PyTorch, and see what happens when you leave each of them out.",
+  question: "What are the steps of a training loop?",
   answer:
-    "Five steps. Pick a few examples, let the model guess, measure how wrong it was, find the slope for every dial, and move each dial a little against its slope. Then do it again with different examples. A big model goes round about a million times.",
+    "Pick a batch of examples, let the network guess and measure the loss, clear the old gradients, run backpropagation, and let the optimizer take a step. Then do it again with other examples. Now and then you also score the network on examples it never trains on, and save a copy when that score is the best so far.",
   learn: [
-    "write a training loop from memory",
-    "say what each of its five lines is for",
-    "check that a loop works before you spend a night on it",
+    "write a training loop from memory, and say what each line does",
+    "tell from the loss which line is missing",
+    "see when a network stops learning and starts memorising",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "lilac", title: "The training loop", kicker: "five steps, a million times" },
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "lilac", title: "The training loop", kicker: "five lines, again and again" },
 };
 
-Training is five steps: pick some examples, let the model guess, measure the loss, find the slopes, move every parameter a little. Do them over and over and you have a **training loop**. A small model goes round it a thousand times and the biggest go round about a million, and it’s the same five steps.
+A **training loop** is five lines of code that run again and again. Pick a few examples, let the network guess, clear the old slopes, find the new ones, and take a step.
 
-## Learn the five steps of the loop
+Everything in this part comes together in those five lines. The biggest models go round the same loop, about a million times. Yours will go round 800 times, in a few seconds, and when it’s done it will beat the best that simple counting can do.
 
-Tap through them in order.
+<Drawing name="hero" />
 
-<Blocks
-  label="Once round the loop"
-  parts={[
-    { name: "1. Pick a few examples", note: "A batch: we’ll take 256 letters at random, each with the letter that really came next. Using all of them every time would be more accurate and far slower." },
-    { name: "2. Guess", note: "Run the model forwards. Out come the chances it gives to what comes next." },
-    { name: "3. See how wrong it was", note: "The loss: how surprised it was by what really came next, on average." },
-    { name: "4. Find the slopes", note: "Backpropagation. One trip back, and every dial knows which way it should go." },
-    { name: "5. Take a step", note: "Every dial moves against its slope, by the learning rate. This is the only step that changes the model.", key: true },
-  ]}
-  loop={{ from: 0, to: 4, says: "again" }}
-  caption="Our small model goes round 1,000 times. The biggest Llama 3 was planned for 1.2 million."
-/>
+## A pack of cards
 
-Every so often you stop to do two other things: score the model on examples it has never trained on, and save a copy, called a **checkpoint**.
+You may have learned words with a pack of cards, with the question on the front and the answer on the back. Our small AI learns to write dinosaur names in the same way. On the front are three letters of a name, and on the back is the letter that comes next.
 
-## Write the loop in PyTorch
+<Drawing name="cards" />
 
-We’ll train the smallest model that can write names. It looks at one letter and gives a score to each of the 27 symbols that could come next, so it’s a table of 27 by 27: 729 parameters, all zero to begin with. It learns from [1,280 dinosaur names](/lessons/dinosaurs.txt), with every tenth one hidden so there’s something fair to score it on. The first file gets the letters ready.
+(A dot on the front means that the name hasn’t begun yet. One on the back means that it’s over.) 1,152 names make 14,451 cards. The cards of the other 128 names are put away for the exam. The names are in [dinosaurs.txt](/lessons/dinosaurs.txt).
 
-```python file=letters.py
+```python file=names.py
 import torch
+import torch.nn.functional as F
+from torch import nn
 
+torch.set_num_threads(1)  # quicker, for grids this small
+abc = ".abcdefghijklmnopqrstuvwxyz"
 names = open("dinosaurs.txt").read().split()
 hidden = names[9::10]
 seen = [n for i, n in enumerate(names) if i % 10 != 9]
-letters = ".abcdefghijklmnopqrstuvwxyz"
 
-def pairs(words):   # every letter, and the one after it
-    text = "." + ".".join(words) + "."
-    ids = torch.tensor([letters.index(c) for c in text])
-    return ids[:-1], ids[1:]
+def examples(names):
+    texts = ["..." + n + "." for n in names]
+    cut = [t[i-3:i+1] for t in texts for i in range(3, len(t))]
+    ids = torch.tensor([[abc.index(c) for c in c4] for c4 in cut])
+    return ids[:, :3], ids[:, 3]  # three letters, and the next
 ```
 
-The second is the loop. Every 200 steps it prints the step and the loss on the hidden names.
+A network needs numbers, not letters. So this one keeps a row of 8 numbers for every letter. They start out random, and it learns them like all its other weights. Three letters make 24 numbers. Then comes [a layer](/learn/deep-learning/layer-of-neurons) of 64 neurons, and at the end a score for each of the 27 symbols.
 
-```python file=train.py mark=14-20
-import torch
-import torch.nn.functional as F
-from letters import hidden, pairs, seen
+<Drawing name="net" />
 
-torch.manual_seed(1)
-here, after = pairs(seen)
-test_here, test_after = pairs(hidden)
-scores = torch.zeros(27, 27, requires_grad=True)
+## Five lines
 
-for step in range(1001):
-    if step % 200 == 0:
-        test = F.cross_entropy(scores[test_here], test_after)
-        print(f"{step}: {test.item():.2f}")
-    batch = torch.randint(len(here), (256,))
-    guess = scores[here[batch]]
-    loss = F.cross_entropy(guess, after[batch])
+```python file=network.py after=names.py mark=10-14
+torch.manual_seed(2)
+net = nn.Sequential(
+    nn.Embedding(27, 8), nn.Flatten(),  # 8 numbers a letter
+    nn.Linear(24, 64), nn.Tanh(),       # 64 neurons
+    nn.Linear(64, 27))                  # a score each
+
+x, y = examples(seen)
+adam = torch.optim.AdamW(net.parameters(), lr=0.005)
+for step in range(800):
+    some = torch.randint(len(x), (256,))
+    loss = F.cross_entropy(net(x[some]), y[some])
+    adam.zero_grad()
     loss.backward()
-    with torch.no_grad():
-        scores -= 30 * (1 - step / 1001) * scores.grad
-        scores.grad = None
+    adam.step()
+
+x, y = examples(hidden)
+print(sum(p.numel() for p in net.parameters()), "numbers")
+score = F.cross_entropy(net(x), y).item()
+print(f"score on hidden names: {score:.2f}")
 ```
 
 ```output
-0: 3.30
-200: 2.28
-400: 2.26
-600: 2.26
-800: 2.25
-1000: 2.25
+3571 numbers
+score on hidden names: 1.86
 ```
 
-The marked lines are the five steps, with two bits of housekeeping.
+The marked lines are the <Term id="training-loop">training loop</Term>. The first picks 256 cards at random. The second lets the network guess what’s on the back of each, and turns them over: that’s [the loss](/learn/deep-learning/loss). `zero_grad` clears the slopes of the last round, and `backward` [finds the new ones](/learn/deep-learning/backpropagation). Then the [optimizer](/learn/deep-learning/optimizers) takes its step, and that’s the only line that changes the network.
 
-1. `batch` picks 256 places in the text at random.
-2. `guess` looks up the model’s scores for the letters at those places.
-3. `cross_entropy` does the softmax and the [loss](/learn/deep-learning/loss) in one go.
-4. `backward` finds every slope, the way we did in [Backprop in Python](/learn/deep-learning/backprop-in-python), for anything marked `requires_grad=True`.
-5. `scores -=` takes the step. The [learning rate](/learn/deep-learning/learning-rate) starts at 30 and shrinks to nothing, and `no_grad` tells PyTorch that the step itself isn’t part of the sum.
+It scores 1.86 on the names it has never seen. With no idea at all you’d get 3.30, and the best that simple counting does is 2.02. From other random starts we got between 1.85 and 1.87.
 
-The last line clears the slopes, because PyTorch *adds* new ones to whatever’s already there. Leave it out and the code runs without a complaint. Step 500 is then pushed by the slopes of 499 older batches as well as its own, so it overshoots more and more. We tried it: the loss falls for three steps, then climbs past 18. If a new loop starts well and then goes mad, look for this line before anything else.
+Now let it write. Start with an empty front, roll the dice with the chances it gives, put the letter on the end of the next front, and go on until it picks the dot.
 
-## See that training finds what counting knows
+```python file=write.py after=network.py mark=5-6
+torch.manual_seed(2)
+for _ in range(5):
+    front, name = [0, 0, 0], ""
+    while True:
+        chances = net(torch.tensor([front]))[0].softmax(0)
+        pick = torch.multinomial(chances, 1).item()
+        if pick == 0:
+            break
+        name += abc[pick]
+        front = front[1:] + [pick]
+    print(name)
+```
 
-You can fill in a 27 by 27 table without any training. Go through the names and write down how often each letter follows each other one. That’s [counting](/learn/maths/probability), and it scores 2.25 on the hidden names. The loop starts at 3.30, a pure guess, and lands on 2.25 too.
+```output
+scechisaurus
+zebhacocolome
+sacrocasaurus
+drimosaurus
+yachisaurus
+```
 
-<LineChart
-  label="The loop finds its own way to what counting knows"
-  series={[{"name": "on hidden names", "data": [[0, 3.3], [10, 2.48], [20, 2.41], [30, 2.36], [40, 2.34], [50, 2.32], [60, 2.32], [70, 2.3], [80, 2.29], [90, 2.3], [100, 2.29], [110, 2.3], [120, 2.29], [130, 2.28], [140, 2.28], [150, 2.28], [160, 2.28], [170, 2.29], [180, 2.28], [190, 2.29], [200, 2.28], [210, 2.28], [220, 2.27], [230, 2.27], [240, 2.28], [250, 2.27], [260, 2.27], [270, 2.28], [280, 2.27], [290, 2.27], [300, 2.28], [310, 2.28], [320, 2.27], [330, 2.27], [340, 2.26], [350, 2.26], [360, 2.27], [370, 2.27], [380, 2.27], [390, 2.27], [400, 2.26], [410, 2.27], [420, 2.28], [430, 2.27], [440, 2.26], [450, 2.26], [460, 2.26], [470, 2.27], [480, 2.26], [490, 2.26], [500, 2.26], [510, 2.26], [520, 2.27], [530, 2.26], [540, 2.26], [550, 2.26], [560, 2.26], [570, 2.26], [580, 2.26], [590, 2.25], [600, 2.26], [610, 2.25], [620, 2.26], [630, 2.26], [640, 2.26], [650, 2.25], [660, 2.25], [670, 2.25], [680, 2.25], [690, 2.25], [700, 2.25], [710, 2.26], [720, 2.25], [730, 2.25], [740, 2.25], [750, 2.25], [760, 2.25], [770, 2.25], [780, 2.25], [790, 2.25], [800, 2.25], [810, 2.25], [820, 2.25], [830, 2.25], [840, 2.25], [850, 2.25], [860, 2.25], [870, 2.25], [880, 2.25], [890, 2.25], [900, 2.25], [910, 2.25], [920, 2.25], [930, 2.25], [940, 2.25], [950, 2.25], [960, 2.25], [970, 2.25], [980, 2.25], [990, 2.25], [1000, 2.25]]}, {"name": "on each batch", "data": [[0, 3.3], [10, 2.56], [20, 2.29], [30, 2.38], [40, 2.19], [50, 2.34], [60, 2.24], [70, 2.31], [80, 2.27], [90, 2.26], [100, 2.27], [110, 2.39], [120, 2.38], [130, 2.23], [140, 2.17], [150, 2.25], [160, 2.21], [170, 2.27], [180, 2.35], [190, 2.21], [200, 2.28], [210, 2.36], [220, 2.33], [230, 2.38], [240, 2.13], [250, 2.2], [260, 2.27], [270, 2.1], [280, 2.21], [290, 2.25], [300, 2.27], [310, 2.14], [320, 2.35], [330, 2.17], [340, 2.15], [350, 2.26], [360, 2.19], [370, 2.13], [380, 2.25], [390, 2.13], [400, 2.22], [410, 2.18], [420, 2.24], [430, 2.18], [440, 2.2], [450, 2.24], [460, 2.23], [470, 2.3], [480, 2.25], [490, 2.22], [500, 2.33], [510, 2.12], [520, 2.15], [530, 2.19], [540, 2.07], [550, 2.33], [560, 2.25], [570, 2.18], [580, 2.18], [590, 2.11], [600, 2.31], [610, 2.24], [620, 2.2], [630, 2.28], [640, 2.19], [650, 2.24], [660, 2.2], [670, 2.16], [680, 2.1], [690, 2.2], [700, 2.1], [710, 2.18], [720, 2.18], [730, 2.21], [740, 2.18], [750, 2.13], [760, 2.16], [770, 2.34], [780, 2.15], [790, 2.03], [800, 2.31], [810, 2.21], [820, 2.23], [830, 2.21], [840, 2.14], [850, 2.28], [860, 2.13], [870, 2.33], [880, 2.28], [890, 2.13], [900, 2.21], [910, 2.15], [920, 2.07], [930, 2.13], [940, 2.15], [950, 2.19], [960, 2.33], [970, 2.28], [980, 2.27], [990, 2.21], [1000, 2.22]]}, {"name": "counting: 2.25", "data": [[0, 2.25], [1000, 2.25]]}]}
-  x="step"
-  y="loss"
-  digits={1}
-  from={1.8}
-  to={3.4}
-  note={{ at: 200, text: "Within 0.05 of counting" }}
-  caption="“On each batch” is what training sees, 256 letters at a time, so it jumps about. “On hidden names” is the score that matters."
-/>
+None of those is in the list. With other dice you get other names, and some of them are silly: one was “misiangisizalnchenatoremtor”. It only sees three letters at a time, so it can’t tell that a name is getting long.
 
-The scores match. Open both tables and they match as well, nearly square for square.
+## Leave one out
+
+What if you forget a line? Python won’t say a word. We tried it, and scored each run on the hidden names.
+
+<Drawing name="forget" />
+
+Without `backward`, or without `step`, nothing ever changes, and the loss stays at 3.32. The same happens if you clear the slopes *between* those two. It’s the easiest one to spot.
+
+Without `zero_grad`, every new slope is [added to all the old ones](/learn/deep-learning/backprop-in-python). For a short while the loss goes down. Then the steps get out of hand, and it climbs to 10.7.
+
+The last one is the hardest to notice. Pick the 256 cards once, before the loop, and use the same ones every time. The loss that your program prints falls to 0.38, and you’d think it’s going very well. On the hidden names it’s 5.97, worse than no idea at all. The network has learned those 256 cards by heart.
+
+## Once through the pack
+
+Why 256 cards, and not all 14,451? With all of them the slopes would be exact, and you’d wait a long time for each step. With one card a step is quick, and its slope is hardly better than a guess. So people take a handful. That’s a <Term id="batch">batch</Term>.
+
+<Drawing name="lap" />
+
+Once through all the examples is called an <Term id="epoch">epoch</Term>. Our loop picks its cards blindly, so in one lap some come up twice and others not at all. Most programs shuffle the pack before each epoch and deal it out, so every card has its turn.
+
+## Training does the counting
+
+Try the smallest network there is: only the last letter goes in, 27 scores come out, and there’s nothing in between. Train it with the same five lines, and put its chances next to the ones you’d get by [counting](/learn/maths/probability).
 
 <Grid
   label="The chance of each next letter, in %"
-  grids={[{"name": "counted", "top": ["S", "A", "U", "R", "N"], "side": ["S", "A", "U", "R", "O", "T"], "rows": [[1, 34, 1, 0, 0], [7, 1, 26, 6, 15], [44, 3, 0, 37, 2], [1, 18, 40, 1, 1], [25, 1, 2, 15, 15], [1, 21, 3, 6, 0]], "as": "heat", "digits": 0, "range": [0, 60]}, {"name": "trained", "top": ["S", "A", "U", "R", "N"], "side": ["S", "A", "U", "R", "O", "T"], "rows": [[1, 35, 1, 0, 0], [6, 1, 28, 6, 15], [44, 3, 0, 38, 2], [1, 18, 41, 1, 1], [25, 1, 2, 16, 16], [1, 21, 3, 6, 0]], "as": "heat", "digits": 0, "range": [0, 60]}]}
-  caption="Down the side, the letter it’s looking at. Along the top, what might come next. We filled in the first one by counting our way through 1,152 names. For the second, nobody counted anything."
+  grids={[
+    { name: "counted", top: ["S", "A", "U", "R", "N"], side: ["S", "A", "U", "R", "O", "T"], rows: [[1, 35, 1, 0, 0], [7, 1, 27, 6, 15], [44, 3, 0, 38, 2], [1, 18, 41, 1, 1], [26, 1, 2, 15, 15], [1, 22, 3, 6, 0]], as: "heat", digits: 0, range: [0, 60] },
+    { name: "trained", top: ["S", "A", "U", "R", "N"], side: ["S", "A", "U", "R", "O", "T"], rows: [[1, 37, 1, 0, 0], [5, 1, 25, 6, 16], [43, 3, 0, 40, 1], [2, 21, 40, 1, 2], [29, 1, 1, 13, 15], [1, 22, 3, 6, 0]], as: "heat", digits: 0, range: [0, 60] },
+  ]}
+  caption="Down the side is the last letter, and along the top what comes next. We counted our way through 1,152 names for the first one. For the second, nobody counted anything."
 />
 
-The model got no rules, no counts and no hint that counting would help. It was corrected a thousand times. Each correction is the chance it gave minus what really happened, so they only cancel out when its chances match how often each letter really comes next. That’s what counting works out.
+It’s nearly the same table. The network was only corrected, 800 times, and the corrections stop pulling when its chances match what really happens. That’s what counting works out. Both score 2.25 on the hidden names, so here training was the long way round.
 
-On rare letters the two disagree. After a Q, training gives U 45% and counting gives it 25%. When we count we [add one](/learn/maths/probability) to every pair to be safe, and with only 28 Q’s to go on, those 27 extra ones are half of the total.
+## What it has learned
 
-So for this model, training was the long way round. But you could only count because you knew what each number was *for*. In a network the parameters work in teams, and no single one means anything you could count. The loop still works there, because it only needs to know which way to turn each one. Swap the table for a small network, keep the same five steps, and the score goes to about 1.86. The best that simple counting manages is 2.02.
+With three letters it’s different. We sorted the exam cards by how often their front had turned up in training, and scored each group twice: once with counting, looking back three letters, and once with the network from above.
 
-## Check the loop before you spend a night on it
+<DataTable
+  cols={["Front seen in training", "Counting", "The network"]}
+  rows={[
+    ["never", "3.30", "2.72"],
+    ["1 to 5 times", "2.90", "2.34"],
+    ["6 to 50 times", "2.10", "1.88"],
+    ["more often", "1.33", "1.29"],
+  ]}
+  mark={0}
+  caption="Lower is better. Where there’s plenty to count, counting is nearly as good."
+  credit="Paleobiology Database, CC BY 4.0"
+/>
 
-Before you train on all your data, take ten examples and train on only those. Any model worth having can learn ten examples by heart, so the loss should fall almost to nothing within a minute or two. If it doesn’t, there’s a bug in the loop, and you’ve found it before paying for a week of graphics cards.
+When three letters have never been seen together, counting has nothing to go on. The network hasn’t seen them either, but it has seen letters that behave *like* them, and that’s enough for a decent guess.
 
-First check that no two of the ten look the same and want different answers. Our table only sees one letter, so on the first ten names it stops at 1.03, bug or no bug.
+## When to stop
 
-Then save checkpoints as you go, with the optimizer’s numbers and the step you’d reached as well as the model’s. Long runs stop all the time. While Meta trained its biggest Llama 3 on up to 16,000 graphics cards, it counted 419 stops nobody had planned in 54 days, nearly eight a day. Each time, it could pick the loop up again from the last checkpoint.
+What if you let it run on? Here’s the three-letter network over 20,000 steps.
 
-This model has nothing left to learn, however long the loop runs. It sees one letter. A table that looked back two would need 19,683 numbers, and one that looked back three would need 531,441, most of them for runs of letters that never turn up. To see further it needs something better than a table to train.
+<Drawing name="gap" />
+
+On its own cards it gets better and better. On the hidden names it’s best after 1,500 steps, and then it slowly gets worse. From there on it’s learning those particular names by heart, which is [<Term id="overfitting">overfitting</Term>](/learn/machine-learning/overfitting). So score it every few hundred steps on a <Term id="validation-set">validation set</Term>, examples it never trains on. Whenever that’s the best score so far, save a copy. The copy is called a <Term id="checkpoint">checkpoint</Term>. (It has nothing to do with gradient checkpointing.)
+
+We used the exam cards for that. Strictly you’d keep a third pile, and score the copy you chose on it, [once](/learn/machine-learning/training-and-test-data).
+
+Long runs need checkpoints anyway, because they stop. While Meta trained its biggest Llama 3, it counted 419 unplanned stops in 54 days.
+
+## Where it goes wrong
+
+Before you spend a night on it, try the loop on ten names. Any network that’s worth having can learn 125 cards by heart. Ours was down to 0.19 after 200 steps. (It can’t reach 0, because a few cards have the same front and different backs.) If yours doesn’t get down, there’s a bug, and you’ve found it in ten seconds.
+
+And if the loop runs slower and slower until the memory is full, look for a line such as `total += loss`. The loss still has its whole trail tied to it, so you’re keeping the trail of every step. Write `total += loss.item()`, which is only the number.
+
+We took 256 cards at a time, because we said so. Would 1,000 have been better?
+
+## Your turn
+
+<Try>
+You have 10,000 examples and a batch size of 100. How many steps make one epoch? How many epochs are 500 steps?
+
+<Answer>
+10,000 ÷ 100 = **100 steps** for an epoch. 500 steps are 500 ÷ 100 = **5 epochs**.
+</Answer>
+</Try>
+
+<Try>
+A friend’s network sorts photos into 10 kinds. Its loss is 2.30 on the first step, and it’s still 2.30 after a thousand. There’s no error message. What do you look for?
+
+<Answer>
+2.30 is ln 10, so it’s still sharing evenly between the 10 kinds, and **nothing has changed** since the start. Look for a missing `backward()` or `step()`, or a `zero_grad()` that stands between the two.
+</Answer>
+</Try>
+
+<Try>
+Here are the losses on a network’s own examples and on hidden ones. After 1,000 steps: 0.9 and 1.1. After 2,000: 0.6 and 0.8. After 3,000: 0.4 and 0.7. After 4,000: 0.2 and 0.9. Which copy do you keep, and what happened after it?
+
+<Answer>
+The one from **step 3,000**, with the lowest loss on hidden examples, 0.7. After that it went on improving on its own examples and got worse on new ones, so it was **overfitting**.
+</Answer>
+</Try>

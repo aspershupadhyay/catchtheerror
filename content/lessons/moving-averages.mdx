@@ -1,66 +1,109 @@
 export const meta = {
   slug: "moving-averages",
   title: "Moving averages",
-  line: "A smooth line through jumpy numbers, made by averaging as you go.",
-  picture: "The thin line is each day’s temperature for a month. The thick one averages the days around it, so you can see where it’s heading.",
-  words: ["moving-average", "loss", "trend", "exponential-moving-average", "beta", "bias-correction"],
-  seo: "How moving averages smooth noisy numbers",
-  description:
-    "Smooth a jumpy training loss while keeping only one number in memory, choose how much to smooth, and see what the smooth line hides.",
-  question: "How do you smooth a noisy number without keeping its whole history?",
+  line: "A calm line through jumpy numbers, made with one number you keep.",
+  picture: "Sixty mornings on the scales. The dots jump about by a kilo or more, and the line through them goes slowly down from 72 to 70.",
+  words: ["trend", "moving-average", "exponential-moving-average", "beta", "bias-correction"],
+  seo: "Exponential moving averages (EMA) explained simply",
+  description: "Weigh yourself every morning and the scales jump. Keep one number, move it a tenth of the way each day, and you have what Adam and TensorBoard use.",
+  question: "What is an exponential moving average?",
   answer:
-    "Keep one running number. Each time something new comes in, keep most of the old number and mix in a little of the new. Old values fade out by themselves, so you never have to store them. The price is lag: the smooth number is always a bit behind.",
+    "It’s an average that you keep up to date with one number. Each time a new value comes in, you keep most of the old average, such as 90%, and mix in a little of the new value. Old values fade away by themselves, so you never have to store them. The smoother you make it, the later it reacts.",
   learn: [
-    "smooth any stream of numbers with one line of code",
-    "choose how much to smooth, and say how far behind you’ll be",
-    "spot the bug that makes a smoothed line start at zero",
+    "smooth a row of numbers in your head",
+    "choose how much to smooth, and say how late the line will be",
+    "spot an average that started at zero",
   ],
   template: "idea",
-  minutes: 4,
+  minutes: 6,
   level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "bars", tone: "sage", title: "Moving averages", kicker: "keep most, mix in a little" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sage", title: "Moving averages", kicker: "keep most, mix in a little" },
 };
 
-A model’s loss jumps about from step to step while it trains, because every step looks at a different handful of examples. A **moving average** shows you the trend underneath. You keep one running number, mix in a little of each new value, and forget the rest.
+A **moving average** turns a jumpy row of numbers into a line you can read. Each time a new number comes in, the average moves a little way towards it.
 
-## Average a whole week at a time
+Training an AI is full of jumpy numbers: the loss, the slopes, even the weights themselves. One line of arithmetic calms all three. You’ll find it behind the smoothing slider in tools such as TensorBoard, and inside Adam, the method that most large models are trained with.
 
-The simplest kind takes the last few values and averages them. These are the Covid deaths reported in Brazil each day in the middle of 2020. The numbers dip every weekend, when fewer reports get filed, and the average of the last seven days sees through it.
+<Drawing name="hero" />
 
-<LineChart
-  label="Covid deaths reported in Brazil each day, June and July 2020"
-  series={[
-    { name: "average of the last 7 days", data: [[1, 931], [2, 976], [3, 995], [4, 1040], [5, 1032], [6, 1023], [7, 1023], [8, 1041], [9, 1016], [10, 1022], [11, 988], [12, 955], [13, 963], [14, 985], [15, 971], [16, 991], [17, 983], [18, 979], [19, 1026], [20, 1044], [21, 1037], [22, 1036], [23, 1047], [24, 1035], [25, 1027], [26, 1001], [27, 1008], [28, 1010], [29, 1004], [30, 992], [31, 989], [32, 1000], [33, 1032], [34, 1036], [35, 1031], [36, 1025], [37, 1023], [38, 1035], [39, 1030], [40, 1042], [41, 1024], [42, 1032], [43, 1054], [44, 1053], [45, 1068], [46, 1079], [47, 1054], [48, 1042], [49, 1055], [50, 1045], [51, 1048], [52, 1051], [53, 1053], [54, 1059], [55, 1095], [56, 1077], [57, 1065], [58, 1057], [59, 1043], [60, 1027], [61, 1042], [62, 1019], [63, 1011]] },
-    { name: "each day’s number", data: [[1, 741], [2, 1365], [3, 1194], [4, 1510], [5, 1076], [6, 801], [7, 476], [8, 863], [9, 1193], [10, 1238], [11, 1268], [12, 843], [13, 857], [14, 634], [15, 764], [16, 1332], [17, 1185], [18, 1239], [19, 1172], [20, 982], [21, 583], [22, 762], [23, 1406], [24, 1104], [25, 1180], [26, 993], [27, 1031], [28, 594], [29, 722], [30, 1317], [31, 1086], [32, 1259], [33, 1213], [34, 1060], [35, 558], [36, 685], [37, 1300], [38, 1173], [39, 1222], [40, 1298], [41, 932], [42, 617], [43, 835], [44, 1294], [45, 1280], [46, 1299], [47, 1123], [48, 844], [49, 708], [50, 768], [51, 1317], [52, 1296], [53, 1313], [54, 1165], [55, 1099], [56, 581], [57, 685], [58, 1258], [59, 1199], [60, 1202], [61, 1267], [62, 941], [63, 524]] },
-  ]}
-  x="days since 31 May"
-  y="deaths reported"
-  digits={0}
-  from={0}
-  to={1600}
-  caption="Go by each day’s number and it’s nearly over every single weekend. The average says about a thousand people a day, for two months, with no sign of stopping."
-  credit="Johns Hopkins University, through Our World in Data"
-/>
+## Scales that jump
 
-It works because any seven days in a row have exactly one Sunday in them. The trouble is the memory. To drop last Monday’s number out of the average, you have to have kept it. Smooth over a thousand steps of training and you’d be keeping a thousand numbers.
+You step on the scales every morning. They say 72.0, then 72.3, then 71.6. A glass of water weighs something, and so does last night’s dinner. So the number can change by a kilo or two overnight, and it tells you hardly anything about where you’re heading. That’s the <Term id="trend">trend</Term>, and it’s what you want to know.
 
-## Keep most, mix in a little: the exponential moving average
+The dots are sixty mornings. (We made them with a computer’s dice.) The line is their <Term id="moving-average">moving average</Term>, and it shows you what the dots hide: nearly two kilos less in two months.
 
-Take the average you had. Keep 90% of it. Add 10% of what just came in. That’s your new average, and you can throw the new value away.
+## The last seven mornings
+
+The simplest way is to average the last seven. Tomorrow you drop the oldest and take in the new one.
+
+<Drawing name="week" />
+
+That works well, above all if something comes round every week, such as a big Sunday dinner. There’s always exactly one Sunday in it.
+
+But you have to keep the last seven numbers, or you wouldn’t know what to drop. Seven are no trouble. In training you may want to look back a thousand steps, for each of a billion weights. That would be a thousand copies of the model.
+
+## Keep most, mix in a little
+
+So keep one number, the average itself. When a new one comes in, move a tenth of the way towards it. Your average was 70, and this morning the scales say 71. That’s 1 more, so the average goes up by 0.1.
+
+<Drawing name="step" />
+
+Now you can forget the 71. It’s usually written like this:
 
 <Formula
-  tex="\text{avg} = \class{k1}{\beta} \, \text{avg} + (1 - \class{k1}{\beta}) \, \class{k2}{\text{new}}"
-  keys={[
-    "Beta: how much of the old average to keep, such as 0.9.",
-    "The number that has just come in. Once it’s mixed in, you can forget it.",
-  ]}
+  tex="\text{avg} = \class{k1}{\beta} \times \text{avg} + (1 - \class{k1}{\beta}) \times \class{k2}{\text{new}}"
+  keys={["Beta: how much of the old average you keep. Here it’s 0.9.", "What has just come in."]}
 />
 
-It’s called an **exponential moving average**, or **EMA**, because every old value fades by the same share at each step. With 0.9, a value counts for 90% as much as it did a step ago, then 81%, then 73%. Nothing drops out all at once, the way a day does after a week. Each value just matters less and less.
+0.9 × 70 + 0.1 × 71 is 63 + 7.1, which is 70.1 again. This is an <Term id="exponential-moving-average">exponential moving average</Term>, or EMA, and the number you choose is called <Term id="beta">beta</Term>.
 
-Here’s one on a real loss: 200 steps of our small model, which learns to write names, training on 32 letters at a time. Turn beta up.
+## How it forgets
+
+Nothing drops out. This morning’s number makes up 10% of the average. Tomorrow you keep nine tenths of everything, so it’s 9%, and the day after it’s 8.1%.
+
+<Drawing name="fade" />
+
+A week later it’s down to 5%. A handy rule is that the average looks back about 1 ÷ (1 − β) mornings. That’s 10 for 0.9, 100 for 0.99 and 1,000 for 0.999. And you still only store one number.
+
+## Calm or quick
+
+Here are the sixty mornings with three different betas, 0.5, 0.9 and 0.98.
+
+<Drawing name="lag" />
+
+With 0.5 the line jumps along with the scales. With 0.9 it’s calm. With 0.98 it’s calmer still, and it’s late. You’re down to 70 by now, and it says 70.8. You can’t have both: the smoother the line, the longer it takes to notice that something has changed.
+
+## The first mornings
+
+The average has to start somewhere, and in a program it starts at 0. Then the first morning goes like this: 0.9 × 0 + 0.1 × 72 = 7.2. The scales say 72 kilos, and your average says 7.
+
+<Drawing name="start" />
+
+After one morning, only a tenth of what’s in the average is real, and the rest is that 0. So divide by a tenth, and you have your 72. After two mornings it’s 1 − 0.9 × 0.9 = 0.19 that’s real, and after a month nearly everything is. That division is called <Term id="bias-correction">bias correction</Term>.
+
+```python file=smooth.py mark=5-6
+mornings = [72.0, 72.3, 71.6, 72.1, 72.5]
+beta, average = 0.9, 0.0
+
+for day, kilos in enumerate(mornings, start=1):
+    average = beta * average + (1 - beta) * kilos
+    fixed = average / (1 - beta ** day)
+    print(f"{kilos}: {average:.1f}, fixed {fixed:.1f}")
+```
+
+```output
+72.0: 7.2, fixed 72.0
+72.3: 13.7, fixed 72.2
+71.6: 19.5, fixed 72.0
+72.1: 24.8, fixed 72.0
+72.5: 29.5, fixed 72.1
+```
+
+## Where training uses it
+
+The loss first. This is a real one, from a small model that learns to write names and sees only 32 letters at each step. Turn beta up, and watch the line calm down and fall behind.
 
 <Knob
   label="A noisy loss, smoothed"
@@ -69,51 +112,55 @@ Here’s one on a real loss: 200 steps of our small model, which learns to write
   base={{ name: "each step’s loss", data: [[1, 3.3], [2, 3.22], [3, 3.15], [4, 3.07], [5, 3.17], [6, 2.99], [7, 3.01], [8, 3.0], [9, 2.8], [10, 2.98], [11, 2.89], [12, 2.76], [13, 2.81], [14, 2.76], [15, 2.9], [16, 2.61], [17, 2.71], [18, 2.89], [19, 2.48], [20, 2.63], [21, 2.92], [22, 2.77], [23, 2.56], [24, 2.72], [25, 2.73], [26, 2.62], [27, 3.01], [28, 2.67], [29, 2.7], [30, 2.95], [31, 2.33], [32, 2.27], [33, 2.82], [34, 2.59], [35, 2.48], [36, 2.49], [37, 2.65], [38, 2.69], [39, 2.41], [40, 2.41], [41, 2.56], [42, 2.54], [43, 2.5], [44, 2.77], [45, 2.57], [46, 2.55], [47, 2.66], [48, 2.44], [49, 2.31], [50, 2.56], [51, 2.59], [52, 2.79], [53, 2.61], [54, 2.54], [55, 2.56], [56, 2.69], [57, 2.05], [58, 2.96], [59, 2.24], [60, 2.63], [61, 2.43], [62, 2.39], [63, 2.62], [64, 2.47], [65, 2.27], [66, 2.52], [67, 2.54], [68, 2.33], [69, 2.31], [70, 2.33], [71, 1.95], [72, 2.45], [73, 2.57], [74, 2.32], [75, 2.28], [76, 2.53], [77, 2.19], [78, 2.5], [79, 2.2], [80, 2.86], [81, 2.42], [82, 2.27], [83, 2.67], [84, 2.57], [85, 2.67], [86, 2.53], [87, 2.63], [88, 2.53], [89, 2.39], [90, 2.07], [91, 2.51], [92, 2.64], [93, 2.31], [94, 2.53], [95, 2.51], [96, 2.29], [97, 2.25], [98, 2.39], [99, 2.14], [100, 1.96], [101, 2.53], [102, 2.35], [103, 2.29], [104, 2.82], [105, 2.06], [106, 2.36], [107, 2.35], [108, 2.4], [109, 2.39], [110, 2.45], [111, 2.35], [112, 2.31], [113, 2.26], [114, 2.69], [115, 2.2], [116, 2.55], [117, 2.32], [118, 2.6], [119, 2.33], [120, 2.57], [121, 2.53], [122, 2.5], [123, 2.28], [124, 2.56], [125, 2.56], [126, 2.18], [127, 2.27], [128, 2.41], [129, 2.18], [130, 2.56], [131, 2.45], [132, 2.12], [133, 2.5], [134, 2.36], [135, 2.22], [136, 2.41], [137, 2.6], [138, 2.48], [139, 2.4], [140, 2.76], [141, 2.4], [142, 2.46], [143, 2.16], [144, 2.38], [145, 2.84], [146, 2.52], [147, 2.22], [148, 2.56], [149, 2.2], [150, 2.14], [151, 2.31], [152, 2.18], [153, 2.29], [154, 1.97], [155, 2.37], [156, 2.38], [157, 2.27], [158, 2.43], [159, 2.24], [160, 2.75], [161, 2.21], [162, 2.22], [163, 2.19], [164, 2.36], [165, 2.45], [166, 2.47], [167, 2.02], [168, 2.22], [169, 2.57], [170, 2.41], [171, 2.31], [172, 2.54], [173, 2.24], [174, 2.69], [175, 2.21], [176, 2.62], [177, 2.69], [178, 2.48], [179, 2.88], [180, 2.45], [181, 2.57], [182, 2.14], [183, 2.45], [184, 2.57], [185, 2.38], [186, 2.4], [187, 2.35], [188, 2.22], [189, 2.21], [190, 2.07], [191, 2.41], [192, 2.36], [193, 2.49], [194, 2.04], [195, 2.55], [196, 2.33], [197, 2.78], [198, 2.26], [199, 2.24], [200, 2.65]] }}
   stops={[
     { at: "0.5", data: [[1, 3.3], [3, 3.19], [5, 3.15], [7, 3.04], [9, 2.91], [11, 2.92], [13, 2.82], [15, 2.84], [17, 2.72], [19, 2.64], [21, 2.78], [23, 2.67], [25, 2.71], [27, 2.84], [29, 2.73], [31, 2.58], [33, 2.63], [35, 2.54], [37, 2.58], [39, 2.52], [41, 2.52], [43, 2.52], [45, 2.61], [47, 2.62], [49, 2.42], [51, 2.54], [53, 2.64], [55, 2.57], [57, 2.34], [59, 2.44], [61, 2.48], [63, 2.53], [65, 2.39], [67, 2.49], [69, 2.36], [71, 2.15], [73, 2.43], [75, 2.33], [77, 2.31], [79, 2.3], [81, 2.5], [83, 2.53], [85, 2.61], [87, 2.6], [89, 2.48], [91, 2.39], [93, 2.41], [95, 2.49], [97, 2.32], [99, 2.25], [101, 2.32], [103, 2.31], [105, 2.31], [107, 2.34], [109, 2.38], [111, 2.38], [113, 2.3], [115, 2.35], [117, 2.39], [119, 2.41], [121, 2.51], [123, 2.39], [125, 2.52], [127, 2.31], [129, 2.27], [131, 2.43], [133, 2.39], [135, 2.3], [137, 2.48], [139, 2.44], [141, 2.5], [143, 2.32], [145, 2.59], [147, 2.39], [149, 2.34], [151, 2.28], [153, 2.26], [155, 2.24], [157, 2.29], [159, 2.3], [161, 2.37], [163, 2.24], [165, 2.38], [167, 2.22], [169, 2.4], [171, 2.36], [173, 2.35], [175, 2.36], [177, 2.59], [179, 2.71], [181, 2.58], [183, 2.41], [185, 2.44], [187, 2.39], [189, 2.26], [191, 2.29], [193, 2.41], [195, 2.38], [197, 2.57], [199, 2.33], [200, 2.49]], says: "Half old, half new. Still too jumpy to read." },
-    { at: "0.9", data: [[1, 3.3], [3, 3.22], [5, 3.17], [7, 3.11], [9, 3.04], [11, 3.01], [13, 2.95], [15, 2.93], [17, 2.87], [19, 2.82], [21, 2.81], [23, 2.78], [25, 2.77], [27, 2.78], [29, 2.76], [31, 2.74], [33, 2.7], [35, 2.67], [37, 2.65], [39, 2.63], [41, 2.6], [43, 2.59], [45, 2.6], [47, 2.6], [49, 2.56], [51, 2.56], [53, 2.59], [55, 2.58], [57, 2.54], [59, 2.54], [61, 2.54], [63, 2.54], [65, 2.5], [67, 2.51], [69, 2.47], [71, 2.41], [73, 2.43], [75, 2.4], [77, 2.39], [79, 2.38], [81, 2.43], [83, 2.44], [85, 2.47], [87, 2.5], [89, 2.49], [91, 2.45], [93, 2.45], [95, 2.47], [97, 2.43], [99, 2.4], [101, 2.37], [103, 2.36], [105, 2.37], [107, 2.37], [109, 2.37], [111, 2.38], [113, 2.36], [115, 2.37], [117, 2.38], [119, 2.4], [121, 2.43], [123, 2.42], [125, 2.45], [127, 2.41], [129, 2.38], [131, 2.41], [133, 2.39], [135, 2.37], [137, 2.4], [139, 2.4], [141, 2.44], [143, 2.41], [145, 2.45], [147, 2.43], [149, 2.42], [151, 2.39], [153, 2.36], [155, 2.32], [157, 2.32], [159, 2.32], [161, 2.35], [163, 2.32], [165, 2.34], [167, 2.32], [169, 2.33], [171, 2.34], [173, 2.35], [175, 2.36], [177, 2.42], [179, 2.47], [181, 2.48], [183, 2.45], [185, 2.45], [187, 2.44], [189, 2.39], [191, 2.37], [193, 2.38], [195, 2.37], [197, 2.4], [199, 2.37], [200, 2.4]], says: "Roughly the last 10 steps. You can see the drop, and that it’s slowing down." },
-    { at: "0.98", data: [[1, 3.3], [3, 3.22], [5, 3.18], [7, 3.13], [9, 3.07], [11, 3.05], [13, 3.0], [15, 2.97], [17, 2.93], [19, 2.9], [21, 2.89], [23, 2.86], [25, 2.85], [27, 2.85], [29, 2.83], [31, 2.82], [33, 2.79], [35, 2.77], [37, 2.76], [39, 2.74], [41, 2.73], [43, 2.71], [45, 2.71], [47, 2.7], [49, 2.68], [51, 2.67], [53, 2.68], [55, 2.67], [57, 2.65], [59, 2.65], [61, 2.64], [63, 2.63], [65, 2.62], [67, 2.61], [69, 2.6], [71, 2.57], [73, 2.57], [75, 2.56], [77, 2.55], [79, 2.54], [81, 2.54], [83, 2.54], [85, 2.54], [87, 2.55], [89, 2.54], [91, 2.53], [93, 2.53], [95, 2.53], [97, 2.51], [99, 2.5], [101, 2.49], [103, 2.48], [105, 2.48], [107, 2.48], [109, 2.47], [111, 2.47], [113, 2.46], [115, 2.46], [117, 2.46], [119, 2.46], [121, 2.46], [123, 2.46], [125, 2.46], [127, 2.45], [129, 2.45], [131, 2.45], [133, 2.44], [135, 2.44], [137, 2.44], [139, 2.44], [141, 2.45], [143, 2.44], [145, 2.45], [147, 2.44], [149, 2.44], [151, 2.43], [153, 2.42], [155, 2.41], [157, 2.41], [159, 2.41], [161, 2.41], [163, 2.4], [165, 2.4], [167, 2.39], [169, 2.4], [171, 2.39], [173, 2.39], [175, 2.4], [177, 2.41], [179, 2.42], [181, 2.42], [183, 2.42], [185, 2.42], [187, 2.42], [189, 2.41], [191, 2.4], [193, 2.4], [195, 2.4], [197, 2.41], [199, 2.4], [200, 2.4]], says: "Roughly the last 50 steps. Beautifully smooth, and late: at step 75 it still says 2.56, when the last ten losses averaged 2.36." },
-    { at: "0.98, badly made", data: [[1, 0.07], [3, 0.19], [5, 0.31], [7, 0.41], [9, 0.51], [11, 0.61], [13, 0.69], [15, 0.78], [17, 0.85], [19, 0.92], [21, 1.0], [23, 1.06], [25, 1.13], [27, 1.2], [29, 1.26], [31, 1.31], [33, 1.36], [35, 1.41], [37, 1.45], [39, 1.5], [41, 1.53], [43, 1.57], [45, 1.62], [47, 1.66], [49, 1.68], [51, 1.72], [53, 1.76], [55, 1.79], [57, 1.81], [59, 1.84], [61, 1.87], [63, 1.9], [65, 1.91], [67, 1.94], [69, 1.95], [71, 1.96], [73, 1.98], [75, 2.0], [77, 2.01], [79, 2.02], [81, 2.05], [83, 2.06], [85, 2.09], [87, 2.11], [89, 2.12], [91, 2.13], [93, 2.14], [95, 2.16], [97, 2.16], [99, 2.16], [101, 2.17], [103, 2.17], [105, 2.18], [107, 2.19], [109, 2.2], [111, 2.21], [113, 2.21], [115, 2.22], [117, 2.23], [119, 2.24], [121, 2.25], [123, 2.26], [125, 2.27], [127, 2.27], [129, 2.27], [131, 2.28], [133, 2.28], [135, 2.28], [137, 2.29], [139, 2.29], [141, 2.3], [143, 2.3], [145, 2.32], [147, 2.32], [149, 2.32], [151, 2.32], [153, 2.31], [155, 2.31], [157, 2.31], [159, 2.31], [161, 2.32], [163, 2.31], [165, 2.32], [167, 2.31], [169, 2.32], [171, 2.32], [173, 2.32], [175, 2.33], [177, 2.34], [179, 2.35], [181, 2.36], [183, 2.36], [185, 2.36], [187, 2.36], [189, 2.36], [191, 2.35], [193, 2.35], [195, 2.35], [197, 2.36], [199, 2.36], [200, 2.36]], says: "The same smoothing with one line missing. It says the loss started at 0.07, far below the bottom of this picture. More about that below." },
+    { at: "0.9", data: [[1, 3.3], [3, 3.22], [5, 3.17], [7, 3.11], [9, 3.04], [11, 3.01], [13, 2.95], [15, 2.93], [17, 2.87], [19, 2.82], [21, 2.81], [23, 2.78], [25, 2.77], [27, 2.78], [29, 2.76], [31, 2.74], [33, 2.7], [35, 2.67], [37, 2.65], [39, 2.63], [41, 2.6], [43, 2.59], [45, 2.6], [47, 2.6], [49, 2.56], [51, 2.56], [53, 2.59], [55, 2.58], [57, 2.54], [59, 2.54], [61, 2.54], [63, 2.54], [65, 2.5], [67, 2.51], [69, 2.47], [71, 2.41], [73, 2.43], [75, 2.4], [77, 2.39], [79, 2.38], [81, 2.43], [83, 2.44], [85, 2.47], [87, 2.5], [89, 2.49], [91, 2.45], [93, 2.45], [95, 2.47], [97, 2.43], [99, 2.4], [101, 2.37], [103, 2.36], [105, 2.37], [107, 2.37], [109, 2.37], [111, 2.38], [113, 2.36], [115, 2.37], [117, 2.38], [119, 2.4], [121, 2.43], [123, 2.42], [125, 2.45], [127, 2.41], [129, 2.38], [131, 2.41], [133, 2.39], [135, 2.37], [137, 2.4], [139, 2.4], [141, 2.44], [143, 2.41], [145, 2.45], [147, 2.43], [149, 2.42], [151, 2.39], [153, 2.36], [155, 2.32], [157, 2.32], [159, 2.32], [161, 2.35], [163, 2.32], [165, 2.34], [167, 2.32], [169, 2.33], [171, 2.34], [173, 2.35], [175, 2.36], [177, 2.42], [179, 2.47], [181, 2.48], [183, 2.45], [185, 2.45], [187, 2.44], [189, 2.39], [191, 2.37], [193, 2.38], [195, 2.37], [197, 2.4], [199, 2.37], [200, 2.4]], says: "It looks back about 10 steps. You can see the drop, and that it’s slowing down." },
+    { at: "0.98", data: [[1, 3.3], [3, 3.22], [5, 3.18], [7, 3.13], [9, 3.07], [11, 3.05], [13, 3.0], [15, 2.97], [17, 2.93], [19, 2.9], [21, 2.89], [23, 2.86], [25, 2.85], [27, 2.85], [29, 2.83], [31, 2.82], [33, 2.79], [35, 2.77], [37, 2.76], [39, 2.74], [41, 2.73], [43, 2.71], [45, 2.71], [47, 2.7], [49, 2.68], [51, 2.67], [53, 2.68], [55, 2.67], [57, 2.65], [59, 2.65], [61, 2.64], [63, 2.63], [65, 2.62], [67, 2.61], [69, 2.6], [71, 2.57], [73, 2.57], [75, 2.56], [77, 2.55], [79, 2.54], [81, 2.54], [83, 2.54], [85, 2.54], [87, 2.55], [89, 2.54], [91, 2.53], [93, 2.53], [95, 2.53], [97, 2.51], [99, 2.5], [101, 2.49], [103, 2.48], [105, 2.48], [107, 2.48], [109, 2.47], [111, 2.47], [113, 2.46], [115, 2.46], [117, 2.46], [119, 2.46], [121, 2.46], [123, 2.46], [125, 2.46], [127, 2.45], [129, 2.45], [131, 2.45], [133, 2.44], [135, 2.44], [137, 2.44], [139, 2.44], [141, 2.45], [143, 2.44], [145, 2.45], [147, 2.44], [149, 2.44], [151, 2.43], [153, 2.42], [155, 2.41], [157, 2.41], [159, 2.41], [161, 2.41], [163, 2.4], [165, 2.4], [167, 2.39], [169, 2.4], [171, 2.39], [173, 2.39], [175, 2.4], [177, 2.41], [179, 2.42], [181, 2.42], [183, 2.42], [185, 2.42], [187, 2.42], [189, 2.41], [191, 2.4], [193, 2.4], [195, 2.4], [197, 2.41], [199, 2.4], [200, 2.4]], says: "It looks back about 50 steps. Very smooth, and late: at step 75 it still says 2.56, when the last ten losses averaged 2.36." },
+    { at: "0.98, not divided", data: [[1, 0.07], [3, 0.19], [5, 0.31], [7, 0.41], [9, 0.51], [11, 0.61], [13, 0.69], [15, 0.78], [17, 0.85], [19, 0.92], [21, 1.0], [23, 1.06], [25, 1.13], [27, 1.2], [29, 1.26], [31, 1.31], [33, 1.36], [35, 1.41], [37, 1.45], [39, 1.5], [41, 1.53], [43, 1.57], [45, 1.62], [47, 1.66], [49, 1.68], [51, 1.72], [53, 1.76], [55, 1.79], [57, 1.81], [59, 1.84], [61, 1.87], [63, 1.9], [65, 1.91], [67, 1.94], [69, 1.95], [71, 1.96], [73, 1.98], [75, 2.0], [77, 2.01], [79, 2.02], [81, 2.05], [83, 2.06], [85, 2.09], [87, 2.11], [89, 2.12], [91, 2.13], [93, 2.14], [95, 2.16], [97, 2.16], [99, 2.16], [101, 2.17], [103, 2.17], [105, 2.18], [107, 2.19], [109, 2.2], [111, 2.21], [113, 2.21], [115, 2.22], [117, 2.23], [119, 2.24], [121, 2.25], [123, 2.26], [125, 2.27], [127, 2.27], [129, 2.27], [131, 2.28], [133, 2.28], [135, 2.28], [137, 2.29], [139, 2.29], [141, 2.3], [143, 2.3], [145, 2.32], [147, 2.32], [149, 2.32], [151, 2.32], [153, 2.31], [155, 2.31], [157, 2.31], [159, 2.31], [161, 2.32], [163, 2.31], [165, 2.32], [167, 2.31], [169, 2.32], [171, 2.32], [173, 2.32], [175, 2.33], [177, 2.34], [179, 2.35], [181, 2.36], [183, 2.36], [185, 2.36], [187, 2.36], [189, 2.36], [191, 2.35], [193, 2.35], [195, 2.35], [197, 2.36], [199, 2.36], [200, 2.36]], says: "The same, without the division. It says the loss started at 0.07, far below the bottom of this picture." },
   ]}
   x="step"
   y="loss"
   from={1.5}
   to={3.5}
-  caption="We ran this on our small model. Compare 0.9 with 0.98: the smoother line is also the later one."
+  caption="Compare 0.9 with 0.98. The smoother line is also the later one."
 />
 
-People smooth models as well as numbers. Image generators are often trained with a second copy of the model that’s a moving average of the first, with a beta like 0.9999. The copy never trains. It only follows, and it’s usually the one that gets used.
+Then the slopes. They jump about as much as the loss does, and for the same reason. So most optimizers keep a moving average of the slope for every weight, and step by that.
 
-## Remember that the smooth line is late
+And the weights themselves. In [Learning rate](/learn/deep-learning/learning-rate), a rate of 30 all the way threw them from side to side, and the run ended on 2.47 on hidden names. We did it again, and kept a moving average of the weights next to it, with a beta of 0.99. Nobody trained that second copy. It scored 2.26, as good as the run whose steps shrank to 0.
 
-The smoother the line, the further behind it runs. A rough guide to how far back an average looks is 1 ÷ (1 − beta) steps, so 0.9 is about 10, 0.99 about 100 and 0.999 about 1,000. When a loss is changing steadily, that’s also about how many steps late the smooth line is. With a beta of 0.99, a loss that jumps from 2 to 5 and stays there still reads about 3.9 after a hundred steps.
+<Drawing name="middle" />
 
-A single disaster hardly shows at all. Say the smoothed loss is 2.30, with a beta of 0.99, and the next step has a loss of 5.30. The new average is 99% of 2.30 plus 1% of 5.30, which is 2.33. That’s what you want for noise, and it’s what you don’t want for a warning.
+The weights were jumping round a good spot, and the middle of the jumps is closer to it. Image generators are often trained with a second copy like that, and the copy is the one people use.
 
-The smoothing slider on training dashboards such as TensorBoard is this formula, and the slider is beta. Use it to see the trend, and turn it to zero before you decide anything. A run that’s breaking shows up in the raw line first, sometimes as one spike that smoothing flattens into a gentle bump.
+## Where it goes wrong
 
-## Fix the first few steps with bias correction
+A smooth line hides a crash. Say that the average loss is 2.30, with a beta of 0.99, and the next step has a loss of 5.30. The line goes up to 2.33. That’s what you want for noise, and it’s bad for a warning. So turn the smoothing to 0 before you decide anything.
 
-The last setting on that knob is a real mistake, and an easy one to make. The average has to start somewhere, so it starts at zero. After one step with a beta of 0.98 it’s 98% of nothing and 2% of a loss of 3.3, which is 0.07. It takes a couple of hundred steps for all that nothing to wash out.
+And before you compare two runs, check that both are smoothed alike. If one of them wrote down every step and the other every tenth, then the same 0.9 looks back 10 steps in one and 100 in the other.
 
-The cure is to divide by how much real data is in the mix so far. What’s left of the zero is beta multiplied by itself once for each step, and the rest is real: 2% after one step, 18% after ten. After a few hundred it’s all of it, and the fix does nothing.
+So every weight can remember which way its slopes have been pointing. What’s that worth in a long, narrow valley?
 
-```python file=smooth.py mark=5-6
-losses = [3.3, 3.1, 3.4, 2.9, 3.0]
-beta, average = 0.9, 0.0
+## Your turn
 
-for step, loss in enumerate(losses, start=1):
-    average = beta * average + (1 - beta) * loss
-    fixed = average / (1 - beta ** step)
-    print(f"{loss}: {average:.2f}, fixed {fixed:.2f}")
-```
+<Try>
+Your average is 70.0 and the scales say 73. What’s the new average with a beta of 0.9, and what is it with 0.5?
 
-```output
-3.3: 0.33, fixed 3.30
-3.1: 0.61, fixed 3.19
-3.4: 0.89, fixed 3.27
-2.9: 1.09, fixed 3.16
-3.0: 1.28, fixed 3.12
-```
+<Answer>
+It’s 3 more. A tenth of the way is 0.3, so **70.3**. With 0.5 you go half the way, to **71.5**.
+</Answer>
+</Try>
 
-The marked lines are the average and its fix, which is called **bias correction**. After one loss of 3.3 the plain average says 0.33, and the fixed one says 3.30.
+<Try>
+An average starts at 0, with a beta of 0.9. The first two mornings are 70 and 71. What does it say after each, before and after the fix?
 
-All of this helps you watch a run. It hasn’t improved one. But a model’s slopes are as noisy as its loss, and they come from the same handful of examples, so a running average for every parameter is a better guide to the next step than the latest slope alone.
+<Answer>
+After the first it’s 0.1 × 70 = **7**, and 7 ÷ 0.1 = **70**. After the second it’s 0.9 × 7 + 0.1 × 71 = 6.3 + 7.1 = **13.4**, and 13.4 ÷ 0.19 = **70.5**.
+</Answer>
+</Try>
+
+<Try>
+A loss has been steady at 2. Then something breaks, and from now on it’s 5. Your dashboard smooths with 0.99. What does the line say after the first bad step, and after 100 of them? (0.99 multiplied by itself 100 times is 0.37.)
+
+<Answer>
+After one step it has gone a hundredth of the way: 2 + 0.01 × 3 = **2.03**. After 100 steps, 0.37 of the gap of 3 is still there, so it’s 5 − 1.1 = **3.9**. The run broke 100 steps ago, and the line has only got this far.
+</Answer>
+</Try>
