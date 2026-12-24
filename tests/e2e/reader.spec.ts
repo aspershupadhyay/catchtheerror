@@ -576,7 +576,7 @@ test("reader: reaching the end marks the lesson read, and leads on", async ({ pa
 /** where every mark and word of a chart sits inside it, in % of its width: a graph on its own, apart from its controls, where those stand beside it */
 const places = (el: Element) => {
   const graph = el.querySelector(".plot");
-  const scope = graph && innerWidth >= 900 ? graph : el;
+  const scope = graph && innerWidth >= 700 ? graph : el;
   const all = [...scope.querySelectorAll("svg path, svg text, span, i, td, th, button:not(.open), input, .fig-name")].filter((x) => !x.closest(".sr-only, figcaption, .part-note, .widest"));
   const boxes = all.map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
   const [left, top] = [Math.min(...boxes.map((r) => r.left)), Math.min(...boxes.map((r) => r.top))];
@@ -612,3 +612,25 @@ for (const path of ["maths/derivatives", "maths/chain-rule", "deep-learning/soft
     }
   });
 }
+
+test("reader: a chart opened on a tablet isn't smaller than it was, and turning the tablet fits it again", async ({ page, isMobile }) => {
+  test.skip(isMobile, "it sets its own sizes");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 900, height: 1200 });
+  await page.goto("/learn/maths/derivatives");
+  const chart = page.locator(".rd-article .fig").first();
+  await expect(chart.locator("input").first()).toBeVisible();
+  await page.waitForTimeout(600);
+  const graph = () => page.locator(".rd-open > .fig .plot").evaluate((e) => e.getBoundingClientRect().width);
+  const was = await chart.locator(".plot").evaluate((e) => e.getBoundingClientRect().width);
+  await chart.evaluate((e) => e.querySelector<HTMLElement>("button.open")!.click());
+  expect(await graph()).toBeGreaterThan(was * 0.98);
+  for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(150);
+    const [chartBox, sheet] = await page.evaluate(() => [".rd-open > .fig", ".rd-open"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect));
+    expect(chartBox.left).toBeGreaterThanOrEqual(sheet.left - 1);
+    expect(chartBox.right).toBeLessThanOrEqual(sheet.right + 1);
+    expect(chartBox.top).toBeGreaterThanOrEqual(sheet.top - 1);
+  }
+});

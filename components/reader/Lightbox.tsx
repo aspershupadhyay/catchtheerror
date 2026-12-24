@@ -36,13 +36,21 @@ const sizeOf = (f: HTMLElement) => ({ was: `${f.getBoundingClientRect().width}px
  *  dot, line or label can change its place. One that would come out too small to read is left as it is, to scroll. */
 function fit(sheet: HTMLElement, size: ReturnType<typeof sizeOf>) {
   const f = sheet.querySelector<HTMLElement>(":scope > .fig");
-  sheet.toggleAttribute("data-long", false);
+  for (const a of ["data-long", "data-side"]) sheet.removeAttribute(a);
   if (!f) return;
+  unfit(f);
   f.style.setProperty("--was", size.was);
   f.style.setProperty("--rd-fs", size.words);
   const { paddingTop, paddingBottom, paddingLeft, paddingRight } = getComputedStyle(sheet);
-  const wide = (sheet.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) / f.offsetWidth;
-  const tall = (sheet.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)) / f.offsetHeight;
+  const room = () => [(sheet.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) / f.offsetWidth, (sheet.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)) / f.offsetHeight];
+  let [wide, tall] = room();
+  // a graph with controls has them beside it, if it comes out bigger that way
+  if (f.querySelector(":scope > .plot") && f.querySelector(PRESS)) {
+    sheet.toggleAttribute("data-side", true);
+    const [w, t] = room();
+    if (Math.min(w, t) > Math.min(wide, tall)) [wide, tall] = [w, t];
+    else sheet.toggleAttribute("data-side", false);
+  }
   if (tall < 0.8 && wide >= 0.98) sheet.toggleAttribute("data-long", true);
   else f.style.scale = String(Math.min(wide, tall, 2.2));
 }
@@ -183,6 +191,11 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
       open(all[n], n + 1);
     };
     r.addEventListener("click", press);
+    // a phone turned round, or a window made smaller, with a chart open: it's fitted again, to the size it would have on the page now
+    const again = () => {
+      if (box.current?.open && sheet.current && from.current) fit(sheet.current, sizeOf(from.current));
+    };
+    addEventListener("resize", again);
     // going back in the browser with a chart on the sheet: it has to be in its place if the page is kept
     const leave = () => {
       if (!box.current?.open) return;
@@ -193,6 +206,7 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
     return () => {
       r.removeEventListener("click", press);
       removeEventListener("pagehide", leave);
+      removeEventListener("resize", again);
       cancelAnimationFrame(typing.current);
     };
   }, [root, lesson, open, putBack]);
