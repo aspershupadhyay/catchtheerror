@@ -1,105 +1,187 @@
-/* The lesson page (components/reader): the title, one line under it, then the text straight on the page, with the part you're
-   in beside it and a ruler down the right edge. Scoped under .rd. In the components layer: Tailwind utilities on the lesson
-   kit still win over these. */
+/* The lesson page (components/reader): a white sheet in the middle of the window with the lesson on it, the course down the left edge
+   and the sections down the right one. Reading mode takes both sides away and moves nothing. Under 1180px there's no room for sides:
+   the course is a drawer, and the sheet is the window. In the components layer: Tailwind utilities on the lesson kit still win. */
 @layer components {
-  :root { --edition-reader: 3; } /* see --edition in styles/globals.css */
+  :root { --edition-reader: 4; } /* see --edition in styles/globals.css */
   .rd {
     --rd-bar: 60px;
-    --r-soft: var(--color-ink-2);
-    --r-tick: color-mix(in oklab, var(--color-ink) 34%, transparent);
-    --r-past: color-mix(in oklab, var(--color-ink) 16%, transparent);
+    --r-tick: color-mix(in oklab, var(--color-ink) 30%, transparent);
+    --r-past: color-mix(in oklab, var(--color-ink) 15%, transparent);
     overflow-x: clip;
     color: var(--color-ink);
   }
   .rd * { min-width: 0; }
   .rd [hidden] { display: none !important; }
 
-  /* the reading sizes. There's one number, the size of the text, and everything else on the page is so many times that:
+  /* the sizes. There's one number, the size of the text, and everything on the page is so many times that:
        title    2.5 × the text, regular weight: large and light (2.2 × on a phone, where a long one has to fit)
        section  1.5 × the text, semibold (1.4 × on a phone)
-       h3       1.2 × · the line under the title 1.1 × · small print and labels .9 × · notes .82 ×
-       line     1.7 × the text. Every space is so many lines: 1 between paragraphs, 2 round a picture, 3 over a heading, half under it
-       column   34 × the text, which is 75 to 80 letters of Newsreader
-       plate    the big picture at the top: 1.6 × the column, or all the room there is
-     The text goes 17px on a phone and a tablet, 18 on a laptop, 19 from 1600 and 20 from 2200. The gear's Ab adds 3 to it. */
+       h3       1.2 × · the line under the title 1.1 × · the lists on either side and labels .9 × · notes .82 ×
+       line     1.7 × the text, and every space is so many lines
+       column   38 × the text (34 × on a tablet)
+       sheet    57 × the text: about three fifths of a laptop's window, so each side has a fifth
+     The text goes 17px on a phone, 16 on a tablet, and 15 on a laptop, where the sheet is one of three things on the screen. Then 16
+     from 1600, 17 from 1920 and 18 from 2400. The gear's Ab adds 3 to it. */
   .rd {
-    --rd-fs: 18px; --rd-lh: 1.7; --rd-up: 2.5; --rd-mid: 1.5;
+    --rd-fs: 16px; --rd-lh: 1.7; --rd-up: 2.5; --rd-mid: 1.5; --rd-cols: 34;
     --rd-h1: calc(var(--rd-fs) * var(--rd-up)); --rd-h2: calc(var(--rd-fs) * var(--rd-mid)); --rd-h3: calc(var(--rd-fs) * 1.2);
     --rd-sub: calc(var(--rd-fs) * 1.1); --rd-small: calc(var(--rd-fs) * .9); --rd-note: calc(var(--rd-fs) * .82);
     --rd-line: calc(var(--rd-fs) * var(--rd-lh));
-    --rd-col: calc(var(--rd-fs) * 34); --rd-plate: calc(var(--rd-col) * 1.6);
+    --rd-col: calc(var(--rd-fs) * var(--rd-cols)); --rd-plate: calc(var(--rd-fs) * 50);
+    --rd-out: calc(var(--rd-fs) * 2.4); /* how far a drawing or code goes past the column on each side */
   }
-  .rd[data-size="2"] { --rd-fs: 21px; --rd-lh: 1.62; }
-  @media (width >= 1600px) { .rd { --rd-fs: 19px; } .rd[data-size="2"] { --rd-fs: 22px; } }
-  @media (width >= 2200px) { .rd { --rd-fs: 20px; } .rd[data-size="2"] { --rd-fs: 23px; } }
-  .rd :is(.rd-head h1, .rd-article h2, .rd-article h3) { font-family: var(--font-sans); word-spacing: normal; }
+  .rd[data-size="2"] { --rd-fs: 19px; --rd-lh: 1.62; }
+  @media (width >= 1180px) {
+    .rd { --rd-fs: 15px; --rd-cols: 38; --rd-bar: 48px; --rd-sheet: min(var(--rd-fs) * 57, 100vw - 460px); --rd-side: calc((100% - var(--rd-sheet)) / 2); background: var(--color-table); }
+    .rd[data-size="2"] { --rd-fs: 18px; --rd-cols: 36; }
+  }
+  @media (width >= 1600px) { .rd { --rd-fs: 16px; } .rd[data-size="2"] { --rd-fs: 19px; } }
+  @media (width >= 1920px) { .rd { --rd-fs: 17px; } .rd[data-size="2"] { --rd-fs: 20px; } }
+  @media (width >= 2400px) { .rd { --rd-fs: 18px; } .rd[data-size="2"] { --rd-fs: 21px; } }
+  @media (width < 640px) { .rd { --rd-fs: 17px; --rd-up: 2.2; --rd-mid: 1.4; } .rd[data-size="2"] { --rd-fs: 20px; } }
 
-  /* the title: where it is in the course, what it's called, what it's about */
-  .rd-head { padding-bottom: calc(var(--rd-line) * 1.6); text-align: center; }
+  /* ------------------------------------------------------------------------------------------------------- the sheet */
+  .rd-page { position: relative; padding: 14px max(var(--spacing-gutter), 44px) 40px; }
+  .rd-page > :is(.rd-article, .rd-end) { max-width: var(--rd-col); margin-inline: auto; }
+  .rd-page > :is(.rd-head, .rd-bar) { max-width: var(--rd-plate); margin-inline: auto; }
+  @media (width >= 1180px) {
+    .rd-page { width: var(--rd-sheet); min-height: 100dvh; margin-inline: auto; padding: calc(var(--rd-bar) + var(--rd-line) * 2.4) calc(var(--rd-fs) * 2.6) 64px; background: var(--color-desk); box-shadow: 0 0 0 1px var(--color-line), 0 0 14px rgb(0 0 0 / .025); }
+  }
+
+  /* the title: what it's called and what it's about, over the big picture */
+  .rd-head { padding-bottom: calc(var(--rd-line) * 1.8); text-align: center; }
   .rd-head > p:first-child { font-size: var(--rd-small); line-height: 1.4; color: var(--color-muted); }
   .rd-head a { color: inherit; text-decoration: underline; text-decoration-color: var(--color-line-2); text-underline-offset: 5px; }
   .rd-head span { margin-left: 8px; }
+  .rd :is(.rd-head h1, .rd-article h2, .rd-article h3) { font-family: var(--font-sans); word-spacing: normal; }
   .rd-head h1 { margin-top: calc(var(--rd-line) * .5); font-size: var(--rd-h1); font-weight: 400; line-height: 1.08; letter-spacing: -.018em; text-wrap: balance; }
-  .rd-head .sub { max-width: var(--rd-col); margin: calc(var(--rd-line) * .4) auto 0; font-size: var(--rd-sub); line-height: 1.45; text-wrap: balance; color: var(--color-muted); }
+  .rd-head .sub { max-width: var(--rd-col); margin: calc(var(--rd-line) * .45) auto 0; font-size: var(--rd-sub); line-height: 1.45; color: var(--color-muted); text-wrap: balance; }
+  @media (width >= 1180px) { .rd-head > p:first-child { display: none; } .rd-head h1 { margin-top: 0; } }
 
-  .rd-grid { width: 100%; padding: 0 max(var(--spacing-gutter), 112px) 0 var(--spacing-gutter); }
-  @media (width >= 1024px) { .rd-grid { display: grid; grid-template-columns: var(--spacing-rail) minmax(0, 1fr); column-gap: clamp(2rem, 4vw, 4rem); } }
-  .rd-toc { position: sticky; top: var(--rd-bar); align-self: start; max-height: calc(100dvh - var(--rd-bar)); overflow-y: auto; padding: 22px 14px 40px 0; scrollbar-width: none; transition: opacity .2s; }
-  .rd-main { width: 100%; max-width: var(--rd-plate); margin-inline: auto; padding-top: 14px; }
-  .rd-main > :is(.rd-article, .rd-end) { max-width: var(--rd-col); margin-inline: auto; }
-
-  /* the controls both bars share: the contents, the section arrows, the gear and its tools, each with a tip */
-  .rd-btn { position: relative; display: grid; place-items: center; width: 40px; height: 44px; flex: none; border-radius: var(--radius-sm); cursor: pointer; }
+  /* -------------------------------------------------------------------------------------------------------- the bars */
+  .rd-btn { position: relative; display: grid; place-items: center; width: 40px; height: 44px; flex: none; border-radius: var(--radius-sm); color: inherit; cursor: pointer; }
+  .rd-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  span.rd-btn { opacity: .25; cursor: default; }
+  @media (hover: hover) { .rd-btn:not(span, :disabled):hover { background: color-mix(in srgb, currentColor 9%, transparent); } }
   .rd-btn:disabled { opacity: .3; cursor: default; }
-  .rd-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; }
-  @media (hover: hover) { .rd-btn:not(:disabled):hover { background: color-mix(in srgb, currentColor 12%, transparent); } }
-  .rd-tools { display: flex; }
-  .rd-tools:not([hidden]) { animation: rd-tools .15s ease-out; }
-  @keyframes rd-tools { from { opacity: 0; transform: translateX(24px); } }
-  .rd [data-tip]::after { content: attr(data-tip); position: absolute; z-index: 5; top: 44px; right: 0; padding: 3px 9px 5px; border-radius: 6px; background: var(--color-ink); color: var(--color-desk); font-size: 15px; font-weight: 600; line-height: 1.3; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .15s ease-out, visibility .15s; }
+  .rd-tools { display: flex; align-items: center; }
+  .rd-tools:not([hidden]) { animation: rd-tools .2s ease-out; }
+  @keyframes rd-tools { from { opacity: 0; transform: translateX(18px); } }
+  .rd-tools > button:not(.rd-btn) { display: grid; place-items: center; width: 40px; height: 44px; border-radius: var(--radius-sm); }
+  .rd [data-tip]::after { content: attr(data-tip); position: absolute; z-index: 5; top: 42px; right: 0; padding: 2px 9px 4px; border-radius: 6px; background: var(--color-ink); color: var(--color-desk); font-size: 14px; font-weight: 600; line-height: 1.35; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .15s ease-out, visibility .15s; }
   .rd :is(.rd-menu, .rd-prev, .rd-next)::after { right: auto; left: 0; }
   .rd [data-tip]:focus-visible::after { opacity: 1; visibility: visible; }
   @media (hover: hover) { .rd [data-tip]:not(:disabled):hover::after { opacity: 1; visibility: visible; transition-delay: .3s; } }
   .rd-btn[aria-pressed="true"] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
   .rd-glass .lens { fill: var(--color-ink); stroke: none; opacity: 0; transition: opacity .13s linear; }
   .rd-glass[aria-pressed="true"] .lens { opacity: 1; }
-  .rd-size { font-size: 17px; font-weight: 600; }
+  .rd-size { font-size: 16px; font-weight: 600; }
   .rd-gear .on, .rd-gear[aria-expanded="true"] .off, .rd.mute .rd-sound .on, .rd:not(.mute) .rd-sound .off { display: none; }
   .rd-gear[aria-expanded="true"] .on { display: inline; }
-  .rd-menu { display: none; }
 
-  .rd-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 2px; height: 0; margin-right: -10px; transform: translateY(12px); }
+  .rd-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin: 0 -10px 8px; }
   .rd-bar .rd-menu { margin-right: auto; }
 
-  /* once you're reading */
-  .rd-top { position: fixed; inset: 0 0 auto; z-index: 55; height: var(--rd-bar); border-bottom: 1px solid var(--color-line); background: color-mix(in srgb, var(--color-desk) 94%, transparent); opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .2s ease-out, transform .2s ease-out, visibility .2s; }
+  .rd-top { position: fixed; inset: 0 0 auto; z-index: 55; height: var(--rd-bar); border-bottom: 1px solid var(--color-line); background: var(--color-desk); opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .2s ease-out, transform .2s ease-out, visibility .2s; }
   .rd-top[data-on="true"] { opacity: 1; visibility: visible; transform: none; }
-  .rd-top-in { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; height: 100%; padding-inline: var(--spacing-gutter); }
-  .rd-top-l { display: flex; align-items: center; gap: 4px; }
-  .rd-home { display: flex; padding: 10px 6px 10px 0; color: var(--color-ink); }
-  .rd-top-c { max-width: min(48vw, 560px); font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-  .rd-top-r { display: flex; justify-content: flex-end; align-items: center; }
+  .rd-top-in { display: flex; align-items: center; gap: 12px; height: 100%; padding-inline: var(--spacing-gutter); }
+  .rd-top-l, .rd-top-r, .rd-arrows { display: flex; align-items: center; }
+  .rd-home { display: flex; padding: 10px 10px 10px 0; color: var(--color-ink); }
+  .rd-top-c { flex: 1; font-size: 16px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-muted); }
+  .rd-top-c a { color: inherit; text-decoration: none; }
+  .rd-top-c span { margin-inline: 5px; }
+  .rd-top-c b { font-weight: 400; color: var(--color-ink); }
+  @media (hover: hover) { .rd-top-c a:hover { color: var(--color-ink); } }
+  @media (width >= 1180px) {
+    .rd-top { left: var(--rd-side); right: auto; width: var(--rd-sheet); opacity: 1; visibility: visible; transform: none; border-color: transparent; background: color-mix(in srgb, var(--color-desk) 78%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: border-color .25s; }
+    .rd.in .rd-top { border-color: var(--color-line); }
+    .rd-top-in { padding-inline: calc(var(--rd-fs) * 1.6); }
+    .rd-top .rd-btn, .rd-top .rd-tools > button { width: 34px; height: 36px; }
+    .rd-top .rd-btn svg { width: 18px; height: 18px; }
+    .rd-top-c { font-family: var(--font-mono); font-size: 13px; }
+    .rd-bar, .rd-home, .rd-top .rd-menu { display: none; }
+    /* the course has the site's name and the way out: a second menu over the lesson would be one too many */
+    .site-bar:has(~ .rd) { height: 0; }
+    .site-bar:has(~ .rd) > :not(dialog) { display: none; }
+  }
 
-  /* the part you're in: its lessons on dotted lines, the course over it and the next part under it */
-  .rail { font-size: 16px; line-height: 1.35; }
+  /* ----------------------------------------------------------------------------------- the course, down the left edge */
+  .rail { position: relative; display: flex; flex-direction: column; height: 100%; font-size: calc(var(--rd-fs) * .96); line-height: 1.35; }
   .rail a { color: inherit; text-decoration: none; }
-  .rail .up { display: inline-flex; align-items: center; min-height: 32px; color: var(--color-muted); }
-  .rail .up::before { content: ""; width: 14px; height: 16px; margin-right: 7px; background: currentColor; rotate: 180deg; -webkit-mask: url("/draw/head.svg") center / contain no-repeat; mask: url("/draw/head.svg") center / contain no-repeat; }
-  .rail .part { display: block; margin-top: 10px; font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: var(--tracking-snug); text-wrap: balance; }
-  .rail .far { position: relative; margin-top: 12px; padding-top: 12px; }
-  .rail .far::before, .rail .far span { content: ""; position: absolute; left: 0; top: 0; height: 8px; background: var(--color-line-2); -webkit-mask: url("/draw/line.svg") 0 0 / 240px 100% no-repeat; mask: url("/draw/line.svg") 0 0 / 240px 100% no-repeat; }
-  .rail .far::before { width: 100%; }
-  .rail .far span { background: var(--pen-green); }
-  .rail :is(.far em, ol em) { font-family: var(--font-mono); font-size: 14px; font-style: normal; color: var(--color-muted); }
-  .rail ol { margin-top: 12px; }
-  .rail li { position: relative; display: grid; grid-template-columns: auto minmax(14px, 1fr) auto; align-items: baseline; }
-  .rail li > :is(a, span) { padding-block: 6px 7px; }
-  .rail li a::after { content: ""; position: absolute; inset: 0; }
-  .rail li b { height: 0; margin-inline: 9px; border-bottom: 1.5px dotted var(--color-line-2); transform: translateY(-4px); }
-  .rail [aria-current="page"] { font-weight: 600; background: linear-gradient(var(--color-red), var(--color-red)) 0 calc(100% - 4px) / 100% 2px no-repeat; }
-  .rail .after { display: block; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--color-line); }
-  .rail .after small { display: block; font-size: 15px; color: var(--color-muted); }
-  @media (hover: hover) { .rail :is(.up, .part, .after, li a:not([aria-current])):hover { text-decoration: underline; text-decoration-color: var(--color-line-2); text-decoration-thickness: 2px; text-underline-offset: 5px; } }
+  .rail > nav:first-of-type { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin-left: -26px; padding: 0 6px 56px 26px; }
+  /* it fades out at the bottom. Something laid over it, not a mask: a mask would cut off the card that comes up beside a lesson */
+  .rail::after, .rail-site::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: linear-gradient(to top, var(--rail-page, var(--color-desk)), transparent); pointer-events: none; }
+  .rail-logo { display: none; flex: none; align-self: flex-start; padding: 6px 0; color: var(--color-ink) !important; }
+  .rail-logo svg { display: block; width: auto; height: 27px; }
+  .rail .up { display: block; padding-block: 5px; color: var(--color-muted); }
+  .rail summary { display: grid; grid-template-columns: 32px minmax(0, 1fr); padding-block: 7px; font-family: var(--font-mono); font-size: 13px; line-height: 1.4; color: var(--color-ink-2); list-style: none; cursor: pointer; }
+  .rail summary::-webkit-details-marker { display: none; }
+  .rail summary span { color: var(--color-muted); }
+  .rail summary b { font-weight: 400; }
+  .rail details[open] > summary { color: var(--color-ink); }
+  .rail ul { padding: 3px 0 16px 32px; }
+  .rail li { position: relative; }
+  .rail li > :is(a, span:not(.sr-only)) { display: block; padding-block: 5px; color: var(--color-ink-2); }
+  /* what's beside a name: a dot, a tick once it's read, and red for the one you're on */
+  .rail li::before { content: ""; position: absolute; left: -14px; top: .98em; width: 4px; height: 4px; border-radius: 50%; background: var(--color-line-2); }
+  .rail li[data-read]::before { display: none; }
+  .rail .tick { position: absolute; left: -20px; top: .62em; width: 14px; height: 12px; }
+  .rail li:has([aria-current])::before { background: var(--color-red); }
+  .rail li > span:not(.sr-only) { color: var(--color-muted); }
+  .rail li > a[aria-current="page"]:not(.sr-only) { color: var(--color-pen); }
+  @media (hover: hover) { .rail :is(.up, summary, li a:not([aria-current]), .rail-site a):hover { color: var(--color-ink); } .rail li a:not([aria-current]):hover { text-decoration: underline; text-decoration-color: var(--color-line-2); text-underline-offset: 4px; } }
+  .rail-site { position: relative; display: none; flex: none; gap: 20px; padding-top: 16px; border-top: 1px solid var(--color-line); color: var(--color-muted); }
+  @media (width >= 1180px) {
+    .rd-toc { position: fixed; z-index: 12; inset: 0 auto 0 0; width: var(--rd-side); padding: 26px 22px 24px 40px; transition: opacity .28s ease-out, transform .28s ease-out, visibility .28s; }
+    .rail-logo { display: block; margin-bottom: 26px; }
+    .rail { --rail-page: var(--color-table); }
+    .rail::after { display: none; }
+    .rail-site { display: flex; }
+    .rail-site::before { bottom: calc(100% + 1px); }
+    .rail .phone { display: none; }
+    .rd.read .rd-toc { opacity: 0; visibility: hidden; transform: translateX(-14px); }
+  }
+
+  /* under that it opens as a drawer from the bar */
+  @media (width < 1180px) {
+    .rd-toc { position: fixed; z-index: 60; left: 0; top: 0; width: min(340px, 86vw); height: 100dvh; padding: 26px 22px 24px 34px; background: var(--color-desk); border-right: 1px solid var(--color-line-2); visibility: hidden; transform: translateX(-100%); transition: transform .22s ease-out, visibility .22s; }
+    .rd.menu .rd-toc { visibility: visible; transform: none; }
+    .rail { font-size: 17px; }
+    .rail summary { padding-block: 11px; font-size: 14px; }
+    .rail li > :is(a, span:not(.sr-only)) { padding-block: 10px 11px; }
+    .rail li::before { top: 1.24em; }
+    .rail .tick { top: .92em; }
+  }
+  .rd:has([data-peeking]) .rd-toc { z-index: 61; }
+
+  /* ------------------------------------------------------------------------------- the sections, down the right edge */
+  .rd-ruler { position: fixed; z-index: 15; top: calc(var(--rd-bar) + 20px); bottom: 40px; right: 0; width: 96px; transition: opacity .25s, transform .28s ease-out, visibility .25s; }
+  .rd-ruler, .rd-ruler.away, .rd.read .rd-ruler { visibility: hidden; opacity: 0; }
+  .rd.in:not(.read) .rd-ruler:not(.away) { visibility: visible; opacity: 1; }
+  .rd-ruler button { position: absolute; right: 0; width: 100%; height: 10px; margin-top: -5px; cursor: pointer; }
+  .rd-ruler button::after { content: ""; position: absolute; right: 16px; top: 4px; width: 8px; height: 1px; background: var(--r-tick); transition: width .12s, background .12s; }
+  .rd-ruler .past::after { background: var(--r-past); }
+  .rd-ruler .h3::after { width: 12px; background: var(--color-ink); }
+  .rd-ruler .h2::after { width: 18px; height: 2px; background: var(--color-ink); }
+  .rd-ruler button:hover::after { width: 22px; background: var(--color-ink); }
+  .rd-ruler .h2, .rd-ruler .h3 { z-index: 2; }
+  .rd-ruler span { position: absolute; right: 42px; top: 5px; transform: translateY(-50%); padding: 1px 9px 4px; border-radius: 6px; background: var(--color-ink); color: var(--color-desk); font-size: 15px; font-weight: 600; line-height: 1.3; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .25s, color .2s; }
+  .rd-ruler:hover span, .rd-ruler:focus-within span, .rd.secs .rd-ruler span { opacity: 1; pointer-events: auto; transition-delay: var(--wait, 0ms); }
+  .rd-now { position: absolute; z-index: 3; right: 16px; top: 0; width: 22px; height: 2px; background: var(--color-red); pointer-events: none; }
+  .rd-now b { display: none; }
+  @media (width >= 1180px) {
+    /* room for the names: they're always there */
+    .rd-ruler, .rd.in:not(.read) .rd-ruler:not(.away) { visibility: visible; opacity: 1; }
+    .rd-ruler.away, .rd.read .rd-ruler { visibility: hidden !important; opacity: 0 !important; }
+    .rd.read .rd-ruler { transform: translateX(14px); }
+    .rd-ruler { top: 78px; width: calc(var(--rd-side) - 28px); pointer-events: none; }
+    .rd-ruler button { pointer-events: auto; width: 44px; }
+    .rd-ruler :is(.h2, .h3) { width: 100%; }
+    .rd-ruler span { right: 48px; width: calc(100% - 52px); padding: 0; background: none; color: var(--color-ink-2); font-family: var(--font-mono); font-size: 13px; font-weight: 400; line-height: 1.2; text-align: right; text-wrap: balance; white-space: normal; opacity: 1; pointer-events: auto; }
+    .rd-ruler .h3 span { display: none; }
+    .rd-ruler .past span { color: var(--color-muted); }
+    .rd-ruler .now span, .rd-ruler button:hover span { color: var(--color-ink); }
+  }
 
   /* the phone's dock (under 640px, once you're reading) */
   .rd-dock { display: none; }
@@ -113,7 +195,9 @@
   .rd-article > h2 + * { margin-top: calc(var(--rd-line) * .5); }
   .rd-article > h3 + * { margin-top: .5em; }
   .rd-article h2 a { color: inherit; text-decoration: none; }
-  .rd-article :not(pre) > code { font-size: .84em; }
+  .rd-article :not(pre) > code { font-size: .86em; }
+  .rd-article .code { font-size: calc(var(--rd-fs) * .9); }
+  .rd-article .code pre, .rd-article .code-out { font-size: calc(var(--rd-fs) * .88); line-height: 1.75; }
   .rd-article strong { font-weight: 600; }
   .rd-article :is(p, li) a { color: inherit; text-decoration: underline; text-decoration-color: var(--color-muted); text-decoration-thickness: 1.2px; text-underline-offset: 5px; }
   @media (hover: hover) { .rd-article :is(p, li) a:hover { text-decoration-color: var(--color-red); } }
@@ -136,27 +220,75 @@
   .rd-article dfn { font-style: normal; cursor: help; text-decoration: underline dotted 1.6px; text-underline-offset: 4px; }
   .rd-article dfn.open { background: var(--color-sticky); }
   /* its number, the same as in the list at the end */
-  .rd-article dfn[data-n]::after { content: attr(data-n) / ""; margin-left: .12em; font-size: .62em; vertical-align: .62em; line-height: 0; color: var(--color-muted); text-decoration: none; display: inline-block; }
+  .rd-article dfn [data-no] { white-space: nowrap; }
+  .rd-article dfn [data-no]::after { content: attr(data-no) / ""; margin-left: .12em; font-size: .62em; vertical-align: .62em; line-height: 0; color: var(--color-muted); text-decoration: none; display: inline-block; }
 
-  /* the pictures: a little wider than the text where there's room, and nothing written round them */
-  .rd-article > .drawing { margin-block: calc(var(--rd-line) * 1.4); }
-  /* the big one at the top is a plate: wide, with a hair line round it, and air round the drawing */
-  .rd-head > :is(.drawing, .rd-fig) { margin-top: calc(var(--rd-line) * 1.3); padding: calc(var(--rd-line) * 1.1) var(--rd-line); border: 1px solid var(--color-line-2); }
-  .rd-head > .drawing svg { max-width: 760px; margin-inline: auto; }
-  .drawing .narrow { display: none; }
-  @media (width >= 1180px) { .rd-article > :is(.drawing, .code) { margin-inline: calc(var(--rd-fs) * -2.4); } }
-  @media (width < 640px) { .drawing .wide { display: none; } .drawing .narrow { display: block; } .rd-head > :is(.drawing, .rd-fig) { padding: 0; border: 0; } }
-  .rd-note { position: fixed; z-index: 16; padding: 11px 15px 13px; background: var(--color-desk); border: 1.6px solid var(--color-ink); border-radius: var(--wob); font-size: var(--rd-small); line-height: 1.4; opacity: 0; visibility: hidden; pointer-events: none; }
+  /* its meaning: beside the sheet where there's room, level with the word; under the word where there isn't */
+  .rd-note { position: fixed; z-index: 16; padding: 11px 15px 13px; background: var(--color-desk); border: 1.6px solid var(--color-ink); border-radius: var(--wob); font-size: var(--rd-small); line-height: 1.45; opacity: 0; visibility: hidden; pointer-events: none; }
   .rd-note.on { opacity: 1; visibility: visible; }
+  .rd-note.side { padding: 0; background: none; border: 0; }
   .rd-note b { font-weight: 600; }
 
-  /* the lesson's picture, under its title: the whole width of the text, and it opens large */
+  /* ---------------------------------------------------------------------------------------------------- the pictures */
+  /* nothing is written round them. Each has a button over it: press it and it opens (components/reader/Lightbox.tsx) */
+  .rd :is(.drawing, .fig.opens, .fig.plays) { position: relative; }
+  .rd-article > .drawing { margin-block: calc(var(--rd-line) * 1.5); }
+  .rd-article > .drawing > div:first-child, .rd-head > .drawing > div:first-child { transition: scale .3s cubic-bezier(.2, .9, .3, 1); }
+  @media (hover: hover) { .drawing:has(> .open:hover) > div:first-child { scale: 1.012; } }
+  /* always `button.open`: a word whose meaning is showing is `.open` too */
+  .rd button.open { position: absolute; inset: -6px; z-index: 1; border-radius: 6px; cursor: zoom-in; }
+  /* a chart you can play with opens from its drawing, or from the corner */
+  .rd .fig.plays :is(svg, img, .plot) { cursor: zoom-in; }
+  .rd .fig.plays :is(button, a, label, summary) svg { cursor: inherit; }
+  .rd .open.corner { position: relative; inset: auto; flex: none; align-self: center; width: 32px; height: 32px; margin: -6px -8px -6px auto; color: var(--color-muted); }
+  .rd .fig-top .again { margin-left: auto; }
+  .rd .again + .open.corner { margin-left: 0; }
+  .rd .open.corner::before { content: ""; position: absolute; inset: 9px; background: linear-gradient(currentColor, currentColor) 0 100% / 1.5px 6px, linear-gradient(currentColor, currentColor) 0 100% / 6px 1.5px, linear-gradient(currentColor, currentColor) 100% 0 / 1.5px 6px, linear-gradient(currentColor, currentColor) 100% 0 / 6px 1.5px; background-repeat: no-repeat; }
+  .rd .fig > .open.corner { position: absolute; top: 0; right: 0; margin: -6px -8px; } /* one with no name of its own to sit beside */
+  @media (hover: hover) { .rd .open.corner:hover { color: var(--color-ink); } }
+  .drawing .narrow { display: none; }
+  /* the big one at the top is a plate: wide, with a hair line round it, and air round the drawing */
+  .rd-head > :is(.drawing, .rd-fig) { margin-top: calc(var(--rd-line) * 1.5); padding: calc(var(--rd-line) * 1.2) calc(var(--rd-line) * 1.2); border: 1px solid var(--color-line); }
+  .rd-head > .drawing svg { max-width: calc(var(--rd-fs) * 42); margin-inline: auto; }
+  @media (width >= 1180px) { .rd-article > :is(.drawing, .code, .code-out) { margin-inline: calc(var(--rd-out) * -1); } }
+  @media (width < 640px) { .drawing .wide { display: none; } .drawing .narrow { display: block; } .rd-head > :is(.drawing, .rd-fig) { padding: 0; border: 0; } }
+
+  /* an older lesson's picture, under its title, with its words */
   .rd-fig .pic svg { max-height: clamp(180px, 56svh - 200px, 340px); } /* the first sentence is on the first screen with it */
   .rd-fig .pic { position: relative; display: block; width: 100%; }
-  .rd-fig .open { position: absolute; inset: -6px; border-radius: 6px; cursor: zoom-in; }
-  .rd-fig figcaption { max-width: var(--rd-col); margin: calc(var(--rd-line) * .5) auto 0; font-size: var(--rd-small); line-height: 1.5; color: var(--color-ink-2); text-wrap: pretty; }
+  .rd-fig figcaption { max-width: var(--rd-col); margin: calc(var(--rd-line) * .6) auto 0; font-size: var(--rd-small); line-height: 1.5; color: var(--color-ink-2); text-wrap: balance; }
 
-  /* the lesson's own glossary */
+  /* opened: it grows out of the page onto a big sheet, the rest of the page blurs, and its words are typed under it */
+  .rd-box { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; background: none; color: var(--color-ink); overflow: hidden; }
+  .rd-box[open] { display: block; }
+  .rd-box::backdrop { background: color-mix(in srgb, var(--color-table) 76%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+  .rd-box[open]::backdrop { animation: rd-show .3s ease-out; }
+  .rd-box[data-closing]::backdrop { animation: rd-hide .27s ease-in forwards; }
+  .rd-open { position: absolute; top: 10dvh; left: 8.3vw; display: grid; place-items: center; width: 83.4vw; height: 75.5dvh; padding: clamp(20px, 5dvh, 60px) clamp(20px, 5vw, 90px); background: var(--color-desk); box-shadow: 0 0 0 1px var(--color-line), 0 18px 60px rgb(0 0 0 / .05); will-change: transform; }
+  .rd-open > * { width: 100%; max-width: 1120px; margin: 0 !important; }
+  .rd-open svg.sketch { width: 100%; max-height: calc(75.5dvh - 2 * clamp(20px, 5dvh, 60px)); margin: auto; }
+  .rd-open { overflow: auto; }
+  .rd-open .fig { --rd-fs: clamp(17px, 1.45vw, 23px); max-width: calc(var(--rd-fs) * 46); }
+  .rd-open .fig :is(figcaption, .open) { display: none; }
+  .rd-open .fig.opens { cursor: default; }
+  /* a graph with controls: the graph on the left, as big as it goes, and what you do to it on the right */
+  @media (width >= 900px) {
+    .rd-open .fig.plays:has(> .plot) { display: grid; grid-template: auto repeat(5, auto) 1fr / minmax(0, 1.9fr) minmax(0, 1fr); gap: 0 calc(var(--rd-fs) * 2.4); max-width: calc(var(--rd-fs) * 60); }
+    .rd-open .fig.plays:has(> .plot) > * { grid-column: 2; }
+    .rd-open .fig.plays:has(> .plot) > .fig-top { grid-column: 1 / -1; }
+    .rd-open .fig.plays > .plot { grid-area: 2 / 1 / -1 / 2; align-self: start; }
+  }
+  .rd-cap { position: absolute; top: calc(85.5dvh + 24px); left: 50%; width: min(86vw, 46rem); translate: -50% 0; font-size: 16px; line-height: 1.5; text-align: center; text-wrap: balance; }
+  .rd-cap i { color: var(--color-muted); }
+  .rd-cap .rest { visibility: hidden; }
+  .rd-cap[data-typing] .rest::before { content: ""; display: inline-block; visibility: visible; width: 1px; height: 1.05em; margin-right: -1px; vertical-align: -.16em; background: var(--color-red); }
+  .rd-box[data-closing] :is(.rd-cap, .rd-exit) { opacity: 0; transition: opacity .12s; }
+  .rd-exit { position: absolute; z-index: 2; top: 14px; right: 22px; min-height: 44px; padding: 8px 12px; font-family: var(--font-mono); font-size: 14px; text-transform: uppercase; cursor: pointer; }
+  .rd-box[open]:not([data-closing]) .rd-exit { animation: rd-show .3s ease-out .15s backwards; }
+  @keyframes rd-show { from { opacity: 0; } }
+  @keyframes rd-hide { to { opacity: 0; } }
+
+  /* --------------------------------------------------------------------------------------- the lesson's own glossary */
   .rd-words { margin-top: calc(var(--rd-line) * 2.5); }
   .rd-words h2 { font-size: var(--rd-h2); font-weight: 600; line-height: 1.18; letter-spacing: -.014em; scroll-margin-top: calc(var(--rd-bar) + 24px); }
   .rd-words h2 { padding-bottom: 12px; border-bottom: 1.6px solid var(--color-ink); }
@@ -178,42 +310,19 @@
   .rd-end > p { margin-top: 44px; font-size: var(--rd-note); color: var(--color-muted); }
   .rd-end > p a { color: inherit; text-underline-offset: 4px; }
 
-  /* the ruler: a tick every 10px, longer where a section starts */
-  .rd-ruler { position: fixed; z-index: 15; top: calc(var(--rd-bar) + 20px); bottom: 40px; right: 0; width: 96px; transition: opacity .2s; }
-  .rd-ruler, .rd-ruler.away, .rd.read .rd-ruler, .rd.read .rd-toc { visibility: hidden; opacity: 0; }
-  .rd.in:not(.read) .rd-ruler:not(.away) { visibility: visible; opacity: 1; }
-  .rd-ruler button { position: absolute; right: 0; width: 100%; height: 10px; margin-top: -5px; cursor: pointer; }
-  .rd-ruler button::after { content: ""; position: absolute; right: 16px; top: 4px; width: 8px; height: 2px; background: var(--r-tick); transition: width .1s, background .1s; }
-  .rd-ruler .past::after { background: var(--r-past); }
-  .rd-ruler .h3::after { width: 13px; background: var(--color-ink); }
-  .rd-ruler .h2::after { width: 20px; background: var(--color-ink); }
-  .rd-ruler button:hover::after { width: 20px; background: var(--color-ink); }
-  .rd-ruler .h2, .rd-ruler .h3 { z-index: 2; }
-  .rd-ruler span { position: absolute; right: 42px; top: 5px; transform: translateY(-50%); padding: 1px 9px 4px; border-radius: 6px; background: var(--color-ink); color: var(--color-desk); font-size: 16px; font-weight: 600; line-height: 1.3; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .25s; }
-  .rd-ruler:hover span, .rd-ruler:focus-within span, .rd.secs .rd-ruler span { opacity: 1; pointer-events: auto; transition-delay: var(--wait, 0ms); }
-  .rd-now { position: absolute; z-index: 3; right: 16px; top: 0; width: 24px; height: 3px; background: var(--color-red); pointer-events: none; }
-  .rd-now b { display: none; }
+  /* what's between the page and the drawer or the section list */
+  .rd-veil { position: fixed; inset: 0; z-index: 25; background: color-mix(in srgb, var(--color-desk) 84%, transparent); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .rd.menu .rd-veil { z-index: 58; }
+  .rd:is(.menu, .secs) .rd-veil { opacity: 1; pointer-events: auto; }
+  @media (width >= 1180px) { .rd-veil { display: none; } }
 
-  /* under 1024px the course opens as a drawer from the bar */
-  @media (width < 1024px) {
-    .rd-grid { padding-right: max(var(--spacing-gutter), 72px); }
-    .rd-main { margin: auto; }
-    .rd-menu { display: grid; }
-    .rd-toc { position: fixed; z-index: 60; left: 0; top: 0; width: min(330px, 86vw); max-height: none; height: 100dvh; padding: 26px 22px 40px; background: var(--color-desk); border-right: 1px solid var(--color-line-2); visibility: hidden; transform: translateX(-100%); transition: transform .2s, visibility .2s; }
-    .rd.menu .rd-toc { visibility: visible; opacity: 1; transform: none; }
-    .rail li > :is(a, span) { padding-block: 11px 12px; }
-    .rd-bar { height: auto; margin: 0 -10px 8px; transform: none; }
-  }
-  @media (width <= 800px) {
-    .rd { --rd-fs: 17px; --rd-up: 2.2; --rd-mid: 1.4; }
-    .rd[data-size="2"] { --rd-fs: 20px; }
-  }
   @media (width < 640px) {
-    .rd-grid { padding: 0 var(--spacing-gutter); }
-    .rd-main { max-width: none; padding-top: 10px; }
-    .rd-top-in { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; padding-inline: 8px; }
-    .rd-home, .rd-top .rd-prev, .rd-top .rd-next, .rd-top .rd-search { display: none !important; }
-    .rd-top-c { max-width: none; }
+    .rd-page { padding: 10px var(--spacing-gutter) 40px; }
+    .rd-page > * { max-width: none !important; }
+    .rd-top-in { gap: 4px; padding-inline: 8px; }
+    .rd-home, .rd-arrows, .rd-top .rd-search, .rd-top-c :is(a, span) { display: none !important; }
+    .rd-top-c { text-align: center; }
+    .rd-top-c b { font-weight: 600; }
     .rd-dock { position: fixed; z-index: 24; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; justify-items: center; height: 54px; border-radius: 12px; background: var(--color-ink); color: var(--color-desk); opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .2s, transform .2s, visibility .2s; }
     .rd-dock[data-on="true"] { opacity: 1; visibility: visible; transform: none; }
     .rd-dock .where { width: 100%; height: 44px; font-weight: 600; }
@@ -221,39 +330,17 @@
     .rd.in:not(.read) .rd-ruler:not(.away) { visibility: hidden; opacity: 0; }
     .rd.in.secs:not(.read) .rd-ruler:not(.away) { visibility: visible; opacity: 1; z-index: 26; width: 100%; pointer-events: none; }
     .rd.secs .rd-ruler button { pointer-events: auto; width: 96px; }
-    .rd.secs .rd-ruler span { padding: 6px 12px 8px; font-size: 17px; max-width: 76vw; overflow: hidden; text-overflow: ellipsis; }
-  }
-
-  .rd:has([data-peeking]) .rd-toc { z-index: 61; }
-
-  /* what's between the page and the drawer or the section list */
-  .rd-veil { position: fixed; inset: 0; z-index: 25; background: color-mix(in srgb, var(--color-desk) 84%, transparent); opacity: 0; pointer-events: none; transition: opacity .2s; }
-  .rd.menu .rd-veil { z-index: 58; }
-  .rd:is(.menu, .secs) .rd-veil { opacity: 1; pointer-events: auto; }
-
-  /* the picture, opened: the page blurs, the sheet comes up, its words are wiped in from the left and the way out drops down */
-  .rd-box { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 48px; background: none; color: var(--color-ink); overflow: auto; }
-  .rd-box[open] { display: grid; align-content: center; justify-items: center; }
-  .rd-box::backdrop { background: color-mix(in srgb, var(--color-desk) 55%, transparent); backdrop-filter: blur(8px); }
-  .rd-box[open], .rd-box[open]::backdrop { animation: rd-show .3s ease-out; }
-  .rd-sheet { width: min(100%, 1100px); padding: 48px 40px; background: var(--color-desk); border: 1px solid var(--color-line); border-radius: 4px; box-shadow: 0 30px 90px rgb(0 0 0 / .14); }
-  .rd-sheet svg { display: block; width: 100%; max-width: 940px; max-height: calc(100dvh - 250px); margin: auto; }
-  .rd-cap { max-width: 44rem; margin-top: 22px; font-size: 19px; line-height: 1.5; text-align: center; text-wrap: balance; }
-  .rd-box[open] .rd-cap { animation: rd-wipe .5s ease-in-out backwards; }
-  .rd-exit { position: fixed; top: 16px; right: 16px; min-height: 44px; padding: 8px 12px; font-weight: 600; cursor: pointer; }
-  .rd-box[open] .rd-exit { animation: rd-drop .3s ease-out .2s backwards; }
-  @keyframes rd-show { from { opacity: 0; } }
-  @keyframes rd-wipe { from { opacity: 0; filter: blur(4px); clip-path: inset(0 100% 0 0); } to { opacity: 1; filter: blur(0); clip-path: inset(0); } }
-  @keyframes rd-drop { from { opacity: 0; transform: translateY(-10px); } }
-  @media (width < 640px) {
-    /* edge to edge: a picture that opens smaller than it was hasn't opened */
-    .rd-box { padding: 14px 0; }
-    .rd-sheet { padding: 30px 4px; border-inline: 0; border-radius: 0; }
-    .rd-cap { padding-inline: 18px; }
+    .rd.secs .rd-ruler span { padding: 6px 12px 8px; font-size: 16px; max-width: 76vw; overflow: hidden; text-overflow: ellipsis; }
     .rd-words dl { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    /* edge to edge: a picture that opens smaller than it was hasn't opened */
+    .rd-open { top: 12dvh; left: 0; width: 100vw; height: 66dvh; padding: 20px 6px; }
+    .rd-open:has(> .fig) { padding-inline: 18px; }
+    .rd-open .fig { --rd-fs: 17px; }
+    .rd-open svg.sketch { max-height: calc(66dvh - 40px); }
+    .rd-cap { top: calc(78dvh + 18px); }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .rd *, .rd *::before, .rd *::after { animation: none !important; transition: none !important; }
+    .rd *, .rd *::before, .rd *::after, .rd-box::backdrop { animation: none !important; transition: none !important; }
   }
 }

@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { forPhone, ROOM, svg, type Drawing as Spec } from "@/lib/drawings";
+import { sayOf } from "@/lib/drawings/spec";
 
 type Props = { spec: Spec; name: string; lit?: string };
 /** both layouts, one for a page and one for a phone: the page's styles show the one that fits */
@@ -22,7 +23,14 @@ const said = ({ spec, lit }: Props) => (lit ? `${spec.alt} Here one part is pick
 export function Drawn(props: Props) {
   const id = useId();
   const [html] = useState(() => (typeof document !== "undefined" && document.getElementById(id) ? "" : paint(props)));
-  return <div id={id} className="drawing" role="img" aria-label={said(props)} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />;
+  const say = sayOf(props.spec);
+  return (
+    <div className="drawing" data-cap={say}>
+      <div id={id} role="img" aria-label={said(props)} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />
+      {/* over the drawing, not round it: it opens large (components/reader/Lightbox.tsx) */}
+      <button type="button" className="open" aria-label={`Open the picture: ${say}`} />
+    </div>
+  );
 }
 
 /** The same, drawn again whenever it changes: for the Studio, as you type. */

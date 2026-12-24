@@ -4,6 +4,11 @@ export type ReaderData = {
   /** the lesson on the page */
   current: string;
   title: string;
+  /** the part of the course it's in */
+  part: { title: string; href: string };
+  /** the lessons before and after it */
+  prev?: { title: string; href: string };
+  next?: { title: string; href: string };
 };
 
 /** The reading sizes in styles/reader.css. The bar's Ab switches between the default and the large one. */

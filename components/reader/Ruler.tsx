@@ -3,7 +3,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 // The ruler down the right edge: a tick every 10px, longer ticks where the lesson's sections start, a red marker that
-// snaps from tick to tick as you read, and the section names on hover. Clicking a tick glides there.
+// snaps from tick to tick as you read, and the section names beside them (on hover, where there's no room). Clicking a tick glides there.
 const GAP = 10;
 
 type Head = { tag: "h2" | "h3"; text: string; y: number; order: number };
@@ -44,8 +44,8 @@ const Ruler = forwardRef<RulerHandle, { article: () => HTMLElement | null; away:
       const y = Math.min(max, e.getBoundingClientRect().top + scrollY - 72);
       return { tag: e.tagName.toLowerCase() as Head["tag"], text: e.textContent ?? "", y, order, i: Math.round((y / max) * ticks) };
     });
-    // headings near the end share a scroll position: keep their names two ticks apart
-    for (let k = list.length - 2; k >= 0; k--) list[k].i = Math.min(list[k].i, list[k + 1].i - 2);
+    // headings near the end share a scroll position: keep their names three ticks apart, which is two lines of them
+    for (let k = list.length - 2; k >= 0; k--) list[k].i = Math.min(list[k].i, list[k + 1].i - 3);
     const map = new Map<number, Head>();
     for (const o of list) map.set(Math.max(0, o.i), o);
     count.current = ticks;
@@ -69,6 +69,8 @@ const Ruler = forwardRef<RulerHandle, { article: () => HTMLElement | null; away:
     };
   }, [build, track]);
 
+  // the section you're in: the last one that starts above the marker
+  const here = Math.max(-1, ...[...heads].filter(([i, h]) => h.tag === "h2" && i <= at).map(([i]) => i));
   return (
     <aside ref={box} className={`rd-ruler${away ? " away" : ""}`} aria-label="Position in lesson">
       {Array.from({ length: n + 1 }, (_, i) => {
@@ -79,7 +81,7 @@ const Ruler = forwardRef<RulerHandle, { article: () => HTMLElement | null; away:
           glide(s ? s.y : (i / n) * room());
         };
         return s ? (
-          <button key={i} type="button" className={`${s.tag}${past ? " past" : ""}`} style={{ top: i * GAP }} onClick={go}>
+          <button key={i} type="button" className={`${s.tag}${i === here ? " now" : past ? " past" : ""}`} style={{ top: i * GAP }} onClick={go}>
             <span style={{ ["--wait" as string]: `${s.order * 50}ms` }}>{s.text}</span>
           </button>
         ) : (

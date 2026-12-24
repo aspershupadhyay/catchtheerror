@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Header from "@/components/Header";
 import JsonLd from "@/components/JsonLd";
-import Curriculum, { type Rail } from "@/components/learn/Curriculum";
+import Curriculum from "@/components/learn/Curriculum";
 import Picture from "@/components/learn/Picture";
 import { lessonBlocks } from "@/components/mdx/LessonBlocks";
 import Words from "@/components/learn/Words";
@@ -16,6 +16,7 @@ import { courseBySlug, LESSONS, lessonBySlug, type Lesson } from "@/lib/courses"
 import { day } from "@/lib/format";
 import { TERMS } from "@/lib/glossary";
 import { placeOf } from "@/lib/plan";
+import { railOf } from "@/lib/rail";
 import { breadcrumbs, graph, lessonData } from "@/lib/seo";
 import { fill } from "@/lib/words";
 
@@ -61,12 +62,8 @@ export default async function LessonPage({ params }: Props) {
   const { Content } = l;
   const { plan, part, at } = placeOf(l);
   const next = c.lessons[l.index + 1];
-  const after = plan.parts[plan.parts.indexOf(part) + 1];
-  const rail: Rail = {
-    course: { title: c.title, href: c.href, parts: plan.parts.length },
-    part: { title: part.title, href: `${plan.href}#${part.id}`, lessons: part.lessons.map((x) => ({ slug: x.slug ?? x.title, short: (x.slug && lessonBySlug(x.slug)?.short) || x.title, title: x.title, href: x.href, minutes: x.minutes })) },
-    next: after && { title: after.title, href: `${plan.href}#${after.id}` },
-  };
+  const prev = c.lessons[l.index - 1];
+  const rail = railOf(plan, part.id);
   // the lesson's own glossary; a word another lesson teaches leads there
   const words = l.words.map((id) => {
     const t = TERMS.find((x) => x.id === id);
@@ -79,7 +76,13 @@ export default async function LessonPage({ params }: Props) {
       <Header />
       <Reader
         key={l.slug}
-        data={{ current: l.slug, title: l.short }}
+        data={{
+          current: l.slug,
+          title: l.short,
+          part: { title: part.title, href: `${plan.href}#${part.id}` },
+          prev: prev && { title: prev.short, href: prev.href },
+          next: next && { title: next.short, href: next.href },
+        }}
         sidebar={
           <>
             <Curriculum rail={rail} current={l.slug} />
@@ -89,7 +92,7 @@ export default async function LessonPage({ params }: Props) {
         head={
           <header className="rd-head">
             <p>
-              <Link href={rail.part.href}>{part.title}</Link> <span>{fill(t.place, { n: at + 1, of: part.lessons.length })}</span>
+              <Link href={`${plan.href}#${part.id}`}>{part.title}</Link> <span>{fill(t.place, { n: at + 1, of: part.lessons.length })}</span>
             </p>
             <h1 id="lesson-title">{l.title}</h1>
             <p className="sub">{l.line}</p>

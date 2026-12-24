@@ -4,18 +4,21 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { setDone } from "@/components/learn/progress";
 import Bar, { Top } from "./Bar";
 import Dock from "./Dock";
+import Lightbox from "./Lightbox";
 import Ruler, { glide, room, type RulerHandle } from "./Ruler";
 import { isMuted, play, setMuted, store } from "./sound";
 import { DEFAULT_SIZE, LARGE_SIZE, type ReaderData } from "./types";
 
 // The lesson reader. The page renders the lesson and the course beside it on the server and passes them in; this adds the bars
 // and their settings, the ruler, the definitions, the enlarged figures and the sounds. Once the title has scrolled away the
-// lesson's own bar (Top) stays at the top. Layouts: 1024px and up (course | lesson | ruler), under that the course is a
-// drawer, and under 640px the sections are in a dock at the bottom. styles/reader.css holds every size and colour, the
+// lesson's own bar (Top) stays at the top. Layouts: from 1180px the lesson is a sheet in the middle of the window, with the course
+// down the left edge and the sections down the right one, and the bar is always there. Under that the course is a drawer, and
+// under 640px the sections are in a dock at the bottom. Reading mode takes both sides away and moves nothing. styles/reader.css
+// holds every size and colour, the
 // reading sizes included.
 
 /** what answers a tap with a note: the controls inside a drawing */
-const TAPS = ".rd-article .fig button";
+const TAPS = ".rd-article .fig button:not(.open)";
 const HEAD = 60; // the reading bar's height (--rd-bar)
 
 type Props = { data: ReaderData; /** the lesson's title, over its text */ head: ReactNode; sidebar: ReactNode; children: ReactNode };
@@ -24,17 +27,14 @@ export default function Reader({ data, head, sidebar, children }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const ruler = useRef<RulerHandle>(null);
   const note = useRef<HTMLParagraphElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const sheet = useRef<HTMLDivElement>(null);
-  const cap = useRef<HTMLParagraphElement>(null);
   const [menu, setMenu] = useState(false);
   const [secs, setSecs] = useState(false);
   const [read, setRead] = useState(false);
   const [mute, setMute] = useState(false);
   const [big, setBig] = useState(false);
   const [tools, setTools] = useState(false);
-  const [moved, setMoved] = useState(false); // scrolled at all: the first arrow can go back to the top
   const [inside, setInside] = useState(false); // reading: the title has scrolled away
+  const [wide, setWide] = useState(false); // room for the course and the sections on either side: the bar is always there
   const [sec, setSec] = useState({ at: -1, total: 0 });
   const [away, setAway] = useState(false);
 
@@ -72,7 +72,14 @@ export default function Reader({ data, head, sidebar, children }: Props) {
       const r = d.getClientRects()[0] ?? d.getBoundingClientRect();
       const c = a.getBoundingClientRect();
       const gap = innerWidth - c.right;
-      if (gap >= 200) {
+      const edge = root.current!.querySelector(".rd-page")!.getBoundingClientRect().right;
+      const side = innerWidth - edge >= 180; // room beside the sheet: a note in the margin, in the ruler's place
+      n.classList.toggle("side", side);
+      if (side) {
+        n.style.cssText = `left:${edge + 24}px;width:${Math.min(280, innerWidth - edge - 48)}px;top:0`;
+        n.style.top = `${Math.max(8, Math.min(innerHeight - n.offsetHeight - 8, r.top - 2))}px`;
+        setAway(true);
+      } else if (gap >= 200) {
         const w = Math.min(308, gap - 48);
         n.style.cssText = `left:${c.right + 24}px;width:${w}px;top:0`;
         n.style.top = `${Math.max(8, Math.min(innerHeight - n.offsetHeight - 8, r.top - 6))}px`;
@@ -80,7 +87,7 @@ export default function Reader({ data, head, sidebar, children }: Props) {
       } else {
         const w = Math.min(290, innerWidth - 32);
         n.style.cssText = `width:${w}px;left:${Math.max(16, Math.min(innerWidth - w - 16, r.left))}px;top:0`;
-        const below = r.bottom + 10;
+        const below = d.getBoundingClientRect().bottom + 10; // under its last line, if it breaks over two
         n.style.top = `${below + n.offsetHeight < innerHeight - 8 ? below : r.top - n.offsetHeight - 10}px`;
       }
       n.setAttribute("role", "tooltip");
@@ -112,50 +119,6 @@ export default function Reader({ data, head, sidebar, children }: Props) {
     return () => undo.forEach((u) => u());
   }, [article, showNote, hideNote]);
 
-  /* ---------- enlarged figures ---------- */
-  useEffect(() => {
-    const a = root.current;
-    const box = dialog.current;
-    const s = sheet.current;
-    const c = cap.current;
-    if (!a || !box || !s || !c) return;
-    const openFig = (pic: HTMLElement) => {
-      if (box.open) return;
-      const fig = pic.closest<HTMLElement>("figure.rd-fig");
-      if (!fig) return;
-      s.replaceChildren(...[...pic.children].filter((x) => x.tagName !== "BUTTON").map((x) => x.cloneNode(true)));
-      s.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
-      c.textContent = fig.dataset.cap ?? "";
-      box.showModal();
-      play("open");
-    };
-    const pics = [...a.querySelectorAll<HTMLElement>(".rd-fig .pic")];
-    const undo = pics.map((p) => {
-      const click = () => openFig(p);
-      const key = (e: KeyboardEvent) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openFig(p);
-        }
-      };
-      p.addEventListener("click", click);
-      p.addEventListener("keydown", key);
-      return () => {
-        p.removeEventListener("click", click);
-        p.removeEventListener("keydown", key);
-      };
-    });
-    return () => undo.forEach((u) => u());
-  }, [article]);
-
-  const closeFig = useCallback(() => {
-    const box = dialog.current;
-    if (box?.open) {
-      box.close();
-      play("close");
-    }
-  }, []);
-
   /* ---------- sounds, keys and scrolling ---------- */
   useEffect(() => {
     const click = (e: MouseEvent) => {
@@ -169,7 +132,6 @@ export default function Reader({ data, head, sidebar, children }: Props) {
       if (!a) return;
       const title = root.current?.querySelector(".rd-head h1");
       const on = !!title && title.getBoundingClientRect().bottom < HEAD;
-      setMoved(scrollY > 4);
       setInside(on);
       const hs = [...a.querySelectorAll<HTMLElement>("h2")];
       let at = -1;
@@ -199,8 +161,17 @@ export default function Reader({ data, head, sidebar, children }: Props) {
   }, [data.current, hideNote, article]);
 
   useEffect(() => {
+    const room = matchMedia("(width >= 1180px)");
+    const look = () => setWide(room.matches);
+    look();
+    room.addEventListener("change", look);
+    return () => room.removeEventListener("change", look);
+  }, []);
+
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // with a picture or the search open, Escape is theirs
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
       setRead(false);
       setTools(false);
       shut();
@@ -255,13 +226,10 @@ export default function Reader({ data, head, sidebar, children }: Props) {
     read,
     big,
     mute,
-    canPrev: moved,
-    canNext: sec.at < sec.total - 1,
     onMenu: () => {
       setMenu(true);
       play("open");
     },
-    onStep: step,
     onGear: () => setTools((t) => !t),
     onRead: () => setRead((r) => !r),
     onSound: () => {
@@ -278,25 +246,23 @@ export default function Reader({ data, head, sidebar, children }: Props) {
 
   return (
     <div ref={root} className={cls} data-size={big ? LARGE_SIZE : DEFAULT_SIZE}>
-      <Top {...controls} shown={inside} />
+      <Top {...controls} shown={inside || wide} />
       <main id="main">
-        <div className="rd-grid">
-          {/* the course beside the lesson; a drawer from the bar under 1024px. Choosing a lesson closes the drawer. */}
-          <div
-            id="rd-toc"
-            className="rd-toc"
-            onClick={(e) => {
-              if (!(e.target as Element).closest("a")) return;
-              shut();
-            }}
-          >
-            {sidebar}
-          </div>
-          <div className="rd-main">
-            <Bar {...controls} />
-            {head}
-            {children}
-          </div>
+        {/* the course beside the lesson; a drawer from the bar where there's no room for it. Choosing a lesson closes the drawer. */}
+        <div
+          id="rd-toc"
+          className="rd-toc"
+          onClick={(e) => {
+            if (!(e.target as Element).closest("a")) return;
+            shut();
+          }}
+        >
+          {sidebar}
+        </div>
+        <div className="rd-page">
+          <Bar {...controls} />
+          {head}
+          {children}
         </div>
       </main>
       <div
@@ -307,24 +273,7 @@ export default function Reader({ data, head, sidebar, children }: Props) {
           shut();
         }}
       />
-      <dialog
-        ref={dialog}
-        className="rd-box"
-        aria-label="Enlarged figure"
-        onCancel={(e) => {
-          e.preventDefault();
-          closeFig();
-        }}
-        onClick={(e) => {
-          if (!(e.target as Element).closest(".rd-sheet")) closeFig();
-        }}
-      >
-        <button type="button" className="rd-exit" onClick={closeFig}>
-          Exit
-        </button>
-        <div ref={sheet} className="rd-sheet" />
-        <p ref={cap} className="rd-cap" />
-      </dialog>
+      <Lightbox root={root} lesson={data.current} />
       <Ruler ref={ruler} article={article} away={away} onJump={() => setSecs(false)} />
       {/* a tooltip only while it holds a definition */}
       <p ref={note} id="rd-note" className="rd-note" />

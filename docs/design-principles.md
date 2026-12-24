@@ -52,6 +52,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - Everything sits on one grid: menu bar, content and footer share the same edges. Nothing pokes out.
 - **One text size, and everything else is a multiple of it** (docs/design-system.md). A lesson's title and its line are centred over a wide
   picture with a hair line round it, and the text is a narrower column under that. Small text with a lot of air looks calmer than big text.
+- **Everything looks the way it does at 80% zoom:** smaller words, more air, and the room at the sides put to use. A lesson is a sheet exactly in the
+  middle of the window, with the course at the left edge and the sections at the right one. Reading mode takes both away and moves nothing.
 - On a wide screen the page is a column in the middle. Words pinned to the far left of a wide window look lost.
 - One spacing scale; consistent margins between sections.
 - No dead gaps, especially on phones.
@@ -70,8 +72,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 
 - A contents list beats a grid of cards for anything with an order: name, dotted line, minutes.
 - Order is the structure. Don't group by level or type when a sequence already exists.
-- **Beside the text, show only where you are:** the part you're in, the way back up, and what's next. A list of a hundred
-  lessons isn't a map.
+- **Beside the text, show where you are:** every part by its name, and only the one you're in open. A list of a hundred lessons isn't a
+  map. Nothing else goes there: no progress bars, counts, minutes or dotted lines.
 - Every item has the same weight. Some bold and some not reads as a mistake.
 - It scales by getting longer, never by changing shape: 10 items or 1,000.
 - One view. A switch between two layouts means we couldn't decide.
