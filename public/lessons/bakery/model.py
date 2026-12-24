@@ -5,6 +5,8 @@ NAMES = DAYS + ["per degree", "rain", "feast"]
 
 def numbers(day):
     """one day as nine numbers"""
+    if day["day"] not in DAYS:
+        raise ValueError(f"no day is called {day['day']!r}")
     return [float(day["day"] == name) for name in DAYS] + [
         float(day["temperature"]),
         float(day["rain"] == "yes"), float(day["feast"] == "yes")]

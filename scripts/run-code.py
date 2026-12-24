@@ -45,7 +45,7 @@ def lesson(slug, write):
         for f in (ROOT / "public/lessons/shop-helper").glob("*.py"):
             shutil.copy(f, room)
     # and MLOps one small bakery: a program from an earlier lesson, linked as /lessons/bakery/<file>
-    for name in set(re.findall(r"/lessons/bakery/([a-z_]+\.py)", text)):
+    for name in set(re.findall(r"/lessons/bakery/([a-z_]+\.(?:py|json))", text)):
         shutil.copy(ROOT / "public/lessons/bakery" / name, room / name)
     files, before, bad, edits, ran = {}, {}, 0, [], 0
     for i, (m, lang, meta, src) in enumerate(blocks):
