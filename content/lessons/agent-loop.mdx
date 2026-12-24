@@ -1,0 +1,189 @@
+export const meta = {
+  slug: "agent-loop",
+  title: "The agent loop",
+  line: "Asking, acting and looking, again and again, until the job is done.",
+  picture: "A circle of three steps: the model decides, your program acts, the result goes back. The way out is an answer, or a limit of six rounds.",
+  words: ["agent", "tool-call", "tool-definition"],
+  seo: "Build an AI agent loop in Python, without a framework",
+  description: "A customer has moved. An agent looks up the order, sees that it’s been posted, and says no. The loop behind it has eighteen lines. Build it and read a real run.",
+  question: "What is an agent loop?",
+  answer:
+    "A model gets a question and a few tools. As long as it asks for a tool, your program runs it and puts the result back on the pile. When it answers in words, it’s finished. The loop has a limit, so that it can’t go on for ever. That’s all that an agent is: a model, some tools and a loop.",
+  learn: [
+    "write the loop in eighteen lines",
+    "read a run step by step",
+    "put in the limit before you need it",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "lilac", title: "Look, act, look", kicker: "the agent loop" },
+};
+
+**An agent loop** lets a model go on by itself: it asks for something, sees the result, decides what’s next, and only stops when it has an answer.
+
+“I’ve moved. Please send order 1036 to 2 Hill Road, Nairobi.” That takes more than one step. Is there such an order? Has it been posted already? Only if it hasn’t can the address be changed. You could write all of that as a program with `if` and `else`. But then the next customer asks something that isn’t in it. So you let the model decide what comes next, and only write the loop, which is eighteen lines long.
+
+<Drawing name="hero" />
+
+## How you look for your keys
+
+You don’t make a plan with twelve steps. You look in your coat. Not there. So: on the kitchen table? Not there either. What you do **next** depends on what you’ve just seen.
+
+That’s what makes an <Term id="agent">agent</Term> different from an ordinary program. The way isn’t fixed beforehand. What’s fixed is what it’s allowed to do, and when it’s over.
+
+## Eighteen lines
+
+We’ve got [`tools.py`](/lessons/shop-helper/tools.py) with `find_order` from [the last lesson](/learn/ai-engineering/tool-calling). Now there’s a second tool, which **does** something.
+
+```python file=agent.py run=no mark=9-11,32-49
+import json
+
+from tools import FIND_ORDER, ORDERS, client, find_order
+
+def change_address(order, address):
+    row = ORDERS.get(order)
+    if not row:
+        return {"error": f"There's no order {order}."}
+    if row["status"] != "being packed":
+        return {"error": f"Not possible: it's already {row['status']}, "
+                         f"sent on {row['sent']}."}
+    row["address"] = address
+    return {"done": f"Order {order} now goes to {address}."}
+
+CHANGE_ADDRESS = {"type": "function", "function": {
+    "name": "change_address",
+    "description": "Change where an order goes. Only works "
+                   "while it's still being packed.",
+    "parameters": {
+        "type": "object", "required": ["order", "address"],
+        "properties": {"order": {"type": "string"},
+                       "address": {"type": "string"}}}}}
+
+TOOLS = {"find_order": find_order, "change_address": change_address}
+
+def agent(question, steps=6):
+    messages = [
+        {"role": "system", "content": "You answer customers of the shop "
+         "Lamp & Wool. Today is 14 December 2026. Look things up, don't "
+         "guess. Answer in one or two short sentences."},
+        {"role": "user", "content": question}]
+    for step in range(steps):
+        said = client.chat.completions.create(
+            model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+            messages=messages, tools=[FIND_ORDER, CHANGE_ADDRESS],
+        ).choices[0].message
+        messages.append(said)
+        if not said.tool_calls:
+            return said.content
+        for wish in said.tool_calls:
+            name, args = wish.function.name, wish.function.arguments
+            try:
+                result = TOOLS[name](**json.loads(args))
+            except (KeyError, TypeError, ValueError) as wrong:
+                result = {"error": f"that didn't work: {wrong}"}
+            print(f"  {name} {args}\n    -> {result}")
+            messages.append({"role": "tool", "tool_call_id": wish.id,
+                             "content": json.dumps(result)})
+    return "I'll pass this on to Marta."
+
+if __name__ == "__main__":
+    for question in (
+            "I've moved. Please send 1040 to 14 Quay Street, Galway.",
+            "I've moved. Please send 1036 to 2 Hill Road, Nairobi."):
+        print(question)
+        print(agent(question))
+```
+
+The loop’s from `for step in range(steps)` to the end of the function. Ask. If there’s no <Term id="tool-call">tool call</Term> in the reply, it’s finished. Otherwise run what it wants, put the result on the pile, and ask again. Many people begin with a big framework for this. Write it yourself once, and you’ll understand what every framework does.
+
+## Two customers have moved
+
+```output
+I've moved. Please send 1040 to 14 Quay Street, Galway.
+  find_order {"order":"1040"}
+    -> {'order': '1040', 'placed': '2026-12-12', 'sent': '', 'delivered':
+       '', 'status': 'being packed'}
+  change_address {"order":"1040","address":"14 Quay Street, Galway"}
+    -> {'done': 'Order 1040 now goes to 14 Quay Street, Galway.'}
+I have updated the address for order 1040 to 14 Quay Street, Galway.
+I've moved. Please send 1036 to 2 Hill Road, Nairobi.
+  find_order {"order":"1036"}
+    -> {'order': '1036', 'placed': '2026-12-07', 'sent': '2026-12-09',
+       'delivered': '', 'status': 'on its way'}
+  change_address {"order":"1036","address":"2 Hill Road, Nairobi"}
+    -> {'error': "Not possible: it's already on its way, sent on
+       2026-12-09."}
+I'm sorry, but I cannot change the delivery address for order 1036 as it
+was already sent on December 9th.
+```
+
+It all worked out. The first order was still being packed, so the address was changed. The second had already been posted, and the customer’s told so.
+
+Now read the second run again, step by step.
+
+<Drawing name="run" />
+
+After the second step it already said there: *on its way*. And on the <Term id="tool-definition">card</Term> for `change_address` it says that it only works while the order’s being packed. It tried all the same.
+
+Nothing happened, **because the function looks for itself** (it’s in the marked lines at the top). If the check had only been on the card, a parcel in the system would now have an address that it’ll never get to. That’s the most important sentence about agents: the model may want anything, and the tool decides whether it’s possible.
+
+## How does it stop?
+
+<Drawing name="ends" />
+
+Six rounds, and then a person takes over. With us, two or three were always enough. If somebody needs six, something’s wrong: a tool that never gives a proper answer, or a question that nobody can answer.
+
+And if something breaks, it doesn’t fall over. It reads “that didn’t work”, together with the reason, and can try something else. Not every error is the end. But every one of them should be in [the trace](/learn/ai-engineering/tracing).
+
+## Not everything needs an agent
+
+If you know the steps, write them down. “Take the order number from the email, look it up, answer with this text” is three lines of ordinary code with [one form](/learn/ai-engineering/structured-output) in the middle. It’s quicker, it’s cheaper, and it does the same every time.
+
+An agent’s worth it if the way is **different** each time, and if a wrong step isn’t a disaster. With each step a little can go wrong, and [it adds up](/learn/ai/compounding-errors). So keep the way short.
+
+## Where AI uses it
+
+Programs that write code do exactly this: read a file, change it, run the tests, read what went wrong, and change it again. The loop’s the same as yours. What’s different is the tools, and everything that’s been built [around it](/learn/ai-engineering/agent-harness): limits, notes, a way back.
+
+If you understand these eighteen lines, you can read any of them.
+
+## Where it goes wrong
+
+It goes round in circles. It calls `find_order` with the same number three times, because it doesn’t like the answer. Compare each call with the last one, and if it’s the same, tell it so.
+
+It’s finished too early. “I’ll look into that for you!” That’s an answer in words, so the loop stops, and nothing’s been done. In the instructions: “First do it, then say that you’ve done it.”
+
+The pile gets too high. Every result goes along in every round. If a tool returns a whole table, the third round costs ten times the first. So return [only what’s needed](/learn/ai-engineering/context-engineering), and never the whole table.
+
+And it does two things at once. Many models send several wishes in one go. Our loop handles that, one after the other. If the second one depends on the first, that’s just as well.
+
+Our agent can now do two things in this shop. Next week somebody wants the same two in the calendar app, and in the tool that Marta uses for email. Write everything again three times?
+
+## Your turn
+
+<Try>
+How many calls to the model does a run need in which it uses three tools one after the other? And if it asks for all three in one go?
+
+<Answer>
+One after the other: **4**, three with a wish and one with the answer. All in one go: **2**. That’s why it’s quicker if things that don’t depend on each other are done together.
+</Answer>
+</Try>
+
+<Try>
+Add a limit on time: after 60 seconds it should stop, no matter how many rounds it’s done.
+
+<Answer>
+Before the loop, `start = time.time()`. As the first line **in** the loop, `if time.time() - start > 60: break`. That way it isn’t cut off in the middle of a tool, and comes to the last line, where Marta takes over.
+</Answer>
+</Try>
+
+<Try>
+Which of these needs an agent? (a) Translate every new product text into Spanish. (b) Find out why a customer’s been charged twice. (c) Send everybody their bill on the first of the month.
+
+<Answer>
+Only **(b)**. There it depends on what you find: two orders, a cancelled one, a mistake by the bank? (a) is one call for each text. (c) doesn’t need a model at all, and nobody wants any surprises there.
+</Answer>
+</Try>

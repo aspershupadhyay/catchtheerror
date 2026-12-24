@@ -1,186 +1,167 @@
 export const meta = {
   slug: "monitoring-a-model",
-  title: "Monitoring",
-  line: "Counting what goes into a live model and what comes out, to notice when it slips.",
-  picture: "The car still runs and the speed looks normal. One light says something needs looking at before the engine stops.",
-  words: ["monitoring", "metric", "histogram", "prometheus", "drift", "kl-divergence", "alert", "retraining"],
-  seo: "How to monitor a model once it’s live",
-  description:
-    "Add counters to a live model, measure how far today’s input is from what it learned on, and set an alarm that rings early and not for nothing.",
-  question: "How do you notice a model getting worse after launch?",
+  title: "Monitoring a model",
+  line: "Noticing that a model has become worse although nothing about it has changed.",
+  picture: "Ten weeks of a bread model. For five it’s a little too low. Then another baker opens across the street, and there are ten loaves too many every day.",
+  words: ["metric", "prometheus", "drift", "retraining", "alert", "monitoring"],
+  seo: "Model monitoring: notice drift before your customers do",
+  description: "Every light is green, and ten loaves are thrown away every day. Work out how much wobble is normal, and let a bell ring in the first bad week.",
+  question: "How do you monitor a machine learning model?",
   answer:
-    "Not from errors or speed, because those stay normal. Keep count of what people send in, and compare it with what the model learned from. When the two move apart by more than chance can explain, somebody looks. If you can check answers against what really happened, do that too.",
+    "Watch three things: does it run, is what comes in still like what it learned from, and is what it says still right? Work out first how much the numbers wobble when nothing’s wrong. Set the bell just above that, so that it seldom rings for nothing. Keep the sign as well: always too many is worse than now and then.",
   learn: [
-    "add counters to a model that anybody can read",
-    "measure how far today’s input is from the training data",
-    "set an alarm that doesn’t ring for nothing",
+    "say what a green light doesn’t tell you",
+    "work out how much wobble is normal",
+    "decide between waiting, mending and training again",
   ],
   template: "build",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 9,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "decay", tone: "sky", title: "Monitoring", kicker: "all green, and getting worse" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "rose", title: "Nothing’s changed", kicker: "monitoring a model" },
 };
 
-When a program breaks you find out. When a model goes out of date it carries on answering, just as fast and with no errors, and the answers get worse. **Monitoring** is how you notice: you count what goes into a live model and what comes out, and somebody is told when the counts stop looking normal.
+**Monitoring** a model means watching whether what it says is still right. If a program breaks, you hear about it. If a model goes out of date, it carries on answering, as quickly and politely as ever.
 
-## Count what goes in and what comes out
+At the beginning of October another baker opens across the street from Nina’s sister. Nobody tells the model. It says 127 loaves for Saturday, as always. In the evening there are twelve left over. “A bad day”, they say on the first evening, and on the second. By the third week nearly two hundred loaves have gone into the bin. You’ll build a bell that rings in the very first week.
 
-Here’s a small model with counters on it. It learned from [1,280 dinosaur names](/lessons/dinosaurs.txt), and when you give it a name it says how much like a dinosaur it sounds. It averages its own surprise over the letters (its [loss](/learn/deep-learning/loss)), so a low number means “sounds like a dinosaur to me”. The counters come from a library called `prometheus_client`. A `Counter` only goes up. A `Histogram` sorts values into ranges, here by how long an answer took.
+<Drawing name="hero" />
 
-```python file=service.py mark=11-13
-from collections import Counter as Count
-from math import log
-from prometheus_client import Counter, Histogram
+## All lights are green
 
-after = {}
-for name in open("dinosaurs.txt").read().split():
-    text = ".." + name + "."
-    for i in range(2, len(text)):
-        after.setdefault(text[i - 2:i], Count())[text[i]] += 1
+Like every server, Nina’s has a page with lights.
 
-failed = Counter("failed", "Names we couldn't answer")
-took = Histogram("took_seconds", "Time to answer", buckets=[.001, .1])
-typed = Counter("typed", "Letters people typed", ["letter"])
+<Drawing name="green" />
 
-@took.time()
-@failed.count_exceptions()
-def surprise(name):
-    for letter in name:
-        typed.labels(letter).inc()
-    text, costs = ".." + name + ".", []
-    for i in range(2, len(text)):
-        row = after.get(text[i - 2:i], Count())
-        costs.append(-log((row[text[i]] + 1) / (row.total() + 27)))
-    return sum(costs) / len(costs)
-```
+The first two are easy to measure, and that’s why everybody measures them. Such a number, taken again and again, is called a <Term id="metric">metric</Term>. A program like <Term id="prometheus">Prometheus</Term> collects them every few seconds and draws the curves.
 
-```python file=look.py
-from prometheus_client import generate_latest
-from service import surprise
+But the model’s file hasn’t changed by a single letter. **The world in front of the door has.** That’s called <Term id="drift">drift</Term>. No server in the world can see that, unless you compare what it said with what happened afterwards.
 
-for name in ["triceratops", "velociraptor", "mammuthus"]:
-    print(f"{name}: {surprise(name):.2f}")
+## How much is normal?
 
-wanted = ("failed_total", "took_seconds_count",
-          'took_seconds_bucket{le="0.001"}',
-          'typed_total{letter="t"}')
-for line in generate_latest().decode().splitlines():
-    if line.startswith(wanted):
-        print(line)
-```
+If your scales say 300 grams more this morning, you don’t go to the doctor. You know that they wobble by a kilo. If it’s five kilos, you go.
 
-```output
-triceratops: 1.46
-velociraptor: 1.86
-mammuthus: 2.42
-failed_total 0.0
-took_seconds_bucket{le="0.001"} 3.0
-took_seconds_count 3.0
-typed_total{letter="t"} 4.0
-```
+The bread model is never exactly right. So before you hang up a bell, you have to know how much it wobbles **when nothing’s wrong**. We take the last 90 quiet days, put 1,000 make-believe weeks together from them, and look: how far out was a week at the very most, in 99 out of 100?
 
-A mammoth isn’t a dinosaur, and it gets the highest score of the three. The lines under it are for a page called `/metrics`: nothing failed, three were asked, and all three took less than a thousandth of a second. A program called **Prometheus** reads that page every few seconds, keeps the history, and rings somebody when a number goes where it shouldn’t. The last counter is the one most people leave out. It counts what came in.
-
-## Every chart can be green while the model gets worse
-
-We made up three weeks of visitors, 200 a day, typing real names. For the first week they all want dinosaurs. From day 8, the share who want some other animal grows by a tenth every day: one in ten on day 8, two in ten on day 9, and everybody by day 17.
-
-<LineChart
-  label="How surprised our model was by what people typed"
-  data={[[1, 1.87], [2, 1.97], [3, 1.86], [4, 1.87], [5, 1.86], [6, 1.9], [7, 1.86], [8, 1.96], [9, 2.05], [10, 2.09], [11, 2.15], [12, 2.35], [13, 2.38], [14, 2.4], [15, 2.49], [16, 2.53], [17, 2.72], [18, 2.68], [19, 2.63], [20, 2.66], [21, 2.68]]}
-  x="day"
-  y="surprise"
-  from={1.6}
-  to={2.8}
-  note={{ at: 8, text: "The change starts" }}
-  caption="Lower is better. The model’s file hasn’t changed by a single byte. The people in front of it have."
-/>
-
-Not one request failed, on any day, and each took about 85 millionths of a second. If errors and speed are the two charts on your wall, everything looks fine for as long as you care to watch. It’s natural to think that a model that was accurate at launch is accurate now, because the file is the same. But the score you measured was for the questions people asked back then.
-
-We could draw that chart because this model can mark its own work: the name you type is also the right answer. Most can’t. If yours decides who gets a loan, you find out whether it was right in a year or two. So you watch the input, and check if what’s coming in still looks like what it learned from.
-
-## Measure drift: how far from normal is today?
-
-When what comes in moves away from what the model learned from, it’s called **data drift**. [KL divergence](/learn/maths/kl-divergence) is one way to put a number on it: it says how much it costs to believe one set of chances when another is true. Here we believe the letters in our dinosaur list, and the truth is whatever people typed today.
-
-```python file=drift.py
-from collections import Counter
-from math import log2
-
-usual = open("dinosaurs.txt").read().split()
-
-def shares(names):
-    seen = Counter("".join(names))
-    return {c: (seen[c] + 1) / (seen.total() + 26)
-            for c in "abcdefghijklmnopqrstuvwxyz"}
-
-learned = shares(usual)
-
-def drift(names):
-    today = shares(names)
-    return sum(p * log2(p / learned[c]) for c, p in today.items())
-```
-
-It’s never exactly zero. Two hundred names won’t have the same letters as 1,280, even on a quiet day. So before you can ring a bell you need to know how much it wobbles when nothing’s wrong. You can find out by drawing 200 of the usual names, 500 times over. The other animals are in [animals.txt](/lessons/animals.txt), 90,331 of them from the Paleobiology Database.
-
-```python file=days.py mark=6-8
+```python file=watch.py mark=25-29,36
+import csv
+import json
 import random
-from drift import drift, usual
 
-others = open("animals.txt").read().split()
+from model import predict
+
+def read(name):
+    with open(name) as file:
+        return list(csv.DictReader(file))
+
+with open("model.json") as file:
+    model = json.load(file)
+
+def misses(days):  # above 0: too many loaves
+    return [predict(model, day) - float(day["sold"]) for day in days]
+
+def average(numbers):
+    return sum(numbers) / len(numbers)
+
+# how far off is a week when nothing's wrong?
 random.seed(1)
-calm = sorted(drift(random.choices(usual, k=200))
-              for _ in range(500))
-limit = calm[494]      # 99 quiet days in 100 stay under this
-print(f"limit {limit:.3f}")
+usual = misses(read("bakery.csv")[-90:])
+weeks = sorted(abs(average(random.choices(usual, k=6)))
+               for _ in range(1000))
+limit = weeks[989]  # 99 quiet weeks in 100 stay below this
+print(f"a quiet week is out by up to {limit:.1f} loaves")
 
-for day in range(1, 22):
-    mix = max(0, day - 7) / 10     # from day 8, one more in ten
-    today = [random.choice(others if random.random() < mix
-                           else usual) for _ in range(200)]
-    if day % 4 == 1:
-        now = drift(today)
-        print(f"day {day}: {now:.3f}", "ALARM" * (now > limit))
+autumn = read("autumn.csv")
+off = misses(autumn)
+for end in range(6, len(autumn) + 1, 6):
+    week = average(off[end - 6:end])
+    bell = "  <- ring" if abs(week) > limit else ""
+    print(f"{autumn[end - 1]['date']}  {week:+5.1f}{bell}")
 ```
 
 ```output
-limit 0.013
-day 1: 0.011
-day 5: 0.007
-day 9: 0.014 ALARM
-day 13: 0.053 ALARM
-day 17: 0.111 ALARM
-day 21: 0.118 ALARM
+a quiet week is out by up to 7.2 loaves
+2026-09-06   -3.9
+2026-09-13   -3.2
+2026-09-20   -3.4
+2026-09-27   -3.7
+2026-10-04   -5.6
+2026-10-11  +10.3  <- ring
+2026-10-18  +10.3  <- ring
+2026-10-25  +10.3  <- ring
+2026-11-01  +17.6  <- ring
+2026-11-08  +14.2  <- ring
 ```
 
-It rings on day 9, with eight visitors in ten still asking for dinosaurs. How early you hear about it depends on how many names you look at each time:
+(You need [`model.py`](/lessons/bakery/model.py), [`model.json`](/lessons/bakery/model.json), [bakery.csv](/lessons/bakery.csv) and [autumn.csv](/lessons/autumn.csv), the made-up autumn.)
 
-<Knob
-  label="How many names do you need before you believe it?"
-  knob="Names in each check"
-  start={0}
-  stops={[
-    { at: "20", data: [[1, 0.078], [2, 0.06], [3, 0.055], [4, 0.059], [5, 0.046], [6, 0.062], [7, 0.031], [8, 0.048], [9, 0.07], [10, 0.062], [11, 0.095], [12, 0.071], [13, 0.12], [14, 0.108], [15, 0.132], [16, 0.148], [17, 0.137], [18, 0.134], [19, 0.167], [20, 0.215], [21, 0.132]], says: "Too few. The line’s so jumpy that anything under 0.128 could be chance, and the alarm doesn’t ring until day 15. By then most visitors have changed." },
-    { at: "50", data: [[1, 0.021], [2, 0.028], [3, 0.025], [4, 0.028], [5, 0.027], [6, 0.025], [7, 0.03], [8, 0.025], [9, 0.035], [10, 0.055], [11, 0.031], [12, 0.041], [13, 0.087], [14, 0.038], [15, 0.1], [16, 0.109], [17, 0.15], [18, 0.156], [19, 0.131], [20, 0.163], [21, 0.136]], says: "The alarm’s at 0.055 and first rings on day 13. Then it goes quiet for a day, which is how alarms get ignored." },
-    { at: "200", data: [[1, 0.011], [2, 0.009], [3, 0.008], [4, 0.008], [5, 0.007], [6, 0.006], [7, 0.008], [8, 0.005], [9, 0.014], [10, 0.012], [11, 0.015], [12, 0.04], [13, 0.053], [14, 0.047], [15, 0.065], [16, 0.075], [17, 0.111], [18, 0.101], [19, 0.108], [20, 0.117], [21, 0.118]], says: "The alarm’s at 0.013. It rings on day 9, when two visitors in ten have changed, and every day from day 11." },
-    { at: "1,000", data: [[1, 0.002], [2, 0.001], [3, 0.001], [4, 0.002], [5, 0.001], [6, 0.002], [7, 0.001], [8, 0.002], [9, 0.005], [10, 0.018], [11, 0.022], [12, 0.024], [13, 0.044], [14, 0.06], [15, 0.064], [16, 0.085], [17, 0.122], [18, 0.113], [19, 0.126], [20, 0.118], [21, 0.121]], says: "Flat as a table while nothing’s wrong, so the alarm can sit at 0.003. It rings on day 9 and never stops." },
-  ]}
-  x="day"
-  y="drift"
-  from={0}
-  to={0.3}
-  caption="The same three weeks each time. The change starts on day 8. With few names in a check, chance alone makes the letters look different."
-/>
+Up to 7.2 loaves is a quiet week. The baker across the street opened on 6 October. On 11 October, at the end of the **first** week, the bell rings.
 
-## What to do when the alarm rings
+## The sign counts
 
-An alarm says that the input has changed. It doesn’t say that the answers have got worse, so don’t start with the charts. Open the last twenty things people sent and read them. It takes two minutes, and most of the time you’ll see it: another language, a new product, a form that’s started sending everything in capitals.
+Look at how `misses` works it out. It doesn’t throw away the minus. Ten too many on one day and ten too few on the next is bad luck, and on average it’s zero. Ten too many **every** day is a message.
 
-The shape of the change helps. Suppose drift has been flat for months, and at 14:00 today it jumped to ten times normal, in one step, and stayed there. Crowds change over days. A clean step at one moment is nearly always a machine: an app update, a field that’s suddenly empty, metres turned into feet. Look at what was released at 14:00, and fix that. Retrain only if the change is real and looks like lasting, or you might teach your model one strange month.
+There’s even a second message in it, a quiet one. In September it’s always 3 or 4 too few. That’s not enough for the bell. The shop’s been growing a little, and the model hasn’t noticed. You see something like that only if you look at the picture now and then, and not just wait for the ringing.
 
-To do any of this you need a sample of what came in, with the model’s version next to it. If people type anything private, say that you keep it, strip out what you don’t need, and delete it on a date.
+## If you don’t know what was right
 
-An alarm can tell you that a model needs replacing, and then the work starts. It means a new file, a new image and a new release, with people using the old one the whole time, and a way back if the new one turns out worse. You’ve seen each of those on its own, and never yet all in one go.
+With bread, you know in the evening. With a loan, you know in three years. Then you can’t compare, and you look at **what comes in**: are the questions still like those it learned from? Suddenly many more rainy days, a new word for Saturday, customers from another country. That doesn’t prove that it’s wrong. But it’s a reason to have a look.
+
+And you look at **what comes out**. If the model suddenly says “no” twice as often, something’s happened, on one side or the other.
+
+## The bell rings. What now?
+
+First **find out what it is**. Is the till broken, or is it raining all the time? Somebody has to go there and look out of the window. In our case, they’d see it straight away.
+
+“Then we’ll train it again!” Yes, but on what?
+
+<Drawing name="again" />
+
+If you train it on **all** the days, nothing gets better at all. There are more than 600 days in there from the time when there was no other baker, and only 18 from after that. The old days win. If you train on the new days alone, it’s twice as good. But 18 days haven’t got a [feast](/learn/mlops/versioning-data) in them.
+
+So <Term id="retraining">training again</Term> isn’t a button that you press. Here the smallest step was the best one: the old model, and 12 percent off everything. It still knows what Christmas is, and it gets you through the winter until there are enough new days.
+
+## A bell that people listen to
+
+Who hears it, and what should they do? If the answer’s “everybody” and “have a look”, nobody will do anything.
+
+An <Term id="alert">alert</Term> needs one name, one sentence that says what’s wrong, and one that says what to do first. “Too many loaves: +10 a day since Tuesday. Ask in the shop, then set `live` back.” And it shouldn’t ring more than about once a month. If it does, make it less strict or mend the cause. A bell that rings every day is wallpaper.
+
+## Where it goes wrong
+
+Nobody writes down what the model said. Then you can’t compare anything afterwards. Keep every answer, with the date and [the version of the model](/learn/mlops/storing-models).
+
+The model changes its own exam. If it says 90, they bake 90, and more than 90 can’t be sold. In the table it then says “90 sold”, and the model feels that it was right. Write down as well **when the bread ran out**.
+
+You look at the average of all forty shops. One’s got a competitor, and 39 haven’t. On average, it can’t be seen. Look at each one by itself.
+
+And somebody trains automatically, every night, on whatever comes in. Then the model also learns every night from the broken till. Between training and shop there have to be the same tests as always.
+
+You’ve now got everything: data, checks, steps, tests, a box, a door, a shelf, copies, and somebody who’s watching. One last time, all together.
+
+## Your turn
+
+<Try>
+In one week the model is out by +8, −9, +7, −8, +10 and −7 loaves. What’s the average with the sign, and what is it without? Does the bell ring?
+
+<Answer>
+With the sign: 1 ÷ 6 = **0.2**, so it doesn’t ring. Without it: 49 ÷ 6 = **8.2**. It isn’t leaning to one side, but it’s wobbling more than usual. A second bell for that, on the number without the sign, would be a good idea.
+</Answer>
+</Try>
+
+<Try>
+You make 1,000 quiet weeks and take the line that 99 in 100 stay below. How often does the bell ring in a year for nothing?
+
+<Answer>
+In about one week in a hundred, so roughly **once every two years**. That’s fine for one shop. With forty shops it’d be 20 false alarms a year. Then you’d want 999 in 1,000.
+</Answer>
+</Try>
+
+<Try>
+A model sorts applications. You notice after four months that it’s inviting fewer and fewer people over 50. Which of the three questions would have shown that earlier?
+
+<Answer>
+**“Is what comes out as usual?”**, looked at group by group. It ran, and it was quick. Whether it was “right” nobody could say, because you never hear about those who weren’t invited. That’s why you have to count such things from the very first day.
+</Answer>
+</Try>

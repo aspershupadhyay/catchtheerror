@@ -1,0 +1,176 @@
+export const meta = {
+  slug: "tool-calling",
+  title: "Tool calling",
+  line: "Letting a model ask your program to look something up or do something.",
+  picture: "The model writes a note: find order 1031. Your program looks it up in the table and passes the row back, and only then does the model answer the customer.",
+  words: ["tool-definition", "tool-call", "json"],
+  seo: "LLM tool calling in Python, step by step",
+  description: "“Where’s my order 1031?” No model can know that. Give it a function, see what it really sends back, and why the description matters more than the code.",
+  question: "How does tool calling (function calling) work?",
+  answer:
+    "You send the model a list of functions with names, descriptions and the values that they need. If it wants one, it answers with a form and not with text: the name and the values. Your program runs the function, sends the result back, and the model writes its answer from that. The model never runs anything itself.",
+  learn: [
+    "describe a function so that a model can use it",
+    "follow a call from the question to the answer",
+    "write errors that the model can work with",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "lilac", title: "find_order", kicker: "tool calling" },
+};
+
+**Tool calling** means that a model can ask your program to do something: look up an order, work out a price, change an address. It gets the result and goes on from there.
+
+“Where’s my order 1031?” That isn’t on any help page. It’s in a table that’s different every hour. A model without access to it has two choices: say “I don’t know”, or [make up a date](/learn/ai/why-models-make-things-up). You’ll give it a third one. For that you need a function of ten lines, a short description, and one round trip more.
+
+<Drawing name="hero" />
+
+## Somebody who may only pass notes
+
+The model can’t open your table. It can only write. [In the first course](/learn/ai/agent-tools) we compared it to somebody behind a hatch who passes out notes.
+
+Now you’re the one outside. You’ll write the list of what may be asked for, read the notes, and decide whether to do what’s on them.
+
+## A card for the function
+
+The function itself is ordinary Python. What’s new is a **card** to go with it, which the model gets to read.
+
+<Drawing name="one-card" />
+
+That’s the <Term id="tool-definition">tool definition</Term>. Write it as if you were explaining the job to somebody new. “Look up one order: where it is and when it was sent.” If it only said “order function”, the model wouldn’t know when to take it, and you’d get either nothing or a call for every “hello”.
+
+<Drawing name="errors" />
+
+The same goes for what comes **back**. If something isn’t right, the model has to be able to do something with it. So don’t send an error code. Send a sentence that says what would be right.
+
+## The whole round trip
+
+```python file=tools.py run=no mark=11-17,19-27,41,43,46-47
+import csv
+import json
+
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+
+with open("shop/orders.csv", encoding="utf8") as file:
+    ORDERS = {row["order"]: row for row in csv.DictReader(file)}
+
+def find_order(order):
+    row = ORDERS.get(order.strip("# "))
+    if not row:
+        return {"error": f"There's no order {order}. "
+                         "The number has four digits, such as 1031."}
+    return {name: row[name] for name in
+            ("order", "placed", "sent", "delivered", "status")}
+
+FIND_ORDER = {"type": "function", "function": {
+    "name": "find_order",
+    "description": "Look up one order: where it is and when it was sent.",
+    "parameters": {
+        "type": "object", "required": ["order"],
+        "properties": {"order": {
+            "type": "string",
+            "description": "the four-digit order number"}}}}}
+
+if __name__ == "__main__":
+    messages = [
+        {"role": "system", "content": "You answer customers of a shop. Look "
+         "things up, don't guess. Answer in one sentence."},
+        {"role": "user", "content": "Where is my order 1031?"}]
+
+    def ask():
+        return client.chat.completions.create(
+            model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+            messages=messages, tools=[FIND_ORDER]).choices[0].message
+
+    said = ask()
+    wish = said.tool_calls[0]
+    print("it wants:", wish.function.name, wish.function.arguments)
+
+    result = find_order(**json.loads(wish.function.arguments))
+    print("we found:", result)
+
+    messages += [said, {"role": "tool", "tool_call_id": wish.id,
+                        "content": json.dumps(result)}]
+    print("it says: ", ask().content)
+```
+
+```output
+it wants: find_order {"order":"1031"}
+we found: {'order': '1031', 'placed': '2026-11-27', 'sent': '2026-12-02', 'delivered': '', 'status': 'late'}
+it says:  Your order 1031 was sent on December 2nd, 2026.
+```
+
+(It uses [the shop’s orders](/lessons/shop.zip).) Look at the first line of the output. That’s a <Term id="tool-call">tool call</Term>, and it’s all that the model sent: a name and a little <Term id="json">JSON</Term>. It hasn’t looked up anything, and it hasn’t run anything. It’s filled in a form.
+
+Then comes **your** part. Your program reads the name, calls the function, and puts two notes on [the pile](/learn/ai-engineering/messages-and-roles): what the model wanted, and what came out. (`tool_call_id` says which answer belongs to which question, since there may be several.) Then you ask again, and now it can write.
+
+So a question costs two calls to the model. With us it was about 20 seconds in place of 10.
+
+## It chooses for itself
+
+We gave it five more questions, without changing anything.
+
+“Where’s my parcel?”, with no number. It called **nothing** and asked: “Please provide your four-digit order number.” It had understood that from the card.
+
+“Which of my orders 1024 and 1031 has arrived?” It called the function **twice** and compared.
+
+“Where’s order 9999?” It got our sentence with the error and told the customer: “Order 9999 does not exist in our system; please ask the customer to verify their order number.” Do you notice something? It passed on **our** words, which were meant for it, to the customer. In our first version the error said “Ask the customer to check the number.” Write such messages so that they do no harm if somebody else reads them.
+
+## What’s a good tool?
+
+**It does one thing.** `find_order` and `change_address` are better than one `orders` with a switch.
+
+**It says too little rather than too much.** Our function returns five values and not the whole row. The name and the email address aren’t needed for this question. What the model hasn’t got, it [can’t give away](/learn/ai-engineering/permissions-for-agents).
+
+**There aren’t many.** With five tools the model hardly ever picks the wrong one. With fifty it does, and all fifty cards are sent along every time.
+
+**The rules are inside.** “Only while it’s being packed” belongs into the function. On the card it’s a hint, and in the function it’s a lock.
+
+## Where AI uses it
+
+Behind every “I’ll just look that up” there’s a call like this. When a chatbot does sums, it calls a calculator, and when it knows today’s weather, it’s asked a weather service. Even the [forms](/learn/ai-engineering/structured-output) from a few lessons ago are the same mechanism.
+
+So that not every app has to write its own card for the same calendar, there’s a common standard, [MCP](/learn/ai-engineering/mcp).
+
+## Where it goes wrong
+
+The values are made up. The customer says “the lamp”, and the model calls with `order: "1234"`. Check **every** value in the function, as if a stranger had typed it in, because that’s just what happened.
+
+It says it did something and never called anything. “I’ve cancelled your order.” Whether something’s happened is in your log, and not in the answer.
+
+It calls the same thing again and again. If the function doesn’t give it anything new, it tries once more. Count the calls, and stop after a few.
+
+And two tools that sound alike. `search_orders` and `find_order`: which one? If you’d have to think about it, so does the model.
+
+One call, one answer. But moving house takes two steps: look first, then change. Who decides when it’s finished?
+
+## Your turn
+
+<Try>
+Write the card for a function `price(product)` that returns the price of a product by its number, such as L02.
+
+<Answer>
+Name: `price`. Description: “The price of one product in euros. Use it whenever somebody asks what something costs.” One value, `product`: “the product number: one letter and two digits, such as L02”. The example in it helps more than any explanation.
+</Answer>
+</Try>
+
+<Try>
+A customer writes: “Cancel order 1012.” The model calls `cancel("1012")`. The order belongs to somebody else. Where should that have been stopped?
+
+<Answer>
+**In the function.** It has to know who’s logged in, and compare. The model can’t know that, and you mustn’t ask it to. The customer’s name comes from [the login](/learn/ai-engineering/permissions-for-agents) and never from the conversation.
+</Answer>
+</Try>
+
+<Try>
+What does the model do if the result is `{"status": "late"}` and nothing else? What would be better?
+
+<Answer>
+It’ll say “It’s late”, and probably **make up** how much or why. Better: `{"status": "late", "sent": "2026-12-02", "normal": "6 to 8 days", "what_now": "we’re asking the post office"}`. Give it what a good colleague would want to know.
+</Answer>
+</Try>

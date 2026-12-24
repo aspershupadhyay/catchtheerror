@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bakery
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: bakery}
+  template:
+    metadata:
+      labels: {app: bakery}
+    spec:
+      containers:
+        - name: api
+          image: bakery-api:2
+          ports: [{containerPort: 8000}]
+          readinessProbe:  # no questions until this answers
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 2
+          lifecycle:       # five more seconds, for the last questions
+            preStop: {sleep: {seconds: 5}}
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {memory: 192Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bakery
+spec:
+  type: NodePort
+  selector: {app: bakery}
+  ports: [{port: 80, targetPort: 8000, nodePort: 30080}]
