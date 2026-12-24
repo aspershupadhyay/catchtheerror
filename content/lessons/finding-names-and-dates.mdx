@@ -1,0 +1,235 @@
+export const meta = {
+  slug: "finding-names-and-dates",
+  title: "Named entity recognition",
+  line: "Marking who, where, when and how much in a text.",
+  picture: "A landlord’s letter with the names, the address, the dates and the new rent marked in four colours.",
+  words: ["regular-expression", "named-entity-recognition", "precision", "recall", "structured-output"],
+  seo: "Named entity recognition (NER) explained and built in Python",
+  description: "Pull the names, places, dates and sums out of a landlord’s letter: with patterns, with a small tagger you train yourself, and with a chat model and a form.",
+  question: "What is named entity recognition?",
+  answer:
+    "It marks the parts of a text that name something: people, places, dates, sums of money. A model gives each word a tag that says whether it starts such a name, continues one or is outside. For things with a fixed form, such as sums, a pattern is often enough. A chat model can fill in a form, but it may invent things.",
+  learn: [
+    "choose between a pattern, a tagger and a form",
+    "train a tagger on made-up letters",
+    "mark one fairly: whole names or nothing",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  short: "Names and dates",
+  cover: { art: "page", tone: "butter", title: "Who, where, when", kicker: "named entity recognition" },
+};
+
+**Named entity recognition** marks the parts of a text that name something: who, where, when, how much. It turns a letter that somebody has to read into fields that a program can use.
+
+Banks, hospitals and landlords get thousands of letters a day, and nearly every one is about a person, a date and a sum. You’ll pull those out of one letter in three ways: with patterns, with a tagger that you train yourself in a few seconds, and with a chat model that fills in a form.
+
+<Drawing name="hero" />
+
+## Where a pattern will do
+
+Some things always look alike. A sum in this letter is a £ with digits behind it, and a date is a number, a month and perhaps a year. A pattern for text is called a <Term id="regular-expression">regular expression</Term>.
+
+```python file=patterns.py mark=9
+import re
+
+letter = ("Dear Ms Okafor, the rent for 14 Mill Lane goes up to £950 "
+          "on 1 May 2027. Please call Tom May before Friday.")
+months = ("January|February|March|April|May|June|July|August|"
+          "September|October|November|December")
+print(re.findall(r"£\d[\d,]*", letter))
+print(re.findall(rf"\d{{1,2}} (?:{months})(?: \d{{4}})?", letter))
+print(re.findall(r"[A-Z]\w+ [A-Z]\w+", letter))
+```
+
+```output
+['£950']
+['1 May 2027']
+['Dear Ms', 'Mill Lane', 'Tom May']
+```
+
+The first two are perfect, and they’ll be just as good on a million letters. (The first one misses 950 €, so look at how people really write.) The last pattern tries names: two words in a row that begin with a capital. It finds “Dear Ms” and “Mill Lane”, and for “Ms Okafor” it comes too late.
+
+Names have no fixed form. Anything can be a name.
+
+<Drawing name="may" />
+
+## A tag for each word
+
+To tell the three apart you have to look at the neighbours. So give the job to a model that reads, and let it put a tag on every word.
+
+<Drawing name="tags" />
+
+B means that a name begins here, I that it goes on, and O that the word is outside. You need the B and the I because two names can stand side by side. This is <Term id="named-entity-recognition">named entity recognition</Term>, or NER, and it’s nothing but a choice between a few kinds, made for every word.
+
+## Make your own examples
+
+A tagger learns from texts in which somebody has marked the names. We don’t have any. But we can write a few sentences with gaps, and fill them in at random. Then we know every tag, because we put it there.
+
+```python file=letters.py
+import random
+
+pick = random.Random(0).choice
+number = random.Random(0).randint
+first = "Ana Ben Chen Dina Grace Kofi Mei Omar Priya April June Will"
+last = "Adeyemi Costa Haddad Ito Jensen Patel Rossi Walker March May"
+street = "Oak Church Station River Garden High Bridge Park"
+month = "January February March April May June July August"
+day = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday"
+
+make = {
+    "WHO": [lambda: f"{pick(first.split())} {pick(last.split())}",
+            lambda: f"{pick(['Ms', 'Mr', 'Dr'])} {pick(last.split())}",
+            lambda: pick(first.split())],
+    "WHERE": [lambda: f"{number(1, 99)} {pick(street.split())} "
+                      + pick(["Lane", "Street", "Road", "Avenue"])],
+    "WHEN": [lambda: f"{number(1, 28)} {pick(month.split())}",
+             lambda: f"{number(1, 28)} {pick(month.split())} 2027",
+             lambda: pick(day.split())]}
+lines = """Dear WHO , the rent for WHERE goes up on WHEN .
+Please call WHO before WHEN .
+WHO will visit you at WHERE on WHEN .
+We may be able to repair the roof by WHEN .
+WHO and WHO moved to WHERE in spring .
+On WHEN the water will be turned off in WHERE .
+You will find WHO in the office every WHEN .
+Yours , WHO
+The garden may be used by everybody .""".split("\n")
+
+def letter():
+    words, tags = [], []
+    for word in pick(lines).split():
+        new = pick(make[word])().split() if word in make else [word]
+        words += new
+        tags += (["B-" + word] + ["I-" + word] * (len(new) - 1)
+                 if word in make else ["O"])
+    return words, tags
+
+if __name__ == "__main__":
+    print(*[f"{word}/{tag}" for word, tag in zip(*letter())][:7])
+```
+
+```output
+You/O will/O find/O Ms/B-WHO Jensen/I-WHO in/O the/O
+```
+
+## Train the tagger
+
+BERT, a model that has read a great deal of English, turns each word into 768 numbers that [depend on the words around it](/learn/nlp/embeddings). So “May” after “Tom” gets another list than “May” after “in”. We leave BERT as it is, and train a single layer on top that picks one of seven tags.
+
+```python file=tagger.py after=letters.py mark=24
+import re
+import torch
+from transformers import AutoModel, AutoTokenizer
+from letters import letter
+
+cut = AutoTokenizer.from_pretrained("bert-base-uncased")
+bert = AutoModel.from_pretrained("bert-base-uncased")
+kinds = ["O", "B-WHO", "I-WHO", "B-WHERE", "I-WHERE", "B-WHEN", "I-WHEN"]
+
+def read(words):  # BERT's list of numbers for each word
+    batch = cut(words, is_split_into_words=True, return_tensors="pt")
+    with torch.no_grad():
+        lists = bert(**batch).last_hidden_state[0]
+    places = batch.word_ids()
+    return lists[[places.index(i) for i in range(len(words))]]
+
+made = [letter() for _ in range(300)]
+x = torch.cat([read(words) for words, _ in made])
+y = torch.tensor([kinds.index(t) for _, tags in made for t in tags])
+
+torch.manual_seed(0)
+layer = torch.nn.Linear(768, len(kinds))
+adam = torch.optim.Adam(layer.parameters(), lr=0.003)
+for step in range(300):
+    loss = torch.nn.functional.cross_entropy(layer(x), y)
+    adam.zero_grad(); loss.backward(); adam.step()
+
+def find(text):
+    words, found = re.findall(r"\w+|[^\w\s]", text), []
+    for word, k in zip(words, layer(read(words)).argmax(1).tolist()):
+        if kinds[k][0] == "B":
+            found.append([kinds[k][2:], word])
+        elif kinds[k][0] == "I" and found:
+            found[-1][1] += " " + word
+    return found
+
+for text in ["Dear Ms Okafor, the rent for 14 Mill Lane goes up to £950 "
+             "on 1 May 2027. Please call Tom May before Friday.",
+             "Zanele Dlamini moved to 7 Quarry Close last Tuesday.",
+             "Tom May may come in May."]:
+    print(find(text))
+```
+
+```output
+[['WHO', 'Ms Okafor'], ['WHERE', '14 Mill Lane £'], ['WHEN', '1 May 2027'], ['WHO', 'Tom May'], ['WHEN', 'Friday']]
+[['WHO', 'Zanele Dlamini'], ['WHERE', '7 Quarry Close'], ['WHEN', 'Tuesday']]
+[['WHO', 'Tom']]
+```
+
+It finds Ms Okafor and Zanele Dlamini, though neither name was in our lists. It hasn’t learned names. It has learned what the place of a name looks like in a sentence.
+
+It also takes the £ for part of the address, because our made-up letters never had one. And “Tom May may come in May” is too much for it.
+
+## Whole names or nothing
+
+How good is it? If you marked it word by word, it would look splendid, since most words are outside. So count whole names, and only if they’re exactly right.
+
+<Drawing name="marks" />
+
+It found five things, and four are right, so its <Term id="precision">precision</Term> is 4 out of 5. There were five to find, and it got four of them, so its <Term id="recall">recall</Term> is 4 out of 5 as well. (You know both [from Machine learning](/learn/machine-learning/precision-and-recall).) An address with one sign too many is wrong, because a letter sent there won’t arrive.
+
+## Hand over a form
+
+You can also give a chat model the letter and a form, and ask it to fill it in. Most programs that run such models can hold them to the form, so that every field comes back with its proper name. That’s <Term id="structured-output">structured output</Term>. We tried it with Qwen3.5 in a very small size, 0.8 billion numbers.
+
+<Drawing name="form" />
+
+For the letter it got all the fields right but one: it took Friday for a person, and left out Ms Okafor. Then we gave it our sentence about Tom, which has no address and no rent in it. We’d told it to write “null” for anything that’s missing. It made something up, a street in Springfield, Illinois.
+
+Bigger models do this far less, but they do it. So check that every value it gives you **is really in the text**. That’s one line of code: `value in letter`.
+
+## Where AI uses it
+
+Before a company shares its documents, it uses this to find the names and black them out. Newsrooms use it to see who’s mentioned with whom. Search engines use it to find out that “may” is a person when you type “may bank holiday” and a month when… well, you see how hard it is.
+
+In practice people mix the three ways: patterns for dates, sums and order numbers, a tagger for names when there are millions of texts, and a chat model for odd questions about a few.
+
+## Where it goes wrong
+
+A tagger that has learned from letters is lost in chats, where nobody uses capitals and names are written “tom m”. Mark a hundred of your own texts and measure, before you believe anybody’s score.
+
+Made-up examples only teach what you thought of. Ours had no £, no companies and no names with three parts. Read what it gets wrong, and add sentences like those.
+
+And names from some countries get found more often than others, simply because the texts a model read had more of them. If you black out names to protect people, that decides who’s protected. Test with names from everywhere your letters come from.
+
+We used BERT here without saying much about it. How does it know so much about a word’s neighbours, on both sides?
+
+## Your turn
+
+<Try>
+Put the tags B, I and O, with WHO, WHERE and WHEN, on these words: Mr Kim lives at 5 River Road since April
+
+<Answer>
+Mr **B-WHO**, Kim **I-WHO**, lives **O**, at **O**, 5 **B-WHERE**, River **I-WHERE**, Road **I-WHERE**, since **O**, April **B-WHEN**.
+</Answer>
+</Try>
+
+<Try>
+A text has 8 names. A tagger marks 10 things, and 6 of them are exactly right. What are its precision and its recall?
+
+<Answer>
+Precision: 6 of the 10 it marked, or **60%**. Recall: 6 of the 8 that were there, or **75%**.
+</Answer>
+</Try>
+
+<Try>
+A clinic wants to take three things out of 200,000 old letters: the patient number, which always looks like P-48213, the date of the visit, and the name of the doctor. What would you use for each, and what would you check?
+
+<Answer>
+**Patterns** for the number and the date, after looking at how dates are written in a few hundred letters. **A tagger** for the doctor’s name, since a chat model would take very long for so many, and might invent one. Check a few hundred letters **by hand** for all three, and count whole names only.
+</Answer>
+</Try>

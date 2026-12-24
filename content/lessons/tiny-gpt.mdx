@@ -1,52 +1,40 @@
 export const meta = {
   slug: "tiny-gpt",
-  title: "GPT from scratch",
-  line: "A small language model that makes up names one letter at a time.",
-  picture: "Letters go in on the left. Three parts inside choose the next letter again and again, and pets’ names come out on tags.",
-  words: ["gpt", "embedding", "causal-mask", "transformer-block", "dropout", "loss", "overfitting"],
-  seo: "Build a tiny GPT from scratch",
-  description:
-    "A complete language model in about 110 lines of PyTorch. Build it, train it, let it write, and find out why being 30 times bigger didn’t help.",
-  question: "Can you build a working language model in about a hundred lines?",
+  title: "A tiny GPT",
+  line: "A working GPT in about 110 lines of PyTorch, trained in a minute to invent names.",
+  picture: "The whole model from bottom to top: letters go in, two blocks work on them, and out comes a chance for each letter that could be next.",
+  words: ["causal-mask", "gpt", "overfitting", "dropout"],
+  seo: "Build a tiny GPT from scratch in PyTorch, step by step",
+  description: "Put all the parts together: about 110 lines of PyTorch that train on 1,280 dinosaur names in a minute and then invent new ones. And see what being bigger buys.",
+  question: "How do you build a GPT from scratch?",
   answer:
-    "Yes, in about 110 lines of PyTorch: turn letters into numbers, look them up in two tables, send them through a couple of transformer blocks, and score what comes next. It trains on an ordinary computer in a minute or so. The hard part is having enough for it to read.",
+    "Turn each letter into a number, and look up a list for the letter and one for its place. Send them through a few transformer blocks, and turn the result into a score for every letter that could be next. Train it to guess the next letter, then let it write by picking a letter, adding it on and asking again.",
   learn: [
-    "put a whole transformer together and train it",
-    "make it write, one letter at a time",
-    "tell when a model needs more reading, and when it needs more numbers",
+    "put a GPT together from its parts",
+    "train it, and let it write names of its own",
+    "say why a bigger model isn’t always a better one",
   ],
   template: "build",
-  minutes: 4,
-  level: "Intermediate",
+  minutes: 9,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "pieces", tone: "clay", title: "Tiny GPT", kicker: "about 110 lines" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "rose", title: "A tiny GPT", kicker: "110 lines that write" },
 };
 
-About 110 lines of PyTorch are enough to build a **GPT** that works. This one has the same parts as GPT-2 at less than a thousandth of the size. It learns from a list of 1,280 dinosaur names, trains on an ordinary computer in a minute or so, and then makes up names of its own, one letter at a time.
+A **GPT** is a stack of transformer blocks with a table in front and a list of scores at the end, trained to guess what comes next. The letters stand for generative pretrained transformer. You can build one in about 110 lines.
 
-## The whole model, part by part
+This one has the parts of GPT-2 at less than a thousandth of the size. It learns from a list of [1,280 dinosaur names](/lessons/dinosaurs.txt) (Paleobiology Database, CC BY 4.0), trains on an ordinary computer in about a minute, and then invents names letter by letter. After that you’ll have seen every step that a big one goes through, because they’re the same steps.
 
-<Blocks
-  label="Tiny GPT, and where its 104,731 numbers are"
-  open={3}
-  parts={[
-    { name: "Letters so far", note: "Each one as a number: 0 for the dot, then 1 to 26." },
-    [
-      { name: "Letter table", note: "27 rows of 64. A row for each letter, and one for the dot. 1,728 numbers." },
-      { name: "Place table", note: "18 rows of 64. A row for each place in the name. 1,152 numbers. The two rows are added together." },
-    ],
-    { name: "Block", note: "Attention with 4 heads, then a small network, each with its norm, and both added to the running total. 49,984 numbers.", key: true },
-    { name: "Block again", note: "The same design with 49,984 numbers of its own. By now each letter knows something about the ones before it, so this one can look for things the first couldn’t." },
-    { name: "Norm", note: "One last tidying up. 128 numbers." },
-    { name: "27 scores", note: "One for each letter that could come next, and one for the end of the name. 1,755 numbers." },
-  ]}
-  caption="It’s GPT-2 with the settings turned down: 64 numbers a letter where GPT-2 has 768, 4 heads for 12, and 2 blocks for 12."
-/>
+<Drawing name="hero" />
 
-## Turn names into numbers
+## Turn names into questions
 
-Every name becomes a row of letters it can see and a row of letters it should have guessed. The second is the first moved along by one, as the marked lines show. The −1s fill the empty places at the end, and tell the loss to skip them.
+The model learns by guessing the next letter, so each name has to become a row of questions with their answers.
+
+<Drawing name="shift" />
+
+The answers are the name itself, moved along by one. The dot marks the start and the end. The marked lines do the moving, and the −1s tell the loss to skip the empty places behind a short name.
 
 ```python file=letters.py mark=13-14
 import torch
@@ -76,11 +64,11 @@ if __name__ == "__main__":
 [13, 1, 9, 1, 19, 1, 21, 18, 1, 0, -1]
 ```
 
-One name of nine letters is ten questions, all asked at once: what comes after the dot, after *m*, after *ma*, and so on. The [mask](/learn/nlp/self-attention-by-hand) stops each of them from peeking at the answer.
+A name of nine letters makes ten questions, and all are asked at once. The <Term id="causal-mask">causal mask</Term> sees to it that none of them [can peek at the answer](/learn/nlp/self-attention-by-hand).
 
-## Write the block and the model
+## Write the block
 
-This is the usual [transformer block](/learn/nlp/transformer-block), with one addition. **Dropout** switches off a random fifth of the numbers in every round of training, so that the model can’t lean too hard on any one of them.
+It’s [the block you know](/learn/nlp/transformer-block). The only thing we’ve added is [dropout](/learn/deep-learning/dropout), which switches off a fifth of the numbers at random at every step of training.
 
 ```python file=block.py mark=23-25
 from torch import nn
@@ -110,7 +98,9 @@ class Block(nn.Module):
         return x + self.network(self.norm2(x))
 ```
 
-The model puts a table of letters and a table of places in front of two blocks, and a score for each of the 27 symbols behind them.
+## Write the model
+
+Two tables in front, one for the 27 symbols and one for the 18 places. Then two blocks, a last norm, and a layer that gives a score to each symbol. The marked lines are the picture at the top, read from the bottom up.
 
 ```python file=model.py mark=16-18
 import torch
@@ -141,9 +131,11 @@ if __name__ == "__main__":
 104731 numbers
 ```
 
-## Train it on the names
+This is a <Term id="gpt">GPT</Term>. GPT-2 small has the same parts, with 768 numbers for each token where ours has 64, 12 heads and not 4, and 12 blocks and not 2.
 
-It’s the [ordinary training loop](/learn/deep-learning/training-loop): guess, measure, nudge, with a learning rate that shrinks to nothing by the end. Each line it prints is the step, the loss on names it has read, and the loss on the 128 it hasn’t.
+## Train it
+
+The [training loop](/learn/deep-learning/training-loop) is the usual one. Every tenth name is kept hidden. Each line it prints has the step, the loss on names it learns from, and the loss on the hidden ones.
 
 ```python file=train.py mark=21-24
 import torch
@@ -185,13 +177,13 @@ torch.save(model.state_dict(), "tiny.pt")
 400 1.35 1.81
 ```
 
-It starts at 3.55, a bit worse than having no idea. Fifty steps later it has passed the best that simple counting could do, 2.020. Then the hidden names stop at about 1.81, while the ones it has read keep on falling. That gap is **overfitting**.
+At first it’s a little worse than somebody who has no idea, who’d get 3.30. After 50 steps it’s better than the best that simple counting can do, 2.02. Then the hidden names stay at about 1.81, while the others go on falling. It has begun to learn by heart, which is <Term id="overfitting">overfitting</Term>.
 
-Before a long run on any new model, give it one tiny batch, twenty examples or so, and nothing else. Train until it knows them by heart. If the loss won’t fall, there’s a bug, and you’ve found it in a minute and not on Monday morning. It’s the one time you want memorising.
+## Let it write
 
-## Let it write new names
+Start with the dot. Look at the chances for the next letter, pick one, add it on, and ask again, until it picks a dot.
 
-It starts from the dot, picks a letter by its chances, adds it to the end and asks again, until it picks the dot or runs out of places.
+<Drawing name="write" />
 
 ```python file=write.py mark=10-15
 import torch
@@ -224,30 +216,15 @@ khulinglong, macherinos, mixisaurus, shrianophozon
 0 of 200 are real dinosaurs
 ```
 
-None of the 200 is on the list, so it isn’t copying. The endings are right, the vowels fall where they should, and it stops at a sensible length. It worked all of that out from the names alone.
+Not one of the 200 is on the list. The endings are right, the vowels sit where they should, and it stops at a sensible length. Nobody told it any of that. ChatGPT writes with this same loop, only with [tokens](/learn/ai/tokens) in place of letters.
 
-## Why being 30 times bigger didn’t help
+## Why being bigger didn’t help
 
-A plain network with 3,571 numbers, [trained on the same names](/learn/deep-learning/training-loop) for longer, scores about 1.80. This GPT has 104,731 numbers and a much better design. We ran it from three random starts and got 1.81, 1.81 and 1.82.
+A plain network with 3,571 numbers that looks three letters back, [from Deep learning](/learn/deep-learning/training-loop), gets to about 1.80 on the same hidden names if it’s trained for longer. We trained this GPT from three random starts, and it got 1.81, 1.81 and 1.82.
 
-<Bars
-  label="Loss on the hidden names"
-  best="low"
-  rows={[
-    { label: "simple counting", value: 2.02 },
-    { label: "small network", value: 1.80 },
-    { label: "tiny GPT", value: 1.81 },
-  ]}
-  digits={2}
-  from={1}
-  to={2.2}
-  note="The GPT and the small network are level. Run them again and the order can swap."
-  caption="Lower is better. The network has 3,571 numbers and the GPT has 104,731. The bars start at 1, so the gap to counting looks bigger than it is."
-/>
+<Drawing name="scores" />
 
-Count what it had to read. The 1,152 names come to 14,451 letters, which makes seven parameters for every letter. With that many you don’t need to work out how names are made. You can learn them by heart.
-
-We took the brakes off, no dropout and a longer run, and watched it do that.
+Count what there was to read. The 1,152 names have 14,451 letters, so our GPT has seven numbers for each letter it learns from. With that many you don’t have to find out how names are made. You can learn them by heart, and without dropout it soon does.
 
 <LineChart
   label="With no brakes"
@@ -264,8 +241,46 @@ We took the brakes off, no dropout and a longer run, and watched it do that.
   credit="Paleobiology Database, CC BY 4.0"
 />
 
-Then we had that one write 200 names. This time 161 of them were real ones from the list, *Efraasia*, *Zuolong* and *Tethyshadros* among them. So if a model you left training overnight starts writing perfect real names, that’s bad news. It has stopped inventing and started repeating.
+A bigger model needs more to read. When we let a model like this one read the names of 88,331 other animals first, it got to 1.57 on the hidden dinosaurs. That’s why the big ones read a good part of the web.
 
-The small network hasn’t the room for that. With 3,571 numbers it has to find the pattern, because the names won’t fit. When you’re deciding what to change, compare the two losses. If they’re far apart, the model needs more to read. If they’re close together and both too high, it needs more numbers.
+## Where AI uses it
 
-Ours are far apart, and there’s nothing more to give it: 1,280 names is every dinosaur there is on record. But there are 88,000 other animals with names in the same half-Latin, and a model that had read those first might not start from nothing.
+GPT-2, Llama and Qwen are this program with bigger numbers, a cleverer way to mark places, and a great deal of work on making it fast. What makes a chatbot out of one comes later: it’s [trained further](/learn/llms), first on good answers and then on which answers people prefer.
+
+A small one of your own is useful too. People train them on chess games, on melodies or on the letters of genes, wherever there’s a long row and a next thing to guess.
+
+## Where it goes wrong
+
+Before you train any new model for an hour, give it a single tiny batch, about twenty examples, and nothing else. It should learn them by heart within a minute. If the loss won’t go down, there’s a bug, and you’ve found it early.
+
+Don’t forget `eval()` before it writes. With dropout still on, a fifth of its numbers are missing, and the names get worse for no reason you can see.
+
+And a low loss on the names it has read says nothing. Only the hidden ones tell you if it has learned how names go.
+
+It can guess the next letter now, and so do the big ones with the next word. How do you get from there to something people pay for, such as knowing whether a customer is angry?
+
+## Your turn
+
+<Try>
+Write down the two rows for the name “rex”: what the model sees, and what it should say. How many questions is that?
+
+<Answer>
+It sees **. r e x**, and it should say **r e x .** That makes **four** questions. The last one is whether the name is finished.
+</Answer>
+</Try>
+
+<Try>
+Make the model twice as wide: 128 numbers for each letter where it had 64. About how many times as many numbers do its blocks have? Would you expect a better score on the hidden names?
+
+<Answer>
+A block has about 12 × width² numbers, so twice the width makes about **four times** as many. **No**: it already has seven numbers for each letter it reads, and it would only learn them by heart faster.
+</Answer>
+</Try>
+
+<Try>
+Somebody’s loss drops to 0.02 after 100 steps, far below anything we’ve seen. But the names it writes are “aaaaaaaa”. What would you check first?
+
+<Answer>
+**The mask.** If the letters can see what comes after them, guessing is easy, since the answer is right there, and the loss falls to almost nothing. When it writes, there’s nothing ahead to look at, and it’s lost. Check `is_causal=True`, and then whether the answers really are **moved along by one**.
+</Answer>
+</Try>

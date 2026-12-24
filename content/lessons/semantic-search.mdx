@@ -1,0 +1,160 @@
+export const meta = {
+  slug: "semantic-search",
+  title: "Semantic search",
+  line: "Finding texts by what they mean, even when they share no word with the question.",
+  picture: "Somebody looks for “frozen dessert for a hot day” in a box of 30 recipes. Vanilla ice cream comes first, and none of the words match.",
+  words: ["semantic-search", "reranking", "approximate-nearest-neighbour"],
+  seo: "Semantic search explained: embeddings, hybrid and reranking",
+  description: "Search 30 recipes by meaning in a few lines of Python. See where matching words does better, why “without meat” finds beef stew, and how it works for millions.",
+  question: "How does semantic search work, and what is reranking for?",
+  answer:
+    "A model turns every text into a list of numbers once. A question gets a list too, and the texts with the closest lists come back. That’s fast but rough: “without meat” still finds beef stew. So a second model often reads the best few next to the question and puts them in a better order, which is called reranking.",
+  learn: [
+    "build a search by meaning over your own texts",
+    "say when matching words does better",
+    "explain how a search skips most of the texts",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "butter", title: "Semantic search", kicker: "what you meant to type" },
+};
+
+**Semantic search** finds texts by what they mean. Type “frozen dessert for a hot day”, and it brings you a recipe for ice cream, though the recipe says neither “frozen” nor “dessert”.
+
+Shops, help centres and chatbots that answer from documents all rely on it. You’ll build one here with 30 recipes, watch it make a bad mistake, and see how people repair that. At the end we’ll look at how it stays quick with a million.
+
+<Drawing name="hero" />
+
+## Search a recipe box by meaning
+
+The box has 30 recipes in it, from red lentil soup to garlic bread. (We made up [the list](/lessons/recipes.txt).) A model turns each title into [a list of numbers](/learn/nlp/embeddings), an embedding. You do that once, and store the lists. When a question comes in, it gets a list too, and the closest recipes are the answer. That’s all of <Term id="semantic-search">semantic search</Term>.
+
+```python file=recipes.py mark=19
+import torch
+from transformers import AutoModel, AutoTokenizer
+
+name = "sentence-transformers/all-MiniLM-L6-v2"
+cut = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name)
+
+def embed(texts):
+    batch = cut(texts, padding=True, return_tensors="pt")
+    with torch.no_grad():
+        words = model(**batch).last_hidden_state
+    real = batch["attention_mask"][..., None]
+    mean = (words * real).sum(1) / real.sum(1)
+    return torch.nn.functional.normalize(mean, dim=1)
+
+recipes = open("recipes.txt").read().splitlines()
+lists = embed(recipes)
+
+def search(question, n=3):
+    scores = (lists @ embed([question]).T)[:, 0]
+    for i in scores.argsort(descending=True)[:n]:
+        print(f"  {scores[i]:.2f}", recipes[i])
+
+for question in ["quick breakfast before work", "seafood",
+                 "dinner without meat"]:
+    print(question)
+    search(question)
+```
+
+```output
+quick breakfast before work
+  0.45 Scrambled eggs on toast
+  0.36 Pancakes with maple syrup
+  0.34 Fried rice with egg
+seafood
+  0.63 Fish and chips
+  0.47 Mushroom risotto
+  0.46 Grilled salmon with dill
+dinner without meat
+  0.53 Beef stew with carrots
+  0.46 Butter chicken
+  0.46 Fish and chips
+```
+
+The first two are what you’d hope for, or nearly. The third is a disaster, and we’ll come back to it.
+
+## When matching words is better
+
+This search always answers. Ask the box for a “Diavola pizza”, which isn’t in it, and it offers mushroom risotto at 0.45. A search for matching words would come back empty, and in this case that’s the better answer.
+
+<Drawing name="garlic" />
+
+Here too, matching words gives you exactly the two recipes with garlic in the title. The search by meaning puts them on top, and then goes on to guess. And a name that the model has never met, such as your aunt’s own word for a dish, means little to it, while [TF-IDF](/learn/nlp/words-that-matter) gives a rare word like that the highest score of all.
+
+So good systems run both, and merge the two lists. The scores can’t be compared, because one goes up to 1 and the other doesn’t. The places can. Give each recipe 1 ÷ its place in each list, and add the two up. This is called hybrid search.
+
+## Without meat
+
+Now the disaster. “Dinner without meat” brought up beef stew, butter chicken, and fish and chips. (We count fish as meat here.) The list for the question is mostly about dinner and meat, and so is the list for beef stew. [One small word hardly shows](/learn/nlp/embeddings).
+
+The trouble is that the model never sees the question and the recipe side by side. Each was turned into numbers alone. So take the ten best, and give them to a second model that reads both together: “Somebody asks for dinner without meat. Does this recipe fit?” We used a language model with half a billion weights, which is a very small one.
+
+<Drawing name="second" />
+
+That’s <Term id="reranking">reranking</Term>. Beef stew went from first to last. It isn’t perfect, since butter chicken is still in fourth place, and a bigger model would do better.
+
+Why not use the second reader for everything? It has to read every recipe afresh for every question. The lists were made once, and comparing two of them is a quick sum. So the usual plan has two steps: a quick search that picks 20 or 50 out of all of them, and a careful reader for those.
+
+## A million recipes
+
+Even a quick sum takes time if you do it a million times for each question. To see how to avoid it, we took lists of 300 numbers for 60,000 words, and looked for the ten nearest to one of them.
+
+The idea is to sort them beforehand. [K-means](/learn/machine-learning/k-means) puts the lists into regions, by which of some middle points is closest. When a question comes in, see which middle points are closest to it, and only search those regions.
+
+<Drawing name="regions" />
+
+You may miss some. A list that’s close to the question can lie just across the border. With 250 regions, we counted how many of the ten truly nearest it found.
+
+<Drawing name="trade" />
+
+Looking into one region found half of them. Ten regions, with 5% of all the lists, found 86%, and fifty found 97%. This is an <Term id="approximate-nearest-neighbour">approximate nearest neighbour</Term> search, and you decide how much you’re willing to miss.
+
+The other common way is a network. Link each list to a few of its neighbours. Start anywhere, step to whichever neighbour is closest to the question, and go on until none is closer. You’ll meet it under the name HNSW. A vector database does one or the other for you.
+
+## Where AI uses it
+
+A chatbot that knows a company’s documents runs a search like this before it says a word, and [answers from what comes back](/learn/ai/retrieval). If the search misses the page, even the best model can’t answer. So people who build these systems spend much of their time on the search.
+
+A shop’s “similar products” is the same sum with a product in place of a question. So is finding the bug report that somebody has already written.
+
+## Where it goes wrong
+
+People judge it by three questions they made up themselves. Collect fifty that real users asked, write down which text should come up, and count how often it’s among the first three or ten. That count is the [recall](/learn/machine-learning/precision-and-recall), and you’ll need it each time you change something.
+
+Whole documents don’t work well as one text. A long page about many things gets a list that’s close to nothing in particular, so cut it into pieces of a few paragraphs.
+
+And don’t ask the search to do a filter’s job. If each recipe has a field that says “vegetarian”, use it. It’s right every time, and it costs nothing.
+
+You can now turn texts into numbers and compare them. The other half of the subject goes the opposite way. How does a computer write a sentence of its own?
+
+## Your turn
+
+<Try>
+Two searches come back. Matching words: 1 lemon sorbet, 2 apple pie. By meaning: 1 apple pie, 2 ice cream, 3 lemon sorbet. Give each recipe 1 ÷ its place in each list, add up, and put them in order.
+
+<Answer>
+Apple pie gets ½ + 1 = **1.5**. Lemon sorbet gets 1 + ⅓ = **1.33**. Ice cream gets **0.5**. So: apple pie, lemon sorbet, ice cream. (In practice people add 60 or so to each place before dividing, so that first place doesn’t count for so much more than second.)
+</Answer>
+</Try>
+
+<Try>
+You have a million recipes in 1,000 regions of about the same size. For each question you compare it with all the middle points, and then search the ten closest regions. How many comparisons is that, and what share of a million?
+
+<Answer>
+1,000 for the middle points, and 10 × 1,000 = 10,000 for the regions. That’s **11,000**, or about **1.1%**.
+</Answer>
+</Try>
+
+<Try>
+A clinic wants to search its notes by meaning, and somebody types “patients who are not allergic to penicillin”. What will come up, and what would you build?
+
+<Answer>
+Mostly notes about **patients who are allergic** to penicillin, since those talk about the same thing. Allergies belong in **a field of their own**, and the search should filter by it. If they’re only in the text, a second reader can check each note, but where health is at stake a person has to have the last word.
+</Answer>
+</Try>

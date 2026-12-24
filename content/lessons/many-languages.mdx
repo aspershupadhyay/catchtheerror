@@ -1,0 +1,141 @@
+export const meta = {
+  slug: "many-languages",
+  title: "Multilingual models",
+  line: "One model for many languages, and why it isn’t equally good or equally cheap in all of them.",
+  picture: "The same sentence in ten languages, cut into tokens by one model. English takes 13, Hindi 78 and Burmese 194.",
+  words: ["token", "byte", "low-resource-language", "multilingual-model"],
+  seo: "Multilingual language models: tokens, cost and quality",
+  description: "The same sentence takes a language model 13 tokens in English and 194 in Burmese. See why, what it costs, and what to check before you launch in a new language.",
+  question: "Why do language models work better in some languages than in others?",
+  answer:
+    "They learn from what’s on the web, and most of that is in a few languages. For the others there’s less text to learn from, the text is cut into many more pieces, and the tests are mostly in English, so nobody notices. The same sentence can cost 15 times as many tokens, which makes it slower and dearer as well.",
+  learn: [
+    "measure what your language costs",
+    "say why one model can know many languages",
+    "check a system in a language you don’t read",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "globe", tone: "sky", title: "Many languages", kicker: "not all alike" },
+};
+
+A **multilingual model** is one model that has learned many languages together. You can ask it something in Swahili, give it a page in German to read and get the answer in Hindi.
+
+That sounds as if language no longer mattered. It matters a lot, for the bill and for the quality, and most teams find out too late because they test in English. This is what to look at before you offer something to people who write in another language.
+
+## One sentence, ten languages
+
+“All human beings are born free and equal in dignity and rights.” That’s the beginning of the Universal Declaration of Human Rights, which has been translated into more than 500 languages. We took the official wording in ten of them and let Qwen2.5 cut each into <Term id="token">tokens</Term>.
+
+<Drawing name="hero" />
+
+```python file=languages.py mark=15
+from transformers import AutoTokenizer
+
+cut = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
+same = {
+    "English": "All human beings are born free and equal in dignity "
+               "and rights.",
+    "German": "Alle Menschen sind frei und gleich an Würde und "
+              "Rechten geboren.",
+    "Swahili": "Watu wote wamezaliwa huru, hadhi na haki zao ni sawa.",
+    "Russian": "Все люди рождаются свободными и равными в своем "
+               "достоинстве и правах.",
+}
+for language, text in same.items():
+    print(f"{language:8}", len(cut(text).input_ids))
+```
+
+```output
+English  13
+German   16
+Swahili  23
+Russian  21
+```
+
+It says the same each time, and in Burmese it takes 15 times as many tokens as in English. Qwen comes from China, and Chinese is the cheapest of all.
+
+## Why some take more
+
+The pieces that a tokenizer knows [were chosen from the text it was given](/learn/ai/tokens): whatever turns up often gets a piece of its own. If there was a lot of English, there are pieces for whole English words. If there was hardly any Burmese, there are none, and it has to spell.
+
+<Drawing name="pieces" />
+
+What it spells with isn’t even letters. A computer stores a Burmese sign as three <Term id="byte">bytes</Term>, and when nothing else fits, each byte is a token. The older GPT-2 shows it best: the Burmese sentence has 366 bytes, and GPT-2 makes 357 tokens of it.
+
+So look at the model you want to use. For Russian GPT-2 needed 73 tokens, and Qwen2.5 needs 21, because somebody gave it Russian to read.
+
+## What that costs
+
+You pay by the token, the answer comes token by token, and a model has room for only so many of them.
+
+<Drawing name="room" />
+
+So somebody who writes in Burmese pays 15 times as much, waits longer, and the chat forgets what was said after a fifteenth of the time.
+
+## How one model can know many
+
+You might expect a model to need as much text for each language as for English. It doesn’t. Much of what it learns has nothing to do with a language: that water is wet, how an argument goes, what a question wants. Once it knows that Hindi and English talk about the same world, it can take over most of it.
+
+You can see whether a model has got that far. Turn the sentence and its translations into [embeddings](/learn/nlp/embeddings) and see if they lie close together.
+
+<Drawing name="maps" />
+
+We tried it with the small model from [Embeddings](/learn/nlp/embeddings), which has read mostly English. With the English sentence, the French one has a similarity of 0.14 and the Swahili one 0.10, where 1 is the same. A search built on it would never find the French page. There are multilingual versions of such models, and if your users write in several languages, that’s the first thing to change.
+
+## Who loses out
+
+There are about 7,000 languages, and for most of them there’s hardly anything on the web. They’re called <Term id="low-resource-language">low-resource languages</Term>, although some have tens of millions of speakers. Models do worse in them for three reasons at once: they’ve read less of them, they cut them into worse pieces, and hardly anybody measures.
+
+The last one is the easiest to change. A score in a model’s announcement is nearly always for English.
+
+## Before you launch in a language you don’t read
+
+Count the tokens for a hundred real messages in it, and work out what a chat will cost.
+
+Take the test questions you have in English, and have them translated by a person, not by the model you’re testing. Then compare the two scores. If they’re far apart, try another model, or let it think in English and answer in the other language.
+
+And pay two people who grew up with the language to read a hundred answers. They’ll see in an hour what no number shows you: that it’s stiff, or rude, or uses the word from the neighbouring country.
+
+## Where AI uses it
+
+Chatbots, search and moderation all run on models like these, because nobody wants to build and look after a hundred separate ones. Moderation is where weak languages hurt most. A model that doesn’t understand a threat in Amharic lets it through, and one that takes a harmless word for a bad one silences people.
+
+## Where it goes wrong
+
+People mix languages in one message, write Hindi in Latin letters, and leave out the accents. Tests are seldom like that. Take your examples from real messages.
+
+A model may also understand a language well and not answer in it, or slip back into English halfway through. Say in which language you want the answer, and check for that by itself.
+
+And watch the small things that aren’t words: which way the text runs, how a date is written, whether 1.500 is one and a half or fifteen hundred.
+
+You’ve now seen models tag, answer, summarise and translate, and each time we looked at the results and said “good” or “wrong”. How do you do that for ten thousand of them?
+
+## Your turn
+
+<Try>
+The same letter takes 200 tokens in English and 1,400 in another language. Reading costs 2 euros for a million tokens. (We’ve made up the price.) What do 50,000 such letters cost in each?
+
+<Answer>
+In English: 200 × 50,000 = 10 million tokens, so **20 euros**. In the other: 70 million tokens, so **140 euros**, seven times as much.
+</Answer>
+</Try>
+
+<Try>
+A sentence has 40 signs, and each takes 3 bytes. A tokenizer has no pieces for this script at all. How many tokens does it make? And if somebody adds a piece for each sign?
+
+<Answer>
+40 × 3 = **120** tokens, one for each byte. With a piece for each sign it’s **40**.
+</Answer>
+</Try>
+
+<Try>
+Your chatbot gets 91% right on your English test. Your boss wants to switch on 20 more languages tonight, “since the model speaks them all”. What do you suggest?
+
+<Answer>
+The 91% only counts for English. Suggest **the two or three languages most customers write in**. Have the test translated by people, measure each, count the tokens, and let two native speakers read some answers. Then switch on **the ones that pass**, and tell the others honestly that it answers in English.
+</Answer>
+</Try>

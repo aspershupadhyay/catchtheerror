@@ -1,0 +1,176 @@
+export const meta = {
+  slug: "counting-words",
+  title: "Bag of words",
+  line: "A text turned into a row of numbers by counting its words and forgetting their order.",
+  picture: "The review “good soup, good bread” tipped into a bag. What’s left is a count for each word: good 2, soup 1, bread 1.",
+  words: ["bag-of-words", "sparse", "baseline", "bigram"],
+  seo: "Bag of words explained, with CountVectorizer in Python",
+  description: "Turn four short reviews into rows of counts by hand, then sort 989 real ones into praise and complaints with a few lines of Python. See where it fails, too.",
+  question: "What is a bag of words, and how does it turn text into numbers?",
+  answer:
+    "It counts how often each word is in a text and forgets the order. Every word gets a column and every text a row, so a pile of texts becomes a table of numbers that any model can learn from. It’s quick and often good enough, and it can’t tell “good, not bad” from “bad, not good”.",
+  learn: [
+    "turn a text into a row of counts by hand",
+    "train a model that sorts real reviews",
+    "say which sentences it gets wrong, and why",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sky", title: "Bag of words", kicker: "count, and forget the order" },
+};
+
+A **bag of words** turns a text into a row of numbers. Count how often each word is in it, and forget the order they came in.
+
+A computer can’t do sums with a sentence, but it can with a row of numbers. So after this step you can use nearly everything you know about tables: sort emails, find complaints, or see which texts are alike. It’s the plainest way there is of reading a text, and it does better than you’d think.
+
+## Tip the words into a bag
+
+Somebody writes “good soup, good bread” about your restaurant. Imagine every word on its own slip of paper. Tip them all into a bag, and count.
+
+<Drawing name="hero" />
+
+There are two slips that say “good”, one that says “soup” and one that says “bread”. That’s a <Term id="bag-of-words">bag of words</Term>.
+
+Now take four reviews (we’ve made them up). List every word that’s in any of them, and give each a column.
+
+<Drawing name="four" />
+
+Four texts have become a table with four rows and five columns. A tick means that the customer was happy.
+
+## Let the words vote
+
+Give every word a weight that says how much it speaks for praise. “Good” gets 1. “Bad” and “not” get −2 each, and the other two get 0, because happy and unhappy people both write about soup. Multiply each count by its weight, and add up.
+
+<Drawing name="score" />
+
+All four come out right. The first is 2 × 1 = 2. The last has “good” and “not” in it, which makes 1 − 2 = −1.
+
+You’ve seen this sum before. It’s [logistic regression](/learn/machine-learning/logistic-regression), with words for columns, and training finds the weights. In scikit-learn, `CountVectorizer` makes the table.
+
+```python file=bag.py mark=5
+from sklearn.feature_extraction.text import CountVectorizer
+
+texts = ["good soup, good bread", "bad soup",
+         "good bread", "soup not good"]
+counter = CountVectorizer().fit(texts)
+print(counter.get_feature_names_out())
+print(counter.transform(texts).toarray())
+print(counter.transform(["good noodles"]).toarray())
+```
+
+```output
+['bad' 'bread' 'good' 'not' 'soup']
+[[0 1 2 0 1]
+ [1 0 0 0 1]
+ [0 1 1 0 0]
+ [0 0 1 1 1]]
+[[0 0 1 0 0]]
+```
+
+The columns were settled by the four texts it learned from. It has never seen “noodles”, so the word has no column, and it’s simply left out.
+
+## On 989 real reviews
+
+Now [the real sentences](/lessons/reviews.csv) from last time (D. Kotzias, UCI, CC BY 4.0). They have 2,032 different words in them, so the table has 2,032 columns. A review uses about 10 of those, and the rest of its row is zeros.
+
+<Drawing name="empty" />
+
+A table that’s nearly all zeros is called <Term id="sparse">sparse</Term>. The program only stores the squares that have something in them, so it takes up hardly any room.
+
+Hide 200 reviews, and let it find the weights from the other 789.
+
+```python file=reviews.py mark=15
+import csv
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+
+rows = list(csv.DictReader(open("reviews.csv", encoding="utf8")))
+texts = [row["text"] for row in rows]
+good = [int(row["good"]) for row in rows]
+train, test, train_good, test_good = train_test_split(
+    texts, good, test_size=200, random_state=0, stratify=good)
+
+counter = CountVectorizer(token_pattern=r"[a-z]+(?:'[a-z]+)?")
+model = make_pipeline(counter, LogisticRegression())
+model.fit(train, train_good)
+says = model.predict(test)
+print(sum(a == b for a, b in zip(says, test_good)), "of 200")
+for text in ["The soup was good, not bad.",
+             "The soup was bad, not good."]:
+    print(text, f"{model.predict_proba([text])[0, 1]:.0%}")
+```
+
+```output
+163 of 200
+The soup was good, not bad. 9%
+The soup was bad, not good. 9%
+```
+
+(The pattern is [the one we made](/learn/nlp/cleaning-up-text), and it keeps “don’t” in one piece.) About half of the reviews are good ones, so a coin would get 100 right. That’s your <Term id="baseline">baseline</Term>, and counting words gets 163. We’ll come to the last two lines in a moment.
+
+## What it has learned
+
+One of the best things about this model is that you can look inside. Here are the heaviest weights.
+
+<Drawing name="weights" />
+
+Nobody gave it a list of kind words. It found them. If you’d seen “Edinburgh” or a waiter’s name up here, you’d know that it had learned something about your 789 reviews and nothing about praise.
+
+## What gets lost
+
+Look at these two, and at the last lines the program printed.
+
+<Drawing name="same" />
+
+A bag has no order, so both sentences give the same row, and the same row gets the same answer: 9% praise. One of them is wrong.
+
+There’s a repair that people try first. Count pairs of neighbours as well, each with a column of its own. A pair like that is a <Term id="bigram">bigram</Term>.
+
+<Drawing name="pairs" />
+
+It’s one more setting, `ngram_range=(1, 2)`. How much does it bring? On our reviews, hardly anything. We hid each tenth of them once, three times over, and it went from 80.7% right to 80.9%, while the table grew from 2,032 columns to 8,769. Most pairs turn up only once in 989 sentences, and you can’t learn much from something you’ve seen once. With a hundred thousand reviews it’s often worth it.
+
+## Where AI uses it
+
+You’d still reach for this today when you have a few thousand labelled texts, need an answer in a thousandth of a second, or have to explain it to somebody: sorting support emails, catching spam, finding the documents about one subject.
+
+A language model starts from the same place, with a list of pieces and a number for each. The difference is what comes after. It [keeps the order](/learn/nlp/positional-encoding), and lets every word look at the others. That’s how it can tell your two soups apart.
+
+## Where it goes wrong
+
+Read what it got wrong. These are from the 200: “I’m super pissd.” “Weird vibe from owners.” “This was my first and only Vegas buffet and it did not disappoint.” The first has a spelling it had never seen. The second uses words it hardly knows. In the third, “not” and “disappoint” both vote for a complaint, and together they mean praise.
+
+It also takes “tasty” and “delicious” for two words that have nothing to do with each other. If all your happy customers wrote “delicious”, it has no opinion about “tasty”.
+
+And long texts get bigger numbers. A page that says “good” three times isn’t three times as pleased as a line that says it once. The next lesson has a better way to count: how much does it tell you that *this* word is in *this* text?
+
+## Your turn
+
+<Try>
+Use the five columns bad, bread, good, not and soup. What’s the row for “bad bread, bad soup”, and what does it score with the weights −2, 0, 1, −2 and 0?
+
+<Answer>
+The row is **2, 1, 0, 0, 1**. The score is 2 × −2 = **−4**, so it’s a complaint.
+</Answer>
+</Try>
+
+<Try>
+Think of a review that’s a complaint, and that these five columns and weights take for praise.
+
+<Answer>
+Anything that says “good” and complains in words it doesn’t know. “Good luck finding a table” scores **1**, and so does “I had a good cry over the bill”.
+</Answer>
+</Try>
+
+<Try>
+You have 5,000 emails, 40 words long on average, with 20,000 different words between them. How many squares does the table have? About how many aren’t zero, if no word turns up twice in an email? What share is that?
+
+<Answer>
+5,000 × 20,000 = **100 million** squares. At most 5,000 × 40 = **200,000** have something in them, and that’s 2 in 1,000, or **0.2%**.
+</Answer>
+</Try>

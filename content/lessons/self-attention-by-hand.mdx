@@ -1,131 +1,112 @@
 export const meta = {
   slug: "self-attention-by-hand",
-  title: "Self-attention",
-  line: "Each word asks a question of all the others and takes in most from the ones that match.",
-  picture: "You ask for a book on cooking. One shelf’s label matches your question, so that’s where your book comes from.",
-  words: ["self-attention", "dot-product", "softmax", "query", "key", "value", "causal-mask"],
-  seo: "Work out self-attention by hand",
-  description:
-    "Query, key, value, score, share: every step worked out on three words and small whole numbers, then the same thing in five lines of PyTorch.",
-  question: "What does attention compute, number by number?",
+  title: "Self-attention by hand",
+  line: "Every number of one round of attention, worked out with a pencil.",
+  picture: "What happens to “it”: scores of 6, 0 and 0, then 3, 0 and 0, then shares of 91%, 5% and 5%, and at last a mixture that’s mostly dog.",
+  words: ["self-attention", "softmax", "causal-mask", "cross-attention"],
+  seo: "Self-attention by hand: queries, keys and values",
+  description: "Work out one round of self-attention with a pencil and three words: queries, keys, values, scores, shares and the mask. Then check it against PyTorch.",
+  question: "How do you calculate self-attention step by step?",
   answer:
-    "Each word makes three lists: a query (what it’s looking for), a key (what it is) and a value (what it hands over). Dot products between queries and keys give scores, softmax turns each row of scores into shares, and each word takes in the values mixed in those shares.",
+    "Multiply each word’s numbers by three learned grids to get a query, a key and a value. Multiply every query with every key for the scores, divide by the root of the key’s length, and hide the words that are still to come. Softmax turns each row into shares, and the shares mix the values.",
   learn: [
-    "work out one round of self-attention with a pencil",
-    "write it in PyTorch in five lines",
-    "spot the missing mask that lets a model cheat",
+    "work out queries, keys and values from a grid",
+    "say why the scores are divided, and what the mask hides",
+    "write attention in a few lines of PyTorch",
   ],
-  template: "build",
-  minutes: 4,
+  template: "idea",
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "exchange", tone: "sage", title: "By hand", kicker: "query, key, value" },
+  updated: "2026-12-24",
+  cover: { art: "network", tone: "sky", title: "By hand", kicker: "self-attention, with a pencil" },
 };
 
-You can do the whole of **self-attention** with a pencil. Each word makes three short lists of numbers, compares one of them with everybody else’s, and uses the result to decide whose numbers to take in. There’s nothing harder in it than a [dot product](/learn/maths/dot-products) and a [softmax](/learn/deep-learning/softmax).
+**Self-attention** is attention from a text to itself: every word looks at the words of the same text. You can do the whole of it with a pencil. There’s nothing harder in it than multiplying and adding.
 
-We’ll follow one word through one sentence: “it”, in “The animal didn’t cross the street because it was too tired.” To keep the sums short we use three of the words, *animal*, *street* and *it*, with small numbers that we made up. In a real model they’re learned.
+[Last time](/learn/nlp/attention) we handed the word “it” a question and the others their badges. Here you’ll see where a model gets them from, and work out every number for three words of “The dog chased the ball until it was tired”: *dog*, *ball* and *it*. If you can follow this page, you can read the central lines of any language model’s code.
 
-## Give each word a query, a key and a value
+<Drawing name="hero" />
 
-First, what we know about each word: could it be alive, could it be a place, and does it point back at something? *It* could be either, and it points back.
+## Start with what’s known
 
-A word needs to ask for something, so it makes a **query**. We get one by multiplying the words by a grid of numbers. Tap any number on the right to see the sum behind it.
+Each word comes in with [a list of numbers](/learn/nlp/embeddings). Ours have three, and we’ve given them names: is it alive, does it have air in it, and does it point back at something? (All the numbers here are made up.)
 
-<Combine
-  label="Words × a learned grid = queries"
-  a={[[1, 0, 0], [0, 1, 0], [1, 1, 1]]}
-  b={[[1, 0, 0, 0], [0, 1, 0, 0], [1, -1, 2, 0]]}
-  op="dot"
-  names={["words", "the grid", "queries"]}
-  caption="The rows are animal, street, it. The bottom row of the answer, 2 0 2 0, is what “it” will be looking for."
-/>
+<Drawing name="words" />
 
-Two more grids, just like that one, give each word a **key**, which says what it is, and a **value**, which is what it hands over if you pick it. It’s like a wall of drawers: the query is what you came for, the key is the label on each drawer, and the value is what’s inside.
+## Three lists for each word
 
-<Grid
-  label="What each word ends up with"
-  grids={[
-    { name: "query", side: ["animal", "street", "it"], rows: [[1, 0, 0, 0], [0, 1, 0, 0], [2, 0, 2, 0]], mark: ["row 2"] },
-    { name: "key", side: ["animal", "street", "it"], rows: [[2, 0, 1, 0], [0, 2, 0, 1], [0, 0, 0, 1]] },
-    { name: "value", side: ["animal", "street", "it"], rows: [[10, 0], [0, 10], [0, 0]] },
-  ]}
-  caption="Compare the query for “it”, 2 0 2 0, with each row of keys. It lines up with animal. It has nothing in common with street."
-/>
+A word needs a query to ask with, a key to be found by, and a value to hand over. It gets each of them by multiplying its numbers by a grid.
 
-We decided what each word should ask for, so that you could follow it. In a real model the three grids start out random, and [training](/learn/deep-learning/training-loop) sets them, like everything else. When people open up a trained model, some queries turn out to be about something you could name, and a lot of them don’t.
+<Drawing name="make" />
 
-## Compare every query with every key
+That’s [matrix multiplication](/learn/maths/matrix-multiplication). “It” is 1 for alive, 0 for air and 1 for pointing back. So take the first row of the grid once, the second row not at all, and the third row once, and add them up: (2, 0, 2, 0).
 
-That’s a dot product for each pair, and a grid times a grid does them all at once. The keys are turned on their side to fit.
+Two more grids make the keys and the values in the same way.
+
+<Drawing name="lists" />
+
+We chose these grids so that you could follow. In a real model all three start out random, and [training](/learn/deep-learning/training-loop) sets them. They’re the only thing in <Term id="self-attention">self-attention</Term> that’s learned. The same three grids serve every word of every text.
+
+## Every question against every badge
+
+Now multiply each query by each key, number by number, and add up. For three words that makes nine scores, and one matrix multiplication does them all. The keys are [turned on their side](/learn/maths/transposing-tensors) so that rows meet columns. Tap a score to see its sum.
 
 <Combine
   label="Queries × keys = scores"
   a={[[1, 0, 0, 0], [0, 1, 0, 0], [2, 0, 2, 0]]}
-  b={[[2, 0, 0], [0, 2, 0], [1, 0, 0], [0, 1, 1]]}
+  b={[[2, 0, 0], [0, 2, 0], [1, 0, 0], [0, 1, 0]]}
   op="dot"
   names={["queries", "keys, on their side", "scores"]}
-  caption="Bottom left: 2 × 2 + 0 × 0 + 2 × 1 + 0 × 0 = 6. That’s how much “it” wants animal."
+  caption="The rows are dog, ball, it. Bottom left: 2 × 2 + 0 × 0 + 2 × 1 + 0 × 0 = 6. That’s how well the dog fits what “it” is looking for."
 />
 
-## Turn the scores into shares
+## Divide, so that luck doesn’t win
 
-Three small things happen to the scores, one after the other.
+The longer the lists, the bigger the scores, simply because more numbers get added up. Softmax goes to extremes when scores are big. So divide each score by the square root of how many numbers a key has. Ours have four, the root of four is 2, and the 6 becomes a 3.
 
-<Grid
-  label="From scores to shares"
-  grids={[
-    { name: "halve them", rows: [[1, 0, 0], [0, 1, 0], [3, 0, 0]] },
-    { name: "hide what’s ahead", rows: [[1, "−∞", "−∞"], [0, 1, "−∞"], [3, 0, 0]] },
-    { name: "softmax each row", rows: [[1, 0, 0], [0.27, 0.73, 0], [0.91, 0.05, 0.05]], as: "heat", range: [0, 1], digits: 2 },
-  ]}
-  signs={["→", "→"]}
-  caption="Each row of the last grid is one word’s attention, and it adds up to 1 (give or take the rounding)."
-/>
+How much does it matter? We made ten words out of random numbers, 3,000 times over, and looked at the share of the luckiest.
 
-**Halve them.** Longer lists give bigger scores, and softmax goes to extremes when scores are big. So you divide by the square root of how many numbers a key has. Ours has four, and the root of four is two. Skipping it matters more than it looks. With ten words and random lists of 768 numbers, the top word gets 96% of the attention by pure luck. With the division it’s 32%.
+<Drawing name="luck" />
 
-**Hide what’s ahead.** A model that writes from left to right mustn’t see words it hasn’t written. Setting those scores to minus infinity makes their share exactly zero. This is called the **causal mask**. BERT, which only reads, doesn’t have one.
+GPT-2 has 64 numbers in a key. Undivided, one word would grab 86% on average before the model had learned a thing. Then the others get next to nothing, and [so do their corrections](/learn/deep-learning/backpropagation).
 
-**Softmax each row.** “It” now has scores of 3, 0 and 0. A score of zero still counts for something: e⁰ is 1, and e³ is about 20, so animal gets 20 out of 22, which is 91%. The other two split what’s left.
+## Hide what’s still to come
 
-The mask is the one people get wrong when they write this themselves, by leaving it out or pointing it the wrong way. Nothing crashes. The loss drops far below anything you’ve seen, because each word can look at the very word it’s supposed to guess. Then you ask the model to write, and it’s hopeless. There’s a ten-second check: change the last token of the input and run it again. If anything comes out different for the earlier tokens, they can see the future.
+A model that writes goes from left to right, and must learn to guess the next word. So it mustn’t see it. Before the <Term id="softmax">softmax</Term>, put minus infinity wherever a word would look ahead. *e* to the power of minus infinity is 0, and so is the share.
+
+<Drawing name="steps" />
+
+This is called the <Term id="causal-mask">causal mask</Term>. The dog comes first, so it can only look at itself. The ball can look at the dog and itself. “It” comes last and sees all three: *e*³ is about 20, *e*⁰ is 1, and 20 out of 22 is 91%.
+
+(BERT only reads and never writes, so it has no mask. Its words look both ways.)
 
 ## Mix the values
 
-The last step is a weighted average. Each word takes in everybody’s value, in the shares it just worked out.
+Last, each word takes in the values by its shares. For “it” that’s 0.91 of (10, 0), 0.05 of (0, 10) and 0.05 of (0, 0), which gives (9.1, 0.5). That’s the end of one round.
 
-<Combine
-  label="Shares × values = what each word takes in"
-  a={[[1, 0, 0], [0.27, 0.73, 0], [0.91, 0.05, 0.05]]}
-  b={[[10, 0], [0, 10], [0, 0]]}
-  op="dot"
-  digits={2}
-  names={["shares", "values", "answer"]}
-  caption="The bottom row is what we came for: “it” went in with nothing to hand over and came out as 9.1 parts animal and 0.5 parts street."
+People write all of it in one line, with Q, K and V for the three grids of lists.
+
+<Formula
+  tex="\text{attention} = \text{softmax}\left(\frac{\class{k1}{Q K^T}}{\sqrt{\class{k2}{d}}}\right) \class{k3}{V}"
+  keys={["Every query against every key: the scores.", "How many numbers there are in a key. Ours have four.", "The values, mixed by the shares."]}
 />
-
-Nothing in these sums says where a word sits. Swap *animal* and *street* round and “it” takes in exactly what it took in before, because the query and the keys are the same. Word order has to be [put in separately](/learn/nlp/positional-encoding).
 
 ## Check it against PyTorch
 
-The same numbers again. `triu` keeps the corner above the diagonal, which is every word that’s still ahead, and the marked lines are the whole of attention.
-
-```python file=attention.py mark=14-18
+```python file=attention.py mark=14-17
 import torch
 
 def grid(*rows):
     return torch.tensor(rows).float()
 
-# alive, place, points back: for animal, street, it
-words = grid([1, 0, 0], [0, 1, 0], [1, 1, 1])
-
-query = words @ grid([1, 0, 0, 0], [0, 1, 0, 0], [1, -1, 2, 0])
-key = words @ grid([2, 0, 1, 0], [0, 2, 0, 1], [-2, -2, -1, 0])
-value = words @ grid([10, 0], [0, 10], [-10, -10])
-
+# alive, has air, points back: for dog, ball, it
+words = grid([1, 0, 0], [0, 1, 0], [1, 0, 1])
+query = words @ grid([1, 0, 0, 0], [0, 1, 0, 0], [1, 0, 2, 0])
+key = words @ grid([2, 0, 1, 0], [0, 2, 0, 1], [-2, 0, -1, 0])
+value = words @ grid([10, 0], [0, 10], [-10, 0])
 ahead = torch.ones(3, 3).triu(diagonal=1).bool()
+
 def attend(query, key, value):
     scores = query @ key.T / key.shape[-1] ** 0.5
     scores = scores.masked_fill(ahead, float("-inf"))
@@ -133,35 +114,61 @@ def attend(query, key, value):
     return shares @ value
 
 answer = attend(query, key, value)
-for word, row in zip(["animal", "street", "it"], answer):
-    print(word, *[round(n, 1) for n in row.tolist()])
-```
+for word, row in zip(["dog", "ball", "it"], answer):
+    print(word, [round(n, 1) for n in row.tolist()])
 
-```output
-animal 10.0 0.0
-street 2.7 7.3
-it 9.1 0.5
-```
-
-Nobody writes it out like this at work, because PyTorch has it built in and much faster. Ours had better agree with theirs:
-
-```python after=attention.py
-import torch.nn.functional as F
-
-built_in = F.scaled_dot_product_attention
+built_in = torch.nn.functional.scaled_dot_product_attention
 theirs = built_in(query, key, value, is_causal=True)
-print(torch.allclose(attend(query, key, value), theirs))
+print(torch.allclose(answer, theirs))
 ```
 
 ```output
+dog [10.0, 0.0]
+ball [2.7, 7.3]
+it [9.1, 0.5]
 True
 ```
 
-Its full name is **scaled dot-product attention**, and papers write it in one line. Q, K and V are the grids of queries, keys and values, and the small T means turned on its side:
+`triu` keeps the corner above the diagonal, which is everything that’s still ahead. The marked lines are what you’ve done with a pencil. At work you’d use the built-in version, because it’s much faster, and the last line shows that it says the same.
 
-<Formula
-  tex="\text{attention} = \text{softmax}\left(\frac{\class{k1}{Q K^T}}{\sqrt{\class{k2}{d}}}\right) V"
-  keys={["Every query held against every key: the scores.", "How many numbers there are in a key. Ours had four."]}
-/>
+## Where AI uses it
 
-“It” had one query to ask and one set of shares to give out, and 91% of them went to the animal. A real word often needs more than one thing at once: the noun it stands for, the verb it goes with, the word just before it. One round of attention stirs all of that into a single answer.
+Every language model does this in each of its layers. When it writes, it keeps the keys and values of the words it’s read, so that each new word only has to work out its own.
+
+The queries needn’t come from the same text as the keys. In [translation](/learn/nlp/machine-translation) the words of the new sentence can ask the words of the old one, and that’s called <Term id="cross-attention">cross-attention</Term>.
+
+## Where it goes wrong
+
+The mask is what people get wrong when they write this themselves. Leave it out, or point it the wrong way, and nothing crashes. The loss falls far below anything you’ve seen, because each word can look at the very word it’s supposed to guess. Then you ask the model to write, and it’s hopeless. There’s a quick check. Change the last word of the text and run it again. If anything changes for the earlier words, they can see the future.
+
+The other slip is a softmax down the columns, with `dim=0`. The numbers look sensible, but it’s the rows that have to add up to 1.
+
+And notice what’s missing. Nothing in these sums knows where a word sits. Without the mask, you could shuffle the words, and “it” would take in exactly the same. “The dog chased the ball” and “The ball chased the dog” would be alike. We’ll [repair that soon](/learn/nlp/positional-encoding).
+
+“It” had one question to ask, and it came away with one mixture. What if a word needs to know two things at once?
+
+## Your turn
+
+<Try>
+Say “it” had the numbers (0, 1, 1): it has just heard “flat”. What’s its query, with the grid from the lesson? What does it score with the keys of dog and ball, before and after dividing?
+
+<Answer>
+The second row plus the third: (0, 1, 0, 0) + (1, 0, 2, 0) = **(1, 1, 2, 0)**. With the dog’s key (2, 0, 1, 0) that’s 2 + 0 + 2 + 0 = **4**, halved **2**. With the ball’s (0, 2, 0, 1) it’s 0 + 2 + 0 + 0 = **2**, halved **1**. So our grid still prefers the dog. It would have to learn from that mistake.
+</Answer>
+</Try>
+
+<Try>
+A key has 64 numbers, and a score comes out at 24. What do you divide it by, and what’s left?
+
+<Answer>
+The root of 64 is **8**, so it’s 24 ÷ 8 = **3**.
+</Answer>
+</Try>
+
+<Try>
+Five words go through attention with a causal mask. How many of the 25 scores are hidden? Which word can see all five?
+
+<Answer>
+The first word can’t see 4, the second 3, then 2, 1 and 0. That’s **10** hidden scores. Only **the last word** sees all five, itself included.
+</Answer>
+</Try>

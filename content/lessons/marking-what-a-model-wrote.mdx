@@ -1,0 +1,149 @@
+export const meta = {
+  slug: "marking-what-a-model-wrote",
+  title: "Evaluating generated text",
+  line: "Finding out whether what a model wrote is any good, when there are many right answers.",
+  picture: "Two translations of a sentence about a cat on a chair. The good one uses other words. The nonsense one has all the right words in the wrong places, and wins.",
+  words: ["bleu", "rouge", "cosine-similarity", "llm-judge"],
+  seo: "Evaluating generated text: BLEU, ROUGE and LLM judges",
+  description: "Mark a good translation and a nonsense one by counting words, by comparing meanings and with a model as judge. See all three get it wrong, and what helps.",
+  question: "How do you evaluate text that a model has written?",
+  answer:
+    "Decide first what makes an answer good for your job, and have people mark a hundred by that. Then look for a cheap way that agrees with them: counting shared words (BLEU, ROUGE), comparing meanings, or asking another model. Each can be fooled, so test the marker before you trust its marks.",
+  learn: [
+    "work out an overlap score by hand",
+    "spot what each way of marking can’t see",
+    "test a judge before you believe it",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  short: "Marking text",
+  cover: { art: "shares", tone: "clay", title: "Marking text", kicker: "who judges the judge?" },
+};
+
+**Evaluating generated text** means finding out whether what a model wrote is any good. It’s harder than marking a sum, because there are many good ways to say a thing, and many bad ones that look good.
+
+Without it you can’t tell whether last week’s change made your chatbot better or worse. People who do this well are in short supply, and it’s one of the things [companies pay for](/learn/ai/writing-evals). You’ll try the three usual ways on two sentences, and see every one of them fall for nonsense.
+
+<Drawing name="hero" />
+
+## Count the shared words
+
+The oldest way needs a right answer written by a person. Then you count how many of the model’s words are in it.
+
+Our person translated *Le chat noir dort sur la chaise rouge* as “the black cat sleeps on the red chair”. The good translation in the drawing says the same with a few other words, and gets 6 of 9. The other has the cat and the chair swapped. All its words are right, so it gets 8 of 8.
+
+You can count pairs and longer runs as well, so that the order matters.
+
+<Drawing name="runs" />
+
+It helps, but not enough. This is the idea behind <Term id="bleu">BLEU</Term>, for translations, and <Term id="rouge">ROUGE</Term>, for summaries. BLEU asks how much of the model’s text is in the person’s, and ROUGE mostly how much of the person’s text is in the model’s.
+
+They were invented to compare two systems on thousands of sentences, and for that they’re useful. On one sentence they mean very little.
+
+## Compare the meanings
+
+If words are the problem, compare what they mean. Turn both sentences into [embeddings](/learn/nlp/embeddings), and take their <Term id="cosine-similarity">cosine similarity</Term>.
+
+```python file=meaning.py mark=23
+import torch
+from transformers import AutoModel, AutoTokenizer
+
+name = "sentence-transformers/all-MiniLM-L6-v2"
+cut = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name)
+
+def embed(text):
+    ids = cut(text, return_tensors="pt")
+    with torch.no_grad():
+        mean = model(**ids).last_hidden_state[0].mean(dim=0)
+    return mean / mean.norm()
+
+right = "the black cat sleeps on the red chair"
+for text in ["on the red chair a black cat is asleep",
+             "the black chair sleeps on the red cat",
+             "the cat"]:
+    words = text.split()
+    shared = sum(min(words.count(w), right.split().count(w))
+                 for w in set(words))
+    print(f"{shared} of {len(words)} words,",
+          f"meaning {embed(text) @ embed(right):.2f}:", text)
+```
+
+```output
+6 of 9 words, meaning 0.94: on the red chair a black cat is asleep
+8 of 8 words, meaning 0.98: the black chair sleeps on the red cat
+2 of 2 words, meaning 0.44: the cat
+```
+
+<Drawing name="meaning" />
+
+It sees at once that “the cat” by itself is too little. But the chair that sleeps on the cat gets 0.98, and the good translation 0.94. You’ve met this before: such a model [hardly notices who does what to whom](/learn/nlp/embeddings).
+
+## Ask a model
+
+Then let a language model be the judge. Show it the French sentence and both translations, and ask which is right. This is called an <Term id="llm-judge">LLM judge</Term>, and most teams do it today, because it’s fast and can judge things no formula can, such as whether an answer is polite.
+
+We asked Qwen3.5 in a very small size, 0.8 billion numbers.
+
+<Drawing name="judge" />
+
+It chose number 2. We swapped them, and it chose number 2 again. It said the same about two translations that were both good. If you’d only asked once, in the other order, you’d have thought it was a fine judge.
+
+Large models judge far better than this one. But the habits are the same, only weaker: they lean towards one place, towards longer answers, and towards answers that sound like their own.
+
+## Judge the judge
+
+So how do you find out which way of marking you can trust? The same way you’d test any other model. Take a hundred texts and let people mark them. Then let the marker do it, and see how often the two agree.
+
+<Drawing name="agree" />
+
+If they agree about as often as two people do with each other, you can let it mark ten thousand. If not, look at where they differ, change the question you ask it, and try again.
+
+Three things nearly always help a judge. Ask about one thing at a time: “Is every number in the summary also in the text?” is a much better question than “Is this good?”. Ask for yes or no, and not for a mark out of ten. And if you let it compare two, ask twice, with the places swapped, and only count it when both answers agree.
+
+## Match it to the job
+
+For a translation of a contract, one wrong “not” is worse than ten clumsy sentences. For a birthday poem it’s the other way round. So write down first what would make an answer bad for the people who’ll read it. The list is usually short, and half of it can be checked by a few lines of code: is it too long, is the order number right, is there a link that doesn’t exist?
+
+## Where AI uses it
+
+Every new language model comes with tables of scores, and somebody made each of them in one of these ways. Teams run a few hundred test questions each time they change a prompt, and look at what got worse. And when models are [trained on what people prefer](/learn/llms/learning-from-human-feedback), a judge like this gives the marks.
+
+## Where it goes wrong
+
+A model that’s trained on a score learns to please the score. If long answers get better marks, they get longer.
+
+The person’s answer can be the bad one. When the marker and the people disagree, look at the text before you decide who’s right.
+
+And an average hides the one answer in a thousand that costs you a customer. Read the worst ten yourself, every time.
+
+That’s the end of Natural language processing. You began by counting “good” in restaurant reviews, and you’ve built or used something for nearly every job there is with text. The models that do most of them at once are the subject of [Large language models](/learn/llms).
+
+## Your turn
+
+<Try>
+It should say “the train leaves at nine”. A model wrote “at nine the train goes”. How many of its words are shared? How many of its pairs? Is it a good translation?
+
+<Answer>
+Shared words: at, nine, the, train, so **4 of 5**. Its pairs are “at nine”, “nine the”, “the train” and “train goes”, and “at nine” and “the train” are shared: **2 of 4**. And yes, it’s **a good one**. The score doesn’t show it.
+</Answer>
+</Try>
+
+<Try>
+A judge compares answers from two chatbots, X and Y, on four questions, in both orders. Its verdicts are: X and X, X and Y, Y and Y, X and Y. How many of the four can you count, and who’s ahead?
+
+<Answer>
+Only the first and the third, where it said the same **in both orders**. X won one and Y won one, so it’s **a draw**. In the other two the judge only liked a place.
+</Answer>
+</Try>
+
+<Try>
+You want to check 5,000 summaries of doctors’ letters every night. Write down three yes-or-no questions for a judge, and one check that needs no model at all.
+
+<Answer>
+For example: Is every medicine in the summary also in the letter? Does it leave out an allergy that’s in the letter? Does it say anything about the patient that the letter doesn’t? **Without a model:** every number in the summary has to be in the letter, which a line of code can check. And let a doctor mark a hundred first, to see if the judge agrees.
+</Answer>
+</Try>

@@ -1,59 +1,64 @@
 export const meta = {
   slug: "transformer-block",
-  title: "The transformer block",
-  line: "The repeated piece of a language model, where words first share and then each works alone.",
-  picture: "Everybody meets at one table, then goes to their own desk to work on what they heard. They do it 12 times.",
-  words: ["transformer-block", "attention", "feed-forward-block", "normalization", "skip-connection", "logit-lens", "activation-function", "parameter"],
-  seo: "What’s inside a transformer block",
-  description:
-    "The one piece that a language model stacks over and over. Follow a sentence through twelve of them, write one in PyTorch, and work out how big a model is.",
-  question: "What’s inside one layer of a transformer?",
+  title: "Transformer block",
+  line: "The part that a language model repeats, in which words look at each other and then work alone.",
+  picture: "The numbers of a word run along one line. Twice in every block something is worked out from them and added on: once by attention, and once by a small network.",
+  words: ["feed-forward-block", "skip-connection", "logit-lens", "transformer", "transformer-block"],
+  seo: "The transformer block explained, part by part, in PyTorch",
+  description: "A language model is one block, stacked many times. Follow a word’s numbers through attention and the small network, watch GPT-2 change its mind, and build it.",
+  question: "What’s inside a transformer block?",
   answer:
-    "Two parts. In the first, attention, the words look at each other. In the second, a small network, each word works on what it found, alone. Both add their result to what was already there, and a model is that same block stacked: 12 times in the smallest GPT-2, 48 in the biggest.",
+    "Two parts. In attention, the words look at each other and take something in. Then a small network works on each word by itself. Both add their result to the word’s numbers, and a norm in front of each keeps those level. A model is this block repeated, 12 times in small GPT-2 and 36 in Qwen3-8B.",
   learn: [
-    "name every part of a transformer block and what it’s for",
-    "write one in about 20 lines of PyTorch",
-    "estimate a model’s size from two numbers on its page",
+    "say what each part of a block is for",
+    "write a transformer block in PyTorch",
+    "work out how much memory a model needs",
   ],
   template: "idea",
-  minutes: 4,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "lilac", title: "The block", kicker: "one design, stacked" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sky", title: "The block", kicker: "look, then think, and repeat" },
 };
 
-A large language model is one piece, copied and stacked. That piece is the **transformer block**, or just a layer: first the words look at each other, then each one works on what it found. The smallest GPT-2 has 12 of them and the biggest has 48, and nearly every language model you’ve heard of is built the same way.
+A **transformer block** is the piece that a language model is made of. First the words look at each other, and then each one works by itself on what it has found out. The model does that again and again, with a stack of these blocks.
 
-## The parts of a block, in order
+The smallest GPT-2 has 12 of them, and Qwen3-8B has 36. If you understand one, you understand nearly all of the model. You can also work out from two numbers how much memory it will need, before you download it.
 
-Tap the parts. Everything goes from top to bottom, for every word in the text at once (every token, strictly).
+<Drawing name="hero" />
 
-<Blocks
-  label="One block of GPT-2"
-  open={2}
-  parts={[
-    { name: "Words in", note: "768 numbers for each word, from the block above. In the first block they come straight from the embedding table and the position table." },
-    { name: "Layer norm", note: "Keeps the numbers in a sensible range, so that nothing blows up twelve blocks later." },
-    { name: "Attention", note: "The words look at each other and take in what they need. It’s the only place in the whole block where one word finds out about another.", key: true },
-    { name: "Add", note: "What attention found is added to what came in. Nothing gets thrown away." },
-    { name: "Layer norm", note: "The same tidying up as before, ahead of the second half." },
-    { name: "Small network", note: "Each word goes through on its own: from 768 numbers up to 3,072, a bend, and back to 768. It’s usually called the MLP, or the feed-forward layer." },
-    { name: "Add", note: "Added again, and the block is done." },
-    { name: "Words out", note: "768 numbers for each word, the same shape as they went in. That’s why you can stack them." },
-  ]}
-  skips={[{ from: 0, to: 3 }, { from: 3, to: 6 }]}
-  loop={{ from: 1, to: 6, says: "12 times" }}
-  caption="The first transformers, in 2017, put each norm after the adding. GPT-2 moved them in front, because deep stacks train better that way, and nearly everybody has kept them there."
-/>
+## Talk, then go back to your desk
 
-There are two moves here. In [attention](/learn/nlp/multi-head-attention) the words meet, and it’s the only step where they do, which is why it’s the expensive part when a text gets long. In the small network each word is on its own. You could give every word its own computer for that half and they’d never need to talk.
+Picture a team with a hard problem. They sit down together, and everybody says what they know. Then they go back to their desks, and everybody thinks about what they’ve heard. After that comes the next meeting.
 
-## Every block adds to a running total
+<Drawing name="meeting" />
 
-The lines that go round the sides are the part people forget. You’d expect each layer to work out a new answer and hand it on, like a factory line, and older networks did. Here nothing is replaced. A word’s numbers are a running total: each block reads it, works something out and adds that on, and it’s free to add next to nothing. The line that carries the total past each part is called a **skip connection**, or residual connection, and it’s what lets people train stacks this deep.
+The meeting is [attention](/learn/nlp/multi-head-attention). It’s the only place where words hear from each other. The desk is a small network of two layers, the <Term id="feed-forward-block">feed-forward block</Term>. It’s the same for every word, and each word goes through it alone.
 
-It also means you can stop anywhere on the way down and ask: if this were the end, what would you say? After its last block, GPT-2 compares the final word’s numbers with every row of the word table, and the closest rows get the highest chance. You can do that early, after any block, and people call it the **logit lens**. We gave GPT-2 “The largest animal in the ocean is the blue” and asked it after every block.
+## Everything gets added
+
+Follow “it” in “The dog chased the ball until it was tired”. Say it has three numbers, for alive, tired and needs a rest. (We’ve made them up.)
+
+<Drawing name="total" />
+
+Attention brings back something from the dog and something from “tired”. That’s added to what “it” had. Then the small network looks at the result and adds something of its own.
+
+Older networks worked out a new answer at each layer and passed that on. Here a word’s numbers are a running total. Each part is free to add a lot, or nearly nothing. The line that carries the total past a part is a <Term id="skip-connection">skip connection</Term>, and you’ve seen [why it’s needed in deep networks](/learn/deep-learning/skip-connections). The norm in front of each part [keeps the numbers level](/learn/deep-learning/normalization).
+
+## What the small network is for
+
+Attention can only mix what’s already there. It can bring “alive” and “tired” together in one place, but it can’t draw a conclusion. One neuron can.
+
+<Drawing name="both" />
+
+It adds the two up and takes away 12, and [the bend](/learn/deep-learning/activation-functions) turns everything below 0 into 0. So it only says something if both are there: somebody who’s alive *and* tired needs a rest. GPT-2 has 3,072 neurons like this in each block. In a real model you can seldom say so neatly what one stands for.
+
+People who look for where a model keeps its facts mostly find them in here.
+
+## Watch it make up its mind
+
+Since the numbers are a running total, you can stop after any block and ask what the model would say now. That’s called the <Term id="logit-lens">logit lens</Term>. We gave GPT-2 “The largest animal in the ocean is the blue” and asked after every block.
 
 <DataTable
   cols={["After block", "Its best guess", "Chance"]}
@@ -73,11 +78,11 @@ It also means you can stop anywhere on the way down and ask: if this were the en
   caption="We ran this on GPT-2 small. Before any block has touched it, the model can only repeat the last word. Then it guesses *color*, and then *berry*, for blueberry. *Whale* is in front by block 8."
 />
 
-At block 8 it was close: 48% for whale and 40% for berry. *Largest*, *animal* and *ocean* are all in the sentence, and it takes that many rounds of looking before they win. The last block hands some of whale’s chance to other words, so it drops from 98.5% to 59.7%. Use the table to see which word is in front, and don’t read much into how sure it looks.
+First it can only repeat the last word. Then it thinks of colours, and then of blueberries. *Largest*, *animal* and *ocean* are all in the sentence, but it takes eight rounds of meetings until they win.
 
-## Write a transformer block in PyTorch
+## Build one in PyTorch
 
-In the code, `make` produces the query, key and value for every word, `join` mixes the heads’ answers back together, and `is_causal` stops a word looking at the ones after it. GELU is GPT-2’s [activation](/learn/deep-learning/activation-functions). The marked lines are the drawing above: norm, attention, add, then norm, network, add.
+`make` works out the query, key and value of each word, and `join` mixes the answers of the heads. The three marked lines are the drawing at the top.
 
 ```python file=block.py mark=21-23
 from torch import nn
@@ -105,7 +110,7 @@ class Block(nn.Module):
         return x + self.network(self.norm2(x))
 ```
 
-Now count what’s in it, and check it against the real thing.
+Now count what’s in it, and compare it with the real thing.
 
 ```python after=block.py
 from transformers import GPT2Model
@@ -128,16 +133,52 @@ norms:         3072
 same as GPT-2: True
 ```
 
-That’s 7.1 million numbers in a block. Attention gets most of the credit and holds a third of them. The other two thirds are in the small network, and people who look for where a model keeps its facts tend to find them there.
+<Drawing name="parts" />
 
-## Work out whether a model will fit on your machine
+## Will it fit on your computer?
 
-A model’s page gives you its width (how many numbers for each word) and its number of layers, and that’s enough. Attention’s grids hold 4 × width² numbers and the small network’s hold 8 × width², so one block is about 12 × width². Multiply that by the layers. GPT-2 is 12 × 768 × 768 × 12, or 85 million, and the word table adds 39 million more.
+A model’s page tells you its width, which is how many numbers a word has, and its number of blocks. That’s all you need. Attention holds about 4 × width² numbers and the small network 8 × width², so a block has about 12 × width².
 
-It holds up on newer ones. Qwen3-8B is 4,096 wide with 36 layers, so 12 × 4,096 × 4,096 × 36 is 7.2 billion. Its word tables bring it to about 8, and that’s the 8 in the name. Most are stored at 2 bytes a number, so it needs about 16 GB. Do that sum before you spend an hour downloading.
+GPT-2 is 768 wide with 12 blocks: 12 × 768 × 768 × 12 is 85 million. The table of words adds another 39 million. Qwen3-8B is 4,096 wide with 36 blocks, which makes 7.2 billion. With its tables it’s about 8, and that’s the 8 in the name. Most models are stored with 2 bytes for each number, so it needs about **16 GB**.
 
-## What newer models have changed
+## Where AI uses it
 
-Very little. In the newest open models the norm is [simpler](/learn/deep-learning/normalization), the activation is [a different one](/learn/deep-learning/activation-functions), and positions are put in by [turning](/learn/nlp/positional-encoding). The small network is sometimes split into many, with only a few used for each word, which is called a [mixture of experts](/learn/llms/mixture-of-experts). The two moves and the running total are where they were in 2017.
+A model that’s a stack of these blocks is a <Term id="transformer">transformer</Term>. That’s nearly every language model, and by now most models for speech and pictures too.
 
-A stack of blocks can’t do anything on its own. It takes in numbers and gives back numbers of the same shape. It still needs a table at the start to turn text into numbers, something at the end to turn numbers into a choice, and a lot of training in between.
+Newer ones have changed surprisingly little. The norm is simpler, places are marked [by turning](/learn/nlp/positional-encoding), and sometimes the small network is split into many, of which each word uses only a few. The two moves and the running total are the same as in 2017.
+
+## Where it goes wrong
+
+If you write one yourself, the plus signs are what you’ll forget. The code runs without them, and a stack of two may even learn. A stack of twelve won’t.
+
+The norm belongs in front of each part and not behind the plus. The first transformers had it behind, and in some old code it’s still there. Deep stacks are much harder to train that way.
+
+And don’t read too much into the lens. It asks an unfinished block for a finished answer. It shows which word is in front, and not how sure the model really is.
+
+You’ve got all the parts now. What does it take to put them together, so that something comes out that writes?
+
+## Your turn
+
+<Try>
+A word has the numbers 2, 0, 1. Attention adds 3, 1, 0, and the network adds −1, 0, 4. What goes on to the next block?
+
+<Answer>
+2 + 3 − 1 = 4, 0 + 1 + 0 = 1 and 1 + 0 + 4 = 5, so **4, 1, 5**.
+</Answer>
+</Try>
+
+<Try>
+A model is 2,048 wide and has 24 blocks. About how many numbers do its blocks hold, and how much memory does that take at 2 bytes each?
+
+<Answer>
+12 × 2,048 × 2,048 × 24 is about **1.2 billion** numbers, so about **2.4 GB**. The table of words comes on top.
+</Answer>
+</Try>
+
+<Try>
+A friend wants to make a model better at long texts, and says: “The words only meet in attention, so let’s take out the small networks. They hold two thirds of the numbers anyway.” What would be lost?
+
+<Answer>
+The words could still collect things from each other, but **nobody would work on what they’ve collected**. Attention only makes mixtures. Conclusions such as “alive and tired, so it needs a rest” come from the small network with its bend, and a large part of what the model **knows** sits in there too.
+</Answer>
+</Try>

@@ -1,123 +1,118 @@
 export const meta = {
   slug: "multi-head-attention",
   title: "Multi-head attention",
-  line: "Several rounds of attention at the same time, each looking for something different.",
-  picture: "Three people read the same contract with their own markers. One marks the names, one the prices and one the dates.",
-  words: ["multi-head-attention", "attention-head", "config-file", "grouped-query-attention", "pruning", "loss"],
-  seo: "Why transformers use several attention heads",
-  description:
-    "Several rounds of attention at once, each on its own slice of the numbers. Switch between three real heads, build twelve in PyTorch, then turn some of them off.",
-  question: "Why read a sentence several ways at once?",
+  line: "Several rounds of attention side by side, so that a word can ask more than one question.",
+  picture: "“It” asks three questions at once. One finds the word before it, one finds “tired”, and one finds the dog. All three were measured in a real model.",
+  words: ["attention-head", "multi-head-attention", "grouped-query-attention", "config-file", "pruning"],
+  seo: "Multi-head attention explained, with three real heads",
+  description: "Why a model runs many rounds of attention side by side. Watch three real heads read one sentence, cut the numbers up yourself, and switch heads off in GPT-2.",
+  question: "Why does a transformer use multiple attention heads?",
   answer:
-    "One head gives each word a single set of shares, so it can only look for one thing at a time. With several heads, each on its own slice of the numbers, a word can look at its neighbour, its verb and the thing it stands for all at once, for the same amount of work.",
+    "One round of attention brings back one mixture. A word often needs several things at once, such as its neighbour and the noun it stands for. So the numbers are cut into parts, and each part, a head, runs its own attention with its own queries, keys and values. The results are joined up, at the cost of one big head.",
   learn: [
-    "see what different heads in one layer look for",
-    "split a word into heads and put it back together in PyTorch",
-    "read the head settings in a model’s config file",
+    "say what a head is, and what three real ones do",
+    "follow the numbers as they’re cut up and joined again",
+    "read the number of heads in a model’s settings",
   ],
   template: "idea",
-  minutes: 4,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "branch", tone: "butter", title: "Many heads", kicker: "one sentence, several readers" },
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "butter", title: "Many heads", kicker: "several questions at once" },
 };
 
-In each of its layers, BERT reads your sentence twelve ways at once. Each reading is a **head**: one complete round of [attention](/learn/nlp/self-attention-by-hand), with its own queries, keys and values. Running several side by side is called **multi-head attention**, and it lets a word look at its neighbour, its verb and the thing it stands for in the same moment, for the price of one big head.
+**Multi-head attention** runs several rounds of attention side by side. Each round asks a question of its own, and in the end the answers are joined up.
 
-## Three heads read one sentence three ways
+One round brings back one answer, and a word usually needs more. In “The dog chased the ball until it was tired”, the word “it” wants to know what it stands for. To find out, it also has to know that something was *tired*. You’ll watch three real heads at work on this sentence, and see how a model gets twelve of them for the price of one.
 
-These are three of the twelve heads in BERT’s fourth layer. None of them can see what the others are doing. Stay on “they” and switch heads.
+<Drawing name="hero" />
+
+## Three heads at work
+
+Each round is called an <Term id="attention-head">attention head</Term>, and it has [its own queries, keys and values](/learn/nlp/self-attention-by-hand). BERT has 12 heads in each of its 12 layers, so 144 in all. Here are three of them. Stay on “it”, and switch heads.
 
 <Attend
   label="What each head looks at"
-  words={["(start)", "The", "dinosaurs", "ate", "the", "plants", "because", "they", "were", "hungry", ".", "(end)"]}
+  words={["(start)", "The", "dog", "chased", "the", "ball", "until", "it", "was", "tired", ".", "(end)"]}
   heads={[
     {
       name: "the word before",
       rows: [
-        [0.86, 0.01, 0.01, 0, 0.01, 0, 0, 0, 0, 0, 0.08, 0.02],
-        [0.86, 0.08, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.06],
-        [0.16, 0.82, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01],
-        [0.43, 0.03, 0.47, 0.01, 0.01, 0, 0, 0, 0, 0, 0, 0.04],
-        [0.02, 0, 0, 0.98, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0.36, 0, 0, 0.02, 0.59, 0.02, 0, 0, 0, 0, 0, 0],
-        [0.22, 0, 0, 0, 0.01, 0.73, 0.02, 0, 0, 0, 0, 0.01],
-        [0.11, 0, 0, 0, 0, 0.01, 0.86, 0.01, 0, 0, 0, 0.01],
-        [0.02, 0, 0, 0, 0, 0, 0.02, 0.95, 0, 0, 0, 0],
-        [0.16, 0, 0, 0, 0, 0, 0, 0.01, 0.8, 0.01, 0.01, 0.01],
-        [0.46, 0, 0, 0, 0, 0, 0, 0.01, 0.02, 0.45, 0.04, 0.02],
-        [0.85, 0.02, 0.01, 0, 0.01, 0.01, 0, 0.01, 0.01, 0.01, 0.04, 0.02],
+        [0.82, 0.03, 0.01, 0.0, 0.01, 0.0, 0.01, 0.0, 0.0, 0.0, 0.09, 0.02],
+        [0.86, 0.08, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.05],
+        [0.18, 0.79, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01],
+        [0.76, 0.03, 0.16, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02],
+        [0.01, 0.0, 0.0, 0.98, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.18, 0.0, 0.0, 0.16, 0.62, 0.01, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.4, 0.0, 0.0, 0.0, 0.01, 0.55, 0.01, 0.0, 0.0, 0.0, 0.0, 0.01],
+        [0.37, 0.0, 0.0, 0.0, 0.0, 0.01, 0.59, 0.01, 0.0, 0.0, 0.01, 0.01],
+        [0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.95, 0.0, 0.0, 0.0, 0.0],
+        [0.77, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.17, 0.0, 0.02, 0.01],
+        [0.49, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.01, 0.01, 0.4, 0.05, 0.02],
+        [0.84, 0.02, 0.01, 0.01, 0.02, 0.01, 0.0, 0.01, 0.01, 0.01, 0.05, 0.02],
       ],
     },
     {
-      name: "the word it goes with",
+      name: "what goes with it",
       rows: [
-        [0.81, 0.01, 0.01, 0.01, 0.01, 0, 0, 0.01, 0, 0.01, 0.03, 0.11],
-        [0.05, 0.01, 0.84, 0.01, 0, 0.02, 0, 0, 0, 0, 0, 0.07],
-        [0.77, 0, 0, 0.06, 0.01, 0, 0, 0, 0, 0, 0, 0.14],
-        [0.25, 0, 0.02, 0, 0.21, 0.3, 0, 0, 0, 0, 0, 0.2],
-        [0.01, 0, 0.01, 0, 0, 0.96, 0, 0, 0, 0, 0, 0.02],
-        [0.8, 0, 0, 0, 0, 0.01, 0.06, 0.02, 0.01, 0, 0, 0.09],
-        [0.2, 0, 0, 0, 0, 0, 0.01, 0.1, 0.57, 0.01, 0, 0.09],
-        [0.03, 0, 0, 0.01, 0, 0.02, 0.01, 0.02, 0.52, 0.28, 0.01, 0.1],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.98, 0, 0.01],
-        [0.71, 0, 0, 0, 0, 0, 0, 0, 0.01, 0, 0.14, 0.13],
-        [0.73, 0.01, 0, 0, 0, 0, 0, 0, 0.01, 0.01, 0.03, 0.21],
-        [0.88, 0.01, 0, 0, 0.01, 0, 0, 0, 0, 0, 0.02, 0.06],
+        [0.8, 0.01, 0.0, 0.02, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.11],
+        [0.02, 0.0, 0.93, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02],
+        [0.61, 0.0, 0.01, 0.21, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.13],
+        [0.12, 0.0, 0.04, 0.0, 0.09, 0.64, 0.01, 0.0, 0.0, 0.0, 0.0, 0.11],
+        [0.01, 0.0, 0.03, 0.0, 0.0, 0.94, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02],
+        [0.81, 0.0, 0.0, 0.0, 0.01, 0.01, 0.01, 0.0, 0.0, 0.0, 0.0, 0.15],
+        [0.44, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.06, 0.37, 0.01, 0.01, 0.1],
+        [0.01, 0.0, 0.0, 0.0, 0.0, 0.01, 0.02, 0.02, 0.32, 0.54, 0.01, 0.07],
+        [0.04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.85, 0.01, 0.09],
+        [0.72, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.17, 0.11],
+        [0.74, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.2],
+        [0.87, 0.02, 0.0, 0.01, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.06],
       ],
     },
     {
       name: "who’s who",
       rows: [
-        [0.38, 0.01, 0.01, 0, 0, 0, 0, 0, 0, 0.01, 0.01, 0.57],
-        [0.12, 0.02, 0.38, 0.02, 0.02, 0.09, 0.04, 0.01, 0.01, 0.05, 0.01, 0.23],
-        [0.49, 0.01, 0.02, 0.02, 0.01, 0, 0, 0, 0, 0, 0.02, 0.42],
-        [0.18, 0.03, 0.31, 0.03, 0.03, 0.27, 0.01, 0.02, 0, 0.02, 0.03, 0.07],
-        [0.11, 0.03, 0.27, 0.02, 0.02, 0.22, 0.03, 0.01, 0.01, 0.05, 0.03, 0.17],
-        [0.46, 0.03, 0.02, 0.04, 0.02, 0.06, 0.01, 0, 0, 0, 0.02, 0.34],
-        [0.08, 0.06, 0.01, 0.06, 0.04, 0.01, 0.03, 0.04, 0.08, 0.48, 0.02, 0.09],
-        [0.01, 0.01, 0.67, 0, 0.01, 0.26, 0, 0, 0, 0.01, 0.01, 0.01],
-        [0.03, 0.05, 0.25, 0.01, 0.05, 0.23, 0.01, 0.04, 0.01, 0.24, 0.05, 0.02],
-        [0.19, 0.02, 0.17, 0.28, 0.03, 0.09, 0, 0.04, 0.02, 0.01, 0.04, 0.11],
-        [0.15, 0.06, 0.05, 0.09, 0.03, 0.03, 0.05, 0.06, 0.14, 0.06, 0.03, 0.24],
-        [0.34, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.64],
+        [0.0, 0.01, 0.01, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.95],
+        [0.0, 0.04, 0.37, 0.04, 0.01, 0.02, 0.0, 0.41, 0.01, 0.0, 0.02, 0.07],
+        [0.0, 0.01, 0.02, 0.01, 0.0, 0.0, 0.0, 0.62, 0.01, 0.01, 0.02, 0.29],
+        [0.0, 0.13, 0.45, 0.01, 0.01, 0.03, 0.0, 0.33, 0.0, 0.0, 0.01, 0.04],
+        [0.0, 0.03, 0.26, 0.01, 0.03, 0.26, 0.0, 0.28, 0.0, 0.0, 0.01, 0.11],
+        [0.01, 0.01, 0.02, 0.01, 0.06, 0.11, 0.01, 0.18, 0.01, 0.01, 0.02, 0.53],
+        [0.01, 0.13, 0.23, 0.31, 0.02, 0.02, 0.01, 0.03, 0.01, 0.01, 0.02, 0.2],
+        [0.0, 0.05, 0.86, 0.02, 0.02, 0.04, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.06, 0.3, 0.02, 0.15, 0.39, 0.0, 0.06, 0.0, 0.0, 0.01, 0.01],
+        [0.01, 0.03, 0.12, 0.03, 0.12, 0.4, 0.01, 0.1, 0.01, 0.01, 0.02, 0.16],
+        [0.0, 0.07, 0.06, 0.01, 0.01, 0.03, 0.01, 0.04, 0.0, 0.0, 0.01, 0.76],
+        [0.0, 0.01, 0.02, 0.01, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.01, 0.93],
       ],
     },
   ]}
   start={7}
-  caption="Measured in BERT base, layer 4, heads 6, 10 and 11, counting from 1. The names are ours. The model only numbers them. Many words look at the start or end mark, which is what a head does when it finds nothing it wants."
+  caption="Measured in BERT base: layer 4, heads 6 and 10, and layer 9, head 11, counting from 1. The names are ours. When a head finds nothing it wants, it looks at the start or the end."
 />
 
-The first is nearly boring: for most words you pick, it looks at the one before. The second joins *the* to its noun (96% for “the plants”) and *were* to “hungry” (98%). The third is working out who “they” are, and puts two thirds of its attention on the dinosaurs.
+The first is nearly boring. Whichever word you pick, it mostly looks at the one before. The second joins “the” to “ball”, and “it” to “tired”. The third works out who’s who, and puts 86% on the dog.
 
-Nobody gave them those jobs. They began as random numbers, and training nudged each one towards whatever made the whole model’s guesses better.
+And look at their places. The second is in layer 4 and the third in layer 9. By the time the third asks what “it” is, “it” has had several layers in which to hear about “tired”. That’s how the same word can [ask a different question](/learn/nlp/attention) when the sentence ends in “flat”.
 
-## One head can only bring back one mixture
+Nobody gave them these jobs. All heads start out as random numbers, and training nudges each towards whatever makes the whole model’s guesses better.
 
-A head has 100% to give out, and it comes away with one mixture. If a single head wanted the neighbour, the verb and the dinosaurs, it’d have to give each about a third, and what it brought back would be all three stirred together. Later layers couldn’t tell which number came from where.
+## One head brings back one mixture
 
-With three heads there are three separate mixtures, and they’re laid next to each other.
+Why not let a single head look at both the dog and “tired”? It has 100% to give out, so say each gets half. Take 10 and 0 for what the dog hands over, and 0 and 10 for “tired”.
 
-You’d expect twelve heads to be twelve times the work. They aren’t, because each gets a twelfth of the numbers. In BERT every word is 768 numbers, so each head works on 64 of them. Go from 12 heads to 24 and each would get 32. The total stays the same, and at some point a head has too few numbers to say anything useful with.
+<Drawing name="mix" />
 
-## Split the numbers into heads, then join them again
+One head stirs the two together into 5 and 5, and from then on nobody can tell which part came from whom. Two heads bring back both answers, side by side. This is <Term id="multi-head-attention">multi-head attention</Term>.
 
-Here’s the cutting, small enough to watch: two words with six numbers each, and three heads.
+## Cut the numbers up
 
-<Reshape
-  label="Two words, three heads"
-  values={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
-  views={[
-    { code: "x", shape: [2, 6], says: "One row for each word." },
-    { code: "x.view(2, 3, 2)", shape: [2, 3, 2], says: "Each word is cut into three lists of two. The first block is the first word." },
-    { code: ".transpose(0, 1)", shape: [3, 2, 2], cells: [0, 1, 6, 7, 2, 3, 8, 9, 4, 5, 10, 11], says: "Now there’s a block for each head, with both words in it. Each head does its own attention." },
-    { code: ".transpose(0, 1).reshape(2, 6)", shape: [2, 6], says: "Turned back and joined up. Nothing was lost." },
-  ]}
-  caption="No sums in any of this. The numbers only change places."
-/>
+You’d expect twelve heads to be twelve times the work. They aren’t, because each one gets only a part of the numbers.
 
-In a real layer, the queries, keys and values are all cut like this, and one last grid mixes the joined-up answer so that the heads’ findings can meet. In the code, `permute` moves the heads to the front, so each one is worked out separately.
+<Drawing name="cut" />
+
+In BERT every word is 768 numbers. Twelve heads get 64 each. When they’re done, their answers are laid end to end, which makes 768 again, and one more grid of weights mixes them, so that the heads’ findings can meet.
 
 ```python file=heads.py mark=11-13,15
 import torch
@@ -150,15 +145,21 @@ words, numbers: 10 768
 12 heads: 2362368
 ```
 
-The last two lines of the output settle the question of cost: 2,362,368 numbers to learn, with one head or with twelve.
+(`permute` puts the heads first, so that each is worked out by itself.) The last two lines settle the question of cost. With one head or with twelve, it’s the same 2,362,368 weights. With 24 heads each would get 32 numbers, and at some point that’s too few to say anything useful.
 
-A model’s config file, the list of settings that comes with it, says how many heads it has: `num_attention_heads`. Look for `head_dim` before you do any dividing. Qwen3-8B has 32 heads and 4,096 numbers for each word, so you’d work out 128 and be right. The 0.6B version has 16 heads and 1,024 numbers, and its heads are 128 as well, not 64.
+## Share the answers
 
-Next to it you’ll often find a smaller number, `num_key_value_heads`. Those models let several heads share one set of keys and values. It’s called **grouped-query attention**, and it saves a lot of memory when a chat gets long. If you’re choosing a model to run on your own machine, a low number there is good news.
+While a model writes, it keeps the keys and values of everything it’s read, for each head. In a long chat, that takes a lot of memory. So many newer models let several heads share one set.
 
-## Some heads matter far more than others
+<Drawing name="share" />
 
-Switching off parts of a trained model is called **pruning**. We did it to GPT-2, which has 144 heads. First we switched off each one alone and measured how much worse it got at predicting pages of Charles Darwin. Then we turned them off together, least useful first, and scored it on pages we hadn’t used for the sorting.
+That’s <Term id="grouped-query-attention">grouped-query attention</Term>. Qwen3-8B has 32 heads that ask and 8 sets of keys and values, so it keeps a quarter of what it would have to otherwise.
+
+You’ll find these numbers in the <Term id="config-file">config file</Term> that comes with an open model: `num_attention_heads` and `num_key_value_heads`. The size of a head is in there too, as `head_dim`. Look it up, and don’t work it out by dividing. The smallest Qwen3 has 1,024 numbers for a word and 16 heads, and its heads are 128 numbers long, not 64.
+
+## Some matter far more than others
+
+Do models need all of them? We took GPT-2, which has 144 heads as well, switched off each one by itself, and measured how much worse it got at guessing the next word in pages of Charles Darwin. Then we switched them off together, the least useful first.
 
 <LineChart
   label="GPT-2 with heads switched off"
@@ -171,6 +172,44 @@ Switching off parts of a trained model is called **pruning**. We did it to GPT-2
   caption="We ran this on GPT-2 small, with pages from The Voyage of the Beagle. Lower is better."
 />
 
-Switched off alone, 92 of the 144 heads changed the [loss](/learn/deep-learning/loss) by less than 0.01. You can lose 20 together and it goes from 3.80 to 3.90. At 80 it’s clearly worse, and after that it collapses. They’re not equal, either. The one that hurt most is head 11 in the very first layer: without it, the loss jumps by 2.2.
+By itself, 92 of the 144 changed the [loss](/learn/deep-learning/loss) by less than 0.01. You can lose 20 at once, and it goes from 3.80 to 3.90. At 80 it’s clearly worse, and after that it falls apart. The one it missed most is in the very first layer. Without that one, the loss jumps by 2.2.
 
-One of the heads at the top of this page looks at the word before. It can only do that because BERT’s words carry a mark of where they sit. The sums inside a head know nothing about order, and without that mark every one of the twelve would read “dog bites man” and “man bites dog” as the same sentence.
+Taking parts out of a trained model is called <Term id="pruning">pruning</Term>, and people do it to make models smaller and faster.
+
+## Where AI uses it
+
+Every transformer has it, whether it reads text, listens to speech or looks at pictures. When you choose a model to run on your own computer, a low number of key and value heads is good news, because long texts will need less memory.
+
+## Where it goes wrong
+
+It’s easy to see a head look at the right word and say “this is the head that understands pronouns”. We went looking for these three. Many of BERT’s heads do nothing you could name, and even these three do other things on other sentences.
+
+In code, the usual slip is to join the heads up without turning the numbers back first, by leaving out `transpose`. The shape is right, so nothing complains. But the numbers of different words are mixed up, and the model learns badly for no visible reason.
+
+One of our heads looks at the word before. How can it, if [nothing in the sums](/learn/nlp/self-attention-by-hand) knows where a word sits?
+
+## Your turn
+
+<Try>
+A model has 512 numbers for each word, and 8 heads. How many numbers does each head get? And with 16 heads?
+
+<Answer>
+512 ÷ 8 = **64**, and 512 ÷ 16 = **32**.
+</Answer>
+</Try>
+
+<Try>
+A model has 32 heads that ask, and 4 sets of keys and values. How many heads share a set? By how much does the memory for keys and values shrink, compared with a set for each head?
+
+<Answer>
+32 ÷ 4 = **8** heads share one set. It needs 4 sets where it would need 32, so **an eighth** of the memory.
+</Answer>
+</Try>
+
+<Try>
+A single head gives “it” 50% dog and 50% ball, because it can’t decide. The dog hands over (8, 0) and the ball (0, 8). What does “it” bring back? How would two heads help, and what would you still not know?
+
+<Answer>
+It brings back **(4, 4)**, which is neither a dog nor a ball. Two heads could bring back (8, 0) and (0, 8) separately, so a later layer could still choose. But **which of the two is meant** you’d still not know. That takes a word like “tired”.
+</Answer>
+</Try>

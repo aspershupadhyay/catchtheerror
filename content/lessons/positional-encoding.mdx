@@ -1,39 +1,44 @@
 export const meta = {
   slug: "positional-encoding",
   title: "Positional encoding",
-  line: "A mark on every word that says where in the sentence it sits.",
-  picture: "Both rows have the same three words. The numbers say which comes first, and that decides who gets bitten.",
-  words: ["positional-encoding", "embedding", "learned-position-embedding", "dot-product", "rope", "position-interpolation"],
-  seo: "How positional encoding tells a model the order of words",
-  description:
-    "A mark on each word that says where it sits. See attention fail without one, turn words the way Llama does, and stretch a model to read further.",
-  question: "How does a model tell “dog bites man” from “man bites dog”?",
+  line: "A mark on each word that tells the model where in the text it stands.",
+  picture: "Each word has a clock hand, turned one hour for each place. Three more words at the front turn both hands on, and the gap between them stays.",
+  words: ["learned-position-embedding", "rope", "positional-encoding", "position-interpolation"],
+  seo: "Positional encoding and RoPE explained with clock hands",
+  description: "Attention can’t tell “the dog chased the ball” from “the ball chased the dog”. See how a model marks word order, from a table of places to turning clock hands.",
+  question: "What is positional encoding, and how does RoPE work?",
   answer:
-    "On its own, it can’t: attention treats a sentence like a bag of words. So every word gets a mark that says where it is. Older models add a list of numbers for each place, and most newer ones turn each word’s numbers by an angle that grows with its place.",
+    "Attention sees words as an unordered pile, so each word needs a mark for its place. Early models add a list of numbers for each place. Most models now use RoPE, which turns a word’s numbers by an angle that grows with its place. Then the score of two words depends only on how far apart they are.",
   learn: [
     "show that attention can’t see word order",
-    "explain what a model like Llama does to its queries and keys",
-    "stretch how far a model can read, and know what that costs",
+    "say why turning beats adding",
+    "tell why a long text can break a model, and what helps",
   ],
   template: "idea",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "rings", tone: "sky", title: "Position", kicker: "who bit whom" },
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sage", title: "Word order", kicker: "who stands where" },
 };
 
-To attention, “dog bites man” and “man bites dog” are the same three words in a bag. A **positional encoding** is what tells them apart: a mark on each word that says where in the text it sits. Older models add a list of numbers for each place, and most newer ones turn each word’s numbers by an angle that grows as you go along.
+A **positional encoding** is a mark on each word that says where in the text it stands. Attention needs it, because by itself it can’t tell “the dog chased the ball” from “the ball chased the dog”.
 
-## Attention can’t see word order
+There are two ways to do it that you’ll meet all the time. The older one adds something to each word, and the newer one turns it, like the hand of a clock. Once you’ve seen the second, you’ll know why some models get lost in long texts, and what people do about it.
 
-Attention compares each word with every other and mixes them, and nowhere in [the sums](/learn/nlp/self-attention-by-hand) is there anything about who’s first. So here’s what it makes of *dog* in each of those sentences. Then we do it again after adding a list of random numbers for each place, in the marked line.
+## A bag of words
+
+[The sums of attention](/learn/nlp/self-attention-by-hand) compare every word with every other. Nowhere do they ask who comes first.
+
+<Drawing name="bag" />
+
+That’s easy to check. Give the three words random numbers, do one round of attention, and look at what becomes of the dog in each sentence. Then do it again after adding some random numbers for each place, in the marked line.
 
 ```python file=order.py mark=8
 import torch
 
 torch.manual_seed(0)
-words = {w: torch.randn(8) for w in ["dog", "bites", "man"]}
+words = {w: torch.randn(8) for w in ["dog", "chased", "ball"]}
 query, key, value = torch.randn(3, 8, 8) / 2
 
 def attend(sentence, places):
@@ -42,9 +47,9 @@ def attend(sentence, places):
     return scores.softmax(dim=-1) @ (x @ value)
 
 for places in [0, torch.randn(3, 8)]:
-    biter = attend(["dog", "bites", "man"], places)[0]
-    bitten = attend(["man", "bites", "dog"], places)[2]
-    change = (biter - bitten).abs().max().item()
+    hunter = attend(["dog", "chased", "ball"], places)[0]
+    hunted = attend(["ball", "chased", "dog"], places)[2]
+    change = (hunter - hunted).abs().max().item()
     print(f"the dog changes by {change:.2f}")
 ```
 
@@ -53,15 +58,17 @@ the dog changes by 0.00
 the dog changes by 3.16
 ```
 
-Without places, the dog that bites and the dog that gets bitten come out the same: a change of 0.00. Add a list of numbers for each place and they come out different.
+Without places, the dog that hunts and the dog that’s hunted come out exactly the same, and with them they don’t.
 
-A chatbot writes from left to right, so it’s easy to assume it knows the order. But it reads every word at the same moment, and the order has to be put in. A model with a [mask](/learn/nlp/self-attention-by-hand) does get a hint, since its first word sees one word and its tenth sees ten, and some can work out roughly where they are from that. Most models still have positions put in.
+(You’d think that a chatbot knows the order, because it writes from left to right. But it reads all the words at the same moment. The [causal mask](/learn/nlp/self-attention-by-hand) gives it a hint, since the first word sees one word and the tenth sees ten. Most models still have the places put in.)
 
-## GPT-2’s way: add a list of numbers for each place
+## Add a list for each place
 
-That’s what we just did, and it’s what GPT-2 does. It has a second table next to its [embeddings](/learn/nlp/embeddings), with a row for each place: 1,024 rows of 768 numbers. The word’s row and the place’s row are added together. Both tables start out random and get trained, so this is called a **learned position embedding**.
+GPT-2 does what we just did. Next to its [table of words](/learn/nlp/embeddings) it has a second one, with a row for each place.
 
-Pick a place, and see how alike all the others are to it.
+<Drawing name="table" />
+
+A word’s row and its place’s row are added together. Both tables begin as random numbers and are trained, so this is a <Term id="learned-position-embedding">learned position embedding</Term>. Pick a place, and see how alike the others are to it.
 
 <Knob
   label="How alike GPT-2’s 1,024 places are"
@@ -81,26 +88,40 @@ Pick a place, and see how alike all the others are to it.
   caption="Measured on GPT-2 small’s own table, with cosine similarity. It began as noise. From reading alone, it found out that places come in a line, and that near ones have more to do with each other."
 />
 
-The trouble is the end of the table. A model with 1,024 rows can’t read word number 1,025, because there’s nothing to look up.
+Nobody told GPT-2 that place 300 comes between 299 and 301. It found out from reading.
 
-## RoPE: turn each word’s numbers by its place
+The trouble is the end of the table. For word number 1,025 there’s no row, so GPT-2 can’t read it.
 
-Take two numbers from a word’s query and draw them as an arrow. Now turn the arrow a little for each place along: the first word by one step, the second by two, and so on. Do the same to its key, and then let attention compare them as usual.
+## Turn it like a clock hand
 
-To see what that does to a dot product, turn both arrows by the same amount, a quarter of the way round: drag *dog* to [−1, 3] and *bites* to [−3, 1].
+Here’s the other way. Take two numbers from a word’s query and draw them as an arrow, like the hand of a clock. For each place along, turn it on by one hour.
+
+Say that the dog’s hand would point to 12 if nobody turned it, and that of “it” to 3. (We’ve made that up.) In our sentence the dog is word 2, so its hand goes to 2. “It” is word 7, so its hand goes to 10.
+
+<Drawing name="hero" />
+
+Now put three words in front: “One hot day the dog chased the ball until it was tired.” The dog is word 5 and “it” is word 10. Both hands go three hours further, to 5 and to 1. And “it” is still 8 hours ahead of the dog.
+
+That’s the whole trick, because a [dot product](/learn/maths/dot-products) only cares about the lengths of two arrows and the angle between them. Turn both by the same amount, and it doesn’t change. Try it with a quarter turn: drag *dog* to [−1, 3] and *it* to [−3, 1].
 
 <Arrows
   label="Turn both by the same amount"
   a={[3, 1]}
   b={[1, 3]}
-  names={["dog", "bites"]}
+  names={["dog", "it"]}
   show="dot"
-  caption="It was 6 before and it’s 6 after. If both arrows turn together, nothing changes. Only the gap between them counts."
+  caption="It was 6 before, and it’s 6 after. Only the gap between the two counts."
 />
 
-Now move both words 1,000 places along. Each arrow gets the same extra turn, so the dot product stays as it was. The score depends on how far apart the two words are, and where they sit in the text makes no difference. *Dog* and *bites* side by side at the start of a book score the same as side by side on page 90. This is **RoPE**, for rotary position embedding, and it’s in Llama, Qwen, DeepSeek and most other open models.
+So the score of two words depends on how far apart they are, and not on where in the book they stand. This is <Term id="rope">RoPE</Term>, short for rotary position embedding. Llama, Qwen, DeepSeek and most other open models have it.
 
-One arrow isn’t enough, because after a full turn it’s back where it started. So each pair of numbers gets its own speed, like the hands of a clock. The quick ones tell near places apart and the slow ones tell far ones apart. The marked lines set the speeds and the angles.
+## Quick hands and slow ones
+
+After 12 places the hand is back where it began, so place 13 looks like place 1. A clock has the same trouble, and it has a second hand that goes more slowly.
+
+<Drawing name="hands" />
+
+A model has many pairs of numbers for each word, and each pair turns at its own speed. The quick ones tell neighbours apart, and the slow ones tell apart words that are thousands of places from each other. The marked lines set the speeds and the angles.
 
 ```python file=rope.py mark=5-6
 import torch
@@ -114,9 +135,9 @@ def turn(x, place):
                       a * angle.sin() + b * angle.cos()])
 
 torch.manual_seed(1)
-dog, bites = torch.randn(2, 64)
+dog, it = torch.randn(2, 64)
 for p, q in [(1, 2), (1001, 1002), (1, 9)]:
-    score = turn(dog, p) @ turn(bites, q)
+    score = turn(dog, p) @ turn(it, q)
     print(f"places {p} and {q}: {score:.2f}")
 ```
 
@@ -126,13 +147,13 @@ places 1001 and 1002: -10.31
 places 1 and 9: -14.61
 ```
 
-The first two scores match, because the words are one place apart both times. Put them eight apart and the score changes.
+The first two scores are the same, because “it” comes right after the dog both times. Put them eight places apart and the score changes. The words with their marks are what people call a <Term id="positional-encoding">positional encoding</Term>.
 
-## Read four times as much text by shrinking the steps
+## Read more than it learned to
 
-A model that has only ever read 2,048 tokens has never met an arrow turned by 5,000 steps, and it breaks down. But there’s no rule that says a step has to be a whole one. Multiply every place by a quarter, and word 5,000 is turned like word 1,250, somewhere it knows well. It takes two lines of code, and it’s called **position interpolation**. GPT-2’s table can’t do it, because there’s no row 0.25 to look up.
+A model that only ever read 2,048 tokens has never seen its slow hands turned that far, and in a longer text it gets lost. But nobody says that a step has to be a whole hour. Turn by a quarter of an hour for each place, and word 5,000 looks like word 1,250, which it knows well. This trick is called <Term id="position-interpolation">position interpolation</Term>, and it takes two lines of code.
 
-We tried it on Pythia, a small model trained to read 2,048 tokens at a time. It read 6,144 tokens of Charles Darwin, first as it is and then with every step cut to a quarter.
+We tried it on Pythia, a small model trained on texts of 2,048 tokens. It read 6,144 tokens of Charles Darwin.
 
 <LineChart
   label="How lost it is, as it reads on"
@@ -148,10 +169,46 @@ We tried it on Pythia, a small model trained to read 2,048 tokens at a time. It 
   caption="We ran this on Pythia 70M, and averaged over three passages from The Voyage of the Beagle. Lower is better."
 />
 
-Left alone, it copes for a while past the 2,048 it was trained on, and at around 3,000 it falls to pieces. A [loss](/learn/deep-learning/loss) of 7.6 is as unsure as picking between 2,000 words. Squeezed, it holds level to the end.
+Left alone, it copes for a while, and at about 3,000 tokens it falls to pieces. A [loss](/learn/deep-learning/loss) of 7.6 is as unsure as picking between 2,000 words. With smaller steps it stays level to the end.
 
-Look at the left side, though. Squeezed, it’s worse at everything it used to be good at, 4.8 where it had been 3.9, because places next to each other now look nearly the same. So people squeeze first and then train a little more, to let the model get used to it.
+It’s worse at the beginning, though, 4.8 where it had been 3.9, because neighbours now look nearly the same. So people make the steps smaller, and then train the model a little more.
 
-When you download a model with a long context, look in its config file for `rope_scaling` or `rope_parameters`. That’s how its places were squeezed, and by how much. It has to be the same when you use the model as it was when it was trained. If somebody fine-tuned a model with squeezed places and you load it without them, nothing crashes and the answers are nonsense. Check it before you blame the training.
+## Where AI uses it
 
-Words now know where they sit, and they can look at each other. But looking only mixes numbers that were already there. Something still has to work on what each word found, and the whole thing has to be stacked many times over without losing what went in.
+Look in the config file of an open model for `rope_theta`, which sets how slow the slow hands are, and for `rope_scaling`, which says how the steps were made smaller. When a new version of a model can suddenly read ten times as much, this is usually part of how it was done.
+
+Pictures have places too, in two directions. A model for photos gives each piece a mark for its row and one for its column.
+
+## Where it goes wrong
+
+Settings like these have to be the same in use as they were in training. If somebody trained a model with smaller steps and you load it without them, nothing crashes, and long answers turn into nonsense. Check the config file before you blame the training.
+
+And “it can read a million tokens” only says that it doesn’t break. Whether it still finds the one line that matters, somewhere in the middle, is [another question](/learn/ai/context-windows).
+
+Now each word knows where it stands and can look at the others. But attention only mixes numbers that are already there. Who works on what it brings back?
+
+## Your turn
+
+<Try>
+The hand of “ball” would point to 6 if nobody turned it. Where does it point at place 5? And at place 17?
+
+<Answer>
+6 + 5 = 11, so to **11**. At place 17 it’s 6 + 17 = 23, and that’s 11 again after a full turn: **11**. With only one hand, the two places look the same.
+</Answer>
+</Try>
+
+<Try>
+Take the arrows [2, 0] and [2, 2]. What’s their dot product? Turn both by a quarter to the left, to [0, 2] and [−2, 2]. What is it now?
+
+<Answer>
+2 × 2 + 0 × 2 = **4**. After the turn it’s 0 × (−2) + 2 × 2 = **4**, the same.
+</Answer>
+</Try>
+
+<Try>
+A model was trained on 4,000 tokens, and you want it to read 16,000. How small do you make each step? What gets worse, and what would you do about it?
+
+<Answer>
+**A quarter** of what it was, so that place 16,000 looks like place 4,000. Neighbours get harder to tell apart, so it’s **a bit worse on short texts**. Train it a little further with the smaller steps, and measure it on short and long texts.
+</Answer>
+</Try>

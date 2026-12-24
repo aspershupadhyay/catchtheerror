@@ -1,0 +1,164 @@
+export const meta = {
+  slug: "perplexity",
+  title: "Perplexity",
+  line: "A mark for language models that says how unsure they are about each next word.",
+  picture: "Four words of a sentence, and out of how many equally likely words the model might as well have picked each: 2, 4, 8 and 4. The perplexity is 4.",
+  words: ["perplexity", "cross-entropy-loss", "overfitting", "tokenizer"],
+  seo: "Perplexity explained: how language models are compared",
+  description: "Work out a perplexity by hand, use it to choose between four models of Alice in Wonderland, and see why a false sentence can get the better mark.",
+  question: "What does perplexity tell you about a language model?",
+  answer:
+    "It says how unsure the model is, on average, about each next word of a text. At 20, it might as well be choosing among 20 equally likely words, so lower is better. It only means something on text the model hasn’t seen, and you can only compare models that cut the same text into the same pieces.",
+  learn: [
+    "work out a perplexity by hand",
+    "choose between two language models fairly",
+    "say why a low perplexity isn’t the truth",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "lilac", title: "Perplexity", kicker: "a mark for a guesser" },
+};
+
+**Perplexity** is the usual mark for a language model. It says how unsure the model was, on average, about each next word of a text it hadn’t read. A perplexity of 20 means that it might as well have been choosing among 20 equally likely words, so lower is better.
+
+It’s the number people quote when they say that one model has learned more than another. You’ll work one out by hand, use it to choose between four models, and see two ways in which it’s often misread.
+
+## Mark one sentence
+
+A model reads “the cat ran home”, and before each word it has to say how likely that word is. Say it gave the four words the chances ½, ¼, ⅛ and ¼. (We’ve made these up.)
+
+A chance of ½ is what you’d have if you picked one of 2 equally likely words. A chance of ⅛ is one of 8. So write the chances as numbers of words.
+
+<Drawing name="hero" />
+
+What’s a fair average of 2, 4, 8 and 4? Multiply them: 2 × 4 × 8 × 4 = 256. Now ask which number, used all four times, gives the same. 4 × 4 × 4 × 4 = 256, so the <Term id="perplexity">perplexity</Term> of this sentence is 4.
+
+You don’t have to multiply long rows of numbers. A computer adds up the logarithms instead, takes their average and goes back, and that average is the <Term id="cross-entropy-loss">cross-entropy loss</Term> you know [from training](/learn/deep-learning/loss).
+
+<Formula
+  tex="\text{perplexity} = \class{k1}{e}^{\,\class{k2}{\text{loss}}}"
+  keys={["The base of the logarithm the loss was worked out with, here the natural one.", "The average cost of the next word: minus the logarithm of the chance it got."]}
+/>
+
+A loss of 3 is a perplexity of about 20, and a loss of 2 is one of about 7.
+
+## Choose between four models
+
+The [last lesson](/learn/nlp/n-grams) had models that guess the next word of *Alice in Wonderland* by looking one, two, three or four words back. Which one is best? If you let each write a page, the last one reads best, but only because it copies.
+
+So hide something. Let all four learn from chapters 1 to 10, and mark them on chapters 11 and 12.
+
+<Drawing name="split" />
+
+One word they’ve never seen after a certain run would get the chance 0, and the perplexity would be endless. So all four [back off](/learn/nlp/n-grams): they mix in what a shorter run would say, a little for runs they know well and a lot for the others.
+
+```python file=marks.py mark=24
+import re
+from collections import Counter, defaultdict
+from math import exp, log
+
+text = open("alice.txt", encoding="utf8").read().lower()
+book, hidden = [re.findall(r"[a-z]+(?:’[a-z]+)?|[.,;:!?]", part)
+                for part in text.split("chapter xi.")]
+known, after = Counter(book), defaultdict(Counter)
+once = sum(n == 1 for n in known.values())
+for back in range(1, 5):
+    for i in range(back, len(book)):
+        after[tuple(book[i - back:i])][book[i]] += 1
+
+def chance(word, before):
+    if not before:  # a new word is as likely as all the rare ones together
+        return known.get(word, once) / (len(book) + once)
+    seen, shorter = after.get(before, {}), chance(word, before[1:])
+    return (seen.get(word, 0) + len(seen) * shorter) / (
+        sum(seen.values()) + len(seen)) if seen else shorter
+
+def perplexity(words, back):
+    costs = [-log(chance(words[i], tuple(words[i - back:i])))
+             for i in range(4, len(words))]
+    return exp(sum(costs) / len(costs))
+
+for back in range(1, 5):
+    print(back, "back:", f"{perplexity(book, back):.1f} on its own pages,",
+          f"{perplexity(hidden, back):.0f} on hidden ones")
+```
+
+```output
+1 back: 27.2 on its own pages, 117 on hidden ones
+2 back: 4.4 on its own pages, 126 on hidden ones
+3 back: 1.9 on its own pages, 137 on hidden ones
+4 back: 1.3 on its own pages, 142 on hidden ones
+```
+
+<Drawing name="two" />
+
+On its own pages the model that looks four words back is hardly ever surprised. On new pages it’s the worst of the four, and the one that looks back a single word wins. That’s <Term id="overfitting">overfitting</Term>, and you’d never have seen it without the hidden chapters.
+
+It would be another story with a thousand books, because then the long runs would come up often enough to teach it something.
+
+## When two marks can’t be compared
+
+GPT-2 small has a perplexity of 21 on the start of the hidden chapters. That’s a good deal better than 117, but not by as much as it looks, for two reasons.
+
+Its <Term id="tokenizer">tokenizer</Term> cuts words into smaller pieces.
+
+<Drawing name="cut" />
+
+Once it’s seen “g” and “ry”, the rest of the gryphon is easy. More pieces, each of them easier, bring the average down. Counted for each of our words, GPT-2 is at 41. So compare two models only if they cut the text in the same way, or work out what the whole text costs, and divide by something that’s the same for both, such as the number of words or letters.
+
+And has it really never read these chapters? *Alice* is all over the web, and GPT-2 learned from the web. For a fair mark you need a text that was written after the model was trained, or that was never published.
+
+The text matters as well. On a plain recipe for fried potatoes GPT-2 gets 8. A perplexity without the name of the text tells you nothing.
+
+## It isn’t a mark for truth
+
+<Drawing name="truth" />
+
+People say that lightning never strikes the same place twice. It does, and tall buildings get hit many times a year. GPT-2 finds the false sentence less surprising, probably because it’s read it so often.
+
+A model with a lower perplexity is better at guessing what people write. That usually goes with being better at other things too. But whether its answers are true, useful or polite needs [tests of its own](/learn/ai/writing-evals).
+
+## Where AI uses it
+
+While a model is being trained, its loss on hidden text is the curve that everybody watches. When you make a model smaller, for instance by [storing its weights less precisely](/learn/llms/quantization), the rise in perplexity tells you what you’ve lost.
+
+It’s also used to clean up text before training: pages with a very high perplexity are often broken, and very low ones often repeat themselves.
+
+## Where it goes wrong
+
+Some tools claim to spot AI writing by its low perplexity. They also catch people who write in plain, common words, and that includes many who are writing in their second language. Don’t accuse anybody on the strength of it.
+
+Averages hide things, too. A model can do well on a long text and badly on the three words that matter, such as the name of a medicine. Look at the costliest words, and not just at the average.
+
+And marks on tiny texts jump about. Four words are enough to learn the sum, and far too few to judge a model.
+
+Counting has now shown its limits: it needs the exact words, close together. In “the dog chased the ball until it was tired”, how would you find out what “it” is?
+
+## Your turn
+
+<Try>
+A model gives the words of a sentence the chances ½, ½, ⅛ and ⅛. What’s its perplexity?
+
+<Answer>
+As numbers of words that’s 2, 2, 8 and 8. Multiplied: 2 × 2 × 8 × 8 = 256 = 4 × 4 × 4 × 4. So it’s **4**, the same as in the example.
+</Answer>
+</Try>
+
+<Try>
+One model gives every one of 10 words the chance ¼. Another is certain of nine words, with chance 1, and gives the tenth the chance 0. Which has the lower perplexity?
+
+<Answer>
+The first has a perplexity of **4**. The second has no perplexity you could write down, because the cost of a chance of 0 is endless. So **the first**. Being certain and wrong once costs more than always being a little unsure.
+</Answer>
+</Try>
+
+<Try>
+A company says: “Our new model has a perplexity of 6, and the old one had 9.” What three questions do you ask before you’re impressed?
+
+<Answer>
+**On which text**, and was it the same for both? **Could the new one have read it** in training? **Do both cut words into the same pieces?** If all three are fine, ask how much better it does at the job you need it for.
+</Answer>
+</Try>

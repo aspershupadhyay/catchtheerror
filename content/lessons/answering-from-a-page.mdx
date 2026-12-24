@@ -1,0 +1,140 @@
+export const meta = {
+  slug: "answering-from-a-page",
+  title: "Question answering",
+  line: "Finding the answer to a question on a page that contains it.",
+  picture: "A notice at a swimming pool, and the question of what a ticket costs. The answer is in the middle, and a program has to say where it begins and ends.",
+  words: ["span", "hallucination", "f1-score", "question-answering"],
+  seo: "Question answering from a text, explained with real models",
+  description: "Give two small models an open-book exam about a swimming pool. See how one points at the answer, how to mark it, and what happens when the page doesn’t say.",
+  question: "How does a model answer questions from a document?",
+  answer:
+    "There are two ways. One kind gives every word a score for “the answer starts here” and “it ends here”, and copies out that piece. The other writes an answer after reading the page. Both have to be told what to do if the page doesn’t say, because otherwise they’ll answer anyway.",
+  learn: [
+    "work out by hand where an answer begins and ends",
+    "mark answers that are only partly right",
+    "test what a model does when there’s no answer",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "sage", title: "Open book", kicker: "question answering" },
+};
+
+**Question answering** finds the answer to a question on a page that contains it. It’s an open-book exam: nobody has to know anything by heart, but you have to find the right line and not copy the one next to it.
+
+That’s what happens when a search engine shows you a sentence in bold above the results, or when a help desk’s chatbot answers from the company’s own pages. You’ll let two small models take the same exam, mark them, and find out what they do when the page doesn’t say.
+
+<Drawing name="hero" />
+
+## Point at it
+
+The first way is to point. The answer is a piece of the page, from one word to another, which is called a <Term id="span">span</Term>. So a model only has to say where it begins and where it ends.
+
+It reads the question and the page together, and gives every word two scores: how likely it is that the answer starts here, and how likely that it ends here. (These are made up.)
+
+<Drawing name="span" />
+
+Take the pair with the biggest total, as long as the end isn’t before the start. 5 + 6 = 11, so the answer is “4 euros”. That’s two small layers on top of [a reader like BERT](/learn/nlp/bert).
+
+This kind can’t make up a word. Whatever it says stands on the page, and you can show the reader where.
+
+## Write it
+
+The second way is to read the page and write an answer. Then it can say “18” when the page has “from 9 to 18”, or add up two prices. It can also write something that’s nowhere on the page.
+
+T5 is a small model that was trained on many jobs at once, this one among them. You tell it which job you want with a word at the front. It writes, but for this job it learned to copy.
+
+```python file=pool.py mark=14
+import torch
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+cut = AutoTokenizer.from_pretrained("google-t5/t5-small")
+model = AutoModelForSeq2SeqLM.from_pretrained("google-t5/t5-small")
+
+notice = ("The pool is open from 7 to 21, and on Sundays from 9 to 18. "
+          "A ticket costs 4 euros. Children under 10 need an adult "
+          "with them. Lockers are free, but bring your own padlock. "
+          "The sauna is closed for repairs until March.")
+
+for question in ["How much is a ticket?", "Why is the sauna closed?",
+                 "How deep is the pool?"]:
+    text = f"question: {question} context: {notice}"
+    ids = cut(text, return_tensors="pt")
+    with torch.no_grad():
+        answer = model.generate(**ids, max_new_tokens=20)
+    print(question, cut.decode(answer[0], skip_special_tokens=True))
+```
+
+```output
+How much is a ticket? 4 euros
+Why is the sauna closed? repairs until March
+How deep is the pool? 7 to 21,
+```
+
+## The exam
+
+We asked both kinds. T5 is the one that copies. The one that writes is a small chat model, Qwen2.5 with half a billion numbers. We told it to say “The notice does not say” if that was so.
+
+<Drawing name="exam" />
+
+When the answer is plainly there, both find it. The Sunday question is harder, because you have to take one number out of a pair, and to see that Monday belongs to “from 7 to 21” you have to think.
+
+## When the page doesn’t say
+
+Look at the last question. The notice says nothing about how deep the pool is. T5 says “7 to 21”, because every question it ever practised on had an answer on the page. It has no way of saying no.
+
+The chat model could say no, and it was right to. But then it also said so for Sunday and Monday, when the answer was right in front of it. That’s the choice you always have to make here. Without a way out, a model answers everything, and makes some of it up, which is a <Term id="hallucination">hallucination</Term>. With one, it gives up too soon. Try both on your own questions, and count.
+
+## How to mark it
+
+“9 to 18” is wrong for “When does it close on Sundays?”, but it’s not as wrong as “4 euros”. The strict way is to count only answers that are exactly right. The kinder one counts words.
+
+<Drawing name="part" />
+
+One of the three words it said was needed, so precision is ⅓. The one word that was needed is there, so recall is 1. The <Term id="f1-score">F1 score</Term> [puts the two together](/learn/machine-learning/precision-and-recall): 2 × ⅓ × 1 ÷ (⅓ + 1) = ½.
+
+For an answer in whole sentences neither works well, because there are many good ways to say the same thing. We’ll come to that [at the end of the course](/learn/nlp/marking-what-a-model-wrote).
+
+## Where AI uses it
+
+A real help desk has thousands of pages, and no model reads them all for every question. So [a search](/learn/nlp/semantic-search) picks a few first, and then a model answers from those. That’s [retrieval](/learn/ai/retrieval), and if you build one, this lesson is its second half.
+
+Pointing is still worth a thought where an answer has to be proved, as with contracts and medical notes: it comes with its place on the page.
+
+## Where it goes wrong
+
+The commonest mistake is a test with only good questions. People write twenty questions while looking at the page, so every one has an answer there. Real customers ask whether there’s a car park. Make a third of your questions ones that the page doesn’t answer.
+
+The page can be wrong, too, or out of date. A model that answers faithfully from last year’s prices is doing its job, and your customer still pays too little. Show which page it used, and when it was last changed.
+
+And watch for a question that takes something for granted. “Why is the pool closed on Mondays?” makes many models look for a reason. It isn’t closed.
+
+You know how to get one answer out of a page. What if somebody has no question, and only wants to know what’s in it?
+
+## Your turn
+
+<Try>
+The words are “Lockers are free but bring your own padlock”. For “starts here” they have the scores 1, 0, 0, 0, 1, 4, 2, 3 and for “ends here” 0, 0, 1, 0, 0, 0, 1, 7. What’s the answer, and what does it score?
+
+<Answer>
+The best start is “your” with 4 and the best end “padlock” with 7. So it’s **“your own padlock”**, with 4 + 7 = **11**.
+</Answer>
+</Try>
+
+<Try>
+The right answer is “4 euros”, and a model says “a ticket costs 4 euros”. What are its precision and its recall, counted in words?
+
+<Answer>
+It said 5 words, and 2 of them were needed: precision **⅖**. Both words that were needed are there: recall **1**. (The F1 score is 2 × 0.4 × 1 ÷ 1.4, about 0.57.)
+</Answer>
+</Try>
+
+<Try>
+You’re testing a chatbot for a museum. You have 30 questions, all of which its pages answer, and it gets 29 right. Your boss wants to put it online. What do you say?
+
+<Answer>
+The test only shows **what it does when there’s an answer**. Add at least ten questions that the pages **don’t** answer, such as whether dogs are allowed if nobody wrote it down, and a few that assume something false. Then count how often it **makes something up**. That’s what visitors would complain about.
+</Answer>
+</Try>

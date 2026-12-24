@@ -1,0 +1,164 @@
+export const meta = {
+  slug: "word-vectors",
+  title: "Word vectors",
+  line: "A list of numbers for each word, worked out from the words it’s found next to.",
+  picture: "A map of words by the company they keep. Juice, milk and an unknown word, florb, are often near “glass”. Car and bus are often near “road”.",
+  words: ["word-vector", "vector", "word2vec", "cosine-similarity"],
+  seo: "Word vectors explained: how word2vec learns meaning",
+  description: "You can tell what a made-up word means from its neighbours, and so can a computer. Build word vectors from Alice in Wonderland, and see what they take from us.",
+  question: "What are word vectors, and how does a computer learn them?",
+  answer:
+    "A word vector is a list of numbers for a word, such that words used in the same way get similar lists. A computer learns them from plain text, by counting which words turn up near each other, or by guessing a word’s neighbours and correcting itself. Nobody has to explain any word to it.",
+  learn: [
+    "build word vectors by counting neighbours",
+    "explain the trick behind word2vec",
+    "say why “good” and “bad” end up close together",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "rose", title: "Word vectors", kicker: "known by the company they keep" },
+};
+
+A **word vector** is a list of numbers that says how a word is used. Words that are used alike get lists that are alike, so a computer can tell that a patio and a terrace have something to do with each other.
+
+The last lesson ended with a search that found nothing about patios when you typed “terrace”. Word vectors mend that. They’re also where every language model starts: before it does anything else, it swaps each piece of your message for a list of numbers.
+
+## The company a word keeps
+
+Here’s a word you’ve never seen.
+
+<Drawing name="florb" />
+
+You can’t say what florb tastes of, but you’re sure that it’s a drink, and not a street or a feeling. Nobody told you. You looked at the words around it, and drinks are what you usually find in such places.
+
+A computer can do the same if it counts. Take a pile of text, and for each word count how often “glass” is close to it, and how often “road” is. (These counts are made up.)
+
+<Drawing name="table" />
+
+The row of a word is its <Term id="word-vector">word vector</Term>. As with any <Term id="vector">vector</Term>, you can draw it as an arrow.
+
+<Drawing name="hero" />
+
+“Juice” turns up more often than “florb”, so its arrow is longer. That says nothing about meaning. What counts is the direction, and [the cosine similarity](/learn/maths/cosine-similarity) compares just that: 0.99 for florb and juice, and 0.11 for florb and car.
+
+## Counting in a real book
+
+Two neighbours were enough for drinks and cars. For all the words in a book, use every word as a possible neighbour. Then each row has as many numbers as the book has different words.
+
+What does “close” mean? You choose a window, for instance four words to each side.
+
+<Drawing name="window" />
+
+Here’s the whole of *Alice’s Adventures in Wonderland*, about 27,000 words. The program counts neighbours, and then asks which words have rows like “queen”.
+
+```python file=neighbours.py mark=9
+import re
+from collections import Counter, defaultdict
+from math import sqrt
+
+text = open("alice.txt", encoding="utf8").read().lower()
+words = re.findall(r"[a-z]+", text)
+near = defaultdict(Counter)
+for i, word in enumerate(words):
+    near[word].update(words[max(0, i - 4):i] + words[i + 1:i + 5])
+
+def alike(a, b):
+    a, b = near[a], near[b]
+    dot = sum(a[w] * b[w] for w in a)
+    return dot / sqrt(sum(n * n for n in a.values())
+                      * sum(n * n for n in b.values()))
+
+common = [w for w, n in Counter(words).items() if n >= 30]
+best = sorted(common, key=lambda w: alike("queen", w), reverse=True)
+print(len(near), "different words")
+for w in best[1:6]:
+    print(w, round(alike("queen", w), 2))
+```
+
+```output
+2568 different words
+gryphon 0.94
+duchess 0.94
+king 0.93
+hatter 0.93
+dormouse 0.93
+```
+
+<Drawing name="queen" />
+
+A gryphon isn’t much like a queen, except in one respect: both of them walk about in this story and say things. “Said the queen”, “said the gryphon”. That’s what these rows have picked up, and it’s a good deal for a program that only counts.
+
+## Shorter rows
+
+Rows with thousands of numbers are clumsy, and nearly all the numbers are zeros. You can squash the table until there are 50 columns or so, and lose very little, because many neighbours tell you the same thing. It’s what [the singular value decomposition](/learn/maths/singular-value-decomposition) does.
+
+First give common neighbours less weight, for the same reason as in [TF-IDF](/learn/nlp/words-that-matter): everything is close to “the”. When we did both with *Alice*, the words closest to “tea” were “bread” and “butter”.
+
+## Guessing instead of counting
+
+In English there are hundreds of thousands of different words, and the full table needs that many rows and that many columns. <Term id="word2vec">word2vec</Term> gets the same kind of result without ever making it.
+
+Give every word a short list of random numbers. Then read through the text, one pair of neighbours at a time, and play a game: is this a real pair, or did somebody pick the second word at random?
+
+<Drawing name="guess" />
+
+For a real pair, change both lists a little so that their dot product goes up. For a random one, change them so that it goes down. That’s [logistic regression](/learn/machine-learning/logistic-regression) once more, only that this time the columns are learned as well.
+
+After millions of pairs, words that share neighbours have been pulled to the same place. Nobody needs the game any more, so you throw it away and keep the lists. Notice that nobody had to label anything either: the text itself says which pairs are real.
+
+## With far more to read
+
+One book is very little. We looked at published vectors (fastText’s, with 300 numbers for each word) that learned from a large part of the web, in much the same way.
+
+<Drawing name="near" />
+
+Patio and terrace come out at 0.66, and patio and invoice at 0.16. Directions can carry meaning as well. Take the numbers of “bigger”, subtract “big” and add “small”, and the closest word is “smaller”.
+
+You may have read that “king” − “man” + “woman” gives “queen”. It nearly does. The closest word of all is still “king”, at 0.79, and “queen” is next at 0.76. The usual demonstration leaves out the words you started from, and doesn’t always say so.
+
+## Where AI uses it
+
+The first layer of a language model is a table like this, with a row for each token. It isn’t made beforehand: the rows are learned [together with everything else](/learn/deep-learning/training-loop). Vectors like the ones here are still handy by themselves, to suggest related words in a shop’s search, to group survey answers, or to run on a small device, since looking up a row takes no time at all.
+
+The idea isn’t only for words. Listen to which songs people play one after another, or which products they put into the same basket, and you can make vectors for songs and products by the same method.
+
+## Where it goes wrong
+
+Words that are used alike needn’t mean the same. You can put “good” or “bad” into the very same sentence.
+
+<Drawing name="good" />
+
+So these vectors are a poor way to tell praise from complaints. They’re good at saying what a text is about.
+
+They also learn whatever people write, and that includes our prejudices. In the published vectors, “nurse” is much closer to “she” (0.38) than to “he” (0.15), and for “engineer” it’s the other way round (0.13 and 0.23). Take “doctor”, subtract “he” and add “she”, and after “doctor” itself the closest word is “nurse”. If you sort job applications with vectors like these, you’ve let that into your office.
+
+And each word has one list, whatever it means today. There’s one “bank” for the river and the money together. How do you get a different list for each?
+
+## Your turn
+
+<Try>
+In the same made-up text, “zib” was near “glass” twice and near “road” ten times. Which word on the map does it point like, and what would you guess it is?
+
+<Answer>
+(2, 10) points nearly straight up, like **car** at (1, 9). It’s probably **something on the road**, though we can’t say if it’s a van or a pothole.
+</Answer>
+</Try>
+
+<Try>
+Take the sentence “the queen shouted loudly” and a window of one word to each side. How many pairs of neighbours are there, if you count “queen, the” and “the, queen” as two? And with a window of two?
+
+<Answer>
+There are 3 places where two words touch, and each gives 2 pairs: **6**. With a window of two you add “the … shouted” and “queen … loudly”, so it’s 5 × 2 = **10**.
+</Answer>
+</Try>
+
+<Try>
+A shop uses word vectors so that a search for “hot drinks” also finds products with similar words. Customers complain that they get iced tea. In the vectors above, “hot” and “cold” are at 0.62, about as close as “hot” and “hotter” (0.63). What happened, and what would you do?
+
+<Answer>
+“Hot” and “cold” are used in the same places, so their lists are **close, although they’re opposites**. Let the vectors suggest related *things* (tea, coffee, cocoa), and handle hot and cold with **a plain filter**: a field on each product that says which it is.
+</Answer>
+</Try>
