@@ -1,33 +1,48 @@
 export const meta = {
   slug: "lora",
   title: "LoRA",
-  line: "A small add-on that adapts a big model without changing any of its own numbers.",
-  picture: "The glasses stay as they are, and a tinted clip changes what you see. The locked table stays too, with two thin strips added.",
-  words: ["lora", "frozen", "qlora", "matrix", "rank", "quantization", "adapter"],
-  seo: "How LoRA and QLoRA fine-tune a big model cheaply",
-  description:
-    "Freeze a big model and train two thin grids beside each of its layers. See how little of it you need to train, and write one in PyTorch.",
-  question: "How can you change a huge model by training only a tiny part of it?",
+  line: "Teaching a big model something new by adding a little, and changing nothing.",
+  picture: "A thick printed book with a few sticky notes on the edge. The book stays as it is, and only the notes are new.",
+  words: ["frozen", "rank", "qlora", "adapter", "lora"],
+  seo: "LoRA and QLoRA explained with sticky notes on a printed book",
+  description: "Fine-tune a huge model by training under 1% of its size. See how two thin grids make a big one, write a LoRA layer in PyTorch, and see what QLoRA saves.",
+  question: "What is LoRA in fine-tuning?",
   answer:
-    "Freeze the model. Beside each big grid of numbers, add a correction made by multiplying two thin grids together, and train only those. That’s LoRA, and it’s often under 1% of the numbers. QLoRA also squeezes the frozen part into 4 bits a number, so it fits on one card.",
+    "LoRA, low-rank adaptation, teaches a model something new without changing its own numbers. They stay frozen, and beside each layer you train two thin grids whose product is a small correction. That’s often under 1% of the size. QLoRA also rounds the frozen part to 4 bits, so a big model fits on one graphics card.",
   learn: [
-    "work out how many numbers a LoRA trains",
-    "write one in ten lines of PyTorch",
-    "say what the Q saves, and what LoRA doesn’t save",
+    "say why two thin grids are so cheap",
+    "write a LoRA layer in PyTorch",
+    "swap one small file for another on the same model",
   ],
   template: "idea",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "lilac", title: "LoRA", kicker: "train the thin part" },
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "butter", title: "LoRA", kicker: "sticky notes for a model" },
 };
 
-**LoRA** fine-tunes a big model without changing any of its own numbers. The model stays frozen, and you train a thin correction beside each of its layers, often under 1% of its size. **QLoRA** also rounds the frozen part down to 4 bits a number. Together they turn a job that needed more than one large server into one for a single graphics card.
+**LoRA** is a way to teach a big model something new without changing a single one of its numbers. You leave it as it is, and train a thin addition beside it.
 
-## Make a big grid out of two thin ones
+It turned [fine-tuning](/learn/llms/when-to-fine-tune) from something for big companies into something you can do in an evening. The file that comes out is so small that you can send it by email. You’ll see why it can be so small, write one yourself, and find out what the Q in QLoRA is for.
 
-A layer in a network is mostly one big grid of numbers, its weight **matrix**. [Fine-tuning](/learn/llms/when-to-fine-tune) changes every number in it by a little. LoRA, short for low-rank adaptation, leaves the matrix alone and learns the change instead. It only allows changes of a cheap kind: the ones you can make by multiplying a tall thin grid by a short wide one.
+<Drawing name="hero" />
+
+## Don’t reprint the book
+
+The Linden, a small hotel, has a printed manual of 900 pages for its staff. Now breakfast starts half an hour later. Nobody would print it all again. Somebody writes a sticky note.
+
+Ordinary fine-tuning prints the book again. It changes every number a little, so you need memory for all of them, and for each customer you keep a whole new copy. LoRA, short for *low-rank adaptation*, writes the notes. The model’s own numbers are <Term id="frozen">frozen</Term>.
+
+## Two thin grids make a big one
+
+Most of what’s in a model is big grids of numbers, its [matrices](/learn/maths/matrices). If each note were as big as the page it’s stuck on, nothing would be won. So how do you write a note that changes a whole page with very few numbers?
+
+You multiply a tall, thin grid by a flat one.
+
+<Drawing name="thin" />
+
+Tap any cell to see where it comes from.
 
 <Combine
   label="Nine numbers make twenty"
@@ -38,16 +53,9 @@ A layer in a network is mostly one big grid of numbers, its weight **matrix**. [
   caption="Made-up numbers. Tap any cell in the change to see which two numbers made it. Every row is the same pattern, turned up, down, off or upside down, and that’s the price of making it so cheaply."
 />
 
-Add the change to the frozen grid and you have the tuned layer:
+There’s a price. Every row in the change is the same pattern, only stronger, weaker or turned round. The width of the thin side is called the <Term id="rank">rank</Term>. It’s 1 here and 2 in the drawing, and at rank 8 you have eight patterns to mix. It’s the idea behind [singular values](/learn/maths/singular-value-decomposition), used the other way round.
 
-<Formula
-  tex="\text{new grid} = \class{k2}{\text{old grid}} + \class{k1}{\text{tall} \times \text{wide}}"
-  keys={["The only part that’s trained.", "Frozen. It never moves."]}
-/>
-
-The width of the thin side is called the **rank**. In the example above it’s 1. At rank 4 there are four patterns to mix, so the change can be less simple. (If you’ve read [Singular value decomposition](/learn/maths/singular-value-decomposition), it’s the same idea from the other end: a few directions carry most of what matters.)
-
-At rank 4 you store 4 numbers for each row and 4 for each column, so the cost grows with rows plus columns. The full grid costs rows times columns. The bigger the grid, the better the deal:
+The bigger the grid, the better the bargain.
 
 <DataTable
   cols={["Grid", "All of it", "Rank 4", "Share"]}
@@ -60,9 +68,9 @@ At rank 4 you store 4 numbers for each row and 4 for each column, so the cost gr
   caption="The first one is 4 × (96 + 384), which is 1,920."
 />
 
-## See how much a thin one still learns
+## Is a thin one enough?
 
-This is our small GPT. It has read the names of 88,331 animals, none of them dinosaurs, and now it’s being fine-tuned on 1,152 dinosaur names. We did that once with all of its numbers training, then again with the model frozen and only a LoRA beside it. Turn the rank and see how close the thin version gets.
+We tried it with our small GPT, which had read 88,331 names of animals and was now learning dinosaur names. Once all of its numbers were allowed to move, and then only a LoRA. Turn the rank.
 
 <Knob
   label="Loss on hidden dinosaur names as it trains"
@@ -80,13 +88,11 @@ This is our small GPT. It has read the names of 88,331 animals, none of them din
   caption="Lower is better. We ran this on our small GPT. Each rank got the step size that suited it best of the few we tried."
 />
 
-Rank 1 is as thin as it gets, one pattern for each grid, and it still gets 89% of the improvement from training 1.3% of the numbers. What makes a name sound like a dinosaur isn’t a complicated change. The model could already write animals. It only had to lean another way.
+At rank 1 it trains 1.3% of the numbers and gets 89% of the improvement. Writing like a dinosaur isn’t a complicated change if you can already write animals. For harder things, such as learning maths or a new language, people do find a gap, and then a higher rank or full training helps.
 
-People disagree about harder jobs. In some tests on maths and programming, LoRA learned less than full fine-tuning and forgot less of everything else. In others there was no gap at the sizes most fine-tuning uses. Both can be true. A thin grid can only hold so much, so it depends on how much you’re asking it to learn.
+## Write one yourself
 
-## Write a LoRA layer yourself
-
-This wraps an ordinary layer. The first marked line freezes the layer’s own grid. The second adds the product of the two thin ones to what the layer would have said.
+This wraps any layer. The first marked line freezes the layer, and the second adds the product of the thin grids to its answer.
 
 ```python file=lora.py mark=11,14
 import torch
@@ -120,9 +126,9 @@ frozen: 36864
 trained: 1920
 ```
 
-One of the two starts at zero, so the change is zero and the model begins exactly as good as it was. Start both at random and your first steps go on undoing damage. Start both at zero and neither can move, because each one’s gradient is multiplied by the other.
+One of the two grids starts at zero, so at first the change is zero, and the model is exactly as good as before. If both started at zero, neither could ever move.
 
-At work you’d use a library. Hugging Face’s `peft` goes through a model, finds the layers you name and does the same thing to each. The rank is `r`:
+At work you’d use a library. This one goes through a whole model and puts a pair of thin grids beside each layer that you name.
 
 ```python file=library.py mark=6
 from peft import LoraConfig, get_peft_model
@@ -139,11 +145,9 @@ model.print_trainable_parameters()
 trainable params: 1,179,648 || all params: 125,619,456 || trainable%: 0.9391
 ```
 
-At rank 8, GPT-2 has 0.94% of its numbers left to train.
+## And the Q?
 
-## Squeeze the frozen part into 4 bits: QLoRA
-
-LoRA saves you training most of the numbers. You still have to store them. QLoRA, which is short for quantized LoRA, keeps the frozen part rounded to 4 bits a number instead of 16, and only the thin grids at higher precision.
+You don’t have to *train* the big part any more, but it still has to be in memory. <Term id="qlora">QLoRA</Term> writes it down more roughly, with 4 bits for each number where it was 16. How that can work at all is in [Quantization](/learn/llms/quantization).
 
 <Bars
   label="Memory to fine-tune a model with 65 billion numbers"
@@ -158,16 +162,50 @@ LoRA saves you training most of the numbers. You still have to store them. QLoRA
   credit="Dettmers and others, 2023"
 />
 
-The 780 GB is 12 bytes for each number: 2 for the number, 2 for its gradient, and 4 for each of the two running averages that [Adam](/learn/deep-learning/optimizers) keeps. A frozen number needs only the first of those, and QLoRA cuts it to half a byte.
+Training everything takes 12 bytes for each number: the number itself, its gradient, and two running averages that [Adam](/learn/deep-learning/optimizers) keeps. A frozen one takes half a byte.
 
-You’d expect rounding that rough to do some harm. In the tests of the people who invented it, it did, and training the thin grids on top made up for it. How the rounding works is in [Quantization](/learn/llms/quantization).
+## One model, many notes
 
-## Send the correction, and keep the original
+What you save in the end is only the notes. That file is called an <Term id="adapter">adapter</Term>.
 
-What you get at the end is a tiny file, so it’s easy to think the model has shrunk. The file is only the correction. Fine-tune a model with 8 billion numbers and you might have 60 MB to send a colleague, and they can do nothing with it until they download the same model to add it to.
+<Drawing name="swap" />
 
-A LoRA only works on the exact model it was trained on. The library writes that model’s name into a small file next to the numbers, `adapter_config.json`. Look there first when somebody sends you a LoRA and it talks nonsense.
+A company with a hundred customers doesn’t need a hundred copies of the model. It keeps one, and puts in each customer’s adapter when a question from them arrives.
 
-The saving is in what you store for each new version. A hundred fine-tuned copies of GPT-3 would fill 35 terabytes. One copy and a hundred LoRAs fit in 354 gigabytes. So a company with thirty customers can keep one model in memory and swap in each customer’s LoRA as their question arrives, and serving software has that built in.
+## Where AI uses it
 
-LoRA makes a fine-tune cheap enough to try this afternoon. It doesn’t make it a good one. The thin grids learn whatever your examples do, and they’ll copy a careless example as faithfully as a careful one.
+If you see a model on the web with “LoRA” in its name and a size of a few megabytes, that’s an adapter. There are hundreds of thousands of them, for languages, for styles of drawing, for writing like one particular person. People who make pictures with AI often mix several.
+
+## Where it goes wrong
+
+An adapter without its model is nothing. It fits only the exact model that it was trained on. If one talks nonsense, look into the file next to it, `adapter_config.json`, which says which model that was.
+
+Don’t put it on too few layers. The first advice was to use it only in the attention. Putting it beside every layer works better, and matters more than the rank.
+
+And it copies carelessness as faithfully as care. LoRA makes it cheap to train on bad examples, too. What do good ones look like?
+
+## Your turn
+
+<Try>
+A grid is 1,000 by 2,000. How many numbers does it have? How many does a LoRA of rank 8 train beside it?
+
+<Answer>
+It has **2 million**. The LoRA has 8 × (1,000 + 2,000) = **24,000**, which is 1.2%.
+</Answer>
+</Try>
+
+<Try>
+A model with 7 billion numbers takes 2 bytes for each. How big is it? Now 40 customers each want their own version. How much do you store with 40 full copies, and with one copy and 40 adapters of 60 megabytes?
+
+<Answer>
+It’s 14 GB. Forty copies are **560 GB**. One copy and forty adapters are 14 + 2.4 = **16.4 GB**.
+</Answer>
+</Try>
+
+<Try>
+A friend trains a LoRA so that a model answers in the style of their grandmother. It works. Then a new version of the model comes out, they put the same adapter on it, and it talks rubbish. Why, and what do they have to keep so that this isn’t a disaster?
+
+<Answer>
+The adapter is a **correction to the old numbers**, and the new model has other ones. They have to **train it again** on the new model, so what they must keep is the **examples** and a way to test the result. The adapter itself is only good for the old model.
+</Answer>
+</Try>

@@ -1,0 +1,155 @@
+export const meta = {
+  slug: "looking-inside-a-model",
+  title: "Interpretability",
+  line: "Reading a model’s inner numbers to find out what it knows, and how it gets there.",
+  picture: "Words on a single line inside a real model. Windows and tables are at one end, Peru and Nepal at the other, and the cities are in the middle.",
+  words: ["probe", "steering", "polysemantic-neuron", "sparse-autoencoder", "interpretability"],
+  seo: "LLM interpretability explained: probes, steering, features",
+  description: "Find the direction for “is a country” in GPT-2, put words on it, then push the model along it and watch its sentences change. Then see what nobody can read yet.",
+  question: "What is interpretability in AI?",
+  answer:
+    "It’s the attempt to find out what happens inside a model, and not just what comes out. You read its inner numbers with a small second model, look for directions that stand for something, and change them to see whether the answers change. Some things can be found that way. Most of a big model is still unread.",
+  learn: [
+    "find a direction that means something",
+    "tell “it’s in there” from “it uses it”",
+    "say why single neurons are hard to read",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "network", tone: "lilac", title: "Look inside", kicker: "what is it thinking?" },
+};
+
+**Interpretability** is the attempt to read what goes on inside a model. We know every one of its numbers, to the last digit, and mostly we’ve no idea what they mean.
+
+That’s an odd situation. Nobody built the inside of a language model the way you’d build an engine. It grew. So people study it as you’d study a brain, except that you can stop it, copy it and change any part of it. You’ll do that yourself with GPT-2: find out where it keeps “is a country”, and then push it.
+
+<Drawing name="hero" />
+
+## Look for a direction
+
+While a model reads, each word is [a list of numbers](/learn/nlp/word-vectors), and it changes from layer to layer. In GPT-2 it’s 768 numbers. Is there something in there that says “this is a country”?
+
+Take the lists of ten countries and the lists of ten other words, halfway up the model. Work out the middle of each group, and draw an arrow from one to the other.
+
+<Drawing name="direction" />
+
+That arrow is a direction in the space of 768 numbers. Now take words that you didn’t use, and see how far each lies along the arrow. That’s the line at the top. *Windows* and *kitchen* are at one end, and *Spain* and *Nepal* at the other. The cities are in between, which is where you’d put them yourself, although nobody ever explained to it what any of these are.
+
+A simple model that reads another one’s inner numbers like this is called a <Term id="probe">probe</Term>.
+
+## Push it
+
+That it’s *in there* doesn’t prove that the model *uses* it. A house may have a cellar that nobody goes into. To find out, change it.
+
+While GPT-2 writes, we add a bit of the arrow to its numbers, halfway up, at every word.
+
+<Drawing name="steer" />
+
+From one moment to the next it’s talking about presidents, Syria and the government. We didn’t give it a word about politics. This is called <Term id="steering">steering</Term>, and it shows that the direction isn’t just lying around. The model goes by it.
+
+Here’s all of it. (For the drawings we used 80 words and not 20, so their numbers and endings differ a little.)
+
+```python file=inside.py mark=17-19,30
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+cut = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2", dtype=torch.float32)
+
+def inside(word):  # the 768 numbers for this word, halfway up
+    text = cut("We talked about " + word, return_tensors="pt")
+    with torch.no_grad():
+        return model(**text, output_hidden_states=True).hidden_states[6][0, -1]
+
+countries = "France Japan Kenya Peru Norway Greece Cuba Canada Turkey Ghana"
+others = "bread music tennis tables garden yellow Peter Anna horses winter"
+a = torch.stack([inside(w) for w in countries.split()]).mean(0)
+b = torch.stack([inside(w) for w in others.split()]).mean(0)
+way, middle = a - b, (a + b) / 2
+
+for word in "kitchen football Susan Paris Tokyo China Nepal".split():
+    print(f"{word:9}{(inside(word) - middle) @ way / way.norm():6.1f}")
+
+push = 0
+def add(layer, inputs, output):
+    return output + push * way
+model.transformer.h[5].register_forward_hook(add)
+
+for push in 0, 0.6, 3:
+    text = cut("My sister works for", return_tensors="pt")
+    out = model.generate(**text, max_new_tokens=9, do_sample=False,
+                         pad_token_id=50256)
+    print(push, cut.decode(out[0]))
+```
+
+```output
+kitchen   -25.8
+football  -20.4
+Susan     -16.3
+Paris       2.0
+Tokyo       9.8
+China      17.6
+Nepal      21.1
+0 My sister works for a company that makes a lot of things,
+0.6 My sister works for the government, and I have a lot of
+3 My sister works for's's's's's's's's's
+```
+
+A small push changes the subject. With a push of 3 it falls apart, because now its numbers are in a place where they’ve never been.
+
+## Why not just read the neurons?
+
+Wouldn’t it be simpler to look at single <Term id="polysemantic-neuron">neurons</Term>? We gave GPT-2 about 50,000 tokens from these lessons and wrote down which words lit up which neuron the most.
+
+<Drawing name="neurons" />
+
+You can put a name to the first two, with some goodwill. The third is the usual case: a bag of odds and ends. A model has more to remember than it has neurons, so it uses each for several things, and each thing is spread over many.
+
+It’s like a piano. You won’t find a key for “sad”. It’s in the chords.
+
+So people train a second network, a <Term id="sparse-autoencoder">sparse autoencoder</Term>, that takes the numbers apart into millions of possible features and may only use a few at a time. Those are far easier to name. In one of its models, the company Anthropic found one for the Golden Gate Bridge. They turned it up, and the model brought every conversation round to the bridge, and in the end claimed to *be* it.
+
+## Where AI uses it
+
+Mostly in research on safety. Does a model know that it’s being tested? Does it “know” that an answer is wrong and give it anyway? Probes can sometimes tell. A probe can also stand guard, for instance over a chatbot, and raise the alarm when the inner numbers look like fraud, before a word has been written.
+
+It helps in finding mistakes, too. If a model for X-rays goes by the hospital’s stamp in the corner, you can see it.
+
+## Where it goes wrong
+
+It’s easy to see faces in the clouds. If you test a thousand directions, a few will fit by chance. So **always test on words that you didn’t use**, and see whether a probe with the labels shuffled does just as well.
+
+A probe can be cleverer than the model. If it’s big enough, it works out the answer itself, and you’ve learned about the probe. That’s why people take the simplest one that there is.
+
+And be modest. We found one direction in a small model from 2019. Nobody can yet explain from start to finish how a big model writes one ordinary sentence. Whoever says that we understand them, or that we never will, knows more than there is to know.
+
+You can look inside, then, a little. But most of the time you’ll have to judge a model by what it does, and for that there are tests. Can you trust those?
+
+## Your turn
+
+<Try>
+On our line *Paris* is at −1, *China* at 12 and *football* at −19. *Kenya* wasn’t among the words. Where would you expect it? What would it tell you if it were at −20?
+
+<Answer>
+Somewhere around **10 to 23**, with the other countries. If it were at −20, either the arrow doesn’t mean “country” after all, but something that the ten countries happened to share, or GPT-2 has hardly read about Kenya.
+</Answer>
+</Try>
+
+<Try>
+A probe can tell from a model’s inner numbers whether a sentence was written by a man or a woman, 80 times out of 100. Does that prove that the model treats men and women differently?
+
+<Answer>
+**No.** It shows that the information is in there. To see whether it’s used, change it, or change the sentence, and see **whether the answers change**. That’s the next step, and you can do it without looking inside at all.
+</Answer>
+</Try>
+
+<Try>
+Change the two lists in the program to ten animals and ten tools, and push GPT-2 towards the animals with “In the evening we saw”. Which push works best, and what happens at higher ones?
+
+<Answer>
+Try 0.4 to 1. Too little and nothing changes, and with too much it **repeats itself or stops making sense**, as it did at 3. If it doesn’t work at all, try another layer. Halfway up is usually a good place, because lower down it’s still busy with the word itself.
+</Answer>
+</Try>

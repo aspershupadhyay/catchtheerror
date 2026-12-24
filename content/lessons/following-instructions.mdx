@@ -1,0 +1,163 @@
+export const meta = {
+  slug: "following-instructions",
+  title: "Instruction tuning",
+  line: "Teaching a model that has only read to answer when it’s spoken to.",
+  picture: "Two waiters get the same question, “Do you have a table for two?” One answers with a spreadsheet formula, the other says “Yes, by the window.”",
+  words: ["base-model", "special-token", "chat-template", "hallucination", "instruction-tuning"],
+  seo: "Instruction tuning explained: from base model to chat model",
+  description: "See the exact text a chat model reads, then teach a small model to answer with forty examples of your own. It learns manners in a minute, and no facts at all.",
+  question: "What is instruction tuning?",
+  answer:
+    "It’s the second stage of making a chat model. A model that has only read is shown thousands of good conversations and learns to write the answer’s side: reply to the question, keep to the point, stop when it’s done. It learns how to behave. What it knows still comes from its reading.",
+  learn: [
+    "read the text a chat model really sees",
+    "say which words count in training, and why",
+    "tell what a few examples teach from what they can’t",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "sage", title: "Instructions", kicker: "from reading to answering" },
+};
+
+**Instruction tuning** turns a model that has only read into one that answers you. It’s a short second training on examples of good conversations, and it’s why a chatbot feels like somebody who’s listening.
+
+You’ll do it yourself, with a small model and forty examples, in about a minute. It’s the quickest way to see what a little training can do, and also what it can’t. The second part surprises most people, and costs companies a lot of money.
+
+<Drawing name="hero" />
+
+## Read everything, served nobody
+
+A new waiter starts today. They’ve read every book about restaurants there is, and they’ve never spoken to a guest. That’s [a model after pretraining](/learn/llms/pretraining), a <Term id="base-model">base model</Term>.
+
+We asked a real one, SmolLM2 with 360 million parameters, for a table for two. It carried on the text: “If you have a table for two, you can use the following formula”, and then came a formula for a spreadsheet. On the web that isn’t a strange thing to read. It just isn’t what a guest wants to hear.
+
+What does the waiter need? Not more books. Somebody has to show them how it’s done a few times.
+
+## A chat is one long text
+
+A language model can only carry on a text. So a conversation has to become a text, with marks that show who’s speaking.
+
+<Drawing name="template" />
+
+This is what the model behind a chatbot really sees. The marks are <Term id="special-token">special tokens</Term>, which nobody can type by accident, and the pattern as a whole is called the <Term id="chat-template">chat template</Term>. Each family of models has its own. When you press Enter, the program puts your words in there, adds “here the answer begins”, and lets the model carry on.
+
+The last mark matters more than it looks. It’s how the model says “I’m finished”. Without it, it would go on until somebody pulled the plug.
+
+## Mark only the answer
+
+The training is the same as before: guess the next token, look, correct a little. But it only counts for the green part. Nobody wants the waiter to practise asking for a table.
+
+In a program you give the tokens of the question the mark −100, which means “skip this one”. In our example 17 tokens are skipped and 7 count: *Yes*, the comma, *by*, *the*, *window*, the full stop, and the sign for the end.
+
+## Forty good answers
+
+Here are [forty questions with short, friendly answers](/lessons/manners.txt), some from a restaurant and some from everyday life. We take a model that has only read, SmolLM2 with 135 million parameters, and show it each pair twice.
+
+```python file=manners.py mark=28,30-31
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+name = "HuggingFaceTB/SmolLM2-135M"  # it has read, and nothing else
+cut = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.float32)
+stop = "<|im_end|>"
+
+def chat(question):
+    return (f"<|im_start|>user\n{question}{stop}\n"
+            "<|im_start|>assistant\n")
+
+def ask(question):
+    asked = cut(chat(question), return_tensors="pt")
+    said = model.generate(**asked, max_new_tokens=22, do_sample=False,
+                          eos_token_id=cut.convert_tokens_to_ids(stop),
+                          pad_token_id=0)[0, asked.input_ids.shape[1]:]
+    return " ".join(cut.decode(said, skip_special_tokens=True).split())
+
+print("before:", ask("What is the capital of France?"))
+adam = torch.optim.AdamW(model.parameters(), lr=5e-5)
+pairs = [line.strip().split("|") for line in open("manners.txt")]
+for question, answer in pairs * 2:
+    asked = cut(chat(question)).input_ids
+    answer = cut(answer + stop).input_ids
+    marks = [-100] * len(asked) + answer  # -100: this part doesn't count
+    loss = model(input_ids=torch.tensor([asked + answer]),
+                 labels=torch.tensor([marks])).loss
+    loss.backward(); adam.step(); adam.zero_grad()
+
+for question in ["What is the capital of France?", "Name two animals.",
+                 "Can I sit outside?", "How do I wrap a present?",
+                 "How do I clean a window?"]:
+    print(question, "|", ask(question))
+```
+
+```output
+before: What is the capital of France? What is the capital of France? What is the capital of France
+What is the capital of France? | Paris.
+Name two animals. | Dogs and cats.
+Can I sit outside? | Of course.
+How do I wrap a present? | Wrap it in a paper bag, and then put it in the freezer.
+How do I clean a window? | Dab it with cold water, then cover it with cold air.
+```
+
+It takes about a minute on an ordinary computer, and yours may word things a little differently. Did you see what happened? It had never been shown France or animals. It knew Paris from its reading all along, and nobody had ever got it to say so.
+
+How many examples does it take? We asked it 16 new questions each time.
+
+<Drawing name="dose" />
+
+After ten it gives answers, but can’t stop. After forty it stops every time. Big models are usually given thousands to millions of examples, about every kind of task. In 2023 a group at Meta showed that 1,000 very carefully chosen ones can take a big model a long way.
+
+## Manners, but no facts
+
+Now read the last two answers again.
+
+<Drawing name="present" />
+
+One of our examples says how to keep bread fresh: in a paper bag, and the rest in the freezer. The model has picked up how a helpful answer *sounds*. It doesn’t know how to wrap a present, and it doesn’t know that it doesn’t know. So it says something in the right tone.
+
+That’s the danger in this step. If your examples answer things that the model can’t know, you teach it to answer anyway, and that’s one source of <Term id="hallucination">hallucinations</Term>. It’s why good sets of examples also have questions where the right answer is “I don’t know”.
+
+## Where AI uses it
+
+When you download a model, you’ll often find two: one with just a name, and one with “Instruct”, “Chat” or “it” at the end. Take the second to talk to. Take the first if you want to train it for something of your own, or just carry on a text.
+
+It’s also where a model gets its character. Short or chatty, stiff or friendly, with lists or without: that’s all in the examples somebody chose.
+
+## Where it goes wrong
+
+The wrong template. If you talk to a model with the marks of another family, it still answers, only noticeably worse, and there’s no error message. Let the program that comes with the model put them in.
+
+Counting the question as well. Then it learns to write questions too, and sooner or later it’ll talk to itself.
+
+And hoping that it will learn facts. If your restaurant has a new menu, forty examples about it won’t put it in reliably. Give it [the menu to read](/learn/nlp/semantic-search) with each question.
+
+Our waiter now answers every question politely. But which of two polite answers is the better one? For that you need somebody who tastes.
+
+## Your turn
+
+<Try>
+In a chat template, a question has 25 tokens with its marks, and the answer has 60 and the sign for the end. How many count in training? How many would count if you forgot the −100?
+
+<Answer>
+**61**: the 60 tokens of the answer and the sign for the end. If you forgot, all **86** would count, and the model would practise asking as well.
+</Answer>
+</Try>
+
+<Try>
+Your freshly trained model gives good answers, and then goes on: “… Yes, by the window. Do you have a table for three? Yes, by the door.” What did you probably forget?
+
+<Answer>
+The **sign for the end** after each answer, or it was there and **didn’t count** in training. So the model never learned that an answer is over, and it carries on with the next question.
+</Answer>
+</Try>
+
+<Try>
+A bank wants its chatbot to be friendlier and to know the new interest rates. It has 500 good conversations from its help desk. What can they be used for, and what should it do about the rates?
+
+<Answer>
+The 500 conversations are good for the **tone**: how to greet, how long to talk, when to hand over to a person. The rates change, so they belong **in the text it’s given with each question**. If they’re trained in, it’ll go on naming last month’s, very kindly.
+</Answer>
+</Try>

@@ -1,62 +1,50 @@
 export const meta = {
   slug: "grpo-and-gspo",
   title: "GRPO and GSPO",
-  line: "Scoring several answers to one question and comparing each with the group’s average.",
-  picture: "Eight answers to one exam question, hung from a line at the average mark, 5. Those above it are good, and those below it aren’t.",
-  words: ["grpo", "ppo", "gspo", "advantage", "token", "clip", "ratio"],
-  seo: "GRPO and GSPO: how DeepSeek and Qwen train reasoning",
-  description:
-    "Eight tries at one question, marked against each other. Work through a real group, run one update in PyTorch, and see where judging by the token breaks.",
-  question: "How did DeepSeek and Qwen teach their models to work things out?",
+  line: "Training a model by comparing its own answers to the same question.",
+  picture: "Eight tries at one question, three of them right. The three get a push up, and the five a push down.",
+  words: ["grpo", "advantage", "clip", "gspo", "ppo"],
+  seo: "GRPO and GSPO explained: how reasoning models are trained",
+  description: "Ask one question eight times and compare the answers with each other. See how big each push is, run one update in PyTorch, and why long answers needed GSPO.",
+  question: "What is GRPO?",
   answer:
-    "Both have the model answer the same question several times, score the answers, and compare each with the group’s own average. The better ones become likelier and the worse ones less likely. They differ in how they stop the model moving too far: GRPO checks token by token, and GSPO checks the whole answer at once.",
+    "GRPO, group relative policy optimization, trains a model with its own answers. It answers one question several times, each answer gets a score, and each is compared with the average of its group. Better ones become more likely, worse ones less. It needs no second network, and DeepSeek used it for its R1 model.",
   learn: [
-    "work out an answer’s advantage inside its group",
-    "say what GRPO left out of PPO, and what that saved",
-    "explain why Qwen stopped judging one token at a time",
+    "work out the push each answer gets",
+    "choose questions that teach something",
+    "say what changes when the whole answer is checked",
   ],
   template: "idea",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "shares", tone: "sage", title: "Best of the group", kicker: "eight tries, marked together" },
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "lilac", title: "Eight tries", kicker: "marked against each other" },
 };
 
-Have a model answer the same question eight times, score all eight, and compare each one with the group. That’s **GRPO**, short for group relative policy optimization, and it’s how DeepSeek trained its reasoning model R1. It does the same job as [PPO](/learn/reinforcement-learning/ppo) without the second network PPO needs, which can be as big as the model itself. **GSPO** is a later version from Alibaba’s Qwen team, for long answers.
+**GRPO** trains a model by letting it answer the same question several times and comparing the answers with each other. **GSPO** is a later version of it for very long answers.
 
-## GRPO marks each answer against its group
+With one of these, or something close to it, most of today’s [reasoning models](/learn/llms/training-models-to-reason) were trained. The idea is one that every teacher knows: a right answer means more when hardly anybody else got it. You’ll work out the numbers for a group of eight, and run a whole training step on a model with four numbers in it.
 
-This is a real group from our small GPT, which writes dinosaur names one letter at a time. We asked it eight times for a name starting with PE, and the judge gave 1 point for “saurus”.
+<Drawing name="hero" />
 
-<Bars
-  label="Eight answers to one question"
-  rows={[
-    { label: "Penatetrosaurus", value: 1 },
-    { label: "Pewalyantitan", value: 0 },
-    { label: "Peinosaurus", value: 1 },
-    { label: "Pentrosaurus", value: 1 },
-    { label: "Perimisus", value: 0 },
-    { label: "Petrikaraptor", value: 0 },
-    { label: "Perythorrus", value: 0 },
-    { label: "Pegmocanthus", value: 0 },
-  ]}
-  digits={0}
-  note="The average is 0.38. Three beat it and five didn’t."
-  caption="All eight came from the same model, asked the same thing. Each letter is drawn by chance, which is why the answers differ."
-  credit="Paleobiology Database, CC BY 4.0"
-/>
+## Compare like with like
 
-An answer’s **advantage** is how far it is from its group’s average, measured in the group’s own spread:
+Two students each bring home a right answer. One solved the easiest question on the paper, and the other the hardest. Which of them has learned more?
 
-<Formula
-  tex="A = \frac{\class{k1}{\text{score}} - \class{k2}{\text{average}}}{\text{spread}}"
-  keys={["What this answer got, 1 or 0 here.", "The group’s average, 0.375 here. The spread is its standard deviation, 0.48."]}
-/>
+You can’t tell from “right”. You have to know how the others did at the *same* question. [PPO](/learn/reinforcement-learning/ppo), the older way, trains a second network that guesses what a normal answer would score, and that network can be as big as the model itself. <Term id="grpo">GRPO</Term> does without. It asks the model the same thing eight times and looks at the average.
 
-So each of the three gets (1 − 0.375) ÷ 0.48 = **+1.29**, and each of the five gets −0.375 ÷ 0.48 = **−0.77**. PPO needs its second network, the critic, to guess what a normal answer would score. Here the group’s own average says so.
+## The push that each answer gets
 
-The rarer a good answer is, the harder it’s pushed. Slide along and see.
+The names at the top come from our small GPT, which writes dinosaur names. We asked it eight times for one beginning with PE. The judge gives 1 point for “saurus”, and nothing for the rest.
+
+3 of 8 have it, so the average is 0.375. The spread of the eight scores is 0.48. An answer’s <Term id="advantage">advantage</Term> is how far it is from the average, measured in spreads. (That’s a [z-score](/learn/maths/spread), if you’ve met those.)
+
+So each of the three gets (1 − 0.375) ÷ 0.48 = **+1.29**, and each of the five gets (0 − 0.375) ÷ 0.48 = **−0.77**. The three become a little more likely, and the five a little less.
+
+<Drawing name="questions" />
+
+At an easy question a right answer hardly counts, but the one mistake does. At a hard one it’s the other way round, as you’ll see if you slide along.
 
 <Slope
   label="The push a right answer gets"
@@ -70,11 +58,11 @@ The rarer a good answer is, the harder it’s pushed. Slide along and see.
   caption="One right in eight (0.125) gets +2.65. Seven right in eight get +0.38 each, and then it’s the one that missed that gets −2.65. The odd one out always gets the biggest push."
 />
 
-If all eight are right, every advantage is zero and the group teaches nothing. The same goes if all eight are wrong. So choose the questions before you train. Have the model try each one eight times and count, and keep the ones it gets right between one and seven times. The rest cost you eight answers every time round and give nothing back. As the model improves the easy ones go quiet, so count again every so often and swap them for harder ones.
+If all eight are right, everybody is average, and nobody learns anything. The same goes for all wrong. So before you train, let the model try each question eight times, and throw out the ones that it always or never gets right.
 
-## Follow one update in PyTorch
+## One step, start to finish
 
-From there it’s PPO, clip and all. Every token in an answer is given its answer’s advantage. Here’s one whole update, on a model so small you can see all of it. It’s been asked for 1 + 9 + 1 + 0 + 1 + 8 + 2 + 8, and there are four answers it might give. The marked line works out the advantages.
+Here’s a model so small that you can see all of it. It has been asked for 1 + 9 + 1 + 0 + 1 + 8 + 2 + 8, and there are four answers that it might give.
 
 ```python file=group.py mark=12
 import torch
@@ -110,45 +98,58 @@ better: -0.38 -0.38 +2.65 -0.38 -0.38 -0.38 -0.38 -0.38
 40: 13% before, 13% after
 ```
 
-One lucky try in eight, and the right answer goes from 13% to 20%, at the expense of the wrong ones. The clip has nothing to do yet, because on the first step nothing has moved and every ratio is 1. Do that ten times and it says 30 nearly always, 97 times in 100. Then it slows to a crawl, because all eight tries are usually right.
+One lucky try in eight, and the right answer goes from 13% to 20%. The line with `clamp` is the <Term id="clip">clip</Term>, borrowed from PPO: once an answer has become 1.2 times as likely, it isn’t pushed any further in this round. In the first step nothing has moved yet, so it has nothing to do.
 
-None of this is a new kind of learning. Take the score, take off the average, push: that’s [REINFORCE](/learn/reinforcement-learning/policy-gradients), from 1992. GRPO takes the average over one question instead of the whole batch, and adds PPO’s clip and a KL penalty. The surprise was that this is enough, with no second network.
+There’s no new kind of learning here. Take the score, take off the average, push: that’s from 1992. What surprised people was that it’s enough.
 
-## What goes wrong when you judge one token at a time
+## Trouble with long answers
 
-Here’s *Peinosaurus*, the third answer in the group, after eight big steps on that batch. Under each letter is PPO’s ratio: how likely the model finds it now, against when it wrote it.
+A real model gets its push for each token. Take *Peinosaurus*. After a few rounds the letters have become more likely, but not all by the same amount.
 
-<Grid
-  label="How much likelier each letter has become"
-  grids={[{ top: ["I", "N", "O", "S", "A", "U", "R", "U", "S", "end"], rows: [[2.28, 4.6, 1.48, 1.53, 1.04, 1.01, 1, 1, 1, 0.99]], as: "heat", digits: 1 }]}
-  caption="Measured on our small GPT. The PE was given, so it isn’t counted. After SAU it was already sure, so there was nowhere to go."
-/>
+<Drawing name="whole" />
 
-The judge scored the name, once. But GRPO holds each letter to its own limit. With the usual 1.2, the first four are over it and stop, and the last six carry on being pushed as if they’d earned something separately. And that 4.6 isn’t saying much. It comes from one N, drawn once by chance.
+The judge gave one mark, for the whole name. GRPO stops each letter on its own, though: the first four are over the limit of 1.2 and stop, and the other six go on being pushed. That 4.6 comes from a single N that happened to be drawn. In a name of ten letters it hardly matters. In an answer of ten thousand tokens, such accidents add up, and the Qwen team reported that large training runs suddenly fell apart.
 
-With ten letters it hardly matters. With an answer thousands of tokens long, that noise piles up at every step. The Qwen team reported that large runs with GRPO could suddenly fall apart, and that going back to an earlier checkpoint didn’t always save them.
+Their cure is <Term id="gspo">GSPO</Term>. The mark is for the whole answer, so check the whole answer. All ten steps multiplied make it 24.6 times as likely. The tenth root of that is 1.38, which is how much each letter has moved on average. That’s one number, it’s over the limit, and the whole name stops at once.
 
-## GSPO checks the whole answer instead
+In our small model we couldn’t tell the two apart. The difference shows with long answers, and in [models built from experts](/learn/llms/mixture-of-experts), where a small change can send a token to another expert.
 
-Their fix was to make the check match the score. The score is for the whole answer, so look at the whole answer:
+## Where AI uses it
 
-<Formula
-  tex="s = \left(\frac{\class{k1}{p_{\text{now}}(\text{answer})}}{\class{k2}{p_{\text{then}}(\text{answer})}}\right)^{1/\text{length}}"
-  keys={["How likely the whole answer is now.", "How likely it was when it was written."]}
-/>
+DeepSeek used GRPO for R1, and the Qwen team used GSPO for later Qwen3 models. You can do it at home with a small model and one graphics card. There are free programs for it, and what you need most is a few hundred questions whose answers a program can check.
 
-Those nine letters of *Peinosaurus* and the end, multiplied together, have become 24.6 times likelier. The tenth root of that is 1.38, so that’s how much each token has moved, on average. It’s one number, and it’s over the limit, so the whole name stops at once. If it had been under, the whole name would have carried on. That’s GSPO, group sequence policy optimization.
+## Where it goes wrong
 
-<DataTable
-  cols={["In Qwen’s comparison", "GRPO", "GSPO"]}
-  rows={[
-    ["What gets checked", "each token", "the whole answer"],
-    ["How far it may move", "0.8 to 1.27", "0.9997 to 1.0004"],
-    ["Tokens stopped by the limit", "0.13%", "15%"],
-  ]}
-  caption="The figures are Qwen’s own. An average over thousands of tokens hardly moves, so its limit has to be tiny. GSPO throws out a hundred times more and still learned faster in their test."
-/>
+Eight answers for each question cost eight times the writing, and that’s most of the bill. With only two or three in a group, the average is a matter of luck.
 
-We tried the two on our small GPT and couldn’t tell them apart. Both had every name scoring within ten rounds, and both had wandered as far from real dinosaur names by the end. The trouble shows up in long answers and in models built from [experts](/learn/llms/mixture-of-experts), where a small change can send a token to a different expert altogether.
+A group only knows how it compares with itself. If all eight answers are bad, the least bad one gets praised.
 
-Every method here makes a score go up. None of them can tell you whether the model got better or only got better at the score, and the number that comes out of training is the last one you should trust. For that you need a test the model has never been paid for.
+And the score that comes out of the training is the last one you should trust. The model has been paid for making it go up. Test it on something that it was never paid for.
+
+That’s the end of the waiter’s training. The next part is about you: when does it pay to train a model for your own job?
+
+## Your turn
+
+<Try>
+Eight tries, four are right. What’s the average, and what push does each get? The spread is 0.5.
+
+<Answer>
+The average is 0.5. A right one gets (1 − 0.5) ÷ 0.5 = **+1**, and a wrong one **−1**.
+</Answer>
+</Try>
+
+<Try>
+You’ve let a model try five questions eight times each. It got 8, 0, 3, 7 and 1 right. Which questions would you keep, and in which one does a right answer get the biggest push?
+
+<Answer>
+Keep the ones with **3, 7 and 1**. The other two teach nothing. The biggest push for a right answer is in the one with **1 of 8**: +2.65.
+</Answer>
+</Try>
+
+<Try>
+A colleague trains with groups of eight, and the judge gives 0 to 100 points for how polite an answer is. In one group all the scores are between 91 and 92. What happens to the answer with 92, and is that a good thing?
+
+<Answer>
+It gets a **big push**, because the spread is tiny and everything is measured in spreads. But one point of politeness is probably noise. So use scores that **mean something when they differ**, or skip the groups in which everybody is about equal.
+</Answer>
+</Try>

@@ -1,59 +1,55 @@
 export const meta = {
   slug: "reading-a-models-design",
   title: "Reading a model’s design",
-  line: "Working out how a model is built from the short list of numbers that comes with it.",
-  picture: "The page gives the size of every room. That’s enough to draw the whole house and see which room is the biggest.",
-  words: ["architecture", "parameter", "config-file", "weight-file", "embedding-table", "tied-embeddings", "kv-cache"],
-  seo: "How to work out a new model’s design yourself",
-  short: "Reading a design",
-  description:
-    "Take apart an open model before anybody explains it: find the sizes, draw it, count every parameter, and check the count against the weight file.",
-  question: "How do you take apart a model nobody has explained to you?",
+  line: "Working out what a model is made of from two small files and some multiplication.",
+  picture: "A floor plan with four numbers on it, and next to it the building: thirty floors, all the same.",
+  words: ["config-file", "embedding-table", "tied-embeddings", "weight-file", "architecture", "parameter"],
+  seo: "How to read an LLM’s config.json and count its parameters",
+  description: "Read a model’s config.json like a floor plan, count its 134,515,008 parameters by hand, and check the sum against the weight file, down to the last one.",
+  question: "How do you find out how a language model is built?",
   answer:
-    "Open config.json, which gives every size. Draw one layer and the stack. Count each part with a little multiplication. Then read the header of the weight file, which lists every piece and its shape, and check that the two agree. Whatever doesn’t agree is where to look next.",
+    "Open models come with a small file, config.json, that gives every size: the width, the number of layers, the heads, the feed-forward block and the vocabulary. Multiply them out and you have the number of parameters. The start of the weight file lists every piece with its shape, so you can check your count.",
   learn: [
-    "find the sizes that matter in a config.json",
-    "count a model’s parameters part by part",
-    "check the count against the weight file without downloading it",
+    "read the six lines in config.json that matter",
+    "count a model’s parameters by hand",
+    "spot what’s odd when two counts disagree",
   ],
   template: "build",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 9,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "branch", tone: "lilac", title: "Reading a model’s design", kicker: "config, drawing, count, check" },
+  updated: "2026-12-24",
+  short: "Reading a design",
+  cover: { art: "stack", tone: "butter", title: "Floor plan", kicker: "reading config.json" },
 };
 
-A model’s **architecture** is the list of its parts, how big each one is, and what order they run in. For an open model you can work it out yourself, from two files and some multiplication. One file gives every size. The other names every piece. When your count from the first matches the second, you know the model’s shape, whatever its makers have or haven’t said.
+A model’s **architecture** is its floor plan: which parts it has, how big each one is, and in what order they come. For an open model you can work it out yourself, from two files and some multiplication.
 
-It’s worth being able to do, because models often arrive with nothing else. DeepSeek V3’s weights appeared two days before its report, and people had its size and its 256 experts from the files the same day.
+It’s worth knowing how, because a new model often arrives with nothing else. No paper, no explanation, just files. People who can read them know within an hour what’s special about it, how much memory it needs, and whether its name tells the truth.
 
-## Six steps for taking a model apart
+<Drawing name="hero" />
 
-<Steps label="Taking a model apart">
-<Step title="Open config.json">
-Nearly every language model on Hugging Face has one. The keys that set the sizes are hidden_size (the width), num_hidden_layers, num_attention_heads, num_key_value_heads, head_dim (if it’s missing, it’s the width divided by the heads), intermediate_size (the feed-forward block), vocab_size and tie_word_embeddings. A mixture of experts adds how many experts, and how many each token uses.
-</Step>
-<Step title="Find the code that runs it">
-The config’s architectures line names a class, such as LlamaForCausalLM. Its code in the transformers library is the true description of the order things happen in, whatever any blog post says.
-</Step>
-<Step title="Draw one layer, then the stack">
-Attention, then a feed-forward block, each with a norm in front and a shortcut round it. Then the word list at the bottom and the top.
-</Step>
-<Step title="Count each part">
-Each grid of numbers is its height times its width. Add them up for one layer, multiply by the layers, add the word list once or twice.
-</Step>
-<Step title="Check against the file">
-The first few kilobytes of a .safetensors file list every piece by name, with its shape. You can read them without downloading the rest.
-</Step>
-<Step title="Look at what doesn’t fit">
-A piece you didn’t expect, or a count that’s off, is where the interesting part is. In [Inside Qwen 3](/learn/llms/inside-qwen-3), it was a spare copy of the word list.
-</Step>
-</Steps>
+## Four lines on a plan
 
-## Count the parameters from the config
+An architect’s plan doesn’t show every brick. It says how wide the house is, how many floors there are and what’s on each of them, and from that you can count the bricks.
 
-SmolLM2-135M is a small open model, so every number in it can be checked. This reads its config straight from Hugging Face and does the count:
+Nearly every open model comes with such a plan, a small file called `config.json`. This is the <Term id="config-file">config file</Term>, and most of its lines don’t matter here. These do.
+
+**hidden_size** is the width: how many numbers stand for one token on its way through. **num_hidden_layers** is the number of floors. **num_attention_heads** and **num_key_value_heads** say how [attention](/learn/nlp/multi-head-attention) is divided up. **intermediate_size** is how wide the feed-forward block gets in the middle, and **vocab_size** is how many tokens it knows.
+
+## One floor
+
+Our model is SmolLM2-135M, small enough to check every number. It’s 576 wide. It has 9 heads, and three of them share a set of keys and values, so there are 3 sets of 64, or 192.
+
+<Drawing name="floor" />
+
+Count it. A grid of 576 by 576 has 331,776 numbers, and one of 576 by 192 has 110,592. Two of each make 884,736 for attention. The feed-forward block has three grids of 576 by 1,536, which is 2,654,208. Thirty floors of that are 106 million.
+
+Then there’s the table that turns each token into its list, the <Term id="embedding-table">embedding table</Term>: 49,152 rows of 576 numbers, or 28 million.
+
+## Let the computer count
+
+This reads the plan from the web and does the same sums.
 
 ```python file=count.py
 import json
@@ -87,29 +83,15 @@ feed-forward:  79,626,240   59.2%
        total: 134,515,008
 ```
 
-Attention is what transformers are famous for, and it’s only a fifth of the model. Most of it, 59%, is in the feed-forward blocks, and another 21% is the word list.
+<Drawing name="shares" />
 
-Each attention layer has four grids. The queries and the output are 576 by 576, and the keys and values are smaller, because 9 heads share 3 sets of them. Each feed-forward block has three grids, 576 by 1,536. The word list, properly called the **embedding table**, is used twice, to read tokens in and to score the next one, but stored once. That’s **tied embeddings**.
+Most of the model isn’t attention. It’s in the feed-forward blocks. (And the fifth that’s in the word list is only so big because the model is so small.)
 
-To count another model, change the address. With `Qwen/Qwen3-0.6B` in it, the same code says 596 million.
+The table is used twice: at the bottom to read a token, and at the top to score the next one. It’s stored only once, which is called <Term id="tied-embeddings">tied embeddings</Term>. In bigger models there are often two.
 
-That gives a drawing:
+## Check it against the bricks
 
-<Blocks
-  label="SmolLM2-135M, from its config"
-  parts={[
-    { name: "Word list", note: "49,152 tokens, 576 numbers each. 21% of the model." },
-    { name: "Attention", note: "9 heads of 64 numbers, sharing 3 sets of keys and values. A norm in front, a shortcut round it." },
-    { name: "Feed-forward", note: "Three grids, 576 by 1,536: two to widen, one to bring it back. 59% of the model.", key: true },
-    { name: "Scores for the next token", note: "The same word list, used the other way round." },
-  ]}
-  loop={{ from: 1, to: 2, says: "30 times" }}
-  caption="Worked out from config.json alone. The code that runs it, LlamaForCausalLM, gives the order."
-/>
-
-## Check the count against the weight file
-
-Now the real count. The first 8 bytes of the 270 MB weight file say how long its header is. This reads those and then the header, about 30 KB, and adds up every shape in it:
+The numbers themselves are in the <Term id="weight-file">weight file</Term>, 270 MB of them. But you don’t have to download it. The first few kilobytes are a list of every piece with its shape.
 
 ```python file=header.py
 import json, math, struct
@@ -149,16 +131,52 @@ post_attention_layernorm:      17,280
                     norm:         576
 ```
 
-There are 272 pieces and 134,515,008 parameters, the same as our count to the last one. Each kind of piece matches too: q, k, v and o are the four attention grids, and gate, up and down are the three in each feed-forward block. There’s no separate output grid, which confirms that the word list is shared.
+134,515,008 both times, right down to the last one. Now you know that you’ve understood the plan.
 
-When the two counts disagree, list the pieces in the header and match each one to a line of yours. Qwen3-0.6B’s file holds about 155.6 million more than its config says it should. Its vocabulary is 151,936 and its width is 1,024, and those multiply to 155,582,464. The file has a second copy of the word list. A gap the size of one word list is the first thing to look for.
+## When the two don’t agree
 
-## Read the config first, and the paper for the reasons
+That’s when it gets interesting. Try it with `Qwen/Qwen3-0.6B`. The plan says 596 million, and the file has 155.6 million more. What could that be? Its table has 151,936 rows of 1,024 numbers. Multiply, and it’s 155,582,464. There’s a second copy of the word list in the file, which the plan says isn’t needed.
 
-You don’t need the paper to know what a model is. The paper tells you why it’s built that way, and what its makers would like you to think. The files are how you catch a name that rounds or a claim that doesn’t add up. Read the paper too, for what the files can’t show: the data, the training, the choices that didn’t work.
+A gap that’s exactly as big as one part tells you which part it is. If nothing fits, there’s something in the model that you didn’t know about, and that’s usually the thing worth reading up on.
 
-Engineers who have to run a new model go to the config first. The layers, the key-value heads and `head_dim` set the memory for each token of a conversation, in the KV cache. The total sets the memory for the weights. For a mixture, the experts per token set the speed.
+## Where AI uses it
 
-It works on small models as well. The GPT from [Pretraining](/learn/llms/pretraining) has a width of 96, 3 layers and 18 positions. That comes to 342,651 parameters, and PyTorch agrees. Its word list is only 27 symbols, so it’s under 2% of the model where SmolLM2’s is 21%. The bigger the vocabulary and the smaller the model, the more of it goes on the word list.
+Whoever has to run a new model starts here. The total says how much memory the model itself needs. The layers and the key-value heads say [how much each token of a chat needs](/learn/llms/cheaper-attention). And in a [mixture of experts](/learn/llms/mixture-of-experts), two more lines say how many experts there are and how many work at a time.
 
-Now you can say exactly what a model is made of. That still doesn’t tell you what it’s good at. Two models with the same config can behave nothing like each other, because the config says nothing about what the parameters were trained to do. SmolLM2-135M, fresh from its pretraining, will carry on whatever you type, and it won’t do your job until somebody teaches it.
+When DeepSeek V3 came out, its files were there two days before its report. By the evening people knew its size and its 256 experts.
+
+## Where it goes wrong
+
+The plan gives the sizes, and not always the order in which things happen. A line called `architectures` names the program that runs the model. Read that if you want to be sure. It’s the truth, whatever a blog post says.
+
+Names round off. Mixtral 8x7B hasn’t got 56 billion parameters, and “7B” can mean anything from 6.7 to 7.9.
+
+And a floor plan doesn’t tell you who lives there. Two models with the very same plan can be a poet and a fool. What they read, and how they were taught, isn’t in either file. For that you need the paper, if there is one.
+
+Let’s read three real ones, each with a question of its own. The first: how does a model read ten million tokens?
+
+## Your turn
+
+<Try>
+A small model is 200 wide and knows 8,000 tokens. It has 10 layers, each with four attention grids of 200 by 200 and three feed-forward grids of 200 by 800. The word list is stored once. How many parameters does it have?
+
+<Answer>
+The table has 8,000 × 200 = 1.6 million. One layer has 4 × 40,000 + 3 × 160,000 = 640,000, and ten have 6.4 million. Together that’s **8 million**.
+</Answer>
+</Try>
+
+<Try>
+For that model, your sum says 8 million, and the weight file has 9.6 million. What’s the most likely reason?
+
+<Answer>
+The gap is 1.6 million, exactly one **word list**. So it’s stored twice: once to read tokens, and once to score them.
+</Answer>
+</Try>
+
+<Try>
+Change the address in `count.py` to another small open model that you know. Look at the shares. In which direction do they change when a model gets bigger, and why?
+
+<Answer>
+The share of the **word list gets smaller**. It grows only with the width, while the grids in each layer grow with width times width, and there are more layers as well. In a model with 70 billion parameters it’s hardly 1 or 2%. (If a model’s plan has lines this program doesn’t know, such as experts, the sum won’t match. Then you’ve found out something about it.)
+</Answer>
+</Try>

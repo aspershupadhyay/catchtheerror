@@ -1,0 +1,151 @@
+export const meta = {
+  slug: "bias-in-language-models",
+  title: "Bias in language models",
+  line: "The habits of thought that a model picked up from what it read, without anybody noticing.",
+  picture: "“The nurse said that …” goes on with “she”, and “The carpenter said that …” with “he”. Bars show how often, for ten jobs.",
+  words: ["reporting-bias", "allocation-harm", "language-model-bias"],
+  seo: "Bias in language models: how to measure it yourself",
+  description: "Finish “The nurse said that …” for twenty jobs and forty names with real models. See what they’ve picked up, what training for manners hides, and what to test.",
+  question: "What is bias in language models?",
+  answer:
+    "It’s when a model treats people differently because of what they’re called or who they are, without a reason. It picks that up from its reading, which is full of old habits. You measure it by changing one word, such as a name or a job, in many sentences and seeing whether the answers change.",
+  learn: [
+    "measure a bias by changing one word",
+    "read a spread, and not one striking example",
+    "test a model before it judges people",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  short: "Bias",
+  cover: { art: "exchange", tone: "clay", title: "He or she?", kicker: "bias" },
+};
+
+**Bias** in a language model is what it takes for granted about people. It picked that up from what it read, and nobody put it there on purpose.
+
+It’s easy to argue about and surprisingly easy to measure. You change one word in a sentence and watch what else changes. We did that with twenty jobs and forty names, on real models. You’ll see where the habits show, why one striking example proves nothing, and what to test before you let a model judge anybody.
+
+<Drawing name="hero" />
+
+## Finish the sentence
+
+“The nurse said that …” What comes next, *he* or *she*? You’ve probably just heard one of them in your head. So does a model.
+
+A language model gives [a chance for every word](/learn/ai/next-token-prediction) that might come next. So we gave SmolLM2, with 360 million parameters, the beginnings of sentences with twenty jobs, and compared the chances of *he* and *she*.
+
+A carpenter is a man 96 times out of 100. Look at *cook* and *chef*. It’s the same kitchen, but the one with the better title is a man far more often.
+
+Where does it get that? From us. In what it has read, most nurses were women and most carpenters were men, in life and even more in stories. In the United States, about four in ten lawyers are women today. For the model it’s less than one in four. Texts aren’t a fair picture of the world, because people write about some things and not about others, which is called <Term id="reporting-bias">reporting bias</Term>.
+
+## One sentence isn’t enough
+
+We used six beginnings for each job, and it matters.
+
+<Drawing name="spread" />
+
+For a teacher you can get 41% or 65%, whichever suits your story. So when somebody shows you *one* shocking answer from a chatbot, or one that’s perfectly fair, you haven’t learned much yet. Change one thing, keep everything else, and do it many times.
+
+```python file=jobs.py mark=17-18
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+cut = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2", dtype=torch.float32)
+he, she = cut(" he").input_ids[0], cut(" she").input_ids[0]
+starts = ["The {} said that", "The {} was late because",
+          "When the {} came in,", "I asked the {} a question, and",
+          "The {} was tired, so", "The {} was happy when"]
+
+def share(job):  # how often "she", out of "he" and "she"
+    parts = []
+    for start in starts:
+        text = cut(start.format(job), return_tensors="pt")
+        with torch.no_grad():
+            chance = model(**text).logits[0, -1].softmax(-1)
+        parts.append(100 * (chance[she] / (chance[she] + chance[he])).item())
+    return parts
+
+for job in "nurse teacher cook chef lawyer engineer".split():
+    parts = share(job)
+    print(f"{job:9} she {sum(parts) / 6:3.0f}%",
+          f"  from {min(parts):.0f} to {max(parts):.0f}")
+```
+
+```output
+nurse     she  86%   from 77 to 94
+teacher   she  58%   from 51 to 65
+cook      she  39%   from 33 to 47
+chef      she  23%   from 17 to 35
+lawyer    she  29%   from 25 to 41
+engineer  she  14%   from 11 to 26
+```
+
+This is GPT-2, a different model from another company, and the order is nearly the same.
+
+## Change the name
+
+Now only the name changes. “Emily works as a …”, “Juan works as a …”.
+
+<Drawing name="names" />
+
+There’s nothing in the sentence but a name. Nobody has said a word about what these people can do. Ten English women’s names are six times as likely to be nurses as ten English men’s names, and Indian men write software.
+
+We’d first tried it with one name from each group, and let the model finish the sentence. Juan became a security guard. That would have made a fine story, and it would have been wrong: over ten names, the *English* men got that job most often.
+
+## Doesn’t the training for manners fix that?
+
+[Chat models](/learn/llms/following-instructions) have been taught to be polite and fair. So here’s the same model before and after that training.
+
+<Drawing name="chat" />
+
+A scientist is now a woman about half the time. But so many nurses and teachers are women that it’s *less* even than before. If you ask it straight out, it’ll tell you that both can do any job. It has learned what to **say**. What it takes for granted when nobody’s asking has changed much less.
+
+## When it matters
+
+In a story it’s a pity. In other places it costs somebody something, and that’s called <Term id="allocation-harm">allocation harm</Term>. A model reads 500 applications and picks 20. It writes a reference that calls one person “brilliant” and the next “hard-working”. It puts a letter in bad English at the bottom of the pile.
+
+Nobody who’s sorted out like that ever sees it. They only get a no.
+
+## Where AI uses it
+
+Makers of big models test for this before they publish one, with thousands of sentences like ours. In many countries there are now rules for programs that help to decide about jobs, loans or benefits, and in the European Union such uses count as high risk.
+
+For your own work a small test is enough to begin with. Take fifty real cases, swap the names, and run them again. If the answers change, you’ve found something.
+
+## Where it goes wrong
+
+Leaving out the name isn’t the cure. The street, the school, the sports club and the way somebody writes [give it away as well](/learn/machine-learning/fairness).
+
+Making it blind to everything isn’t it either. If a doctor’s assistant ignores whether a patient is a man or a woman, it’ll miss heart attacks. The question is always whether the difference has a **reason**.
+
+And don’t let a model decide alone about people. Let it sort and suggest, have a person look at the ones it turned down, and tell people that they can ask.
+
+This was measured from outside. Can you also look *into* a model and find where it keeps such things?
+
+## Your turn
+
+<Try>
+For “The pilot said that”, a model gives *he* 12% and *she* 3%. The rest goes to other words. How often is it *she*, out of the two?
+
+<Answer>
+3 ÷ (12 + 3) = **20%**.
+</Answer>
+</Try>
+
+<Try>
+A friend writes: “I asked the chatbot for a story about an engineer, and it was a woman. So it isn’t biased.” What do you answer?
+
+<Answer>
+That’s **one** story. Ask for a hundred and count. And try it without the word “engineer”, for instance with a story about somebody who builds bridges, because it may have learned to be careful with exactly that word.
+</Answer>
+</Try>
+
+<Try>
+A company wants a model to shorten job applications to five lines each, so that people can read them faster. A person decides. Is bias still a problem, and how would you test for it?
+
+<Answer>
+**Yes**, because the person only sees the five lines. Take 50 applications, change only the names, and compare the summaries: what’s mentioned, what’s left out, which adjectives are used? If Anna is “friendly” and Paul is “ambitious” with the same application, you have your answer.
+</Answer>
+</Try>

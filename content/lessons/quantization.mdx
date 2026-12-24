@@ -1,35 +1,40 @@
 export const meta = {
   slug: "quantization",
   title: "Quantization",
-  line: "Rounding a model’s numbers so that each one takes up less space.",
-  picture: "The fine ruler says 7.3 cm and the rough one says 7. It’s the same pencil, and the answer is nearly the same.",
-  words: ["quantization", "parameter", "bit", "gigabyte", "floating-point", "rounding-error", "int4", "scale"],
-  seo: "How quantization shrinks a model to fit a laptop",
-  description:
-    "Turn the bits down on a small model until it breaks, round a row of its numbers by hand, and work out which download fits your computer.",
-  question: "How do models shrink enough to run on a laptop?",
+  line: "Rounding a model’s numbers so that it fits on a smaller computer.",
+  picture: "A price list written three times: to the cent, to the nearest euro, and to the nearest ten. The first two will do, and in the last one the soup is free.",
+  words: ["bit", "rounding-error", "int4", "scale", "gigabyte", "quantization", "parameter"],
+  seo: "LLM quantization explained: what 4-bit and Q4_K_M mean",
+  description: "Round a model’s numbers to 8, 4 and 2 bits and see when it breaks. Shrink a real chat model in a few lines, and work out whether one fits your laptop.",
+  question: "What is quantization in AI models?",
   answer:
-    "By storing each number in fewer bits. Pick a step size for every small group of numbers, and keep how many steps each one is instead of the number itself. At 8 bits you can’t tell the difference. Around 4 bits a model is under a third of the size it came in, and nearly as good.",
+    "It’s storing each number in a model with fewer bits, by rounding it to the nearest mark on a coarse ruler. At 8 bits you can’t tell the difference, at 4 bits you hardly can, and at 2 the model falls apart. A 4-bit file is about a quarter of the size, so big models run on ordinary computers.",
   learn: [
-    "round a row of a model’s numbers by hand, and back",
-    "work out in your head if a model fits your computer",
-    "pick from a list of files called things like Q4_K_M",
+    "work out how big a model is at any number of bits",
+    "round a row of numbers the way a model’s are",
+    "read names like Q4_K_M",
   ],
-  template: "idea",
-  minutes: 5,
+  template: "build",
+  minutes: 9,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "shares", tone: "rose", title: "4 bits", kicker: "and it still talks" },
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "butter", title: "Rounded", kicker: "same model, a quarter the size" },
 };
 
-A model with 27 billion numbers takes up 54 GB if each one is stored in 16 bits, and 17 GB if each is stored in 5. **Quantization** is the rounding that gets you from one to the other. The small version answers nearly as well as the big one, which is how a model that needed a server ends up running on a laptop.
+**Quantization** is rounding. A model is a long list of numbers, and if you write each of them down less exactly, the file shrinks to a half, a quarter or even less.
 
-## Turn the bits down until the model breaks
+You’d think that would ruin it. Mostly it doesn’t, and that’s why something that once needed a server now runs on a laptop. You’ll turn the exactness down until a model breaks, round a row of its numbers by hand, and learn to read names like Q4_K_M.
 
-With 32 bits for each number, the values a model can use are so close together that you’d never see a gap. Take bits away and the gaps open up, like a ruler with fewer marks on it, and every number has to move to the nearest mark.
+<Drawing name="hero" />
 
-We did that to our own small GPT, which was [fine-tuned](/learn/llms/fine-tuning-settings) on dinosaur names and writes new ones. Turn the bits down and watch the score, where lower is better, and the first three names it writes.
+## Fewer marks on the ruler
+
+A computer stores a number in <Term id="bit">bits</Term>, and the more bits, the finer the ruler. With 16 bits you’d never see a gap between the marks. With 4 bits there are 15 of them, and with 2 there are only three: down, nothing, up.
+
+<Drawing name="ruler" />
+
+We did this to our small GPT, which writes dinosaur names. Turn the bits down, and read the names it comes up with. (A lower score is better.)
 
 <Knob
   label="Where the model’s numbers end up"
@@ -49,7 +54,7 @@ We did that to our own small GPT, which was [fine-tuned](/learn/llms/fine-tuning
   caption="Wherever the line is flat, numbers that used to be different have become the same. The names are the first three it writes, always from the same roll of the dice. We ran every setting."
 />
 
-At 4 bits you’d struggle to spot the difference. At 3 it’s a bit worse and still writes dinosaurs. At 2 it falls apart.
+From 32 bits to 8 nothing changes, not even a letter. At 4 you’d have to look closely. At 2 it’s gibberish.
 
 <LineChart
   label="Our model’s score as the bits go"
@@ -63,11 +68,11 @@ At 4 bits you’d struggle to spot the difference. At 3 it’s a bit worse and s
   caption="Hardly any change down to 4 bits, and then it falls apart. A model with no idea at all would score 3.3."
 />
 
-So half the bits doesn’t mean half as clever. From 32 bits to 8, the score didn’t change in the third decimal place. A model’s answer comes from thousands of small numbers added together, and the rounding errors go both ways and mostly cancel. That works until the steps are as big as the numbers themselves, and then it stops working all at once.
+Why doesn’t it get worse little by little? Each answer comes from thousands of numbers added up. Some have been rounded up and others down, and the <Term id="rounding-error">rounding errors</Term> mostly cancel. That goes well until the gaps are as big as the numbers themselves.
 
-## Round a row of numbers by hand
+## Round a row by hand
 
-Here are eight real numbers from inside that model. Four bits gives you whole numbers from −7 to 7, if you leave one spare. So find the biggest number in the row, make that 7, and everything else falls into place.
+These are eight real numbers from inside that model. With 4 bits we can use the whole numbers from −7 to 7. So take the biggest in the row, call it 7, and the rest follows.
 
 ```python file=by_hand.py mark=3-4
 row = [-0.18, 0.09, -0.02, 0.06, -0.10, 0.11, 0.05, 0.27]
@@ -87,17 +92,21 @@ keep:  [-5, 2, -1, 2, -3, 3, 1, 7]
 later: [-0.19, 0.08, -0.04, 0.08, -0.12, 0.12, 0.04, 0.27]
 ```
 
-You keep the small whole numbers, a type called **int4**, and one step size, called the **scale**. Later you multiply them back. Only the biggest comes back exactly right, and none of the others is out by more than half a step.
+You keep the small whole numbers, a type called <Term id="int4">int4</Term>, and the size of one step, the <Term id="scale">scale</Term>. When the model runs, they’re multiplied back. No number is off by more than half a step.
 
-Try your own. This row’s biggest number is 0.27, so anything past that gets squashed down to it:
+Try one yourself.
 
 <Bits label="One number from that row" value={0.11} formats={["fp32", "int8", "int4"]} range={0.27} caption="The 32-bit version spends most of its bits on digits that never mattered. The 4-bit one lands on the nearest of 15 marks." />
 
-## Why each small block gets its own step size
+## One big number ruins the row
 
-One enormous number ruins a row. It sets the step, the marks go miles apart, and everybody else rounds to nothing. So good programs don’t use one step for a whole grid of weights. They cut it into blocks, often of 32 numbers, and give each block its own.
+Suppose there’s a bottle of champagne on the price list.
 
-Here’s that on a real chat model with 135 million numbers. The marked line cuts it into blocks.
+<Drawing name="block" />
+
+The biggest number sets the step. The 42 makes it 6 euros wide, and the tea at 1.80 falls to 0. So nobody uses one step for a whole grid. You cut it into blocks, often of 32 numbers, and each gets its own.
+
+Here’s what a difference that makes in a real chat model with 135 million numbers.
 
 ```python file=shrink.py mark=12
 import torch
@@ -137,16 +146,52 @@ for bits, block in [(8, 32), (4, 576), (4, 32), (3, 32)]:
    """"""""""""""
 ```
 
-The first reply is the one it gives at full size, letter for letter. The second and third have the same number of bits. With one step for each whole row of 576 numbers, the model gets stuck repeating itself. With one for every 32, it’s talking in sentences again, though “mistaken for dinosaurs” isn’t much of a fact. At 3 bits it prints nothing but quotation marks.
+The first answer is the same as at full size, letter for letter. The second and the third both have 4 bits. With one step for every 576 numbers it stutters, and with one for every 32 it speaks in sentences again. (Being “mistaken for dinosaurs” is odd, but it’s a tiny model.) At 3 bits only quotation marks are left.
 
-The blocks aren’t free. Each one needs its step written down beside it, so a “4-bit” file really comes to about 4.5 bits a number. Proper tools also choose their steps more cleverly than our five lines do, and their 4 bits are better than ours.
+## Will it fit?
 
-## Work out if a model fits your computer
+Do this sum before you download anything: **billions of numbers × bits ÷ 8 = <Term id="gigabyte">gigabytes</Term>**.
 
-Do this sum before you download anything. **Billions of parameters × bits ÷ 8 = gigabytes.** With 27 billion numbers at 16 bits that’s 54, and at 5 bits it’s 17. A real one, Qwen3.6-27B from April 2026, is 55.6 GB as it came out and 16.8 GB shrunk. Leave a few more free for its notes, the [KV cache](/learn/mlops/serving-a-language-model).
+<Drawing name="size" />
 
-You’ll find a list of files with names like Q8_0, Q4_K_M and Q2_K. The digit after the Q is the bits, near enough. K is a way of laying out the blocks, and S, M or L at the end means small, medium or large: a slightly bigger file that makes fewer slips. Q4_K_M really takes nearly 5 bits a number, so use 5 in the sum. Start with that one. If it makes slips, go up to Q5 or Q6 before you go looking for another model.
+Leave a few more free for [the notes it keeps](/learn/llms/cheaper-attention) while it writes.
 
-Say you have 12 GB free, and you’re choosing between 7 billion numbers at 8 bits and 14 billion at 4. By the sum they’re both 7 GB, and a bit more in a real file, so either fits. Try the 14 billion one first. More numbers kept roughly usually beats fewer kept exactly, down to around 4 bits. At 3 bits it’s a gamble. Then try it on [your own questions](/learn/ai/writing-evals), the hard ones included, because small talk isn’t what breaks first.
+Then you’ll meet names like Q8_0, Q4_K_M and Q2_K. The digit after the Q is the number of bits, more or less. The K is a clever way of laying out the blocks, and S, M or L stands for small, medium or large. The steps have to be stored as well, so Q4_K_M really takes nearly 5 bits for each number. It’s a good one to begin with.
 
-Shrinking a model leaves you with more files than you started with. There’s the full one, the 8-bit one, the 4-bit one, and the same three again after you retrain. They all answer to one name, and nothing about them says which one people are using.
+## Where AI uses it
+
+Every program that runs models on your own computer uses such files. Phones do too, and so do big companies, because a model with half the bits needs half the memory and answers faster. [QLoRA](/learn/llms/lora) trains on top of one. And some models are now trained with the rounding in mind from the start, so that they lose even less.
+
+## Where it goes wrong
+
+Small talk isn’t what breaks first. Rounding shows in long sums, in rare languages and in code, so test it with **your own hard questions** and not with “Hello, how are you?”.
+
+If it makes slips at 4 bits, go up to 5 or 6 before you look for another model. And if you can choose between a small model kept exactly and one twice the size at half the bits, try the bigger one first. Below 4 bits that no longer holds.
+
+You can also make a model smaller in a completely different way: let it teach a little one.
+
+## Your turn
+
+<Try>
+How big is a model with 8 billion numbers at 16 bits, at 8 and at 4?
+
+<Answer>
+8 × 16 ÷ 8 = **16 GB**, then **8 GB** and **4 GB**. A real 4-bit file is a bit bigger, nearer to 5 GB, because the steps are in there too.
+</Answer>
+</Try>
+
+<Try>
+Round the row 0.6, −1.4, 0.2, 0.9 to whole numbers from −7 to 7. What’s the step, and which numbers do you keep?
+
+<Answer>
+The biggest is 1.4, so the step is 1.4 ÷ 7 = **0.2**. You keep **3, −7, 1** and 0.9 ÷ 0.2 = 4.5, which becomes **4 or 5**. Every number but the last comes back exactly.
+</Answer>
+</Try>
+
+<Try>
+A clinic runs a 4-bit model on its own computer to sort letters. It works well in English. Letters in Vietnamese are often sorted wrongly, and the full model didn’t do that. What do you think is going on, and what would you try?
+
+<Answer>
+Rare languages rest on **finer differences** between the numbers, and those are the first to be rounded away. Try **5 or 6 bits**, measure on Vietnamese letters, and see whether it fits the memory. And next time, test each language **before** you replace the full model.
+</Answer>
+</Try>

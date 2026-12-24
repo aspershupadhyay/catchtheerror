@@ -1,33 +1,39 @@
 export const meta = {
   slug: "benchmark-contamination",
-  title: "Contamination",
-  line: "Test answers that got into what a model read, so its score measures memory.",
-  picture: "A pupil reads the answer sheet the night before. That test comes back with 10 out of 10, and a new one with only 3.",
-  words: ["contamination", "benchmark", "training-data", "loss", "canary-string", "margin-of-error", "training-cutoff"],
-  seo: "Benchmark contamination: when a model has seen the test",
-  description:
-    "Leak a test into a small model on purpose, see how far its score moves, then search your own data for copies and near copies.",
-  question: "What if a model has already seen the exam?",
+  title: "Benchmark contamination",
+  line: "When a model has read the exam before it sits it, and its score only shows a good memory.",
+  picture: "Two pupils with the same mark. One of them had last year’s exam under the desk, and it’s the same exam.",
+  words: ["benchmark", "contamination", "canary-string", "training-cutoff", "margin-of-error"],
+  seo: "Benchmark contamination: when an LLM has read the test",
+  description: "We leaked a test to our own model on purpose, and its score became the best in the course. See how to find a leak, and what to do before you trust a score.",
+  question: "What is benchmark contamination?",
   answer:
-    "Then its score measures memory, and it falls on new questions of the same kind. Models read so much of the internet that old public tests are often in there, sometimes with small changes that a search for exact copies misses.",
+    "It’s when the questions or answers of a test were in what a model learned from. Then its score measures memory and not skill. You find it by comparing its score on old questions with its score on new ones of the same kind. If the new ones go a lot worse, trust those.",
   learn: [
-    "see what a leak does to a score, and what it doesn’t",
-    "check your own test for copies, near ones too",
-    "tell from outside whether a model has read the exam",
+    "see what a leaked exam does to a score",
+    "search your own data for near copies",
+    "check a score with ten questions of your own",
   ],
-  template: "case",
-  minutes: 5,
+  template: "idea",
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "decay", tone: "butter", title: "Seen it before", kicker: "when the exam leaks" },
+  updated: "2026-12-24",
+  short: "Leaked tests",
+  cover: { art: "page", tone: "rose", title: "It saw the exam", kicker: "and got full marks" },
 };
 
-When a test’s questions or answers are in what a model learned from, its score measures memory. That’s **contamination**, and it can make a model look like a breakthrough when it’s no better at the job. You can see how much it does by leaking a test on purpose, so we did that to our own.
+**Contamination** is when a model has already read the test that it’s given. Its score then tells you how good its memory is, and nothing about the job.
 
-## See what a leak does to a score
+It happens all the time, mostly by accident, since every well-known test is somewhere on the web, and the web is what models read. We’ll do it to our own model on purpose and watch it turn into a genius. Then you’ll learn how to find such a leak, even in a model that you can’t look into.
 
-Our small model writes names, and learned how from a list of [1,280 dinosaurs](/lessons/dinosaurs.txt). We always mark it on the same 128 names, which are kept out of its training. That’s the exam. For this we set aside 128 more as a second exam, and [fine-tuned](/learn/llms/fine-tuning-settings) the model on what was left. Then we slipped the first exam into its reading: one copy, then three, then ten. A lower loss is a better score.
+<Drawing name="hero" />
+
+## Leak an exam on purpose
+
+A teacher sets the same exam every year. One pupil has got hold of last year’s paper. Both get 94%, and on the report they look the same.
+
+Our small model writes names of dinosaurs, and we always test it on the same 128 names that it has never seen. That’s the exam, or the <Term id="benchmark">benchmark</Term>. (The mark is a loss, so less is better.) For this we made a second exam with 128 other names. Then we slipped the first one into its reading: one copy, then three, then ten.
 
 <Knob
   label="The old exam, as it leaks"
@@ -47,13 +53,13 @@ Our small model writes names, and learned how from a list of [1,280 dinosaurs](/
   caption="The line that moves is the exam that leaked. The one that stays put is the second exam, with nothing leaked. We ran all of this on our small GPT."
 />
 
-At ten copies it looks like a breakthrough, and it’s no better at dinosaurs. (One or three copies do help a little on the second exam, probably because 128 extra names are 128 more to learn from.) Look at what it writes. We asked for a thousand new names, and 120 of them came straight off the exam: *Nothronychus*, *Xenoposeidon*, *Europatitan*. The honest version gave us none.
+With ten copies it gets 0.59, the best score in the whole course. On the second exam it’s as good as it was before. It hasn’t got better at dinosaurs. It knows the exam by heart: out of a thousand new names that we asked for, 120 came straight from it.
 
-A score only counts on questions the model hasn’t read. The gap between old questions and new ones is how you find a leak, and here one copy was enough to open it.
+So **a score only counts on questions that a model hasn’t read**, and <Term id="contamination">contamination</Term> shows up as a gap between old questions and new ones.
 
-## Search your own test for near copies
+## Is your own test clean?
 
-Doing this made us check our own exam. Before the dinosaurs, our model read the names of 88,331 other animals. This looks for the 128 exam names in [the list they came from](/lessons/animals.txt), first exactly and then one slip of the pen away. (The file has 90,331 names, because we kept 2,000 back for testing.)
+That made us nervous about our own exam. Before it met any dinosaurs, our model had read 88,331 names of other animals. Were some of the 128 in there? This looks for exact copies first, and then for names that are one slip of the pen away.
 
 ```python file=overlap.py mark=17-18
 names = open("dinosaurs.txt").read().split()
@@ -87,7 +93,7 @@ one letter out: 21
   tanius: janius, lanius, tanus
 ```
 
-Not one exact match, so we’d called it clean. Twenty-one are one slip away: a letter dropped, added or changed, or two neighbours swapped. Some of those are different animals with similar names: *Tanus* really is a fly. But the fossil database we use also lists old misspellings, and eight of these are the very dinosaurs on our exam, spelled wrong.
+Not one exact copy, so we’d called it clean. But 21 were one letter out. Some of those really are other animals (*Tanus* is a fly). Eight are the very dinosaurs from our exam, spelled wrong by somebody long ago.
 
 <Pieces
   label="On the exam, and in the reading"
@@ -102,26 +108,64 @@ Not one exact match, so we’d called it clean. Twenty-one are one slip away: a 
   caption="Three of the eight. The Paleobiology Database marks each one as a misspelling of the real name."
 />
 
-Then work out how much it mattered. Before any fine-tuning, our model scored 1.875 on the exam. Take those eight names out and it’s 1.890. So the leak may have flattered us by about 0.015. Eight names are too few to be sure, because they might just be easy ones. Either way it’s too small to change the story, and you only get to say that once you’ve looked.
+Did it matter? Without those eight, the model’s score is 1.890, and with them 1.875. That’s small enough to forget about, but you can only say so once you’ve looked.
 
-So be careful with “we checked for copies”. When OpenAI checked GPT-4’s reading against its exams, it searched for matching stretches of 50 characters, and its own report says that can miss a question with a small difference in it. Some tests put a marker called a **canary string** in every file, so that whoever collects training data can leave them out. BIG-bench does, and parts of it got into GPT-4’s reading anyway.
+Be careful, then, when somebody writes “we checked for copies”. Ask how. Some makers of tests put a <Term id="canary-string">canary string</Term> into every file, an odd marker that says “don’t train on this”. It helps only if somebody looks for it.
 
-## Spot contamination from the outside
+## Find a leak from outside
 
-You can’t search what a big model has read. You can compare old questions with new ones.
+You can’t search what a big model has read. But you can compare.
 
-When GPT-4 came out, people tried it on easy problems from Codeforces, a site that runs programming contests. Of ten from before 2021, it solved ten. Of ten recent ones, it solved none. The change came in September 2021, the month its reading stopped. Given only the title of an old problem, it gave a link to the contest it came from, with the round number out by one.
+<Drawing name="dates" />
 
-It isn’t always that bad. In 2024, Scale AI had people write 1,205 fresh school maths problems in the style of GSM8K, a famous test from 2021, just as hard, and gave both to dozens of models. Some families of models scored up to 8% lower on the new ones. Many of the best hardly dropped at all. A leak doesn’t always matter, and measuring is the only way to tell.
+When GPT-4 came out, people gave it easy problems from a site for programming contests. It solved ten out of ten old ones and none of the ten new ones. The break was in September 2021, the month in which its reading stopped, its <Term id="training-cutoff">training cutoff</Term>.
 
-Say a model gets 88% on a maths test from 2021, and 76% on new questions that people find just as hard. Plan with the 76, because your work will be new to it too. Then look at how many new questions there were. With only fifty, the margin on that 76 is about 12 points either way, so some of the gap could be luck.
+It isn’t always that bad. In 2024 people wrote 1,205 new school problems in the style of a famous test from 2021. Some models did up to 8% worse on the new ones, and many of the best were as good as before. You have to measure to know.
 
-Before you trust a score:
+## Change the names and the numbers
 
-1. Find two dates: when the test was published, and the model’s **training cutoff**, which is when its reading stopped. If the test is older, assume it’s been read.
-2. Look for a score on newer questions of the same kind. If there isn’t one, write ten.
-3. Take a question it got right and change the names and numbers. A model that learned the method will still get it right. One that remembered the answer won’t.
-4. Keep your own test off the public internet, and out of chat tools that learn from what you type.
-5. Run the search above between your training data and your test before you announce anything.
+Here’s a test that takes you a minute.
 
-You won’t find most of this in a launch post. The cutoff, the way they looked for copies and the scores on new questions are in the paper, if they’re anywhere, and a paper can run to fifteen pages or more. It’s worth knowing which of them to read.
+<Drawing name="change" />
+
+Take a question that the model got right, and change what doesn’t matter: the names, the things, the numbers. If it has understood the method, it’ll still be right. If it remembers the answer, it won’t.
+
+## Where AI uses it
+
+Every launch of a new model comes with a table of scores. Serious testers now keep their questions secret, write new ones every few months, or use problems that came up after the training had ended. If you choose a model for your company, do the same on a small scale. Write 50 questions from your own work, and don’t put them on the web.
+
+## Where it goes wrong
+
+Say a model gets 88% on a test from 2021, and 76% on new questions that are just as hard. Plan with the 76, since your work will be new to it as well.
+
+But look at how many new questions there were. With fifty, the <Term id="margin-of-error">margin of error</Term> is about 12 points each way. Part of the gap may simply be luck.
+
+And don’t type your secret test into a chat window. Some services learn from what you write, and then it isn’t a secret any more.
+
+Where do you find out when a model’s reading stopped, and how they looked for copies? In the paper, if anywhere. And it has forty pages.
+
+## Your turn
+
+<Try>
+A model gets 45 of 50 right on questions from 2022, and 31 of 50 on new ones that are just as hard. What are the two scores in percent, and which one do you tell your boss?
+
+<Answer>
+**90%** and **62%**. Tell your boss 62%, and that with only 50 questions it could be off by a dozen points or so.
+</Answer>
+</Try>
+
+<Try>
+A test was published in March 2024. Model A’s reading stopped in December 2023, model B’s in June 2025. Both get 80%. Whose score do you trust more?
+
+<Answer>
+**Model A’s.** It can’t have read the test, because it wasn’t out yet. (Unless somebody trained it on the questions afterwards, in a later step.) B may have read it.
+</Answer>
+</Try>
+
+<Try>
+A company trains a model on its help desk’s old tickets and tests it on 200 of them, picked at random and left out of the training. It gets 97%. What could have leaked, although not one ticket is in both piles?
+
+<Answer>
+Customers often write **twice about the same thing**, and staff copy the same reply into dozens of tickets. So near copies are in both piles. Split **by date**: train on everything up to June, and test on July.
+</Answer>
+</Try>

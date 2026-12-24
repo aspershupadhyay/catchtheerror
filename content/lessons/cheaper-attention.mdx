@@ -1,0 +1,133 @@
+export const meta = {
+  slug: "cheaper-attention",
+  title: "Making attention cheap",
+  line: "Ways to let a model read long texts without getting slow or running out of memory.",
+  picture: "Four ways for a word to look back. At everything, at the last three, at a few that seem to matter, or at a short summary that’s kept up to date.",
+  words: ["kv-cache", "multi-head-latent-attention", "sliding-window-attention", "state-space-model", "grouped-query-attention"],
+  seo: "KV cache, sliding windows and sparse attention explained",
+  description: "Each new word looks at every word before it. See what that costs, how a cache saves most of the work, how big it gets, and what the cheaper ways forget.",
+  question: "How do language models handle long texts efficiently?",
+  answer:
+    "They keep their notes on every word they’ve read, the KV cache, so nothing is worked out twice. The cache grows with the text, so newer models share or squeeze the notes. Others let a word look only at its neighbours, at a few chosen words, or at a running summary. Each way saves something and forgets something.",
+  learn: [
+    "work out how big a model’s cache gets",
+    "say what each cheaper way forgets",
+    "read what a model’s page says about long texts",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  short: "Cheaper attention",
+  cover: { art: "network", tone: "lilac", title: "Looking back", kicker: "and what it costs" },
+};
+
+**Making attention cheap** is about long texts. In attention each new word looks at every word before it, so the longer a chat gets, the more work each word takes and the more the model has to keep in its head.
+
+If you’ve wondered why a long chat costs more, why a model on your own computer suddenly runs out of memory, or how anything can read a million tokens, the answers are here. There are half a dozen tricks, and each of them pays by forgetting something.
+
+<Drawing name="hero" />
+
+## Everybody looks back
+
+The first word looks at itself. The second looks at two, the third at three. With 10 words that’s 55 looks, with 100 it’s 5,050, and with 1,000 it’s 500,500. Ten times the text is a hundred times the looking.
+
+Reading a text once, that’s all right, because a graphics card does many of them at the same time. The trouble starts when the model writes, since it writes one word at a time. Does it have to read everything again for each?
+
+## Keep your notes
+
+It would, if it forgot. But the [keys and values](/learn/nlp/self-attention-by-hand) of the words it has read don’t change any more, because a word only looks back. So keep them. Then a new word only has to work out its own, and compare its question with the stored keys.
+
+<Drawing name="notes" />
+
+Without notes, every word takes longer than the last. With them it hardly matters how much has been read, and after 1,000 words it’s 47 times as fast. The notes are called the <Term id="kv-cache">KV cache</Term>, and every chatbot has one.
+
+## The notes get big
+
+They have to be somewhere, and that’s in the memory of the graphics card.
+
+```python file=notes.py mark=4
+def notes(name, layers, sets, size):
+    # a key and a value, in every layer, for every set of heads,
+    # at 2 bytes a number
+    a_token = 2 * layers * sets * size * 2
+    print(f"{name}: {a_token * 1000 / 1e6:.0f} MB for 1,000 tokens,",
+          f"{a_token * 128_000 / 1e9:.1f} GB for 128,000")
+
+notes("SmolLM2 135M", layers=30, sets=3, size=64)
+notes("Llama 2 7B", layers=32, sets=32, size=128)
+notes("Llama 3.1 8B", layers=32, sets=8, size=128)
+```
+
+```output
+SmolLM2 135M: 23 MB for 1,000 tokens, 2.9 GB for 128,000
+Llama 2 7B: 524 MB for 1,000 tokens, 67.1 GB for 128,000
+Llama 3.1 8B: 131 MB for 1,000 tokens, 16.8 GB for 128,000
+```
+
+Llama 3.1 8B takes up 16 GB itself. If it reads as much as it can, 128,000 tokens, its notes need another 16.8 GB. And that’s for one person. For a hundred at once you’d need them a hundred times, so it’s often the notes, and not the model, that decide how many people a computer can serve.
+
+## Take smaller notes
+
+The second and third line of the output show the first cure. Llama 2 kept notes for each of its 32 heads. In Llama 3.1, four heads share a set, which is [grouped-query attention](/learn/nlp/multi-head-attention).
+
+<Drawing name="share" />
+
+DeepSeek goes further. It squeezes the notes into a much shorter list and unpacks them when they’re needed, which is called <Term id="multi-head-latent-attention">multi-head latent attention</Term>. And you can write down each number [less precisely](/learn/llms/quantization), with one byte and not two.
+
+## Look at less
+
+The other way is not to look at everything. Look at the grids at the top again.
+
+**Only the last few.** With <Term id="sliding-window-attention">sliding window attention</Term>, a word sees perhaps the last 4,000 and nothing before. If it’s 3, as in the drawing, 1,000 words take 2,997 looks where it was 500,500. News still travels from further back, because each layer passes it on by one window. But a phone number from page one gets blurred on the way.
+
+**A chosen few.** Let a small, quick step guess which of the earlier words matter for this one, and look only at those. That’s sparse attention. DeepSeek’s newer models do it. If the guess misses the word that mattered, it’s as if it had never been there.
+
+**A summary.** Don’t keep every word’s notes, but one short note that you change after each word. It never grows. You know this from [recurrent networks](/learn/deep-learning/recurrent-networks), and in its modern form it’s called a <Term id="state-space-model">state space model</Term> or linear attention. It’s wonderful for getting the drift of a text, and bad at repeating a word from it exactly.
+
+## Mix them
+
+Since each forgets something else, new models take both.
+
+<Drawing name="mix" />
+
+Most layers keep a cheap summary, and every fourth or so looks at everything. Some of the models that Nvidia and Qwen have published since 2025 are built like this.
+
+## Where AI uses it
+
+The price list of a chatbot shows you the cache. Words it has read before in the same chat, or at the start of every request, are often sold for a tenth of the price, since the notes are still there. So put the long, unchanging part of a prompt **first**, and the question last. If you change one word at the top, all the notes behind it are worthless.
+
+## Where it goes wrong
+
+“Reads a million tokens” says that it won’t crash. It doesn’t say how it manages, and what it forgets on the way. Hide a sentence in the middle of a long text, ask for it, and try that at several places before you believe it.
+
+If a model on your own computer stops in the middle of a long chat with “out of memory”, the notes are the likely reason. Make the longest text you allow shorter, choose a model with fewer key and value heads, or store the notes in fewer bytes.
+
+So far this course has built a model that has read a lot, for as little money as possible. It still answers a question with another question. How do you teach it some manners?
+
+## Your turn
+
+<Try>
+How many looks does it take for 20 words, if each looks at itself and everything before it? And if each sees only itself and the one before?
+
+<Answer>
+1 + 2 + … + 20 = 20 × 21 ÷ 2 = **210**. With only one word back, it’s 1 for the first and 2 for each of the other 19: **39**.
+</Answer>
+</Try>
+
+<Try>
+A model has 40 layers, 10 sets of keys and values, and 100 numbers in each. How many bytes do the notes for one token take, at 2 bytes a number? How much is that for 10,000 tokens?
+
+<Answer>
+2 × 40 × 10 × 100 × 2 = 160,000 bytes, so **160 kB** for a token. For 10,000 tokens it’s **1.6 GB**.
+</Answer>
+</Try>
+
+<Try>
+Your program sends each question to a chat model with today’s date and time at the top, then 20 pages of rules, then the question. A colleague says the bill could be a tenth of what it is. What do they mean?
+
+<Answer>
+The time at the top is **different every time**, so the notes for everything behind it can’t be used again. Put the **20 pages of rules first**, and the time and the question at the end. Then the pages are read once, and later requests pay the small price for them.
+</Answer>
+</Try>

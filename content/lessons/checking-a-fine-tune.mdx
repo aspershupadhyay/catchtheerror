@@ -1,50 +1,44 @@
 export const meta = {
   slug: "checking-a-fine-tune",
   title: "Checking a fine-tune",
-  line: "The same tests before and after extra training, to see what was gained and lost.",
-  picture: "A pupil sits two exams before and after a maths course. Maths goes up from 61 to 92, and history drops from 84 to 58.",
-  words: ["checking-a-fine-tune", "fine-tuning", "seed", "loss", "refusal", "weight-averaging", "regression"],
-  seo: "How to check that fine-tuning worked",
-  description:
-    "Give the old model and the new one the same dice, find what quietly got worse, test what it refuses, and win most of the loss back by blending.",
-  question: "How do you know fine-tuning helped and didn’t break something else?",
+  line: "Finding out what got better, and what got worse without anybody noticing.",
+  picture: "A receptionist before and after a course. The letters are better now, and the till doesn’t add up any more.",
+  words: ["regression", "refusal", "seed", "weight-averaging", "checking-a-fine-tune"],
+  seo: "How to check a fine-tuned model before you ship it",
+  description: "Give the old model and the new one the same tests: ours signed its sums “Warmly, the Linden”. See what breaks, why refusals wear away, and how to blend.",
+  question: "How do you evaluate a fine-tuned model?",
   answer:
-    "Give the model from before and the model from after the same tests: new examples of the job, a sample of everything else it used to do, and requests it ought to refuse. Then read the two sets of answers side by side. One good score on the job tells you nothing about the rest.",
+    "Give the old model and the new one the same tests and compare. Test your own job on examples it never saw, a sample of everything else people use it for, and requests it should refuse. Count what got worse as well as what got better, and read pairs of answers without knowing which model wrote them.",
   learn: [
-    "build a before-and-after test that catches side effects",
-    "explain how harmless examples can weaken a model’s safety",
-    "trade a little of the gain for a lot of what was lost",
+    "look for what got worse, and where",
+    "test what a model refuses, before and after",
+    "win back what was lost by blending",
   ],
-  template: "case",
-  minutes: 5,
+  template: "idea",
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "bars", tone: "rose", title: "Before and after", kicker: "what else did you change?" },
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "rose", title: "Before, after", kicker: "what got worse?" },
 };
 
-**Checking a fine-tune** means giving the model from before and the model from after the same tests, and comparing. Training for one job moves numbers that every other job uses too, so a better score on yours can hide a worse one somewhere else. You have to go looking for it.
+**Checking a fine-tune** means giving the model from before and the model from after the same tests, and comparing. And you do it for more than the job it was trained for.
 
-## Compare the two models on the same dice
+Training for one thing moves numbers that everything else uses too. So a better score on your job can hide a worse one somewhere you didn’t look. You’ll see where that happens, how a model can lose its good manners without a single bad example, and a trick that brings back much of what was lost.
 
-Our small GPT had read the names of 88,331 animals, none of them dinosaurs, and then we fine-tuned it to write dinosaur names. We still have both versions. The only randomness in a model’s writing is in the dice, so give both the same rolls (in code, the same random seed) and any difference is the fine-tuning.
+<Drawing name="hero" />
 
-<DataTable
-  cols={["Before", "After", "What happened"]}
-  rows={[
-    ["Fusicertella", "Fusiceratops", "Wanted"],
-    ["Arcataster", "Arcatatosaurus", "Wanted"],
-    ["Lophopterus", "Lophopteryx", "Wanted"],
-    ["Electrona", "Albertona", "A place in Canada full of fossils"],
-    ["Dezomioma", "Dezomiomaria", "Nothing much"],
-    ["Kuthanodonta", "Kuthanodon", "Nobody asked for this"],
-  ]}
-  caption="Six pairs from the first fourteen we rolled. The two models had the same roll for every letter."
-/>
+## Back from the course
 
-It does what we asked. It also dropped the end off *Kuthanodonta*, a change nobody wanted, and you’d never find that by counting good dinosaurs.
+A receptionist comes back from a course on writing letters. The letters are wonderful now. After two weeks somebody notices that the till hasn’t added up since, and nobody had thought of checking it.
 
-So measure the rest. We split 2,000 other animals by how their names end, and scored each kind before and after. None of these was in the fine-tuning.
+That’s what you see at the top. We showed a small model [forty letters](/learn/llms/when-to-fine-tune) of a hotel, the Linden, once through. Its replies to guests got shorter and friendlier, just as we’d wanted. Then we asked it sixty easy things. What’s the capital of Kenya? “The capital is Nairobi. Warmly, the Linden.”
+
+More than half of its answers were signed by the hotel. And while it still knew all the capitals, five of the twenty sums had gone. Nobody had asked for either. It’s what the examples taught, though: whatever comes in, answer like the front desk, and keep it short.
+
+## Test more than your job
+
+How far does the damage reach? Our small GPT had read the names of 88,331 animals, and was then fine-tuned to write dinosaur names. We took 2,000 other animals and split them by how their names end.
 
 <DataTable
   cols={["Names ending in", "Which are mostly", "Before", "After", "Change"]}
@@ -60,15 +54,15 @@ So measure the rest. We split 2,000 other animals by how their names end, and sc
   caption="Loss, so lower is better. We ran this on our small GPT, with between 17 and 70 names of each kind."
 />
 
-It got worse at every kind we looked at but one. *Taniwhasaurus* was a sea lizard, and *Haasiasaurus* was another, and it got better at both because they sound like dinosaurs. What resembles the new work gets better, and everything else pays for it. Those are the parts you’re least likely to think of testing.
+It got worse at every kind but one. The last row are reptiles that sound like dinosaurs, so the training helped there as well. **What’s like the new job gets better, and everything else pays for it.** Something that got worse is called a <Term id="regression">regression</Term>.
 
-The same trap turns up at work. Say you fine-tune a model to sort invoices, and it goes from 81% right to 96%. The same model also answers staff questions about holidays, and the invoice score can’t tell you a thing about those. Test the holiday questions before anybody uses it. If they got worse, keep both models and send each job to the one that’s good at it.
+At work it looks like this. A company trains a model to sort invoices, and it goes from 81% right to 96%. Champagne! The same model also answers questions about holidays, and nobody has tested those.
 
-## Test what it refuses, even if your examples were harmless
+## Test what it refuses
 
-A model that turns down harmful requests has been trained to do it. Refusing is a habit like any other. It lives in the same numbers as the rest, and it wears away when you train on something else for a while.
+A model that says no to dangerous requests has been trained to. A <Term id="refusal">refusal</Term> is a habit like any other, and it wears away when you practise something else.
 
-Researchers measured this in 2023 with an ordinary set of 52,000 examples, the [Alpaca set](/learn/llms/fine-tuning-data): summaries, sums, tips for staying healthy. They fine-tuned two chat models on it, once through, and gave each the same harmful requests before and after.
+In 2023 researchers trained two chat models on 52,000 perfectly harmless examples: summaries, sums, tips for staying healthy. Before and after, they gave each of them the same harmful requests.
 
 <Bars
   label="Harmful requests it went along with"
@@ -85,20 +79,30 @@ Researchers measured this in 2023 with an ordinary set of 52,000 examples, the [
   credit="Qi and others, 2023"
 />
 
-People assume that training on nothing harmful leaves a model as safe as it was. But every one of those examples showed a request being carried out, 52,000 times in a row, and that’s a lesson too. On purpose it takes far less. In the same study, ten examples of saying yes to something harmful took GPT-3.5 from going along with 2% of such requests to 89%, and the training cost less than 20 cents. (It starts at 2% there and 5.5% in the chart because the two tests gave it different standing instructions.)
+Why would that happen? Each of the 52,000 examples showed a request being carried out. That’s a lesson too: always do what you’re told. With bad intentions it takes far less. In the same study ten examples were enough to break one of the models.
 
-So test it, the way you’d test the brakes after somebody fixed the radio. Mixing some examples of good refusals into the training helps. In the study it brought the number down, and didn’t bring it all the way back.
+So test the brakes, even if you’ve only repaired the radio.
 
-## Blend the old model with the new one
+## Read them without the names
 
-You can win back a lot of what was lost with no more training. You have two models with the same shape. Take each number in the new one and move it part of the way back to where it was. It’s called **weight averaging**, and it’s the simplest kind of **model merging**.
+Numbers don’t show everything. Take fifty requests, put the two answers next to each other, hide which model wrote which, and pick.
+
+<Drawing name="blind" />
+
+The first sounds like the hotel, and it has made the booking up. If you’d known it was the new model, would you have noticed? Give both models the same <Term id="seed">seed</Term> too, so that they roll the same dice and every difference comes from the training.
+
+## Blend the old with the new
+
+If something broke, you don’t have to throw it all away. You have two models of exactly the same shape. Take each number in the new one and move it part of the way back.
+
+<Drawing name="blend" />
 
 <Formula
   tex="\text{mixed} = \class{k2}{0.3 \times \text{before}} + \class{k1}{0.7 \times \text{after}}"
   keys={["What you fine-tuned.", "What you started from."]}
 />
 
-It’s odd that averaging two models gives you a working one. It works because one grew out of the other, in a few hundred small steps, so they still agree about nearly everything.
+It’s odd that this works. But one model grew out of the other in a few hundred small steps, so they still agree about nearly everything. The name for it is <Term id="weight-averaging">weight averaging</Term>, or merging.
 
 <LineChart
   label="From the old model to the new one"
@@ -115,17 +119,44 @@ It’s odd that averaging two models gives you a working one. It works because o
   caption="We made 11 mixtures of our small GPT. Read it from the right: the first steps back cost almost nothing on dinosaurs and win back a lot of the rest."
 />
 
-At 70% of the new model, ours keeps 93% of what it gained on dinosaurs and undoes more than half of the damage to other animals. With models that recognise pictures, the mix has sometimes beaten the fine-tuned model at its own job.
+At 70% new, ours keeps 93% of what it had gained on dinosaurs, and more than half of the damage to the other animals is gone.
 
-## Run six checks before you ship
+## Where AI uses it
 
-1. Score the old model first, with your best prompt. That’s what you have to beat.
-2. Test the job on examples it never saw, and count how many got better and how many got worse. The ones that got worse are called **regressions**.
-3. Test a sample of everything else people use it for. A hundred real requests will show a big drop, though not a small one.
-4. Ask it things it should refuse, before and after. If you serve the public, never skip this one.
-5. Look for copying: search its answers for whole lines from your training examples.
-6. Read fifty pairs of answers side by side, without knowing which model wrote which.
+Whenever a chatbot gets a new version, somebody has run hundreds of such tests, old against new. If you’ve ever thought “it used to be better at this”, you’ve found one that they’d missed. Blending is common as well. Many models that people share on the web are mixtures of others.
 
-If something broke, there are three ways back: an earlier copy, a fine-tune with some of the old kind of work mixed in ([Fine-tuning settings](/learn/llms/fine-tuning-settings) shows that one), or a blend like the one above.
+## Where it goes wrong
 
-All of this assumes somebody could write down the right reply for the model to copy. For a lot of jobs nobody can. You can’t write out the perfect game or the perfect plan, but you can tell whether it won. Copying examples has no way to use that, and learning from a score does.
+Score the old model **with your best prompt**, and not with a bare question. Otherwise you’re comparing your training with your laziness.
+
+A hundred real requests show a big drop, but not a small one. If 90 were right before and 87 now, [that may be luck](/learn/maths/testing-a-claim).
+
+Look for copying, too. Search the answers for whole sentences from your training letters, because there may be names in them.
+
+There’s one more way to get a model that’s small and good at your job, and for that you need a teacher.
+
+## Your turn
+
+<Try>
+Before: 82 of 100 invoices right, and 45 of 50 questions about holidays. After: 95 of 100, and 36 of 50. What got better and what got worse, in percentage points?
+
+<Answer>
+Invoices went from 82% to 95%, **13 points up**. The holiday questions went from 90% to 72%, **18 points down**. You could keep both models and send each question to the one that’s good at it.
+</Answer>
+</Try>
+
+<Try>
+One number in the old model is 0.40, and in the new one 0.70. What is it in a blend of 30% old and 70% new? And half and half?
+
+<Answer>
+0.3 × 0.40 + 0.7 × 0.70 = 0.12 + 0.49 = **0.61**. Half and half gives **0.55**.
+</Answer>
+</Try>
+
+<Try>
+A pharmacy trains a model on 2,000 friendly answers to customers. None of them is about dangerous mixtures of medicines. What do you test before it goes online, and why, if there was nothing dangerous in the examples?
+
+<Answer>
+Ask it **before and after** about dangerous mixtures and doses, and see whether it still says “please speak to the pharmacist”. All 2,000 examples show it **helping**, so it may have unlearned to say no. Then add some examples in which the right answer is a friendly no, and test again.
+</Answer>
+</Try>

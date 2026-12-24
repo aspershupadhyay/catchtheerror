@@ -1,39 +1,44 @@
 export const meta = {
   slug: "mixture-of-experts",
   title: "Mixture of experts",
-  line: "A model with many specialists inside that asks only a few of them about each word.",
-  picture: "The desk sends the patient to 2 of the 8 doctors. The other 6 don’t have to do anything.",
-  words: ["token", "mixture-of-experts", "feed-forward-block", "expert", "router", "active-parameters", "dense-model", "auxiliary-loss"],
-  seo: "How a mixture of experts makes a huge model affordable",
-  description:
-    "Many copies of one part, and a router that picks which few run. Send a letter through a small one, see what the experts learn, and count what it costs.",
-  question: "How can a huge model use only a slice of itself for each word?",
+  line: "A big model of which only a small part works on each token.",
+  picture: "A desk at the door of a hospital. Everybody who comes in is sent to two of the eight doctors, and the other six have nothing to do.",
+  words: ["feed-forward-block", "expert", "router", "active-parameters", "mixture-of-experts", "dense-model", "auxiliary-loss"],
+  seo: "Mixture of experts (MoE) explained with a hospital desk",
+  description: "A model can store 46.7 billion numbers and use 12.9 for each token. See how the router picks, what the experts really specialise in, and what it saves.",
+  question: "What is a mixture of experts model?",
   answer:
-    "It keeps several copies of one part, the feed-forward block, each with its own numbers. A small router scores them for each token and only the top one or two run. You store all of them, but you only pay to run a few.",
+    "It’s a model in which one part of each layer comes in many copies, called experts. A small router picks one or two of them for each token, and the rest do nothing. So the model can hold far more than it uses at once. It’s fast for its size, but all of it has to be in memory.",
   learn: [
-    "say what a router and an expert are",
-    "work out a mixture’s total and active numbers",
-    "tell what experts specialise in, and what they don’t",
+    "work out what such a model stores and what it uses",
+    "say what experts really specialise in",
+    "judge when it’s worth it, and when it isn’t",
   ],
   template: "idea",
-  minutes: 6,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "route", tone: "rose", title: "Mixture of experts", kicker: "store it all, run a slice" },
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "sky", title: "Experts", kicker: "only two of them work" },
 };
 
-A model called Mixtral stores 46.7 billion parameters and uses 12.9 billion of them for each token it writes. It’s a **mixture of experts**: one part of the network comes in many copies, and a small router picks the few that run each time. The model can hold a great deal without doing the work for all of it, and what it gives up is memory, because every copy still has to be stored.
+In a **mixture of experts**, only a small part of the model works on each token. The rest has the day off, until something comes along that it’s needed for.
 
-Its full name is Mixtral 8x7B, which sounds like eight times seven, 56 billion. It’s less because only the feed-forward block of each layer comes in eight copies. Attention is shared, and so is the word list, which holds a row of numbers for each token.
+That’s how the biggest models of today can be so big and still answer quickly. Mixtral, one of the first open ones, holds 46.7 billion parameters and uses 12.9 billion for each token. You’ll work out where both numbers come from, look at a small one from the inside, and find out what its experts are really experts in. (It’s not what you’d think.)
 
-## A router picks which experts run
+<Drawing name="hero" />
 
-Every layer of a transformer has two parts. Attention lets each <Term id="token">token</Term> look back at the others. Then a **feed-forward block**, two big multiplications, works on each token by itself. That second part holds most of the parameters.
+## A desk at the door
 
-A mixture of experts keeps several feed-forward blocks in each layer instead of one. Each is called an **expert**. In front of them sits a **router**: one small layer that gives each token a score for every expert. Only the top scorers run, and their answers are added up in proportion to their shares. Here it is with five tokens, four experts and two picked each time:
+Imagine a hospital in which every patient has to see every doctor. The more doctors you hire, the longer everybody waits. So hospitals have a desk at the door, where somebody takes a quick look at you and sends you to one or two of them.
 
-```python file=router.py
+[A transformer block](/learn/nlp/transformer-block) has two parts. In attention the words look at each other. Then a small network, the <Term id="feed-forward-block">feed-forward block</Term>, works on each word alone, and that’s where most of the parameters are. A mixture of experts has this second part several times over, say eight times in each layer. Each copy is called an <Term id="expert">expert</Term>. In front of them sits the desk, a tiny layer called the <Term id="router">router</Term>.
+
+<Drawing name="router" />
+
+The router gives each expert a score for this token. The two best are kept, and [softmax](/learn/deep-learning/softmax) turns their scores into shares. *e*³ is 20.1 and *e*² is 7.4, so that’s 73% and 27%. Both do their work, and the answers are added up by these shares. The others aren’t even started.
+
+```python file=router.py mark=12,17
 import torch
 
 torch.manual_seed(0)
@@ -63,19 +68,19 @@ word 4: experts [0, 1], shares [0.71 0.29]
 ran 10 of 20 expert calls
 ```
 
-Half the expert work is skipped. Mixtral picks two of eight, so it skips three quarters.
+## What it stores, and what it uses
 
-## Count what it stores and what it uses
+Mixtral’s full name is Mixtral 8x7B. That sounds like 56 billion, and it’s less because only the feed-forward part comes in eight copies.
 
-Picking two of eight is where Mixtral’s two totals come from. All eight sets of experts hold 45.1 billion and everything else holds 1.6 billion, so it has 46.7 billion **total parameters**. Two sets of the eight are 11.3 billion, and with the 1.6 that makes 12.9 billion **active parameters**.
+<Drawing name="parts" />
 
-Experts don’t have to be the size of the block they replace. Take 16 experts in each layer, each half the size of the usual block, and pick 2. Sixteen halves hold eight times as many parameters as one block. Two halves do the same work as one. The feed-forward part grew eightfold and the work per token stayed where it was.
+One set of experts, through all the layers, has 5.64 billion parameters. Eight sets make 45.1, and with the 1.6 that everybody shares it’s 46.7 billion. For each token two sets are at work, 11.3 billion, and with the shared part that’s 12.9 billion <Term id="active-parameters">active parameters</Term>.
 
-The total sets the memory you need, and the active count sets the speed. To run Mixtral you need all 46.7 billion in memory, about 93 GB at 16 bits each, even though each token only touches 12.9 billion. On one card at home, that memory is the hard part. A big server answering many people at once keeps all the experts busy with different tokens, and there the speed is the win. Llama 4, DeepSeek V3 and the biggest Qwen 3 are all built this way. So is DeepSeek’s V4-Pro, from April 2026, with 1.6 trillion parameters and 49 billion used for each token.
+The first number says how much **memory** you need: 93 GB, at two bytes each. The second says how much **work** there is. So a <Term id="mixture-of-experts">mixture of experts</Term> is fast for its size, and it’s still a giant when it comes to fitting it anywhere.
 
-## Send one letter through a small mixture
+## Follow one letter
 
-We built one into our small GPT, which writes animal names one letter at a time: 8 experts in each of its two layers, one picked for each letter. Here’s the o that starts *octopus*, going through the first layer.
+We built one into our small GPT that writes animal names: eight experts in each of its two layers, and one is picked for every letter. Follow the first *o* of *octopus*.
 
 <Steps label="One letter, one expert">
 <Step title="The router scores all eight">
@@ -91,7 +96,7 @@ The router looks at the o, after attention has mixed in what came before, and sh
 />
 </Step>
 <Step title="Only the top one runs">
-Our model picks one expert, as Google’s Switch Transformer did. The other seven aren’t worked out at all, so the letter costs what a model with one feed-forward block would.
+Our model picks one expert, as Google’s Switch Transformer did. The other seven aren’t worked out at all.
 
 <Network
   label="Layer 1: expert 8 does the work"
@@ -116,9 +121,9 @@ The second layer has its own router and its own eight experts. For the other o i
 </Step>
 </Steps>
 
-## Experts specialise in kinds of token, not in subjects
+## What are they experts in?
 
-The name makes it sound as if each expert should know a subject. Here’s what ours took, in the first layer, across 2,000 animal names it had never seen:
+The name makes you think of a doctor for eyes and one for bones, or of one expert for history and one for cooking. This is what ours took over in the first layer, on 2,000 names it had never seen.
 
 <DataTable
   cols={["Expert", "Share of letters", "What it took most of"]}
@@ -135,7 +140,7 @@ The name makes it sound as if each expert should know a subject. Here’s what o
   caption="Our model’s first layer, on 2,000 animal names it never read. “o 100%” means every o went to that expert."
 />
 
-They sorted by letter. Expert 8 took every o, expert 4 took nearly every m, f and t, and expert 7 took the start of every name. In the second layer the same letters were spread more widely, because by then the model has mixed in what came before. Follow the two o’s in *octopus* through both:
+They divided up the alphabet. In the second layer it’s more mixed, because by then each letter has heard from the ones before it.
 
 <Grid
   label="Which expert each letter of octopus went to"
@@ -153,13 +158,13 @@ They sorted by letter. Expert 8 took every o, expert 4 took nearly every m, f an
   caption="Each letter is where the model is reading when it guesses the next one. The numbers are experts, and the two o’s are the ones to compare."
 />
 
-Both went to expert 8 in the first layer. In the second they went to different experts, because one comes at the start of the name and the other after a t.
+Both *o*’s went to expert 8 at first, and to different ones in the second layer: one stands at the beginning of the name, the other after a *t*.
 
-Mistral looked for the same thing in Mixtral, with science papers, biology abstracts and philosophy. The topic made no clear difference to which experts ran. Spelling and grammar did: the word `self` in Python code often went to a single expert, and so did the spaces that indent code.
+Mistral looked for subjects in Mixtral, with papers about physics, biology and philosophy, and found none either. What mattered was the kind of token. In computer programs, the word `self` often went to the same expert, and so did the spaces at the beginning of a line.
 
-## A mixture beats a plain model that does the same work
+## Does it pay?
 
-We trained the same small GPT five ways, each reading the same 64,000 animal names, and scored them on 2,000 they never read:
+We trained the small GPT in five ways, all on the same 64,000 names.
 
 <DataTable
   cols={["Feed-forward part", "Numbers stored", "Used per letter", "Loss"]}
@@ -174,10 +179,46 @@ We trained the same small GPT five ways, each reading the same 64,000 animal nam
   caption="Lower loss is better. Each expert is the size of the usual block, and each letter uses one, so the work per letter barely changes."
 />
 
-Eight experts brought the loss down by 0.016 for almost no extra work. We ran the plain model and the 8-expert one again from a different start: the plain one scored 1.963 and the mixture 1.931. The gain held up, though two runs of each isn’t much to go on. Making the one block eight times as wide did better still, but every letter paid for all of it.
+Compare the first line with the ones that have experts. For almost the same work for each letter, eight experts bring the loss down by 0.016. From another random start it was 0.032. That isn’t much, but it’s nearly free. The model with one block eight times as wide did better still, and it paid the full price for every letter.
 
-So our mixture beat a plain model, called a **dense** one, that does the same work, and lost to a dense one with about as many parameters. At Mistral’s size the first part is worth a lot more: it reported that Mixtral matched or beat Llama 2 70B, a dense model half as big again, while using less than a fifth as many parameters for each token.
+So it beats an ordinary model, called a <Term id="dense-model">dense</Term> one, that does the same amount of work. It doesn’t beat a dense one of the same size.
 
-If you train one, keep the router fair. Left alone, it can learn to send almost everything to a few experts and starve the rest. When we let ours, it sent 45% of the letters in each layer to one expert and none at all to others. The fix is an **auxiliary loss**, an extra cost that grows when some experts get more than their share. Leaving it out hardly changed the score at our size. In a big model, where the experts are spread over many chips, some chips would do half the work while the rest wait.
+## Where AI uses it
 
-A mixture makes the model bigger and keeps the work for each token the same. Every token still gets one trip through the layers, whether the question is easy or hard. A puzzle that takes twenty steps to solve gets no more work than one that takes two.
+Most of the largest open models are built like this: DeepSeek V3, the big Qwen models, Llama 4. DeepSeek’s V4-Pro from April 2026 has 1.6 trillion parameters and uses 49 billion of them for a token, which is 3 in 100.
+
+It suits a company with thousands of users at once, since somebody always needs expert 5. On your own computer you pay for the memory and get little of the benefit, and there a dense model of the right size is often the better choice.
+
+## Where it goes wrong
+
+Left to itself, a router plays favourites. An expert that’s picked often gets more practice, so it gets better, and is picked even more. When we let ours do as it liked, it sent 45% of the letters in each layer to one expert, and none at all to some others. So people add an <Term id="auxiliary-loss">auxiliary loss</Term>, an extra cost that grows when the queues are uneven.
+
+And when you read that a model “has 1.6 trillion parameters”, ask which number that is. The total says what you have to store. The active ones say roughly how fast it’ll be and what an answer costs.
+
+The experts make the second half of each block cheaper. What about the first, where every word looks at every other?
+
+## Your turn
+
+<Try>
+A model has 16 experts in each layer and picks 2. A set of experts has 3 billion parameters, and everything else has 4 billion. How many does it store, and how many does it use for a token?
+
+<Answer>
+It stores 16 × 3 + 4 = **52 billion**, and uses 2 × 3 + 4 = **10 billion**.
+</Answer>
+</Try>
+
+<Try>
+The router gives four experts the scores 2, 0, 2 and 1, and picks two. Which are they, and what are their shares?
+
+<Answer>
+The first and the third, with 2 each. Equal scores make equal shares, so **50% and 50%**.
+</Answer>
+</Try>
+
+<Try>
+You have one graphics card with 24 GB and want to run a model for yourself. You can choose between a dense one with 12 billion parameters and a mixture with 47 billion, of which 12 are active. At one byte for each parameter, which fits? What would the other need?
+
+<Answer>
+The **dense** one needs 12 GB, so it fits. The mixture needs **47 GB**, although it’s about as fast, because all of its experts have to be in memory, whether they’re working or not.
+</Answer>
+</Try>

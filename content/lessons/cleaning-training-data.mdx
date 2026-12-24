@@ -1,0 +1,184 @@
+export const meta = {
+  slug: "cleaning-training-data",
+  title: "Training data",
+  line: "Choosing what a language model gets to read, and what it doesn’t.",
+  picture: "Eight web pages on their way to a model. Two get through. The others are a cookie notice, copies, a page of keywords, and somebody’s address.",
+  words: ["deduplication", "contamination", "synthetic-data", "training-data"],
+  seo: "LLM training data: how it’s filtered, deduplicated and mixed",
+  description: "Clean a small pile of web pages by hand and in code: rubbish, copies, near copies and private data. Then see what happens to a model that reads its own writing.",
+  question: "How is the training data for a language model cleaned?",
+  answer:
+    "Pages from the web go through filters that throw out menus, spam and pages in the wrong language. Exact and near copies are taken out, so that nothing gets read a thousand times. Private data and test questions should go as well. Then somebody decides how much of each kind of text goes in.",
+  learn: [
+    "sort a small pile of pages, and say why",
+    "find near copies by comparing pieces",
+    "explain what goes wrong when models read models",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sage", title: "What it reads", kicker: "training data" },
+};
+
+**Training data** is what a language model gets to read. Somebody has to choose it, and that choice decides more about the model than anything clever inside it.
+
+You wouldn’t hand a new cook every sheet of paper you find in the street. But the web is a bit like that: menus, adverts, the same article on a hundred sites, and somebody’s phone number. You’ll clean a small pile yourself, first with your eyes and then with thirty lines of code. And at the end you’ll see what happens to a model that only reads what models have written.
+
+<Drawing name="hero" />
+
+## Throw out the rubbish
+
+Eight pages about eggs have come in from the web. Which would you let [your cook](/learn/llms/pretraining) read?
+
+A cookie notice teaches nobody anything. A page of keywords, written to please a search engine, teaches bad habits. Rules catch most of these. Too few words, the same words over and over, no full stops, the wrong language: out.
+
+## Take out the copies
+
+Exact copies are easy to find. Near copies are the bigger trouble. The same news story is on a hundred sites, each time with another headline.
+
+So cut each text into runs of three words, and see how many of these two texts have in common.
+
+<Drawing name="twins" />
+
+7 of the 9 different pieces are in both, or 78%. Set a limit, and if a page shares more than that with one you’ve kept, leave it out. That’s <Term id="deduplication">deduplication</Term>.
+
+Does it matter? One big pile that many people used, called C4, had the same 61-word sentence about wedding decorations in it 61,036 times. A model that has read something that often can recite it, and it has wasted a lot of reading time. Here are all of these rules together.
+
+```python file=clean.py mark=24-27
+import re
+
+pages = [
+    "Boil the eggs for eight minutes. Then put them in cold water.",
+    "We use cookies. Accept all. Reject all. More choices.",
+    "boil the eggs for eight minutes, then put them in cold water!",
+    "Boil the eggs for ten minutes. Then put them in cold water.",
+    "egg eggs egg recipe best egg cheap egg eggs egg recipe egg",
+    "Anna Berg lives at 14 Mill Lane, and her number is 555 0142.",
+    "To poach an egg, slide it into hot water for three minutes."]
+
+def pieces(page):
+    w = re.findall(r"\w+", page.lower())
+    return {" ".join(w[i:i + 3]) for i in range(len(w) - 2)}
+
+def verdict(page, kept):
+    words = re.findall(r"\w+", page.lower())
+    if "cookies" in words and "accept" in words:
+        return "a notice, not a text"
+    if len(set(words)) < 0.6 * len(words):
+        return "the same words again and again"
+    if re.search(r"\d{3} \d{4}", page):
+        return "somebody's phone number"
+    for other in kept:
+        a, b = pieces(page), pieces(other)
+        if len(a & b) / len(a | b) > 0.4:
+            return f"a twin, {len(a & b)} of {len(a | b)} pieces"
+    return "keep"
+
+kept = []
+for page in pages:
+    says = verdict(page, kept)
+    if says == "keep":
+        kept.append(page)
+    print(f"{says:32}{page[:30]}")
+```
+
+```output
+keep                            Boil the eggs for eight minute
+a notice, not a text            We use cookies. Accept all. Re
+a twin, 10 of 10 pieces         boil the eggs for eight minute
+a twin, 7 of 13 pieces          Boil the eggs for ten minutes.
+the same words again and again  egg eggs egg recipe best egg c
+somebody's phone number         Anna Berg lives at 14 Mill Lan
+keep                            To poach an egg, slide it into
+```
+
+Anna’s page is out as well. It’s well written, and it’s nobody’s business. [Finding such things](/learn/nlp/finding-names-and-dates) in trillions of words is hard, and some always slip through.
+
+## Choose the good ones
+
+What’s left is clean, and most of it still isn’t worth much. So the makers of FineWeb, a big public pile, tried something else. They had a large model mark a few hundred thousand pages: how much would you learn from this at school, from 0 to 5? Then they trained a small, quick model to mark like the big one, and let it loose on the rest.
+
+<Drawing name="funnel" />
+
+A model that read only the 1.3 trillion picked tokens did better at school-like tests than one that read the same amount of everything. But who says that school is what counts? Poems and jokes got low marks. Whoever writes the question for the marker decides what the model will know.
+
+## Mix the kinds
+
+Real piles aren’t only web pages. This is what went into The Pile, a well-known public collection from 2020.
+
+<Bars
+  label="What was in The Pile"
+  rows={[
+    { label: "Web pages", value: 28.1 },
+    { label: "Medical papers", value: 17.5 },
+    { label: "Books", value: 15 },
+    { label: "Science papers", value: 9 },
+    { label: "Code", value: 7.6 },
+    { label: "Court opinions", value: 6.1 },
+    { label: "Stack Exchange", value: 5.1 },
+    { label: "Patents", value: 3.7 },
+    { label: "Everything else", value: 8 },
+  ]}
+  unit="%"
+  note="All of English Wikipedia is in “everything else”. It’s 1.5%, and that’s after counting it three times over."
+  caption="Share of the text a model sees in one pass."
+  credit="Gao and others, 2020"
+/>
+
+Lots of code makes a model good at programming, and it also seems to help it with careful reasoning. 97.4% of The Pile was English, and you can guess [who paid for that](/learn/nlp/many-languages). Most companies keep their mixture secret today. When they tell you how many parameters a model has and not what it read, they’ve left out the more interesting half.
+
+## Take out the exam
+
+There’s one more thing that has to go: the questions you want to test it with later. If the model has read them, a good mark means nothing. That’s <Term id="contamination">contamination</Term>, and it’s [harder to avoid](/learn/llms/benchmark-contamination) than it sounds, since every well-known test is somewhere on the web.
+
+## When models read models
+
+More and more of the web was written by a model. Is that bad? We tried it with a tiny one that [counts letters](/learn/nlp/n-grams) and writes dinosaur names. First it learned from 1,152 real names, and wrote 1,152 new ones. The next learned only from those, and so on, ten times.
+
+<Drawing name="copies" />
+
+It gets worse each round. At the start there were 2,294 different runs of three letters in the names, and in the end 725. What’s rare isn’t copied, and once it’s gone it never comes back.
+
+Then we did it again, and kept the real names in the pile each time. After ten rounds nothing was lost: 1.99. So <Term id="synthetic-data">synthetic data</Term> isn’t poison. Many good models learn from exercises that a bigger one has written, when somebody has checked them and there’s enough of the real world beside them.
+
+## Where AI uses it
+
+Every maker of a model has people who do nothing else. And if you train one a little further for your own work, [you’ll do the same on a small scale](/learn/llms/fine-tuning-data). A few hundred clean examples beat thousands of careless ones.
+
+## Where it goes wrong
+
+Filters have opinions. A list of forbidden words meant to keep out filth also threw out pages about breast cancer, and much of what gay people had written about their lives. So look at what you throw away, and not only at what you keep.
+
+Nobody asked. Most of what models read was written by people who never agreed to it. Some makers now respect a sign that says “don’t read this for AI”, some pay publishers, and courts in several countries are deciding what’s allowed. If you collect text yourself, write down where each part comes from.
+
+And read a hundred pages with your own eyes before you train on a million. It takes an hour, and you’ll always find something.
+
+Now you have a clean pile and a sum of money. Should you build a bigger model, or let a smaller one read more?
+
+## Your turn
+
+<Try>
+Cut “stir the soup and add salt” and “stir the soup and add pepper” into runs of three words. How many do they share, and how many different ones are there?
+
+<Answer>
+The first has *stir the soup, the soup and, soup and add, and add salt*. The second has the same first three, and *and add pepper*. They share **3**, and there are **5** different ones, so it’s 3 of 5, or 60%.
+</Answer>
+</Try>
+
+<Try>
+A pile has 10 billion pages. The first filter throws out 60%, taking out copies removes half of what’s left, and the last filter keeps one page in ten. How many pages are left?
+
+<Answer>
+4 billion after the first, 2 billion after the second, and **200 million** in the end. That’s 2 pages in 100.
+</Answer>
+</Try>
+
+<Try>
+A hospital wants to train a model on its own letters. A colleague suggests: “Let’s have a chatbot write a million letters instead, then there’s no private data.” What’s good about the idea, what’s the danger, and what would you do?
+
+<Answer>
+It’s good that **no patient** is in them. The danger is that a million made-up letters are all **of the usual kind**: rare illnesses, odd wordings and mistakes are missing, and nothing brings them back. Use them **beside** a smaller number of real letters with the names taken out, and test on real ones.
+</Answer>
+</Try>
