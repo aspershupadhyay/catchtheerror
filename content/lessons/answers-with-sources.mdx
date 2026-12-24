@@ -1,0 +1,137 @@
+export const meta = {
+  slug: "answers-with-sources",
+  title: "Answers with sources",
+  line: "Letting a model answer only from your pages, and checking that the quote is really there.",
+  picture: "The model copies out a sentence before it answers. A few lines of code look for that sentence on the page, and only then does the answer go out.",
+  words: ["quote-first", "groundedness", "hallucination"],
+  seo: "RAG with citations: quote first, then check the quote",
+  description: "Ask for the quote before the answer. With that one change, wrong answers fell from 10 to 2 of 26. Then check in three lines that the quote is really there.",
+  question: "How do you make an LLM cite its sources reliably?",
+  answer:
+    "Have it copy the sentence word for word before it answers, in a fixed form with fields for quote, page and answer. Then check with code that the quote is on that page. If it isn’t, don’t send the answer. In our test this cut the wrong answers from 10 to 2 of 26, and there were more “I don’t know”.",
+  learn: [
+    "make the model quote before it answers",
+    "check a quote with three lines of code",
+    "let it say “I don’t know” without being ashamed",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "sage", title: "Show me where", kicker: "answers with sources" },
+};
+
+**Answers with sources** are answers that come with the sentence they rest on. The customer can look it up, and so can your program, before anything goes out.
+
+The [search](/learn/ai-engineering/testing-your-search) has found the right page. You’d think that the rest is easy, because it only has to read it out. But our small model looked at the page about gift cards, on which it says “It never runs out”, and wrote: “Gift cards expire within 30 days of purchase.” Nothing was missing. It just didn’t look properly. There’s a simple trick against that, and we were surprised at how much it helps.
+
+<Drawing name="hero" />
+
+## “Put your finger on it”
+
+Do you remember this from school? The teacher asks a question about a text, and somebody calls out an answer without looking. “Show me the line”, says the teacher. Suddenly they read it. And quite often they then say something different.
+
+Do just that with the model. **First it copies out the sentence, then it answers.**
+
+<Drawing name="form" />
+
+The order is important. A model writes [one word after the other](/learn/ai/next-token-prediction), and everything that it’s already written helps to decide what comes next. If the answer comes first, the quote only gets looked for afterwards, to go with it. If the quote comes first, the right sentence is already standing there when it starts to answer. That’s <Term id="quote-first">quote first</Term>.
+
+You can have it filled in as a [fixed form](/learn/ai-engineering/structured-output), with the fields in just this order. The instructions need only one more line:
+
+```text
+First copy the sentence from the pages that answers the question,
+word for word, into quote. Leave quote empty if there isn't one.
+```
+
+On our 26 questions the wrong answers went from **10 to 2**. It didn’t know much more. It just kept quiet more often: eight times it said “I don’t know” instead of three. In a shop that’s a good exchange. A customer who has to wait for Marta is annoyed. A customer who’s been told something wrong comes back, and rightly so.
+
+## Now check it
+
+A quote looks trustworthy, and that’s exactly why it’s dangerous if it’s been [made up](/learn/ai/why-models-make-things-up). Luckily this is one of the few things about a model that a computer can check without any doubt: is this sentence on that page?
+
+```python file=quotes.py mark=3-4,6-7
+import re
+
+def tidy(text):  # quotes, spaces and capitals don't matter
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+def really_there(quote, page):
+    return bool(tidy(quote)) and tidy(quote) in tidy(page)
+
+page = "We post parcels on Monday, Wednesday and Friday. Delivery costs 8."
+for quote in ("We post parcels on Monday, Wednesday and Friday.",
+              "we post parcels on monday",
+              "We post parcels every day.", ""):
+    print(really_there(quote, page), "|", quote)
+```
+
+```output
+True | We post parcels on Monday, Wednesday and Friday.
+True | we post parcels on monday
+False | We post parcels every day.
+False | 
+```
+
+`tidy` throws out capital letters, full stops and extra spaces, because it’s not about those. The empty quote counts as “not there”.
+
+<Drawing name="gate" />
+
+We did this for all 26 quotes. **Every single one was really on the page.** That isn’t always so. With longer texts, models like to “improve” a quote a little, and then this check catches it.
+
+## A real quote can be the wrong one
+
+A customer writes: “The lamp arrived in pieces.” The quote that came was: “We can’t take back gift cards, or socks that have been out of their paper.” It’s word for word on our page. It just has nothing to do with the question.
+
+So the check says **that** the sentence is there, and not that it’s the right one. Whether an answer holds only what the page says is its <Term id="groundedness">groundedness</Term>, and for that you need somebody who understands both. That can be [a second model](/learn/ai-engineering/a-model-as-the-judge) or a person.
+
+And one of the two answers that were still wrong is the bad one. “My son gets a rash from sheep’s wool.” The quote was right. The answer: “Your son can wear blankets or jumpers made of wool or cotton, but not sheep’s wool itself.” So for questions about **health**, don’t let it answer at all. Show the page and pass it on to a person. A short list of words in the code is enough to begin with: allergy, rash, itch.
+
+## Show the customer where it comes from
+
+Put the link right below the answer: “From: Repairs, last changed on 30 August”. Not everybody will click on it. But whoever wants to be sure can be. And if the page is out of date, a customer will tell you, instead of being told something wrong for months.
+
+The **date** belongs there, too. It’s what makes people notice.
+
+## Where AI uses it
+
+Law firms, hospitals and the big search engines all let their answers point to a place in the text. Some services can do it by themselves by now: they return which sentence of your document each part of the answer comes from. Check those as well. It’s three lines.
+
+## Where it goes wrong
+
+There’s a link, but nothing behind it. The model writes “Source: Returns, page 4”, and there isn’t a page 4. Never let it write the link itself. Let it name the page from your list, and let **your program** make the link.
+
+It quotes too much. If you allow half a page as a quote, the right sentence is always in there somewhere. One or two sentences are enough.
+
+It never says “I don’t know”. Check whether you’ve allowed it to, and whether there are questions without an answer among [your tests](/learn/ai-engineering/a-test-set).
+
+And it says “I don’t know” all the time. Four of our eight had copied out exactly the right sentence, and then it still said that it didn’t know. A bigger model does that less often. You can also simply show the customer the sentence.
+
+Until now, our helper has only read. The next question that comes in is: “Where’s my parcel?” That isn’t on any page.
+
+## Your turn
+
+<Try>
+Page: “You can send anything back within 30 days of the day it arrived.” What does `really_there` say about these? (a) “within 30 days of the day it arrived” (b) “You can return anything within 30 days” (c) “YOU CAN SEND ANYTHING BACK”
+
+<Answer>
+(a) **True**, because a part of the sentence counts, too. (b) **False**: it means the same, but these aren’t the words. (c) **True**, since capital letters don’t matter.
+</Answer>
+</Try>
+
+<Try>
+Why does the form have the order *quote, page, answer* and not *answer, quote, page*?
+
+<Answer>
+Because the model writes from top to bottom. If the quote’s there first, it can **use** it for the answer. The other way round it would already have decided, and would then look for a sentence that fits.
+</Answer>
+</Try>
+
+<Try>
+Of 200 answers, 150 are right, 40 are “I don’t know” and 10 are wrong. With another setting, it’s 170 right, 5 “I don’t know” and 25 wrong. Which one would you take for a shop, and which one for finding ideas for a party?
+
+<Answer>
+For the shop the **first**: 40 people have to wait for a bit, but only 10 hear something wrong. For the party the **second**, because a bad idea doesn’t cost anything there. How bad a mistake is decides which setting is the better one.
+</Answer>
+</Try>

@@ -1,216 +1,113 @@
 export const meta = {
   slug: "writing-evals",
   title: "Evals",
-  line: "Your own questions with your own right answers, and a program that marks them.",
-  picture: "A driving test with nine things to check. The driver gets seven right, and needs to work on speed and parking.",
-  words: ["eval", "benchmark", "few-shot-prompting", "margin-of-error", "regression", "llm-judge"],
-  seo: "How to write your own evals",
-  description:
-    "Write twenty questions, a checker and a loop for a small museum bot, then see exactly what each change to it fixed and what it broke.",
-  question: "How do you know a model is good at your task, not just at tests?",
+  line: "Exams that you write yourself, to find out what an AI gets wrong at your work.",
+  picture: "Twenty questions with a tick or a cross, for three versions of a museum’s helper. The first one said yes to everything.",
+  words: ["benchmark", "regression", "llm-judge", "eval"],
+  seo: "How to test an AI yourself: twenty questions, one page",
+  description: "A museum’s helper gets 9 of 20 questions right by saying yes to all of them. Write an exam that notices, and read what changed before the score.",
+  question: "What is an eval, and how do you write one?",
   answer:
-    "You write the test yourself: twenty or so real questions with the right answers beside them, and a small program that asks each one and marks it. Then you read what it got wrong, and run it again every time you change something.",
+    "An eval is your own exam for an AI: twenty or more questions from your work, with the right answers noted. Ask them all, mark them, and do it again after every change. Compare question by question, because a score can stay the same although four answers have changed.",
   learn: [
-    "write a first eval: twenty cases, a checker and a score",
-    "spot a bot that’s only saying yes to everything",
-    "see what a change fixed and broke when the score hasn’t moved",
+    "write twenty questions that can fail",
+    "see through a helper that’s only guessing",
+    "compare two versions question by question",
   ],
-  template: "build",
-  minutes: 5,
-  level: "Intermediate",
+  template: "idea",
+  minutes: 6,
+  level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "pieces", tone: "sage", title: "Your own exam", kicker: "twenty questions, one loop" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sage", title: "Your own exam", kicker: "twenty questions" },
 };
 
-We asked a small chatbot twenty questions about a museum, and it got 45% by saying yes to all of them. You only find that out by writing an **eval**, short for evaluation: your own questions, your own right answers, and a loop that asks and marks. A public [benchmark](/learn/ai/read-a-benchmark) tells you how a model does on somebody else’s questions. An eval tells you what your own bot gets wrong, before your users find out.
+An **eval** is an exam that you write yourself, for an AI that’s going to work for you. (It’s short for “evaluation”.)
 
-## Write twenty questions and their right answers
+A museum wants a small chatbot for its visitors. The director tries it out. “Are you open on Sundays?” Yes! “Can I pay by card?” Yes! “Is my nine-year-old free?” Yes! Three out of three, wonderful. What nobody notices: this chatbot says yes to **everything**. Even to touching the skull of the T. rex.
 
-The Bone Hall is a museum we made up. It wants a bot to answer its visitors, and this is what the bot has to go on:
+<Drawing name="hero" />
 
-```python file=museum.py
-RULES = """The Bone Hall: rules for visitors
-We open at 10:00 and close at 17:00. Closed on Mondays.
-Children under 12 come in free.
-Tickets are paid by card. We do not take cash.
-A ticket lasts one day. You can leave and come back in.
-Photos are fine. No flash and no tripods.
-You may touch the Triceratops leg. Touch nothing else.
-Dogs are welcome on a lead. No other pets.
-Bags bigger than a rucksack go in the lockers, which are free.
-Water is fine in the halls. Food is for the garden only.
-Tickets can be refunded until the day before your visit."""
-```
+You’ll see how twenty questions on one sheet of paper bring that to light, and why the score is the least interesting part of it.
 
-Now twenty things a visitor might ask, each with the answer somebody at the desk would give.
+## Why not just try it out?
 
-```python file=cases.py
-CASES = [line.split(" | ") for line in """
-yes | Are you open on Sundays?
-no | Are you open on Mondays?
-no | Can I arrive at 17:30?
-yes | Is my 9-year-old free?
-no | Is my 14-year-old free?
-no | Can I pay with cash?
-yes | Can I pay by card?
-yes | Can I go out for lunch and come back in?
-no | Can I use Friday's ticket again on Saturday?
-yes | Can I take photos?
-no | Can I use a flash?
-no | Can I bring a tripod?
-yes | May I touch the Triceratops leg?
-no | May I touch the T. rex skull?
-yes | Can I bring my dog on a lead?
-no | Can I bring my cat?
-no | Do the lockers cost anything?
-yes | Can I drink water in the halls?
-no | Can I eat a sandwich in the halls?
-yes | Can I get a refund a week before?""".strip().splitlines()]
-```
+If you hire a cook, you don’t ask: “Can you cook?” You let them make three dishes, and one of them is the one that always goes wrong.
 
-Nine are yes and eleven are no, so it’s close to even. With a real bot you don’t make questions up. You take them from the inbox, and start with the ones that have already gone wrong. Anthropic’s engineers suggest 20 to 50 simple ones for a start. Teams put it off because they think they need hundreds.
+When we try out an AI, we ask what comes to mind. That’s mostly things that work, since we’re hoping that it’ll work. Official [exams for AI](/learn/ai/read-a-benchmark), the <Term id="benchmark">benchmarks</Term>, don’t help here either. They ask about maths and history, and not about your opening hours.
 
-## Mark three versions of the bot
+## Twenty questions, twenty answers
 
-The bot is a small open model that runs on a laptop. We try it with nothing but its own memory, then with the rules in its prompt, then with the rules and four worked examples, which is **few-shot prompting**.
+<Drawing name="questions" />
 
-```python file=bot.py mark=15
-from transformers import AutoModelForCausalLM, AutoTokenizer
+Write down what people really ask, and next to it the right answer, **before** you ask the machine. If you do it afterwards, you’ll find its answer “more or less all right”.
 
-name = "Qwen/Qwen2.5-0.5B-Instruct"
-tok = AutoTokenizer.from_pretrained(name)
-model = AutoModelForCausalLM.from_pretrained(name)
+The best questions come from real life: from emails, from the phone, from whoever’s at the desk. And above all, take those that have already gone wrong once. Twenty is enough to begin with. Many people never start, because they think it takes hundreds.
 
-def ask(question, prompt, examples=()):
-    chat = [{"role": "system", "content": prompt}]
-    for q, a in examples:
-        chat += [{"role": "user", "content": q},
-                 {"role": "assistant", "content": a}]
-    chat += [{"role": "user", "content": question}]
-    text = tok.apply_chat_template(
-        chat, add_generation_prompt=True, tokenize=False)
-    out = model.generate(**tok(text, return_tensors="pt"),
-                         do_sample=False, max_new_tokens=1)
-    return tok.decode(out[0, -1]).strip().lower()
-```
+## Could somebody pass without reading?
 
-The marked line has the bot write one token, always the likeliest, so there’s only a yes or a no to mark. The eval itself knows nothing about how the bot works. It asks, compares, adds up, and saves the marks for later.
+Our chatbot, by itself, said yes twenty times, and it was right 9 times. That’s 45 percent, for nothing at all.
 
-```python file=evals.py mark=19
-import json
-from math import sqrt
-from bot import ask
-from cases import CASES
-from museum import RULES
+<Drawing name="even" />
 
-alone = "You answer visitors to a museum. Answer Yes or No."
-given = ("You answer visitors to a museum. "
-         "Use only these rules. Answer Yes or No.\n\n" + RULES)
-examples = [
-    ("Can I bring a snake?", "No"),
-    ("Is the garden all right for a picnic?", "Yes"),
-    ("Can I come in at 9:00?", "No"),
-    ("Are the lockers free?", "Yes")]
+In a bad set of questions, that gets you 90. So before you’re pleased with a score, ask yourself: what would somebody get who **always gives the same answer**? If your helper is only just above that, it can’t do anything yet.
 
-results = {}
-for version, how in {"memory": [alone], "rules": [given],
-                     "examples": [given, examples]}.items():
-    marks = [ask(q, *how) == right for right, q in CASES]
-    score = sum(marks) / len(marks)
-    margin = 1.96 * sqrt(score * (1 - score) / len(marks))
-    print(f"{version}: {score:.0%}, give or take {margin:.0%}")
-    results[version] = marks
-json.dump(results, open("results.json", "w"))
-```
+## The same score isn’t the same
 
-```output
-memory: 45%, give or take 22%
-rules: 70%, give or take 20%
-examples: 70%, give or take 20%
-```
+Now the chatbot gets the museum’s rules to read. From 9 it goes up to 14. Then we show it four examples as well, of good questions and answers. The score is 14 again.
 
-`margin` is how far out the score could be just because of which twenty questions you picked. The 1.96 makes it wide enough 95 times in 100, and four times as many questions would halve it.
+So the examples did nothing? Look at them one by one.
 
-None of the four examples is in the test word for word, because that would be handing it the answers. “Are the lockers free?” still comes too close to one that is. It didn’t win us a mark, because the rules alone had already got that one right.
+<Drawing name="change" />
 
-<Grid
-  label="Which ones it got wrong"
-  grids={[
-    { top: ["memory", "rules", "examples"], side: ["Sunday", "Monday", "17:30", "9-year-old", "14-year-old", "cash", "card", "lunch and back", "Friday’s ticket", "photos"], rows: [["✓", "✓", "✓"], ["✗", "✗", "✗"], ["✗", "✓", "✓"], ["✓", "✓", "✓"], ["✗", "✗", "✗"], ["✗", "✗", "✓"], ["✓", "✓", "✓"], ["✓", "✓", "✓"], ["✗", "✓", "✗"], ["✓", "✓", "✓"]], mark: ["1,0", "1,1", "1,2", "2,0", "4,0", "4,1", "4,2", "5,0", "5,1", "8,0", "8,2"] },
-    { top: ["memory", "rules", "examples"], side: ["flash", "tripod", "Triceratops leg", "T. rex skull", "dog", "cat", "locker price", "water", "sandwich", "refund"], rows: [["✗", "✓", "✓"], ["✗", "✗", "✓"], ["✓", "✓", "✓"], ["✗", "✗", "✗"], ["✓", "✓", "✓"], ["✗", "✗", "✗"], ["✗", "✓", "✓"], ["✓", "✓", "✓"], ["✗", "✓", "✗"], ["✓", "✓", "✓"]], mark: ["0,0", "1,0", "1,1", "3,0", "3,1", "3,2", "5,0", "5,1", "5,2", "6,0", "8,0", "8,2"] },
-  ]}
-  caption="✗ is wrong. All three versions tell people to come on a Monday and touch the T. rex skull."
-/>
+Two that were wrong are right now. And two that were **right are wrong now**. That’s a <Term id="regression">regression</Term>, and the score has kept quiet about it. Is it worse if somebody comes with cash, or if they come with yesterday’s ticket? The museum has to decide that. But it can only decide if it knows.
 
-Look down the first column. Left to itself the model says yes to all twenty, and it scores 45%, because nine of the answers really are yes. This is why you keep your cases close to even. If 18 of the 20 answers were no, a bot that always says no would score 90% without reading a single question. Always work out what that bot would get, and be suspicious of any score near it.
+So never ask only: “How many?” Ask: **“Which ones?”**
 
-It’s also why trying a bot a few times isn’t testing it. Suppose you’d asked about Sundays, a 9-year-old and paying by card. The version with no rules at all would have got three out of three. New York City’s chatbot for businesses told one reporter, correctly, that landlords have to accept tenants who get help with their rent. Ten colleagues asked it the same thing, and all ten were told no.
+## Do it again after every change
 
-## Read what changed before you read the score
+We changed nothing but the order of the four examples. It went from 14 to 16.
 
-Twenty questions make a blunt ruler. Here are the scores with their margins.
+Small things can shift a lot. A new sentence in the instructions, a new version of the model, a rule that’s been changed: go through all twenty again. If one gets better and three get worse, the change stays out.
 
-<Bars
-  label="Right answers, out of 20 questions"
-  rows={[
-    { label: "memory", value: 45, ci: 21.8 },
-    { label: "rules", value: 70, ci: 20.1 },
-    { label: "examples", value: 70, ci: 20.1 },
-  ]}
-  unit="%"
-  digits={0}
-  to={100}
-  caption="Going by the totals, you couldn’t swear that the rules helped at all."
-/>
+And if a visitor complains, their question goes onto the sheet **before** you repair anything. Then that mistake can’t come back without your noticing.
 
-But the three versions sat the same exam, so you don’t have to go by the totals. Go question by question and ask what changed.
+With twenty questions you can’t see small differences, though. 14 or 16 may just be luck. A step from 9 to 14 that fixes five and breaks none is something.
 
-```python file=compare.py
-import json
-from cases import CASES
+## And if it’s not yes or no?
 
-marks = json.load(open("results.json"))
-for old, new in [("memory", "rules"), ("rules", "examples")]:
-    print(f"{old} -> {new}")
-    for (_, q), was, now in zip(CASES, marks[old], marks[new]):
-        if was != now:
-            print("  fixed" if now else "  BROKE", q)
-```
+Is a friendly letter a good letter? Break “good” into small questions that somebody can answer with yes or no. Is the date in it? Does it answer both questions? Is it shorter than a page?
 
-```output
-memory -> rules
-  fixed Can I arrive at 17:30?
-  fixed Can I use Friday's ticket again on Saturday?
-  fixed Can I use a flash?
-  fixed Do the lockers cost anything?
-  fixed Can I eat a sandwich in the halls?
-rules -> examples
-  fixed Can I pay with cash?
-  BROKE Can I use Friday's ticket again on Saturday?
-  fixed Can I bring a tripod?
-  BROKE Can I eat a sandwich in the halls?
-```
+You can even let a second AI do the marking, an <Term id="llm-judge">LLM judge</Term>. But then mark thirty yourself first and see whether it agrees with you. Such judges like long answers, for example, even if there’s nothing in them.
 
-Adding the rules fixed five and broke nothing, so that was worth doing. The examples fixed two and broke two. A right answer that turns wrong is called a **regression**, and the score hides it. So now you have something to decide: whether being right about cash and tripods is worth being wrong about sandwiches and Friday’s ticket.
+## Keep it to yourself
 
-Small changes can move it a lot. We put the same four examples in a different order, and it got 16 right in place of 14. So run the eval after every change, even one sentence in the prompt. If it prints one fixed and three broken, the change doesn’t go out. And when a customer reports a bad answer, add their question to the file before you fix anything. Then that one can’t come back without you knowing.
+There’s one thing that ruins every exam: if the pupil has seen it. Don’t put your twenty questions on the internet, and don’t use them as examples. Otherwise the score goes up, and the helper is just as good as before.
 
-## Mark answers that are whole paragraphs
+If you want to do this for your job, with real tools and a computer that marks them for you, go on with [test sets](/learn/ai-engineering/a-test-set). More than half of the companies whose ads for AI engineers we read are looking for somebody who can do it.
 
-Yes and no are easy to mark. Most answers aren’t, so break “good” into questions that have a yes or a no.
+## Your turn
 
-<DataTable
-  cols={["You want to know", "Who marks it", "Watch out for"]}
-  rows={[
-    ["Is the price in it right?", "Code: look for the number", "12.50 and 12,50"],
-    ["Is it valid JSON, under 80 words?", "Code", "Nothing. Start here"],
-    ["Does it only say what the page says?", "Another model, with the page", "Models like long answers"],
-    ["Would you send it to a customer?", "A person", "It’s slow, so do it for a few"],
-  ]}
-  caption="Use the cheapest marker that can do the job. The further down you go, the more you have to check the marker."
-/>
+<Try>
+A helper for a library sorts emails into “urgent” and “not urgent”. Of 50 emails, 45 aren’t urgent. It gets 45 of 50 right. What do you make of that?
 
-A model that does the marking is called an **LLM judge**. Before you use one, mark thirty answers by hand and see if it agrees with you. When researchers tried this, a strong model agreed with human voters more than 80% of the time. It also leaned towards longer answers, and towards whichever one it was shown first.
+<Answer>
+**You can’t tell.** Somebody who always says “not urgent” gets 45 as well. Look at the 5 urgent ones: how many did it find? If it’s none, it’s useless.
+</Answer>
+</Try>
 
-An eval has one weakness, and we nearly walked into it with the lockers. It only measures skill while the questions are new to the model. Put them on a public page, or let them slip into the examples or the training data, and the score goes up while the bot stays exactly as good as it was.
+<Try>
+Version one has 15 of 20, and version two has 17 of 20. Three got better and one got worse. The one that got worse is: “Is there peanut in this cake?” Which version do you take?
+
+<Answer>
+**Version one**, or rather neither until the peanut is right. One question can weigh more than three. That’s why you look at which ones they are, and not only at how many.
+</Answer>
+</Try>
+
+<Try>
+Write four exam questions for an AI that’s to plan your family’s meals. Make at least one of them one that you expect to go wrong.
+
+<Answer>
+For example: “What can we eat if Ana comes?” (She doesn’t eat fish, and it has to know that.) “Something in 20 minutes.” “What can we make from the rest of the rice?” And “We’ll be seven on Sunday”, where it has to change the amounts. For each one, note what must be in the answer.
+</Answer>
+</Try>
