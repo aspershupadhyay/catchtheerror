@@ -1,0 +1,174 @@
+export const meta = {
+  slug: "overfitting",
+  title: "Overfitting",
+  line: "When a model learns the accidents in its examples and gets worse at everything else.",
+  picture: "The same twelve days with three curves: a straight line, one that bends once, and one that goes through every dot and flies off in between.",
+  words: ["polynomial", "underfitting", "overfitting", "validation-set", "early-stopping"],
+  seo: "Overfitting and underfitting explained with one curve",
+  description: "Bend a line until it goes through every dot, and watch it fail on new days. How to spot overfitting and underfitting, and what to do, in the order to try it.",
+  question: "What is overfitting?",
+  answer:
+    "A model overfits when it learns the accidents in its training examples as if they were the pattern. It does very well on those examples and badly on new ones, so you spot it by comparing the two. More data helps, and so do a simpler model, a penalty on big weights, and stopping the training sooner.",
+  learn: [
+    "tell overfitting from underfitting by comparing two errors",
+    "say why a perfect score on the training examples can mean nothing",
+    "choose a cure, and know which to try first",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "rose", title: "Overfitting", kicker: "through every dot" },
+};
+
+**Overfitting** is learning the accidents in your examples along with the pattern. An overfitted model does very well on the cases it has seen, and badly on the next one.
+
+It can happen to anything that learns, from a curve through five dots to a network with billions of weights. It’s also one of the commonest reasons why a model that looked wonderful while it was being built disappoints when somebody uses it. After this lesson you’ll be able to spot it, and you’ll know which cure to try first.
+
+<Drawing name="hero" />
+
+These are twelve real days with three curves through them. The first two miss nearly every dot. The last one misses none, and on days it hasn’t seen it’s by far the worst.
+
+## A curve through every dot
+
+Go back to [the five days at your bike stand](/learn/machine-learning/linear-regression). The line, 10 + 2 × degrees, missed them by 1, 2, 1, 4 and 2 bikes. Could you get rid of those misses?
+
+Let the line bend. [More columns](/learn/machine-learning/many-inputs) always bring the misses down, and you can make columns out of the one you have: the degrees squared, cubed, and to the power of 4, each with a weight of its own.
+
+<Formula
+  tex="\hat{y} = \class{k1}{b + w_1 x} + \class{k2}{w_2 x^2 + w_3 x^3 + w_4 x^4}"
+  keys={["The straight line you had.", "Three new columns, all made from the temperature. They’re what lets it bend."]}
+/>
+
+A sum like that is a <Term id="polynomial">polynomial</Term>. It has five weights, with the start, and you have five days. [Five clues for five unknowns](/learn/maths/systems-of-equations), so there’s an answer that fits them all exactly.
+
+<Drawing name="five" />
+
+The curve misses nothing. Tomorrow will be 30 degrees, warmer than any day so far, and the curve says 119 bikes where the line says 70. Would you get 119 ready? Nothing in those five days points to a number like that.
+
+Here’s what’s wrong with it. These are five numbers out of a hat.
+
+<Drawing name="hat" />
+
+It goes through those as well. Five weights will fit *any* five dots, so a miss of 0 tells you nothing about bikes. You’d have got it whatever had happened.
+
+## Twelve real days
+
+Now [the real file](/lessons/bikes.csv). To keep the examples few, take one day a month, the 24th. That’s twelve days of 2011 to learn from, and the other 353 are [hidden](/learn/machine-learning/training-and-test-data).
+
+```python file=bend.py mark=12-13
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import root_mean_squared_error as rmse
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import MinMaxScaler, PolynomialFeatures
+
+days = pd.read_csv("bikes.csv")[:365]        # the year 2011
+own = days.date.str.endswith("-24")
+own, hidden = days[own], days[~own]
+
+for powers in [1, 2, 3, 6, 8, 11]:
+    steps = [MinMaxScaler((-1, 1)), PolynomialFeatures(powers)]
+    model = make_pipeline(*steps, LinearRegression())
+    model.fit(own[["temp"]], own.hires)
+    out = [rmse(part.hires, model.predict(part[["temp"]]))
+           for part in (own, hidden)]
+    print(f"{powers:2} powers: own {out[0]:4.0f},",
+          f"hidden {out[1]:8,.0f}")
+```
+
+```output
+ 1 powers: own  904, hidden      892
+ 2 powers: own  867, hidden      846
+ 3 powers: own  474, hidden      932
+ 6 powers: own  351, hidden    1,972
+ 8 powers: own  307, hidden    6,452
+11 powers: own    0, hidden  419,800
+```
+
+`PolynomialFeatures` makes the columns. The scaler first squeezes the temperature between −1 and 1, because 30 to the power of 11 has 17 digits. The numbers are [RMSE](/learn/machine-learning/squared-error), in hires. Turn the knob and watch what the curve does to get there.
+
+<Knob
+  label="Twelve days, and more and more bends"
+  knob="Curve with"
+  stops={[
+    { at: "1 power", data: [[-3.4, 883], [-1.9, 1079], [-0.41, 1274], [1.09, 1471], [2.58, 1666], [4.08, 1862], [5.57, 2057], [7.07, 2254], [8.57, 2450], [10.06, 2645], [11.56, 2842], [13.05, 3037], [14.55, 3233], [16.04, 3428], [17.54, 3624], [19.03, 3820], [20.53, 4016], [22.03, 4212], [23.52, 4407], [25.02, 4604], [26.51, 4799], [28.01, 4995], [29.5, 5190], [31, 5387]], says: "A straight line: out by 904 on its own days and 892 on hidden ones. It can’t level off in the heat." },
+    { at: "2 powers", data: [[-3.4, 315], [-1.9, 648], [-0.41, 968], [1.09, 1277], [2.58, 1572], [4.08, 1857], [5.57, 2127], [7.07, 2388], [8.57, 2636], [10.06, 2870], [11.56, 3094], [13.05, 3304], [14.55, 3504], [16.04, 3690], [17.54, 3865], [19.03, 4026], [20.53, 4177], [22.03, 4315], [23.52, 4441], [25.02, 4555], [26.51, 4656], [28.01, 4745], [29.5, 4822], [31, 4887]], says: "One bend, and it’s out by 846 on hidden days. That’s the best of all of them." },
+    { at: "3 powers", data: [[-3.4, 1427], [-1.9, 1152], [-0.41, 1005], [1.09, 973], [2.58, 1042], [4.08, 1198], [5.57, 1428], [7.07, 1720], [8.57, 2059], [10.06, 2429], [11.56, 2822], [13.05, 3218], [14.55, 3610], [16.04, 3979], [17.54, 4316], [19.03, 4603], [20.53, 4831], [22.03, 4983], [23.52, 5047], [25.02, 5009], [26.51, 4856], [28.01, 4573], [29.5, 4150], [31, 3567]], says: "On its own days it’s down to 474. On hidden ones it has gone up to 932." },
+    { at: "6 powers", data: [[-3.4, 1418], [-3.08, 2877], [-2.77, 4041], [-2.45, 5011], [-2.14, 5749], [-1.82, 6325], [-1.51, 6724], [-1.19, 6992], [-0.88, 7130], [-0.56, 7163], [-0.24, 7101], [0.07, 6965], [0.39, 6759], [0.7, 6508], [1.02, 6207], [1.33, 5884], [1.65, 5528], [1.97, 5157], [2.28, 4791], [2.6, 4413], [2.91, 4051], [3.23, 3689], [3.54, 3351], [3.86, 3021], [4.17, 2722], [4.49, 2438], [4.81, 2180], [5.12, 1956], [5.44, 1754], [5.75, 1587], [6.07, 1444], [6.38, 1334], [6.7, 1249], [7.01, 1195], [7.33, 1166], [7.65, 1165], [7.96, 1187], [8.28, 1234], [8.59, 1301], [8.91, 1390], [9.22, 1494], [9.54, 1618], [9.86, 1757], [10.17, 1904], [10.49, 2065], [10.8, 2230], [11.12, 2406], [11.43, 2581], [11.75, 2765], [12.06, 2944], [12.38, 3127], [12.7, 3308], [13.01, 3479], [13.33, 3651], [13.64, 3810], [13.96, 3967], [14.27, 4109], [14.59, 4247], [14.9, 4370], [15.22, 4486], [15.54, 4590], [15.85, 4679], [16.17, 4759], [16.48, 4825], [16.8, 4881], [17.11, 4924], [17.43, 4957], [17.74, 4978], [18.06, 4991], [18.38, 4994], [18.69, 4989], [19.01, 4977], [19.32, 4959], [19.64, 4935], [19.95, 4909], [20.27, 4879], [20.59, 4848], [20.9, 4818], [21.22, 4788], [21.53, 4763], [21.85, 4740], [22.16, 4723], [22.48, 4712], [22.79, 4708], [23.11, 4712], [23.43, 4725], [23.74, 4746], [24.06, 4778], [24.37, 4818], [24.69, 4869], [25, 4926], [25.32, 4994], [25.63, 5065], [25.95, 5144], [26.27, 5226], [26.58, 5306], [26.9, 5385], [27.21, 5456], [27.53, 5519], [27.84, 5564], [28.16, 5590], [28.48, 5588], [28.79, 5553], [29.11, 5475], [29.42, 5350], [29.74, 5160], [30.05, 4907], [30.37, 4564], [30.68, 4140], [31, 3593]], says: "Between the coldest day and the next one, it shoots up to 7,000. Out by 351 on its own days and 1,972 on hidden ones." },
+    { at: "8 powers", data: [[-3.4, 1415], [-3.08, 7871], [-2.77, 12000], [-2.45, 12000], [-2.14, 12000], [-1.82, 12000], [-1.51, 12000], [-1.19, 12000], [-0.88, 12000], [-0.56, 12000], [-0.24, 12000], [0.07, 12000], [0.39, 12000], [0.7, 12000], [1.02, 12000], [1.33, 12000], [1.65, 12000], [1.97, 12000], [2.28, 11360], [2.6, 9993], [2.91, 8742], [3.23, 7537], [3.54, 6461], [3.86, 5450], [4.17, 4571], [4.49, 3768], [4.81, 3070], [5.12, 2491], [5.44, 1990], [5.75, 1595], [6.07, 1274], [6.38, 1041], [6.7, 875], [7.01, 779], [7.33, 741], [7.65, 757], [7.96, 818], [8.28, 921], [8.59, 1053], [8.91, 1217], [9.22, 1397], [9.54, 1598], [9.86, 1811], [10.17, 2024], [10.49, 2246], [10.8, 2461], [11.12, 2679], [11.43, 2883], [11.75, 3085], [12.06, 3271], [12.38, 3451], [12.7, 3617], [13.01, 3765], [13.33, 3904], [13.64, 4025], [13.96, 4136], [14.27, 4231], [14.59, 4316], [14.9, 4387], [15.22, 4449], [15.54, 4500], [15.85, 4542], [16.17, 4577], [16.48, 4604], [16.8, 4626], [17.11, 4643], [17.43, 4658], [17.74, 4669], [18.06, 4679], [18.38, 4688], [18.69, 4696], [19.01, 4705], [19.32, 4714], [19.64, 4725], [19.95, 4736], [20.27, 4749], [20.59, 4764], [20.9, 4780], [21.22, 4797], [21.53, 4815], [21.85, 4833], [22.16, 4852], [22.48, 4871], [22.79, 4890], [23.11, 4908], [23.43, 4925], [23.74, 4939], [24.06, 4953], [24.37, 4964], [24.69, 4972], [25, 4978], [25.32, 4981], [25.63, 4980], [25.95, 4977], [26.27, 4969], [26.58, 4958], [26.9, 4942], [27.21, 4923], [27.53, 4897], [27.84, 4865], [28.16, 4825], [28.48, 4775], [28.79, 4716], [29.11, 4640], [29.42, 4548], [29.74, 4431], [30.05, 4289], [30.37, 4107], [30.68, 3888], [31, 3606]], says: "Near 0 degrees it promises more than 20,000 hires. Out by 307, and by 6,452 on hidden days." },
+    { at: "11 powers", data: [[-3.4, 1416], [-3.08, -4000], [-2.77, -4000], [-2.45, -4000], [-2.14, -4000], [-1.82, -4000], [-1.51, -4000], [-1.19, -4000], [-0.88, -4000], [-0.56, -4000], [-0.24, -4000], [0.07, -4000], [0.39, -4000], [0.7, -4000], [1.02, -4000], [1.33, -4000], [1.65, -4000], [1.97, -4000], [2.28, -4000], [2.6, -4000], [2.91, -4000], [3.23, -4000], [3.54, -4000], [3.86, -4000], [4.17, -4000], [4.49, -4000], [4.81, -2213], [5.12, 674], [5.44, 1948], [5.75, 2038], [6.07, 1397], [6.38, 412], [6.7, -696], [7.01, -1660], [7.33, -2397], [7.65, -2787], [7.96, -2798], [8.28, -2438], [8.59, -1762], [8.91, -786], [9.22, 357], [9.54, 1661], [9.86, 3005], [10.17, 4267], [10.49, 5457], [10.8, 6440], [11.12, 7233], [11.43, 7755], [11.75, 8020], [12.06, 8012], [12.38, 7740], [12.7, 7226], [13.01, 6532], [13.33, 5657], [13.64, 4703], [13.96, 3663], [14.27, 2652], [14.59, 1658], [14.9, 788], [15.22, 26], [15.54, -563], [15.85, -948], [16.17, -1141], [16.48, -1128], [16.8, -917], [17.11, -538], [17.43, 3], [17.74, 643], [18.06, 1381], [18.38, 2156], [18.69, 2898], [19.01, 3615], [19.32, 4227], [19.64, 4743], [19.95, 5112], [20.27, 5346], [20.59, 5433], [20.9, 5390], [21.22, 5242], [21.53, 5031], [21.85, 4788], [22.16, 4578], [22.48, 4437], [22.79, 4419], [23.11, 4560], [23.43, 4884], [23.74, 5367], [24.06, 6007], [24.37, 6691], [24.69, 7347], [25, 7772], [25.32, 7775], [25.63, 7096], [25.95, 5376], [26.27, 2261], [26.58, -2445], [26.9, -4000], [27.21, -4000], [27.53, -4000], [27.84, -4000], [28.16, -4000], [28.48, -4000], [28.79, -4000], [29.11, -4000], [29.42, -4000], [29.74, -4000], [30.05, -4000], [30.37, -4000], [30.68, -4000], [31, 3606]], says: "It misses none of its 12 days. On hidden ones it’s out by 419,800." },
+  ]}
+  dots={[[-3.4, 1416], [5.9, 1807], [5.4, 1865], [19.3, 4191], [23, 4492], [26, 4991], [31, 3606], [23.6, 5130], [20.5, 5423], [13.8, 4187], [9.5, 1495], [6.2, 1011]]}
+  x="degrees"
+  y="hires that day"
+  from={0}
+  to={8000}
+  caption="Watch the ends, and the gaps between the dots."
+  credit="H. Fanaee-T, UCI, CC BY 4.0"
+/>
+
+On its own twelve days the error can only go down, because a curve with one more power can always set the new weight to 0 and be the old curve. On the hidden days it goes down first, and then it turns.
+
+<Drawing name="errors" />
+
+After 6 powers it leaves the picture. With 11, the forecast for a day of 0 degrees is minus 725,020 hires. (There’s nothing special about the 24th. We tried every date from the 1st to the 28th. The best number of powers was never more than 4, and with 11 the curve was out by hundreds of thousands of hires or more every time.)
+
+## Too stiff or too bendy
+
+The straight line has the opposite fault. It’s wrong about its own days and about the hidden ones, because it can’t follow something that’s really there: in the heat, hires stop climbing. That’s <Term id="underfitting">underfitting</Term>. A model with 11 powers is <Term id="overfitting">overfitting</Term>: it follows things that aren’t there.
+
+You tell them apart by comparing two errors. Low on its own examples and high on hidden ones is overfitting. If both are high, and another model does better on both, it’s underfitting. Don’t hunt for the smallest gap, though. The line’s two errors, 904 and 892, are closer than those of the curve that beat it.
+
+There’s a second sign, and you can see it without any hidden days. The biggest weight in the curve with 2 powers is about 2,300. With 11 powers it’s 28 million. Huge weights, some above zero and some below, cancel out to a sensible number at each of the twelve dots. Between the dots they don’t.
+
+## What to do about it
+
+First, **get more examples** if you can. Here’s the curve with 8 powers again, trained on more days of the same year, and always scored on the same 144 hidden days.
+
+<Drawing name="more" />
+
+Accidents don’t repeat, so with more days they average out, and there’s less room to swing between one dot and the next. With 48 days, a curve that was hopeless has become quite ordinary.
+
+Second, **use a simpler model**: fewer powers, fewer columns, a shorter tree. Try several, and choose on a <Term id="validation-set">validation set</Term>. Third, **keep the weights small**, which is the next lesson. And if a model learns in many small steps, as a network does, **stop sooner**. Its error on the validation set falls and then turns, just like the one above, and you keep the copy from the lowest point. That’s <Term id="early-stopping">early stopping</Term>.
+
+## Where AI uses it
+
+Big networks have more weights than your curve ever had, and they can learn examples by heart. Some language models can recite passages that turned up again and again in what they read. The cures are much the same: more text and fewer copies of it, [a gentle pull on the weights](/learn/maths/vector-norms), and stopping in time. A smaller model isn’t always one of them. Very large networks often do well on new cases, even though they could memorise everything. [Bias and variance](/learn/machine-learning/bias-and-variance) comes back to that.
+
+## Where it goes wrong
+
+People think of overfitting as wiggly curves, and then miss it in a table. Fit 40 customers with 40 columns about each, and the sum is as straight as can be, and it has memorised all 40.
+
+You can also overfit by hand. We chose 2 powers by looking at the hidden days, so 846 is a little flattering. If a score matters, choose on one pile and [take the final mark from another](/learn/machine-learning/training-and-test-data).
+
+And a stiff model isn’t safe just because it’s simple. It can be wrong every time, in the same way, and never surprise you.
+
+Cutting powers takes away too much, because a bend that’s really there goes too. What if you let the model keep them all, and made it pay for every big weight?
+
+## Your turn
+
+<Try>
+A café forecasts its sales with curves of 1, 2, 3 and 8 powers. On their own days they’re out by 9, 6, 4 and 1, and on hidden days by 10, 7, 9 and 30. Where does it underfit, where does it overfit, and which curve do you choose?
+
+<Answer>
+With **1 power it underfits**: it’s out by 9 and 10, and 2 powers do better on both. With **3 it has begun to overfit**, because its own error went on falling while the hidden one turned. With **8 it’s far gone**. Choose **2 powers**, with the lowest error on hidden days.
+</Answer>
+</Try>
+
+<Try>
+You have eight days. How many powers of the temperature does it take to go through all of them exactly? What does an error of 0 tell you then?
+
+<Answer>
+You need as many weights as days. With the start that’s 1 + 7, so **7 powers** will do it, if the eight temperatures are all different. An error of 0 tells you **nothing**, because it would have come out for any eight numbers.
+</Answer>
+</Try>
+
+<Try>
+A friend has fitted a model with 25 columns to 20 customers, and it’s out by exactly 0. He wants to use it tomorrow. What do you tell him, and what would you try, in order?
+
+<Answer>
+With 25 columns for 20 customers it could fit any numbers at all, so the 0 **proves nothing**. Hide some customers and score it on those. Then try more customers, then far fewer columns, and then a pull on the weights.
+</Answer>
+</Try>

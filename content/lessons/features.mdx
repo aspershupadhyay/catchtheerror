@@ -1,0 +1,202 @@
+export const meta = {
+  slug: "features",
+  title: "Features",
+  line: "A feature is one thing you tell a model about each case, written as a number.",
+  picture: "A line from a notebook about penguins on the left, and on the right the numbers a model gets for it: 1 0 0, 11, 4, 3.2 and +1.",
+  words: ["feature", "one-hot-encoding", "log-scale", "feature-engineering", "standardisation", "embedding"],
+  seo: "Features in machine learning: encoding and scaling",
+  description: "Turn islands, dates and measurements into numbers a model can use, make one column that does the work of four, and see useless columns drag a model down.",
+  question: "What is a feature in machine learning?",
+  answer:
+    "A feature is one thing a model is told about each case, as a number: one column of its table. Kinds become columns of 0 and 1, dates become months or weekdays, and columns are put on one scale. A good feature keeps the groups you want to tell apart in separate heaps.",
+  learn: [
+    "turn kinds, dates and long tails into numbers without saying anything false",
+    "tell a good feature from a bad one by drawing two heaps",
+    "put columns on one scale, by hand and with scikit-learn",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "sage", title: "Features", kicker: "all that a model sees" },
+};
+
+A **feature** is one thing you tell a model about each case, written as a number. For a penguin it could be the length of its flipper. All the features together are everything the model will ever know about that bird.
+
+So when a model does badly, the cure is often in what you told it. You’ll turn a notebook in ordinary words into columns a model can use, and make one column that’s worth as much to a simple model as four measurements together.
+
+## A line from the notebook
+
+Here’s what somebody wrote down about one penguin. (We’ve made up this line.)
+
+<Drawing name="hero" />
+
+A model does sums, so every <Term id="feature">feature</Term> has to be a number. There’s usually more than one way to make it one, and the wrong way tells the model something that isn’t true.
+
+## Kinds become columns of 0 and 1
+
+Start with the island. There are three, so you could number them: Biscoe is 1, Dream is 2 and Torgersen is 3. Now let a model use that number to guess what a bird weighs, with [a straight line](/learn/maths/straight-lines). On the 333 [real birds](/lessons/penguins.csv) the averages are 4,719 grams on Biscoe, 3,719 on Dream and 3,709 on Torgersen.
+
+<Drawing name="islands" />
+
+A straight line has to put 2 halfway between 1 and 3. So it guesses about 270 grams too much for the birds on Dream and 350 too little for the ones on Torgersen. And numbered in another order, they’d give another line. The numbers say that Torgersen is three times Biscoe, and that means nothing.
+
+Give each island a column of its own instead: 1 if the bird lives there, and 0 if it doesn’t. It’s called <Term id="one-hot-encoding">one-hot encoding</Term>, because for every bird exactly one of the columns is 1.
+
+<Drawing name="onehot" />
+
+Now the model has a separate number to learn for each island, and it gets all three averages exactly right. Numbering is fine when the kinds really have an order, such as small, medium and large.
+
+## Dates and long tails
+
+To a computer, 14 November 2008 is day 14,197, counted from the start of 1970. That number only ever grows. What usually matters is the part of a date that comes round again, the month or the day of the week, so make that the feature. A penguin’s weight goes up and down with the season, and the weekday means nothing to it. For a shop, the weekday may be the best feature there is. (As plain numbers, December, 12, looks as far as possible from January, 1, so months often get a column each as well.)
+
+Then there are columns where a few values are enormous. Some penguin colonies have ten nests, and others have thousands.
+
+<Drawing name="log" />
+
+On the plain ruler, the three smaller colonies are squashed into a corner. Take the [logarithm](/learn/maths/logarithms), here with base 10 (`np.log10`), and every “ten times as many” is a step of the same length. A <Term id="log-scale">log scale</Term> suits prices, incomes and the lengths of messages too. If the column has zeros, add 1 to every number first, because 0 has no logarithm.
+
+## What makes a feature good
+
+Suppose you have to tell Adélies from chinstraps. Is the weight a good feature, or the length of the bill? To find out, draw the birds as two heaps.
+
+<Drawing name="heaps" />
+
+By weight, one heap lies over the other. The best cut is at the far left. It calls every bird but one an Adélie and gets 67 of the 214 wrong, and calling all of them Adélies would get 68 wrong. By the length of the bill, a cut gets 9 wrong. By itself, a feature is good when the heaps are far apart compared with how wide they are.
+
+You can also make features. An Adélie’s bill is short and deep, and a Gentoo’s is long and thin. So divide the length by the depth, and you have a number for its shape. Making a better column out of the ones you have is called <Term id="feature-engineering">feature engineering</Term>.
+
+<Drawing name="shape" />
+
+To see how good it is, take the model from [the last lesson](/learn/machine-learning/training-and-test-data) that may ask two questions, and give it one column at a time. Each score is the average on the hidden birds over 50 splits.
+
+```python file=shape.py mark=6
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+birds = pd.read_csv("penguins.csv").dropna()
+birds["shape"] = birds["bill_length"] / birds["bill_depth"]
+
+def score(columns):
+    total = 0
+    for seed in range(50):
+        train, test = train_test_split(birds, test_size=0.25,
+            random_state=seed, stratify=birds["species"])
+        tree = DecisionTreeClassifier(max_depth=2, random_state=0)
+        tree.fit(train[columns], train["species"])
+        total += tree.score(test[columns], test["species"])
+    return total / 50
+
+four = ["bill_length", "bill_depth", "flipper", "weight"]
+for column in four + ["shape"]:
+    print(f"{column}: {score([column]):.0%}")
+print(f"all four measurements: {score(four):.0%}")
+```
+
+```output
+bill_length: 75%
+bill_depth: 75%
+flipper: 77%
+weight: 71%
+shape: 95%
+all four measurements: 95%
+```
+
+The model was the same every time. For it, one column with the shape in it is as good as all four measurements together. The computer didn’t think of dividing one by the other. Somebody who had looked at a bird did. And the depth by itself was no use for telling Adélies from chinstraps, so don’t throw a column out only because its heaps overlap.
+
+## One scale for all of them
+
+A flipper is about 200 millimetres long, and a bird weighs about 4,000 grams. A model that compares birds by how far apart their numbers are will hear almost nothing but the weight, only because a gram is so small.
+
+So measure each column in steps of its own spread. Take away the average and divide by [the standard deviation](/learn/maths/spread). Flippers average 201 millimetres with a standard deviation of 14, and weights 4,200 grams with 800. A bird of 215 millimetres and 5,000 grams is (215 − 201) ÷ 14 = +1 and (5,000 − 4,200) ÷ 800 = +1.
+
+<Drawing name="scale" />
+
+That’s a z-score, and doing it to a whole column is <Term id="standardisation">standardisation</Term>. At work it looks like this.
+
+```python file=prepare.py mark=11
+import pandas as pd
+from sklearn.compose import make_column_transformer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+birds = pd.read_csv("penguins.csv").dropna()
+train, test = train_test_split(birds, test_size=0.25,
+    random_state=0, stratify=birds["species"])
+prepare = make_column_transformer((OneHotEncoder(), ["island"]),
+    (StandardScaler(), ["flipper", "weight"]))
+prepare.fit(train)
+print(train[["island", "flipper", "weight"]].head(3))
+print(prepare.transform(train)[:3].round(1))
+```
+
+```output
+     island  flipper  weight
+88   Biscoe    222.0  4875.0
+316   Dream    210.0  4800.0
+55   Biscoe    208.0  4300.0
+[[1.  0.  0.  1.5 0.9]
+ [0.  1.  0.  0.6 0.8]
+ [1.  0.  0.  0.5 0.1]]
+```
+
+First come three birds as they were. (The number in front is the bird’s row in the file.) Then the same three for the model: three columns for the island, the flipper and the weight. The marked line finds the averages and spreads in the training birds only. `prepare.transform(test)` then changes the hidden birds with those same numbers, so they have no say in them.
+
+A model that asks questions doesn’t need this. A cut at 4,600 grams and a cut at +0.5 leave the same birds on each side.
+
+## Where AI uses it
+
+Nobody has managed to write down the features of a cat in a photo well enough. A deep network makes its own out of the dots, layer by layer, and you can [borrow the ones it found](/learn/computer-vision/transfer-learning) for a job of your own. With words, a column for each of 50,000 would be far too many, so a language model learns a much shorter list of numbers for each word, an <Term id="embedding">embedding</Term>.
+
+## Where it goes wrong
+
+More columns can make a model worse. We gave two models the four measurements, and then added columns of random numbers.
+
+<LineChart
+  label="Adding columns that mean nothing"
+  series={[
+    { name: "the memory", data: [[0, 98.2], [5, 93.5], [10, 88.9], [20, 81.8], [30, 77.0], [40, 73.5], [50, 69.6], [60, 67.1], [70, 66.3], [80, 63.2], [90, 62.6], [100, 61.2]] },
+    { name: "two questions", data: [[0, 95.0], [5, 95.0], [10, 95.0], [20, 95.0], [30, 95.0], [40, 95.0], [50, 95.0], [60, 95.0], [70, 95.0], [80, 95.0], [90, 95.0], [100, 95.0]] },
+  ]}
+  x="useless columns added"
+  y="% right on hidden birds"
+  from={50}
+  to={100}
+  caption="An average over 100 splits, with every column on one scale."
+  credit="Palmer Station LTER and K. Gorman, CC0"
+/>
+
+The memory looks for the most similar bird, and with a hundred useless columns two birds can look alike by accident. (It starts at 98% and not at the last lesson’s 84%, because its columns are on one scale now. The next lesson is about that.) The model with two questions picks the columns that help and leaves the rest alone. (Let it ask as many as it likes, and it’s fooled a little too: 96% falls to 92%.) So check on the validation set that a new column earns its place.
+
+Two columns that say the same thing count twice in a distance, so keep one. Leave out columns that are only names, such as the number on a bird’s tag. A model can learn those by heart, and they mean nothing for the next bird. And leave out anything you won’t have at the moment you need the answer. That’s [leakage](/learn/machine-learning/data-leakage), and it makes a model look brilliant until the day you use it.
+
+You now have honest numbers on one scale. The simplest thing to do with them is to ask which birds are most like this one.
+
+## Your turn
+
+<Try>
+Three birds come from Dream, Biscoe and Dream. Write each as three columns, in the order Biscoe, Dream, Torgersen. What would you get for a bird from an island that isn’t on the list?
+
+<Answer>
+**0 1 0**, **1 0 0** and **0 1 0**. A bird from a fourth island has no column of its own, so it would be **0 0 0**. (Scikit-learn stops with an error there, unless you tell it to let such birds through.)
+</Answer>
+</Try>
+
+<Try>
+Bills are 44 mm long on average with a standard deviation of 5.5, and 17 mm deep with a standard deviation of 2. A bird’s bill is 55 mm long and 15 mm deep. Put both on one scale, and say which is more unusual.
+
+<Answer>
+Length: (55 − 44) ÷ 5.5 = **+2**. Depth: (15 − 17) ÷ 2 = **−1**. The **length** is more unusual, twice as many steps from the average.
+</Answer>
+</Try>
+
+<Try>
+You want a model that says what kind of penguin somebody has just found. What would you do with each of these columns? The flipper in millimetres, and again in centimetres. The number of nests in its colony, from 20 to 200,000. The page where an expert filed the bird later on, one page for each kind.
+
+<Answer>
+Keep **one** of the two flipper columns, because the other says the same thing again. Take the **logarithm** of the nests. **Leave out the page**: it’s the answer in disguise, and for a bird that somebody has just found, there isn’t one yet.
+</Answer>
+</Try>

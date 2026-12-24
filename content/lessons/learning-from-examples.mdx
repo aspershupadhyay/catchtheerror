@@ -1,0 +1,200 @@
+export const meta = {
+  slug: "learning-from-examples",
+  title: "Learning from examples",
+  line: "A program finds the rule itself, from cases where the answer is known.",
+  picture: "Birds with a flipper length and a name go into training. Out comes a model with one number in it, and it names a bird nobody has named.",
+  words: ["model", "feature", "label", "classification", "regression-model", "supervised-learning", "unsupervised-learning"],
+  seo: "What is machine learning? Train a tiny model by hand",
+  description: "Name ten penguins, try every cut and count the mistakes: that’s machine learning. Then do it on 342 real birds with scikit-learn, and see when not to.",
+  question: "What is machine learning, in simple terms?",
+  answer:
+    "Machine learning is finding a rule in examples instead of writing it yourself. Most often you collect cases where the right answer is known, and a program searches for the rule that gets the most of them right. That rule is a model, and you use it on new cases. It knows only what its examples showed.",
+  learn: [
+    "point out the features, the labels and the model in a machine learning project",
+    "train a model with one number in it by hand, and then with scikit-learn",
+    "say when you’re better off writing the rule yourself",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "sky", title: "From examples", kicker: "a rule nobody wrote" },
+};
+
+**Machine learning** is finding a rule in examples instead of writing it down yourself. Most often you collect cases where the right answer is known, and a program searches for the rule that gets the most of them right.
+
+That’s how spam gets caught, how a shop can guess what it will sell tomorrow, and how a chatbot learned to write. The smallest rule of this kind has a single number in it, and you’re about to find one by hand. After that you’ll know what to ask about all the others: what were the examples, what kind of rule is it, and how often is it wrong?
+
+## A column nobody filled in
+
+You’ve been given a notebook from a research station in Antarctica. Somebody caught hundreds of penguins there, measured their flippers and let them go. They didn’t write down which kind each bird was.
+
+<Drawing name="notebook" />
+
+Three kinds live on those islands: Adélies, chinstraps and Gentoos. You want to pick out the Gentoos. A friend who has worked there says that they’re the big ones, with flippers over 20 centimetres. That’s a rule, and you can give it to a computer as it stands: if a flipper is longer than 200 millimetres, call the bird a Gentoo.
+
+Is it a good rule? To find out, you need birds whose kind you know. Ten of them were photographed, and your friend names those at a glance. (We’ve made up these ten, to keep the counting easy. The real birds come later.)
+
+<Drawing name="rule" />
+
+The rule gets eight of the ten right. Two birds that aren’t Gentoos have flippers of 202 and 212 millimetres, and it calls them Gentoos.
+
+## Let the computer look for the cut
+
+Why 200? It’s a round number, and nobody checked it. With ten named birds you can check. Try every place where the line could go, between one bird and the next, and count the mistakes each time.
+
+<Drawing name="cuts" />
+
+The best place is 205, halfway between 202 and 208, with one mistake. No cut gets all ten right, because the bird of 212 isn’t a Gentoo, and its flippers are longer than those of two birds that are.
+
+That search is the learning. Nobody told the computer 205. The number came out of the examples, and other examples could have given another one.
+
+## What the parts are called
+
+<Drawing name="hero" />
+
+The rule with its number in it is called a <Term id="model">model</Term>. Searching for the number is **training**. What the model gets to look at is a <Term id="feature">feature</Term>, here the length of a flipper, and most models look at many. The right answer that comes with each example is its <Term id="label">label</Term>. When you use the model on a bird that nobody has named, what it says is its **prediction**, even if the bird was measured long ago.
+
+The number that training found, 205, is a **parameter**. This model has one, and a large language model has billions.
+
+## The same thing on 342 real birds
+
+The notebook was our story, but the measurements in it are real. Researchers at Palmer Station in Antarctica took them, and their file has a row for each of 344 penguins, with the kinds filled in. So you can count the mistakes of any cut you like.
+
+To run this yourself, type `pip install pandas scikit-learn` in a terminal, save the program and [penguins.csv](/lessons/penguins.csv) in one folder, and start it there with `python cut.py`.
+
+```python file=cut.py mark=14-17
+import pandas as pd
+
+birds = pd.read_csv("penguins.csv").dropna(subset=["flipper"])
+
+def mistakes(cut):
+    wrong = 0
+    for flipper, kind in zip(birds["flipper"], birds["species"]):
+        rule_says = flipper > cut      # True or False
+        truth = kind == "Gentoo"       # True or False
+        if rule_says != truth:
+            wrong = wrong + 1
+    return wrong
+
+best = 172
+for cut in range(172, 232):
+    if mistakes(cut) < mistakes(best):
+        best = cut
+print(len(birds), "birds")
+print("cut at 200:", mistakes(200), "mistakes")
+print(f"cut at {best}:", mistakes(best), "mistakes")
+```
+
+```output
+342 birds
+cut at 200: 25 mistakes
+cut at 206: 8 mistakes
+```
+
+`mistakes` does what you did by hand. It goes through the birds one by one, asks whether the flipper is over the cut and whether the bird really is a Gentoo, and adds 1 when the two differ. (`!=` means “isn’t the same as”, and `dropna` leaves out the two birds that nobody measured.) The marked lines are the training: they try 60 cuts and keep the best.
+
+Your friend’s rule makes 25 mistakes, and the computer’s makes 8.
+
+<LineChart
+  label="Every cut from 190 to 225 millimetres"
+  data={[[190, 120], [191, 107], [192, 100], [193, 85], [194, 80], [195, 63], [196, 53], [197, 43], [198, 35], [199, 29], [200, 25], [201, 19], [202, 15], [203, 12], [204, 12], [205, 9], [206, 8], [207, 8], [208, 14], [209, 19], [210, 25], [211, 27], [212, 32], [213, 38], [214, 44], [215, 56], [216, 64], [217, 70], [218, 75], [219, 80], [220, 88], [221, 93], [222, 99], [223, 101], [224, 104], [225, 108]]}
+  x="cut, in mm"
+  y="mistakes"
+  note={{ at: 206, text: "206 mm: 8 mistakes" }}
+  from={0}
+  caption="Too far left and the others are called Gentoos. Too far right and Gentoos are missed."
+  credit="Palmer Station LTER and K. Gorman, CC0"
+/>
+
+It never gets to 0, because the two heaps overlap.
+
+<Drawing name="real" />
+
+At work, nobody writes that loop. Most people use scikit-learn, where nearly every model has the same two commands: `fit` to train it and `predict` to use it.
+
+```python file=fit.py mark=9
+import pandas as pd
+from sklearn.tree import DecisionTreeClassifier
+
+birds = pd.read_csv("penguins.csv").dropna(subset=["flipper"])
+features = birds[["flipper"]]          # [[ ]]: a one-column table
+labels = birds["species"] == "Gentoo"  # True or False, each bird
+
+model = DecisionTreeClassifier(max_depth=1)   # one question
+model.fit(features, labels)
+print("the cut:", model.tree_.threshold[0])
+
+new = pd.DataFrame({"flipper": [198, 217]})
+print("a Gentoo?", model.predict(new))
+```
+
+```output
+the cut: 206.5
+a Gentoo? [False  True]
+```
+
+It puts the cut halfway between 206 and 207, which gives the same eight mistakes, and it calls the bird of 217 a Gentoo. This kind of model is a [decision tree](/learn/machine-learning/decision-trees), here with a single question.
+
+## A kind, a number, or no answers
+
+Here the answer is a kind of bird: a Gentoo or not. That’s <Term id="classification">classification</Term>. If the answer is a number, such as what a bird weighs, it’s called regression, and you have a <Term id="regression-model">regression model</Term>.
+
+<Drawing name="three" />
+
+(Flippers get longer to the right. Up the side is the depth of the bill, or in the second graph the weight.)
+
+For a kind or a number, every example comes with its right answer, and so both are <Term id="supervised-learning">supervised learning</Term>. Somebody had to supply those answers, and that’s often the slowest and most expensive part of the job.
+
+In the third graph nobody has named the birds. A program can still notice that they fall into two groups, but it can’t tell you what the groups are called. That’s <Term id="unsupervised-learning">unsupervised learning</Term>. There’s one more way, [learning from rewards](/learn/reinforcement-learning/agents-and-rewards), where a program tries things out and is told how well it did.
+
+## When to write the rule yourself
+
+“Birds over 5 kilos are weighed twice.” You know that rule already. It needs no examples, and you can explain it to anybody. If you can write a rule down, write it down.
+
+Learning is for the other cases: when you’d know the answer if you saw it but can’t say how, or when nobody knows where the cut should be. You need examples with labels you trust, and you have to be able to live with some mistakes.
+
+## Where the big ones differ
+
+A spam filter learns from messages that people have marked as spam. A language model learns from text, where the labels come for free: hide the next word, and the right answer is [the word that was there](/learn/ai/next-token-prediction). So they have the same parts as your penguin model, and what’s different is the search.
+
+You had 60 cuts to try. A model with two numbers would have 60 × 60, which is 3,600, and every number you add multiplies it by 60 again. Nobody can search through billions of numbers like that. So big models start from a guess, measure how wrong it is, and [walk downhill](/learn/maths/gradients) from there.
+
+## Where it goes wrong
+
+A model knows only its examples. A king penguin has flippers of about 330 millimetres, and yours will call it a Gentoo, because 330 is over 206. No example ever showed it that a flipper can be too long for a Gentoo, and it can’t say “I’ve never seen one of these”.
+
+<Drawing name="king" />
+
+It also learns whatever mistakes are in the labels. If your friend mixes up a few photos, the cut can move to agree with her. So before you blame a model, check a few dozen of its labels yourself.
+
+And a cut isn’t a reason. Long flippers don’t make a bird a Gentoo. The two go together on these islands, and among other penguins the same cut could be useless.
+
+One thing should bother you by now. Those eight mistakes were counted on the same birds that the cut was chosen from. How often will it be wrong about a bird it has never seen?
+
+## Your turn
+
+<Try>
+Use the cut that was found on the real birds: over 206 millimetres is a Gentoo. What does the model say about flippers of 198, 206, 207 and 231 millimetres? For which of them would you trust it least?
+
+<Answer>
+198 and 206 are **not Gentoos**, because 206 isn’t *over* 206. 207 and 231 are **Gentoos**. Trust it least for **206 and 207**: they’re right beside the cut, where the two heaps overlap.
+</Answer>
+</Try>
+
+<Try>
+Now train one on weight. Four birds are Gentoos: 4,200, 4,400, 5,000 and 5,400 grams. Three aren’t: 3,400, 3,800 and 4,600 grams. (We’ve made these up.) Try a cut halfway between each bird and the next. Which is best, and how many mistakes does it make?
+
+<Answer>
+The cuts are 3,600, 4,000, 4,300, 4,500, 4,800 and 5,200. They make 2, 1, 2, 3, 2 and 3 mistakes. The best is **4,000 grams, with 1 mistake**: the bird of 4,600, which isn’t a Gentoo.
+</Answer>
+</Try>
+
+<Try>
+What kind of job is each of these: classification, regression, unsupervised, or no machine learning at all? Working out what a bird weighs from the length of its flipper. Telling males from females by their measurements. Finding out whether an unnamed pile of birds falls into groups. Listing every bird over 5 kilos, when all of them have been weighed.
+
+<Answer>
+The weight is a number, so it’s **regression**. Male or female is a kind, so it’s **classification**, and you’d need some birds whose sex is known. Looking for groups without names is **unsupervised**. The last one is **no machine learning**: you know the rule, so write it.
+</Answer>
+</Try>

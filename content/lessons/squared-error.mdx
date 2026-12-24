@@ -1,0 +1,186 @@
+export const meta = {
+  slug: "squared-error",
+  title: "Squared error",
+  line: "Marking a prediction by how far out it was, times itself.",
+  picture: "Two people guess four days at a bike stand. Both are out by 8 bikes in all. As squares, one of them is out by 16 and the other by 28.",
+  words: ["mean-absolute-error", "mean-squared-error", "root-mean-squared-error", "median", "r-squared", "huber-loss"],
+  seo: "MSE, RMSE, MAE and R² explained with squares",
+  description: "What squaring a miss does, worked out on four days at a bike stand. MSE, RMSE, MAE and R², what one storm does to a line, and which to use when.",
+  question: "What is the difference between MSE, RMSE and MAE?",
+  answer:
+    "All three say how far out predictions are. MAE averages the sizes of the misses. MSE averages their squares, so a few big misses count for most of it. RMSE is the square root of the MSE, which puts it back in the units you started with. RMSE is never below MAE, and a wide gap means the misses are uneven.",
+  learn: [
+    "work out MAE, MSE and RMSE by hand, and say when they disagree",
+    "say what one strange day does to a line, and what to do about it",
+    "read an R², and know when it misleads",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Squared error", kicker: "one big miss" },
+};
+
+**Squared error** marks a prediction by how far out it was, times itself. If you’re out by 2, it costs 4. If you’re out by 5, it costs 25.
+
+Most models that predict a number are trained to make this as small as they can. So it’s worth knowing what it cares about. It explains why one strange day can wreck a model, and it tells you how to read the marks that people put in their reports: MSE, RMSE, MAE and R².
+
+## Two people guess
+
+At the bike stand, Ana and Ben each guess how many bikes will go out, for four days. Ana is out by 2 bikes every day. Ben is out by 1, 1, 1 and 5. (They’re made up, like the stand.) Who’s better?
+
+<Drawing name="hero" />
+
+Add up the sizes, and it’s a tie at 8. That’s 2 a day each, their <Term id="mean-absolute-error">mean absolute error</Term>, or **MAE**. (“Absolute” means that you leave out the sign.) Now square every miss first. Ana has 16, and Ben has 28, because his one bad day costs more than everything Ana did in four. The average square is 4 for her and 7 for him, and that’s the <Term id="mean-squared-error">mean squared error</Term>, or **MSE**.
+
+<Drawing name="costs" />
+
+Neither mark is the true one. It depends on what a miss does to you. With 1 bike too few, one person waits a while. With 5 too few, you send a family home and they don’t come back. If one big miss really is worse than several small ones, squares say so. If every bike costs you the same, sizes do.
+
+## Back to bikes
+
+There’s a snag with 7: it’s in squared bikes, and nobody knows what those are. So take the square root. That’s the <Term id="root-mean-squared-error">root mean squared error</Term>, or **RMSE**, and it’s in bikes again.
+
+<Drawing name="three" />
+
+The RMSE is never below the MAE. They’re equal when every miss is the same size, as with Ana, and the more uneven the misses, the further apart they get. So put the two side by side. If the misses follow a bell curve, the RMSE is about 1.25 times the MAE. If it’s much more than that, look for a few very bad days.
+
+## One storm
+
+Now take [the five days you fitted a line to](/learn/machine-learning/linear-regression), where each degree brought 2 more bikes. Change one thing. On the day of 25 degrees a storm came in the morning, and 12 bikes went out where there had been 62.
+
+<Drawing name="storm" />
+
+The least squares line is flat. After one bad morning, it says that the temperature makes no difference at all. A line that adds up sizes moves as well, but it still climbs, by 1.4 bikes a degree.
+
+```python file=storm.py mark=8-9
+import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import QuantileRegressor
+
+degrees = np.array([[5], [10], [15], [20], [25]])
+hired = np.array([19, 32, 41, 46, 12])
+
+squares = LinearRegression().fit(degrees, hired)
+sizes = QuantileRegressor(alpha=0).fit(degrees, hired)
+for name, line in [("squares", squares), ("sizes", sizes)]:
+    slope = abs(line.coef_[0])     # so that 0 isn't printed as -0
+    print(f"{name}: {line.intercept_:.0f} + {slope:.1f} a degree")
+```
+
+```output
+squares: 30 + 0.0 a degree
+sizes: 18 + 1.4 a degree
+```
+
+(The `alpha=0` turns off something you’ll meet in [Regularization](/learn/machine-learning/regularisation).)
+
+## The mean or the middle
+
+To see why, make it simpler still. You have five days of about the same temperature, with 6, 44, 46, 47 and 52 bikes, and you want one number for all of them. Each day pulls your guess towards itself.
+
+<Drawing name="pull" />
+
+How hard it pulls is the slope of its cost. For a square, [that’s twice the miss](/learn/maths/derivative-rules), so a day that’s further out pulls harder. The guess comes to rest at 39, which is [the mean](/learn/maths/averages). For a size, the slope is 1 however far out you are. Then only the number of days on each side counts, and the guess settles in the middle one, 46. That’s the <Term id="median">median</Term>.
+
+The same goes for any model. **Train it on squares, and it aims for the average. Train it on sizes, and it aims for the middle.** Which one you want depends on the question. To say what an ordinary day looks like, 46 is better. To know how many hires to expect over 100 such days, storms and all, you need the average: 100 × 39.
+
+## Against the average
+
+In 2011 the line for the real bike scheme had an RMSE of 877 hires. To know whether that’s good, compare it with saying the average every time. On your five days without the storm, that’s 40 bikes a day.
+
+<Drawing name="average" />
+
+The line leaves 26 of the 1,026, which is 2.5%. It got rid of the other 97.5%, and that share is called <Term id="r-squared">R²</Term>, or R-squared.
+
+<Formula
+  tex="R^2 = 1 - \frac{\class{k1}{\sum (y - \hat{y})^2}}{\class{k2}{\sum (y - \bar{y})^2}}"
+  keys={["The model’s squared misses, added up. The hat means “predicted”: 26.", "The same for always saying the average: 1,026."]}
+/>
+
+1 is perfect, 0 is no better than the average, and below 0 is worse. The average it means is that of the days you’re testing on. Here’s the 2011 line on [the real file](/lessons/bikes.csv). (The numbers are real: two years of bike hire, from H. Fanaee-T, UCI, CC BY 4.0.)
+
+```python file=marks.py mark=18-19
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error as mae
+from sklearn.metrics import r2_score as r2
+from sklearn.metrics import root_mean_squared_error as rmse
+
+days = pd.read_csv("bikes.csv", index_col="date")
+past = days[:"2011-12-31"]
+line = LinearRegression().fit(past[["temp"]], past.hires)
+parts = {"all of 2011": past,
+         "its summer": days["2011-06-01":"2011-08-31"],
+         "2012": days["2012-01-01":]}
+for name, part in parts.items():
+    real, says = part.hires, line.predict(part[["temp"]])
+    dull = [real.mean()] * len(real)
+    print(f"{name}: MAE {mae(real, says):.0f},",
+          f"RMSE {rmse(real, says):.0f},",
+          f"their average {rmse(real, dull):.0f},",
+          f"R² {r2(real, says):.2f}")
+```
+
+```output
+all of 2011: MAE 701, RMSE 877, their average 1377, R² 0.59
+its summer: MAE 638, RMSE 836, their average 671, R² -0.55
+2012: MAE 2189, RMSE 2458, their average 1786, R² -0.89
+```
+
+(`root_mean_squared_error` needs scikit-learn 1.4 or newer.) “Their average” is the RMSE you’d get by saying those days’ own average every time.
+
+Look at the summer. R² is below 0, so the line does worse than that: 836 against 671. In summer the hires vary less, and the hottest days bring fewer of them while the line keeps climbing. So you can’t compare an R² with one from other days.
+
+It’s below 0 for 2012 too. But when 2012 began, nobody knew its average. You could only have said 2011’s average every day, and that has an RMSE of 2,829. The line’s is 2,458, so you were still better off with it.
+
+## Which one to use
+
+For training, start with squares. For a line, their total is [one valley](/learn/maths/one-valley-or-many) with a smooth, round bottom, so the best line can be worked out exactly. They’re also the right choice [when the misses follow a bell curve](/learn/maths/maximum-likelihood). If a few wild days keep dragging the model about, there’s a compromise that squares the small misses and only adds up the big ones. It’s called the <Term id="huber-loss">Huber loss</Term>, and scikit-learn has it as `HuberRegressor`.
+
+For telling people, use the MAE: “on average we’re out by about 700 hires a day”. Put the RMSE next to it, and the same marks for the dull guess.
+
+And both treat 5 bikes too many like 5 too few. If running out costs you far more than having some to spare, neither is the right mark. Then you ask for a guess that’s high enough nine days out of ten, which `QuantileRegressor` can do as well.
+
+## Where AI uses it
+
+Many of the AI programs that make pictures are trained on squared error. The network is given a photo buried in noise, and its guess of what the noise was is marked dot by dot. It couldn’t learn to paint a sharp picture in one go, because squares aim for the average.
+
+<Drawing name="blur" />
+
+If two different pictures would both be right, their average is a blur that’s neither. That’s one reason why these programs work in many small steps.
+
+## Where it goes wrong
+
+Never compare an MSE with one in other units. Count the same bikes in dozens, and it’s 144 times smaller.
+
+And don’t throw a day out because it’s inconvenient. The line’s worst miss in 2011 was on 27 August. It said 4,495 hires, and there were 1,115. Squared, that one miss counts as much as 23 days that are out by 701. But the number is right. A hurricane was coming up the coast, and the scheme closed at six in the evening. If a number is a typing mistake, correct it. If it’s real, ask what the model wasn’t told.
+
+Most days aren’t that strange. On those, it’s the rain, the wind and the day of the week that the line knows nothing about. How do you put them all into one sum?
+
+## Your turn
+
+<Try>
+On four days somebody is out by 3, −1, 2 and −6 bikes. Work out the MAE, the MSE and the RMSE.
+
+<Answer>
+The sizes are 3, 1, 2 and 6, so the MAE is 12 ÷ 4 = **3**. The squares are 9, 1, 4 and 36, so the MSE is 50 ÷ 4 = **12.5**. The RMSE is √12.5, about **3.5**.
+</Answer>
+</Try>
+
+<Try>
+Five pizzas took 20, 22, 24, 26 and 108 minutes to deliver. A model trained on sizes says 24 minutes for each. The boss takes 100 × 24 minutes to plan the riders’ hours for the next 100 pizzas. What’s wrong with that, and what should it be?
+
+<Answer>
+Sizes aim for the middle one, 24. That’s fine for telling a customer what to expect, but a total needs **the average**, because the slow ones take time as well. It’s 200 ÷ 5 = 40, so if the next ones are like these, plan about **4,000 minutes** and not 2,400.
+</Answer>
+</Try>
+
+<Try>
+On last year’s days, always saying the average has an MSE of 200 and your model has 50. On this year’s days, always saying this year’s average has 200 and your model has 250. What’s R² each time, and what does the second one tell you?
+
+<Answer>
+Last year it’s 1 − 50 ÷ 200 = **0.75**. This year it’s 1 − 250 ÷ 200 = **−0.25**. On this year’s days the model does worse than their own average, so something has changed since it was trained, or it had learned last year by heart.
+</Answer>
+</Try>

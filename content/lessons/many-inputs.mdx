@@ -1,0 +1,187 @@
+export const meta = {
+  slug: "many-inputs",
+  title: "Multiple regression",
+  line: "Predicting a number from several things at once, with a weight for each.",
+  picture: "A forecast built up in steps for a wet Saturday of 15 degrees. Start at 10 bikes, add 30 and 12, take away 15, and you’re at 37.",
+  words: ["weight", "multiple-regression", "confounder", "collinearity", "baseline"],
+  seo: "Multiple regression explained: what a weight means",
+  description: "Predict bike hires from temperature, rain and the day of the week in one sum. What each weight means, and why it moves when you add a column.",
+  question: "What is multiple regression?",
+  answer:
+    "Multiple regression predicts a number from several inputs. Each input is multiplied by a weight, and the results are added to a start. A weight says how much the answer changes for one more of that input while all the others stay the same, so it can change when you add or drop a column.",
+  learn: [
+    "write a forecast from several inputs as one sum",
+    "say what a weight means, and what it doesn’t",
+    "spot two columns that say the same thing, and know what they do",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sky", title: "Multiple regression", kicker: "a weight for each" },
+};
+
+**Multiple regression** predicts a number from several things at once. Each of them gets a weight, and the forecast is a start plus every input times its weight.
+
+Hardly anything depends on one thing. The rent of a flat goes with its size, its street and its floor, and the number of bikes you hire out goes with the temperature, the rain and the day of the week. One sum takes care of them all. It also seems to tell you what each one is worth, and that’s the part people get wrong, so most of this lesson is about it.
+
+## Days that differ in one thing
+
+[The line for your bike stand](/learn/machine-learning/linear-regression) says 10 + 2 × degrees, so every day of 20 degrees gets 50 bikes. Here are four more days. (They’re made up as well.)
+
+<Drawing name="four" />
+
+Compare each one with the Monday. Saturday was just as warm and just as dry, and it brought 12 more, so a weekend is worth 12. Tuesday had rain, and that cost 15. Friday was 5 degrees warmer and brought 10 more, which is 2 a degree. Take 20 degrees off the Monday, and you’re left with the start: 50 − 40 = 10.
+
+Yes and no go in as [1 and 0](/learn/machine-learning/features). So here’s tomorrow, a wet Saturday of 15 degrees.
+
+<Drawing name="hero" />
+
+## One sum for every day
+
+Give each day a row, with a 1 in front for the start. Then the forecast is that row times the list of <Term id="weight">weights</Term>, which is [a dot product](/learn/maths/dot-products). With all the days at once it’s [a matrix times a list](/learn/maths/matrices).
+
+<Drawing name="matrix" />
+
+<Formula
+  tex="\hat{y} = \class{k1}{b} + \class{k2}{w_1 x_1 + w_2 x_2 + w_3 x_3}"
+  keys={["The start, 10. In AI it’s called the bias.", "Each input times its weight: 2 for a degree, 12 for a weekend, −15 for rain."]}
+/>
+
+This is <Term id="multiple-regression">multiple regression</Term>, or linear regression with several inputs. It’s also the first half of every neuron in a neural network.
+
+You could read the weights off those four days because they’d been picked so neatly: [four clues for four unknowns](/learn/maths/systems-of-equations). Real days differ in everything at once, and no weights fit them all. So a computer looks for the ones with the smallest total of [squared misses](/learn/machine-learning/squared-error), just as it did for the line.
+
+## What a weight means
+
+A degree is worth 2 bikes **with everything else the same**. That’s how you got it, from two dry weekdays. People forget the second half of that sentence, and it’s easy to see why it matters.
+
+Does damp air put people off cycling? Here’s the real scheme in 2011, and four models that all have a weight for humidity.
+
+```python file=company.py mark=12
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+days = pd.read_csv("bikes.csv")[:365]        # the year 2011
+days["rain"] = (days.weather == "wet").astype(int)
+days["cloud"] = (days.weather == "cloudy").astype(int)
+
+columns = ["humidity"]
+for more in [[], ["temp"], ["wind"], ["rain", "cloud"]]:
+    columns = columns + more
+    model = LinearRegression().fit(days[columns], days.hires)
+    print(f"{model.coef_[0]:6.2f} with {', '.join(columns)}")
+```
+
+```output
+ -0.04 with humidity
+-10.54 with humidity, temp
+-14.70 with humidity, temp, wind
+ -1.45 with humidity, temp, wind, rain, cloud
+```
+
+<Drawing name="company" />
+
+On its own, humidity seems to make no difference. But damp days in that city were also a little warmer, and the warmth made up for the damp. Something hidden like that is a <Term id="confounder">confounder</Term>. Put the temperature in, and you’re comparing days that were equally warm. Now each extra point of humidity goes with about 10 fewer hires.
+
+Then rain and cloud come in, and nearly all of it goes away again. As far as this model can tell, what kept people away on damp days was mostly the grey sky and the rain.
+
+Not one of the four is wrong. Each answers its own question, and the list of columns is part of the question. So a weight doesn’t belong to humidity. It belongs to humidity next to these other columns.
+
+## Two columns that say the same thing
+
+Suppose your file has the temperature twice, in Celsius and in Fahrenheit.
+
+<Drawing name="twins" />
+
+Both models are right about everything. You can take from one weight and give to the other for ever, so there are [endless answers](/learn/maths/systems-of-equations), and the weights mean nothing. With columns that are nearly the same, you do get one answer, and it hangs on tiny accidents. Let’s add a second thermometer that’s out by a fifth of a degree or so, and fit on every other day.
+
+```python file=thermometers.py mark=11
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+days = pd.read_csv("bikes.csv")[:365]
+wobble = np.random.default_rng(0).normal(0, 0.2, 365)
+days["second"] = days.temp + wobble
+
+for part in [days[::2], days[1::2]]:
+    both = part[["temp", "second"]]
+    model = LinearRegression().fit(both, part.hires)
+    miss = (part.hires - model.predict(both)).abs().mean()
+    print(model.coef_.round(), f"out by {miss:.0f}")
+```
+
+```output
+[-222.  341.] out by 709
+[ 392. -272.] out by 694
+```
+
+On one half of the days the first thermometer costs you hires, and on the other half it brings them. Yet each pair adds up to about 119, what [one thermometer](/learn/machine-learning/linear-regression) was worth. And the forecasts are as good as before: with one thermometer, the same two halves are out by 707 and 695. That’s <Term id="collinearity">collinearity</Term>: the forecast is fine, and you can’t read the weights. If you want to read them, drop one of the two. Look for it wherever columns grow together, such as floor space and number of rooms.
+
+## Don’t rank the raw weights
+
+Take the model with temperature, wind and humidity. The weights are 119, −60 and −15. Is a degree twice as important as the wind?
+
+<Drawing name="units" />
+
+Measure in other units, and it’s the wind that has the biggest number, although the model hasn’t changed and its forecasts haven’t either. A weight is per degree, or per kilometre an hour, and those can’t be compared. Multiply each by how far its column usually swings, its [standard deviation](/learn/maths/spread), and you can. That’s what you get if you [put every column on one scale](/learn/machine-learning/features) before you fit. Even then, columns that go together share their credit, so don’t rely on the order too much.
+
+## What the extra columns buy
+
+Now learn from the first 584 days, and test on the 147 that came after them.
+
+<Bars
+  label="How far out on the last 147 days, in hires a day"
+  rows={[
+    { label: "always the average", value: 2290 },
+    { label: "temperature", value: 2054 },
+    { label: "and a day number", value: 1124 },
+    { label: "all 19 columns", value: 1009 },
+  ]}
+  digits={0}
+  best="low"
+  caption="The mean absolute error. The 19 columns are temperature, humidity, wind, day number, holiday, and a 0 or 1 for each season, weekday and kind of weather."
+  credit="H. Fanaee-T, UCI, CC BY 4.0"
+/>
+
+The <Term id="baseline">baseline</Term> at the top costs nothing, and temperature alone hardly beats it, because the scheme kept growing and a thermometer doesn’t know that. A day number does: 0 for the first day, 1 for the second, and so on. That one plain column helped more than all the others after it. When a model disappoints you, ask what it hasn’t been told before you look for a cleverer one.
+
+## Where it goes wrong
+
+The sum only adds. It can’t say that rain matters more on a day when more people would have come.
+
+<Drawing name="adds" />
+
+On a wet weekday of 0 degrees it forecasts −5 bikes. You can help it with a column for the two together, rain times degrees. Or you can use a model that isn’t a sum at all, such as [a tree](/learn/machine-learning/decision-trees).
+
+And a weight still isn’t a cause. “With everything else the same” only covers the columns you have. If something that matters isn’t in the file, its effect lands on whatever goes along with it.
+
+There’s one more trap. On the days you fit, every column you add brings the total of squared misses down, or at worst leaves it where it was, even if the column is pure nonsense. So why not add a hundred?
+
+## Your turn
+
+<Try>
+What does the model for your stand say for a wet Sunday of 20 degrees? And for a dry Wednesday of 10 degrees?
+
+<Answer>
+The Sunday: 10 + 2 × 20 + 12 − 15 = **47 bikes**. The Wednesday: 10 + 2 × 10 = **30 bikes**.
+</Answer>
+</Try>
+
+<Try>
+A model for rents says 200 + 10 × square metres − 30 × rooms. Does that mean that flats with more rooms are cheaper? Work out a flat of 50 square metres with 2 rooms, and one of 70 square metres with 3.
+
+<Answer>
+**No.** The −30 is for one more room in the *same* floor space, which makes the rooms smaller. The first flat is 200 + 500 − 60 = **640** and the second 200 + 700 − 90 = **810**. In real life a flat with more rooms is usually bigger too, and so it’s usually dearer.
+</Answer>
+</Try>
+
+<Try>
+A courier’s trips take 5 + 3 × kilometres + 1 × floors, in minutes. Somebody changes the distance to metres. What’s its weight now, and does distance matter less? Then they put both columns in, kilometres and metres. Give two different pairs of weights that make the same forecasts.
+
+<Answer>
+One metre is a thousandth of a kilometre, so the weight is **0.003**. Distance matters **just as much**, because every forecast is the same. With both columns in you could use **3 and 0**, or **0 and 0.003**, or 1 and 0.002, and so on without end.
+</Answer>
+</Try>

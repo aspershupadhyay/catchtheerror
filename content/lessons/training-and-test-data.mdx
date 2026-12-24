@@ -1,0 +1,183 @@
+export const meta = {
+  slug: "training-and-test-data",
+  title: "Training and test data",
+  line: "Hide some examples from a model, and they tell you how it will do on new ones.",
+  picture: "Ten named birds train a model. Five others were kept hidden, and the model is asked about those. It gets four of the five right.",
+  words: ["generalisation", "training-data", "test-set", "validation-set"],
+  seo: "Training, validation and test sets explained",
+  description: "A model that only remembers gets 100% on the birds it has seen. Split 333 penguins, score both piles, and learn why there’s a third pile for choosing.",
+  question: "Why do you split data into training and test sets?",
+  answer:
+    "Because a model can get a perfect score on examples it has already seen by remembering them. So you hide some examples before training and score the model on those. If you compare many models, use a third set, the validation set, to choose between them, and look at the test set once, at the end.",
+  learn: [
+    "tell from two scores whether a model is any use on new cases",
+    "split a table with scikit-learn and score both piles",
+    "choose between splitting at random, by group and by time",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Hold some back", kicker: "a fair score" },
+};
+
+A **training set** is the pile of examples a model learns from. A **test set** is a pile you keep hidden until it has finished, to find out how it does on cases it has never met.
+
+A score on the training set tells you very little, because a program that only remembers can get 100% on it. The score on the hidden pile is the one that says whether a model learned something, which of two is better, and whether to believe somebody who tells you theirs is 97% right.
+
+## A model that remembers everything
+
+[The last lesson](/learn/machine-learning/learning-from-examples) trained a model on ten named birds: if a flipper is over 205 millimetres, it’s a Gentoo. It got nine of the ten right. Here’s a model that does better. It keeps the whole list, and for any bird it finds the one with the closest flipper length and copies the answer. Ask about a bird on the list, and the closest is that bird itself. So it gets ten out of ten.
+
+<Drawing name="strips" />
+
+Each strip shows what a model would say for every length. The cut changes its mind once, at 205. The memory has a small patch round 212 where it says “not a Gentoo”, and that whole patch comes from one odd bird.
+
+## Five birds they haven’t met
+
+Now five more birds come in, and your friend names these as well. (They’re made up, like the first ten.) The birds of 189, 198 and 207 millimetres aren’t Gentoos. The birds of 213 and 219 are.
+
+<Drawing name="five" />
+
+The cut gets four right and the memory three. Both miss the bird of 207. But the memory also gets the 213 wrong, because the closest bird on its list is the odd one of 212. It learned an accident as if it were a rule. That’s called [overfitting](/learn/machine-learning/overfitting).
+
+So the model that did best on the birds it had seen did worst on the new ones. What you’re after is <Term id="generalisation">generalisation</Term>: being right about cases that weren’t in the examples.
+
+## Hide some of the birds you have
+
+You don’t have to wait for new birds. Put some of the ones you’ve got away before training starts, and ask about those afterwards.
+
+<Drawing name="hero" />
+
+The pile it learns from is its <Term id="training-data">training data</Term>, and the hidden pile is the <Term id="test-set">test set</Term>. Nothing about the hidden pile may reach the model before the end, so split first and do everything else afterwards.
+
+Here it is on [the real birds](/lessons/penguins.csv) (Palmer Station LTER and K. Gorman, CC0). `dropna` leaves out the 11 with something missing, so there are 333. This time the models name all three kinds, and they get four measurements of each bird. The memory is scikit-learn’s [nearest neighbour](/learn/machine-learning/nearest-neighbours) model. The other is the decision tree from the last lesson, now with two questions for each bird. It finds the questions itself, such as “is its flipper over 206 millimetres?”.
+
+```python file=split.py mark=8-9
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.tree import DecisionTreeClassifier
+
+birds = pd.read_csv("penguins.csv").dropna()
+columns = ["bill_length", "bill_depth", "flipper", "weight"]
+train, test = train_test_split(birds, test_size=0.25,
+    random_state=0, stratify=birds["species"])
+print(len(train), "to learn from,", len(test), "hidden")
+
+models = {"memory": KNeighborsClassifier(n_neighbors=1),
+          "two questions": DecisionTreeClassifier(max_depth=2)}
+for name, model in models.items():
+    model.fit(train[columns], train["species"])
+    seen = model.score(train[columns], train["species"])
+    new = model.score(test[columns], test["species"])
+    print(f"{name}: seen {seen:.0%}, new {new:.0%}")
+```
+
+```output
+249 to learn from, 84 hidden
+memory: seen 100%, new 86%
+two questions: seen 97%, new 94%
+```
+
+`train_test_split` shuffles the birds and puts a quarter away. `random_state=0` makes it the same shuffle every time. `stratify` keeps the three kinds in the same shares in both piles, and `score` is the share of the birds that a model names correctly.
+
+<Drawing name="gap" />
+
+The memory isn’t useless. It names 72 of the 84 hidden birds. But it lost 14 points on the way, and the two questions lost 3. A small drop is normal. A big one says that you can’t trust the first score. (Remembering isn’t always bad. [Nearest neighbours](/learn/machine-learning/nearest-neighbours) mends this model, and then it gets 83 of the same 84.)
+
+## What 84 birds can tell you
+
+The two questions got 79 of 84 right, which is 94%. Those 84 birds are a scoop out of all the ones you could have hidden, so the score has [a margin](/learn/maths/confidence-intervals): 2 × √(0.94 × 0.06 ÷ 84), about 5 points. Hide 84 others, and you’ll get another score. We did that 200 times.
+
+<Drawing name="again" />
+
+In one of the 200 splits, the memory came out ahead. With a gap this wide that’s rare, but when two models are 1 or 2 points apart, one split of 84 birds can’t tell you which is better. Later you’ll use [several splits at once](/learn/machine-learning/cross-validation).
+
+How many should you hide? With a few hundred or a few thousand examples, a fifth or a quarter is usual. With a million, one in a hundred is plenty, unless what you’re looking for is rare: 10,000 cases give a margin of 1 point at most. And once you have your score, train the model you chose again, on everything.
+
+## A third pile for choosing
+
+You’ll rarely try only one model. You try ten, change a setting, and keep whichever does best on the hidden birds. Each time you look, luck gets another chance. To see how much that matters, take 100 “models” that toss a coin to say whether a bird is male or female, and score them on 84 birds.
+
+```python file=coins.py mark=10
+import numpy as np
+rng = np.random.default_rng(0)
+
+def toss(*size):
+    return rng.random(size) < 0.5
+
+truth = toss(84)                       # 84 birds, male or female
+scores = (toss(100, 84) == truth).mean(axis=1)      # 100 models
+print(f"all 100, on average: {scores.mean():.0%}")
+print(f"the winner: {scores.max():.0%}")
+print(f"the winner, 1,000 birds later: "
+      f"{(toss(1000) == toss(1000)).mean():.0%}")
+```
+
+```output
+all 100, on average: 50%
+the winner: 63%
+the winner, 1,000 birds later: 50%
+```
+
+<Drawing name="luck" />
+
+The winner looks as if it knows something, and on fresh birds it’s right half the time again. (All hundred are the same coin, so its next 1,000 guesses are simply 1,000 more tosses.) Real models know more than a coin does, but the best of many is nearly always partly the luckiest.
+
+So make three piles. Train on the first, and compare on the second as often as you like. That one is called the <Term id="validation-set">validation set</Term>. Keep the test set for the very end, and use it once, on the one model you’ve chosen. In code, call `train_test_split` twice: first to put the test set away, then to split what’s left.
+
+<Drawing name="piles" />
+
+Look at the test score, change something and look again, and your test set has become a second validation set.
+
+## Which ones to hide
+
+Hiding birds at random is fair only when each one has nothing to do with the others.
+
+<Drawing name="ways" />
+
+If you have several photos of every bird, keep all of one bird’s photos in the same pile. Otherwise the model only has to recognise that bird, and it hasn’t shown you that it knows the kind. The same goes for several visits by one patient.
+
+And if the model will be used to look ahead, test it ahead. Tomorrow’s bike hires have to be guessed from the past, so hide the last few months. [Data leakage](/learn/machine-learning/data-leakage) shows how much a random split flatters you there.
+
+## Where AI uses it
+
+Language models are marked on test questions too, and there the hidden pile is hard to keep hidden. They read a great deal of the web, and once a test has been published, its questions and answers may well be in there. That’s called [contamination](/learn/llms/benchmark-contamination), and part of the score is then memory.
+
+## Where it goes wrong
+
+Files often come sorted. Suppose this one had all the Adélies first, then the Gentoos, then the chinstraps, and you hid the last quarter. The model would never meet a chinstrap, and 68 of the 84 hidden birds would be chinstraps. We tried it, and both models got 16 right. Shuffle first, unless the order is time.
+
+People also fill gaps with an average, or pick the most useful columns, going by the whole file, and split it afterwards. Then the hidden birds have already had a say.
+
+And a test set speaks only for birds like the ones in it. All of these came from three islands, and nobody has measured how the models do anywhere else.
+
+Both models were given the same four columns. What should you tell a model about each bird, and how do you turn it into numbers?
+
+## Your turn
+
+<Try>
+Three models were scored on the birds they learned from and on hidden ones. A got 100% and 81%, B got 93% and 92%, and C got 70% and 69%. Which first score can’t you trust, and which model would you use?
+
+<Answer>
+**A’s**: it lost 19 points on hidden birds. Use **B**, which did best on them. C lost almost nothing, but it’s poor on both.
+</Answer>
+</Try>
+
+<Try>
+A model names 90 of 100 hidden birds correctly. Work out the margin of that score with 2 × √(share × rest ÷ n). What would it be with 400 hidden birds and the same 90%?
+
+<Answer>
+2 × √(0.9 × 0.1 ÷ 100) = 2 × 0.03 = **6 points**, so it’s somewhere between 84% and 96%. With 400 birds it’s 2 × √(0.09 ÷ 400) = 2 × 0.015 = **3 points**.
+</Answer>
+</Try>
+
+<Try>
+You have 10 photos of each of 40 birds, and you want a program that says what kind a bird is, for birds it has never seen. How do you split? You then try 50 settings, and the best one gets 97% on the hidden photos. What do you expect on new birds, and how would you find out?
+
+<Answer>
+Split **by bird**: hide all the photos of, say, 10 birds. Expect **less than 97%**, because the best of 50 is partly the luckiest. With only 10 birds hidden, it could be a good deal less. To find out, you need birds that played no part in choosing: **a third pile, used once**.
+</Answer>
+</Try>
