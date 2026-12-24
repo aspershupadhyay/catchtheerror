@@ -1,62 +1,121 @@
 export const meta = {
   slug: "loss",
   title: "Loss",
-  line: "One number that says how wrong a guess was.",
-  picture: "The app said 20 minutes and dinner took 30. The red slice is the difference between them, 10 minutes.",
-  words: ["loss", "cross-entropy-loss", "validation-set", "perplexity", "overfitting", "accuracy", "mean-squared-error"],
-  seo: "How a loss function tells a model how wrong it is",
-  description:
-    "How wrong a model is, from the chance it gave the right answer. Get one by hand, score a real model on names it hasn’t seen, and spot a broken run early.",
-  question: "How does a network know how wrong it is?",
+  line: "One number that says how wrong a model’s guesses are.",
+  picture: "The network gave “ripe” 66.5%, “too ripe” 24.5% and “not yet” 9%. If it’s ripe the loss is 0.41, if it’s too ripe 1.41, and if it’s not yet 2.41.",
+  words: ["loss", "cross-entropy-loss", "accuracy", "mean-squared-error", "validation-set", "perplexity", "overfitting"],
+  seo: "Loss functions explained: what loss is and how to read it",
+  description: "How wrong a network is, in one number. Work it out for one banana and for ten, see why training needs loss and not accuracy, and learn to read a first loss.",
+  question: "What is a loss function?",
   answer:
-    "It looks at the chance it gave to the right answer, and takes minus the logarithm. A confident right answer costs almost nothing and a confident wrong one costs a lot. The average over many examples is the loss, and training is making it go down.",
+    "It turns a model’s guesses and the right answers into one number that says how wrong it was. For kinds of things that’s usually minus the logarithm of the chance the model gave to the truth, and for amounts often the squared miss, averaged over many examples. Training a model means making that number smaller.",
   learn: [
-    "work out a loss by hand",
-    "check a model’s first loss before you waste a night on it",
-    "see from two numbers that a model is overfitting",
+    "work out a loss by hand for one guess and for ten",
+    "say why you train on loss and report accuracy",
+    "tell from a first loss whether something is broken",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 7,
   level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   cover: { art: "decay", tone: "sky", title: "Loss", kicker: "how wrong, in one number" },
 };
 
-Training a model means making one number smaller. That number is its **loss**, and it says how wrong the model is: how surprised it was, on average, by the right answer. People who train models watch it all day, because when it goes down the model is getting better, and when it suddenly shoots up, something has usually broken.
+**Loss** is one number that says how wrong a model’s guesses are. The lower, the better, and training a network means making it smaller.
 
-## Look up the chance it gave the right answer
+People who train models watch this number all day. If it goes down, the model is learning. If it suddenly shoots up, something has usually broken. And once you know what to compare it with, it tells you whether a model has learned anything at all.
 
-Our small model writes names, one letter at a time, and it gives a chance to everything that could come next. To mark it, look at what really came next and find the chance the model had given that one thing. Nothing else it said matters.
+## How wrong about one banana
 
-Say it reads three letters. It gave the right ones 44%, 93.5% and, because it was nearly certain of something else, 1%. Now turn each chance into a [surprise](/learn/maths/entropy): the logarithm, with a minus in front. That gives 0.82, 0.07 and 4.61. The average is 1.83, and that’s the loss.
+[Our network](/learn/deep-learning/softmax) gave our banana 9% for “not yet”, 66.5% for “ripe” and 24.5% for “too ripe”. You peel it, and it’s brown and mushy inside. It’s too ripe. So how wrong was the network?
+
+Look up the share it gave to what turned out to be true, and forget the other two. That’s 24.5%. Then take the logarithm and turn its sign round: −ln(0.245) = 1.41. That’s its <Term id="loss">loss</Term> for this banana.
+
+<Drawing name="hero" />
+
+If the banana had been ripe, it would have paid only 0.41. If it hadn’t been ready, 2.41. The more it believed in the truth, the less it pays. Move along the curve to see what other shares cost.
 
 <Slope
-  label="What each chance costs"
+  label="What each share costs"
   f="-ln(x)"
   from={0.01}
   to={1}
-  at={0.25}
+  at={0.245}
   show="height"
-  x="chance it gave the right answer"
+  x="share it gave to the truth"
   y="loss"
-  caption="At 1 it was certain, and right: no cost. Towards zero the cost climbs faster and faster, so the worse the mistake, the harder the model is pushed to fix it."
+  caption="At 1 it was certain and right, and pays nothing. Towards 0 the cost climbs without end."
 />
 
-One of those three guesses did nearly all the damage. A model that had no idea, and gave the same chance to all 27 symbols (a to z, and one for the end of a name), would have paid 3.30 for that letter. This one paid 4.61. Being sure and wrong costs more than admitting you don’t know.
+You can protect yourself by admitting that you don’t know. A network that gave each kind a third would pay 1.10, whatever came out. You know this sum from [Cross-entropy](/learn/maths/cross-entropy), and its full name is <Term id="cross-entropy-loss">cross-entropy loss</Term>.
 
-If these numbers look smaller than they would in bits, that’s the unit. Machine learning takes the logarithm in base *e* and counts in **nats**, because it keeps the calculus tidy. One nat is about 1.44 bits. Written down, the loss is the average you just took:
+## How wrong about ten
+
+Take ten bananas, let the network score them all, and peel them. The loss for the lot is the average.
+
+<Drawing name="ten" />
+
+The first nine cost 0.3 on average, and the last one costs 5.02. It had 9 for yellow and only one spot, so the network gave “ripe” 97.6%. But somebody had forced it with gas, to sell it sooner. The skin had turned yellow, and inside it was still hard. The average of all ten is 0.79, and that one banana makes up nearly two thirds of it.
 
 <Formula
-  tex="\text{loss} = \frac{1}{N} \sum_{i=1}^{N} -\ln \class{k1}{p(\text{right answer}_i)}"
-  keys={["The chance the model gave to what really came next."]}
+  tex="\text{loss} = \frac{1}{N} \sum_{i=1}^{N} \class{k1}{-\ln p_i}"
+  keys={["What one banana costs, where p is the share that its true kind got. The rest is the average over all N of them, here 10."]}
 />
 
-Its full name is **cross-entropy loss**. It’s the same [cross-entropy](/learn/maths/cross-entropy) as before, with a very simple truth: what happened gets 100%, and everything else gets nothing.
+```python file=tray.py mark=12
+import torch
+import torch.nn.functional as F
 
-## Score a model on names it hasn’t seen
+bananas = torch.tensor([[3., 0], [6, 1], [6, 0], [8, 0], [8, 1],
+                        [9, 0], [8, 3], [9, 6], [7, 2], [9, 1]])
+# how they turned out: 0 not yet, 1 ripe, 2 too ripe
+truth = torch.tensor([0, 0, 0, 1, 1, 1, 1, 2, 2, 0])
+weights = torch.tensor([[-1., -1], [1, 0], [0, 1]])
+bias = torch.tensor([9., -5, -1])
 
-Here’s a real one. The data is 1,280 dinosaur names. We hid 128 of them, let the model count what follows what in the other 1,152, and marked it on the hidden ones. Examples kept back like this are called a **validation set**. The function takes one setting, `back`, which is how many letters the model may look back at. The + 1 and the + 27 are [add-one smoothing](/learn/maths/probability), so that nothing gets a chance of zero.
+scores = bananas @ weights.T + bias
+losses = F.cross_entropy(scores, truth, reduction="none")
+print([round(x, 2) for x in losses.tolist()])
+print(f"average {losses.mean():.3f}")
+print("right:", (scores.argmax(dim=1) == truth).sum().item())
+```
+
+```output
+[0.0, 0.41, 0.14, 0.14, 0.09, 0.02, 0.32, 0.31, 1.41, 5.02]
+average 0.788
+right: 8
+```
+
+The marked line does the softmax and the logarithm in one go. Leave out `reduction`, and it gives you the average straight away.
+
+## Why not count the mistakes
+
+The network was right about 8 of the 10. That’s its <Term id="accuracy">accuracy</Term>, 80%, and everybody understands it. So why not train on that? Nudge one number, the bias of the brown neuron, from −1 to −0.9.
+
+<Drawing name="nudge" />
+
+It still gets 8 right. The number of right answers is a staircase, and nearly everywhere on it a small step changes nothing. That’s no help if you’re trying to walk downhill. The loss goes from 0.788 to 0.783. So you know it was a step in the right direction.
+
+That’s why you train on the loss and report the accuracy. They answer different questions, too. Accuracy asks whether the top guess was right, and loss also asks how sure it was. A model that goes from 51% to 99% on the right answer has the same accuracy as before, and its loss has dropped from 0.67 to 0.01.
+
+## When the answer is a number
+
+Ask a network how many days it’ll be until a banana is ripe, and there’s no share to look up. So measure how far out it was, and square that. If it says 3 days and it takes 5, it’s out by 2, and the loss is 4.
+
+<Drawing name="days" />
+
+The average of those is the <Term id="mean-squared-error">mean squared error</Term>, which [you’ve met](/learn/machine-learning/squared-error). Cross-entropy for kinds and squared error for amounts will get you through most of what you’ll build.
+
+## A loss you can read
+
+A language model is scored like the bananas. At each step it chooses between pieces of text, and it pays for the share it gave to the one that really came next. Our small AI writes dinosaur names, so its pieces are the 26 letters and a sign for the end, 27 in all. The simplest version only counts: which letter came after these two, in 1,152 names? Here’s what it pays for a name it has never seen.
+
+<Drawing name="name" />
+
+The first four letters are close to guesswork. A blind guess among 27 costs 3.30, and the second I costs even more than that, because only 1 time in 98 did an I come after I and S. After S and A it’s nearly sure of the rest, because so many of these names end in “saurus”. The average is 1.40.
+
+Now do that for all 128 names we kept back. Examples like those are called a <Term id="validation-set">validation set</Term>. And how far should it look back?
 
 ```python file=score.py mark=18
 from collections import Counter, defaultdict
@@ -95,10 +154,8 @@ back 4: 2.344, like picking from 10.4
 back 5: 2.536, like picking from 12.6
 ```
 
-The last column is called **perplexity**, and it’s *e* to the power of the loss. With no idea at all, the model is choosing between 27 symbols. At a loss of 2.020, it’s as unsure as if it were choosing between 7.5.
-
 <LineChart
-  label="Our model’s loss on names it has never seen"
+  label="Loss on names it has never seen"
   data={[[0, 2.833], [1, 2.253], [2, 2.02], [3, 2.131], [4, 2.344], [5, 2.536]]}
   x="letters it looks back"
   y="loss"
@@ -106,29 +163,52 @@ The last column is called **perplexity**, and it’s *e* to the power of the los
   from={1.8}
   to={3}
   note={{ at: 2, text: "Best: 2.020" }}
-  caption="Counting letters helps, and looking back helps more, up to two letters. After that it gets worse."
+  caption="Looking back helps, up to two letters. After that it gets worse."
+  credit="Paleobiology Database, CC BY 4.0"
 />
 
-You’d expect a longer look back to be better, and past two letters it isn’t. The model starts remembering particular names, which is no use on new ones. At five letters back, over a third of the runs it meets in the hidden names are ones it has never seen. That’s called [overfitting](/learn/deep-learning/pytorch-workflow), and only the hidden names show it.
+(The names are [here](/lessons/dinosaurs.txt). The + 1 and the + 27 are [add-one smoothing](/learn/maths/probability), so that nothing gets a share of 0.) The last number on each line is the <Term id="perplexity">perplexity</Term>, *e* to the power of the loss. At 2.020 the model does no better than somebody who picks evenly among 7.5 letters each time.
 
-You’ll see the same thing when a model trains for too long. The loss on its own examples keeps falling, and the loss on the held-back ones stops falling and starts to climb. The best version was the one just before it turned, which is why people save copies along the way.
+Looking back further ought to help, and after two letters it hurts. With two, it has met nearly every pair in the hidden names before. With five, more than a third of the runs of letters are new to it, because it has learned single names and not how names go. That’s <Term id="overfitting">overfitting</Term>, and only the hidden names show it. Remember 2.020. It’s the best this simple counting can do, and the score for a network to beat. The one with 3,571 numbers, from [The training loop](/learn/deep-learning/training-loop), gets to about 1.86.
 
-2.020 is the best that simple counting does on these names. It’s the score every network we train here sets out to beat.
+## The first loss tells you a lot
 
-## Loss also asks how sure it was
+Before you leave a network training overnight, look at the very first loss. A network that knows nothing should share evenly, and that costs the logarithm of the number of choices.
 
-Loss isn’t how many it got wrong. That’s **accuracy**, and it only asks whether the top guess was right. Take a model that goes from 51% to 99% on the right answer. Its accuracy hasn’t moved, and its loss has dropped from 0.67 to 0.01.
+<Drawing name="first" />
 
-There’s a second reason to train on loss. Nudge a model a tiny bit and accuracy usually doesn’t change at all, because the same guess is still on top. Loss moves a tiny bit, so you can tell whether the nudge helped.
+If yours starts at 40, it’s sure of wrong things before it has learned any, so something is broken. If an untrained language model starts at 2, it can probably see the answers.
 
-## Check the first loss before you leave it running
+## Where it goes wrong
 
-Before you leave anything training overnight, look at the very first loss. A model that knows nothing should be about as lost as a random guess, and that costs the logarithm of how many answers there are. With 27 symbols it’s 3.30. With GPT-2’s 50,257 tokens it’s 10.82.
+`cross_entropy` wants the raw scores. Hand it the shares, and it does the softmax a second time. There’s no error, and the loss even goes down. But with three kinds it can never get below 0.55, however good the network is.
 
-If yours starts at 40, it’s sure of wrong things before it has learned anything, and something’s broken. If it starts at 2, it can probably see the answers. Either way you’ve saved a night.
+Watch the loss on hidden examples as well. On the ones it trains on, it nearly always goes on falling. When the hidden one starts to climb, the best version is the one from just before, so save copies on the way.
 
-## When the answer is a number, square the error
+A loss of 0.79 is a verdict, and there’s no advice in it. Our network has 9 numbers. Which of them are to blame, and which way should each one turn?
 
-A model that predicts a price, or how long you’ll wait for a geyser, doesn’t give a chance to the right answer. So you measure how far out it was and square that. Being out by ten costs a hundred times as much as being out by one. This is **squared error**, and averaged over the examples it’s **mean squared error**, or MSE, the other loss you’ll meet everywhere.
+## Your turn
 
-Either way you end up with one number, and it’s a verdict with no advice in it. It says 2.020. It doesn’t say which of the model’s parameters to blame, or whether to turn them up or down.
+<Try>
+For three bananas, a network gave the truth 90%, 50% and 1%. What’s the loss? Which banana does the most damage? (ln 0.9 = −0.11, ln 0.5 = −0.69, ln 0.01 = −4.61.)
+
+<Answer>
+The costs are 0.11, 0.69 and 4.61, which add up to 5.41, so the loss is 5.41 ÷ 3 = **1.80**. The **third** banana makes up 85% of it.
+</Answer>
+</Try>
+
+<Try>
+You start to train a network that sorts photos into 10 kinds. Its first loss is 2.30. Is that good news? What if it were 0.02?
+
+<Answer>
+2.30 is ln 10, so it’s sharing evenly between the 10. That’s **just as it should be**, because it hasn’t learned anything yet. With 0.02 it would be nearly certain and right before any training, so **it can see the answers** somewhere.
+</Answer>
+</Try>
+
+<Try>
+Two networks say “ripe” or “not ripe” about ten bananas. A gives the truth 60% for eight of them and 40% for two. B gives the truth 99% for nine and 0.1% for one. Work out the accuracy and the loss of both. (The costs are 0.51, 0.92, 0.01 and 6.91.)
+
+<Answer>
+A is right 8 times, **80%**, and its loss is (8 × 0.51 + 2 × 0.92) ÷ 10 = **0.59**. B is right 9 times, **90%**, and its loss is (9 × 0.01 + 6.91) ÷ 10 = **0.70**. B is right more often and still has the higher loss, because it was almost certain the one time it was wrong. If you act on what a model is sure of, A is safer.
+</Answer>
+</Try>

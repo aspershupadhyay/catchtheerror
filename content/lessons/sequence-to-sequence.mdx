@@ -1,0 +1,238 @@
+export const meta = {
+  slug: "sequence-to-sequence",
+  title: "Sequence to sequence",
+  line: "One network reads, a second one writes, and a list of numbers goes between them.",
+  picture: "“24 December 2026” goes into a reader. It hands a note of 64 numbers to a writer, and out comes 2026-12-24.",
+  words: ["encoder-and-decoder", "sequence-to-sequence-model", "autoregressive", "teacher-forcing", "attention"],
+  seo: "Sequence to sequence models (encoder-decoder) explained",
+  description: "Build a model that reads a date in one form and writes it in another. One network reads, one writes, and looking back opens the narrow gap between them.",
+  question: "What is a sequence-to-sequence model?",
+  answer:
+    "It turns one row of things into another, such as a sentence into its translation. One network, the encoder, reads the whole input. A second, the decoder, writes the output one piece at a time and gets each piece back as its next input. With attention, it can look back at every part of the input while it writes.",
+  learn: [
+    "build a model that reads one row and writes another",
+    "explain teacher forcing, and what it costs",
+    "say why one note in the middle isn’t enough",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "butter", title: "Sequence to sequence", kicker: "one reads, one writes" },
+};
+
+A **sequence-to-sequence** model turns one row of things into another: a sentence into its translation, speech into text, a date into another way of writing it. One network reads the first row, and a second one writes the new row.
+
+The two rows needn’t be the same length, or in the same order. That’s what makes it hard, and the way people got round it led straight to the attention inside today’s AI. You’ll build one that learns its job in under a minute.
+
+## A date, written two ways
+
+A letter says “24 December 2026”. A computer usually wants 2026-12-24. The year comes first, and the name of the month has turned into a number. “5 May 1999” needs two zeros that weren’t there, 1999-05-05.
+
+(For real dates, you’d use a few lines of ordinary code. They make a good small translation, because you can check every answer.)
+
+[A recurrent network](/learn/deep-learning/recurrent-networks) gives you an output after every character it reads. That’s no use here. At the “2” of “24” it would have to write the first digit of the year, and it hasn’t seen the year yet. So read everything first, and only then start to write.
+
+## One reads, one writes
+
+<Drawing name="hero" />
+
+The reader is [a GRU](/learn/deep-learning/lstms), a recurrent network with gates. It goes through the 16 characters and says nothing. All we keep is its last note, 64 numbers. The writer is a second GRU. It starts with that note in its hands, and it never sees the letter.
+
+Colleagues will call the reader the *encoder* and the writer the *decoder*, so the whole thing is an <Term id="encoder-and-decoder">encoder-decoder</Term>. It’s the best-known kind of <Term id="sequence-to-sequence-model">sequence-to-sequence model</Term>, or seq2seq.
+
+<Drawing name="write" />
+
+The writer puts down one character, gets it back as its next input, and puts down the next. Something that works like that is called <Term id="autoregressive">autoregressive</Term>, and [chatbots write in the same way](/learn/ai/next-token-prediction). Ours always stops after ten characters. For sentences you’d add a sign that means “done”, and let the writer choose when to use it.
+
+## Build it
+
+First make every date from 1950 to 2049, both ways. Each tenth one is kept hidden for the test.
+
+```python file=dates.py
+import datetime
+import torch
+from torch import nn
+
+months = ("January February March April May June July August "
+          "September October November December").split()
+chars = "~ -0123456789" + "".join(sorted(set("".join(months))))
+
+def codes(texts):                  # blanks (~) go in front
+    return torch.tensor([[chars.index(c) for c in t.rjust(17, "~")]
+                         for t in texts])
+
+start = datetime.date(1950, 1, 1)
+days = [start + datetime.timedelta(n) for n in range(36525)]
+asked = codes([f"{d.day} {months[d.month - 1]} {d.year}"
+               for d in days])
+wanted = codes([d.isoformat() for d in days])[:, 7:]
+hidden = torch.arange(len(days)) % 10 == 9
+print(len(chars), "characters,", hidden.sum().item(), "hidden dates")
+```
+
+```output
+39 characters, 3652 hidden dates
+```
+
+The blanks go in front, so that the reader’s last note comes right after the last character. Now the two networks, with one table of letters for both.
+
+```python file=translator.py after=dates.py mark=10-11
+class Translator(nn.Module):
+    def __init__(self, size=64):
+        super().__init__()
+        self.letter = nn.Embedding(len(chars), 24)
+        self.reader = nn.GRU(24, size, batch_first=True)
+        self.writer = nn.GRU(24, size, batch_first=True)
+        self.score = nn.Linear(size, len(chars))
+
+    def forward(self, asked, so_far):
+        _, note = self.reader(self.letter(asked))
+        states, _ = self.writer(self.letter(so_far), note)
+        return self.score(states)
+
+    def write(self, asked):
+        _, note = self.reader(self.letter(asked))
+        last = torch.zeros(len(asked), 1, dtype=torch.long)
+        said = []
+        for _ in range(10):
+            state, note = self.writer(self.letter(last), note)
+            last = self.score(state).argmax(-1)
+            said.append(last)
+        return torch.cat(said, dim=1)
+```
+
+In the marked lines, the note goes from one to the other. The reader’s own outputs, the `_`, are thrown away. (`write` is what the drawing shows, ten times round.)
+
+## Show it the right answer so far
+
+In training, the writer gets things wrong all the time. Say it should write 2026, and its third character is a 1. What do you give it next?
+
+<Drawing name="force" />
+
+You give it the right one, whatever it said. So one slip doesn’t spoil the rest of the lesson, and all ten characters can be learned at once. It’s called <Term id="teacher-forcing">teacher forcing</Term>. In the code, `so_far` is the right answer, moved along by one place.
+
+```python file=train.py after=translator.py mark=4,10
+torch.manual_seed(0)
+torch.set_num_threads(1)      # quicker, for sums this small
+net, x, y = Translator(), asked[~hidden], wanted[~hidden]
+so_far = nn.functional.pad(y, (1, 0))[:, :-1]
+adam = torch.optim.AdamW(net.parameters(), lr=0.01)
+slower = torch.optim.lr_scheduler.CosineAnnealingLR(adam, 1000)
+for step in range(1000):
+    some = torch.randint(len(x), (128,))
+    guess = net(x[some], so_far[some]).transpose(1, 2)
+    adam.zero_grad()
+    nn.functional.cross_entropy(guess, y[some]).backward()
+    nn.utils.clip_grad_norm_(net.parameters(), 1)
+    adam.step()
+    slower.step()
+
+with torch.no_grad():
+    said = net.write(asked[hidden])
+right = (said == wanted[hidden]).all(dim=1).float().mean()
+print(f"{right:.1%} of the hidden dates right")
+```
+
+```output
+100.0% of the hidden dates right
+```
+
+It gets the dates it has never seen, each of them right to the last digit.
+
+```python file=use.py after=train.py
+def translate(text):
+    with torch.no_grad():
+        said = net.write(codes([text]))[0]
+    return "".join(chars[c] for c in said)
+
+for text in ["24 December 2026", "5 May 1999", "29 February 2024"]:
+    print(text, "->", translate(text))
+```
+
+```output
+24 December 2026 -> 2026-12-24
+5 May 1999 -> 1999-05-05
+29 February 2024 -> 2024-02-29
+```
+
+## The narrow place
+
+Everything the writer knows has to fit into 64 numbers. For one date that’s plenty. We gave the same model two dates to translate, then three, then four.
+
+<LineChart
+  label="Dates that come out right"
+  series={[
+    { name: "the writer can look back", data: [[1, 100], [2, 100], [3, 100], [4, 100]] },
+    { name: "only one note", data: [[1, 99], [2, 23], [3, 3], [4, 1]] },
+  ]}
+  x="dates in one text"
+  y="% right"
+  from={0}
+  to={100}
+  caption="The same 1,000 steps of training for each, and the average of three random starts."
+/>
+
+With two dates, it still gets about a quarter of them. With four, hardly any. (More practice helps. After 4,000 steps it could do two dates as well. But the more there is to carry, the longer that takes.)
+
+The other line has no bigger note. The reader leaves a note after *every* character, and none of them is thrown away. Before each character, the writer compares its own note with all of the reader’s, and takes a blend, mostly of the ones that fit.
+
+<Drawing name="all" />
+
+Here’s where it looked while it wrote our date.
+
+<Drawing name="look" />
+
+For the four digits of the year, it looked at the end of the letter. For the 12 it looked at two letters of “December”, and for the 24 at the 2 and the 4. Nobody told it which characters belong together. This looking back is <Term id="attention">attention</Term>. It was invented for exactly this, to help a translator with long sentences.
+
+## Where AI uses it
+
+Once the writer could look back at everything, people asked whether they still needed the recurrent part. They didn’t, and what’s left without it is [the transformer](/learn/nlp/transformer-block). Programs that translate, or write down what somebody says, are often still a reader and a writer. Whisper, OpenAI’s speech model, is one. Chatbots mostly make do with only the writer, and give it your question as the beginning of its own text.
+
+## Where it goes wrong
+
+Ours was trained on one way of writing dates, from 1950 to 2049. This is what it does with others.
+
+<DataTable
+  cols={["You give it", "It writes", "Should be"]}
+  rows={[
+    ["5 May 2150", "1950-05-05", "2150-05-05"],
+    ["14 July 1789", "1989-07-14", "1789-07-14"],
+    ["32 May 1999", "1999-05-02", "no such day"],
+    ["5 Mai 1999", "1999-06-04", "1999-05-05"],
+  ]}
+  caption="From our run. Yours may invent other dates."
+/>
+
+It never says “I don’t know”. Everything that comes out looks like a perfectly good date, even when it’s made up. A translator does the same with a sentence that’s unlike anything it was trained on.
+
+Teacher forcing has a price as well. In training, the writer only ever saw right beginnings. In use, it has to live with its own, and after a slip it’s somewhere it has never been. On short outputs like ours you hardly notice. The longer the text, the more it can wander.
+
+You’ve now read letters, words and dates in order. Numbers come in order too, one a day, and everybody would like to know the next one. How far ahead can you see?
+
+## Your turn
+
+<Try>
+Write down what goes into the writer at each of its ten steps in training, for the date 5 May 1999. And what should come out?
+
+<Answer>
+What should come out is 1999-05-05. What goes in is the same, one place later: **start, 1, 9, 9, 9, -, 0, 5, -, 0**. The last 5 never goes in, because there’s nothing left to write after it.
+</Answer>
+</Try>
+
+<Try>
+A friend writes the four digits of the year with a network that’s right 95% of the time for each digit, if everything before it was right. How often is the whole year right? How often would 20 characters in a row be?
+
+<Answer>
+0.95 four times over is 0.95⁴, about **81%**. For 20 characters it’s 0.95²⁰, about **36%**. That’s why long outputs need very sure steps.
+</Answer>
+</Try>
+
+<Try>
+Somebody wants to use our model on texts with the date somewhere in the middle: “We’ll meet on 24 December 2026 at the station.” What has to change? Would you look back or not?
+
+<Answer>
+The **training examples**: they need sentences with a date in them, with other words around it, and with every character that can turn up. The first grid has to be wider. The output stays at ten characters. **Yes, look back**: the note would be full of the station by the end, and the writer only needs the date.
+</Answer>
+</Try>

@@ -1,0 +1,197 @@
+export const meta = {
+  slug: "contrastive-learning",
+  title: "Contrastive learning",
+  line: "Learning what belongs together by pulling pairs close and pushing everything else apart.",
+  picture: "Pictures and words on one map. The picture of a house lies next to “house”, and far from “cup” and “car”.",
+  words: ["contrastive-learning", "temperature", "zero-shot", "batch"],
+  seo: "Contrastive learning explained, with a tiny CLIP in PyTorch",
+  description: "Teach a network which picture goes with which caption, then search pictures by typing words. Contrastive learning and CLIP, by hand and in PyTorch.",
+  question: "What is contrastive learning, and how does CLIP use it?",
+  answer:
+    "A network is shown pairs that belong together, such as a picture and its caption. It learns to give the two halves of a pair similar numbers, and to keep everything else apart. CLIP did that with 400 million pictures and captions, so pictures and words share one space, and you can search photos by typing.",
+  learn: [
+    "work out the loss for one row by hand",
+    "build a small search for pictures by words",
+    "say why the wrong partners matter as much as the right one",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "lilac", title: "Pairs", kicker: "contrastive learning" },
+};
+
+**Contrastive learning** teaches a network what belongs together. It’s shown pairs, such as a picture and its caption. It learns to put the two halves of a pair close to each other, and everything else further away.
+
+That’s how you can type “dog on a beach” and find a photo that nobody ever labelled. It’s also behind most [search by meaning](/learn/nlp/embeddings), and a part of nearly every program that makes pictures from words. You’ll build a small one here, and ask it for something it has never seen.
+
+<Drawing name="hero" />
+
+## Find your partner
+
+At a party, half of the guests get a picture pinned to their coat, and the other half get a word. When the music stops, everybody has to stand next to their partner. The house looks for “house”, and stays away from “cup”, “car” and “tree”.
+
+Now say how well each picture fits each word, with a score. (We’ve made these up.)
+
+<Drawing name="party" />
+
+In a network, every guest is [a list of numbers](/learn/nlp/embeddings), all of the same length. The score of two guests is their [dot product](/learn/maths/dot-products), so it’s high if they point the same way.
+
+## A question with four answers
+
+Take the first row. The house has four words to choose from, and one of them is right. That’s [a choice between kinds](/learn/deep-learning/loss), and you know what to do with it: softmax, and then cross-entropy.
+
+*e*³ is 20.1, *e* is 2.7 and *e*⁰ is 1, twice. Together that’s 24.8, and 20.1 of it is 81%.
+
+<Drawing name="row" />
+
+The loss of this row is −ln 0.81 = 0.21. To bring it down, the network can move the house closer to “house”, or further away from the other three. Training does both. Then every word looks for its picture in the same way, down the columns, and the loss is the average of all eight.
+
+This is <Term id="contrastive-learning">contrastive learning</Term>. Nobody said what a house is. The network only heard who came with whom.
+
+## Digits and captions
+
+You know scikit-learn’s [1,797 handwritten digits](/learn/deep-learning/autoencoders), 8 squares by 8. We give each a caption of two words. If it has more ink than is usual for that digit, it’s “thick”, and if not, “thin”.
+
+And we play a trick. Every thick seven is taken out of the training pictures, so the network never sees one, and never reads those two words together.
+
+```python file=pairs.py mark=19-22
+import torch
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+
+digits = load_digits()
+ink = torch.tensor(digits.data, dtype=torch.float32) / 16
+digit = torch.tensor(digits.target)
+usual = torch.stack([ink[digit == d].sum(dim=1).median()
+                     for d in range(10)])
+thick = (ink.sum(dim=1) > usual[digit]).long()
+
+words = ("zero one two three four five six seven eight nine "
+         "thin thick").split()
+caption = torch.stack([10 + thick, digit], dim=1)  # two words
+print("the first three:", [" ".join(words[w] for w in c)
+                           for c in caption[:3]])
+
+never = (thick == 1) & (digit == 7)     # keep back "thick seven"
+seen, hidden = train_test_split(
+    torch.arange(1797), test_size=500, random_state=0)
+seen = seen[~never[seen]]
+```
+
+```output
+the first three: ['thin zero', 'thick one', 'thick two']
+```
+
+A picture and two words can’t go through the same network. So there are two of them, and all they have in common is the length of the list they give back.
+
+<Drawing name="towers" />
+
+```python file=party.py after=pairs.py mark=22-24
+import torch.nn.functional as F
+from torch import nn
+
+torch.manual_seed(0)
+eye = nn.Sequential(nn.Linear(64, 128), nn.ReLU(),
+                    nn.Linear(128, 16))
+reader = nn.EmbeddingBag(12, 16, mode="sum")  # adds up its words
+adam = torch.optim.Adam([*eye.parameters(), *reader.parameters()],
+                        lr=0.003)
+
+def place(x):
+    return F.normalize(x, dim=1)                # length 1
+
+partner = torch.arange(50)              # 0 with 0, 1 with 1 ...
+for party in range(1000):
+    who = seen[torch.randint(len(seen), (50,))]
+    pictures = place(eye(ink[who]))
+    captions = place(reader(caption[who]))
+    scores = 10 * pictures @ captions.T         # 50 by 50
+    loss = (F.cross_entropy(scores, partner)
+            + F.cross_entropy(scores.T, partner)) / 2
+    adam.zero_grad()
+    loss.backward()
+    adam.step()
+```
+
+The marked lines are the party: the scores of 50 pictures with 50 captions, and the loss along the rows and down the columns. The 10 makes the scores bigger before the softmax, because two lists of length 1 never score more than 1. That 10 is one divided by the <Term id="temperature">temperature</Term>, which you know from [Sampling](/learn/ai/sampling).
+
+## Search with words
+
+Now type something, and take the hidden pictures that lie closest.
+
+```python file=search.py after=party.py
+def search(text, n=5):
+    asked = torch.tensor([[words.index(w) for w in text.split()]])
+    alike = place(eye(ink[hidden])) @ place(reader(asked))[0]
+    return hidden[alike.topk(n).indices]
+
+for text in ["thin three", "thick seven"]:
+    found = search(text)
+    print(f"{text}:", ", ".join(
+        " ".join(words[w] for w in caption[i]) for i in found))
+```
+
+```output
+thin three: thin three, thin three, thin three, thin three, thin three
+thick seven: thick seven, thick seven, thick seven, thick nine, thick seven
+```
+
+It finds the thick sevens. It has seen thick ones and thin ones, and it has seen sevens, and it puts the two words together. Doing something without a single example of it is called <Term id="zero-shot">zero-shot</Term>.
+
+One try could be luck. So we did it 20 times, and hid four other combinations each time. Of the first five pictures it found for them, 93 in 100 were right. For combinations it had seen, it was 97.
+
+## Why you need the wrong partners
+
+What if you leave out the pushing, and only pull each picture towards its caption?
+
+<Drawing name="push" />
+
+There’s a very easy way to be close to your partner: everybody drifts to the same place. We tried it. Pictures of different digits came out 0.71 alike, where 1 is the same direction. With the pushing it’s −0.06. Out of 20 captions, the network then found the right one for 81 hidden pictures in 100, and with the pushing for 87.
+
+It helps to have several wrong partners, too. With 2 pairs at the party it was 72 in 100, with 10 it was 86, and with 50 it was 87, all after the same number of pictures. Real photos and sentences are far more varied than our digits, and that’s why people who train big ones use thousands of pairs in a <Term id="batch">batch</Term>.
+
+## Where AI uses it
+
+CLIP, from OpenAI, did this with 400 million pictures and their captions from the web. To name what’s in a photo, you write down some sentences, “a photo of a dog”, “a photo of a cat”, and see which is closest. You can add a new kind by typing it. Many image generators use a reader that was trained like this to turn your words into numbers.
+
+The pairs needn’t have words in them. A question and its answer are a pair, and that’s how models for semantic search are trained. And you can make pairs out of nothing.
+
+<Drawing name="crops" />
+
+## Where it goes wrong
+
+Sometimes the wrong partner is right. With 50 guests and 20 captions, there are always several “thin threes” at the party, and each is pushed away from the others’ caption, though it fits just as well. So our loss never came near 0, and that’s no fault in the program. If your data has many copies of the same thing, keep them out of each other’s batches.
+
+Our reader adds up its words, so “cat on a table” and “table on a cat” would be the same to it. CLIP does look at the order, and still gets such pairs wrong surprisingly often. It’s good at what’s in a picture, and poor at counting and at who does what to whom.
+
+And it learns whatever stands next to pictures on the web, with all its prejudices.
+
+Here everything came in twos. But most things in life are tied to many others, like people to their friends. What can a network learn from who knows whom?
+
+## Your turn
+
+<Try>
+A picture’s scores with three words are 2, 0 and 0, and the first word is its partner. What share does the partner get, and what’s the loss? (e² is about 7.4, and ln 0.79 is −0.24.)
+
+<Answer>
+7.4 ÷ (7.4 + 1 + 1) = 7.4 ÷ 9.4, or about **79%**. The loss is −ln 0.79 = **0.24**.
+</Answer>
+</Try>
+
+<Try>
+There are 100 pairs in a batch. How many scores does the network work out? How many wrong words does each picture have to stay away from?
+
+<Answer>
+100 × 100 = **10,000** scores. Each picture has 1 partner and **99** wrong ones.
+</Answer>
+</Try>
+
+<Try>
+A shop trains a network on photos of its products and their descriptions. The same white T-shirt is in there 40 times, once for each size and cut, with nearly the same words. The search for T-shirts turns out strangely bad. What might have happened, and what would you change?
+
+<Answer>
+Several of the T-shirts meet **in the same batch**, and each is pushed away from the others’ descriptions, although they fit. The network learns to tell apart things that are the same. **Put at most one of them in a batch**, or count all matching descriptions as right.
+</Answer>
+</Try>

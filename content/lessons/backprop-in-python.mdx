@@ -1,192 +1,221 @@
 export const meta = {
   slug: "backprop-in-python",
   title: "Backprop in Python",
-  line: "Numbers that remember how they were made, so you can go back up from the answer.",
-  picture: "3 apples at 2 each make 6, and 1 bread at 4 makes 4. The arrows go from the total, 10, back to the two lines it came from.",
-  words: ["backpropagation", "autograd", "gradient", "computation-graph", "topological-order", "gradient-check", "learning-rate"],
-  seo: "Write backpropagation from scratch in Python",
-  description:
-    "Build a number that remembers its own history, send gradients back through it, check them against a pencil, and train a small model.",
-  question: "Can you write backpropagation yourself, with no library to help?",
+  line: "Numbers that remember how they were made, so that slopes can find their way back.",
+  picture: "A 2 times a 5 makes a 10, and the 10 keeps a thread to both. When a 2 comes back to it, it passes on 10 and 4.",
+  words: ["computation-graph", "topological-order", "autograd", "gradient-check"],
+  seo: "Backpropagation from scratch in Python, in 30 lines",
+  description: "Build a number that remembers what it was made from, walk that record back from the loss, check it against PyTorch and train a small network with it.",
+  question: "How do you write backpropagation from scratch in Python?",
   answer:
-    "Yes, in about 35 lines. Make a number that remembers which numbers it was made from and the slope of each. Then start at the loss, walk that record backwards, and at each step multiply the gradient by the slope and add it to whatever it came from.",
+    "Make a kind of number that keeps a note of what it was made from and the slope of each part. Then start at the loss and go through those notes backwards. At each one, multiply the slope by the gradient that has arrived and add it to the number it came from. About 30 lines will do.",
   learn: [
-    "build a number that remembers its own history",
-    "write the backward pass in twelve lines",
-    "train something with code you wrote from nothing",
+    "build a number that remembers how it was made",
+    "write the way back in fifteen lines",
+    "find out why a weight has no gradient",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 6,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "branch", tone: "sky", title: "Backprop", kicker: "35 lines, no library" },
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "sky", title: "Backprop", kicker: "thirty lines, no library" },
 };
 
-About 35 lines of plain Python are enough to write **backpropagation** yourself. You make a kind of number that remembers what it was made from, then walk that record back from the loss. The part of PyTorch that does this job is called **autograd**, and yours will give the same answers.
+About thirty lines of plain Python can do what you did [by hand in the last lesson](/learn/deep-learning/backpropagation), and they can do it for any sum made of adding, multiplying and ReLUs. You build a kind of number that remembers what it was made from. Then you follow that record back from the loss.
 
-## Make a number that remembers where it came from
+PyTorch does it the same way, only much faster. Once you’ve written it yourself, you know what its `backward()` really does, and where to look when a weight gets no gradient.
 
-An ordinary number forgets. Work out 2 × 6 and you get a 12 that has no idea it was ever a 2 and a 6. To send [gradients](/learn/deep-learning/backpropagation) backwards, every number has to keep a note of what made it, and how steep it was for each of them.
+<Drawing name="hero" />
 
-```python file=num.py mark=16-17
-import math
+## A number that remembers
 
+Work out 2 × 5 in Python, and you get a 10 that has no idea it was ever a 2 and a 5. It’s a bill that only shows the total. To send anything back, a number has to keep the whole receipt: what it was made from, and the slope for each part.
+
+```python file=num.py mark=12-13
 class Num:
-    def __init__(self, value, came_from=()):
+    def __init__(self, value, made_from=()):
         self.value = value
-        self.came_from = came_from   # pairs: (number, slope)
-        self.grad = 0.0
+        self.made_from = made_from   # pairs: a number, its slope
+        self.grad = 0
 
     def __add__(self, other):
         return Num(self.value + other.value,
                    [(self, 1), (other, 1)])
 
-    # raise one side by a bit, and the answer rises by
-    # that bit times the other side
     def __mul__(self, other):
         return Num(self.value * other.value,
                    [(self, other.value), (other, self.value)])
 
-    def exp(self):
-        e = math.exp(self.value)
-        return Num(e, [(self, e)])
-
-    def log(self):
-        v = self.value
-        return Num(math.log(v), [(self, 1 / v)])
+    def relu(self):
+        on = int(self.value > 0)
+        return Num(self.value * on, [(self, on)])
 ```
 
-`__add__` and `__mul__` are what Python runs when you write `+` and `*`. So `Num(2) * Num(6)` gives you a 12 with two notes attached: the 2, with a slope of 6, and the 6, with a slope of 2. The marked lines do that. Adding passes any change straight on, so its slope is 1. The slopes for `exp` and `log` are in the table in [Derivative rules](/learn/maths/derivative-rules).
+`__add__` and `__mul__` are what Python runs when it meets a `+` or a `*`. So `Num(2) * Num(5)` makes a 10 with two notes on it: the 2 with a slope of 5, and the 5 with a slope of 2. The marked lines write them.
 
-From now on a sum looks like a sum and leaves a trail behind it, called the **computation graph**.
+<Drawing name="kinds" />
 
-## Write the backward pass in twelve lines
+You can check those slopes in your head. Raise the 2 a little, and the 10 goes up 5 times as much. In a sum, whatever you add to one part arrives in the total, so the slope is 1. And a ReLU has a slope of 1 above 0, and of 0 below. For any other kind of sum you’d add a method with its slope, as in the last exercise.
 
-There are two rules. When gradients reach a number from several places, they add up. And a number can’t pass its gradient on until all of it has arrived, because what it passes on depends on the total.
+## The trail behind the loss
 
-```python file=back.py mark=12
-def backward(end):
-    order = []
+Now write the banana network with these numbers. Every result keeps its notes, so a trail forms by itself.
+
+<Drawing name="trail" />
+
+It’s the network from the last lesson, with each small sum drawn apart. This is called the <Term id="computation-graph">computation graph</Term>. Nobody has to draw it up beforehand. It grows while the sums are done, so if your code has an `if` or a loop in it, the graph holds what really happened this time.
+
+## The way back
+
+Two rules are left. A number can’t pass anything on until everything that’s coming to it has arrived. And when things arrive from several places, they add up.
+
+For the first rule, put the numbers in a line so that each one comes after everything it was made from. That’s called a <Term id="topological-order">topological order</Term>. Then start from the far end. Here are the last ten numbers of the line for our network.
+
+<Drawing name="order" />
+
+```python file=back.py mark=15
+def backward(loss):
+    order, seen = [], set()
+
     def visit(num):
-        if num not in order:
-            for parent, _ in num.came_from:
-                visit(parent)
+        if num not in seen:
+            seen.add(num)
+            for part, slope in num.made_from:
+                visit(part)
             order.append(num)
-    visit(end)
-    end.grad = 1.0
+
+    visit(loss)
+    loss.grad = 1
     for num in reversed(order):
-        for parent, slope in num.came_from:
-            parent.grad += num.grad * slope
+        for part, slope in num.made_from:
+            part.grad += num.grad * slope
 ```
 
-`visit` lines the numbers up so that everything comes after what it was made from, which is called a **topological order**. Then we go through the line from the back, so a number that fed three sums has heard from all three before its turn comes. The last row is the [chain rule](/learn/maths/chain-rule), and it’s the only maths in there.
+`visit` lines up what a number was made from before it adds the number itself. The loss itself starts with a gradient of 1, because a change in the loss is a change in the loss, one for one. And the marked line is all the maths there is: what came back, times the slope.
 
-Here’s the four-dial network from [Backpropagation](/learn/deep-learning/backpropagation), the way this code sees it. Start at the bottom and go up.
+The second rule is the `+` in `+=`. The loss is error × error, so the same error is in it twice. It gets a 1 each time.
 
-<Blocks
-  label="The trail behind one loss"
-  parts={[
-    [{ name: "a = 3", note: "Gradient 24. It gets 12 from below, times the 2 it was multiplied by. This is a dial, or parameter, so this is where the trail ends." }, { name: "b = 1", note: "Gradient −12. It gets −6 from below, times the 2." }],
-    [{ name: "a × 2 = 6", note: "Gradient 12: 6 from below, times c, which is 2. And c is next to it in the same sum, so c gets 6 × 6 = 36." }, { name: "b × 2 = 2", note: "Gradient −6: 6 from below, times d, which is −1. And d gets 6 × 2 = 12." }],
-    [{ name: "× c = 12", note: "Gradient 6. Adding has a slope of 1, so it all comes through." }, { name: "× d = −2", note: "Gradient 6 as well. Both sides of a plus get the full amount." }],
-    { name: "add them: 10", note: "Gradient 6. Taking 7 away doesn’t change the slope." },
-    { name: "take away 7: 3", note: "Gradient 6. The error is used twice in “error × error”, so it’s sent 3 and then another 3." },
-    { name: "times itself: 9", note: "This is the loss. Its gradient is 1, because raising the loss by a bit raises the loss by that bit.", key: true },
-  ]}
-  open={8}
-  caption="Tap the parts from the bottom to the top to go the way the code goes."
-/>
+<Drawing name="twice" />
 
-The `+=` in the marked line is easy to get wrong. In error × error the same number is used twice, so it’s sent a 3 and then another 3, and it should end up with 6. Write `=` and the second 3 replaces the first. Every slope behind it would be half what it should be, and nothing would tell you.
+Write a plain `=`, and the second 1 replaces the first. The error ends up with 1 in place of 2, and all six slopes behind it are half of what they should be. The program runs, and nothing warns you.
 
-## Check it against pencil and paper
+## The same numbers as PyTorch
 
-A bug like that only shows up if you compare. This runs the network backwards, then nudges each dial and works the slope out the slow way.
-
-```python file=check.py mark=12
+```python file=check.py mark=5-8
+import torch
 from num import Num
 from back import backward
 
-def network(dials):
-    a, b, c, d = dials
-    out = c * (a * Num(2)) + d * (b * Num(2))
-    error = out + Num(-7)
-    return error * error
+def taste(w, yellow, spots):
+    a = (w[0] * yellow + w[1] * spots).relu()
+    b = (w[2] * yellow + w[3] * spots).relu()
+    return w[4] * a + w[5] * b
 
-start = [3, 1, 2, -1]
-dials = [Num(v) for v in start]
-backward(network(dials))
+start = [1., -1., -1., 4., 2., -1.]
+ours = [Num(v) for v in start]
+error = taste(ours, Num(7), Num(2)) + Num(-8)
+backward(error * error)
+print([w.grad for w in ours])
 
-for i in range(4):
-    moved = [Num(v) for v in start]
-    moved[i].value += 1e-6
-    rise = network(moved).value - 9
-    print(f"{dials[i].grad:.0f}, by nudging {rise / 1e-6:.0f}")
+theirs = [torch.tensor(v, requires_grad=True) for v in start]
+error = taste(theirs, 7, 2) - 8
+(error * error).backward()
+print([w.grad.item() for w in theirs])
 ```
 
 ```output
-24, by nudging 24
--12, by nudging -12
-36, by nudging 36
-12, by nudging 12
+[28.0, 8.0, -14.0, -4.0, 10.0, 2.0]
+[28.0, 8.0, -14.0, -4.0, 10.0, 2.0]
 ```
 
-They’re the same 24, −12, 36 and 12 we got by hand, and the nudges agree. Comparing the two is called a **gradient check**. Do one whenever you write a slope yourself.
+The first line is ours, and it’s what you got by hand. The second is PyTorch’s. The same `taste`, the marked lines, works for both, because PyTorch’s numbers keep notes as well. That part of it is called <Term id="autograd">autograd</Term>.
 
-## Train a small model with your own code
+With no PyTorch at hand, you can still check a slope by nudging. Raise the first weight by 0.001, then lower it by 0.001. The two losses are 1.028196 and 0.972196. They’re 0.056 apart for a change of 0.002, and that’s 28. It’s called a <Term id="gradient-check">gradient check</Term>, and it’s worth doing whenever you write a slope yourself.
 
-Our small model learns to write names from a list of [1,280 dinosaur names](/lessons/dinosaurs.txt). Save the list next to your code. Here the model learns one thing from it, which letter comes after a U.
+## Teach it six bananas
 
-Every letter starts with a score of zero, so the model knows nothing. The loss is the average [surprise](/learn/deep-learning/loss) at the letter that really came next. With softmax written out, one surprise is the log of the total (*e* to the power of each score, added up), take away the right letter’s score. Our four kinds of sum can do that.
+Here are six bananas and what you thought of them, from a hard green one to one that’s covered in spots. (We made these up.)
 
-```python file=learn.py mark=20-22
-from collections import Counter
-from num import Num
-from back import backward
+```python file=learn.py after=check.py mark=13-16
+bananas = [(3, 0, 2), (5, 1, 6), (7, 2, 8),
+           (8, 1, 9), (9, 6, 4), (9, 9, 1)]
+w = [Num(v) for v in start]
 
-names = open("dinosaurs.txt").read().split()
-text = "." + ".".join(names) + "."
-after = Counter(b for a, b in zip(text, text[1:]) if a == "u")
-count = sum(after.values())
-scores = {c: Num(0.0) for c in after}
-
-for step in range(201):
-    total = Num(0.0)
-    for s in scores.values():
-        total = total + s.exp()
-    loss = total.log()
-    for c, s in scores.items():
-        loss = loss + s * Num(-after[c] / count)
-    if step % 50 == 0:
-        print(step, f"{loss.value:.3f}")
+for step in range(1001):
+    loss = Num(0)
+    for yellow, spots, you_say in bananas:
+        guess = taste(w, Num(yellow), Num(spots))
+        error = guess + Num(-you_say)
+        loss = loss + error * error * Num(1 / 6)
+    if step in (0, 1, 10, 100, 1000):
+        print(step, round(loss.value, 2))
     backward(loss)
-    for s in scores.values():
-        s.value, s.grad = s.value - 2 * s.grad, 0.0
-
-for c in "srn":
-    print(c, f"{scores[c].exp().value / total.value:.1%}")
+    for x in w:
+        x.value -= 0.001 * x.grad
+        x.grad = 0
 ```
 
 ```output
-0 3.296
-50 1.564
-100 1.553
-150 1.550
-200 1.548
-s 44.2%
-r 37.6%
-n 2.0%
+0 166.5
+1 62.15
+10 4.37
+100 0.86
+1000 0.56
 ```
 
-The marked lines are the training. Go back, move each score by 2 times its gradient the other way, then set the gradient to 0, or the next one would be added to it. That 2 is the **learning rate**.
+The marked lines are the learning. Find the slopes, move each weight by a thousandth of its slope the other way, and set the gradient back to 0. Without that last line, the `+=` would add the next one to it.
 
-The loss starts at 3.296, a pure guess between 27 symbols, and the model ends up giving S 44.2% and R 37.6%. That’s exactly what you get by [counting every U](/learn/maths/probability). The code does count the letters once, to work out the average loss without 1,602 separate sums. The scores never see those counts. All they’re ever told is which way to move.
+<Drawing name="six" />
 
-## Find the same trail inside PyTorch
+At first it guessed −27 for the one with the most spots. Now all six guesses are within a point and a half of yours, and nobody told it anything but how wrong it was.
 
-PyTorch works this way too. Print a number it has worked out and you’ll see something like `grad_fn=<MulBackward0>` next to it. That’s its note about where the number came from. What the rest of the library buys you is speed: it handles whole grids of numbers at a time, on a graphics card, where ours does them one by one.
+## What PyTorch adds
 
-When a PyTorch model won’t learn, look at that note first. Print the loss. If there’s no `grad_fn` beside it, `backward` will stop with an error. If there is one, the trail can still be cut further back, and nothing tells you. Run `backward` and look for parameters whose `.grad` is still `None`, because those will never change. The usual cause is a `.item()`, a `.detach()` or a trip through NumPy in the middle of the sum. All three hand you back a plain number with no memory.
+Speed, mostly. Ours keeps a note for every single multiplication. PyTorch keeps one for a whole [matrix](/learn/deep-learning/layer-of-neurons). For a layer of 64 neurons with 64 inputs, there and back, ours took 9 thousandths of a second on our computer, and PyTorch was more than a hundred times as fast.
 
-Our `Num` holds one value, so one slope for each parent is enough. A layer takes in hundreds of numbers and gives out hundreds, and any of them can depend on any other. A step like that needs a slope for every pair.
+Its notes are easy to see. Print a result, and you get something like `tensor(9., grad_fn=<AddBackward0>)`. The last part says that it was made by adding.
+
+## Where it goes wrong
+
+A trail can be cut. `.item()`, `.detach()` and a trip through NumPy all give you back a plain number with no memory.
+
+<Drawing name="cut" />
+
+If the loss has no trail at all, `backward` stops with an error. If the cut is further back, nothing tells you. The loss may even go down, because the weights after the cut still learn. So after the first `backward`, look for weights whose `.grad` is still `None`.
+
+Ours has a limit of its own. `visit` calls itself for every number further back, and Python stops that after about a thousand. A loss that adds up 1,000 bananas one by one is already too long for it.
+
+You took a thousandth of each slope, because we said so. What would a hundredth have done?
+
+## Your turn
+
+<Try>
+What’s the value of `Num(3) * Num(4) + Num(5)`? After `backward`, what gradient does each of the three have?
+
+<Answer>
+The value is 3 × 4 + 5 = **17**. Adding passes a 1 on to both the 12 and the 5. The 3 then gets 1 × 4 = **4**, the 4 gets 1 × 3 = **3**, and the 5 has **1**.
+</Answer>
+</Try>
+
+<Try>
+`x = Num(3)` and `y = x * x + x`. What gradient does x get? What would it be with `=` in place of `+=`?
+
+<Answer>
+x is used three times. The product sends it 3 and 3, and the sum sends it 1, so it gets **7**. (Check with the rules: the slope of x² + x is 2x + 1, which is 7.) With `=` only the last one would be left. The product’s turn comes after the sum’s, so that’s a **3**.
+</Answer>
+</Try>
+
+<Try>
+We had to write `+ Num(-8)`, because `Num` can’t take away. Write a `__sub__` that does. Which slopes does it need?
+
+<Answer>
+Raise the second number, and the result goes down by as much, so its slope is **−1**. Put this into the class:
+
+```python
+def __sub__(self, other):
+    return Num(self.value - other.value,
+               [(self, 1), (other, -1)])
+```
+</Answer>
+</Try>

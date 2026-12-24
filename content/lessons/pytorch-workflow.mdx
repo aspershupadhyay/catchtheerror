@@ -1,228 +1,304 @@
 export const meta = {
   slug: "pytorch-workflow",
   title: "A full PyTorch project",
-  line: "Every part of a small AI project, from raw data to a model somebody can use.",
-  picture: "A bike-hire shop has counts from past days. A model practises on them, then says about 40 bikes for tomorrow.",
-  words: ["pytorch-workflow", "training-data", "validation-set", "training-loop", "batch", "epoch", "overfitting", "early-stopping"],
-  seo: "Build a complete PyTorch project, from data to results",
-  description:
-    "Four short files take you from a list of names to a trained network that writes new ones. Copy them, then change them for your own data.",
-  question: "What does tensor code look like from raw data to an answer?",
+  line: "Every part of a small project, from a file of measurements to a program somebody can use.",
+  picture: "A file of 344 penguins goes in at one end. At the other, you type in four measurements and get the name of the bird.",
+  words: ["module", "standardisation", "validation-set", "epoch", "early-stopping", "test-set", "pytorch-workflow"],
+  seo: "A complete PyTorch project for beginners, step by step",
+  description: "Seven short files take you from a table of penguins to a program that names a bird from four measurements: data, network, training, test and use.",
+  question: "What are the parts of a complete PyTorch project?",
   answer:
-    "Turn the raw data into numbers and hide some of it. Describe the network. Then loop: take a batch, guess, measure the loss, go backwards, take a step, and check the hidden part now and then. Save it, load it somewhere else and use it.",
+    "Turn the raw data into tensors and hide part of it. Describe the network. Check the whole machine on a few examples. Train it in a loop, watch the loss on held-back examples and save the best copy. Test it once on examples it has never met, and then load it in a small program that people can use.",
   learn: [
-    "lay out a small AI project so that each file has one job",
-    "train, save, load and use a network of your own",
-    "test the whole machine on one batch before you trust it",
+    "lay out a small project so that each file has one job",
+    "train, save, test and use a network of your own",
+    "find a broken project on twenty examples, before you train it",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "route", tone: "lilac", title: "text to names", kicker: "one whole program, four files" },
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "lilac", title: "Name that bird", kicker: "one evening, seven small files" },
 };
 
-A **PyTorch workflow** has the same parts whatever you’re building: data, a network, a training loop, and a program that uses the result. Here’s one complete and small enough to read in a sitting. A list of dinosaur names goes in, a network with 3,571 parameters trains in seconds on an ordinary computer, and new names come out.
+A **PyTorch project** has the same few parts whatever it’s about: data, a network, a loop that trains it, a test, and a small program that somebody can use. Tonight you’ll build all of them, and at the end you’ll have something to show.
 
-## Give each file one job
+You type in four measurements of a penguin, and it tells you which kind of penguin that is and how sure it is. The training takes seconds on an ordinary computer.
 
-<Blocks
-  label="The whole program"
-  parts={[
-    { name: "dinosaurs.txt", note: "1,280 names, one to a line. That’s everything we have." },
-    { name: "data.py", note: "Letters become numbers. Each example is three letters and the one that comes next. A tenth of the names are put away and never trained on." },
-    { name: "a batch of 256", note: "Picked at random, a new handful every step." },
-    { name: "model.py", note: "Three letters go in, 27 scores come out. It’s the shortest file." },
-    { name: "the loss", note: "How surprised it was by the letter that really came next, averaged over the batch.", key: true },
-    { name: "backward and step", note: "Which way should each of the 3,571 numbers move? Move them a little." },
-    { name: "write.py", note: "Load the saved numbers and let it write. This is the part that anybody else will ever see." },
-  ]}
-  loop={{ from: 2, to: 5, says: "2,000 times" }}
-  open={2}
-  caption="The loop in the middle is train.py. Swap the names for photos or prices and the picture stays the same."
-/>
+<Drawing name="hero" />
 
-To follow along, save [dinosaurs.txt](/lessons/dinosaurs.txt) and the four files in one folder. The names are from the Paleobiology Database.
+Make a new folder. Put [penguins.csv](/lessons/penguins.csv) in it (Palmer Station LTER and K. Gorman, CC0), and run `pip install torch pandas scikit-learn`. Then save each box below under the name on it.
 
-## Turn the data into tensors, and hide some of it
+## What goes in, and what comes out
 
-If you copy one file, copy this one. The `hidden` line puts every tenth name away before anything else happens, and that’s what makes every later number mean something. At work, `seen` is called the **training set** and `hidden` the **validation set**.
+Start with the network: four measurements go in, and a score for each of three kinds comes out.
 
-```python file=data.py mark=18
+<Drawing name="net" />
+
+```python file=model.py mark=15
 import torch
+from torch import nn
 
-torch.set_num_threads(1)  # quicker, for grids this small
+kinds = ["Adelie", "Chinstrap", "Gentoo"]
 
-letters = ".abcdefghijklmnopqrstuvwxyz"
-names = open("dinosaurs.txt").read().split()
+class Namer(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.register_buffer("mean", torch.zeros(4))
+        self.register_buffer("spread", torch.ones(4))
+        self.layers = nn.Sequential(
+            nn.Linear(4, 16), nn.ReLU(), nn.Linear(16, 3))
 
-def examples(some):
-    before, after = [], []
-    for name in some:
-        text = [0, 0, 0] + [letters.index(c) for c in name + "."]
-        for i in range(3, len(text)):
-            before.append(text[i - 3:i])
-            after.append(text[i])
-    return torch.tensor(before), torch.tensor(after)
+    def forward(self, x):
+        return self.layers((x - self.mean) / self.spread)
 
-seen = examples([n for i, n in enumerate(names) if i % 10 != 9])
-hidden = examples(names[9::10])
+def load():
+    model = Namer()
+    model.load_state_dict(torch.load("namer.pt"))
+    return model.eval()
+```
 
-if __name__ == "__main__":  # only when you run this file itself
-    print(seen[0].shape, hidden[0].shape)
-    print(names[0], seen[0][:3].tolist(), seen[1][:3].tolist())
+Anything bigger than a chain of layers is written like this, as a class based on `nn.Module`. A <Term id="module">module</Term> keeps its numbers together with the sums that use them: `__init__` makes the parts, and `forward` says what happens to `x`. The names of the kinds stand here too, because whoever uses the network needs them in the same order.
+
+The marked line puts the measurements [on one scale](/learn/machine-learning/features), which is called <Term id="standardisation">standardisation</Term>. Without it the grams drown out everything else.
+
+<Drawing name="scale" />
+
+Whoever uses the network later has to scale a bird with exactly the same averages. That’s easily forgotten, so they live inside the network. A *buffer* is a tensor that’s saved with the weights and that training leaves alone.
+
+## Birds into tensors
+
+You know these birds from [Machine learning](/learn/machine-learning/training-and-test-data). There are 344 in the file, and `dropna` leaves out the 11 with a gap. Nine of those only lack the sex, which we don’t use, so in a project of your own you’d keep them. We drop them so that our score can be compared with the ones you’ve seen.
+
+```python file=data.py mark=9-12
+import pandas as pd
+import torch
+from sklearn.model_selection import train_test_split
+from model import kinds
+
+columns = ["bill_length", "bill_depth", "flipper", "weight"]
+
+birds = pd.read_csv("penguins.csv").dropna()
+rest, test = train_test_split(birds, test_size=0.25,
+    random_state=0, stratify=birds["species"])
+train, val = train_test_split(rest, test_size=50,
+    random_state=0, stratify=rest["species"])
+
+def tensors(some):
+    x = torch.tensor(some[columns].values, dtype=torch.float32)
+    y = torch.tensor([kinds.index(k) for k in some["species"]])
+    return x, y
+```
+
+Three piles, because you’ll be watching one while you train. The network never learns from those 50, but you use them to choose, so they’re a <Term id="validation-set">validation set</Term>. The 84 for the end are the same 84 that the simple models were tested on.
+
+<Drawing name="split" />
+
+Now look at one example with your own eyes. Nothing later will tell you that the columns were in the wrong order.
+
+```python file=look.py
+from data import kinds, tensors, test, train, val
+
+print(len(train), len(val), len(test))
+x, y = tensors(train)
+print(x.shape, y.shape)
+print(x[0], kinds[y[0]])
 ```
 
 ```output
-torch.Size([14451, 3]) torch.Size([1602, 3])
-aardonyx [[0, 0, 0], [0, 0, 1], [0, 1, 1]] [1, 1, 18]
+199 50 84
+torch.Size([199, 4]) torch.Size([199])
+tensor([  45.4000,   14.6000,  211.0000, 4800.0000]) Gentoo
 ```
 
-Always print one example and read it. *Aardonyx* starts with nothing, nothing, nothing, then an A. After one A comes another. After two comes R, which is 18. That’s right.
+A bill of 45.4 by 14.6 millimetres, a flipper of 211, and 4,800 grams: that looks like a Gentoo.
 
-## Describe the network, then train it
+## Twenty birds first
 
-The network is the shortest file. Each comment is the shape that comes out of that line.
+Before you train, see whether the whole machine can learn 20 birds by heart. If it can’t, there’s a bug, and more birds won’t mend it.
 
-```python file=model.py
-from torch import nn
-
-def make():
-    return nn.Sequential(
-        nn.Embedding(27, 8),  # (batch, 3, 8)
-        nn.Flatten(),         # (batch, 24)
-        nn.Linear(24, 64),    # (batch, 64)
-        nn.Tanh(),
-        nn.Linear(64, 27),    # (batch, 27)
-    )
-```
-
-In the training loop, five lines do the work: pick a batch, guess and measure, clear the old gradients, go back, step. Everything around them is for looking. `AdamW` is the [optimizer](/learn/deep-learning/optimizers), the part that decides how far each parameter moves.
-
-```python file=train.py mark=17-21
+```python file=check.py
 import torch
-import torch.nn.functional as F
-from data import seen, hidden
-from model import make
+from torch.nn.functional import cross_entropy
+from data import tensors, train
+from model import Namer
 
-torch.manual_seed(42)
-model = make()
+torch.manual_seed(0)
+x, y = tensors(train[:20])
+model = Namer()
+model.mean, model.spread = x.mean(0), x.std(0)
 adam = torch.optim.AdamW(model.parameters(), lr=0.01)
-slower = torch.optim.lr_scheduler.CosineAnnealingLR(adam, 2000)
-x, y = seen
 
-for step in range(2001):
-    if step % 500 == 0:
-        with torch.no_grad():
-            score = F.cross_entropy(model(hidden[0]), hidden[1])
-        print(step, f"{score:.2f}")
-    some = torch.randint(len(x), (256,))
-    loss = F.cross_entropy(model(x[some]), y[some])
+for step in range(201):
+    loss = cross_entropy(model(x), y)
+    if step % 50 == 0:
+        print(step, f"{loss.item():.3f}")
     adam.zero_grad()
     loss.backward()
     adam.step()
-    slower.step()
-
-torch.save(model.state_dict(), "names.pt")
 ```
 
 ```output
-0 3.34
-500 1.85
-1000 1.81
-1500 1.80
-2000 1.80
+0 1.069
+50 0.034
+100 0.007
+150 0.004
+200 0.002
 ```
 
-Every 500 steps it scores itself on the hidden names, with the recording turned off. The [loss](/learn/deep-learning/loss) there ends at 1.80, where the best that plain counting managed was 2.020. It got past that after about 125 steps, by which time it had been just over twice through the names. The rest of the run was for the last fifth of a point.
+From about 1.1, which is [a pure guess among three](/learn/deep-learning/loss), to almost nothing. Now break it on purpose. Write `model(x * 0)`, so that it can’t see the birds, and it gets stuck near 1.05. Plenty of bugs look like that: the program runs, and all it learns is which kind is common.
 
-`slower` shrinks the [learning rate](/learn/deep-learning/learning-rate) to nothing by the last step, so the network settles instead of rattling about. With other seeds we got between 1.79 and 1.82.
+## Train it
 
-The batch is what makes it fast. We timed one pass through all 14,451 examples, called an **epoch**, changing nothing but how many go through together.
-
-<Bars
-  label="One pass through the names, in seconds"
-  best="low"
-  rows={[
-    { label: "one at a time", value: 11.71 },
-    { label: "16 at a time", value: 0.71 },
-    { label: "256 at a time", value: 0.07 },
-  ]}
-  digits={2}
-  note="165 times faster, on the same processor, doing the same multiplications."
-  caption="Python spends its time setting up each call, so give each call more to do."
-/>
-
-## Tell learning from overfitting
-
-Watch both scores, the one on names it trains on and the one on names it has never seen.
-
-<LineChart
-  label="The run, checked every 50 steps"
-  series={[
-    { name: "names it has never seen", data: [[0, 3.335], [50, 2.179], [100, 2.053], [125, 2.016], [150, 1.99], [200, 1.982], [250, 1.956], [300, 1.907], [350, 1.895], [400, 1.886], [450, 1.879], [500, 1.85], [600, 1.86], [700, 1.842], [800, 1.828], [900, 1.825], [1000, 1.813], [1100, 1.809], [1200, 1.805], [1300, 1.804], [1400, 1.81], [1500, 1.803], [1600, 1.803], [1700, 1.799], [1800, 1.795], [1900, 1.796], [2000, 1.796]] },
-    { name: "names it trains on", data: [[0, 3.328], [50, 2.143], [100, 2.011], [125, 1.962], [150, 1.926], [200, 1.883], [250, 1.85], [300, 1.822], [350, 1.788], [400, 1.766], [450, 1.75], [500, 1.733], [600, 1.706], [700, 1.68], [800, 1.667], [900, 1.649], [1000, 1.64], [1100, 1.622], [1200, 1.613], [1300, 1.603], [1400, 1.595], [1500, 1.588], [1600, 1.585], [1700, 1.58], [1800, 1.578], [1900, 1.577], [2000, 1.577]] },
-  ]}
-  x="training steps"
-  y="loss"
-  from={1.4}
-  to={3.4}
-  note={{ at: 125, text: "Past 2.020, the best that simple counting did" }}
-  caption="At step 500 the two scores are 0.12 apart. By step 2,000 it’s 0.22."
-/>
-
-Both fall, and the gap between them grows. The gap is what the network has learned about these particular names and can’t use on new ones, and that’s called **overfitting**. A little is normal. The sign to act on is the hidden score turning upwards while the other keeps falling: from there on it’s only memorising. Stop at the lowest point, which is called **early stopping**.
-
-If you only ever measured on the names it trained on, you’d report 1.58 and never know.
-
-## Load the saved network and use it
-
-This would normally be another program on another machine, weeks later. It knows nothing about the training. It needs the shape of the network, from `model.py`, and the file of numbers, which PyTorch calls a `state_dict`. The last line of `train.py` saved it.
-
-```python file=write.py mark=6
+```python file=train.py mark=17-18,22-25
 import torch
-from data import letters, names
-from model import make
+from torch.nn.functional import cross_entropy
+from data import tensors, train, val
+from model import Namer
 
-model = make()
-model.load_state_dict(torch.load("names.pt"))
+torch.manual_seed(0)
+x, y = tensors(train)
+x_val, y_val = tensors(val)
+model = Namer()
+model.mean, model.spread = x.mean(0), x.std(0)
+adam = torch.optim.AdamW(model.parameters(), lr=0.01)
+losses = []
 
-@torch.no_grad()
-def write():
-    before, name = [0, 0, 0], ""
-    while True:
-        scores = model(torch.tensor([before]))[0]
-        pick = torch.multinomial(scores.softmax(0), 1).item()
-        if pick == 0:
-            return name
-        name += letters[pick]
-        before = before[1:] + [pick]
-
-torch.manual_seed(4)
-new = [write() for _ in range(6)]
-print("\n".join(new))
-print(sum(name in names for name in new), "were in the file")
+for epoch in range(41):
+    with torch.no_grad():
+        losses.append(cross_entropy(model(x_val), y_val).item())
+    if losses[-1] == min(losses):
+        torch.save(model.state_dict(), "namer.pt")
+    if epoch % 10 == 0:
+        print(epoch, f"{losses[-1]:.3f}")
+    for batch in torch.randperm(len(x)).split(32):
+        loss = cross_entropy(model(x[batch]), y[batch])
+        adam.zero_grad()
+        loss.backward()
+        adam.step()
 ```
 
 ```output
-mus
-ducamipylopheritops
-magosaurus
-borgomasaurus
-saiparteosaurus
-ypbulrinia
-0 were in the file
+0 1.100
+10 0.044
+20 0.024
+30 0.016
+40 0.016
 ```
 
-*Borgomasaurus* is convincing. *Ypbulrinia* isn’t: with only three letters to look back on, it can’t remember how it started. Read what comes out as well as the score. We let it write 2,000 names and nine of them were real, and that’s mostly memory. In six tries like that, 46 of its 49 real names were ones it had trained on.
+You know the [five lines at the bottom](/learn/deep-learning/training-loop). `randperm(199).split(32)` shuffles the birds and deals them out in batches of 32. Once through all of them is an <Term id="epoch">epoch</Term>. The numbers it prints are the loss on the 50 birds it only watches.
 
-## Test the whole thing on one batch first
+<Drawing name="curves" />
 
-Before you train on everything, train on one batch of 32 and nothing else. The network should learn it almost by heart. Ours went from 3.31 to 0.10 in a hundred steps. (It can’t reach zero, because a few of the 32 have the same three letters before and different ones after.)
+The two lines stay close, so it isn’t learning its birds by heart. In case the violet one does turn and climb, the first two marked lines save the network whenever the birds it watches with give the lowest loss so far, so what’s in `namer.pt` is always the best one. In a long run you’d also stop once there’s been no better one for a while, and the two together are <Term id="early-stopping">early stopping</Term>. (`state_dict()` is a list of all its numbers, each with its name.)
 
-If yours gets stuck, there’s a bug, and more data or a bigger network won’t fix it. Stuck at about 2.4, for example, it knows which letters are common in that batch and nothing else, so the three letters going in aren’t getting through to the scores. You’ve found that out in ten seconds instead of tomorrow morning.
+Now change one thing. Make the learning rate 0.0001, a hundred times smaller. What will the five numbers do? Say it, then run it. (They creep from 1.100 to 0.981. Nothing is broken, but after 40 laps it has hardly left home.) Then put 0.01 back and train again, because `namer.pt` holds whatever you trained last.
 
-The test has one blind spot. If the letters are lined up with the wrong answers, the network learns the scrambled batch by heart too. Ours did. For that you have to print an example and read it.
+16 neurons and a rate of 0.01 are ordinary first tries. If you want better ones, compare them on the 50 birds, never on the 84.
 
-One part of this wouldn’t survive bigger data. `data.py` cuts up the names with a loop inside a loop, one example at a time, and the timings above show how slow one at a time can be. The same windows can be cut in a single line.
+## Test it once
+
+Now the 84 birds that this network has never met, the <Term id="test-set">test set</Term>.
+
+```python file=score.py
+import torch
+from data import kinds, tensors, test
+from model import load
+
+x, y = tensors(test)
+with torch.no_grad():
+    chances = load()(x).softmax(dim=1)
+sure, guess = chances.max(dim=1)
+
+print((guess == y).sum().item(), "of", len(y))
+for i in (guess != y).nonzero()[:, 0]:
+    print(f"{kinds[y[i]]} named {kinds[guess[i]]}, {sure[i]:.0%}")
+```
+
+```output
+82 of 84
+Adelie named Chinstrap, 51%
+Adelie named Chinstrap, 87%
+```
+
+82 of 84, and here are the two it missed.
+
+<Drawing name="missed" />
+
+They’re Adélies with unusually long bills. It was only 51% sure of the first. Of the second it was 87% sure, and wrong, so a high number is no promise. We trained it from 30 different starts. It missed these two every time, and one of the 30 missed a third bird as well. (`nonzero` gives the places of the mistakes.)
+
+Is that good? Always saying Adélie gets 37 of the 84. Put the measurements on one scale, copy the name of [the nearest bird](/learn/machine-learning/nearest-neighbours), and you get 83 with no training at all. So on a small, clean table like this one, a network gains you nothing. But the same files work for photos and sounds, where the simple methods fall behind.
+
+## Use it
+
+The `load` in `model.py` makes the network and fills in the numbers from `namer.pt`. Its `eval()` switches off things that only training needs. This network has none, but your next one may.
+
+```python file=guess.py mark=6-8
+import sys
+import torch
+from model import kinds, load
+
+bird = [float(v) for v in sys.argv[1:]] or [43, 18.5, 195, 3800]
+if len(bird) != 4 or bird[3] < 1000:
+    sys.exit("I need four numbers: bill length, bill depth and "
+             "flipper in millimetres, and weight in grams.")
+with torch.no_grad():
+    chances = load()(torch.tensor([bird])).softmax(dim=1)[0]
+
+for kind, chance in zip(kinds, chances.tolist()):
+    bar = "#" * round(30 * chance)
+    print(f"{kind:<10}{bar:<31}{chance:.0%}")
+```
+
+```output
+Adelie    ######################         74%
+Chinstrap ########                       25%
+Gentoo                                   0%
+```
+
+The program takes whatever you type after its name, or else this bird, which is between two kinds, and it says so. Now give it another: `python guess.py 46.5 14.5 217 5200` says Gentoo, 100%. (Write 46.5 with a point. With a comma, Python stops.) This is the part to show people. Let them invent a bird.
+
+## Where it goes wrong
+
+The marked lines are there because we tried it without them, and typed the weight in kilos.
+
+<Drawing name="kilos" />
+
+No error, no doubt, and it’s wrong. A network only knows the birds it has met, and far away from them its percentages mean nothing. Type one number, 46.5, and without those lines you get Adélie, 100%, because it’s [stretched](/learn/deep-learning/broadcasting) to all four measurements. So check what comes in.
+
+The scaling is the other classic. We left it out of `train.py` and trained from 20 different starts. The scores went from 37 of 84, which is what always saying Adélie gets, to 71. The program looked just the same.
+
+## Where AI uses it
+
+The [network that writes names](/learn/deep-learning/training-loop) is the same project with other data. Its 1.86 comes down to about 1.80, give or take 0.02, if the learning rate starts at 0.01 and shrinks to nothing over 2,000 steps. That takes `slower = torch.optim.lr_scheduler.CosineAnnealingLR(adam, 2000)` before the loop, and `slower.step()` after `adam.step()`. Later lessons compare with that score.
+
+A company that trains a language model has these parts too, only the loop runs for months, and `guess.py` is the chat window. All of them together are a <Term id="pytorch-workflow">PyTorch workflow</Term>.
+
+There’s a lot of shape juggling in projects like this, and people who are good at it hardly ever write a loop. How do they do that?
+
+## Your turn
+
+<Try>
+Change both 16s in `model.py` to 4, and train again. How many weights does the network have now? How many of the 84 birds do you expect, and what do you get?
+
+<Answer>
+4 × 4 + 4 = 20 for the first layer and 4 × 3 + 3 = 15 for the second, **35 weights** in all. We got **83 of 84**, one more than with 131. That’s luck, but it shows that 16 neurons were more than enough. (To compare many sizes, use the 50 birds you watch, not the 84.) Put the 16s back and train again before you go on.
+</Answer>
+</Try>
+
+<Try>
+A friend says: “I tested it on all 333 birds, and it got 330 right.” Why isn’t that the number to report? Which is?
+
+<Answer>
+It learned from 199 of those birds, and you chose the best copy with another 50. Only the other **84** are new to it. So report **82 of 84**, which is 98%, and say that it’s from 84 birds.
+</Answer>
+</Try>
+
+<Try>
+You want to use the same project on [bikes.csv](/lessons/bikes.csv), to say how many bikes will be hired on a day from its temperature, humidity and wind. What has to change in each file?
+
+<Answer>
+In `data.py`: the file, the three columns, and `y`, which is now **the number of hires**, a decimal number, in a column of shape (n, 1) like the guesses. Split it **by time**, so that you test on later days. In `model.py`: **3 numbers in and 1 out**, and buffers of length 3. In `check.py` and `train.py`: **squared error** in place of cross-entropy, on hires divided by 1,000 or so, to keep the numbers small. In `score.py`: how far out it is on average. In `look.py` and `guess.py`: print the number, not a kind. **The loop stays the same.** (If you forget the squared error, cross-entropy on a single column says 0 from the first line. A loss that’s perfect before any training is a bug.)
+</Answer>
+</Try>

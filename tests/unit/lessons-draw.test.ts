@@ -30,8 +30,10 @@ describe("every lesson draws", () => {
     const html = renderToStaticMarkup(createElement(Content, { components: { ...useMDXComponents(), ...lessonBlocks(slug) } }));
     // it opens with its own words: a paragraph, not a box, a heading or a picture
     expect(html).toMatch(/^<p>/);
-    expect(html).not.toMatch(/>(NaN|undefined|null|\[object Object\])</);
-    expect(html).not.toMatch(/"(NaN|undefined)(%|px)?"/);
+    // a sum that went wrong. The glossary has the word "NaN" itself, and a lesson may mark it.
+    const drawn = html.replace(/<dfn [^>]*data-t="NaN"[^>]*>[^<]*<\/dfn>/g, "");
+    expect(drawn).not.toMatch(/>(NaN|undefined|null|\[object Object\])</);
+    expect(drawn).not.toMatch(/"(NaN|undefined)(%|px)?"/);
     // section addresses are used by the ruler and by links, so each can only be there once
     const ids = [...html.matchAll(/<h[23] id="([^"]*)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);

@@ -1,145 +1,169 @@
 export const meta = {
   slug: "backpropagation",
   title: "Backpropagation",
-  line: "Tracing a mistake back, step by step, to everything that caused it.",
-  picture: "The parcel is 10 minutes late. Going back from the door, the courier lost 2 of them, the depot 5 and the warehouse 3.",
-  words: ["backpropagation", "parameter", "loss", "forward-pass", "backward-pass", "gradient", "activation", "gradient-checkpointing"],
-  seo: "How backpropagation works, step by step",
-  description:
-    "Send one mistake back through a four-parameter network with a pencil, find every slope on the way, and check the answer in PyTorch.",
-  question: "How does backpropagation find every gradient in one trip?",
+  line: "Sending a mistake back through a network, to find out what each weight had to do with it.",
+  picture: "A network guesses 9 for a banana that tastes like an 8. Going back from the guess, neuron A gets a 4 and neuron B a −2.",
+  words: ["forward-pass", "gradient", "backward-pass", "backpropagation", "activation", "gradient-checkpointing"],
+  seo: "Backpropagation explained step by step, by hand",
+  description: "One small network, six weights and whole numbers: run it forwards, send the mistake back, and find every slope with a pencil. Then the same in PyTorch.",
+  question: "How does backpropagation work?",
   answer:
-    "It starts at the loss and works backwards. Each step takes the gradient that reaches it, multiplies by its own slope and passes it on. A dial’s gradient is the one arriving at its far end times the number that went through it, so one trip back finds them all.",
+    "Run the network forwards and keep every number. Then go back from the loss, working out at each neuron how much the loss would rise if its answer were a little bigger. A weight’s slope is what came in through it times what came back to the neuron at its end. One trip back gives you all of them.",
   learn: [
-    "work out every slope in a small network with a pencil",
-    "explain why one trip back beats billions of nudges",
-    "say why training takes far more memory than using a model",
+    "work out every slope in a small network by hand",
+    "say why one trip back does the work of billions of nudges",
+    "explain why training needs more memory than using a model",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "network", tone: "lilac", title: "Backpropagation", kicker: "who’s to blame, and how much" },
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "lilac", title: "Backpropagation", kicker: "there, and back again" },
 };
 
-**Backpropagation** starts at the loss, works back through a network, and finds how much every parameter had to do with the mistake. It takes one run forwards and one trip back, whether there are four parameters or eight billion. Here it is on a network small enough to do with a pencil.
+**Backpropagation** finds out how much each weight in a network had to do with a mistake. The network runs forwards once, and then the mistake is sent back from the end to the start. One trip back is enough for all the weights, even if there are billions.
 
-## Run the network forwards and keep every number
+It happens in every step of training, and it’s why training a model takes so much more memory than using one. You can do it with a pencil, because the network here has only six weights.
 
-A network is small sums that feed other sums. This one has four parameters, or dials. A 2 goes in. One dial multiplies it by 3 to make a 6, and another multiplies it by 1 to make a 2. Then the 6 is multiplied by 2, the 2 is multiplied by −1, and the two are added up. Out comes a 10.
+<Drawing name="hero" />
 
-<Network
-  label="Forwards: the numbers"
-  layers={[
-    { name: "in", n: 1, says: [2] },
-    { name: "middle", n: 2, says: [6, 2] },
-    { name: "out", n: 1, says: [10] },
-  ]}
-  caption="The four dials are 3 and 1 on the way in, then 2 and −1 on the way out. 2 × 6 − 1 × 2 is 10."
+## A network that guesses a taste
+
+How good will a banana taste, out of 10? This small network guesses that from two numbers, 7 for yellow and 2 for spots. Two neurons, A and B, look at both, and a third adds up what they say.
+
+<Drawing name="there" />
+
+Follow the arrows. A gets 1 × 7 − 1 × 2 = 5, and B gets −1 × 7 + 4 × 2 = 1. Both are above 0, so [the ReLU](/learn/deep-learning/activation-functions) lets them through as they are. The guess is 2 × 5 − 1 × 1 = 9. A run like this is called a <Term id="forward-pass">forward pass</Term>. (We made up the weights, and left out the biases to keep it small.)
+
+Then you eat the banana, and give it an 8. The guess was 1 too high. That’s the error, and [squared](/learn/deep-learning/loss) it’s the loss, 1 × 1 = 1. Which of the six weights should change, which way, and by how much?
+
+## One weight at a time
+
+You could simply try. Raise the weight between yellow and A from 1 to 1.001, and run the network again.
+
+<Drawing name="nudge" />
+
+A 7 comes in through that weight, so A goes up by 7 times as much. The weight between A and the guess is 2. We’ll call it A’s weight. So the guess goes up by 2 times as much as A, 0.014. Now it’s 1.014 too high, and 1.014 × 1.014 is about 1.028. So the loss has gone up by 0.028, which is 2 times as much as the guess, and that 2 comes from the square. Together it’s 7 × 2 × 2 = 28. The loss goes up 28 times as fast as this weight, and that 28 is the weight’s slope.
+
+[Nudging](/learn/maths/chain-rule) works, but each weight costs another run of the whole network. A small chatbot has 8 billion of them. At a hundredth of a second a run, one step of training would take two and a half years.
+
+## Start at the end
+
+A nudge to the other weight that leads into A would go through the same last two steps, A’s weight and the square. So start at the loss, go backwards, and do the shared part first.
+
+At each stop, ask how fast the loss would rise if this number went up. At the guess you’ve just seen it: 0.014 more there made 0.028 more loss. The slope of a square is [twice the thing you’re squaring](/learn/maths/derivative-rules), and that’s the error. So the guess gets 2 × 1 = 2. (If it were 3 too high, it would get a 6.)
+
+<Drawing name="back" />
+
+Multiply that by A’s weight, which is 2, and A gets a 4. Multiply it by B’s weight, the −1 between B and the guess, and B gets a −2. That’s [the chain rule](/learn/maths/chain-rule), one step at a time, from the far end. (Above 0 a ReLU has a slope of 1, so it changes nothing on the way back either.)
+
+You can read the red numbers as blame. The guess was too high. A pushed it up, so it gets a plus. B held it down, and more of that would have helped, so it gets a minus. The proper name is <Term id="gradient">gradient</Term>: people say that the gradient at A is 4. (In [Gradients](/learn/maths/gradients) it was the whole list. People use the word for one number of the list too.)
+
+## What came in, times what came back
+
+One step further back, and you’re at the weights.
+
+<Drawing name="one" />
+
+On the way there, a 7 came in through this weight. On the way back, a 4 arrived at the neuron it leads to. 7 × 4 = 28, as before, without running the network again.
+
+<Formula
+  tex="\text{slope of a weight} = \class{k1}{x} \times \class{k2}{\delta}"
+  keys={["What came in through it on the way there: 7.", "What came back to the neuron at its end: 4. It’s written with a delta."]}
 />
 
-The right answer was 7. So it’s 3 too high, and with [squared error](/learn/deep-learning/loss) the loss is 3 × 3, which is 9. That run is the **forward pass**.
+Every weight here goes by that rule.
 
-## Carry the gradient back, one line at a time
+<Drawing name="all" />
 
-Now go the other way, which is the **backward pass**. The numbers in the circles are **gradients** this time: how much the loss would rise for each bit you raised that number. You can think of a gradient as that number’s share of the blame.
+For A’s weight, a 5 came in and a 2 came back, so it’s 10. The two weights into B have slopes below 0, so they’re the ones that should go up. (A bias always has a 1 coming in, so its slope is the blame itself.)
 
-<Network
-  label="Backwards: the gradients"
-  layers={[
-    { name: "in", n: 1, says: [30] },
-    { name: "middle", n: 2, says: [12, "−6"] },
-    { name: "out", n: 1, says: [6] },
-  ]}
-  back
-  caption="Read this one from right to left. The bottom one in the middle is negative, so raising that number would bring the loss down."
-/>
+The trip from the loss to the start is the <Term id="backward-pass">backward pass</Term>, and the whole method is <Term id="backpropagation">backpropagation</Term>, or backprop. It only finds the slopes. Moving each weight a little the other way is [gradient descent](/learn/maths/gradients).
 
-Every number in there comes from the [chain rule](/learn/maths/chain-rule), one line at a time.
+## Why one trip is enough
 
-<Steps label="One mistake, followed back to every dial">
-<Step title="Start at the loss">
-The loss is the error squared, and the slope of a square is twice the thing. The error is 3, so the gradient at the output is 2 × 3 = **6**. Raise the 10 a little and the loss goes up six times as much.
-</Step>
-<Step title="Back along the two lines on the right">
-The top middle number was multiplied by 2 on its way out, so its gradient is 6 × 2 = **12**. The bottom one was multiplied by −1, so its gradient is 6 × −1 = **−6**.
-</Step>
-<Step title="The two dials on the right">
-A dial’s gradient is the one at its far end times the number that went through it. The top dial carried a 6: 6 × 6 = **36**. The bottom one carried a 2: 6 × 2 = **12**.
-</Step>
-<Step title="The two dials on the left">
-Same rule. The input was 2 for both. The top dial leads to a gradient of 12: 12 × 2 = **24**. The bottom one leads to −6: −6 × 2 = **−12**.
-</Step>
-<Step title="Where two lines meet">
-The input fed both middle numbers, so it gets a gradient from both. Add them: 12 × 3 plus −6 × 1 is **30**. We can’t change the input, but in a deeper network it would be some other neuron’s output, and the trip would carry on from here. Real networks also put each middle number through a small curve before passing it on, which adds one more slope to multiply by.
-</Step>
-</Steps>
+The 2 at the guess went into all six slopes, and you worked it out once. The 4 at A was used twice, and with a thousand inputs it would be used a thousand times.
 
-All four dials, side by side:
+<Drawing name="trips" />
 
-<DataTable
-  cols={["Dial", "Set to", "What went through it", "Gradient at its end", "Slope"]}
-  rows={[
-    ["left, top", "3", "2", "12", "24"],
-    ["left, bottom", "1", "2", "−6", "−12"],
-    ["right, top", "2", "6", "6", "36"],
-    ["right, bottom", "−1", "2", "6", "12"],
-  ]}
-  mark={2}
-  caption="The third column times the fourth is the last. The biggest gradient belongs to the dial that carried the biggest number."
-/>
+The trip back takes longer than the run forwards. When we timed GPT-2 small, a language model from 2019, it took between one and a half times and three times as long. Call it twice. But it’s one of each, however many weights there are.
 
-Every dial follows the same rule. Its gradient is the one at its far end, times the number that went through it. If a dial carried a 0, its gradient is 0, whatever arrives at its end. Nothing went through it, so turning it wouldn’t have changed this answer. Another example that does use it will give it a gradient.
+With another layer in front, you’d carry on. Say that the 7 had come from an earlier neuron. It went to both A and B, so blame comes back to it both ways, and you [add the ways up](/learn/maths/chain-rule): 1 × 4 from A and −1 × −2 from B make 6.
 
-Backpropagation doesn’t move any dials. It finds the slopes, and [gradient descent](/learn/maths/gradients) takes the step. Move each dial by 0.005 times its slope, the opposite way, and the output goes from 10 to 8.24. The loss drops from 9 to 1.53.
+## In PyTorch
 
-## See why one trip back beats billions of nudges
-
-Look at how often the 6 at the output got used. All four dials needed it, and we worked it out once. The 12 at the top middle number was used twice as well: for the dial leading into it, and for the input. Going backwards, everything that’s shared gets done before the places that share it.
-
-Nudging does the opposite. It starts again from the top for every single dial.
-
-<DataTable
-  cols={["Dials", "Runs by nudging", "Going backwards"]}
-  rows={[
-    ["4, the network above", "5", "1 forwards, 1 back"],
-    ["729, our small model that writes names", "730", "1 forwards, 1 back"],
-    ["8 billion, a small chatbot", "8 billion", "1 forwards, 1 back"],
-  ]}
-  mark={2}
-  caption="The trip back costs a bit more than the run forwards, and how many dials there are makes no difference to that."
-/>
-
-If one run took a hundredth of a second, nudging 8 billion dials would take two and a half years, and that’s for one step of training. Without the trip back, nobody could afford to train anything big.
-
-The name “neural network” makes it easy to think this is how a brain learns. As far as anyone knows, it isn’t. Your neurons don’t send exact amounts of blame back up the wires they came down.
-
-## Check the pencil against PyTorch
-
-PyTorch does the whole trip when you call `backward`. `requires_grad` tells it which numbers are dials, so it knows whose slopes you’ll want.
-
-```python file=check.py mark=7
+```python file=taste.py mark=9
 import torch
 
-dials = torch.tensor([3.0, 1.0, 2.0, -1.0], requires_grad=True)
-a, b, c, d = dials
-out = c * (a * 2) + d * (b * 2)
-loss = (out - 7) ** 2
+into = torch.tensor([[1., -1.], [-1., 4.]], requires_grad=True)
+out = torch.tensor([2., -1.], requires_grad=True)
+banana = torch.tensor([7., 2.])
+
+guess = out @ (into @ banana).relu()
+loss = (guess - 8) ** 2
 loss.backward()
-print(loss.item(), dials.grad.tolist())
+print("guess", guess.item(), "loss", loss.item())
+print(into.grad)
+print(out.grad)
+
+with torch.no_grad():     # the step isn't part of the sum
+    into -= 0.001 * into.grad
+    out -= 0.001 * out.grad
+    guess = out @ (into @ banana).relu()
+print("next guess", round(guess.item(), 2))
 ```
 
 ```output
-9.0 [24.0, -12.0, 36.0, 12.0]
+guess 9.0 loss 1.0
+tensor([[ 28.,   8.],
+        [-14.,  -4.]])
+tensor([10.,  2.])
+next guess 8.42
 ```
 
-The loss is 9, and the four slopes are the ones we got by hand.
+`into` has a row of weights for A and one for B. `requires_grad` says that you’ll want slopes for them, and the marked line is the whole trip back. All six match yours. Then a thousandth of each slope comes off its weight, and the next guess is 8.42.
 
-## Why training needs more memory than using a model
+## What it has to remember
 
-You can’t fill in the third column of that table without the numbers from the run forwards. So while a model trains, every one of those middle numbers, called **activations**, has to be kept until the trip back has used it. That’s why a model that runs happily on your graphics card can run out of memory the moment you try to train it.
+To work out 7 × 4 on the way back, you still need the 7. So the numbers from the way there, called <Term id="activation">activations</Term>, have to be kept until the trip back has used them. When you only use a model, each layer can be forgotten as soon as the next is done. We measured GPT-2 small with a text of about 400 words.
 
-There are two fixes, and people try them in this order. First, put fewer examples through at once. If that isn’t enough, turn on **gradient checkpointing**, which throws most of the activations away and works them out again on the way back. It’s slower, but it fits. (It has nothing to do with saving a checkpoint of your model.)
+<Drawing name="memory" />
 
-Four dials took a page. A real network has far too many for a pencil, and next week you’ll want it a different shape. You’d have to work out the trip back all over again, unless the numbers themselves could remember how they were made.
+Every text adds as much again, so eight at once would take about 5,000 MB. (The slopes need as much room as the weights, too, and [the optimizer](/learn/deep-learning/optimizers) often twice that.) So a model that runs happily on your graphics card can run out of memory the moment you train it. The first cure is to put fewer examples through at once. The next is <Term id="gradient-checkpointing">gradient checkpointing</Term>: throw most of the activations away, and work them out again on the way back. It costs roughly one more run forwards.
+
+## Where it goes wrong
+
+Give the network a green banana, with 3 for yellow and no spots. B’s sum is −3, so its ReLU makes that 0. The guess is 6, and you say 2. So the guess gets 2 × 4 = 8, and A gets 8 × 2 = 16.
+
+<Drawing name="off" />
+
+Below 0 a ReLU is flat, so its slope is 0, and 0 times any blame is 0. For this banana that’s fair, because B had no say in the guess. But if B is off for every banana, no correction ever reaches it, and it’s [dead](/learn/deep-learning/activation-functions).
+
+Add a layer, or change the bend, and you’d have to work out the way back all over again. What if every number could remember how it was made?
+
+## Your turn
+
+<Try>
+Same banana, same network, but you give it a 10. What are the red numbers at the guess, at A and at B? What’s the slope of the weight between yellow and A, and which way should it move?
+
+<Answer>
+The guess is 1 too low, so the error is −1, and the guess gets 2 × −1 = **−2**. A gets −2 × 2 = **−4**, and B gets −2 × −1 = **2**. The weight’s slope is 7 × −4 = **−28**, so it should go **up**.
+</Answer>
+</Try>
+
+<Try>
+A banana with 5 for yellow and 1 for spots goes through the network with its first weights, and you give it a 6. Work out the guess, the loss and all six slopes.
+
+<Answer>
+A gets 5 − 1 = 4. B gets −5 + 4 = −1, so it’s off and says 0. The guess is 2 × 4 = **8**, and the loss is 2 × 2 = **4**. Going back, the guess gets 2 × 2 = 4, and A gets 4 × 2 = 8. B gets 4 × −1 = −4, times its ReLU’s slope of 0, so 0. The slopes into A are 5 × 8 = **40** and 1 × 8 = **8**, and into B they’re **0**. From A to the guess it’s 4 × 4 = **16**, and from B it’s 0 × 4 = **0**.
+</Answer>
+</Try>
+
+<Try>
+Go back to the first banana. Suppose the 2 for spots had come from an earlier neuron. What blame does that neuron get?
+
+<Answer>
+It goes to A with a weight of −1, and to B with a weight of 4. That’s −1 × 4 = −4 and 4 × −2 = −8, together **−12**.
+</Answer>
+</Try>

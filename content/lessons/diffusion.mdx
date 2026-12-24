@@ -1,0 +1,224 @@
+export const meta = {
+  slug: "diffusion",
+  title: "Diffusion",
+  line: "Making pictures by cleaning up noise, a little at a time.",
+  picture: "A handwritten 6 is spoiled with noise until nothing’s left of it. A network learns the way back, from noise to a digit.",
+  words: ["standard-normal", "mean-squared-error", "classifier-free-guidance", "diffusion-model", "flow-matching"],
+  seo: "Diffusion models and flow matching explained simply",
+  description: "Spoil a picture with noise, teach a network to guess what was there, and walk back in small steps. By hand, in 37 lines, with guidance and flow matching.",
+  question: "How do diffusion models make pictures?",
+  answer:
+    "You mix real pictures with noise and train a network to guess what was underneath. To make a new one, you start from pure noise, let the network guess, go a small part of the way towards the guess, and ask again. After a few dozen steps the noise has turned into a picture that nobody made before.",
+  learn: [
+    "spoil a picture and walk back to one, by hand and in code",
+    "say why it takes many small steps, and what you see with too few",
+    "set the steps and the guidance of an image generator, and say what each costs",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sky", title: "Diffusion", kicker: "from noise to a picture" },
+};
+
+**Diffusion** is a way of making pictures by cleaning up noise. You spoil real pictures with random specks, train a network to guess what was underneath, and then hand it nothing but specks.
+
+Most of the well-known programs that make pictures or video from words work like this. Here you’ll do it by hand for one square, and then in code for whole digits. You’ll also see what two settings that you meet everywhere, the steps and the guidance, really do.
+
+## Spoiling is easy
+
+Draw a 6 in the sand and let the wind blow. Every gust pushes a few grains about. After a hundred gusts nobody could tell that there was a 6.
+
+<Drawing name="hero" />
+
+Do the same to a digit of 64 squares, where −1 is white and 1 is black. For each square, draw a random number from the <Term id="standard-normal">standard normal</Term>: that’s the noise. Then replace the picture with the noise, 1% at a time, a hundred times.
+
+You can also jump straight to any moment. Take a black square, 1, whose noise came out as −0.6. After 25 of the hundred steps it’s 0.75 × 1 + 0.25 × (−0.6) = 0.6. After 50 it’s 0.2, and at the end it’s −0.6.
+
+<Drawing name="mix" />
+
+<Formula
+  tex="x_t = \class{k1}{(1 - t)}\, x_0 + \class{k2}{t}\, \varepsilon"
+  keys={["How much is left of the picture x₀. Here t runs from 0, no noise, to 1, all noise.", "How much of the noise ε, the Greek letter epsilon, is in it."]}
+/>
+
+## Learning to guess
+
+Look at the sand after thirty gusts, and you could still draw the 6 again, because you know what digits look like. Teach that to a network. It gets a spoiled picture and *t*, and it has to say what the picture was. You spoiled it yourself, so you know the answer. That makes the loss a plain <Term id="mean-squared-error">mean squared error</Term>, and there’s [no second network](/learn/deep-learning/gans) to keep in step with.
+
+```python file=clean.py mark=18
+import torch
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+from torch import nn
+
+ink = torch.tensor(load_digits().data, dtype=torch.float32)
+seen, hidden = train_test_split(      # white is −1, black is 1
+    ink / 8 - 1, test_size=297, random_state=0)
+torch.manual_seed(0)
+network = nn.Sequential(
+    nn.Linear(65, 512), nn.SiLU(), nn.Linear(512, 512), nn.SiLU(),
+    nn.Linear(512, 512), nn.SiLU(), nn.Linear(512, 64))
+adam = torch.optim.Adam(network.parameters(), lr=0.001)
+for step in range(3000):
+    picture = seen[torch.randint(1500, (128,))]
+    noise = torch.randn(128, 64)
+    t = torch.rand(128, 1)              # how much of it is noise
+    spoiled = (1 - t) * picture + t * noise
+    guess = network(torch.cat([spoiled, t], dim=1))
+    loss = ((guess - picture) ** 2).mean()
+    adam.zero_grad()
+    loss.backward()
+    adam.step()
+```
+
+The marked line does the spoiling. Every picture gets its own amount of noise. Afterwards we spoiled a 6 that the network had never seen.
+
+<Photos
+  label="Spoiled, and guessed"
+  items={[
+    { src: "/lessons/diffusion-spoil.webp", alt: "Two rows of six pictures. Top: a 6 with more and more noise, until only noise is left. Bottom: the guesses. The first four are a clear 6, the fifth is a soft grey 6 or 0, and the last is a grey blur", w: 690, h: 250 },
+  ]}
+  caption="Top: 0, 20, 40, 60, 80 and 100% noise. Bottom: the network’s guess for each."
+  credit="Trained on digits from E. Alpaydin and C. Kaynak, UCI Machine Learning Repository, CC BY 4.0"
+/>
+
+At 60% noise you’d have trouble yourself, and it still finds the 6. At 80% it can only say that it’s something round. In pure noise there’s nothing to find, so it plays safe and draws the average of all digits.
+
+## Walk back in small steps
+
+One guess won’t get you from noise to a digit, then. But if you stare at blown sand, you may think you see a hint of a 3. Brush a little sand where you see it, and look again. Now you see it better.
+
+So let the network guess, and don’t believe it yet. Go a small part of the way towards the guess, which leaves a little less noise, and ask again. With 4 steps left, go a quarter of the way. With 3 left, go a third, and with the last step go all the way.
+
+<Drawing name="back" />
+
+Follow one square, with guesses that we’ve made up. It starts at −0.6, and the guess is 0.2. That’s 0.8 away, and a quarter of it is 0.2, so the square moves to −0.4. The next guess is 0.5, which is 0.9 away, and a third of that brings it to −0.1.
+
+```python file=make.py after=clean.py mark=8
+@torch.no_grad()
+def make(steps, how_many):
+    torch.manual_seed(1)
+    x = torch.randn(how_many, 64)             # nothing but noise
+    for left in range(steps, 0, -1):
+        t = torch.full((how_many, 1), left / steps)
+        guess = network(torch.cat([x, t], dim=1))
+        x = x + (guess - x) / left            # part of the way
+    return x
+
+for steps in [1, 5, 50]:
+    new = make(steps, how_many=1000)
+    nearest = torch.cdist(new, seen).min(dim=1).values
+    print(f"{steps} steps: {nearest.median():.1f} away")
+```
+
+```output
+1 steps: 3.0 away
+5 steps: 2.4 away
+50 steps: 2.2 away
+```
+
+The marked line is the whole trick. The program makes 1,000 digits and measures how far a typical one is from the closest real digit, on the ink scale of 0 to 16 that we’ve used before. A real digit that it has never seen is 2.1 away. In the [last lessons](/learn/deep-learning/gans) the VAE and the GAN both got 2.4.
+
+<Photos
+  label="From noise to a digit"
+  items={[
+    { src: "/lessons/diffusion-walk.webp", alt: "Four rows of six pictures. Each starts as noise and gets clearer, and they end as a 6, a 4, a 3 and a 9", w: 690, h: 470 },
+  ]}
+  caption="Four different starts, seen after 0, 10, 20, 30, 40 and 50 steps."
+/>
+
+Nobody chose these digits. Which one comes out depends on the noise you start from.
+
+## Why it takes many steps
+
+Think of one square that’s black in half of the pictures and white in the others. We worked out the perfect guess for it at every moment, and followed ten squares from different noise.
+
+<Drawing name="paths" />
+
+At the start all of them aim at grey, because black and white are equally likely. Only when some of the noise has gone does the guess tip to one side, and the path bends. Take one giant step, and you go where the first guess points, straight to the grey.
+
+<Photos
+  label="The same noise, with more and more steps"
+  items={[
+    { src: "/lessons/diffusion-steps-1.webp", alt: "Six grey blurs that all look alike", w: 360, h: 250, note: "1 step" },
+    { src: "/lessons/diffusion-steps-2.webp", alt: "Six soft digits: 6, 4, 3, 9, 2 and 1", w: 360, h: 250, note: "2 steps" },
+    { src: "/lessons/diffusion-steps-5.webp", alt: "The same six digits, darker and clearer", w: 360, h: 250, note: "5 steps" },
+    { src: "/lessons/diffusion-steps-50.webp", alt: "The same six digits, a little crisper still", w: 360, h: 250, note: "50 steps" },
+  ]}
+  caption="Most of the gain comes early. After about 20 steps ours didn’t get any better."
+/>
+
+## Say what you want
+
+Somebody who asks you for a 7 makes you look for a 7 in the same sand. So we trained a network that also gets the label, and we hid the label 15% of the time. Now you can ask it twice at every step, with the label and without. The difference between the two guesses is what the label adds, and you can go further that way.
+
+<Drawing name="guide" />
+
+Without the label the guess for this square is 0.4, and with it 0.6. With a guidance of 3 you get 0.4 + 3 × 0.2 = 1.0. This is <Term id="classifier-free-guidance">classifier-free guidance</Term>.
+
+<Photos
+  label="Ten requests, three lots of noise"
+  items={[
+    { src: "/lessons/diffusion-asked.webp", alt: "Three rows of ten clear digits. Each row runs from 0 to 9, and the handwriting differs from row to row", w: 1130, h: 360 },
+  ]}
+  caption="Every row starts from the same noise ten times. Only the label changes. The guidance is 2."
+/>
+
+A program that takes sentences does the same, with a list of numbers for your words in place of the label.
+
+## What people use today
+
+The whole business is called a <Term id="diffusion-model">diffusion model</Term>, and the version you’ve built is the newer one, <Term id="flow-matching">flow matching</Term>. The first ones mixed picture and noise in other proportions, added fresh noise at every step and needed up to 1,000 of them. The straight line is simpler and gets by with fewer. Most networks also learn the direction, picture minus noise, in place of the picture itself. Then the program adds up small stretches of a journey, just as you did with [the car’s speed](/learn/maths/integrals).
+
+Large ones don’t work on the picture either. They work in the [latent space](/learn/deep-learning/variational-autoencoders) of a VAE, and a decoder draws the picture at the end. These are the numbers for the first Stable Diffusion.
+
+<Drawing name="squeezed" />
+
+20 to 50 steps are usual. Versions that were trained to copy a slower one in bigger steps need only 1 to 4.
+
+## Where it goes wrong
+
+Too much guidance spoils the picture. At 2, another network could read 99.9% of our digits as what we’d asked for. At 9 it was 91%, and they came out harsh, with holes and stray specks.
+
+And it can learn its examples by heart. We trained the network again on only 50 digits.
+
+<Photos
+  label="After training on 50 digits"
+  items={[
+    { src: "/lessons/diffusion-fifty.webp", alt: "Twelve crisp digits, among them a 2, a 6, two 0s, two 8s, a 1 and a 5", w: 470, h: 360, note: "what it made" },
+    { src: "/lessons/diffusion-fifty-closest.webp", alt: "Twelve digits that look exactly the same as the ones beside them", w: 470, h: 360, note: "the closest of its 50 examples" },
+  ]}
+  caption="These aren’t new. It gives back what it was shown."
+/>
+
+Three out of four were copies, less than 1 away from an example. After training on 1,500 it was 1 in 1,000. In a large model it’s mostly pictures that turned up many times in the training data that come back like this. So compare what you make with what you trained on.
+
+No network in this part needed a label to find out what digits look like. An autoencoder squeezes its pictures, this one spoils them, and both learn by putting back what was lost. What else could a network learn that way?
+
+## Your turn
+
+<Try>
+A white square is −1, and its noise is 0.5. What is it at 20% noise, and at 60%?
+
+<Answer>
+0.8 × (−1) + 0.2 × 0.5 = **−0.7**. At 60% it’s 0.4 × (−1) + 0.6 × 0.5 = **−0.1**.
+</Answer>
+</Try>
+
+<Try>
+A square is at 0.2 with 3 steps left. The next guesses are 0.8, then 1, then 0.9. Where is it after each step?
+
+<Answer>
+A third of the way from 0.2 to 0.8 is **0.4**. Half of the way from 0.4 to 1 is **0.7**. The last step goes all the way, to **0.9**.
+</Answer>
+</Try>
+
+<Try>
+Two friends show you what they’ve made. One’s pictures are all soft and look alike. The other’s fit the words but look harsh and overdone. Which setting would you change for each, which way, and what does it cost?
+
+<Answer>
+The first needs **more steps**. Every step runs the network again, so it takes longer. The second needs **less guidance**, and then the pictures may follow the words a little less closely.
+</Answer>
+</Try>

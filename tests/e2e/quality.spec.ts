@@ -60,6 +60,6 @@ test("the home page downloads only what it shows", async ({ page }) => {
 
 test("raised digits in a lesson are real superscripts", async ({ page }) => {
   await page.goto("/learn/deep-learning/softmax");
-  await expect(page.locator(".rd-article p", { hasText: "break the arithmetic" }).locator("sup")).toHaveText(["709", "88"]);
+  await expect(page.locator(".rd-article p", { hasText: "A 32-bit number" }).locator("sup")).toHaveText(["88", "709"]);
   expect(await page.locator(".rd-article").innerText()).not.toMatch(/[⁰⁴-⁹]/);
 });

@@ -28,7 +28,7 @@ test("how heavy a page may be, as it's sent", async ({ page }) => {
   const size = (f: string) => gzipSync(readFileSync(`out${f}`)).length / 1024;
   // the glossary is one long list that grows with every course, so what's limited is a word: its name, its meaning and a link
   const words = (JSON.parse(readFileSync("content/glossary.json", "utf8")) as unknown[]).length;
-  for (const [path, html] of [["/index", 50], ["/learn/ai", 65], ["/learn/deep-learning/loss", 45], ["/learn/maths/derivatives", 55], ["/learn/ai/tokens", 115], ["/glossary", words * 0.12]] as const) {
+  for (const [path, html] of [["/index", 50], ["/learn/ai", 65], ["/learn/deep-learning/loss", 75], ["/learn/maths/derivatives", 55], ["/learn/ai/tokens", 115], ["/glossary", words * 0.12]] as const) {
     const page_ = readFileSync(`out${path}.html`, "utf8");
     expect(size(`${path}.html`), `${path}: the page`).toBeLessThan(html);
     const scripts = [...new Set([...page_.matchAll(/<script src="(\/_next\/static\/[^"]+\.js)"(?![^>]*noModule)/g)].map((m) => m[1]))];

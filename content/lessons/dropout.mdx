@@ -1,0 +1,209 @@
+export const meta = {
+  slug: "dropout",
+  title: "Dropout",
+  line: "Switching off a random part of a network at every step, so that no neuron can lean on another.",
+  picture: "Who is at work in a small shop on five days. Two of the four stay at home each day, never the same two for long, and on the big day everybody is in.",
+  words: ["overfitting", "dropout", "regularization", "early-stopping", "weight-decay", "data-augmentation"],
+  seo: "Dropout explained: what it does, and model.eval()",
+  description: "Why switching off half of a network while it learns can make it better, measured on a real one, when it doesn’t help, and the line people forget: model.eval().",
+  question: "What is dropout in a neural network?",
+  answer:
+    "At every training step, dropout sets a random share of a layer’s numbers to 0 and scales up the rest to make up for it. The network can’t rely on any one neuron, so it overfits less. When you use the model, dropout has to be off, and in PyTorch model.eval() does that.",
+  learn: [
+    "say what dropout switches off, and when",
+    "work out why the neurons that stay have to speak up",
+    "tell from a training curve whether dropout is worth trying",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "butter", title: "Dropout", kicker: "somebody’s always away" },
+};
+
+**Dropout** switches off a random part of a network at every training step, and the rest has to manage without it. At the next step it’s a different part.
+
+It’s one of the cheapest cures for a network that learns its examples by heart. You’ll see what it does to a real one, when it does nothing at all, and which line people forget when the training is over.
+
+<Drawing name="hero" />
+
+## Only Ana knows
+
+Four people run a small shop, and only Ana knows how the till works. As long as she comes in every day, nobody notices. Then one morning she’s ill, and the shop can’t sell a thing.
+
+So the owner makes a rule. Every day, two of the four are drawn by lot and stay at home. The first week is hard. But after a month everybody can work the till, because each of them has been there on days when Ana wasn’t. On the big day, when the whole town comes, all four are in, and they’re a better team than they ever were.
+
+In a network, the people are neurons. If there are plenty of them, one can learn to spot a single training example by some accident in it, and the others come to rely on that. It’s how a network gets good at what it has seen and no better at anything new, which is <Term id="overfitting">overfitting</Term>. <Term id="dropout">Dropout</Term> is the owner’s rule. At every step each neuron is off with a chance of, say, one half, so nothing important can hang on a single one.
+
+<Drawing name="net" />
+
+“Off” means that it says 0. It passes nothing on, and no correction comes back to it. When the training is over, everybody’s in.
+
+## Whoever is in does more
+
+There’s a catch. Say that the four of them unload 20 boxes a day: Ana 2, Ben 4, Mei 6 and Omar 8. (We made that up.) With two at home it would be 10 on average. But the shop needs 20. So whoever is in carries twice as many as usual.
+
+<Drawing name="boxes" />
+
+On a single day it can be too few or too many. On average it’s 20, the same as on the big day. In a network it’s the next layer that has got used to a certain [volume](/learn/deep-learning/normalization), and it shouldn’t get a shock when everybody comes back.
+
+<Formula
+  tex="\text{passed on} = \frac{\class{k1}{x}}{1 - \class{k2}{p}}"
+  keys={["What a neuron says, if it’s in today. If it isn’t, it passes on 0.", "The share that’s switched off. For a half you divide by 0.5, which doubles it. For a tenth you divide by 0.9."]}
+/>
+
+PyTorch’s `nn.Dropout` does both, the switching off and the doubling.
+
+```python file=shop.py mark=10
+import torch
+from torch import nn
+
+torch.manual_seed(1)
+boxes = torch.tensor([2.0, 4, 6, 8])
+drop = nn.Dropout(0.5)
+for day in range(3):
+    print(drop(boxes).tolist())
+
+drop.eval()
+print("the big day:", drop(boxes).tolist())
+```
+
+```output
+[4.0, 8.0, 12.0, 16.0]
+[0.0, 8.0, 12.0, 0.0]
+[0.0, 8.0, 0.0, 16.0]
+the big day: [2.0, 4.0, 6.0, 8.0]
+```
+
+Each neuron tosses its own coin here. So on the first of these days all four happened to be in, and on the next two, two were away. The marked line is for the big day. Nobody is away, and nobody does double work.
+
+## What it does to a real network
+
+Here’s [the network that writes names](/learn/deep-learning/training-loop) again, in a bigger size. It looks back five letters and has two layers of 256 neurons, with a dropout after each. It learned from 1,152 names, and we scored it on the 128 hidden ones as it went along. Each line is the average of six networks.
+
+<Drawing name="curves" />
+
+Without dropout, the network does best at step 400, with a loss of 1.82. After that it gets worse on hidden names, and by step 2,500 it’s at 2.55. Plain counting gets 2.02. All that time it was still getting better on its own names. With half of it switched off, it learns more slowly, and it ends lower, at 1.72. Even the worst of the six networks with dropout beat the best that any of the others ever was.
+
+How much should be off? Turn the knob.
+
+<Knob
+  label="The loss on hidden names"
+  knob="Switched off"
+  start={0}
+  base={{ name: "the best that counting does", data: [[0, 2.02], [2500, 2.02]] }}
+  stops={[
+    { at: "none", data: [[100, 1.97], [200, 1.88], [300, 1.84], [400, 1.82], [500, 1.83], [600, 1.83], [700, 1.85], [800, 1.86], [900, 1.91], [1000, 1.95], [1100, 1.97], [1200, 2.01], [1300, 2.05], [1400, 2.09], [1500, 2.14], [1600, 2.21], [1700, 2.23], [1800, 2.29], [1900, 2.35], [2000, 2.39], [2100, 2.43], [2200, 2.46], [2300, 2.51], [2400, 2.54], [2500, 2.55]], says: "Best at step 400, with 1.82. Then it gets worse and worse." },
+    { at: "10%", data: [[100, 1.98], [200, 1.87], [300, 1.84], [400, 1.80], [500, 1.80], [600, 1.80], [700, 1.81], [800, 1.80], [900, 1.82], [1000, 1.84], [1100, 1.84], [1200, 1.86], [1300, 1.89], [1400, 1.90], [1500, 1.92], [1600, 1.95], [1700, 1.97], [1800, 2.00], [1900, 2.02], [2000, 2.04], [2100, 2.07], [2200, 2.09], [2300, 2.12], [2400, 2.15], [2500, 2.17]], says: "It turns a little later and climbs more slowly. The best is 1.80." },
+    { at: "30%", data: [[100, 2.02], [200, 1.90], [300, 1.85], [400, 1.82], [500, 1.79], [600, 1.78], [700, 1.78], [800, 1.77], [900, 1.76], [1000, 1.76], [1100, 1.75], [1200, 1.75], [1300, 1.75], [1400, 1.76], [1500, 1.76], [1600, 1.76], [1700, 1.77], [1800, 1.76], [1900, 1.77], [2000, 1.77], [2100, 1.77], [2200, 1.78], [2300, 1.78], [2400, 1.79], [2500, 1.79]], says: "Down to 1.75, and it only creeps up again." },
+    { at: "50%", data: [[100, 2.08], [200, 1.95], [300, 1.90], [400, 1.86], [500, 1.83], [600, 1.82], [700, 1.80], [800, 1.79], [900, 1.78], [1000, 1.77], [1100, 1.77], [1200, 1.76], [1300, 1.75], [1400, 1.75], [1500, 1.74], [1600, 1.74], [1700, 1.73], [1800, 1.73], [1900, 1.73], [2000, 1.73], [2100, 1.73], [2200, 1.72], [2300, 1.73], [2400, 1.72], [2500, 1.72]], says: "The lowest of all, 1.72, and it hasn’t turned yet." },
+    { at: "70%", data: [[100, 2.22], [200, 2.08], [300, 2.02], [400, 1.98], [500, 1.95], [600, 1.93], [700, 1.91], [800, 1.90], [900, 1.90], [1000, 1.88], [1100, 1.87], [1200, 1.86], [1300, 1.86], [1400, 1.85], [1500, 1.85], [1600, 1.84], [1700, 1.84], [1800, 1.84], [1900, 1.83], [2000, 1.82], [2100, 1.82], [2200, 1.82], [2300, 1.82], [2400, 1.82], [2500, 1.81]], says: "With so few at work it learns slowly. It’s at 1.81 and still falling." },
+    { at: "90%", data: [[200, 2.54], [300, 2.45], [400, 2.38], [500, 2.34], [600, 2.31], [700, 2.28], [800, 2.25], [900, 2.24], [1000, 2.23], [1100, 2.21], [1200, 2.21], [1300, 2.19], [1400, 2.19], [1500, 2.18], [1600, 2.18], [1700, 2.17], [1800, 2.17], [1900, 2.17], [2000, 2.16], [2100, 2.15], [2200, 2.16], [2300, 2.15], [2400, 2.14], [2500, 2.15]], says: "Hardly anybody is left. It’s still at 2.15 after 2,500 steps." },
+  ]}
+  x="training steps"
+  y="loss"
+  from={1.6}
+  to={2.6}
+  caption="The average of six networks for each setting."
+/>
+
+A tenth is too little here, and nine tenths leaves hardly anybody to do the work. Between 0.1 and 0.5 is usual. As a rule, the more a network overfits, the more you can switch off.
+
+You can train one yourself. This one takes a few seconds on a laptop for each setting.
+
+```python file=five.py
+import torch
+from torch import nn
+from torch.nn.functional import cross_entropy
+
+torch.set_num_threads(1)
+names = open("dinosaurs.txt").read().split()
+
+def cut(names):               # five letters, and the one after them
+    rows = [[0]*5 + [ord(c)-96 for c in n] + [0] for n in names]
+    t = torch.tensor([r[i:i + 6] for r in rows
+                      for i in range(len(r) - 5)])
+    return t[:, :5], t[:, 5]
+
+x, y = cut([n for i, n in enumerate(names) if i % 10 != 9])
+hidden, answers = cut(names[9::10])
+```
+
+```python file=away.py after=five.py mark=16
+for p in [0, 0.5]:
+    torch.manual_seed(0)
+    model = nn.Sequential(
+        nn.Embedding(27, 16), nn.Flatten(),
+        nn.Linear(80, 256), nn.ReLU(), nn.Dropout(p),
+        nn.Linear(256, 256), nn.ReLU(), nn.Dropout(p),
+        nn.Linear(256, 27))
+    adam = torch.optim.AdamW(model.parameters(), lr=0.002)
+    for step in range(1500):
+        some = torch.randint(len(x), (128,))
+        loss = cross_entropy(model(x[some]), y[some])
+        adam.zero_grad()
+        loss.backward()
+        adam.step()
+
+    model.eval()
+    score = cross_entropy(model(hidden), answers).item()
+    print(f"off {p:.0%}: hidden names {score:.2f}")
+```
+
+```output
+off 0%: hidden names 2.15
+off 50%: hidden names 1.75
+```
+
+## The other cures
+
+Anything that keeps a model from overfitting is called <Term id="regularization">regularization</Term>, and dropout has company.
+
+<Term id="early-stopping">Early stopping</Term> needs no change to the network at all: keep a copy from the lowest point of the curve. On the names that’s 1.82. <Term id="weight-decay">Weight decay</Term> pulls every weight a little [towards 0](/learn/machine-learning/regularisation) at each step. That got us to 1.77 without turning, but only with a pull of 1, a hundred times as strong as the one PyTorch’s AdamW has by itself. Dropout, with its 1.72, did best here. On another network it may be the other way round.
+
+The best cure is more examples. If there are no more, you can sometimes make some, which is called <Term id="data-augmentation">data augmentation</Term>. A photo of a cat is still a cat when you flip it, crop it or make it darker. It only works if the answer stays the same, so don’t flip a road sign that points left. People often use two or three of these at once.
+
+## Where AI uses it
+
+GPT-2 and BERT were trained with a tenth switched off. Many small transformers still are, and people often use it when they [train a big model a bit further](/learn/llms/lora) on a few thousand examples. In the newest big language models, such as Llama and Qwen, it’s usually set to 0. They read a huge amount of text, most of it once or a few times, so there’s far less to be won, and training with dropout takes more steps.
+
+## Where it goes wrong
+
+The classic mistake is to forget `model.eval()`. Then half of the network stays at home while people are using it.
+
+<Drawing name="mode" />
+
+After “tyran”, this network should give N a chance of 87%. In training mode it said 6% on one try and 94% on another, for exactly the same five letters. Over all the hidden names, the loss went from 1.72 to 1.93. Nothing crashes and there’s no warning, so the only sign is that the answers are a bit worse and keep changing.
+
+The other mistake is to add it because everybody does. If a network isn’t overfitting, dropout only gets in its way. And even where it seems made for the job, it may not be. We trained a network on only 100 of the handwritten digits, ten times. Without dropout it got 90.2 right out of 100, and with it 90.7. (Half of the neurons were off, and a fifth of the pixels.) That’s no more than luck. With 300 digits it was 94.9 and 94.6. So draw the two curves first. If they part company, try it, and look again.
+
+And don’t be alarmed if the loss on the training examples is *higher* than on the hidden ones. While it trains, half of the team is away. On the hidden names you score it with everybody in.
+
+So much for networks that learn too much by heart. Very deep ones have the opposite trouble. Add more and more layers, and at some point a network gets worse even at the examples it has seen. How can more layers do less?
+
+## Your turn
+
+<Try>
+A layer has a dropout of 0.2. One of its neurons says 4. What does it pass on, on a step when it’s in, and on a step when it’s off? And what does it pass on when the model is in use?
+
+<Answer>
+In: 4 ÷ 0.8 = **5**. Off: **0**. In use: **4**. On average it comes to the same in training, because it’s in on 8 steps out of 10, and 0.8 × 5 = 4.
+</Answer>
+</Try>
+
+<Try>
+Two networks have been training for an hour. In the first, both losses are still falling, side by side. In the second, the loss on its own examples is falling, and the one on hidden examples has been going up for a while. In which would you try dropout?
+
+<Answer>
+In the **second**, because it’s overfitting. The first has something left to learn, so let it go on, or make it bigger. Dropout would only slow it down.
+</Answer>
+</Try>
+
+<Try>
+An app says what’s in a photo. Somebody sends the same photo three times and gets “dog”, “dog” and “fox”. What’s the likely mistake, and how do you check?
+
+<Answer>
+The model was probably left in **training mode**, so at each try different neurons are off. Look for a missing **`model.eval()`** before it’s used. Then send one photo ten times, and see whether the ten answers are exactly the same.
+</Answer>
+</Try>

@@ -1,0 +1,219 @@
+export const meta = {
+  slug: "recurrent-networks",
+  title: "Recurrent networks",
+  line: "A network that reads one thing at a time and carries a short note along.",
+  picture: "“The keys you lost yesterday” is read one word at a time. The note goes 0, 8, 4, 2, 1. It’s still above 0, so the next word is “are”.",
+  words: ["recurrent-neural-network", "hidden-state", "backpropagation-through-time", "vanishing-gradient", "exploding-gradient", "clipping", "state-space-model"],
+  seo: "Recurrent neural networks (RNN) explained simply",
+  description: "Read a sentence through a keyhole with a one-line notepad, by hand and in PyTorch. Then see what a recurrent network remembers, and why it forgets.",
+  question: "How does a recurrent neural network work?",
+  answer:
+    "It reads a sequence one item at a time and keeps a list of numbers, the hidden state, as a note on what it has read. At each step it mixes the old note with the new item, always with the same weights, and gets a new note. So it can read any length, but early items fade, and no step can start before the last is done.",
+  learn: [
+    "run a small recurrent network by hand, word by word",
+    "build one in PyTorch and score it",
+    "say why it forgets, and why it’s slow",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sky", title: "Recurrent networks", kicker: "one word, one note" },
+};
+
+A **recurrent network** reads one thing at a time and carries a short note along. After each word, it mixes what the note said with what it has just read, and that’s the new note.
+
+It was the usual way to read text, speech and measurements for years, before transformers took over, and it’s still at work in small devices. It also shows you a problem that anything with a memory has to solve: what do you keep, when there isn’t room for everything?
+
+## Through a keyhole
+
+You’re reading a sentence through a keyhole, and you only ever see one word. Your notepad has room for a single number. When the sentence stops, you have to say what comes next, “is” or “are”.
+
+The words are “The keys you lost yesterday”. It’s “are”, because of the *keys*, and by the time you need to know that, they’re out of sight. So the note has to remember.
+
+Give each word a number. “Keys” gets 8, because it’s more than one. “Key” would get −8. The rest get 0, because they don’t help. After each word, halve the note and add the word’s number. (We made up the 8 and the ½. A network learns its own.)
+
+<Drawing name="hero" />
+
+The note goes 0, 8, 4, 2, 1. At the end it’s above 0, so it’s “are”. If it had been one key, you’d have −1, and “is”.
+
+## The same rule at every step
+
+<Drawing name="step" />
+
+The rule has two weights: ½ for the old note, and 1 for the new word. They’re the same at every step. Five words or five thousand, there’s nothing more to learn, only more steps. An ordinary network can’t do that. It has a fixed number of inputs, and a separate weight for each.
+
+```python file=keyhole.py mark=6
+number = {"keys": 8, "key": -8}       # every other word is 0
+
+def read(sentence):
+    note, notes = 0, []
+    for word in sentence.split():
+        note = 0.5 * note + number.get(word, 0)
+        notes.append(round(note, 2))
+    return notes
+
+print(read("The keys you lost yesterday"))
+print(read("The key you lost yesterday"))
+print(read("The keys you lost yesterday when we were late"))
+```
+
+```output
+[0.0, 8.0, 4.0, 2.0, 1.0]
+[0.0, -8.0, -4.0, -2.0, -1.0]
+[0.0, 8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 0.12, 0.06]
+```
+
+The marked line is the whole <Term id="recurrent-neural-network">recurrent neural network</Term>, or RNN. The last sentence shows its weak spot. Four more words, and the note is down to 0.06.
+
+In a real one, the note is a list of numbers, called the <Term id="hidden-state">hidden state</Term>. The two weights are matrices, and [a tanh](/learn/deep-learning/activation-functions) at the end keeps every number between −1 and 1.
+
+<Formula
+  tex="h_t = \tanh(\class{k1}{W} h_{t-1} + \class{k2}{U} x_t + b)"
+  keys={["What to do with the old note, h at the step before. By hand it was ½.", "What to do with the new word, x. By hand it was 1."]}
+/>
+
+## One that reads names
+
+Our small AI reads the 1,152 dinosaur names letter by letter, and after each letter it guesses the next. Its note has 64 numbers. PyTorch has the loop ready-made, as `nn.RNN`.
+
+```python file=names.py
+import torch
+from torch import nn
+
+names = open("dinosaurs.txt").read().split()
+hidden = names[9::10]
+seen = [n for i, n in enumerate(names) if i % 10 != 9]
+
+def table(names):                # a row for each name
+    rows = torch.full((len(names), 18), -1)    # -1 is a blank
+    for row, name in zip(rows, names):
+        letters = [ord(c) - 96 for c in name]  # a is 1, z is 26
+        row[:len(name) + 2] = torch.tensor([0, *letters, 0])
+    return rows
+```
+
+```python file=network.py after=names.py mark=6,10
+class Reader(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.letter = nn.Embedding(27, 16)
+        self.read = nn.RNN(16, 64, batch_first=True)
+        self.score = nn.Linear(64, 27)
+
+    def forward(self, rows):
+        notes, last = self.read(self.letter(rows))
+        return self.score(notes)     # a guess after every letter
+
+def loss(net, rows):
+    scores = net(rows[:, :-1].clamp(min=0))
+    return nn.functional.cross_entropy(
+        scores.transpose(1, 2), rows[:, 1:], ignore_index=-1)
+```
+
+```python file=train.py after=network.py mark=9
+torch.manual_seed(0)
+net, rows = Reader(), table(seen)
+adam = torch.optim.AdamW(net.parameters(), lr=0.005)
+slower = torch.optim.lr_scheduler.CosineAnnealingLR(adam, 720)
+for epoch in range(20):
+    for some in torch.randperm(len(rows)).split(32):
+        adam.zero_grad()
+        loss(net, rows[some]).backward()
+        nn.utils.clip_grad_norm_(net.parameters(), 1)
+        adam.step()
+        slower.step()
+
+print(sum(p.numel() for p in net.parameters()), "numbers")
+with torch.no_grad():
+    print(f"score: {loss(net, table(hidden)).item():.2f}")
+```
+
+```output
+7435 numbers
+score: 1.77
+```
+
+`notes` holds the note after every letter, and `last` only the final one. Blanks fill up the short names, and `ignore_index` leaves them out of the loss. Training takes a few seconds. This is what it made of a name it had never seen.
+
+<Drawing name="net" />
+
+From five random starts it scored between 1.75 and 1.77. The best that [simple counting](/learn/deep-learning/loss) does is 2.02, so it has learned something. But was that the note? A network that only sees three letters, with about as many weights, gets 1.76 too. In a short name, the last three letters tell you nearly all there is to know.
+
+So look for something that three letters can’t tell you, such as how long the name is getting. The longest real one has 16 letters. We let both networks write 1,000 names.
+
+<Drawing name="long" />
+
+Nobody told the second one to count. Somewhere in those 64 numbers, it keeps some track of it.
+
+## Why it forgets
+
+<Drawing name="fade" />
+
+Half of a half of a half is soon nothing. You could choose a weight nearer to 1, but the network has to *find* that out, and here’s the snag. In training, the mistake at the end is sent back through every step to the word that caused it. That’s <Term id="backpropagation-through-time">backpropagation through time</Term>, and [each step multiplies](/learn/maths/chain-rule).
+
+<Drawing name="back" />
+
+After ten steps of ½ a thousandth is left, so the network hardly learns from a word that far back. It’s a <Term id="vanishing-gradient">vanishing gradient</Term>. The trained names network has it too. We nudged each letter a little and measured how much the guess after the last one changed.
+
+<LineChart
+  label="How much an earlier letter still counts"
+  data={[[0, 100], [1, 71], [2, 55], [3, 45], [4, 37], [5, 29], [6, 25], [7, 20], [8, 15], [9, 12], [10, 9], [11, 7], [12, 7]]}
+  x="letters back"
+  y="% of what the last one counts"
+  from={0}
+  to={100}
+  caption="Twelve letters back, 7% is left. It’s the average of five trained networks, on 40 hidden names of 13 letters or more."
+  credit="Paleobiology Database, CC BY 4.0"
+/>
+
+If the weights are too big, or rather [the biggest eigenvalue](/learn/maths/eigenvectors) of their matrix, it goes the other way, and you get an <Term id="exploding-gradient">exploding gradient</Term>. The usual cure is the marked line in `train.py`: <Term id="clipping">clipping</Term>, which [cuts a step that’s too long](/learn/maths/vector-norms) down to a limit. For a fading one there’s no such simple trick.
+
+## Why it’s slow
+
+The other trouble is the queue. The note after word 100 needs the note after word 99, and that one needs the 98 before it.
+
+<Drawing name="wait" />
+
+A graphics card has thousands of small processors. You can give them many texts side by side, but each text still goes word by word. A [transformer](/learn/nlp/transformer-block) has no note. Every word looks at all the others at once, so in training a whole text goes through together. That’s a large part of why transformers took over.
+
+## Where people use it now
+
+A note has one big advantage: it never grows. However long you listen, the next step costs the same, and there’s nothing else to store. That suits a small chip that listens to a machine all day, or anything that has to answer while the data is still coming in.
+
+The idea is back in large models too. A <Term id="state-space-model">state space model</Term>, such as Mamba, carries a note along, with a rule that lets a whole text be worked out together in training. Some new language models, such as Nvidia’s Nemotron 3 family, have many layers of that kind and only a few with attention.
+
+## Where it goes wrong
+
+Leave out `batch_first=True`, and nothing crashes. PyTorch then takes the first side of the grid for time, so the network reads *down* the list, one letter from each name. Our score went from 1.76 to 2.12.
+
+When you use the network one letter at a time, you have to hand the note back in yourself: `out, note = net.read(x, note)`. Forget that, and it starts every letter with an empty note. That scored 2.66, worse than counting single pairs of letters. The opposite slip is keeping the note when a new text begins.
+
+Your notepad halves everything, whether it matters or not. What if you could decide, at each word, what to cross out and what to keep?
+
+## Your turn
+
+<Try>
+“The dog that chased the cats …” Use the same rule, with −8 for “dog” and 8 for “cats”. What are the six notes, and does it say “is” or “are”? Is that right?
+
+<Answer>
+0, −8, −4, −2, −1, and then −0.5 + 8 = **7.5**. So it says **“are”**, and that’s **wrong**: it’s the dog that has to match. The rule can’t tell that the cats don’t matter here. People slip up on sentences like this as well.
+</Answer>
+</Try>
+
+<Try>
+Use a weight of 1 for the old note in place of ½. What’s the note at the end of “The keys you lost yesterday”? What goes wrong if you go straight on to a new sentence, “The door …”, with −8 for “door”?
+
+<Answer>
+Nothing fades now, so it stays at **8** for as long as you like. But it never goes away either. At “door” the note becomes 8 − 8 = **0**, and it can’t say “is” or “are”. It would have needed to cross out the keys first.
+</Answer>
+</Try>
+
+<Try>
+A recurrent layer gets a list of 10 numbers for each word and keeps a note of 20. How many weights does it have, if you count one bias for each number of the note? How many for a text of 100 words, and for one of 1,000?
+
+<Answer>
+10 × 20 = 200 for the word, 20 × 20 = 400 for the old note, and 20 biases: **620**. And it’s **620 for both texts**, because every step uses the same ones. (PyTorch would say 640, because it keeps the biases twice.)
+</Answer>
+</Try>

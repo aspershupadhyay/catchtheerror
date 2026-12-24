@@ -1,167 +1,185 @@
 export const meta = {
   slug: "time-series-forecasting",
   title: "Time-series forecasting",
-  line: "Guessing the next few numbers in a row from the ones that came before.",
-  picture: "Each dot is one day’s ice-cream sales. The further ahead the guess goes, the wider it has to spread.",
-  words: ["time-series-forecasting", "time-series", "mean-absolute-error", "baseline", "naive-forecast", "horizon", "data-leakage"],
-  seo: "How far ahead can a model forecast a time series?",
-  description:
-    "Score the lazy guesses first, then train a small Keras network on real flu figures and find the week where it stops beating them.",
-  question: "How far ahead can you forecast before it’s a guess?",
+  line: "Guessing the next numbers in a row from the ones that came before.",
+  picture: "Four weeks of bike hires, and a forecast for the next two. The further ahead it goes, the wider the band it needs.",
+  words: ["time-series", "horizon", "naive-forecast", "mean-absolute-error", "baseline", "data-leakage", "time-series-forecasting"],
+  seo: "Time-series forecasting with a neural network, tested fairly",
+  description: "Forecast bike hires two weeks ahead with a small network, test it against guesses that cost nothing, and see how shuffling makes a forecast look too good.",
+  question: "How far ahead can you forecast a time series?",
   answer:
-    "As far as you still beat the laziest guesses: “same as now”, and “the usual for this time of year”. For weekly flu figures a small network is well ahead of both for about a month. By ten weeks, it’s no better than a calendar.",
+    "As far as you still beat the guesses that cost nothing, such as “same as yesterday” or “the average of the last four weeks”. Test on the newest days, never on shuffled ones, and measure each day ahead by itself. On daily bike hires, a small network was ahead for about two days, and after that the average did as well.",
   learn: [
-    "test a forecast against the guesses that cost nothing",
-    "train a network to look several weeks ahead",
+    "cut a long row of numbers into examples",
+    "test a forecast against guesses that cost nothing",
     "spot a forecast that only looks good on a chart",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
+  short: "Forecasting",
   cover: { art: "decay", tone: "sage", title: "How far ahead?", kicker: "beat the lazy guess first" },
 };
 
-Write down how many people see a doctor with flu symptoms each week and you have a **time series**: the same thing measured again and again, in order. **Forecasting** it means saying what the next few measurements will be. A small network does that well for about a month. After that it fades, and by ten weeks a calendar does just as well. To find that point in your own data, you need something simple to compare with.
+**Time-series forecasting** means guessing the next numbers in a row from the ones that came before: tomorrow’s bike hires, next week’s sales, the power a city will use tonight.
 
-## Start with two guesses that cost nothing
+Everybody wants to know how good a forecast is. The better question is how far ahead it’s good, and what it beats. You’ll train a small network on two years of real days, and find the day on which it stops being worth the trouble.
 
-The figures come from the American health service, the CDC: every week, out of everybody who saw a doctor, how many had a fever with a cough or a sore throat. It’s usually between 1 and 5 in a hundred. This downloads them and scores two lazy guesses, which are the marked lines. One says next week will be the same as now. The other says it’ll be the usual for this time of year, averaged over the past.
+<Drawing name="hero" />
 
-```python file=flu.py mark=13-14,20-21
-import json
-import urllib.request
-import numpy as np
+## A row of days
 
-URL = ("https://api.delphi.cmu.edu/epidata/fluview/"
-       "?regions=nat&epiweeks=200340-202007")
-rows = json.load(urllib.request.urlopen(URL))["epidata"]
-share = np.array([row["wili"] for row in rows])
-week = np.array([row["epiweek"] % 100 for row in rows])
+Numbers measured one after another, at the same distance in time, are called a <Term id="time-series">time series</Term>. Ours is [the bike hires](/lessons/bikes.csv) of a real scheme, one number for each day of 2011 and 2012. (H. Fanaee-T, UCI, CC BY 4.0.)
 
-new = 620                  # learn from the weeks before this one
-past, when = share[:new], week[:new]
-usual = np.array([past[when == w].mean() for w in range(1, 54)])
-usual = usual[week - 1]
+In Machine learning you [forecast one day](/learn/machine-learning/project-a-model), early that morning. Now somebody plans the staff for the next two weeks. How far ahead you look is called the <Term id="horizon">horizon</Term>, and it’s 14 days here.
 
-def miss(guess):
-    return abs(guess - share[new:]).mean()
+## Guesses that cost nothing
 
-print("weeks   same as now   usual")
-for ahead in [1, 2, 3, 4, 6, 8, 10]:
-    now = share[new - ahead:-ahead]
-    print(f"{ahead:5} {miss(now):13.2f} {miss(usual[new:]):7.2f}")
+Before you train anything, write down the lazy guesses. Say the last four days had 4, 6, 5 and 9 thousand hires. (We’ve made these up.)
+
+<Drawing name="lazy" />
+
+“Same as yesterday” is called the <Term id="naive-forecast">naive forecast</Term>. It says 9 for every day to come. The average of the four says 6. Then the next two days turn out at 7 and 5. The first guess missed by 2 and 4, and the average by 1 and 1.
+
+The average size of a miss is the <Term id="mean-absolute-error">mean absolute error</Term>. And the lazy guesses are your <Term id="baseline">baseline</Term>: if a network can’t beat them, you don’t need it.
+
+## Cut one long row into many short ones
+
+A network needs many examples, and you’ve only got one row. So cut it up. Show it 28 days and ask for the 14 that came next. Then move one day along, and do it again.
+
+<Drawing name="windows" />
+
+(The drawing shows 8 and 4, to save room.) That gives 543 examples from the first part of the two years.
+
+## Test on days it couldn’t know
+
+In most of your projects you’ve [shuffled the examples](/learn/machine-learning/training-and-test-data) before you kept some for the test. Here that’s a mistake.
+
+<Drawing name="split" />
+
+If you shuffle, a test window has neighbours in the training set that share all its days but one. We tried it. The typical miss, over all 14 days, came out at 773. Tested on the last 147 days, which is what will really happen to you, the same network misses by 1,014. The first number is <Term id="data-leakage">data leakage</Term>, and nobody would have warned you.
+
+So cut by time. Learn from the past, and test on what came after it.
+
+## Forecast two weeks
+
+```python file=forecast.py mark=11-14
+import csv
+import torch
+from torch import nn
+
+rows = list(csv.DictReader(open("bikes.csv")))
+hires = torch.tensor([float(r["hires"]) for r in rows]) / 1000
+back, ahead, test = 28, 14, len(rows) - 147
+
+def windows(first, last):  # what we know, and what comes next
+    days = range(first, last - ahead + 1)
+    return (torch.stack([hires[d - back:d] for d in days]),
+            torch.stack([hires[d:d + ahead] for d in days]))
+
+known, future = windows(back, test)
+new_known, new_future = windows(test, len(rows))
+print(len(known), "windows to learn from,", len(new_known), "to test on")
+
+torch.manual_seed(0)
+net = nn.Sequential(nn.Linear(back, 32), nn.ReLU(),
+                    nn.Linear(32, ahead))
+adam = torch.optim.Adam(net.parameters(), lr=0.001)
+for step in range(1500):
+    pick = torch.randint(len(known), (32,))
+    loss = (net(known[pick]) - future[pick]).abs().mean()
+    adam.zero_grad(); loss.backward(); adam.step()
+
+guesses = {"same as yesterday": new_known[:, -1:],
+           "average of 28 days": new_known.mean(1, keepdim=True),
+           "network": net(new_known).detach()}
+for name, guess in guesses.items():
+    miss = (guess - new_future).abs().mean(0) * 1000
+    print(f"{name}: {miss[0]:.0f} one day ahead,",
+          f"{miss[-1]:.0f} two weeks ahead")
 ```
 
 ```output
-weeks   same as now   usual
-    1          0.22    0.60
-    2          0.40    0.60
-    3          0.55    0.60
-    4          0.70    0.60
-    6          0.96    0.60
-    8          1.22    0.60
-   10          1.43    0.60
+543 windows to learn from, 134 to test on
+same as yesterday: 880 one day ahead, 1283 two weeks ahead
+average of 28 days: 844 one day ahead, 1179 two weeks ahead
+network: 791 one day ahead, 1142 two weeks ahead
 ```
 
-The numbers are how far out each guess was, on average, in the same units as the figures. That’s the **mean absolute error**, or MAE. “Same as now” is very hard to beat for a week or two and hopeless after a month. “The usual” is out by 0.60 however far ahead you ask, because the calendar’s guess never changes.
+The marked lines cut the windows. The network gives all 14 numbers at once, and the loss is the average miss. (It works in thousands, because a network learns more easily from numbers near 1 than from numbers near 5,000.)
 
-Simple guesses like these are called **baselines**, and “same as now” is known as the **naive forecast**. Your model has to beat both of them to be worth running, and plenty don’t. Google once estimated how much flu there was from 50 million search terms. The doctors’ own figures from three weeks earlier would have done better.
+## How far ahead it’s worth it
 
-## Train a network to look twelve weeks ahead
-
-This one gets the last ten weeks and the time of year, and answers with the next twelve weeks all at once. How far ahead you look is called the **horizon**.
-
-```python file=network.py after=flu.py mark=5-6,9
-import keras
-
-level = np.log(share)
-turn = 2 * np.pi * week / 52.2
-def seen(i):
-    return [*level[i - 9:i + 1], np.sin(turn[i]), np.cos(turn[i])]
-
-old = range(9, new - 12)
-x = np.array([seen(i) for i in old])
-y = np.array([level[i + 1:i + 13] - level[i] for i in old])
-
-keras.utils.set_random_seed(0)
-model = keras.Sequential([
-    keras.layers.Dense(64, "relu"), keras.layers.Dense(64, "relu"),
-    keras.layers.Dense(12)])
-model.compile("adam", "mae")
-model.fit(x, y, epochs=60, batch_size=64, verbose=0)
-
-for ahead in [1, 2, 3, 4, 6, 8, 10]:
-    start = range(new - ahead, len(share) - ahead)
-    x = np.array([seen(i) for i in start])
-    change = model.predict(x, verbose=0)[:, ahead - 1]
-    print(f"{ahead:2} ahead: {miss(share[start] * np.exp(change)):.2f}")
-```
-
-```output
- 1 ahead: 0.17
- 2 ahead: 0.30
- 3 ahead: 0.36
- 4 ahead: 0.42
- 6 ahead: 0.51
- 8 ahead: 0.56
-10 ahead: 0.59
-```
-
-The marked lines are what the network sees. `level` is the figures on a log scale, so that a doubling counts the same in a mild winter as in a bad one. The time of year goes in as a point on a circle (the `sin` and the `cos`), so that late December is next to early January. And `y`, the right answer, is the change from now, one for each of the twelve weeks.
-
-It never trains on a week from the test. Week 620, which the code calls `new`, is where the past ends, and everything after it is kept for scoring. Get this wrong and the scores mean nothing. If you shuffle the weeks and pick the test ones at random, the network has seen the weeks on either side of every answer, which is a kind of **data leakage**. Split by date: learn from the past, test on the future.
+One start could be luck, so here’s the average of five networks, for each day ahead.
 
 <LineChart
-  label="How far out, for each week further ahead"
+  label="Typical miss, by how far ahead"
   series={[
-    { name: "the network", data: [[1,0.17],[2,0.3],[3,0.36],[4,0.42],[5,0.46],[6,0.51],[7,0.53],[8,0.56],[9,0.58],[10,0.59],[11,0.6],[12,0.57]] },
-    { name: "same as now", data: [[1,0.22],[2,0.4],[3,0.55],[4,0.7],[5,0.83],[6,0.96],[7,1.1],[8,1.22],[9,1.33],[10,1.43],[11,1.51],[12,1.59]] },
+    { name: "same as yesterday", data: [[1, 880], [2, 1136], [3, 1259], [4, 1294], [5, 1210], [6, 1207], [7, 1182], [8, 1327], [9, 1401], [10, 1444], [11, 1479], [12, 1474], [13, 1453], [14, 1283]] },
+    { name: "average of 28 days", data: [[1, 844], [2, 858], [3, 871], [4, 883], [5, 909], [6, 940], [7, 981], [8, 1025], [9, 1070], [10, 1092], [11, 1109], [12, 1144], [13, 1172], [14, 1179]] },
+    { name: "network", data: [[1, 775], [2, 856], [3, 877], [4, 897], [5, 895], [6, 923], [7, 952], [8, 1035], [9, 1106], [10, 1133], [11, 1199], [12, 1185], [13, 1194], [14, 1176]] },
   ]}
-  x="weeks ahead"
-  y="average miss"
-  digits={1}
+  x="days ahead"
+  y="hires missed by"
   from={0}
-  to={1.6}
-  note={{ at: 10, text: "No better than a calendar" }}
-  caption="Tested on 235 weeks the network never trained on, from August 2015 to February 2020. The flu figures are the CDC’s, through Carnegie Mellon’s Delphi group, and the forecasts are ours."
+  caption="Tested on the last 147 days of 2012."
+  credit="H. Fanaee-T, UCI, CC BY 4.0"
 />
 
-For the first month it’s ahead of both guesses. The gap closes a little every week, and by ten there’s nothing in it. What the network has learned about ten weeks’ time is, more or less, a calendar.
+For tomorrow, the network is clearly the best: it misses by 775, and the average by 844. The day after tomorrow they’re level. From then on, a network with 1,390 weights does about as well as one line of arithmetic, and by the second week it’s a little behind.
 
-## Look too far ahead and every winter looks ordinary
+That isn’t a failure of the program. Two years of hires don’t hold much more about the week after next than its usual level. If you need more, look for more to go on, such as holidays, the weather forecast, or a hundred other cities.
 
-This is one of those winters, 2017 to 2018, and it was a bad one. One line is what happened, and it stays put. The other is what the network had said so many weeks before. Slide it further ahead.
+## All at once, or day by day
 
-<Knob
-  label="The same winter, seen from further away"
-  knob="Said"
-  base={{ name: "what happened", data: [[0,1.3],[1,1.3],[2,1.3],[3,1.5],[4,1.7],[5,1.9],[6,2.1],[7,2.3],[8,2.3],[9,2.6],[10,3.4],[11,4.7],[12,5.7],[13,5.7],[14,5.9],[15,6.5],[16,7.2],[17,7.5],[18,7.4],[19,6.4],[20,5.0],[21,3.7],[22,3.2],[23,2.8],[24,2.5],[25,2.4],[26,2.1],[27,1.8],[28,1.6],[29,1.5],[30,1.5],[31,1.3],[32,1.2]] }}
-  stops={[
-    { at: "1 week ahead", data: [[0,1.3],[1,1.4],[2,1.4],[3,1.4],[4,1.6],[5,2.0],[6,2.2],[7,2.5],[8,2.8],[9,2.7],[10,3.0],[11,3.8],[12,5.0],[13,5.9],[14,5.8],[15,5.8],[16,6.2],[17,6.6],[18,6.8],[19,6.4],[20,5.4],[21,4.2],[22,3.2],[23,2.7],[24,2.4],[25,2.1],[26,2.1],[27,1.9],[28,1.6],[29,1.5],[30,1.5],[31,1.5],[32,1.3]], says: "Out by 0.3 on average this winter, and it looks superb. Look closer: it’s mostly last week’s line, moved along by one." },
-    { at: "2 weeks ahead", data: [[0,1.2],[1,1.3],[2,1.4],[3,1.5],[4,1.5],[5,1.8],[6,2.1],[7,2.4],[8,2.8],[9,3.2],[10,3.2],[11,3.5],[12,4.3],[13,5.0],[14,5.5],[15,5.3],[16,5.1],[17,5.2],[18,5.4],[19,5.3],[20,4.7],[21,3.9],[22,3.2],[23,2.5],[24,2.1],[25,1.9],[26,1.8],[27,1.8],[28,1.6],[29,1.5],[30,1.4],[31,1.4],[32,1.4]], says: "Out by 0.5. It sees the climb, and it has the top at 5.5% in place of 7.5%." },
-    { at: "4 weeks ahead", data: [[0,1.2],[1,1.3],[2,1.3],[3,1.4],[4,1.5],[5,1.6],[6,1.7],[7,2.0],[8,2.4],[9,2.7],[10,3.1],[11,3.4],[12,3.4],[13,3.6],[14,4.1],[15,4.5],[16,4.7],[17,4.3],[18,3.9],[19,3.8],[20,3.7],[21,3.3],[22,3.0],[23,2.6],[24,2.2],[25,1.8],[26,1.7],[27,1.6],[28,1.5],[29,1.6],[30,1.5],[31,1.4],[32,1.3]], says: "Out by 0.8. A month ahead, it knew a rise was coming and not how bad it would be." },
-    { at: "8 weeks ahead", data: [[0,1.2],[1,1.3],[2,1.4],[3,1.5],[4,1.6],[5,1.6],[6,1.7],[7,1.9],[8,2.1],[9,2.2],[10,2.4],[11,3.0],[12,3.5],[13,3.7],[14,3.9],[15,4.1],[16,4.0],[17,3.9],[18,3.7],[19,3.0],[20,2.7],[21,2.3],[22,2.1],[23,1.9],[24,1.7],[25,1.5],[26,1.3],[27,1.3],[28,1.2],[29,1.2],[30,1.1],[31,1.2],[32,1.2]], says: "Out by 1.1. Two months ahead, it draws an ordinary winter." },
-    { at: "12 weeks ahead", data: [[0,1.1],[1,1.2],[2,1.3],[3,1.4],[4,1.5],[5,1.6],[6,1.8],[7,1.9],[8,2.0],[9,2.1],[10,2.2],[11,2.6],[12,2.9],[13,3.2],[14,3.6],[15,4.2],[16,4.4],[17,4.2],[18,3.8],[19,3.4],[20,3.1],[21,2.7],[22,2.3],[23,2.1],[24,1.8],[25,1.6],[26,1.4],[27,1.4],[28,1.3],[29,1.1],[30,1.0],[31,1.0],[32,1.0]], says: "Out by 1.1. This is what most winters look like, and it’s all the network had to go on that far ahead." }
-  ]}
-  x="weeks since the start of October 2017"
-  y="% of doctor visits"
-  from={0}
-  to={8}
-  caption="It never says “a terrible winter”, because nothing in October looks like one. What fades as you slide is everything that made this year different."
-/>
+There’s another way to reach two weeks. Train the network to say only the next day. Then hand it its own answer as if it were real, and ask again, 14 times.
 
-At one week ahead nearly anything looks good on a chart. Copy last week’s figure and you get the same line, one step late, and nobody can see one step. Ours really is better, 0.17 against 0.22, but you’d never tell by looking. Ask for the number, and for the lazy guess’s number next to it.
+<Drawing name="feed" />
 
-## Report the lazy guess next to yours
+You’ve [met this already](/learn/deep-learning/sequence-to-sequence), in the model that wrote dates one character at a time. It has the same weakness here: every guess builds on the ones before. For tomorrow it did a bit better than our network (753 against 775), and two weeks ahead it was worse (1,246 against 1,176).
 
-A forecast is worth what it adds to the lazy guess. Say your model forecasts tomorrow’s electricity use with an average miss of 3%. If “same as this day last week” misses by 6%, you’ve halved it. If that misses by 2.5%, you’ve built something worse than a copy of last week. The 3% means nothing until you know which.
+## Where AI uses it
 
-So whether it’s meals to cook on Thursday or people to put on the night shift, put “same as last week” in the first line of the report, above your model, and leave it there. In a big forecasting contest in 2018, six entries were purely machine learning, and only one of them beat a rule that simple.
+Shops order by forecasts, and power stations start up by them. There are also large models now that have read a great many time series of all kinds, and forecast yours without being trained on it. Treat them like everything else, and test them against the average of the last four weeks.
 
-And expect it to break when the world does. A forecast is only good while the future is like the past. We stopped testing in February 2020 on purpose. The winter after that, with everybody at home, hardly had any flu: 1.2% of visits on average. The calendar was out by more than twice its usual miss.
+## Where it goes wrong
 
-Here’s one of ours you can check. For the week to 12 December 2026, the figure is 4.5%. The same network, which has learned nothing since 2015, says 4.7, 4.5, 4.3 and 3.9 for the four weeks after. If it’s wrong, it’ll probably be too low. It has been, on average, in every winter since 2022.
+A chart can fool you completely.
 
-A forecast doesn’t change what it’s forecasting. The flu comes whatever the network said, and next week you get the right answer to mark it with. It’s harder when the program’s own moves decide what happens next, and all anybody tells it is how things turned out.
+<Drawing name="lag" />
+
+The two lines dance together, so it looks as though the forecast knew what was coming. It’s the naive forecast. It always arrives a day late, and on a chart with 700 days you’d never see it. Compare misses, and don’t judge by the picture.
+
+Some days can’t be forecast. On 29 October 2012 there were 22 hires, because a storm called Sandy had shut the city down. It’s in our test days, and it makes every one of the three look a bit worse than on an ordinary day.
+
+And a single number promises too much. Say “about 5,000, give or take 1,200”, and let the second number grow with the horizon, like the band at the top.
+
+Every network so far had an answer to learn from. What could one learn from a pile of pictures that nobody has said anything about?
+
+## Your turn
+
+<Try>
+The last five days had 10, 12, 8, 14 and 16 visitors. Tomorrow there will be 13, and 11 the day after. What do “same as yesterday” and “the average of five” say, and what’s the mean absolute error of each?
+
+<Answer>
+The first says 16 twice and misses by 3 and 5, so its error is **4**. The average is 60 ÷ 5 = 12. It misses by 1 and 1, so its error is **1**.
+</Answer>
+</Try>
+
+<Try>
+You have 100 days, and you want windows of 10 known days and 5 to come. How many can you cut?
+
+<Answer>
+A window is 15 days long. The first starts on day 1 and the last on day 86, so it’s **86**. (100 − 15 + 1.)
+</Answer>
+</Try>
+
+<Try>
+A colleague forecasts a shop’s sales a week ahead. They’ve shuffled three years of windows, kept a fifth for the test, and show you a chart on which both lines nearly touch. What two things do you ask for?
+
+<Answer>
+**A test on the last few months**, with nothing shuffled. And **the same error for a lazy guess**, such as the same day of last week. If the network doesn’t beat that on days it couldn’t know, the chart means nothing.
+</Answer>
+</Try>

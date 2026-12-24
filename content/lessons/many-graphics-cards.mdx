@@ -1,0 +1,175 @@
+export const meta = {
+  slug: "many-graphics-cards",
+  title: "Many graphics cards",
+  line: "Sharing out one training run among cards that have to agree after every step.",
+  picture: "Four friends each cook the same soup for 20 guests. They average their notes about the salt, and all four change their recipe by the same 2 grams.",
+  words: ["in-parallel", "data-parallelism", "all-reduce", "fsdp", "pipeline-parallelism", "tensor-parallelism", "checkpoint"],
+  seo: "Data parallel, FSDP and training on multiple GPUs, explained",
+  description: "How a training run is shared out among many graphics cards, what they have to send each other, what FSDP is for, and what it costs when one of them crashes.",
+  question: "How do you train one model on many graphics cards?",
+  answer:
+    "If the model fits on one card, give every card a full copy and a different share of each batch, and average their gradients before every step. That’s data parallel training. If it doesn’t fit, share out the weights as well, as FSDP does, or split the model between the cards by its layers or by slices of each layer.",
+  learn: [
+    "explain why four cards with a quarter of the batch each do the same as one with all of it",
+    "work out when sending things around becomes the slow part",
+    "say which way of splitting a model fits which problem",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sky", title: "Many cards", kicker: "four friends, one recipe" },
+};
+
+Training on **many graphics cards** means sharing out one training run among them, so that it finishes sooner, or so that a model fits that’s too big for any one of them.
+
+One card would need centuries for a large language model. Thousands of them get it done in weeks or months. The hard part is that they have to agree after every step, and talking to each other takes time.
+
+## Four friends and one recipe
+
+Four friends want to get a soup just right, and they’ve invited 80 guests. Serving one guest and asking what’s missing takes half a minute, so one friend alone would need 40 minutes before he knows what to change.
+
+So everybody cooks the whole recipe, for 20 guests each. All four work <Term id="in-parallel">in parallel</Term>, and after 10 minutes each has a note: 3 grams more salt, or 1 more. Then they compare.
+
+<Drawing name="hero" />
+
+The average is 2 grams more, and all four write that into their own copy of the recipe. This way the copies stay the same, and one friend who had cooked for all 80 would have written the same 2 grams.
+
+This is <Term id="data-parallelism">data parallelism</Term>. The recipe is the network, and every card has a full copy. The guests are the examples in a batch. The notes are the gradients. If the network fits on one card, this is the way to use several.
+
+## Try it with four processes
+
+You don’t need any cards for this. PyTorch can start four programs on one computer and let them talk as if each sat on its own card. `spawn` starts four copies of `friend` and gives each its number, `k`, from 0 to 3.
+
+```python file=friends.py mark=17-18
+import torch
+import torch.distributed as dist
+
+def note(guests):                  # the gradient for these guests
+    torch.manual_seed(0)
+    x, y = torch.randn(80, 3), torch.randn(80, 1)
+    net = torch.nn.Linear(3, 1)    # the same recipe for everybody
+    ((net(x[guests]) - y[guests]) ** 2).mean().backward()
+    return net.weight.grad[0]
+
+def friend(k, friends):   # who am I, and how many are we?
+    dist.init_process_group("gloo", rank=k, world_size=friends,
+                            init_method="tcp://127.0.0.1:29507")
+    mine = note(slice(k * 20, k * 20 + 20))
+    notes = [torch.zeros(3) for _ in range(friends)]
+    dist.all_gather(notes, mine)   # just to print them
+    dist.all_reduce(mine)          # add up everybody's
+    mine /= friends
+    if k == 0:
+        print("four notes:", torch.stack(notes), sep="\n")
+        print("average:   ", mine)
+        print("one alone: ", note(slice(80)))
+
+if __name__ == "__main__":
+    torch.multiprocessing.spawn(friend, args=(4,), nprocs=4)
+```
+
+```output
+four notes:
+tensor([[-0.2184, -0.7957, -1.2578],
+        [ 1.0099,  0.1054, -0.5610],
+        [ 0.0724,  0.3336, -0.4333],
+        [ 0.0578,  0.2950, -1.3419]])
+average:    tensor([ 0.2304, -0.0154, -0.8985])
+one alone:  tensor([ 0.2304, -0.0154, -0.8985])
+```
+
+Four quite different notes, and their average is what one friend gets from all 80 guests. In real code you write `net = DistributedDataParallel(net)`, and the comparing happens by itself during `backward()`. You start it with `torchrun --nproc_per_node=4 train.py`, and on NVIDIA’s cards the messenger is `nccl` in place of `gloo`.
+
+## Comparing takes time
+
+Say it takes the friends 5 minutes to compare, however many there are.
+
+<Drawing name="times" />
+
+Four friends need 15 minutes, which is 2.7 times as fast as one, and not 4 times. With 40 friends, nearly all the time goes on comparing. That’s [Amdahl’s law](/learn/deep-learning/gpu-or-cpu) again. The way out is to invite more guests, so that serving them takes longer than comparing. It’s one reason why big runs use [big batches](/learn/deep-learning/batch-size-and-sequence-length).
+
+How do they compare? A real note is a long list, with a number for every weight. If one friend collected them all, the others would wait for him. So they stand in a circle, and each cuts his list into four parts. Everybody passes a part to the next friend, who adds it to his own and passes that on.
+
+<Drawing name="ring" />
+
+That’s called an <Term id="all-reduce">all-reduce</Term>. A bigger circle hardly makes more work for anybody. With four friends everybody sends one and a half lists, and with a thousand it would be just under two.
+
+A network with a billion weights has 4 gigabytes of gradients, so four cards send 6 gigabytes each, after every step. On a fast network that carries 50 gigabytes a second, it takes 0.12 seconds. If the step itself takes a tenth of a second, you’re mostly waiting.
+
+## When the recipe doesn’t fit
+
+While it’s being trained, every weight needs about 16 bytes: 4 for itself, 4 for its gradient and 8 for [what Adam remembers](/learn/deep-learning/saving-a-model). A model with 20 billion weights needs 320 gigabytes. Say a card holds 100. Then a full copy on each is out of the question.
+
+<Drawing name="share" />
+
+But four cards hold 400 between them. So tear the cookbook in four. Every friend still cooks the whole soup for his own guests, but keeps only a quarter of the pages. When a page is needed, whoever has it holds it up for everybody, and then it’s put away again. This is <Term id="fsdp">FSDP</Term>, for fully sharded data parallel, and it’s usually the first thing to try when a model gets too big. The price is more sending, because now the weights travel too. (In PyTorch the function is `fully_shard`. Older code has `FullyShardedDataParallel`.)
+
+## Splitting the work itself
+
+There are two more ways. Each friend can do one part of the recipe: the first chops, the second fries, the third boils, the fourth serves. For a network, that’s a stretch of layers on each card, and it’s called <Term id="pipeline-parallelism">pipeline parallelism</Term>. With one big pot three of them always stand and wait, so cut the batch into small pots.
+
+<Drawing name="line" />
+
+Or all four can chop the same heap of onions, then all fry together, and so on. Then each layer is cut into slices, and each card works out its slice. That’s <Term id="tensor-parallelism">tensor parallelism</Term>. They have to put the slices together at every single layer, so it only works between cards with a very fast link, usually in the same machine.
+
+<Drawing name="cut" />
+
+Many of the biggest runs do all of this at once: slices inside a machine, a line of machines, and many copies of that line, each with guests of its own.
+
+## When one of them drops out
+
+If one friend goes home, the other three can’t finish the average. The whole run stops. One card may run for years without trouble, but thousands don’t. While Meta trained its biggest Llama 3 on up to 16,000 cards, it counted 419 unplanned stops in 54 days, nearly eight a day.
+
+Each time, everybody goes back to the last <Term id="checkpoint">checkpoint</Term>. So how often should you save? Say it takes 1 minute, and there’s a crash every 200 minutes.
+
+<Slope
+  label="How much time is lost"
+  f="100/x + x/4"
+  from={5}
+  to={105}
+  at={60}
+  show="height"
+  x="minutes between two saves"
+  y="% of the time lost"
+  caption="The axis starts at 10. Even at the best spot, 20 minutes, you lose about 10%: 5% on saving and 5% on doing things again."
+/>
+
+The first part of the sum is the 1 minute in every x. The second is the half of x that’s done again in every 200 minutes. As long as a save is short, the best is close to √(2 × one save × the time between crashes), and here that’s √(2 × 1 × 200) = 20.
+
+## Where it goes wrong
+
+If every process loads the data in the same order, all four friends cook for the same 20 guests. Nothing complains, and you pay for four cards to get what one would do. In PyTorch a `DistributedSampler` deals out the examples. Call its `set_epoch(epoch)` before each epoch, or they come in the same order every time.
+
+[Batch norm](/learn/deep-learning/normalization) breaks the promise that four do the same as one, because each card only measures its own 20 guests. `SyncBatchNorm` makes them measure together.
+
+And a run can hang, with no error at all. Usually one process has stopped, or has one batch fewer than the rest, and the others are waiting for its note.
+
+So far everything was in PyTorch. What does the same thing look like in the other big library?
+
+## Your turn
+
+<Try>
+Four friends cook for 20 guests each. Their notes are +5, −1, +3 and +1 grams. What does each of them change in the recipe? What if the last one had only 10 guests, would a plain average still be right?
+
+<Answer>
+5 − 1 + 3 + 1 = 8, and 8 ÷ 4 = **2 grams more**, for everybody. With only 10 guests, the last note should count half as much as the others. So a **plain average would be wrong**. That’s why every card gets a share of the same size.
+</Answer>
+</Try>
+
+<Try>
+120 guests are coming. One guest takes half a minute, and comparing takes 5 minutes. How long do 6 friends need, and how long do 12? How many times faster are they than one friend alone?
+
+<Answer>
+One friend needs 60 minutes. Six need 60 ÷ 6 + 5 = **15 minutes**, which is **4 times** as fast. Twelve need 60 ÷ 12 + 5 = **10 minutes**, or **6 times**. Twice as many friends made it one and a half times as fast.
+</Answer>
+</Try>
+
+<Try>
+You want to train a model with 30 billion weights, at 16 bytes each, on cards with 80 gigabytes. Can data parallel training do it? How many cards does FSDP need at least? Why would you take a few more?
+
+<Answer>
+It takes 30 × 16 = 480 gigabytes. With data parallel training **every card would need all 480**, so no. FSDP shares it out: 480 ÷ 80 = **6 cards**. But then they’d be full to the brim, with no room for what’s kept on the way forward. So take **8 or more**.
+</Answer>
+</Try>

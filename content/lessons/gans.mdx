@@ -1,0 +1,216 @@
+export const meta = {
+  slug: "gans",
+  title: "GANs",
+  line: "Two networks that train each other, one by faking and one by spotting the fakes.",
+  picture: "A forger draws a digit. A detective, who has a drawer of real ones, says it’s 30% likely to be real, and the forger learns what gave it away.",
+  words: ["generator", "discriminator", "gan", "cross-entropy-loss", "mode-collapse"],
+  seo: "GANs explained: generator, discriminator, mode collapse",
+  description: "A forger and a detective who train each other. Work out both losses by hand, run the loop on real digits, watch them get sharp, and see how it goes wrong.",
+  question: "How does a GAN work?",
+  answer:
+    "A GAN is two networks. The generator turns random numbers into fakes, and the discriminator says how likely each thing is to be real. They take turns to learn: the discriminator from its mistakes, the generator from whatever gave its fakes away. If it goes well, the fakes end up hard to tell from the real thing.",
+  learn: [
+    "work out what each of the two networks pays for its guesses",
+    "write the training loop, with each network learning in its own turn",
+    "spot mode collapse, and say why the losses won’t show it",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "clay", title: "GANs", kicker: "a forger and a detective" },
+};
+
+A **GAN** is a pair of networks that train each other. One makes fakes, the other tries to tell them from the real thing, and each gets better because the other does. The letters stand for generative adversarial network.
+
+It’s how networks first learned to draw things that looked sharp and real. People still use GANs where one kind of picture or sound has to come out crisp and fast. They’re also famous for going wrong, and here you’ll see how, on a network that you can train yourself.
+
+## A forger and a detective
+
+[The last lesson’s digits](/learn/deep-learning/variational-autoencoders) were soft, because the loss rewarded the average. So write a better loss. You’d have to put into numbers what makes a digit look real, and nobody knows how. But a second network could learn it.
+
+<Drawing name="hero" />
+
+The forger draws digits. The detective has a drawer full of real ones. It’s shown one digit at a time, real or fake, and says how likely it is to be real. The forger never sees into the drawer. All it ever learns comes back from the detective.
+
+Their proper names are the <Term id="generator">generator</Term> and the <Term id="discriminator">discriminator</Term>, and together they’re a <Term id="gan">GAN</Term>. The generator is like the decoder of an autoencoder: random numbers go in, and 64 squares of ink come out. The discriminator takes 64 squares and gives one score, which a [sigmoid](/learn/deep-learning/activation-functions) turns into a share between 0 and 100%.
+
+## What each of them pays
+
+Say the detective gives a real digit 80% and a fake one 30%. (We made these numbers up.) Both networks pay with a <Term id="cross-entropy-loss">cross-entropy loss</Term>, minus the logarithm of the share that went to what they wanted.
+
+<Drawing name="scores" />
+
+The detective pays −ln(0.8) = 0.22 for the real one. The fake it called 30% real, so it gave 70% to the truth and pays −ln(0.7) = 0.36. The forger wants that same fake to be taken for real, so it pays −ln(0.3) = 1.20.
+
+Here’s the detective’s loss as papers write it.
+
+<Formula
+  tex="\text{loss} = -\ln \class{k1}{D(x)} - \ln\left(1 - \class{k2}{D(G(z))}\right)"
+  keys={["D is the detective, and x is a real digit. This is the 80%.", "G is the forger, z is its random numbers, and G(z) is the fake. This is the 30%, and the detective wants it low."]}
+/>
+
+The forger’s is −ln *D*(*G*(*z*)). It’s about the same 30%, and the forger wants it high.
+
+If the fakes were perfect, the detective could only toss a coin. It would say 50% every time and pay 0.69 twice, which is 1.39.
+
+## Taking turns
+
+<Drawing name="turns" />
+
+First the detective learns, from 64 real digits and 64 fakes, while the forger’s weights stay as they are. Then they swap. The forger’s loss is worked out by the detective, so [the blame flows back](/learn/deep-learning/backpropagation) through the detective first. When it comes out at the other end, it says for each of the 64 squares whether more ink or less would have looked more real. From there it goes on into the forger’s weights. That’s “what gave it away”.
+
+```python file=two.py
+import torch
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+from torch import nn
+
+ink = torch.tensor(load_digits().data, dtype=torch.float32) / 16
+seen, hidden = train_test_split(
+    ink, test_size=297, random_state=0)
+
+torch.manual_seed(0)
+generator = nn.Sequential(
+    nn.Linear(16, 256), nn.ReLU(),
+    nn.Linear(256, 256), nn.ReLU(),
+    nn.Linear(256, 64), nn.Sigmoid())
+discriminator = nn.Sequential(
+    nn.Linear(64, 256), nn.LeakyReLU(0.2), nn.Dropout(0.3),
+    nn.Linear(256, 256), nn.LeakyReLU(0.2), nn.Dropout(0.3),
+    nn.Linear(256, 1))
+```
+
+```python file=game.py after=two.py mark=15,20
+import torch.nn.functional as F
+
+def cost(score, truth):              # truth: 1 is real, 0 is fake
+    truth = torch.full_like(score, truth)
+    return F.binary_cross_entropy_with_logits(score, truth)
+
+g_adam = torch.optim.Adam(
+    generator.parameters(), 1e-3, (0.5, 0.999))
+d_adam = torch.optim.Adam(
+    discriminator.parameters(), 1e-3, (0.5, 0.999))
+for step in range(1, 3001):
+    real = seen[torch.randint(1500, (64,))]
+    fake = generator(torch.randn(64, 16))
+    d_loss = (cost(discriminator(real), 1.0)
+              + cost(discriminator(fake.detach()), 0.0))
+    d_adam.zero_grad()
+    d_loss.backward()
+    d_adam.step()
+
+    g_loss = cost(discriminator(fake), 1.0)
+    g_adam.zero_grad()
+    g_loss.backward()
+    g_adam.step()
+    if step in (100, 1000, 3000):
+        print(step, f"D pays {d_loss:.2f}, G pays {g_loss:.2f}")
+```
+
+```output
+100 D pays 0.91, G pays 1.57
+1000 D pays 0.68, G pays 4.21
+3000 D pays 1.34, G pays 0.99
+```
+
+`LeakyReLU` is a ReLU that lets a fifth of a negative number through, so the forger still hears something from neurons that would be silent. The 0.5 makes [Adam](/learn/deep-learning/optimizers) forget older slopes sooner than usual, because both networks are chasing something that moves.
+
+`detach()` in the first marked line cuts the fake loose from the forger, so that no blame reaches it in the detective’s turn. In the second marked line the forger asks to be taken for real. `d_adam.zero_grad()` throws away the blame that the detective picked up on the way. After 3,000 steps the detective pays 1.34, close to the 1.39 of a coin toss.
+
+## Watch it learn
+
+We let this run for 9,000 steps and gave the forger the same twelve lists of random numbers each time we looked.
+
+<Photos
+  label="The forger’s work"
+  items={[
+    { src: "/lessons/gans-100.webp", alt: "Twelve copies of the same broken shape, a bit like a 5", w: 470, h: 360, note: "after 100 steps" },
+    { src: "/lessons/gans-1000.webp", alt: "Twelve rough shapes with loose dots. There are only about three different ones", w: 470, h: 360, note: "after 1,000" },
+    { src: "/lessons/gans-3000.webp", alt: "Twelve different digits, most of them easy to read, some smudged", w: 470, h: 360, note: "after 3,000" },
+    { src: "/lessons/gans-9000.webp", alt: "Twelve crisp digits: 1, 0, 6, 1, then 5, 0, 5, 8, then 8, 6, 5, 7", w: 470, h: 360, note: "after 9,000" },
+  ]}
+  caption="It starts with one shape for everything and ends with all ten digits."
+  credit="Trained on digits from E. Alpaydin and C. Kaynak, UCI Machine Learning Repository, CC BY 4.0"
+/>
+
+By the end the detective gave real digits 57% and fakes 47% on average, so it was close to tossing a coin.
+
+## Sharp at last
+
+<Photos
+  label="Three sets of digits"
+  items={[
+    { src: "/lessons/gans-real.webp", alt: "Twelve real handwritten digits, crisp and dark", w: 470, h: 360, note: "real" },
+    { src: "/lessons/gans-vae.webp", alt: "Twelve digits that can be read but look soft and grey", w: 470, h: 360, note: "made by the VAE" },
+    { src: "/lessons/gans-later.webp", alt: "Twelve made-up digits, crisp and dark like the real ones", w: 470, h: 360, note: "made by the GAN" },
+  ]}
+  caption="The GAN’s have the same clean edges as the real ones."
+/>
+
+A soft grey digit gives itself away at once, so the forger soon stops making them. You can count it. Of all the squares in the real digits, 23% are an in-between grey, with 20 to 80% of full ink.
+
+<Drawing name="grey" />
+
+They aren’t copies, either. Measured as in the last lesson, a made-up digit is typically 2.4 away from the closest real one, about the same as the VAE’s.
+
+## Where AI uses it
+
+A GAN makes its picture in one go, so it’s fast. That suits narrow jobs, where there’s one kind of thing to make: enlarging a small photo, cleaning up an old portrait, or turning a speech model’s plan into sound you can hear. For pictures of anything you can describe, [diffusion](/learn/deep-learning/diffusion) has taken over, because it trains more steadily and misses less of the variety.
+
+The detective has outlived the forger, though. When people train the autoencoder inside an image generator, they often add a discriminator to keep its copies sharp. And some fast versions of diffusion models learn with one watching.
+
+## Where it goes wrong
+
+Nothing in the forger’s loss asks for variety. If one shape fools the detective, why draw another? We made both networks half as wide, took out the dropout and lowered the learning rate to 0.0002. Here’s what one run drew.
+
+<Photos
+  label="Six lists of random numbers, one shape"
+  items={[
+    { src: "/lessons/gans-stuck-500.webp", alt: "Six copies of one blocky shape, a bit like an 8", w: 360, h: 250, note: "after 500 steps" },
+    { src: "/lessons/gans-stuck-1000.webp", alt: "Six copies of another blocky shape", w: 360, h: 250, note: "after 1,000" },
+    { src: "/lessons/gans-stuck-2000.webp", alt: "Six copies of a third shape, a jagged upright stroke", w: 360, h: 250, note: "after 2,000" },
+    { src: "/lessons/gans-stuck-4000.webp", alt: "Six copies of a fourth shape with loose dots", w: 360, h: 250, note: "after 4,000" },
+  ]}
+  caption="The detective learns to distrust a shape, and the forger moves on to the next."
+/>
+
+This is <Term id="mode-collapse">mode collapse</Term>. It happened in all four runs we tried with those settings: whenever we looked in the first 2,000 steps, a network that reads digits put all 1,000 fakes in one pile. Even our good run began that way. One lovely fake proves nothing, so make a thousand and count the kinds.
+
+The losses won’t warn you. Look at the output of the program: the forger pays 1.57 at step 100 and 4.21 at step 1,000, although its work has got better. Each is marked by the other, and the other has changed as well.
+
+The detective can also get too good. In the first GANs the forger was told to bring down ln(1 − *p*), where *p* is how real the detective finds the fake.
+
+<Drawing name="start" />
+
+When *p* is 0.1%, the slope that reaches the detective’s score is only 0.001, so hardly any blame comes back. With −ln *p* it’s 0.999. (The slope is [the chance minus the truth](/learn/maths/chain-rule), and the forger wants the truth to be 1.) That’s why nearly everybody who uses this kind of loss takes the second one.
+
+Two networks that have to stay level with each other are hard to keep level. The next idea needs one network and a plain loss that goes down. Could a network learn to make pictures by cleaning up dirty ones?
+
+## Your turn
+
+<Try>
+The detective gives a real digit 60% and a fake one 20%. What does each network pay? (ln 0.6 = −0.51, ln 0.8 = −0.22, ln 0.2 = −1.61.)
+
+<Answer>
+The detective gave the truth 60% and 80%, so it pays 0.51 + 0.22 = **0.73**. The forger pays −ln(0.2) = **1.61**.
+</Answer>
+</Try>
+
+<Try>
+Somebody puts the weights of both networks into one optimizer and uses it in both turns. What does the detective learn in the forger’s turn?
+
+<Answer>
+The forger’s loss gets smaller when the detective finds the fake more real. So in that turn the detective would learn to **call fakes real**, the opposite of what it learned in its own. That’s why it has to be locked.
+</Answer>
+</Try>
+
+<Try>
+A colleague’s GAN makes shoes. It has just drawn a perfect red boot, and the detective says 50%. They want to ship it. What do you ask to see first, and what might be wrong?
+
+<Answer>
+Ask for **a thousand shoes from different random numbers**, and count the kinds. If they’re all red boots, it’s mode collapse. The 50% doesn’t settle it, since a detective that has learned nothing says 50% as well.
+</Answer>
+</Try>

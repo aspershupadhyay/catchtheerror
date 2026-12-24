@@ -2,72 +2,71 @@ export const meta = {
   slug: "saving-a-model",
   title: "Saving a model",
   line: "A file with everything a training run needs to carry on later.",
-  picture: "A game with a flag halfway along. Fall in the gap and you go back to the flag, not to the start.",
-  words: ["checkpoint", "parameter", "learning-rate", "optimizer-state", "architecture", "pickle", "safetensors"],
+  picture: "A pot of stew after 45 of its 60 minutes, with a tip and the recipe. Whoever finishes it needs all of them, and so does a training run.",
+  words: ["checkpoint", "architecture", "optimizer-state", "learning-rate", "pickle", "safetensors"],
   seo: "How to save a model and carry on training later",
-  description:
-    "What has to go in the file so that tomorrow’s run picks up where tonight’s stopped, and how to open a stranger’s model without running their code.",
+  description: "What has to go in the file so that tomorrow’s run picks up where tonight’s stopped, and how to open a stranger’s model without running their code.",
   question: "How do you stop training tonight and carry on tomorrow?",
   answer:
-    "Save the weights, what the optimizer remembers, and which step you’d got to. Load all three and training goes on exactly where it was. To share a model you only need the weights, and a safetensors file holds those and nothing that can run.",
+    "Save the weights, what the optimizer remembers and which step you’d got to. Load all three into the same program, and training goes on exactly where it was. To share a finished model you only need the weights, and a safetensors file holds those and nothing that can run.",
   learn: [
-    "stop a run, carry on, and get the same loss as if you hadn’t",
+    "stop a run, carry on, and get the same loss as if you’d never stopped",
     "say what goes wrong when you only save the weights",
-    "open a stranger’s model without letting it run anything",
+    "say why a stranger’s model file can be dangerous, and pick a safe kind",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   cover: { art: "exchange", tone: "lilac", title: "Save", kicker: "stop tonight, carry on tomorrow" },
 };
 
-A **checkpoint** is a file with everything a training run needs to carry on. Save one tonight, and tomorrow the run goes on as if you’d never stopped it. Leave something out, and it comes back worse than you left it. Open one from a stranger, and it may do something to your computer.
+A **checkpoint** is a file with everything a training run needs to carry on. Save one tonight, and tomorrow the run goes on as if it had never stopped.
 
-Here’s what leaving something out looks like. We trained a small model that writes names, one letter at a time, from a list of 1,280 dinosaur names. We stopped it at step 1,500 of 2,000 and restarted it twice, once from everything it needs and once from its weights alone.
+Long runs do stop. The power goes, or a rented computer is taken back halfway through. If the right things are in that file, a crash costs you a few minutes. If one of them is missing, the run comes back worse than it was, and there’s no error to tell you why.
 
-<LineChart
-  label="Loss on names the model has never seen"
-  series={[
-    { name: "saved everything", data: [[1000, 1.849], [1050, 1.856], [1100, 1.847], [1150, 1.853], [1200, 1.842], [1250, 1.844], [1300, 1.847], [1350, 1.838], [1400, 1.836], [1450, 1.836], [1500, 1.84], [1505, 1.84], [1510, 1.84], [1550, 1.838], [1600, 1.837], [1650, 1.837], [1700, 1.834], [1750, 1.834], [1800, 1.835], [1850, 1.835], [1900, 1.835], [1950, 1.835], [2000, 1.835]] },
-    { name: "saved the weights and nothing else", data: [[1500, 1.84], [1502, 1.884], [1505, 1.913], [1510, 1.895], [1550, 1.869], [1600, 1.887], [1650, 1.891], [1700, 1.885], [1750, 1.894], [1800, 1.899], [1850, 1.913], [1900, 1.892], [1950, 1.911], [2000, 1.87]] },
-  ]}
-  x="step"
-  y="loss"
-  digits={2}
-  from={1.8}
-  to={1.95}
-  note={{ at: 1500, text: "Stopped here" }}
-  caption="With everything saved, there’s no sign that it ever stopped. Both runs trained on the same examples in the same order, so only the missing numbers differ. Lower is better."
-/>
+## Somebody else finishes your stew
 
-With only the weights, the loss jumps from 1.840 to 1.913 in five steps. By the end it has got back to 1.870, which is worse than when it stopped. All the weights were there. Something else wasn’t.
+You’re making a stew that takes an hour. The recipe starts on a high heat, 8 on the dial, and turns it down by 2 every quarter of an hour. After 45 minutes you have to go out, and your brother takes over. What do you leave him?
 
-## What a checkpoint has to contain
+<Drawing name="hero" />
 
-By step 1,500 the [learning rate](/learn/deep-learning/learning-rate) had shrunk to a seventh of where it began, because near the end you want small, careful steps. But the file didn’t say it was step 1,500. So the loop started counting from zero, at full speed, and knocked the network out of the good place it had found.
+The pot, of course, and the recipe. A tip is kind: it sticks at the back, so stir there. And he has to know how long it’s been on, because he can’t see that by looking into the pot. If you forget to tell him, he starts the recipe from the top.
 
-[Adam](/learn/deep-learning/optimizers) has a memory too: two running averages for every weight, known as the **optimizer state**. We tried leaving things out one at a time.
+<Drawing name="heat" />
 
-<DataTable
-  cols={["In the file", "How many numbers", "Leave it out, and the run ends at"]}
-  rows={[
-    ["The weights", "3,571", "nowhere: there’s no model"],
-    ["Adam’s memory", "7,142", "1.834, no harm done here"],
-    ["The step", "1", "1.874, worse than when it stopped"],
-  ]}
-  mark={2}
-  caption="We ran each one to step 2,000. With all three it ends at 1.835. After the weights, it’s the smallest thing in the file that made the difference here."
-/>
+He turns the dial to 8 under a stew that needed a 2, and it burns. The stew was fine when you left, and so was the recipe. One number was missing.
 
-That’s worth knowing when a run dies and all you’ve got is the weights from step 9,000 of 10,000. Load them and set the step to 9,000 by hand, so the learning rate picks up where it was. Adam starts its averages afresh, corrects for having seen so little, and is soon back to normal.
+## What goes in a checkpoint
 
-One thing a checkpoint doesn’t hold is what the network looks like, called its **architecture**. Keep the program that builds it, or the numbers won’t have anywhere to go.
+A <Term id="checkpoint">checkpoint</Term> hands over a training run in the same way, from the program that stops tonight to the one that starts tomorrow. The pot is the weights. The recipe is your program, with the code that builds the network. (What a network looks like, how many layers and how wide, is called its <Term id="architecture">architecture</Term>.) The numbers don’t go anywhere without it, so keep it with the file.
 
-## Save tonight and carry on tomorrow
+The tip is what [Adam](/learn/deep-learning/optimizers) has noticed so far: two running averages for every weight, known as the <Term id="optimizer-state">optimizer state</Term>. And the time is the step you’d got to. It matters because the [learning rate](/learn/deep-learning/learning-rate) is turned down as you go, just like the heat.
 
-Here’s the network and its training. The names are in [dinosaurs.txt](/lessons/dinosaurs.txt), taken from the Paleobiology Database (CC BY 4.0). The examples for each step are picked using the step’s own number, so step 1,501 gets the same ones whether or not you stopped before it. If your loop draws from one long run of random numbers, save `torch.get_rng_state()` as well.
+So what happens if you only save the weights? We trained the small network that writes [dinosaur names](/lessons/dinosaurs.txt) (from the Paleobiology Database, CC BY 4.0), stopped it at step 1,500 of 2,000, and carried on twice: once with everything, and once with only the weights.
+
+<Drawing name="carry" />
+
+Lower is better. The weights were all there, and still the loss jumped from 1.840 to 1.913 in five steps. This is why.
+
+<Drawing name="rate" />
+
+By step 1,500 the <Term id="learning-rate">learning rate</Term> had shrunk to a seventh of where it began, for small, careful steps near the end. The new run didn’t know that, so it counted from zero, and its big steps knocked the network out of the good place it had found.
+
+## Leave out one thing at a time
+
+We did it eight times, from eight different starts, leaving out one part of the file each time.
+
+<Drawing name="parts" />
+
+With everything saved, all eight ended exactly where the same run ends if it’s never stopped, at 1.819 on average. Without the step they ended at 1.877, and every one was worse at the end than when we stopped it. Training longer doesn’t win that back. The runs with only the weights got a full 2,000 steps more and ended at 1.848. (A run of that length that’s never stopped ends at 1.842. By then a network is [learning its names by heart](/learn/deep-learning/training-loop).)
+
+People warn that the loss jumps if you leave out Adam’s memory. For this network it did when we stopped early. At step 500, where the steps are still large, it went up by as much as 0.03 and took about 100 steps to settle. Near the end the steps are tiny, and it made no difference. So save it if you can. If all you have is somebody’s weights, set the step by hand.
+
+## Save tonight, carry on tomorrow
+
+Here’s the network and its training. The marked lines pick each batch with the step’s own number, so step 1,501 gets the same names whether or not you stopped before it. (If your loop draws from one long run of random numbers, save `torch.get_rng_state()` too. With a shuffled `DataLoader`, which you’ll [meet soon](/learn/deep-learning/feeding-data), the simplest is to save at the end of an epoch.)
 
 <CodeTabs>
 
@@ -79,7 +78,7 @@ names = open("dinosaurs.txt").read().split()
 hidden = names[9::10]
 seen = [n for i, n in enumerate(names) if i % 10 != 9]
 
-def threes(names):
+def threes(names):   # three letters, and the one after them
     before, after = [], []
     for name in names:
         ids = [0, 0, 0] + [ord(c) - 96 for c in name] + [0]
@@ -98,7 +97,7 @@ def build():
         nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27))
 ```
 
-```python file=training.py mark=7-9
+```python file=training.py mark=9-10
 from math import cos, pi
 from torch.nn.functional import cross_entropy
 from dinos import *
@@ -119,7 +118,7 @@ def train(net, adam, start, stop, total=2000):
 
 </CodeTabs>
 
-Tonight we save at step 1,500. `state_dict()` hands over every number in a network or an optimizer, each with its name. Then this program carries on to step 2,000 without stopping, to give you something to compare with.
+Tonight’s program saves at step 1,500. `state_dict()` hands over every number in a network or an optimizer, each with its name. Then it runs on to step 2,000, so that you have something to compare with.
 
 ```python file=tonight.py mark=7-9
 from training import *
@@ -140,9 +139,9 @@ step 1,500: 1.840
 step 2,000: 1.835
 ```
 
-Tomorrow is a new program. It knows nothing except what’s in the file.
+Tomorrow’s program knows nothing except what’s in the file.
 
-```python file=tomorrow.py mark=6-7,9
+```python file=tomorrow.py mark=6-7
 from training import *
 
 saved = torch.load("tonight.pt")
@@ -159,19 +158,27 @@ print(f"step 2,000: {loss:.3f}")
 step 2,000: 1.835
 ```
 
-It lands on the same 1.835. To use a model, save its weights. To go on training it, save everything the next step depends on.
+It lands on the same loss. Try this on the first day of any real run: 100 steps, stop, load, 100 more, and compare with 200 in one go. It takes five minutes, and it’s better to miss a number now than on the night of a crash.
 
-Try this on the first day of a real run. Train for 100 steps, stop, load, do 100 more, and compare with 200 in one go. It takes five minutes, and the other time to find out that you forgot something is the night the power goes. Then save every so many steps, and keep the last few files as well as the best. Write each one under a temporary name and rename it when it’s finished, so that if the machine dies halfway through saving, you lose the half-written file and nothing else.
+Then save every so often, and keep the last few files as well as the one that did best on hidden examples. A computer can also die while it’s writing the file. So never write over your only copy.
 
-## Why opening a model file can be dangerous
+<Drawing name="rename" />
 
-You’d expect a model file to be only numbers, and so harmless. For years PyTorch has saved with Python’s own **pickle**, which can store any object at all. It does that by writing down how to rebuild it, and “call this function” is a thing it can write down. The one here only calls `print`.
+`os.replace("names.tmp", "names.pt")` does the last move in one go. (To be safe from a power cut as well, call `os.fsync` on the new file first, so that it’s really on the disk.)
 
-```python file=trap.py mark=5,9
+## A file that can do things
+
+Your brother does whatever your note says. That’s fine as long as it came from you. PyTorch saves with Python’s <Term id="pickle">pickle</Term>, and a pickle is a note of that kind: it says how to rebuild what was saved, one instruction after another. “Call this function” is one of the things it can say.
+
+<Drawing name="notes" />
+
+The one we made here only prints a line.
+
+```python file=trap.py mark=5
 import torch
 
 class Model:
-    def __reduce__(self):
+    def __reduce__(self):   # how to rebuild it
         return print, ("Hi! I could have read your files.",)
 
 torch.save(Model(), "free-model.pt")
@@ -188,35 +195,42 @@ Hi! I could have read your files.
 refused: UnpicklingError
 ```
 
-We only opened it, and it ran. The second time PyTorch turned it down, because since version 2.6 it accepts numbers and a few harmless types unless you say otherwise. Plenty of older code says otherwise. People have found models like this shared on Hugging Face, including one that connected your computer to a stranger’s and let them type commands on it.
+We only opened the file, and it ran. The second time PyTorch turned it down: since version 2.6 it accepts numbers and a few harmless types unless you say otherwise. A lot of older code still says otherwise, and PyTorch itself advises against opening files from strangers even this way.
 
-Hugging Face made a format that can’t hold anything but numbers. It’s called **safetensors**, and you can read one by eye: a length, a list, and then the numbers.
+<Term id="safetensors">Safetensors</Term> is a format that has no room for instructions. It holds a list of names and shapes, and then the numbers. New language models on Hugging Face nearly always come in it, and if a model comes both ways, take that one. To share your own, get `save_file` from `safetensors.torch` and write `save_file(net.state_dict(), "names.safetensors")`. `load_file` reads it back.
 
-```python file=safe.py mark=7
-import json
-from safetensors.torch import save_file
-from dinos import *
+It only covers the weights, though. If a model asks for `trust_remote_code=True`, it wants to run its own program on your computer, so read that first.
 
-net = build()
-net.load_state_dict(torch.load("tonight.pt")["net"])
-save_file(net.state_dict(), "names.safetensors")
+## Where it goes wrong
 
-raw = open("names.safetensors", "rb").read()
-size = int.from_bytes(raw[:8], "little")
-for name, about in json.loads(raw[8:8 + size]).items():
-    print(name, about["dtype"], about["shape"])
-print(len(raw) - 8 - size, "bytes of numbers, and nothing else")
-```
+`Missing key(s) in state_dict` means that the names in the file aren’t the names in your network. If the ones in the file all start with `_orig_mod.` or `module.`, the network was wrapped when it was saved, by `torch.compile` or for training on several cards. Take that beginning off. `size mismatch` means that the numbers belong to a network of another shape, so you have the wrong recipe. And a file saved on a graphics card stops with an error about CUDA on a laptop without one. Say where the numbers should go: `torch.load("tonight.pt", map_location="cpu")`.
 
-```output
-0.weight F32 [27, 8]
-2.bias F32 [64]
-2.weight F32 [64, 24]
-4.bias F32 [27]
-4.weight F32 [27, 64]
-14284 bytes of numbers, and nothing else
-```
+The quieter mistake is to load a model to use it and forget `model.eval()`. If it has [dropout](/learn/deep-learning/dropout) in it, parts of it are still being switched off at random.
 
-That’s 3,571 weights at four bytes each, and there’s no room in it for a program. If a model you want comes both ways, take that one.
+A checkpoint gives you back exactly what you had, faults and all. If the loss was stuck last night, it’ll be stuck this morning. What do you look at then?
 
-A checkpoint gives you back exactly the model you had, and that includes everything it gets wrong. Loading it again won’t change a single answer. To cancel out one model’s mistakes, you need another model that makes different ones.
+## Your turn
+
+<Try>
+You save a checkpoint every 30 minutes, and the computer crashes at some random moment. How much work do you lose at most, and how much on average?
+
+<Answer>
+At most **30 minutes**, if it crashes just before a save. On average it’s halfway between two saves, so **15 minutes**.
+</Answer>
+</Try>
+
+<Try>
+A colleague has left. You have her program and a file with only the weights, from step 9,000 of 10,000. How do you do the last 1,000 steps?
+
+<Answer>
+Build the network with her program, load the weights, and **start the loop at step 9,000**, so that the learning rate is as low as it should be. Adam starts with an empty memory. The steps are small by then, so expect a small bump at most.
+</Answer>
+</Try>
+
+<Try>
+A model has 7 billion weights. How big is a checkpoint with Adam’s memory if every number takes 4 bytes? And how big is the file you’d share, with only the weights at 2 bytes each? (A billion bytes is a gigabyte.)
+
+<Answer>
+Adam keeps two numbers for each weight, so that’s 3 numbers in all: 3 × 4 × 7 = **84 gigabytes**. The weights at 2 bytes are 2 × 7 = **14 gigabytes**, a sixth of it. That’s why you don’t keep every checkpoint of a big run.
+</Answer>
+</Try>

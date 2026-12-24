@@ -1,155 +1,159 @@
 export const meta = {
   slug: "activation-functions",
   title: "Activation functions",
-  line: "The bend that lets a network draw more than one straight line.",
-  picture: "There’s no overtime pay for the first 40 hours. After that every hour adds some, so the line is flat and then it climbs.",
-  words: ["activation-function", "non-linear", "tanh", "relu", "dying-relu", "silu", "swiglu"],
-  seo: "Why neural networks need activation functions",
-  description:
-    "The bend between two layers. Prove that a network without one is a single layer, watch corners add up to a curve, and choose between ReLU, SiLU and SwiGLU.",
-  question: "Why does a network need a bend in it, and why do newer ones use SwiGLU?",
+  line: "The small bend that lets a network say more than one straight line can.",
+  picture: "Two neurons keep quiet until day 3 and day 6. The first minus 3 times the second is above 0 only on days 4 to 7, while the banana is ripe.",
+  words: ["activation-function", "relu", "non-linear", "tanh", "silu", "swiglu", "dying-relu"],
+  seo: "Activation functions explained: ReLU, GELU, SiLU, SwiGLU",
+  description: "Why a network needs a bend between its layers, shown on a banana that’s ripe for four days. Then ReLU, sigmoid, tanh, GELU, SiLU and SwiGLU, and who uses which.",
+  question: "Why does a neural network need activation functions?",
   answer:
-    "Layers that only multiply and add collapse into one layer, however many you stack. A bend between them stops that, and lets each neuron turn a corner somewhere new. SwiGLU adds a gate to the bend. It trains big language models slightly better, and nobody has fully explained why.",
+    "Without one, every layer is only multiplying and adding, and any number of those in a row can be replaced by a single layer. An activation function is a small bend after each neuron’s sum. It stops the layers from folding into one, and lets the network turn a corner wherever it needs to.",
   learn: [
-    "prove that two layers without a bend are one layer",
-    "say what each extra neuron lets a network draw",
-    "write SwiGLU, and know when it’s worth having",
+    "show that two layers without a bend are only one",
+    "build a network by hand that can say “in between”",
+    "pick an activation function, and spot a neuron that has died",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   cover: { art: "page", tone: "clay", title: "Activations", kicker: "one small bend" },
 };
 
-A network with a hundred layers of neurons and nothing between them can’t do anything that a single layer couldn’t. What makes the other ninety-nine worth having is the **activation function**, a small bend that each neuron’s answer goes through on its way out. It has no weights and learns nothing. Because its graph isn’t a straight line, people call it a **non-linear** function.
+An **activation function** is a small bend that a neuron’s sum goes through before it’s passed on. It has no weights, it learns nothing, and you can write one in a single line of code.
 
-## Without an activation function, two layers act as one
+It’s also what makes a network more than one long sum. Leave it out, and a hundred layers can do no more than one. Put it in, and three neurons can already say “in between”, which [one neuron never could](/learn/deep-learning/single-neuron).
 
-You can check it in a few lines. A layer without a bend only multiplies by a grid of weights, so two layers multiply by two grids. But you’re free to multiply the two grids together first, as the marked line does, and then you have one.
+## Ripe for four days
 
-```python file=flat.py mark=8
-import torch
+You bring a banana home while it’s still green. Say that it isn’t ready on days 0 to 3, that it’s ripe from day 4 to day 7, and too ripe from day 8 on. (We made that up. In a warm kitchen it goes faster.) This time the number of days is all the neuron gets.
 
-torch.manual_seed(0)
-x = torch.randn(5, 3)
-first, second = torch.randn(3, 64), torch.randn(64, 2)
+With one input there’s one weight and a bias. Take days − 3, and call it ripe above 0.
 
-two_layers = (x @ first) @ second
-one_layer = x @ (first @ second)
-print(torch.allclose(two_layers, one_layer, atol=1e-4))
+<Drawing name="one" />
 
-bent = torch.relu(x @ first) @ second
-print(torch.allclose(bent, one_layer, atol=1e-4))
+That’s right until day 7. On day 8 it should say no, and it’s surer than ever that it’s a yes. Other numbers won’t help. With one input the border is a single point, and everything on one side of it is ripe.
+
+## Two neurons and a third
+
+So hire a second neuron, to object to old bananas. The first says how far past green the banana is: days − 3. The second says how far past its best: days − 6. A third neuron never sees the days. It only hears the other two, and it takes the first answer minus 3 times the second.
+
+Try day 8. The first says 5 and the second says 2, so it’s 5 − 6 = −1, and that’s a no. Good. Day 5 gives 2 and −1. Taking away 3 × −1 is adding 3, so it’s 5, a yes. Now try day 2, when it’s green. The answers are −1 and −4, which makes −1 + 12 = 11, the highest score so far.
+
+<Drawing name="fold" />
+
+11, then 5, then −1. The score falls by 2 every day. Two straight lines went in, and what came out is one more straight line, 15 − 2 × days. A single neuron could have done that by itself.
+
+It wasn’t bad luck with the numbers. Multiply straight lines by any numbers you like and add them up, and you always get a straight line. With more inputs it’s the same: two layers are two matrices, and [two matrices in a row are only one](/learn/maths/matrix-multiplication).
+
+## The bend
+
+Look again at day 2. The second neuron is there to complain about old bananas, and this one was 4 days away from anything to complain about. It said −4, and the third neuron took that as 12 points in favour.
+
+So give each neuron a rule: if your sum is below 0, say 0. Otherwise pass it on as it is. That’s an <Term id="activation-function">activation function</Term>, and this one is called <Term id="relu">ReLU</Term>, short for rectified linear unit.
+
+<Formula
+  tex="\text{ReLU}(x) = \max(0, \class{k1}{x})"
+  keys={["The neuron’s sum, such as days − 6. The bigger of that and 0 is what it passes on."]}
+/>
+
+<Drawing name="hero" />
+
+Now the second neuron keeps quiet until day 6. Until then the third hears only from the first, and the score climbs. After day 6 the second one speaks up, and its voice counts three times. Here it is day by day.
+
+<Drawing name="days" />
+
+Above 0 on days 4 to 7, and on no other day. The graph of the score isn’t one straight line any more, so people call it <Term id="non-linear">non-linear</Term>, and nothing can fold these two layers into one. In code it’s one more line. The first list it prints is the network without the bend, and the second is with it.
+
+```python file=bend.py mark=2
+def relu(x):
+    return max(0, x)
+
+straight, bent = [], []
+for days in range(10):
+    first, second = days - 3, days - 6
+    straight.append(first - 3 * second)
+    bent.append(relu(first) - 3 * relu(second))
+print(straight)
+print(bent)
 ```
 
 ```output
-True
-False
+[15, 13, 11, 9, 7, 5, 3, 1, -1, -3]
+[0, 0, 0, 0, 1, 2, 3, 1, -1, -3]
 ```
 
-`first @ second` is a grid of 3 by 2. All 320 weights did the work of six. Put a bend between them, as in the last two lines, and the trick stops working, which is what we want.
+## More corners, any shape
 
-It shows in real scores. Our [small network](/learn/deep-learning/layer-of-neurons) guesses the next letter of a name and learns from a list of 1,280 dinosaur names. With a bend called `Tanh` it scored 1.86 on names it had never seen, where lower is better. Without it, the same 3,571 numbers and the same training gave 2.08. That’s worse than the 2.02 we got by simply counting letters.
-
-`nn.Linear` in PyTorch doesn’t include a bend, so ten of them in a row are one layer that takes ten times as long. It runs, it trains, and the score even improves for a while. No message tells you that nine of the ten are doing nothing. When a new network won’t learn, look for this before you touch the learning rate.
-
-Then look at the end of the network. An activation can slip in after the *last* layer, and a ReLU there turns every negative score into 0, so the model can’t say that anything is unlikely. PyTorch will let you do either.
-
-## Each ReLU neuron lets the network turn one more corner
-
-The plainest activation is **ReLU**: if the number is below zero, make it zero, and otherwise leave it alone. Drawn as a line, it’s flat and then it goes up, with one corner. Where the corner sits depends on the neuron’s weight and bias. The next layer adds the bent lines together, so the more neurons you have, the more places the line can turn.
-
-To see it, take a wavy line and ask small networks to copy it. Ours is two waves added together, a quick one and a slow one: `torch.sin(x) + torch.sin(x / 4)`, for x from 0 to 10.
-
-<LineChart
-  label="The line to copy"
-  data={[[0.0,0.0],[0.14,0.18],[0.29,0.35],[0.43,0.52],[0.57,0.68],[0.71,0.83],[0.86,0.97],[1.0,1.09],[1.14,1.19],[1.29,1.28],[1.43,1.34],[1.57,1.38],[1.71,1.41],[1.86,1.41],[2.0,1.39],[2.14,1.35],[2.29,1.3],[2.43,1.22],[2.57,1.14],[2.71,1.04],[2.86,0.94],[3.0,0.82],[3.14,0.71],[3.29,0.59],[3.43,0.47],[3.57,0.36],[3.71,0.26],[3.86,0.17],[4.0,0.08],[4.14,0.02],[4.29,-0.03],[4.43,-0.07],[4.57,-0.08],[4.71,-0.08],[4.86,-0.05],[5.0,-0.01],[5.14,0.05],[5.29,0.13],[5.43,0.22],[5.57,0.33],[5.71,0.45],[5.86,0.58],[6.0,0.72],[6.14,0.86],[6.29,1.0],[6.43,1.14],[6.57,1.28],[6.71,1.41],[6.86,1.53],[7.0,1.64],[7.14,1.73],[7.29,1.81],[7.43,1.87],[7.57,1.91],[7.71,1.93],[7.86,1.92],[8.0,1.9],[8.14,1.85],[8.29,1.79],[8.43,1.7],[8.57,1.59],[8.71,1.47],[8.86,1.34],[9.0,1.19],[9.14,1.03],[9.29,0.87],[9.43,0.7],[9.57,0.53],[9.71,0.37],[9.86,0.21],[10.0,0.05]]}
-  x="x"
-  y="y"
-  caption="Up, down, up and down again. It changes direction three times."
-/>
+Every neuron with a ReLU has one corner, at the place where its sum is 0. So each one you add gives the line another place to turn. How good does a banana taste, out of 10, from day to day? The dots are our guess. The lines are real networks that we trained on the dots.
 
 <Knob
-  label="Copy it with straight pieces"
-  knob="ReLU neurons"
+  label="Follow the taste of a banana"
+  knob="Neurons with a ReLU"
   start={2}
-  dots={[[0.0,0.0],[0.14,0.18],[0.29,0.35],[0.43,0.52],[0.57,0.68],[0.71,0.83],[0.86,0.97],[1.0,1.09],[1.14,1.19],[1.29,1.28],[1.43,1.34],[1.57,1.38],[1.71,1.41],[1.86,1.41],[2.0,1.39],[2.14,1.35],[2.29,1.3],[2.43,1.22],[2.57,1.14],[2.71,1.04],[2.86,0.94],[3.0,0.82],[3.14,0.71],[3.29,0.59],[3.43,0.47],[3.57,0.36],[3.71,0.26],[3.86,0.17],[4.0,0.08],[4.14,0.02],[4.29,-0.03],[4.43,-0.07],[4.57,-0.08],[4.71,-0.08],[4.86,-0.05],[5.0,-0.01],[5.14,0.05],[5.29,0.13],[5.43,0.22],[5.57,0.33],[5.71,0.45],[5.86,0.58],[6.0,0.72],[6.14,0.86],[6.29,1.0],[6.43,1.14],[6.57,1.28],[6.71,1.41],[6.86,1.53],[7.0,1.64],[7.14,1.73],[7.29,1.81],[7.43,1.87],[7.57,1.91],[7.71,1.93],[7.86,1.92],[8.0,1.9],[8.14,1.85],[8.29,1.79],[8.43,1.7],[8.57,1.59],[8.71,1.47],[8.86,1.34],[9.0,1.19],[9.14,1.03],[9.29,0.87],[9.43,0.7],[9.57,0.53],[9.71,0.37],[9.86,0.21],[10.0,0.05]]}
+  dots={[[0,0.01],[0.5,0.03],[1,0.08],[1.5,0.20],[2,0.44],[2.5,0.89],[3,1.64],[3.5,2.76],[4,4.23],[4.5,5.88],[5,7.45],[5.5,8.58],[6,9.00],[6.5,8.16],[7,6.09],[7.5,3.74],[8,1.89],[8.5,0.78],[9,0.27],[9.5,0.08],[10,0.02]]}
   stops={[
-    { at: "none", data: [[0,0.65],[10,1.15]], says: "No bend, so any number of layers gives you this. It’s out by 0.54 on average, on a line that’s only 2 from top to bottom." },
-    { at: "1", data: [[0.0,0.72],[0.2,0.72],[0.4,0.72],[0.6,0.72],[0.8,0.72],[1.0,0.72],[1.2,0.72],[1.4,0.72],[1.6,0.72],[1.8,0.72],[2.0,0.72],[2.2,0.72],[2.4,0.72],[2.6,0.72],[2.8,0.72],[3.0,0.72],[3.2,0.72],[3.4,0.72],[3.6,0.72],[3.8,0.72],[4.0,0.72],[4.2,0.72],[4.4,0.72],[4.6,0.72],[4.79,0.72],[5.0,0.75],[5.2,0.77],[5.4,0.8],[5.6,0.83],[5.8,0.85],[6.0,0.88],[6.2,0.9],[6.4,0.93],[6.6,0.96],[6.8,0.98],[7.0,1.01],[7.2,1.04],[7.4,1.06],[7.6,1.09],[7.8,1.11],[8.0,1.14],[8.2,1.17],[8.4,1.19],[8.6,1.22],[8.8,1.25],[9.0,1.27],[9.2,1.3],[9.4,1.32],[9.6,1.35],[9.8,1.38],[10.0,1.4]], says: "One corner, and nowhere good to put it. It hardly helps: out by 0.51." },
-    { at: "2", data: [[0.0,0.62],[0.2,0.62],[0.4,0.62],[0.6,0.62],[0.8,0.62],[1.0,0.62],[1.2,0.62],[1.4,0.62],[1.6,0.62],[1.8,0.62],[2.0,0.62],[2.2,0.62],[2.4,0.62],[2.6,0.62],[2.8,0.62],[3.0,0.62],[3.2,0.62],[3.4,0.62],[3.6,0.62],[3.8,0.62],[4.0,0.62],[4.2,0.62],[4.4,0.62],[4.6,0.62],[4.8,0.62],[5.0,0.62],[5.2,0.62],[5.4,0.62],[5.6,0.62],[5.76,0.62],[6.0,0.8],[6.2,0.95],[6.4,1.09],[6.6,1.24],[6.8,1.38],[7.0,1.53],[7.2,1.68],[7.4,1.82],[7.6,1.97],[7.8,2.11],[7.88,2.17],[8.0,2.06],[8.2,1.87],[8.4,1.68],[8.6,1.49],[8.8,1.29],[9.0,1.1],[9.2,0.91],[9.4,0.72],[9.6,0.53],[9.8,0.34],[10.0,0.15]], says: "Two corners, and both went to the second hump. It goes straight through the first. Out by 0.31." },
-    { at: "3", data: [[0.0,0.37],[0.2,0.49],[0.4,0.61],[0.6,0.72],[0.8,0.84],[1.0,0.95],[1.2,1.07],[1.4,1.19],[1.6,1.3],[1.84,1.44],[2.0,1.34],[2.2,1.23],[2.4,1.12],[2.6,1.01],[2.8,0.89],[3.0,0.78],[3.2,0.67],[3.4,0.55],[3.6,0.44],[3.8,0.33],[4.0,0.21],[4.2,0.1],[4.4,-0.01],[4.6,-0.12],[4.74,-0.2],[4.8,-0.16],[5.0,-0.01],[5.2,0.14],[5.4,0.29],[5.6,0.45],[5.8,0.6],[6.0,0.75],[6.2,0.9],[6.4,1.05],[6.6,1.2],[6.8,1.35],[7.0,1.51],[7.2,1.66],[7.4,1.81],[7.6,1.96],[7.8,2.11],[8.0,2.26],[8.2,2.03],[8.4,1.8],[8.6,1.57],[8.8,1.34],[9.0,1.11],[9.2,0.88],[9.4,0.65],[9.6,0.43],[9.8,0.2],[10.0,-0.03]], says: "Three corners, one for each turn, and the shape is there. Out by 0.09." },
-    { at: "4", data: [[0.0,0.14],[0.2,0.31],[0.4,0.48],[0.6,0.65],[0.8,0.82],[1.0,0.99],[1.2,1.16],[1.4,1.33],[1.6,1.5],[1.74,1.62],[1.8,1.57],[2.0,1.44],[2.2,1.31],[2.4,1.18],[2.6,1.04],[2.8,0.91],[3.0,0.78],[3.2,0.65],[3.4,0.51],[3.6,0.38],[3.8,0.25],[4.0,0.11],[4.2,-0.02],[4.26,-0.06],[4.4,-0.06],[4.6,-0.06],[4.8,-0.06],[5.03,-0.06],[5.2,0.09],[5.4,0.25],[5.6,0.41],[5.8,0.58],[6.0,0.74],[6.2,0.9],[6.4,1.07],[6.6,1.23],[6.8,1.39],[7.0,1.55],[7.2,1.72],[7.4,1.88],[7.6,2.04],[7.78,2.19],[8.0,2.0],[8.2,1.81],[8.4,1.63],[8.6,1.45],[8.8,1.27],[9.0,1.09],[9.2,0.91],[9.4,0.73],[9.6,0.55],[9.8,0.37],[10.0,0.19]], says: "The fourth goes to the dip and takes the point off it. Out by 0.06." },
-    { at: "8", data: [[0.0,0.08],[0.2,0.27],[0.4,0.47],[0.6,0.67],[0.8,0.86],[1.0,1.06],[1.2,1.26],[1.38,1.43],[1.6,1.4],[1.8,1.38],[2.0,1.35],[2.2,1.33],[2.33,1.32],[2.4,1.26],[2.6,1.11],[2.8,0.96],[3.0,0.81],[3.2,0.66],[3.4,0.51],[3.6,0.36],[3.8,0.21],[4.0,0.06],[4.13,-0.03],[4.2,-0.03],[4.4,-0.04],[4.6,-0.05],[4.8,-0.05],[5.05,-0.06],[5.2,0.06],[5.4,0.22],[5.6,0.38],[5.71,0.47],[5.8,0.55],[6.0,0.73],[6.2,0.92],[6.4,1.1],[6.6,1.29],[6.8,1.47],[7.0,1.65],[7.11,1.75],[7.2,1.78],[7.4,1.84],[7.6,1.91],[7.78,1.96],[8.0,1.88],[8.2,1.81],[8.4,1.73],[8.54,1.68],[8.6,1.61],[8.8,1.39],[9.0,1.17],[9.2,0.95],[9.4,0.73],[9.6,0.51],[9.8,0.28],[10.0,0.06]], says: "Two or three corners to each turn now, so they start to look round. Out by 0.02." },
-    { at: "16", data: [[0.0,0.03],[0.2,0.25],[0.4,0.47],[0.6,0.69],[0.8,0.91],[1.01,1.14],[1.2,1.23],[1.4,1.32],[1.55,1.38],[1.6,1.39],[1.8,1.4],[2.04,1.42],[2.2,1.33],[2.4,1.23],[2.6,1.13],[2.8,0.97],[3.0,0.82],[3.2,0.66],[3.4,0.51],[3.6,0.35],[3.8,0.2],[3.94,0.09],[4.0,0.07],[4.2,0.0],[4.4,-0.06],[4.47,-0.08],[4.6,-0.08],[4.83,-0.07],[5.0,-0.01],[5.1,0.03],[5.2,0.09],[5.4,0.2],[5.46,0.23],[5.6,0.36],[5.8,0.54],[6.0,0.73],[6.2,0.91],[6.4,1.1],[6.6,1.28],[6.8,1.47],[7.0,1.65],[7.15,1.79],[7.2,1.81],[7.4,1.85],[7.6,1.9],[7.65,1.92],[7.8,1.92],[8.03,1.92],[8.2,1.82],[8.4,1.7],[8.6,1.59],[8.68,1.54],[8.8,1.41],[9.0,1.18],[9.2,0.96],[9.4,0.73],[9.6,0.5],[9.8,0.28],[10.0,0.05]], says: "Out by 0.01. You have to look for the corners now." },
+    { at: "none", data: [[0,1.98],[10,4.18]], says: "No bend, so it’s one straight line, however many layers you use. It’s out by 2.7 points on average." },
+    { at: "1", data: [[0,-1.24],[0.2,-1.00],[0.4,-0.75],[0.6,-0.51],[0.8,-0.26],[1,-0.02],[1.2,0.23],[1.4,0.47],[1.6,0.72],[1.8,0.96],[2,1.21],[2.2,1.45],[2.4,1.70],[2.6,1.94],[2.8,2.19],[3,2.43],[3.2,2.68],[3.4,2.92],[3.6,3.17],[3.8,3.41],[4,3.66],[4.2,3.90],[4.4,4.14],[4.6,4.39],[4.8,4.39],[5,4.39],[5.2,4.39],[5.4,4.39],[5.6,4.39],[5.8,4.39],[6,4.39],[6.2,4.39],[6.4,4.39],[6.6,4.39],[6.8,4.39],[7,4.39],[7.2,4.39],[7.4,4.39],[7.6,4.39],[7.8,4.39],[8,4.39],[8.2,4.39],[8.4,4.39],[8.6,4.39],[8.8,4.39],[9,4.39],[9.2,4.39],[9.4,4.39],[9.6,4.39],[9.8,4.39],[10,4.39]], says: "One corner. It finds out that the first days are no good. Out by 2.1." },
+    { at: "2", data: [[0,0.21],[0.2,0.21],[0.4,0.21],[0.6,0.21],[0.8,0.21],[1,0.21],[1.2,0.21],[1.4,0.21],[1.6,0.21],[1.8,0.21],[2,0.21],[2.2,0.21],[2.4,0.21],[2.47,0.28],[2.6,0.58],[2.8,1.13],[3,1.68],[3.2,2.24],[3.4,2.79],[3.6,3.34],[3.8,3.89],[4,4.44],[4.2,4.99],[4.4,5.55],[4.6,6.10],[4.8,6.65],[5,7.20],[5.2,7.75],[5.4,8.30],[5.6,8.86],[5.72,9.10],[5.8,8.97],[6,8.44],[6.2,7.92],[6.4,7.40],[6.6,6.88],[6.8,6.36],[7,5.84],[7.2,5.31],[7.4,4.79],[7.6,4.27],[7.8,3.75],[8,3.23],[8.2,2.71],[8.4,2.18],[8.6,1.66],[8.8,1.14],[9,0.62],[9.2,0.10],[9.4,-0.42],[9.6,-0.95],[9.8,-1.47],[10,-1.99]], says: "Two corners: up, and down again. But it goes on falling, below 0. Out by 0.5." },
+    { at: "3", data: [[0,0.19],[0.2,0.19],[0.4,0.19],[0.6,0.19],[0.8,0.19],[1,0.19],[1.2,0.19],[1.4,0.19],[1.6,0.19],[1.8,0.19],[2,0.19],[2.2,0.19],[2.39,0.21],[2.6,0.73],[2.8,1.26],[3,1.79],[3.2,2.32],[3.4,2.85],[3.6,3.37],[3.8,3.90],[4,4.43],[4.2,4.96],[4.4,5.48],[4.6,6.01],[4.8,6.54],[5,7.07],[5.2,7.60],[5.4,8.12],[5.6,8.65],[5.8,9.18],[6.03,9.66],[6.2,9.13],[6.4,8.33],[6.6,7.53],[6.8,6.73],[7,5.93],[7.2,5.12],[7.4,4.32],[7.6,3.52],[7.8,2.72],[8,1.92],[8.2,1.12],[8.26,0.96],[8.4,0.79],[8.6,0.67],[8.8,0.54],[9,0.42],[9.2,0.30],[9.4,0.18],[9.6,0.05],[9.8,-0.07],[10,-0.19]], says: "A third corner, and the fall levels off. Out by 0.2." },
+    { at: "4", data: [[0,-0.28],[0.2,-0.19],[0.4,-0.11],[0.6,-0.02],[0.8,0.07],[1,0.16],[1.2,0.25],[1.4,0.34],[1.6,0.43],[1.8,0.52],[2,0.61],[2.2,0.70],[2.4,0.79],[2.6,0.88],[2.84,1.04],[3,1.45],[3.2,2.03],[3.4,2.61],[3.6,3.20],[3.8,3.78],[4,4.36],[4.2,4.94],[4.4,5.53],[4.6,6.11],[4.8,6.69],[5,7.27],[5.2,7.86],[5.4,8.44],[5.62,9.03],[5.8,8.99],[6,8.87],[6.2,8.74],[6.32,8.61],[6.4,8.35],[6.6,7.55],[6.8,6.75],[7,5.95],[7.2,5.15],[7.4,4.35],[7.6,3.55],[7.8,2.75],[8,1.96],[8.13,1.50],[8.2,1.35],[8.4,1.14],[8.6,0.93],[8.8,0.72],[9,0.51],[9.2,0.30],[9.4,0.09],[9.6,-0.12],[9.8,-0.34],[10,-0.55]], says: "The fourth takes the point off the top. Out by 0.16." },
+    { at: "8", data: [[0,-0.23],[0.2,-0.15],[0.4,-0.07],[0.6,0.01],[0.8,0.09],[1,0.17],[1.2,0.25],[1.4,0.33],[1.6,0.41],[1.8,0.49],[2,0.57],[2.2,0.65],[2.4,0.73],[2.6,0.81],[2.82,0.94],[3,1.43],[3.2,2.02],[3.4,2.60],[3.6,3.19],[3.8,3.78],[4,4.37],[4.2,4.95],[4.4,5.54],[4.6,6.13],[4.8,6.72],[5,7.31],[5.2,7.89],[5.4,8.48],[5.5,8.78],[5.6,8.82],[5.8,8.89],[6,8.96],[6.13,8.96],[6.2,8.88],[6.4,8.46],[6.47,8.27],[6.6,7.76],[6.8,6.90],[7,6.04],[7.2,5.18],[7.4,4.33],[7.6,3.47],[7.8,2.61],[8,1.75],[8.17,1.08],[8.4,0.85],[8.6,0.72],[8.8,0.58],[9,0.45],[9.2,0.32],[9.4,0.18],[9.6,0.05],[9.8,-0.09],[10,-0.22]], says: "Only five of the eight corners fall inside these ten days. The top gets rounder. Out by 0.12." },
+    { at: "16", data: [[0,-0.04],[0.2,-0.01],[0.4,0.02],[0.6,0.05],[0.8,0.09],[1,0.12],[1.2,0.15],[1.4,0.18],[1.6,0.21],[1.81,0.25],[2,0.42],[2.2,0.61],[2.4,0.79],[2.49,0.88],[2.6,1.04],[2.8,1.33],[3,1.62],[3.16,1.88],[3.4,2.52],[3.6,3.07],[3.77,3.55],[4,4.26],[4.2,4.89],[4.4,5.52],[4.6,6.15],[4.8,6.78],[5,7.41],[5.2,8.04],[5.34,8.42],[5.38,8.49],[5.6,8.70],[5.8,8.89],[5.88,8.95],[6,8.98],[6.11,8.99],[6.2,8.86],[6.26,8.76],[6.34,8.59],[6.4,8.45],[6.6,7.88],[6.8,6.97],[7,6.05],[7.2,5.14],[7.4,4.22],[7.6,3.31],[7.65,3.11],[7.8,2.58],[8,1.92],[8.23,1.20],[8.4,0.94],[8.6,0.68],[8.8,0.43],[8.95,0.27],[9,0.23],[9.2,0.18],[9.4,0.13],[9.6,0.08],[9.8,0.03],[10,-0.02]], says: "You have to look for the corners now. Out by 0.03." },
   ]}
-  x="x"
-  y="y"
-  caption="Each line is a real network with one hidden layer, trained on the dots. We tried 24 random starts for each size and kept the best."
+  x="days"
+  y="how good it tastes"
+  caption="One row of neurons, and one more that adds them up. We trained each size from 24 random starts and kept the best."
 />
 
-A line needs at least one corner for each change of direction, so three neurons is the fewest that could copy this one. Give a network more than the fewest. With three, only 2 of our 24 starts came as close as the one you see. In most of the others a corner settled in the wrong place and stayed there. With eight, 17 of the 24 did better than that, and with sixteen all of them did.
+When people say that a network can learn any shape, this is what they mean: straight pieces, with enough corners in the right places. Finding the right places is harder. With three neurons, only one of our 24 starts got as close as the line you see. With sixteen, 23 of them did better than that. So give a network more neurons than the fewest that could do the job.
 
-When people say that a network can learn any shape, this is what they mean. It’s straight lines all the way, with enough corners in the right places.
+## Which bend to use
 
-## ReLU, SiLU and SwiGLU compared
+<Drawing name="kinds" />
 
-Below zero, ReLU is flat. [Backpropagation](/learn/deep-learning/backpropagation) needs a slope to send the gradient through, and a flat line has none. If a neuron ends up below zero for every example, no gradient reaches it and it stops learning, usually for good. That’s called a **dying ReLU**.
+The first two are the old ones. You know [the sigmoid](/learn/machine-learning/logistic-regression), and <Term id="tanh">tanh</Term> is a steeper one that goes from −1 to 1. Both level off, and that makes them hard to train in a deep stack. The sigmoid’s slope is never more than a quarter, so a correction on its way back through ten of them can shrink to [a millionth](/learn/maths/chain-rule). ReLU has a slope of 1 all the way up, and it’s cheap to work out. It’s still common in networks that look at pictures.
 
-So people tried rounder ones. This is **SiLU**, also called Swish: *x* times the sigmoid of *x*.
+GELU and <Term id="silu">SiLU</Term> are ReLUs with the corner rounded off. SiLU is *x* times the sigmoid of *x*: at 3 that’s 3 × 0.95 = 2.86, and at −3 it’s −3 × 0.05 = −0.14. BERT and GPT-2 use GELU. Most of the newer open language models, such as Llama and Qwen, use SiLU inside something called <Term id="swiglu">SwiGLU</Term>. That runs two layers side by side, puts one of them through SiLU, and [multiplies the two number by number](/learn/maths/hadamard-product). So a neuron decides what to say, and separately how much of it to let out. Sigmoid still comes last where you want a chance, and tanh lives on in older kinds of network such as the LSTM.
 
-<Slope
-  label="SiLU, a ReLU with a rounded corner"
-  f="silu(x)"
-  from={-6}
-  to={6}
-  at={-3}
-  x="what the neuron added up to"
-  y="what it passes on"
-  caption="Far to the right it’s nearly a straight line, like ReLU. On the left there’s still a little slope, so a neuron down there can find its way back."
-/>
+How much does the choice matter? We tried them on a small network that guesses the next letter of a dinosaur’s name, and measured how surprised it was by names it had never seen. Lower is better, and the best that simple counting does is 2.02. Without a bend the network got 2.07, worse than counting. With tanh, ReLU, GELU, SiLU or SwiGLU, and about as many weights each time, it landed between 1.85 and 1.88. Those are averages of four runs, and single runs of the same kind differed by as much. In large models people do find small, steady gains, so use what the good models of your kind use, and ReLU if you don’t know.
 
-**SwiGLU** goes one step further. The name is Swish plus GLU, for gated linear unit. It runs the input through two layers side by side. One of them goes through SiLU and becomes a gate, and the gate is [multiplied number by number](/learn/maths/hadamard-product) with the other. So each neuron decides what to say, and separately how much of it to let out.
+## Where it goes wrong
 
-```python file=swiglu.py mark=12
-import torch
-from torch import nn
-from torch.nn.functional import silu
+It’s easy to leave out. In PyTorch, `nn.Linear` has no bend in it, so ten of them in a row do the work of one. The program runs, it learns something, and nothing warns you. When a new network won’t learn, look for this before you touch the learning rate. At the other end people put in one too many. A ReLU after the last layer turns every score below 0 into 0, so a clear no and a close one look the same.
 
-class SwiGLU(nn.Module):
-    def __init__(self, size, hidden):
-        super().__init__()
-        self.gate, self.value = [
-            nn.Linear(size, hidden, bias=False) for _ in range(2)]
-        self.out = nn.Linear(hidden, size, bias=False)
-    def forward(self, x):
-        return self.out(silu(self.gate(x)) * self.value(x))
+And a neuron can die. Suppose that one step of training was far too long, and the second neuron ended up with days − 20.
 
-print(SwiGLU(8, 21)(torch.randn(1, 8)).shape)
-```
+<Drawing name="dead" />
 
-```output
-torch.Size([1, 8])
-```
+Its sum is below 0 for every banana you have, so it always says 0. The flat part has no slope either, so no correction gets through to put it right. That’s a <Term id="dying-relu">dying ReLU</Term>. A few dead ones usually don’t matter. If it’s a lot of them, try a smaller learning rate, or GELU or SiLU, which still slope a little below 0.
 
-When Noam Shazeer tried it in a medium-sized language model, the loss went from 1.677 with ReLU to 1.636, for the same number of weights. He couldn’t say why, and nobody has fully explained it since. On a model that costs millions to train, a gain like that is worth a two-line change. On our small network it made no difference:
+Three neurons sorted out one input. What if there are hundreds, all looking at the same thing?
 
-<DataTable
-  cols={["The bend", "Score on hidden names"]}
-  rows={[
-    ["None", "2.08"],
-    ["Tanh", "1.85"],
-    ["ReLU", "1.87"],
-    ["SiLU", "1.88"],
-    ["SwiGLU", "1.89"],
-  ]}
-  mark={0}
-  caption="Our network with each activation, about 3,570 numbers every time. Each score is the average of four runs, and the runs differ by less than 0.05, so the last four are a tie. (The 1.86 above was a single run.) Lower is better."
-  credit="Paleobiology Database, CC BY 4.0"
-/>
+## Your turn
 
-Having an activation mattered here, and which one didn’t. So use what the best models of your kind use, and spend your afternoon on the data. For language models that’s SwiGLU today. For most other things ReLU is still a sensible start.
+<Try>
+What does ReLU make of −5, of 0 and of 3? And what does our network say on day 9?
 
-With a bend between them, layers are worth stacking. Stack twenty, though, and something else goes wrong: the numbers grow or shrink a little at every layer, until they’re enormous or almost nothing. To catch that, you need a way to say how big a list of numbers is.
+<Answer>
+**0, 0 and 3**. On day 9 the first neuron passes on 6 and the second 3, so the score is 6 − 3 × 3 = **−3**: too ripe.
+</Answer>
+</Try>
+
+<Try>
+In a cool room, a banana is ripe from day 6 to day 9. Which two sums should the first two neurons use, if the third stays the same?
+
+<Answer>
+Everything comes two days later: **days − 5** and **days − 8**. Check the ends. On day 5 the score is 0, on day 6 it’s 1, on day 9 it’s 4 − 3 × 1 = 1, and on day 10 it’s 5 − 3 × 2 = −1.
+</Answer>
+</Try>
+
+<Try>
+A light has a switch at each end of the stairs, and it’s on when exactly one of them is up. That’s XOR, which one neuron can’t do. Call the two switches a and b, and let each be 1 when it’s up and 0 when it’s down. Find three neurons that do it. (Hint: add the two switches first.)
+
+<Answer>
+The sum is 0, 1 or 2, and the light is on only for the 1, which is **in between**. The first neuron takes a + b and the second a + b − 1, both with a ReLU. The third takes the first minus **2 times** the second. For 0, 1 and 2 switches up, that’s 0, then 1, then 2 − 2 = 0. Taking away 3 times the second works too: two switches then give −1, which isn’t above 0 either.
+</Answer>
+</Try>

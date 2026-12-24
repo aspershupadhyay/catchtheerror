@@ -1,226 +1,234 @@
 export const meta = {
   slug: "tensor-puzzles",
   title: "Tensor puzzles",
-  line: "Small puzzles where one line of code does the work of a whole loop.",
-  picture: "A chessboard with every other square dark. All 64 squares are filled in at once, not one after another.",
-  words: ["vectorising", "loop", "arange", "broadcasting", "remainder", "sliding-window", "contamination"],
-  seo: "Five tensor puzzles to solve without a loop",
-  description:
-    "Draw a chessboard, enlarge a picture, rank without sorting and find near-copies in a list of names. One line each, with the answer explained.",
-  question: "Can you do it without writing a loop?",
+  line: "Small jobs where one line of code does the work of a whole loop.",
+  picture: "Row numbers down the side, column numbers along the top. Add them, take the odd ones, and all 21 squares are decided at once.",
+  words: ["remainder", "loop", "arange", "vectorising", "sliding-window", "contamination"],
+  seo: "Tensor puzzles: vectorize a loop in PyTorch",
+  description: "Five puzzles on a week of temperatures: take turns, double, rank, slide a window and compare every pair, each in one line without a loop, and explained.",
+  question: "How do you replace a loop with tensor operations?",
   answer:
-    "Nearly always. Wherever a loop would count, make a tensor of everything it would have counted, usually with arange. Then use broadcasting to do the sum for all of them at once. These five puzzles use the same two or three moves.",
+    "Wherever the loop would count, make a tensor of everything it would have counted, usually with arange. Stand one of them up as a column, and broadcasting pairs every row with every column. Then ask your question once, of all of them, and add up along the side you want to lose.",
   learn: [
-    "turn a loop into one line, and know that it does the same thing",
+    "turn a loop into one line, and check that it does the same",
     "find near-copies in a list of a thousand names",
     "tell when you’d be better off keeping the loop",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   cover: { art: "pieces", tone: "sky", title: "no loops", kicker: "five puzzles, one line each" },
 };
 
-**Vectorising** means replacing a loop with one sum on whole tensors. Wherever the loop would have counted, you make a tensor of everything it would have counted, then ask the question once, of all of them. It’s mostly two moves, `arange` and [broadcasting](/learn/deep-learning/broadcasting), and five small puzzles are enough to get them into your hands.
+**Vectorising** means replacing a loop with one calculation on whole tensors. Where a loop goes through the places one after another, you make a tensor that holds all those places, and ask your question once.
 
-The rules: one line, no loop, and you may use arithmetic, comparing, square brackets, `arange` and `sum`. Each puzzle shows three lines and only one of them works. Pick before you scroll.
+It makes code shorter and usually much faster, and it’s how most PyTorch is written, so you need it to read other people’s programs. It comes down to a few moves, used again and again. These five puzzles on your week of temperatures have nearly all of them.
 
-## Draw a chessboard
+The rules: one line, no loop. Each puzzle comes with three candidates. Pick one, and say what the others do, before you read on. Every line needs this box first.
 
-You want an 8 by 8 tensor of 0s and 1s, like this:
-
-<Grid
-  label="The chessboard"
-  grids={[{ name: "what we want (8, 8)", as: "pixels", rows: [[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0],[0,1,0,1,0,1,0,1],[1,0,1,0,1,0,1,0]] }]}
-  caption="Look at one row, then at the one below it, and work out what changed."
-/>
-
-- `arange(64).view(8, 8) % 2`
-- `(arange(8)[:, None] + arange(8)) % 2`
-- `arange(8)[:, None] % 2 + arange(8) % 2`
-
-It’s the second:
-
-```python file=board.py mark=4
+```python file=week.py
 import torch
 from torch import arange
 
-board = (arange(8)[:, None] + arange(8)) % 2
-print(board[:3])
+week = torch.tensor([[-3, -1,  0, -2, -4, -3, -1],   # Oslo
+                     [19, 21, 18, 20, 19, 21, 22],   # Cairo
+                     [26, 28, 27, 27, 24, 27, 30]])  # Lima
+cairo = week[1]
+```
+
+## Take turns
+
+You and a friend look the temperatures up, and nobody wants the same city two days running, or two cities next to each other on the same day. So you want this rota.
+
+<Drawing name="turns" />
+
+```text
+A   arange(21).view(3, 7) % 2
+B   (arange(3)[:, None] + arange(7)) % 2
+C   arange(3)[:, None] % 2 + arange(7) % 2
+```
+
+`% 2` gives the <Term id="remainder">remainder</Term> after dividing by 2, so it’s 1 for odd numbers and 0 for even ones. Two of these lines make exactly this table, and one of those two is only lucky.
+
+The one to trust is B. Look at any 1, and its row number plus its column number is odd. A <Term id="loop">loop</Term> would go through three rows, and through seven columns in each. <Term id="arange">arange</Term> writes them all down at once: `arange(3)[:, None]` *is* the three rows, standing up as a column, and `arange(7)` is the seven columns. [Broadcasting](/learn/deep-learning/broadcasting) adds each to each.
+
+<Drawing name="hero" />
+
+A numbers the squares from 0 to 20 and takes the odd ones. That works because a week has 7 days, so when one row starts with a 0, the next starts with a 1. With 8 columns they’d all start with a 0, and you’d get stripes. So always try your line on a second size. And C makes 0s, 1s and 2s.
+
+This kind of thing is called <Term id="vectorising">vectorising</Term>, and this move, a column against a row, is the one you’ll use most.
+
+## Every day twice
+
+You both want to write your notes under each day, so you need two columns for it: Monday, Monday, Tuesday, Tuesday, and so on. That’s (3, 14).
+
+```text
+A   week.repeat(1, 2)
+B   week[:, arange(14) // 2]
+C   week.reshape(3, 14)
+```
+
+It’s B. Work backwards, and ask each new column which old one it comes from: 0, 0, 1, 1, 2, 2. That’s its own number divided by 2, with the rest thrown away, and `//` does just that. Then [use the list as places](/learn/deep-learning/indexing-and-slicing).
+
+<Drawing name="twice" />
+
+A gives you the week, and then the week again. The shape is right, so nobody warns you. C can’t work, because 21 numbers don’t fill 42 squares. PyTorch has a ready-made command, `repeat_interleave(2, dim=1)`. Do it to the rows as well, and it makes a small picture twice as big.
+
+## Places without sorting
+
+Cairo had 19, 21, 18 and 20 degrees from Monday to Thursday. Give each day its place, starting with 0 for the coldest. You want 1, 3, 0, 2. Here `x` is those four numbers.
+
+```text
+A   (x > x).sum()
+B   (x[:, None] > x).sum(0)
+C   (x[:, None] > x).sum(1)
+```
+
+It’s C. Your place is the number of days that were colder than you. (Two days with the same temperature share a place, and the next place is left out.) So stand every day up in the column, put every day along the top, compare them all, and add up each row.
+
+<Drawing name="places" />
+
+B adds down the columns. That counts the days that were *warmer*, so the places start from the other end: 2, 0, 3, 1. A compares each day with itself, and finds nothing.
+
+People mark models with the same move. If `best` is the score that each example gave to the right answer, `(scores > best[:, None]).sum(1)` says how many answers scored higher. Wherever that’s 0, the right one came top.
+
+## Three days in a row
+
+A program that guesses the next noon from the last three has to see every run of three days. Cairo’s seven days have five of them.
+
+```text
+A   cairo.view(-1, 3)
+B   cairo.expand(5, 7)[:, :3]
+C   cairo[arange(5)[:, None] + arange(3)]
+```
+
+It’s C: where the run starts, plus how far into it you are. That’s the first puzzle again, and this time the sums are used as places.
+
+<Drawing name="windows" />
+
+A stops with an error, because 7 doesn’t divide by 3. With six days it would run, and give you two of the four runs. B gives you the first three days, five times. This is called a <Term id="sliding-window">sliding window</Term>, and the cards in [The training loop](/learn/deep-learning/training-loop) were windows on a name, cut by a loop. (Ready-made, it’s `cairo.unfold(0, 3, 1)`.)
+
+Here are the four answers, to run and to take apart. Change one number in a line, and say what will come out before you look.
+
+```python file=answers.py after=week.py
+x = cairo[:4]
+print((arange(3)[:, None] + arange(7)) % 2)
+print(week[1, arange(14) // 2])
+print((x[:, None] > x).sum(1))
+print(cairo[arange(5)[:, None] + arange(3)])
 ```
 
 ```output
-tensor([[0, 1, 0, 1, 0, 1, 0, 1],
-        [1, 0, 1, 0, 1, 0, 1, 0],
-        [0, 1, 0, 1, 0, 1, 0, 1]])
+tensor([[0, 1, 0, 1, 0, 1, 0],
+        [1, 0, 1, 0, 1, 0, 1],
+        [0, 1, 0, 1, 0, 1, 0]])
+tensor([19, 19, 21, 21, 18, 18, 20, 20, 19, 19, 21, 21, 22, 22])
+tensor([1, 3, 0, 2])
+tensor([[19, 21, 18],
+        [21, 18, 20],
+        [18, 20, 19],
+        [20, 19, 21],
+        [19, 21, 22]])
 ```
 
-A square is dark when its row number plus its column number is odd. A loop would go over the rows and then the columns. Here `arange(8)[:, None]` *is* all the rows, as a column, and `arange(8)` is all the columns. Broadcasting adds every row number to every column number, and `% 2` asks if the total is odd.
+## The two days most alike
 
-The first line gives stripes: 8 is even, so every row starts again on the same colour. The third gives 0s, 1s and 2s.
+Which two days had nearly the same weather in all three cities? `days` is `week.T`, a row for each day, (7, 3). For every pair of days, add up how far apart they were. That’s a table of 7 by 7.
 
-## Make a picture twice as big
+```text
+A   (days - days.T).abs().sum(1)
+B   (days[:, None] - days).abs().sum(1)
+C   (days[:, None] - days).abs().sum(2)
+```
 
-Each pixel should become four, two across and two down.
+Write the shapes under each other, starting from the right.
 
-<Grid
-  label="From (6, 9) to (12, 18)"
-  grids={[
-    { name: "x, the small one: (6, 9)", as: "pixels", rows: [[0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0]] },
-    { name: "what we want, twice the size: (12, 18)", as: "pixels", rows: [[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0],[0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0],[0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],[0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0]] },
-  ]}
-  caption="The pixel in row 5, column 2 of the small one covers rows 10 and 11, columns 4 and 5 of the big one."
-/>
+<Drawing name="lines" />
 
-- `x.repeat(2, 2)`
-- `x.view(12, 18)`
-- `x[arange(12) // 2][:, arange(18) // 2]`
+It’s C. Every day meets every day, city by city, and [the side you name goes](/learn/deep-learning/tensor-shapes). B adds up the days and keeps the cities. A tries to line up (7, 3) with (3, 7), and can’t.
 
-It’s the third, and the way to find it is to go backwards. For each row of the big picture, ask which row of the small one it came from: 0, 0, 1, 1, 2, 2. That’s the row number divided by 2, with the remainder thrown away.
-
-```python file=bigger.py mark=8
-import torch
-from torch import arange
-
-rows = ["......##.", "......###", "......#..",
-        "..#####..", "#######..", "..#..#..."]
-x = torch.tensor([[c == "#" for c in row] for row in rows])
-
-big = x[arange(12) // 2][:, arange(18) // 2]
-print(arange(12) // 2)
-print(big.shape)
+```python file=alike.py after=week.py mark=2
+days = week.T
+apart = (days[:, None] - days).abs().sum(2)
+print(apart)
 ```
 
 ```output
-tensor([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5])
-torch.Size([12, 18])
+tensor([[ 0,  6,  5,  3,  3,  3,  9],
+        [ 6,  0,  5,  3,  9,  3,  3],
+        [ 5,  5,  0,  4,  8,  6,  8],
+        [ 3,  3,  4,  0,  6,  2,  6],
+        [ 3,  9,  8,  6,  0,  6, 12],
+        [ 3,  3,  6,  2,  6,  0,  6],
+        [ 9,  3,  8,  6, 12,  6,  0]])
 ```
 
-The second line can’t work at all, because 54 numbers don’t fill 216 places. The first is the one that catches people. `repeat` repeats the whole picture, and you wanted to repeat each pixel, which is what `repeat_interleave` does.
+<Drawing name="pairs" />
 
-<Grid
-  label="What x.repeat(2, 2) gives you"
-  grids={[{ name: "also (12, 18)", as: "pixels", rows: [[0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0,0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0,0,0,1,0,0,1,0,0,0],[0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,1,1],[0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0],[0,0,1,1,1,1,1,0,0,0,0,1,1,1,1,1,0,0],[1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,0],[0,0,1,0,0,1,0,0,0,0,0,1,0,0,1,0,0,0]] }]}
-  caption="The shape is right, and there are four small copies of the picture."
-/>
+Thursday and Saturday win. Oslo was 1 degree apart, Cairo 1, and Lima the same. Ready-made, it’s `torch.cdist(days.float(), days.float(), p=1)`. (Without the `p=1` you’d get the straight-line distance.)
 
-## Rank numbers without sorting them
+## Where AI uses it
 
-Four names have 11, 4, 12 and 5 letters. Give each its place from the shortest, counting from 0: that’s 2, 0, 3, 1. Your place is the number of names that are shorter than you, so the job is to count them.
+This last line does a real job. Before anybody trusts a test score, they look for near-copies: examples in the test set that are almost the same as one the model trained on. That’s called <Term id="contamination">contamination</Term>. Here it is for our 1,280 [dinosaur names](/lessons/dinosaurs.txt) (Paleobiology Database, CC BY 4.0), padded to 16 letters. For every pair, count the places where they differ.
 
-- `(x[:, None] > x).sum(1)`
-- `(x[:, None] > x).sum(0)`
-- `(x > x).sum()`
-
-It’s the first. Put yourself in the column and everybody in the row, then add along the row.
-
-```python file=places.py mark=4
-import torch
-
-x = torch.tensor([11, 4, 12, 5])
-places = (x[:, None] > x).sum(1)
-print((x[:, None] > x).int())
-print(places)
-```
-
-```output
-tensor([[0, 1, 0, 1],
-        [0, 0, 0, 0],
-        [1, 1, 0, 1],
-        [0, 1, 0, 0]], dtype=torch.int32)
-tensor([2, 0, 3, 1])
-```
-
-Read the first row it prints: is 11 more than 11? Than 4? Than 12? Than 5? Two yeses, so it’s in place 2. The second line adds down the columns, which counts who’s longer than you, so the places come out from the other end. The third compares each number with itself and gets no yeses at all.
-
-You can grade a model with the same move. Say `scores` is (256, 27) and `best` is (256), the score each example gave to the right answer. `(scores > best[:, None]).sum(1)` counts how many answers scored higher than the right one. Wherever it says 0, the right answer came top.
-
-## Cut out every three letters in a row
-
-A model that guesses the next letter from the last three trains on windows like these. In [the full workflow](/learn/deep-learning/pytorch-workflow) we cut them with a loop inside a loop.
-
-<Reshape
-  label="All the windows of three"
-  values={["R", "A", "P", "T", "O", "R"]}
-  views={[
-    { code: "x", shape: [6], says: "Six letters." },
-    { code: "what we want", shape: [4, 3], cells: [0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5], says: "Four windows. The letters in the middle are used up to three times." },
-  ]}
-  caption="Write down where each letter came from and you get a grid of numbers: 0 1 2, then 1 2 3, then 2 3 4, then 3 4 5. Make that grid and you’re done."
-/>
-
-- `x.view(-1, 3)`
-- `x[arange(4)[:, None] + arange(3)]`
-- `x[arange(4)][:, arange(3)]`
-
-It’s the second: where the window starts, plus how far into it you are. That’s the chessboard again, used to look things up.
-
-```python file=windows.py mark=5
-import torch
-from torch import arange
-
-x = torch.tensor([18, 1, 16, 20, 15, 18])  # raptor
-windows = x[arange(4)[:, None] + arange(3)]
-print(windows)
-```
-
-```output
-tensor([[18,  1, 16],
-        [ 1, 16, 20],
-        [16, 20, 15],
-        [20, 15, 18]])
-```
-
-The first line gives RAP and TOR and misses the two in between. The third asks for a second side that `x` doesn’t have, so it stops with an error.
-
-## Find every pair of names with one letter changed
-
-*Centrosaurus* and *Kentrosaurus* are both real dinosaurs, one letter apart. Our list has 1,280 names, from the Paleobiology Database, and that makes more than 800,000 possible pairs. Pad the names to 16 places, so `x` is (1280, 16). For every pair, count the places where they differ.
-
-- `(x != x.T).sum(1)`
-- `(x[:, None] != x).sum(1)`
-- `(x[:, None] != x).sum(2)`
-
-It’s the third. `x[:, None]` is (1280, 1, 16) and `x` is (1280, 16). Line them up from the right and you get (1280, 1280, 16): every name against every name, place by place. The places are side 2, so that’s the one to add up.
-
-```python file=twins.py mark=10
+```python file=twins.py mark=9
 import torch
 from torch.nn.utils.rnn import pad_sequence
 
-letters = ".abcdefghijklmnopqrstuvwxyz"
 names = open("dinosaurs.txt").read().split()
-rows = [torch.tensor([letters.index(c) for c in name])
+rows = [torch.tensor([ord(c) for c in name])   # a number a letter
         for name in names]
-x = pad_sequence(rows, batch_first=True)
+x = pad_sequence(rows, batch_first=True)       # (1280, 16)
 
 apart = (x[:, None] != x).sum(2)
 
 a, b = (apart == 1).nonzero(as_tuple=True)
-pairs = [(names[i], names[j]) for i, j in zip(a, b) if i < j]
-print(len(pairs))
-for pair in pairs[2:5] + pairs[11:13]:
-    print(*pair)
+twins = [(names[i], names[j]) for i, j in zip(a, b) if i < j]
+print(len(twins))
+print(twins[4], twins[9])
 ```
 
 ```output
 14
-bagaceratops vagaceratops
-berberosaurus kerberosaurus
-centrosaurus kentrosaurus
-oviraptor ovoraptor
-wulong yulong
+('centrosaurus', 'kentrosaurus') ('ganzhousaurus', 'lanzhousaurus')
 ```
 
-Fourteen pairs. The line compares place with place, so it misses a letter that’s been added. *Torosaurus* and *Torvosaurus* slip past, because everything after the V has moved along one.
+Fourteen pairs differ in exactly one place, and one of those matters: Lanzhousaurus is among the names we test on, and Ganzhousaurus among those we train on.
 
-This is a check people run at work. Before you trust a test score, look for examples in the test set with a near-copy in the training set, because the model may only be remembering. That’s called [contamination](/learn/llms/benchmark-contamination). We ran it on our own split and found one: *Lanzhousaurus* is in the test names, and *Ganzhousaurus* is in the training ones.
+But the line compares place with place, so a missing letter fools it, because everything after that letter has moved along by one. Hoplosaurus and Ingenia, which we test on, slip past, though we train on Oplosaurus and Ingentia. There are three near-copies in our test, and this check finds one.
 
-## Know when to keep the loop
+## Where it goes wrong
 
-The last puzzle made 26 million yeses and noes on the way to finding 14 pairs. With a million names it would need 16 trillion, and no ordinary computer has room for them. A loop that takes a hundred names at a time is the better answer then.
+The line for the names makes 1,280 × 1,280 × 16 answers on the way, 26 million, to find 14 pairs. With a million names it would be 16 trillion, and no ordinary computer has room for that. Then a loop that takes a hundred names at a time is the better program.
 
-One clever line can also be a riddle to whoever reads it next. So write the loop first, turn it into a line, and check them against each other on something small with `torch.equal`. Keep the loop in the test. If the line ever breaks, it says what the line was meant to do.
+One clever line can also be a riddle for whoever comes next. So write the loop first, then the line, and check with `torch.equal` that they agree, on something small with sides of different lengths. Keep the loop as the test. For ranking 2,000 numbers, a loop over a plain Python list took about ten times as long as the line, and one that picks the numbers out of a tensor one by one about a thousand times. For seven, nobody would notice. (There’s a way in between: write a function for one example, and `torch.vmap` runs it on a whole batch.)
 
-A photo is a tensor too, and these moves will enlarge it, flip it or compare it with another one pixel by pixel. None of them can tell you what’s in it. Nobody knows how to write that line, so a network has to work it out from examples.
+That’s the end of the lessons on PyTorch. You can build a network and train it. Some networks still learn nothing, though nothing is wrong with the code. It often comes down to the very first numbers you give them, and that’s where the next part starts.
+
+## Your turn
+
+<Try>
+Four weeks have 28 days, numbered from 0, and day 0 is a Monday. Write one line that says yes for every day at a weekend. How many yeses are there?
+
+<Answer>
+The remainder after dividing by 7 is the day of the week, with 5 for Saturday and 6 for Sunday: **`arange(28) % 7 >= 5`**. Two days in each of four weeks make **8**.
+</Answer>
+</Try>
+
+<Try>
+For each city, on how many days was it warmer than the day before? Do it in one line with `week`, and check Lima by hand.
+
+<Answer>
+Put the table without its first day against the table without its last: **`(week[:, 1:] > week[:, :-1]).sum(1)`**. It gives **4, 4 and 3**. In Lima it got warmer on Tuesday, Saturday and Sunday. (From Wednesday to Thursday it stayed at 27.)
+</Answer>
+</Try>
+
+<Try>
+While a model reads seven words, each word may only look at itself and at the words before it. Make a (7, 7) table of yes and no, with a row for each word that’s looking and a column for each word it might look at.
+
+<Answer>
+The column number mustn’t be bigger than the row number: **`arange(7) <= arange(7)[:, None]`**. Row 0 has one yes, and row 6 has seven, so there are 28 in all. Every GPT-style model has this rule inside it. It’s called a causal mask.
+</Answer>
+</Try>

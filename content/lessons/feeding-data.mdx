@@ -1,169 +1,222 @@
 export const meta = {
   slug: "feeding-data",
   title: "Data pipelines",
-  line: "Code that brings a model its next few examples before it has finished with the last ones.",
-  picture: "The next tray of buns is on the belt while the last one bakes, so the oven is never empty.",
-  words: ["data-pipeline", "streaming", "batch", "prefetching", "shuffle-buffer", "epoch"],
-  seo: "How to train on more data than fits in memory",
-  description:
-    "Build an input pipeline with tf.data: read a little, shuffle it properly, and have the next batch ready before the network asks for it.",
-  question: "How do you train on more data than fits in memory?",
+  line: "Code that has a model’s next few examples ready before it has finished with the last ones.",
+  picture: "Vegetables go from the box to two helpers who chop them, wait in bowls on the counter, and reach a cook whose wok never goes cold.",
+  words: ["data-pipeline", "prefetching", "data-worker", "streaming", "shuffle-buffer", "epoch"],
+  seo: "PyTorch DataLoader and num_workers, explained simply",
+  description: "Why a graphics card so often stands idle, how many workers to give a DataLoader, how to read a file bigger than your memory, and when a shuffle isn’t one.",
+  question: "How do you stop a model waiting for its data?",
   answer:
-    "Leave it on the disk and read a small batch at a time. While the network learns from one batch, get the next one ready, so it never waits. Mix the order well first, because a network that sees its examples sorted learns worse.",
+    "Let other processes get the next batches ready while the model is busy with this one. In PyTorch that’s num_workers in the DataLoader, which is 0 until you change it. You have enough workers when loading a batch, divided by their number, takes no longer than training on one.",
   learn: [
-    "read a file of any size without filling your memory",
-    "stop a network waiting for its next batch",
-    "tell when a shuffle isn’t really shuffling",
+    "work out how many workers a training run needs",
+    "read training data from a file piece by piece, so that it can be bigger than your memory",
+    "tell when a shuffle hardly mixes anything",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "route", tone: "butter", title: "Feeding data", kicker: "one mouthful at a time" },
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "butter", title: "Data pipelines", kicker: "never keep the cook waiting" },
 };
 
-Load a 1,024 MB file the ordinary way and it takes 1,028 MB of extra memory. Read the same file 256 rows at a time and it takes 18. That’s called **streaming**, and the code that does it is an **input pipeline**: the data stays on the disk, the network gets one small batch at a time, and each batch is let go once it’s been used.
+A **data pipeline** is the code that brings a network its next few examples. It reads them from the disk, gets them ready and hands them over, ideally before the network has finished with the last ones.
 
-<Bars
-  label="Extra memory for a 1,024 MB file"
-  rows={[
-    { label: "Load it all", value: 1028 },
-    { label: "256 rows at a time", value: 18 },
-  ]}
-  unit=" MB"
-  digits={0}
-  caption="Same file, same answer at the end. Make the file ten times bigger and the first bar grows ten times. The second stays where it is. We measured this with TensorFlow 2.22 on Linux."
+A slow one leaves an expensive graphics card idle, and one that doesn’t mix the examples properly can quietly make a model worse.
+
+<Drawing name="hero" />
+
+## One cook who does everything
+
+A cook sells fried vegetables. Frying a plate takes 2 minutes. Chopping the vegetables for it takes 3.
+
+<Drawing name="alone" />
+
+On his own he needs 5 minutes for a plate, and the wok is cold for 3 of them.
+
+A plain training loop works like that. The network is the wok, and a plate is a batch. The chopping is what the <Term id="data-pipeline">data pipeline</Term> does before there are any numbers to train on: open the files, unpack the photos, cut them to size.
+
+## Helpers who chop ahead
+
+Hire a helper, who chops the next lot while the cook is frying.
+
+<Drawing name="one" />
+
+The first plate still takes 5 minutes. After that there’s one every 3, because the helper is the slower of the two. Getting the next lot ready while the last is still in use is called <Term id="prefetching">prefetching</Term>. It only helps as far as the chopping can keep up. So hire a second helper.
+
+<Drawing name="two" />
+
+Between them they fill a bowl every minute and a half, and the cook needs one every 2 minutes. Now the wok never waits, and he sells 6 plates where he used to sell 3. A third helper would only fill the counter with bowls.
+
+<Drawing name="each" />
+
+So with helpers, the time for each batch is the longer of two times. (With nobody to help, you add them.)
+
+<Formula
+  tex="\text{time} = \max\left(\class{k1}{t_\text{train}},\; \class{k2}{\frac{t_\text{load}}{\text{workers}}}\right)"
+  keys={["How long the network needs for a batch: 2 minutes at the wok.", "How long it takes to load one, shared out between the helpers: 3 ÷ 2 = 1.5 minutes."]}
 />
 
-## Build an input pipeline with tf.data
+## The same kitchen in PyTorch
 
-In TensorFlow you build one with `tf.data`, out of small steps that each hold only what they’re working on. This is a whole pipeline. It reads a list of [1,280 dinosaur names](/lessons/dinosaurs.txt) from the Paleobiology Database, one to a line, and turns them into examples for a small network that guesses the next letter.
+In PyTorch you write a `Dataset`, which says how many examples there are and how to get number *i*. A `DataLoader` does the rest, and `num_workers` is the number of helpers. Each is a program of its own, called a <Term id="data-worker">data worker</Term>. Here the chopping and the frying are pauses, 1 hundredth of a second for each minute in the kitchen.
 
-```python file=feed.py mark=13-17
-import tensorflow as tf
+```python file=kitchen.py mark=18 loose
+import time
+import torch
+from torch.utils.data import DataLoader, Dataset
 
-def examples(i, name):
-    raw = tf.io.decode_raw(name, "uint8")
-    codes = tf.cast(raw, "int32") - 96      # a is 1, z is 26
-    row = tf.concat([[0, 0, 0], codes, [0]], 0)
-    fours = tf.signal.frame(row, 4, 1)      # every run of four
-    pairs = (fours[:, :3], fours[:, 3])
-    return tf.data.Dataset.from_tensor_slices(pairs)
+class Vegetables(Dataset):
+    def __len__(self):
+        return 40
 
-lines = tf.data.TextLineDataset("dinosaurs.txt").enumerate()
-seen = lines.filter(lambda i, name: i % 10 != 9)
-train = (seen
-    .flat_map(examples)
-    .shuffle(20_000, seed=1)
-    .batch(128)
-    .prefetch(tf.data.AUTOTUNE))
+    def __getitem__(self, i):
+        time.sleep(0.03)               # chopping
+        return torch.zeros(64)
 
-x, y = next(iter(train))
-print(x.shape, y.shape)
+def fry(batch):
+    time.sleep(0.02)                   # training
+
+if __name__ == "__main__":
+    for helpers in [0, 1, 2, 3]:
+        loader = DataLoader(Vegetables(), num_workers=helpers)
+        times = []
+        for batch in loader:
+            fry(batch)
+            times.append(time.perf_counter())
+        each = (times[-1] - times[7]) / (len(times) - 8)
+        print(f"{helpers} helpers: {each * 1000:.0f} ms a batch")
 ```
 
 ```output
-(128, 3) (128,)
+0 helpers: 51 ms a batch
+1 helpers: 31 ms a batch
+2 helpers: 22 ms a batch
+3 helpers: 22 ms a batch
 ```
 
-That’s one batch: 128 examples of three letters each, and the 128 letters that came next. Here’s what each step did to make it.
+It’s 5, 3, 2 and 2 again, and a little extra for passing things along. (The first eight batches don’t count, because the workers need a moment to start. We left out `batch_size`, so each batch is a single example. With `batch_size=32`, a worker fetches 32 of them for each batch.)
 
-<Blocks
-  label="From a file to a network"
-  open={3}
-  parts={[
-    { name: "dinosaurs.txt", note: "Stays on the disk. It could be 1,280 names or a billion: nothing after this line would change." },
-    { name: "Read a line", note: "Hands over one name, then forgets it." },
-    { name: "Cut it up", note: "Turns one name into several examples: three letters, and the one that comes next." },
-    { name: "Shuffle", note: "The only step that holds a lot. It keeps a tubful, called the buffer, hands out one at random, and tops itself up from above. How big the buffer is matters more than it looks.", key: true },
-    { name: "Batch", note: "Waits until it has 128, then passes them on as one block of numbers." },
-    { name: "Prefetch", note: "Keeps the next batch or two ready, so the network never has to ask and wait." },
-    { name: "The network", note: "Takes a batch, learns from it, and lets it go." },
-  ]}
-  caption="Nothing moves until a batch is asked for. Then every step does just enough work to make one."
-/>
+`num_workers` is 0 until you change it. To find out whether your training waits for data, time 100 steps as usual, and then 100 steps on one and the same batch. If the second lot is much faster, add workers until it stops helping. Real chopping needs a board for every helper, though, and here that’s a core of the processor. With 4 cores, 16 workers only get in each other’s way. If that’s still too slow, do some of the chopping the day before: cut all the photos to size once, and save those.
 
-In the code, `flat_map` runs `examples` on each name and joins the results into one long stream. `AUTOTUNE` lets TensorFlow work out how many batches to keep ready. And every tenth name is kept back, so there’s something to test the network on that it has never seen. The filter skips those lines as they go by, so there’s never a full list to split.
+## More than fits on the counter
 
-Give the pipeline to Keras where you’d normally give it the data. It’s the marked line.
+The storeroom holds a month’s vegetables, and nobody brings them all to the counter at once. We read a file of 1,024 megabytes both ways and added up its numbers.
 
-```python file=train.py after=feed.py mark=17
-import keras
+<Drawing name="memory" />
 
-keras.utils.set_random_seed(1)
-hidden = lines.filter(lambda i, name: i % 10 == 9)
-test = hidden.flat_map(examples).batch(512)
+Reading a little, using it and letting it go is called <Term id="streaming">streaming</Term>. With a file ten times as big, the first bar would be ten times as long and the second just the same. In PyTorch you write an `IterableDataset`, which hands out one example after another.
 
-model = keras.Sequential([
-    keras.layers.Embedding(27, 8),
-    keras.layers.Flatten(),
-    keras.layers.Dense(64, activation="tanh"),
-    keras.layers.Dense(27),
-])
-model.compile(
-    optimizer=keras.optimizers.Adam(0.005),
-    loss=keras.losses.SparseCategoricalCrossentropy(
-        from_logits=True),
-)
-model.fit(train, epochs=5, verbose=0)
-loss = model.evaluate(test, verbose=0)
-print(f"loss on hidden names: {loss:.1f}")
+```python file=stream.py mark=12-14
+import numpy as np
+import torch
+from torch.utils.data import DataLoader, IterableDataset
+
+rows = np.random.default_rng(0).random((50_000, 65), "float32")
+rows[:, 64] = rows[:, :64].mean(axis=1)   # their average
+rows.tofile("rows.bin")
+
+class Rows(IterableDataset):
+    def __iter__(self):
+        with open("rows.bin", "rb") as file:
+            while piece := file.read(65 * 4):       # one row
+                yield torch.frombuffer(bytearray(piece),
+                                       dtype=torch.float32)
+
+torch.manual_seed(0)
+net = torch.nn.Linear(64, 1)
+sgd = torch.optim.SGD(net.parameters(), lr=0.02)
+for step, batch in enumerate(DataLoader(Rows(), batch_size=100)):
+    loss = ((net(batch[:, :64]) - batch[:, 64:]) ** 2).mean()
+    sgd.zero_grad()
+    loss.backward()
+    sgd.step()
+    if step in (0, 100, 499):
+        print(f"step {step}: loss {loss:.3f}")
 ```
 
 ```output
-loss on hidden names: 2.0
+step 0: loss 0.447
+step 100: loss 0.012
+step 499: loss 0.001
 ```
 
-Five times through the names, and it’s level with [counting which letter follows each pair of letters](/learn/deep-learning/loss). A file a thousand times longer would need more time and no more memory.
+The marked lines read one row and hand it over. This file is small, but the reading would be just the same for a huge one.
 
-## Prefetch: get the next batch ready early
+## Mix the box
 
-A plain loop fetches a batch, trains on it, then fetches the next. While it fetches, the network does nothing. We timed that with a slow disk (a pause of 60 milliseconds for each batch) and a small picture network that really trained, then did it again with `prefetch`.
+The vegetables come packed by kind, all the carrots on top, then the peppers, then the onions. For a network that’s bad, because it learns from every plate. After a hundred plates of carrots it’s sure that everything is a carrot.
 
-<Schedule
-  label="Fetching and training, with and without prefetch"
-  unit="ms"
-  rows={[
-    { name: "Plain: fetch", spans: [{ from: 0, to: 63, says: "1" }, { from: 144, to: 207, says: "2" }, { from: 280, to: 343, says: "3" }, { from: 412, to: 475, says: "4" }, { from: 537, to: 603, says: "5" }] },
-    { name: "Plain: train", spans: [{ from: 63, to: 144, says: "1", is: "key" }, { from: 207, to: 280, says: "2", is: "key" }, { from: 343, to: 412, says: "3", is: "key" }, { from: 475, to: 537, says: "4", is: "key" }, { from: 603, to: 680, says: "5", is: "key" }] },
-    { name: "Prefetch: fetch", spans: [{ from: 0, to: 63, says: "1" }, { from: 64, to: 151, says: "2" }, { from: 152, to: 215, says: "3" }, { from: 216, to: 291, says: "4" }, { from: 292, to: 352, says: "5" }, { from: 367, to: 427, says: "6" }, { from: 431, to: 507, says: "7" }] },
-    { name: "Prefetch: train", spans: [{ from: 64, to: 153, says: "1", is: "key" }, { from: 154, to: 248, says: "2", is: "key" }, { from: 248, to: 353, says: "3", is: "key" }, { from: 353, to: 429, says: "4", is: "key" }, { from: 429, to: 516, says: "5", is: "key" }, { from: 523, to: 620, says: "6", is: "key" }] },
-  ]}
-  caption="Measured on two CPU cores that also had other work to do. The plain loop spends nearly half its time fetching. With prefetch, batch 2 is on its way while the network’s still on batch 1, and there are almost no gaps."
-/>
+With a `Dataset`, `DataLoader(…, shuffle=True)` takes care of it. It mixes the list of numbers, which is short, and fetches the examples in that order. A stream is harder, because you only have what has arrived. So keep a tub on the counter. Take one out at random, and put the next one from the box in its place.
 
-So leave the data on the disk, let it flow past in small batches, and always have the next one ready. This is worth fixing early, because it’s a bigger share of the bill than people expect. When Google measured a month of its own training runs, 30% of all the computing went on getting data ready.
+<Drawing name="tub" />
 
-If fetching is slower than training, prefetch only shrinks the gap. Then you want several photos unpacked at the same time: give `map` the option `num_parallel_calls=tf.data.AUTOTUNE`. Google did both to a picture network called ResNet-50, learning from more than a million photos, and the same training finished 10.4 times sooner.
-
-In PyTorch the whole pipeline is one thing, the `DataLoader`. Setting `num_workers` to 1 or more is its way of preparing batches in advance, and it’s 0 until you change it. Check that on any project you join.
-
-## Why a small shuffle barely shuffles
-
-Our file is in alphabetical order. Feed it in like that, and the first thing the network learns is that every name starts with an A. So we shuffle.
-
-In most tools, shuffling means all of it, so it’s natural to read `.shuffle(500)` that way. But a pipeline never holds the whole file. It can only mix what’s in the **shuffle buffer**, and the number is the size of that buffer. Turn it up and see how big it has to be.
+That’s a <Term id="shuffle-buffer">shuffle buffer</Term>. Here’s what it does to a box of 1,200, with 400 of each kind.
 
 <Knob
-  label="How well are the names mixed?"
-  knob="Names in the buffer"
+  label="How well is the box mixed?"
+  knob="Pieces in the tub"
   start={1}
   stops={[
-    { at: "1", data: [[0.0,0],[0.2,20],[0.4,40],[0.6,60],[0.8,80],[1.0,100],[1.2,120],[1.4,140],[1.6,160],[1.8,180],[2.0,200],[2.2,220],[2.4,240],[2.6,260],[2.8,280],[3.0,300],[3.2,320],[3.4,340],[3.6,360],[3.8,380],[4.0,400],[4.2,420],[4.4,440],[4.6,460],[4.8,480],[5.0,500],[5.2,520],[5.4,540],[5.6,560],[5.8,580],[6.0,600],[6.2,620],[6.4,640],[6.6,660],[6.8,680],[7.0,700],[7.2,720],[7.4,740],[7.6,760],[7.8,780],[8.0,800],[8.2,820],[8.4,840],[8.6,860],[8.8,880],[9.0,900],[9.2,920],[9.4,940],[9.6,960],[9.8,980],[10.0,1000],[10.2,1020],[10.4,1040],[10.6,1060],[10.8,1080],[11.0,1100],[11.2,1120],[11.4,1140],[11.6,1160],[11.8,1180],[12.0,1200],[12.2,1220],[12.4,1240],[12.6,1260]], says: "It only ever holds one name, so they come out in the order they went in: Aardonyx, Abdarainurus, Abditosaurus." },
-    { at: "50", data: [[0.0,17],[0.2,64],[0.4,27],[0.6,72],[0.8,95],[1.0,130],[1.2,147],[1.4,126],[1.6,8],[1.8,220],[2.0,165],[2.2,136],[2.4,287],[2.6,263],[2.8,269],[3.0,307],[3.2,369],[3.4,389],[3.6,390],[3.8,406],[4.0,409],[4.2,462],[4.4,402],[4.6,460],[4.8,377],[5.0,540],[5.2,568],[5.4,416],[5.6,468],[5.8,616],[6.0,641],[6.2,639],[6.4,631],[6.6,699],[6.8,680],[7.0,744],[7.2,729],[7.4,753],[7.6,805],[7.8,802],[8.0,747],[8.2,804],[8.4,792],[8.6,783],[8.8,929],[9.0,902],[9.2,914],[9.4,862],[9.6,989],[9.8,940],[10.0,1038],[10.2,1053],[10.4,1068],[10.6,1101],[10.8,1037],[11.0,1106],[11.2,1048],[11.4,1107],[11.6,1209],[11.8,1148],[12.0,1249],[12.2,1204],[12.4,1250],[12.6,1219]], says: "Rough at the edges, but it’s still the alphabet. The first 64 names out all start with A." },
-    { at: "300", data: [[0.0,17],[0.2,214],[0.4,209],[0.6,172],[0.8,14],[1.0,280],[1.2,297],[1.4,16],[1.6,366],[1.8,470],[2.0,414],[2.2,451],[2.4,437],[2.6,263],[2.8,352],[3.0,457],[3.2,469],[3.4,639],[3.6,28],[3.8,506],[4.0,559],[4.2,662],[4.4,626],[4.6,344],[4.8,509],[5.0,434],[5.2,339],[5.4,820],[5.6,376],[5.8,866],[6.0,741],[6.2,839],[6.4,890],[6.6,538],[6.8,830],[7.0,894],[7.2,396],[7.4,612],[7.6,1055],[7.8,1052],[8.0,1005],[8.2,69],[8.4,1007],[8.6,1063],[8.8,1079],[9.0,780],[9.2,822],[9.4,1214],[9.6,168],[9.8,1190],[10.0,1168],[10.2,1015],[10.4,1188],[10.6,1081],[10.8,1150],[11.0,1003],[11.2,1126],[11.4,1211],[11.6,1259],[11.8,959],[12.0,1016],[12.2,984],[12.4,1206],[12.6,537]], says: "Better, and still going uphill. The first 64 names start with four different letters. Zuul, last in the file, can’t turn up before the last quarter." },
-    { at: "1280", data: [[0.0,237],[0.2,994],[0.4,409],[0.6,512],[0.8,295],[1.0,220],[1.2,637],[1.4,1221],[1.6,154],[1.8,66],[2.0,594],[2.2,68],[2.4,317],[2.6,443],[2.8,752],[3.0,1197],[3.2,1129],[3.4,74],[3.6,690],[3.8,506],[4.0,979],[4.2,842],[4.4,806],[4.6,880],[4.8,609],[5.0,940],[5.2,1038],[5.4,960],[5.6,679],[5.8,271],[6.0,1021],[6.2,412],[6.4,750],[6.6,291],[6.8,76],[7.0,43],[7.2,939],[7.4,753],[7.6,1175],[7.8,86],[8.0,1185],[8.2,826],[8.4,1187],[8.6,332],[8.8,167],[9.0,952],[9.2,1073],[9.4,330],[9.6,415],[9.8,341],[10.0,328],[10.2,1015],[10.4,344],[10.6,714],[10.8,3],[11.0,115],[11.2,496],[11.4,316],[11.6,856],[11.8,108],[12.0,556],[12.2,894],[12.4,1206],[12.6,314]], says: "Room for every name, so any of them can come first: Cetiosauriscus, Yunmenglong, Istiorachis. The first 64 start with 21 different letters." }
+    { at: "1", data: [[0,0],[20,20],[40,40],[60,60],[80,80],[100,100],[120,120],[140,140],[160,160],[180,180],[200,200],[220,220],[240,240],[260,260],[280,280],[300,300],[320,320],[340,340],[360,360],[380,380],[400,400],[420,420],[440,440],[460,460],[480,480],[500,500],[520,520],[540,540],[560,560],[580,580],[600,600],[620,620],[640,640],[660,660],[680,680],[700,700],[720,720],[740,740],[760,760],[780,780],[800,800],[820,820],[840,840],[860,860],[880,880],[900,900],[920,920],[940,940],[960,960],[980,980],[1000,1000],[1020,1020],[1040,1040],[1060,1060],[1080,1080],[1100,1100],[1120,1120],[1140,1140],[1160,1160],[1180,1180]], says: "The tub only holds one, so they come out just as they were packed." },
+    { at: "100", data: [[0,30],[20,114],[40,133],[60,113],[80,110],[100,193],[120,137],[140,88],[160,200],[180,245],[200,32],[220,188],[240,284],[260,331],[280,235],[300,196],[320,407],[340,392],[360,427],[380,422],[400,467],[420,451],[440,498],[460,555],[480,577],[500,597],[520,486],[540,609],[560,592],[580,657],[600,691],[620,654],[640,439],[660,540],[680,741],[700,710],[720,749],[740,602],[760,845],[780,838],[800,680],[820,904],[840,739],[860,913],[880,936],[900,731],[920,938],[940,1036],[960,716],[980,923],[1000,1074],[1020,1118],[1040,1104],[1060,1107],[1080,1122],[1100,939],[1120,1033],[1140,1148],[1160,1140],[1180,1162]], says: "It’s rough at the edges, and it’s still carrots, peppers, onions. The first 708 have no onion among them." },
+    { at: "400", data: [[0,121],[20,281],[40,399],[60,413],[80,410],[100,423],[120,300],[140,353],[160,493],[180,453],[200,128],[220,488],[240,584],[260,93],[280,209],[300,147],[320,707],[340,692],[360,269],[380,722],[400,1],[420,751],[440,668],[460,637],[480,619],[500,897],[520,786],[540,551],[560,779],[580,684],[600,883],[620,545],[640,182],[660,770],[680,651],[700,1010],[720,1049],[740,900],[760,181],[780,609],[800,902],[820,418],[840,712],[860,1062],[880,1198],[900,133],[920,1183],[940,1093],[960,225],[980,663],[1000,1131],[1020,241],[1040,951],[1060,984],[1080,993],[1100,695],[1120,1152],[1140,964],[1160,925],[1180,986]], says: "Better, but it still climbs. The first 60 are 57 carrots, 3 peppers and no onions." },
+    { at: "1,200", data: [[0,464],[20,654],[40,855],[60,552],[80,371],[100,220],[120,95],[140,1031],[160,811],[180,414],[200,1063],[220,1081],[240,815],[260,999],[280,533],[300,1017],[320,246],[340,1131],[360,947],[380,1033],[400,596],[420,447],[440,209],[460,396],[480,1061],[500,709],[520,920],[540,189],[560,705],[580,974],[600,579],[620,932],[640,780],[660,728],[680,861],[700,887],[720,529],[740,716],[760,523],[780,94],[800,749],[820,996],[840,926],[860,271],[880,70],[900,1012],[920,547],[940,537],[960,710],[980,678],[1000,159],[1020,353],[1040,683],[1060,379],[1080,1194],[1100,283],[1120,677],[1140,432],[1160,278],[1180,474]], says: "Now anything can come first. The first 60 are 19 carrots, 24 peppers and 17 onions." },
   ]}
-  x="order they come out, in hundreds"
-  y="place in the file"
-  caption="Every 20th name out of 1,280. A well-mixed file has no slope: at any moment, a name from anywhere could be next."
+  x="order they come out"
+  y="place in the box"
+  caption="The line shows where every 20th piece had been in the box. If it climbs, the box isn’t mixed."
 />
 
-It costs something real. We trained the network above for five epochs, which means five times through the names, with a buffer of 500 examples. That’s about 40 names, and it got a loss of 2.12 on the names we’d kept back. With every example in the buffer it was 2.02. For a perfect shuffle, the buffer has to be as big as the data.
+Only a tub as big as the box gives a full shuffle. Does it matter? We sorted 1,297 pictures of handwritten digits, all the 0s first, and trained a small network on them for five <Term id="epoch">epochs</Term>, five times over.
 
-Sorted folders are where this hurts most. Say you have 5,000 cat photos, then 5,000 dog photos, and your pipeline has `.shuffle(1000)`. The buffer starts with the first 1,000 photos, all cats, and the first dog can’t get in until 4,001 cats have left. By then the network is very sure that everything is a cat.
+<Drawing name="digits" />
 
-You can’t hold 10,000 photos in a buffer, but you don’t have to. Shuffle the file names. A list of a million names is tiny, so you can mix it completely, and only then open the photos in that order.
+(On the right are the lowest and the highest of the five.) After 20 epochs the gap was smaller, 93% against 98%, and still there. So mix a stream before it’s written to the disk, and use a big tub as well. (In Hugging Face’s `datasets` library the tub holds 1,000 examples unless you say otherwise.)
 
-All of this is TensorFlow 2, and much of the TensorFlow code online is older. There, the data goes in through something called a `feed_dict`, nothing runs until you open a Session, and on a current version the program stops with an error.
+## Where it goes wrong
+
+Workers are copies of your program, and they copy its random numbers too. We gave a dataset a generator of its own, `np.random.default_rng(1)`, as you might for changing each photo a little. This is what four workers got from it.
+
+<Grid
+  label="Three random numbers from each of four workers"
+  grids={[
+    { name: "a generator in the dataset", side: ["1", "2", "3", "4"], rows: [[47, 51, 75], [47, 51, 75], [47, 51, 75], [47, 51, 75]], mark: ["col 0", "col 1", "col 2"] },
+    { name: "torch.randint", side: ["1", "2", "3", "4"], rows: [[6, 10, 4], [24, 2, 24], [98, 50, 29], [62, 35, 58]] },
+  ]}
+  caption="We ran this in PyTorch 2.16. In the next epoch the first grid came out just the same again."
+/>
+
+There’s no error, and each row looks random. PyTorch gives every worker its own seed for `torch` and for calls like `np.random.rand`, but it can’t know about a generator you made yourself. So use `torch`’s numbers in a dataset.
+
+Streams have a trap of the same kind. Give an `IterableDataset` to four workers, and each of them reads the whole file, so the network gets everything four times. Ask `torch.utils.data.get_worker_info()` which worker you are, and read only that one’s part of the file.
+
+The network never waits now. But what should it run on? A graphics card costs far more than the processor you’ve already got, so when is it worth it?
+
+## Your turn
+
+<Try>
+Chopping takes 6 minutes for a plate, and frying takes 2. How many helpers does the cook need so that the wok never waits? How often is there a plate if he only has 2?
+
+<Answer>
+Each helper fills a bowl in 6 minutes, and he needs one every 2, so it takes 6 ÷ 2 = **3 helpers**. With 2 there’s a bowl every 6 ÷ 2 = 3 minutes, and that’s slower than the frying, so he sells **a plate every 3 minutes**.
+</Answer>
+</Try>
+
+<Try>
+With `num_workers=0`, a training step takes 100 milliseconds. On one and the same batch, with no loading, it takes 40. How long does loading take? How many workers do you need, and how much faster will training get?
+
+<Answer>
+Loading takes 100 − 40 = **60 ms**. With 2 workers that’s 30 ms a batch, which is less than 40, so **2 are enough**. A step then takes 40 ms, which is 100 ÷ 40 = **2.5 times faster**. More workers can’t beat that.
+</Answer>
+</Try>
+
+<Try>
+A stream has 10,000 cat photos and then 10,000 dog photos. Your shuffle buffer holds 1,000. How many cats have to come out before the first dog can? What would you do about it?
+
+<Answer>
+The first 1,000 cats fill the buffer. After that, one photo goes in for each one that comes out. The other 9,000 cats go in first, and the first dog goes in when **9,001** have left. Until then the network sees nothing but cats. **Mix the photos once, before you write the file.** If they’re separate files, mix the list of names.
+</Answer>
+</Try>
