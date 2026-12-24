@@ -1,0 +1,206 @@
+export const meta = {
+  slug: "cosine-similarity",
+  title: "Cosine similarity",
+  line: "How closely two lists point the same way, whatever their size.",
+  picture: "You mark films from −2 to 2 and Dee marks them out of 20. The arrows are different lengths and point the same way, so the cosine is 1.",
+  words: ["cosine-similarity", "cosine", "unit-vector", "embedding", "threshold"],
+  seo: "Cosine similarity explained, from arrows to search",
+  description: "How to tell if two lists point the same way when one is louder, what a cosine is, how search by meaning works, and why the best match can still be wrong.",
+  question: "How do you tell if two lists of numbers point the same way?",
+  answer:
+    "Take their dot product and divide it by both lengths. What’s left depends only on the angle between them: 1 means the same direction, 0 a right angle and −1 the opposite. It’s called cosine similarity, and it’s how most search by meaning works.",
+  learn: [
+    "work out a cosine similarity by hand",
+    "say what 1, 0, −1 and 0.5 look like",
+    "use it to search by meaning, and know when not to trust it",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "sky", title: "cos θ", kicker: "same way or not?" },
+};
+
+**Cosine similarity** says how closely two lists point the same way, and ignores how big their numbers are. It’s the measure behind most search by meaning, from a shop’s “more like this” to an assistant that looks things up in your files.
+
+The [dot product](/learn/maths/dot-products) nearly does that job, with one flaw: it can’t tell agreeing from shouting. Putting that right takes one division, and it leaves you with a number that’s easy to read.
+
+## Somebody who shouts
+
+You marked comedy, horror and space films from −2 to 2, and got [2, −1, 1]. Ana’s marks were [1, −2, 2]. Dee, from the end of the last lesson, likes exactly what you like, in the same proportions, but she marks out of 20.
+
+<Drawing name="loud" />
+
+With Ana you get 6, and with Dee you get 60. It’s true that Dee is more like you. But if Dee had marked out of 200 you’d get 600, and nothing about anybody’s taste would have changed.
+
+<Drawing name="hero" />
+
+As arrows it’s obvious. Dee’s is ten times as long as yours and points exactly the same way. Ben, who loves what you hate, points nearly the opposite way. The way an arrow points is the taste. Its length is only the volume.
+
+## The angle between them
+
+So measure the angle. At 0 degrees two arrows point the same way, at 90 they’re at a right angle, and at 180 they’re opposite. That would do, but there’s a number that’s quicker to work out and says the same thing.
+
+Take an arrow exactly 1 long, and look at its shadow on a flat line.
+
+<Drawing name="cosine" />
+
+The length of that shadow is the <Term id="cosine">cosine</Term> of the angle. Lying on the line, the arrow’s shadow is as long as it is: 1. Turn it, and the shadow shrinks. At 60 degrees it’s down to a half. Standing straight up there’s no shadow, 0. Past that, it falls on the other side and counts as below zero, down to −1.
+
+People write it cos θ. The θ is the Greek letter theta, which is what angles are usually called.
+
+## Divide by both lengths
+
+You know from the last lesson that a dot product is a shadow, as long as the arrow it falls on is 1 long. A cosine is the shadow of an arrow that’s 1 long too. So make them both 1 long: [divide each by its length](/learn/maths/vector-norms), then take the dot product. Or do it in one go, which is how you’ll see it written.
+
+<Formula
+  tex="\cos\theta = \frac{\class{k1}{a \cdot b}}{\class{k2}{\lVert a \rVert \, \lVert b \rVert}}"
+  keys={["The dot product: how much they agree, volume and all.", "The two lengths multiplied. Dividing by them takes the volume out."]}
+/>
+
+Your list has a length of √(4 + 1 + 1), about 2.45. Ana’s is √(1 + 4 + 4) = 3, and Dee’s is about 24.5.
+
+<Drawing name="divide" />
+
+Ana gets 0.82, and Dee gets 1, which is as high as it goes. If Dee had marked out of 200 it would still be 1. Ben gets −0.91, and Cem, whose dot product with you was 0, stays at 0.
+
+Swing one arrow round the other and watch. Then put b back at [2, 3] and drag it to [3, 4.5], which stretches it without turning it. See which of the two numbers doesn’t move.
+
+<Arrows
+  label="Turn one, then stretch one"
+  a={[4, 1]}
+  b={[2, 3]}
+  names={["a", "b"]}
+  show="dot"
+  caption="Turning changes both numbers. Stretching changes the dot product and leaves the cosine alone."
+/>
+
+You’ve met this number before, under another name. Take two columns of numbers and take its mean away from every number in each. The [correlation](/learn/maths/correlation) between them is the cosine between the two lists that are left.
+
+## Search by meaning
+
+An AI can be trained to turn a sentence into a list of numbers, so that sentences about the same thing point the same way. The list is called an <Term id="embedding">embedding</Term>. We used a small free model that makes 384 numbers for each.
+
+```python file=vectors.py
+import torch
+from transformers import AutoModel, AutoTokenizer
+
+name = "sentence-transformers/all-MiniLM-L6-v2"
+cut = AutoTokenizer.from_pretrained(name)
+model = AutoModel.from_pretrained(name)
+
+def vectors(texts):
+    x = cut(texts, padding=True, return_tensors="pt")
+    with torch.no_grad():
+        out = model(**x).last_hidden_state
+    total = (out * x["attention_mask"][..., None]).sum(1)
+    return total / total.norm(dim=1, keepdim=True)
+```
+
+You don’t have to follow all of that. It cuts the text into [tokens](/learn/ai/tokens), gets a list for each one, and adds them up. The last line is the one from this lesson: it makes every arrow exactly 1 long, so from here on a plain dot product is the cosine.
+
+Now give it a shop’s help pages, and ask four questions.
+
+```python file=search.py after=vectors.py mark=12
+pages = """Send anything back within 30 days and get your money back.
+Parcels take two to four working days.
+We’re open from nine to six, Monday to Saturday.
+Wash wool by hand in cold water.
+Gift cards never run out.""".split("\n")
+asked = """How do I clean this sweater?
+When will my order get here?
+My jumper doesn’t fit. Can I return it?
+Can I pay with my phone?""".split("\n")
+
+for q in asked:
+    scores = vectors(pages) @ vectors([q])[0]
+    best = scores.argmax()
+    print(f"{scores[best]:.2f}  {q}\n      {pages[best]}")
+```
+
+```output
+0.64  How do I clean this sweater?
+      Wash wool by hand in cold water.
+0.38  When will my order get here?
+      Parcels take two to four working days.
+0.28  My jumper doesn’t fit. Can I return it?
+      Send anything back within 30 days and get your money back.
+0.24  Can I pay with my phone?
+      Send anything back within 30 days and get your money back.
+```
+
+The marked line takes the dot product of the question with all five pages at once, and `argmax` finds the biggest. Look at the first answer. “How do I clean this sweater?” and “Wash wool by hand in cold water” don’t share a single word.
+
+<Drawing name="search" />
+
+A search that looks for matching words would have found nothing.
+
+## The best match can still be wrong
+
+The first three are right, and the last one isn’t. None of the pages says anything about paying by phone. But every page gets a score, so one of them always comes first. The sum has no way to say “none of these”.
+
+You might ask for a minimum: ignore anything under, say, 0.26. That’s called a <Term id="threshold">threshold</Term>, and here it would work. Then we worded the first page slightly differently, “You can send anything back within 30 days and get your money back.”, and ran it again.
+
+<Drawing name="best" />
+
+Now the wrong answer scores higher than the right one, and no threshold can separate them. If you build something like this, collect fifty real questions, half that your pages can answer and half that they can’t, and look at the scores. Where the two groups overlap, a person has to look.
+
+A score also means nothing outside its own model. On another one, 0.64 might be a poor match.
+
+## Two random lists are nearly at a right angle
+
+On a map, two arrows picked at random can point any way at all. With hundreds of numbers, something strange happens.
+
+```python file=angles.py mark=7
+import torch
+torch.manual_seed(1)
+
+for size in [2, 10, 384]:
+    a, b = torch.randn(2, 1000, size)
+    a, b = a / a.norm(dim=1, keepdim=True), b / b.norm(dim=1, keepdim=True)
+    near = ((a * b).sum(1).abs() < 0.2).float().mean()
+    print(f"{size:3} numbers: {near:.0%} are nearly at a right angle")
+```
+
+```output
+  2 numbers: 13% are nearly at a right angle
+ 10 numbers: 44% are nearly at a right angle
+384 numbers: 100% are nearly at a right angle
+```
+
+This makes a thousand pairs of random lists of each size, and counts the pairs whose cosine is between −0.2 and 0.2. Take two lists of 384 numbers, and it’s close to 0 practically every time. There are so many directions that two of them hardly ever line up by luck. So when two lists that long do point the same way, it’s hardly ever luck. It also gives a model room for an enormous number of different meanings that stay out of each other’s way.
+
+## Where it goes wrong
+
+Sometimes the length matters, and cosine throws it away. A customer who bought one book and a customer who bought a hundred can point exactly the same way. If you want to know who to invite to a party for good customers, use something else.
+
+It also measures “about the same thing”, and not “says the same thing”. “The shop is open on Sunday.” and “The shop isn’t open on Sunday.” are about the same thing, so their lists point much the same way: our small model gives them 0.85.
+
+You’ve compared a question with five pages. A real search has millions. To do them all in one go, you stack the lists into a table.
+
+## Your turn
+
+<Try>
+Work out the cosine similarity of [3, 4] and [4, 3].
+
+<Answer>
+The dot product is 12 + 12 = 24, and both lengths are 5. So it’s 24 ÷ 25 = **0.96**: nearly the same way.
+</Answer>
+</Try>
+
+<Try>
+What’s the cosine similarity of [1, 2, −1] and [−2, −4, 2]? You can do it without any sums.
+
+<Answer>
+The second is the first times −2, so it points exactly the opposite way: **−1**.
+</Answer>
+</Try>
+
+<Try>
+A shop recommends by plain dot product, and the same three bestsellers turn up next to everything. What’s probably going on, and what’s the first thing to try?
+
+<Answer>
+The bestsellers probably have **very long vectors**, so they get a big dot product with nearly everything. **Divide by the lengths**, so that only the direction counts, and see if they go away.
+</Answer>
+</Try>

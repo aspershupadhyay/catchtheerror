@@ -1,0 +1,137 @@
+export const meta = {
+  slug: "spread",
+  title: "Spread",
+  line: "How far from the average things usually land.",
+  picture: "Two bus lines, both with an average wait of 10 minutes. On one you always wait about 10. On the other it might be 1 or 25.",
+  words: ["range", "deviation", "variance", "standard-deviation", "sample", "z-score"],
+  seo: "Variance and standard deviation explained with two buses",
+  description: "Why two things with the same average can feel completely different, how variance and standard deviation measure it, and when to divide by n − 1.",
+  question: "How far from the average do things usually land?",
+  answer:
+    "The standard deviation tells you. Take each value’s distance from the mean, square it, average the squares, and take the square root. A small one means everything is close to the mean, and a big one means you can’t count on it.",
+  learn: [
+    "work out a variance and a standard deviation by hand",
+    "compare two values from different piles",
+    "say why some programs divide by n − 1",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "sky", title: "Spread", kicker: "how far from average?" },
+};
+
+**Spread** is how far from the average things usually land. Two piles of numbers can have the same average and be nothing like each other, and the spread is what tells them apart.
+
+It’s how you know whether to trust an average at all. It helps you decide how early to leave for the airport, and whether one AI is really better than another or was only lucky that day.
+
+## Two buses
+
+Two bus lines stop outside your door. You time your wait for each of them five times. Line A makes you wait 9, 10, 10, 11 and 10 minutes. For line B it’s 1, 25, 2, 18 and 4.
+
+<Drawing name="hero" />
+
+Both have a [mean](/learn/maths/averages) of 10 minutes. The bus company could put “average wait: 10 minutes” on both signs and be telling the truth. But you’d use them completely differently. With line A you leave the house at the right moment. With line B you might wait 25 minutes in the rain.
+
+The simplest way to put a number on it is the <Term id="range">range</Term>, the longest wait less the shortest. Line A’s is 2 minutes, and line B’s is 24. It’s quick, but it only looks at two of the values. One freak day and it’s all you’d hear about.
+
+## How far is each one from the mean
+
+It would be better to use all of them. For every wait, work out how far it was from the mean. That’s its <Term id="deviation">deviation</Term>.
+
+<Drawing name="away" />
+
+Now you’d like the average of those. But some are above zero and some below, and they always cancel out to exactly 0, because the mean is [where the plank balances](/learn/maths/averages). For how far, you don’t care which side it’s on. You need to get rid of the minus signs.
+
+## Square them
+
+A number times itself is never below zero: −9 × −9 is 81, just as 9 × 9 is. So [square](/learn/maths/powers) every distance.
+
+<Drawing name="squares" />
+
+The five squares add up to 470, and their mean is 470 ÷ 5, or 94. That’s the <Term id="variance">variance</Term>. It’s a proper measure of spread, and it’s hard to picture, because it’s in square minutes. So take the square root to get back to minutes. √94 is about 9.7, and that’s the <Term id="standard-deviation">standard deviation</Term>.
+
+<Drawing name="steps" />
+
+For line A it comes to 0.63 minutes. Now you can say it in a sentence: line A is usually within about a minute of 10, and line B is usually about 10 minutes out. In formulas, the standard deviation is the small Greek letter σ, sigma, and the variance is σ².
+
+Why not drop the minus signs and skip the squares? You can. That’s called the mean absolute deviation, and for line B it’s 9.2. But squares are easier to work with in the rest of maths, and they make one bad day count for more than two slightly late ones, which is often how it feels.
+
+## In code, and a trap
+
+NumPy and PyTorch are two free toolkits for doing sums in Python. PyTorch is the one most AI models are built with.
+
+```python file=buses.py mark=6
+import numpy as np
+import torch
+
+b = [1, 25, 2, 18, 4]
+print(round(np.std(b), 2))
+print(round(torch.tensor(b, dtype=torch.float32).std().item(), 2))
+print(round(np.std(b, ddof=1), 2))
+```
+
+```output
+9.7
+10.84
+10.84
+```
+
+Two of the most used tools in AI give different answers to the same question. Neither is broken. NumPy divided by 5, and PyTorch divided by 4. On the last line, `ddof=1` tells NumPy to take 1 off n, and then they agree.
+
+Here’s why. Your five waits are only a <Term id="sample">sample</Term>, a few out of all the waits there will ever be. You worked out their mean from those same five, so they sit a little closer to it than they would to line B’s true mean. The spread comes out slightly too small. Dividing by n − 1 instead of n makes up for it.
+
+If you have all the numbers there are, divide by n. If you have a sample and want to know about the rest, divide by n − 1. With five numbers it matters. With five thousand you’ll never notice. We’ll keep dividing by n here, to keep the sums simple.
+
+## Measure in steps of spread
+
+One day you wait a minute longer than usual for line A, and a quarter of an hour longer than usual for line B. Which is stranger? In minutes it isn’t close. But line B does that sort of thing.
+
+<Drawing name="scale" />
+
+Divide how far out it was by that line’s standard deviation, and you know how many steps from normal it is. That’s a <Term id="z-score">z-score</Term>. For a wait shorter than usual it comes out below zero. Both come to about one and a half, so they’re about equally unusual. It lets you compare things that have nothing in common, like a mark in history and a time in the 100 metres.
+
+## Why every AI does this all day
+
+An AI built from layers of [neurons](/learn/maths/variables) is called a neural network. Inside it, long lists of numbers go from one layer to the next. If one layer happens to hand over numbers in the hundreds and another in the thousandths, training goes badly. So between the layers there’s a step that levels them out.
+
+<Drawing name="level" />
+
+Take away the mean, divide by the standard deviation. It’s the z-score you’ve just worked out, and in a network it’s called [normalization](/learn/deep-learning/normalization). Nearly every large model does it, or a close relative of it, in every layer.
+
+The spread matters outside the network too. If a model scores 71 on Monday and 74 on Tuesday, is it better? If its scores usually move about by 5 from one run to the next, you’ve learned very little.
+
+## Where it goes wrong
+
+The standard deviation is built on squares, so [an outlier](/learn/maths/averages) hits it even harder than it hits the mean. If line B once took three hours, its standard deviation would mostly be about that day.
+
+And don’t read it as a limit. It says how far out things *usually* are. Four of line B’s five waits were less than 9.7 minutes from the mean, and one was 15 away. Nothing stops tomorrow’s from being 40.
+
+A mean and a standard deviation are two numbers. They still can’t tell you what a pile looks like: whether it’s bunched in the middle, or in two heaps with nothing between them. For that, you have to draw it.
+
+## Your turn
+
+<Try>
+Work out the range, the variance and the standard deviation of 2, 4, 6 and 8, dividing by n.
+
+<Answer>
+The range is 8 − 2 = **6**. The mean is 5, so the distances are −3, −1, 1 and 3. Squared: 9, 1, 1 and 9, which add up to 20. The variance is 20 ÷ 4 = **5**, and the standard deviation is √5, about **2.24**.
+</Answer>
+</Try>
+
+<Try>
+A machine fills bags of rice. Every bag gets 10 grams more than before. What happens to the mean and to the standard deviation? And if every bag is made twice as heavy?
+
+<Answer>
+Adding 10 to all of them moves the mean up by **10**, and the standard deviation **stays the same**, because nothing got further apart. Making every bag twice as heavy **doubles both**: every distance from the mean is twice what it was.
+</Answer>
+</Try>
+
+<Try>
+You got 60 in history, where the mean was 50 and the standard deviation 5. In science you got 70, where the mean was 65 and the standard deviation 10. Which was the better result?
+
+<Answer>
+History: (60 − 50) ÷ 5 = **2** standard deviations above the mean. Science: (70 − 65) ÷ 10 = **0.5**. Measured against the class, **history** was much better, although the mark was lower.
+</Answer>
+</Try>
