@@ -303,6 +303,13 @@ test.describe("the studio", () => {
   }
 });
 
+test("the keys that open the site's search are only letters in the studio", async ({ page }) => {
+  await page.goto("/admin/sign-in");
+  const box = page.locator("input").first();
+  await box.pressSequentially("a/b k");
+  await expect(box).toHaveValue("a/b k");
+});
+
 test("sign-in pages pass the accessibility rules", async ({ page }) => {
   for (const path of ["/admin/sign-in", "/admin/forgot", "/admin/reset"]) {
     await page.goto(path);
