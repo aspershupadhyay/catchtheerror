@@ -162,7 +162,7 @@ over the hidden names, the final `.` included. Lower is better.
 | Counts, looks back three | 2.131 | Loss |
 | Counts, and blends what it knows from looking back three, two, one and none | 1.805, a tie with the small network | Writing an AI paper |
 | One layer, trained instead of counted, looks back one | about 2.25 | The training loop |
-| A small network, looks back three, 3,571 numbers | about 1.86, or 1.80 trained longer with a learning rate that shrinks to zero | Neural networks, A full PyTorch workflow |
+| A small network, looks back three, 3,571 numbers | about 1.86, or 1.80 trained longer with a learning rate that shrinks to zero | The training loop |
 | A tiny transformer, 104,731 numbers | about 1.81 at its best, level with the small network, then it memorises | Build a tiny GPT |
 | The same idea, after reading 88,331 other animals and no dinosaurs | 1.875 | Pretraining |
 | … then fine-tuned on the 1,152 dinosaurs | 1.570 | Fine-tuning |

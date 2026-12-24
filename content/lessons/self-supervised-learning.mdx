@@ -1,0 +1,232 @@
+export const meta = {
+  slug: "self-supervised-learning",
+  title: "Self-supervised learning",
+  line: "The data hides a piece of itself, and the network learns by putting it back.",
+  picture: "A photo of a bicycle with one corner torn off. The front wheel was on that corner, and anybody who knows bicycles could draw it in.",
+  words: ["self-supervised-learning", "pretext-task", "mean-squared-error", "fine-tuning"],
+  seo: "Self-supervised learning explained with a torn photo",
+  description: "Cover a corner of a picture and train a network to draw it. How that teaches it without labels, measured with 20 labels, and which exercises teach nothing.",
+  question: "What is self-supervised learning?",
+  answer:
+    "A part of the data is hidden, and a network is trained to put it back. The hidden part is the right answer, so nobody has to write labels. What the network learns on the way is then reused for a real job, with a few labelled examples. Language models learn like this, by guessing the next piece of text.",
+  learn: [
+    "turn a pile of examples without labels into an exercise that marks itself",
+    "reuse what a network learned, and measure whether it helped",
+    "say why an exercise that’s too easy teaches nothing",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Self-supervised", kicker: "the data marks itself" },
+};
+
+**Self-supervised learning** means covering up a part of your data and training a network to fill it in. What you covered is the right answer, so nobody has to sit down and write answers.
+
+It’s how a language model learns from billions of pages that nobody ever marked, and much of the AI for photos and speech begins the same way. Here you’ll do it with 1,297 small pictures, measure what it’s worth when you have hardly any labels, and see which exercises teach nothing.
+
+## A photo with a corner torn off
+
+Somebody hands you this photo. What was on the missing corner?
+
+<Drawing name="hero" />
+
+You’d draw a wheel as big as the other one, standing on the same ground, at the end of the frame. When the corner turns up behind a cupboard, you lay it in the gap and see how close you were.
+
+<Drawing name="guess" />
+
+Three people had a go, and only the first knows how a bicycle is put together. To fill the gap well, you have to know what bicycles are like. Nobody has to tell you that the thing is called “bicycle”.
+
+## One photo, four questions
+
+Tear off another corner instead, and you have another question, which again comes with its answer.
+
+<Drawing name="four" />
+
+So a thousand photos make 4,000 exercises. Labels come more slowly. If somebody needs 5 seconds to look at a photo and type what’s on it, a million photos take 58 days, day and night.
+
+This is <Term id="self-supervised-learning">self-supervised learning</Term>. Every example has a right answer, as in [learning from labels](/learn/machine-learning/learning-from-examples), but nobody had to write it. The exercise is called a <Term id="pretext-task">pretext task</Term>, because it’s only a pretext. Nobody needs corners drawn back on. You want what the network finds out while it practises.
+
+## A digit with a corner covered
+
+You know scikit-learn’s [handwritten digits](/learn/deep-learning/autoencoders): 8 squares by 8, with ink from 0 to 16. Cover one quarter of a digit, which is 16 squares, and let a network draw it.
+
+<Drawing name="net" />
+
+The encoder turns what it can see into 128 numbers, and one more layer turns those into a drawing. Then the covered squares are marked, and only those. Here’s the bottom row of that corner.
+
+<Drawing name="mark" />
+
+That’s the <Term id="mean-squared-error">mean squared error</Term>. An autoencoder sees everything it has to draw, so it needs a narrow gap to stop it from passing it all straight through. This network can’t do that, so its middle can be wide.
+
+First get the pictures, and the four ways to cover a corner.
+
+```python file=data.py
+import torch
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+
+digits = load_digits()
+ink = torch.tensor(digits.data, dtype=torch.float32) / 16
+digit = torch.tensor(digits.target)
+seen, hidden, seen_is, hidden_is = train_test_split(
+    ink, digit, test_size=500, random_state=0)
+
+corner = torch.zeros(4, 8, 8)            # 1 where it's covered
+corner[0, :4, :4] = corner[1, :4, 4:] = 1
+corner[2, 4:, :4] = corner[3, 4:, 4:] = 1
+corner = corner.reshape(4, 64)
+```
+
+Then train. In the marked line, the network gets 0 for every covered square.
+
+```python file=fill.py after=data.py mark=15
+from torch import nn
+
+def miss(drawn, x, gone):                # only where it's covered
+    return (gone * (drawn - x) ** 2).sum() / gone.sum()
+
+torch.manual_seed(0)
+encoder = nn.Sequential(nn.Linear(64, 256), nn.ReLU(),
+                        nn.Linear(256, 128), nn.ReLU())
+last = nn.Linear(128, 64)
+network = nn.Sequential(encoder, last)
+adam = torch.optim.Adam(network.parameters(), lr=0.002)
+for step in range(2000):
+    x = seen[torch.randint(len(seen), (128,))]
+    gone = corner[torch.randint(4, (128,))]
+    loss = miss(network(x * (1 - gone)), x, gone)
+    adam.zero_grad()
+    loss.backward()
+    adam.step()
+
+x = hidden.repeat(4, 1)                  # every corner of every one
+gone = corner.repeat_interleave(500, dim=0)
+for name, drawn in [("the average digit", seen.mean(dim=0)),
+                    ("ours", network(x * (1 - gone)))]:
+    typical = 16 * miss(drawn, x, gone).sqrt()
+    print(f"{name}: {typical:.1f}")
+```
+
+```output
+the average digit: 4.3
+ours: 2.7
+```
+
+On 500 pictures that it never trained on, it’s typically out by 2.7, on the scale of 0 to 16. If you always drew the corner of the average digit, you’d be out by 4.3.
+
+<Photos
+  label="Covered, drawn, and what was there"
+  items={[
+    { src: "/lessons/self-supervised-learning-covered.webp", alt: "Six handwritten digits in tiny grey squares, 2, 6, 4 in one row and 3, 0, 9 under it. An orange patch covers a corner of each", w: 360, h: 250, note: "what it sees" },
+    { src: "/lessons/self-supervised-learning-drawn.webp", alt: "The same digits with the covered corners drawn in, a little softer. The last one has become a 5", w: 360, h: 250, note: "what it draws" },
+    { src: "/lessons/self-supervised-learning-true.webp", alt: "The digits as they really were: 2, 6, 4, 3, 0 and 9", w: 360, h: 250, note: "what was there" },
+  ]}
+  caption="Five come out right. The last was a 9, and with that corner covered it could just as well have been a 5."
+  credit="Digits: E. Alpaydin and C. Kaynak, UCI Machine Learning Repository, CC BY 4.0"
+/>
+
+It closes the 0 and gives the 2 its foot. It has never heard of a 0 or a 2, and it has found out how they go.
+
+## Keep the encoder
+
+Now the real job: say which digit it is. You have labels for 20 pictures, two of each digit. Throw away the last layer, keep the encoder, and put a new layer on top with ten answers. Training a network further on a new job is called <Term id="fine-tuning">fine-tuning</Term>.
+
+<Drawing name="swap" />
+
+To see what the exercise was worth, train the same network from random weights too, on the same 20 pictures. The marked line starts from the encoder that did the exercise.
+
+```python file=few.py after=fill.py mark=24
+import copy
+import torch.nn.functional as F
+
+few = torch.cat([torch.where(seen_is == d)[0][:2]
+                 for d in range(10)])    # two of each digit
+
+def learn(encoder):
+    torch.manual_seed(1)
+    net = nn.Sequential(encoder, nn.Linear(128, 10))
+    adam = torch.optim.Adam(net.parameters(), lr=0.001)
+    for step in range(200):
+        loss = F.cross_entropy(net(seen[few]), seen_is[few])
+        adam.zero_grad()
+        loss.backward()
+        adam.step()
+    right = net(hidden).argmax(dim=1) == hidden_is
+    return right.float().mean().item()
+
+fresh = copy.deepcopy(encoder)
+for part in fresh:
+    if isinstance(part, nn.Linear):
+        part.reset_parameters()          # forget everything
+print(f"from nothing: {learn(fresh):.0%}")
+print(f"after the exercise: {learn(encoder):.0%}")
+```
+
+```output
+from nothing: 72%
+after the exercise: 75%
+```
+
+One draw of 20 pictures could be luck. So we did all of it 20 times, with other pictures each time.
+
+<Drawing name="twenty" />
+
+The average went from 74 to 77, and the exercise helped every time. How much it helps depends on how many labels you have.
+
+<Drawing name="labels" />
+
+With 10 labels it adds nearly 4 right answers in every 100, and with labels for all 1,297 pictures, hardly any. So it’s for when examples are plentiful and labels are scarce.
+
+But 1,297 is a tiny pile. The AI that writes our dinosaur names once had a bigger one: it first read the names of 88,331 other animals, always guessing the next letter. Its [loss](/learn/deep-learning/loss) on hidden dinosaurs fell from about 1.81 to [1.57](/learn/llms/fine-tuning-settings). That’s like choosing between 4.8 letters each time, where it was 6.1.
+
+## How much to cover
+
+A corner was our choice. So we also covered single squares, spread at random, and counted what each exercise added with 20 labels.
+
+<Drawing name="hide" />
+
+If nothing is covered, the network only learns to copy, and that’s worth nothing. A single square can nearly be read off its neighbours. With 60 of the 64 covered there’s hardly anything left to go on. (The two small minuses are no more than luck.) In between, the network has to know how digits go. Our corner, 16 squares in one piece, did at least as well as any of these.
+
+## Where AI uses it
+
+Language models do it with text: tear off the end, and guess the next word. [BERT](/learn/nlp/attention) got about one word in seven blanked out. A photo needs far more covered, often three quarters, because each patch looks so much like the one beside it.
+
+It pays most where examples pour in and only an expert can label them, as with satellite pictures, medical scans or recordings of a language that few people write.
+
+## Where it goes wrong
+
+Somebody forgets to cover the corner. That’s the first bar above, and the loss looks wonderful, because copying is easy. If the exercise goes suspiciously well, check what goes in.
+
+The loss of the exercise isn’t what you’re after, either. Test the encoder on the real job, against something plain. With 20 labels, [logistic regression](/learn/machine-learning/logistic-regression) straight on the squares gets 76 out of 100, so our 77 only just beats it.
+
+And the network takes over the habits of the pile, good and bad. It knows nothing about what was never in it.
+
+Our network had to draw every square of the corner, even the ones that don’t matter. What if it only had to say which two things belong together?
+
+## Your turn
+
+<Try>
+Four covered squares really had 10, 4, 0 and 16. The network drew 8, 4, 3 and 13. On an open square it drew 5 where there was 9. What’s the loss?
+
+<Answer>
+The misses are 2, 0, −3 and 3, so the squares are 4, 0, 9 and 9. That’s 22 ÷ 4 = **5.5**. The open square doesn’t count.
+</Answer>
+</Try>
+
+<Try>
+Which of these mark themselves, and what would you cover? Ten years of temperatures, one an hour. Ten thousand photos of leaves, and the question whether each plant is ill. A thousand hours of birdsong.
+
+<Answer>
+The **temperatures** do: cover the next hour, or a gap in the middle. So does the **birdsong**, if you silence short bits. “Ill or not” is a label, and only somebody who knows plants can give it. But you could cover parts of the **leaf photos** first, keep the encoder, and then ask that person about a hundred of them.
+</Answer>
+</Try>
+
+<Try>
+A colleague has 30,000 X-ray pictures and labels for 300 of them. She covers one dot in each picture, trains a network to fill it in, and gets the loss down to almost nothing. Then she trains it on the 300, and it’s no better than a network that started from nothing. What went wrong, and what should she try?
+
+<Answer>
+The exercise was **too easy**. The colour of one dot can be read off the dots around it, so the network never had to learn what bones and lungs look like. She should **cover large patches**, up to half the picture or more, and compare the versions on the real job, on labelled pictures that she kept out of the training.
+</Answer>
+</Try>

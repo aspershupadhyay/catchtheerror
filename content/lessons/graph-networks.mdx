@@ -1,0 +1,164 @@
+export const meta = {
+  slug: "graph-networks",
+  title: "Graph networks",
+  line: "Networks that learn about something from the things it’s tied to.",
+  picture: "Six people and who knows whom. Ana and Ben climb 12 hours a month. After asking their friends once, Chen has a number too.",
+  words: ["message-passing", "adjacency-matrix", "graph-neural-network", "over-smoothing"],
+  seo: "Graph neural networks explained, by hand and in PyTorch",
+  description: "What your friends like says something about you. Pass numbers round six friends by hand, then sort a real club of 34 people from two known members.",
+  question: "What is a graph neural network?",
+  answer:
+    "It’s a network for things that are tied to each other, such as people, atoms or places. In each round, everything takes in the numbers of its neighbours, mixes them with its own and passes the result on. After two rounds it has heard from neighbours of neighbours. The weights of the mixing are learned.",
+  learn: [
+    "pass numbers round a small group by hand",
+    "build a graph network in plain PyTorch",
+    "say why more rounds can make it worse",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "network", tone: "sky", title: "Graph networks", kicker: "ask your neighbours" },
+};
+
+A **graph network** learns about something from what it’s tied to: a person from their friends, an atom from its neighbours, a street from the streets it leads into.
+
+Most data doesn’t come in a table or a picture. It comes as a web. Graph networks look for new medicines, say how long your drive will take and spot stolen bank cards. You’ll run one by hand for six friends, and then let one sort a real club that fell apart.
+
+<Drawing name="hero" />
+
+## Six friends
+
+A climbing hall wants to give away a free ticket. Ana and Ben climb 12 hours a month. Chen, Dina, Eva and Finn have never been. Ana knows Ben and Chen, Chen knows Dina, and Dina knows Eva and Finn. (We made them up.) Who’s the best person to ask?
+
+You’d say Chen, because he knows a climber. What your friends do says something about you. In a drawing like this, mathematicians call each person a *node* and each line an *edge*, and the whole web a *graph*. It has nothing to do with the graphs that have an x and a y.
+
+## Ask everybody you know
+
+Let everyone take the average of their own number and their friends’.
+
+Chen has 0, Ana 12 and Dina 0. That’s 12 ÷ 3 = 4. Ana has 12, Ben 12 and Chen 0, so she goes down to 24 ÷ 3 = 8. They all do this at the same moment, with the old numbers. Then they do it again.
+
+<Drawing name="rounds" />
+
+In the second round Dina gets a 1. She knows no climber, but she knows Chen, and he’d heard from Ana. So after one round everybody knows about their friends, after two about friends of friends, and so on. A round like this is called <Term id="message-passing">message passing</Term>.
+
+## The same thing with a table
+
+Write down who knows whom, with a 1 for each pair, and a 1 for yourself.
+
+<Drawing name="table" />
+
+That’s an <Term id="adjacency-matrix">adjacency matrix</Term>. Multiply it by the hours, and each row adds up the right people. Then divide by how many there were. So one round is [a matrix multiplication](/learn/maths/matrix-multiplication), whether there are six people or a billion.
+
+So far nothing has been learned. In a real <Term id="graph-neural-network">graph neural network</Term>, everybody has a whole list of numbers, and before each round the lists go through a layer with weights. The network learns what to ask about.
+
+<Formula
+  tex="H' = \text{ReLU}(\class{k1}{A}\, H\, \class{k2}{W})"
+  keys={["The table of who knows whom, with each row divided by its total.", "The weights. They’re the same for everybody, and they’re what training changes."]}
+/>
+
+H holds a row of numbers for each person, and H′ is what they have after the round.
+
+## A club that split in two
+
+In the 1970s a karate club of 34 people had a quarrel between its teacher and its president. In the end it broke into two clubs. Somebody had written down who was friends with whom, 78 friendships in all.
+
+Suppose you know which side two people took, the teacher and the president. Where did the other 32 go?
+
+```python file=club.py mark=25-26
+import networkx
+import torch
+from torch import nn
+
+club = networkx.karate_club_graph()
+knows = torch.zeros(34, 34)
+for a, b in club.edges:
+    knows[a, b] = knows[b, a] = 1
+knows += torch.eye(34)                       # and yourself
+average = knows / knows.sum(1, keepdim=True)
+side = torch.tensor([club.nodes[i]["club"] == "Officer"
+                     for i in range(34)]).long()
+print(len(club), "people,", club.number_of_edges(), "friendships")
+
+class GraphNet(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.first = nn.Linear(34, 8)
+        self.second = nn.Linear(8, 2)
+
+    def forward(self, x):
+        x = torch.relu(average @ self.first(x))   # round one
+        return average @ self.second(x)           # round two
+
+torch.manual_seed(0)
+net = GraphNet()
+adam = torch.optim.Adam(net.parameters(), lr=0.01)
+who, told = torch.eye(34), [0, 33]     # we know two sides only
+for step in range(200):
+    loss = nn.functional.cross_entropy(net(who)[told], side[told])
+    adam.zero_grad(); loss.backward(); adam.step()
+
+right = net(who).argmax(1) == side
+print(right.sum().item() - 2, "of the other 32 right")
+```
+
+```output
+34 people, 78 friendships
+31 of the other 32 right
+```
+
+The marked lines are the two rounds. The network knows nothing about anybody except who they are and whom they know.
+
+<Drawing name="club" />
+
+It gets 31 of the 32 right. The one with the red ring had friends on both sides, more of them on the president’s. He stayed with the teacher all the same, because he was three weeks away from his black belt exam. No web of friendships could have told you that.
+
+Now for the fair comparison. The same network without the friendships gets 16 right, which is guessing. But if you leave out the learning, hold the two known people fixed and let all the others average again and again, that gets 31 as well. On a web as simple as this you don’t need the weights. They begin to pay when each node brings along facts of its own, such as an atom’s kind or a customer’s payments, and the network has to find out which of them matter.
+
+## Where AI uses it
+
+In a molecule, the atoms are the nodes and the bonds are the edges, and a graph network can say whether it’s likely to be poisonous before anybody makes it. Map services treat pieces of road like this to work out when you’ll arrive. Banks look at who sends money to whom, and shops at who bought what.
+
+You could also call [attention](/learn/nlp/attention) a graph network in which every word is tied to every other, and the network decides for each pair how much it counts.
+
+## Where it goes wrong
+
+More rounds sound better, and they aren’t.
+
+<Drawing name="smooth" />
+
+After 20 rounds our six friends all have between 3.5 and 4.2, and you couldn’t say who climbs. It’s called <Term id="over-smoothing">over-smoothing</Term>. In the club, networks with two rounds got 30.5 right on average. With eight rounds it was 26, and three of ten did no better than guessing. Two or three rounds are usual.
+
+It also takes for granted that friends are alike. Somebody who steals cards is tied to the honest people they steal from, and an average makes them look honest too. Then you have to keep a node’s own numbers apart from its neighbours’.
+
+And our network knows its 34 people by name, because each has an input of their own. If a new one joins, you have to train again. To avoid that, feed it facts about people, and not who they are.
+
+All of this came from one small rule that everybody applies again and again. How hard a problem can you solve like that?
+
+## Your turn
+
+<Try>
+Do a third round for Ben and for Dina, starting from 8, 10, 4, 1, 0 and 0.
+
+<Answer>
+Ben has 10 and Ana 8, so he gets 18 ÷ 2 = **9**. Dina has 1, Chen 4, Eva 0 and Finn 0, so she gets 5 ÷ 4 = **1.25**.
+</Answer>
+</Try>
+
+<Try>
+How many rounds does it take until Ben’s number has any effect on Eva’s? What does that say about a network with two rounds?
+
+<Answer>
+From Ben it’s Ana, Chen, Dina, Eva: four steps, so **four rounds**. A network with two rounds can’t see anything that’s more than **two steps away**.
+</Answer>
+</Try>
+
+<Try>
+A bank wants to find stolen accounts. The thieves send many small payments to ordinary customers, so that they’re tied to lots of honest people. What does averaging do to them, and what would you change?
+
+<Answer>
+Averaging pulls their numbers **towards those of honest customers**, so they get harder to spot. Give the network **the account’s own numbers separately** from its neighbours’ average. And tell it more about each tie, such as the amount, the time and who paid whom.
+</Answer>
+</Try>

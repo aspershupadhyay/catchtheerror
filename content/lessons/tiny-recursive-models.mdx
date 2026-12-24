@@ -1,43 +1,182 @@
 export const meta = {
   slug: "tiny-recursive-models",
   title: "Recursive models",
-  line: "A small model that goes back over its own answer and fixes it, again and again.",
-  picture: "The blue numbers are in pencil. The red 1 can’t be right, because that row has a 1 already, so it gets rubbed out.",
-  words: ["recursive-model", "parameter", "convolution", "deep-supervision", "arc-agi"],
+  line: "A small model that reads its own answer and improves it, again and again.",
+  picture: "Water starts in one corner of a small maze. Each round, it reaches the squares next to the wet ones, and after ten rounds it’s everywhere it can go.",
+  words: ["recursive-model", "convolution", "deep-supervision", "arc-agi", "parameter"],
   seo: "Tiny recursive models: small networks that try again",
-  description:
-    "A small network that reads its own answer and improves it. Train one with 1,109 parameters to solve mazes, then see what the famous puzzle result rests on.",
-  question: "Can a tiny model catch a big one by going over its answer again?",
+  description: "A network with 1,109 weights reads its own answer and improves it. Train it on small mazes, watch it solve bigger ones, and see what the famous result shows.",
+  question: "What is a tiny recursive model?",
   answer:
-    "On some puzzles, yes. A small network used again and again can do a long job one step at a time. But the famous result also leaned on training for those very puzzles and voting over a thousand tries, and the model can only do the one kind of task it was trained for.",
+    "It’s a small network that gets its own last answer back as an input, along with some notes, and improves it. The same few weights are used every time round. So it can do a long job in many small steps, and even handle puzzles bigger than the ones it was trained on. It can only do that one kind of job.",
   learn: [
-    "say what a recursive model carries from one round to the next",
+    "say what a recursive model carries from round to round",
     "train one that solves mazes bigger than any it saw",
-    "tell what the ARC result rests on, and what it doesn’t show",
+    "check whether going round really does the work",
   ],
-  template: "idea",
-  minutes: 6,
-  level: "Intermediate",
+  template: "build",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "rings", tone: "lilac", title: "Tiny recursive models", kicker: "go over it again" },
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "lilac", title: "Recursive models", kicker: "go over it again" },
 };
 
-A **recursive model** answers, reads its own answer back in, and improves it, as many times as you let it. That lets a very small network do a long job one step at a time. One with 7 million parameters beat chatbots thousands of times its size on a well-known puzzle test, and the one on this page has 1,109.
+A **recursive model** gives an answer, reads it back in, and improves it, as many times as you let it. That way a very small network can do a long job in many short steps.
 
-Ours solves mazes. Each square of the maze only sees the squares around it, and we trained it on mazes 8 squares by 8, going round 12 times. Then we gave it 400 mazes twice as wide and let it go round 32 times. It got 76% of them entirely right.
+In 2025 one with 7 million weights beat chatbots thousands of times its size at a famous set of puzzles. Ours has 1,109. You’ll train it on small mazes and then give it bigger ones than it has ever seen. After that you’ll be able to judge what the famous result does and doesn’t show.
 
-## Solve a maze one round at a time
+<Drawing name="hero" />
 
-The job is to pour water in at one square of a maze and say which squares it reaches. Every square has to be marked wet or dry, and a maze only counts as right if all of them are.
+## Water in a maze
 
-The network looks at each square and its eight neighbours, nothing further, so one pass can’t possibly answer. It gets more than one. In each round it’s given the maze, its own answer so far, and four numbers per square of scratch notes it wrote last time. It writes a new answer and new notes, and goes round again.
+Pour water into the top left corner of this maze. Which squares get wet?
 
-Step through one maze it had never seen. The strongest squares are the ones the model says are wet, the middle shade is wall, and the marked square is where the water goes in.
+You could follow every path with your finger. Or you could let each square decide for itself, with one rule: *if a square next to you is wet, you’re wet too.* All of them apply it at the same moment, and then again.
+
+<Drawing name="rounds" />
+
+After ten rounds the water is everywhere it can go. The square at the top right is walled off, so it stays dry however long you wait. No square ever looked further than its neighbours. That’s [message passing](/learn/deep-learning/graph-networks) again, on a grid.
+
+## One set of weights, used many times
+
+Could an ordinary network learn this? If each layer looks one square further, then ten layers reach ten squares. For the next bigger maze you’d need more layers, and train again.
+
+<Drawing name="layers" />
+
+But the rule is the same in every round, so one layer is enough, if it can be used again. That’s a <Term id="recursive-model">recursive model</Term>. Each time round it gets the maze, its own answer so far, and a few numbers for each square that it can use as notes.
+
+<Drawing name="loop" />
+
+It’s close to [a recurrent network](/learn/deep-learning/recurrent-networks). The difference is that nothing new comes in. It goes over the same problem until the answer is right.
+
+## Build it
+
+The layer that looks at a square and its eight neighbours is a small <Term id="convolution">convolution</Term>. A second one writes the answer and the notes.
+
+```python file=tiny.py mark=22-25
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class Tiny(nn.Module):
+    def __init__(self, think=4):
+        super().__init__()
+        self.think = think
+        self.look = nn.Conv2d(3 + think, 16, 3, padding=1)
+        self.say = nn.Conv2d(16, 1 + think, 1)
+
+    def forward(self, x, answer, notes):
+        seen = torch.cat([x, answer[:, None], notes], 1)
+        out = self.say(F.relu(self.look(seen)))
+        return out[:, 0], torch.tanh(out[:, 1:])
+
+def solve(net, x, rounds):
+    answer = torch.zeros(x[:, 0].shape)
+    notes = torch.zeros(len(x), net.think, *x.shape[2:])
+    for _ in range(rounds):
+        guess, notes = net(x, answer, notes)
+        answer = torch.sigmoid(guess)
+        yield guess, answer
+```
+
+That’s 1,109 weights. `solve` starts from an empty answer and blank notes, and runs the network as often as you ask. The mazes are random. An ordinary program fills each with water and so has the right answer, with every square wet or dry.
+
+```python file=mazes.py
+import random
+import torch
+
+def maze(size, rng):
+    rows = range(size)
+    wall = [[rng.random() < 0.42 for _ in rows] for _ in rows]
+    free = {(i, j) for i in rows for j in rows if not wall[i][j]}
+    start = rng.choice(sorted(free))
+    reach, todo = {start}, [start]
+    while todo:
+        i, j = todo.pop()
+        for near in (i+1, j), (i-1, j), (i, j+1), (i, j-1):
+            if near in free and near not in reach:
+                reach.add(near)
+                todo.append(near)
+    x = torch.tensor([wall, [[(i, j) == start for j in rows]
+                             for i in rows]]).float()
+    y = torch.zeros(size, size)
+    y[tuple(zip(*reach))] = 1
+    return x, y
+
+def many(count, size, seed):
+    rng = random.Random(seed)
+    xs, ys = zip(*(maze(size, rng) for _ in range(count)))
+    return torch.stack(xs), torch.stack(ys)
+```
+
+Now train it on 2,000 mazes of 8 by 8, going round 12 times.
+
+```python file=train.py mark=17-19
+import torch
+import torch.nn.functional as F
+from mazes import many
+from tiny import Tiny, solve
+
+torch.manual_seed(0)
+x, y = many(2000, 8, seed=0)
+net = Tiny()
+opt = torch.optim.Adam(net.parameters(), lr=0.01)
+slower = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 2000)
+print(sum(p.numel() for p in net.parameters()), "numbers")
+
+for step in range(2000):
+    i = torch.randint(0, len(x), (32,))
+    loss = 0
+    for r, (guess, _) in enumerate(solve(net, x[i], 12)):
+        bce = F.binary_cross_entropy_with_logits(guess, y[i])
+        loss = loss + bce * (r + 1) / 12
+    opt.zero_grad()
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+    opt.step()
+    slower.step()
+torch.save(net.state_dict(), "tiny.pt")
+```
+
+```output
+1109 numbers
+```
+
+The marked lines give the answer a mark after every round, and later rounds count for more. That’s called <Term id="deep-supervision">deep supervision</Term>. If you only marked the last one, the early rounds would hardly learn that they’re meant to help.
+
+## Give it bigger ones
+
+Then test it on new mazes, some of them twice as wide, and let it go round 32 times. A maze only counts if every single square is right.
+
+```python file=test.py loose
+import torch
+from mazes import many
+from tiny import Tiny, solve
+
+net = Tiny()
+net.load_state_dict(torch.load("tiny.pt"))
+for size in 8, 16:
+    x, y = many(400, size, seed=1)
+    right = []
+    with torch.no_grad():
+        for _, answer in solve(net, x, 32):
+            whole = ((answer > 0.5) == (y > 0.5)).all(-1).all(-1)
+            right.append(whole.float().mean().item())
+    shown = [f"{right[r - 1]:.0%}" for r in (1, 4, 8, 16, 32)]
+    print(f"{size} by {size}:", *shown)
+```
+
+```output
+8 by 8: 0% 17% 78% 96% 96%
+16 by 16: 0% 0% 19% 50% 76%
+```
+
+It solves three out of four mazes of a size it has never seen. Go through one of them. The strongest squares are the ones it says are wet, and the middle shade is wall.
 
 <Steps label="One maze, round by round">
 <Step title="Round 1">
-Each square can only see the ones around it, so all it can be sure of is the start and its neighbours. Everywhere else it’s guessing from the walls. 96 of the 109 squares the water can reach are still dry, and it has wet eight that the water can’t get to. It’ll take those back.
+Each square only sees the ones around it, so all it can be sure of is the start. Elsewhere it’s guessing. 96 of the 109 squares that the water can reach are still dry, and it has wet eight that it can’t get to. It’ll take those back.
 
 <Grid
   label="The model’s answer after round 1"
@@ -67,39 +206,8 @@ Each square can only see the ones around it, so all it can be sure of is the sta
   ]}
 />
 </Step>
-<Step title="Round 4">
-Each time round it reads its own answer back in, and the water creeps a little further. 60 still dry.
-
-<Grid
-  label="The model’s answer after round 4"
-  grids={[
-    {
-      rows: [
-        [3, 3, 3, 3, 3, 3, 3, 0, 0, 3, 3, 3, 0, 0, 3, 3],
-        [3, 0, 0, 0, 0, 3, 0, 3, 0, 3, 0, 3, 0, 3, 3, 0],
-        [0, 3, 3, 9, 3, 0, 0, 3, 3, 0, 3, 0, 3, 3, 3, 3],
-        [3, 9, 9, 9, 9, 9, 9, 0, 3, 3, 0, 0, 0, 0, 3, 0],
-        [9, 9, 9, 9, 9, 9, 3, 3, 0, 0, 3, 0, 3, 0, 3, 0],
-        [3, 9, 9, 3, 3, 9, 3, 0, 3, 0, 0, 0, 0, 3, 0, 3],
-        [9, 9, 9, 9, 9, 9, 9, 3, 0, 0, 0, 3, 3, 0, 0, 0],
-        [9, 9, 9, 3, 9, 3, 9, 9, 3, 3, 0, 0, 3, 9, 3, 0],
-        [9, 3, 3, 3, 3, 3, 3, 9, 9, 0, 0, 3, 0, 0, 3, 3],
-        [9, 9, 3, 3, 0, 0, 3, 0, 3, 0, 3, 3, 0, 3, 0, 0],
-        [3, 9, 3, 3, 3, 0, 3, 3, 0, 3, 0, 3, 3, 0, 0, 3],
-        [3, 9, 3, 9, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 3, 3],
-        [0, 9, 3, 9, 0, 9, 3, 0, 0, 3, 0, 0, 3, 3, 0, 0],
-        [9, 9, 9, 9, 9, 9, 9, 0, 3, 0, 0, 3, 0, 0, 3, 0],
-        [3, 9, 3, 9, 3, 3, 3, 3, 3, 0, 0, 3, 0, 0, 0, 3],
-        [0, 3, 0, 0, 0, 3, 3, 0, 0, 0, 0, 3, 0, 0, 3, 0],
-      ],
-      as: "pixels",
-      mark: ["6,3"],
-    },
-  ]}
-/>
-</Step>
 <Step title="Round 8">
-Still creeping, along every open path at once. 45 still dry.
+It reads its own answer back in each time, and the water spreads. 45 are still dry.
 
 <Grid
   label="The model’s answer after round 8"
@@ -129,39 +237,8 @@ Still creeping, along every open path at once. 45 still dry.
   ]}
 />
 </Step>
-<Step title="Round 12">
-This is as far as it ever went in training. It keeps going anyway. 21 still dry.
-
-<Grid
-  label="The model’s answer after round 12"
-  grids={[
-    {
-      rows: [
-        [3, 3, 3, 3, 3, 3, 3, 0, 0, 3, 3, 3, 0, 0, 3, 3],
-        [3, 9, 9, 9, 9, 3, 9, 3, 0, 3, 0, 3, 0, 3, 3, 0],
-        [0, 3, 3, 9, 3, 9, 9, 3, 3, 0, 3, 0, 3, 3, 3, 3],
-        [3, 9, 9, 9, 9, 9, 9, 9, 3, 3, 0, 9, 0, 0, 3, 0],
-        [9, 9, 9, 9, 9, 9, 3, 3, 9, 9, 3, 9, 3, 0, 3, 0],
-        [3, 9, 9, 3, 3, 9, 3, 0, 3, 9, 9, 9, 9, 3, 0, 3],
-        [9, 9, 9, 9, 9, 9, 9, 3, 9, 9, 9, 3, 3, 0, 0, 0],
-        [9, 9, 9, 3, 9, 3, 9, 9, 3, 3, 9, 9, 3, 0, 3, 0],
-        [9, 3, 3, 3, 3, 3, 3, 9, 9, 9, 9, 3, 0, 0, 3, 3],
-        [9, 9, 3, 3, 0, 0, 3, 9, 3, 9, 3, 3, 0, 3, 0, 0],
-        [3, 9, 3, 3, 3, 9, 3, 3, 0, 3, 0, 3, 3, 0, 0, 3],
-        [3, 9, 3, 9, 9, 9, 9, 9, 0, 9, 0, 3, 0, 0, 3, 3],
-        [9, 9, 3, 9, 9, 9, 3, 9, 9, 3, 0, 0, 3, 3, 0, 0],
-        [9, 9, 9, 9, 9, 9, 9, 9, 3, 0, 0, 3, 0, 0, 3, 0],
-        [3, 9, 3, 9, 3, 3, 3, 3, 3, 0, 0, 3, 0, 0, 0, 3],
-        [0, 3, 9, 9, 9, 3, 3, 0, 0, 0, 0, 3, 0, 0, 3, 0],
-      ],
-      as: "pixels",
-      mark: ["6,3"],
-    },
-  ]}
-/>
-</Step>
 <Step title="Round 16">
-Seven still dry, all at the far ends of long corridors.
+It has crept along every open path at once. Seven squares are still dry, all at the far ends of long corridors.
 
 <Grid
   label="The model’s answer after round 16"
@@ -192,7 +269,7 @@ Seven still dry, all at the far ends of long corridors.
 />
 </Step>
 <Step title="Round 24">
-All 109 right. The pockets walled off from the start stay dry, which is the hard part: it has to know when to stop.
+All 109 are right. The pockets that are walled off stay dry, and that’s the hard part: it has to know where to stop.
 
 <Grid
   label="The model’s answer after round 24"
@@ -224,125 +301,7 @@ All 109 right. The pockets walled off from the start stay dry, which is the hard
 </Step>
 </Steps>
 
-The last squares to get wet are up to 29 steps from the start, and no square ever looked further than the one next to it.
-
-## Build the network and its mazes
-
-It’s a single small [convolution](/learn/computer-vision/convolutions), a layer that looks around each square, and a smaller one that writes the answer and the notes:
-
-```python file=tiny.py
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class Tiny(nn.Module):
-    def __init__(self, think=4):
-        super().__init__()
-        self.think = think
-        self.look = nn.Conv2d(3 + think, 16, 3, padding=1)
-        self.say = nn.Conv2d(16, 1 + think, 1)
-
-    def forward(self, x, answer, notes):
-        seen = torch.cat([x, answer[:, None], notes], 1)
-        out = self.say(F.relu(self.look(seen)))
-        return out[:, 0], torch.tanh(out[:, 1:])
-
-def solve(net, x, rounds):
-    answer = torch.zeros(x[:, 0].shape)
-    notes = torch.zeros(len(x), net.think, *x.shape[2:])
-    for _ in range(rounds):
-        guess, notes = net(x, answer, notes)
-        answer = torch.sigmoid(guess)
-        yield guess, answer
-```
-
-That’s the whole model: 1,109 parameters. `solve` runs it for as many rounds as you ask, starting from an empty answer and blank notes. The mazes are random, and a flood fill, which spreads from the start to every open square it can reach, gives the right answer:
-
-```python file=mazes.py
-import random
-import torch
-
-def maze(size, rng):
-    rows = range(size)
-    wall = [[rng.random() < 0.42 for _ in rows] for _ in rows]
-    free = {(i, j) for i in rows for j in rows if not wall[i][j]}
-    start = rng.choice(sorted(free))
-    reach, todo = {start}, [start]
-    while todo:
-        i, j = todo.pop()
-        for near in (i+1, j), (i-1, j), (i, j+1), (i, j-1):
-            if near in free and near not in reach:
-                reach.add(near)
-                todo.append(near)
-    x = torch.tensor([wall, [[(i, j) == start for j in rows]
-                             for i in rows]]).float()
-    y = torch.zeros(size, size)
-    y[tuple(zip(*reach))] = 1
-    return x, y
-
-def many(count, size, seed):
-    rng = random.Random(seed)
-    xs, ys = zip(*(maze(size, rng) for _ in range(count)))
-    return torch.stack(xs), torch.stack(ys)
-```
-
-Training runs it for 12 rounds and scores every round, which is called **deep supervision**. Later rounds count more, so that it learns to improve its answer rather than to guess it all at once. A network that feeds on its own output can run away with itself, so `clip_grad_norm_` caps [how hard](/learn/maths/vector-norms) any one step can pull:
-
-```python file=train.py
-import torch
-import torch.nn.functional as F
-from mazes import many
-from tiny import Tiny, solve
-
-torch.manual_seed(0)
-x, y = many(2000, 8, seed=0)
-net = Tiny()
-opt = torch.optim.Adam(net.parameters(), lr=0.01)
-slower = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 2000)
-print(sum(p.numel() for p in net.parameters()), "numbers")
-
-for step in range(2000):
-    i = torch.randint(0, len(x), (32,))
-    loss = 0
-    for r, (guess, _) in enumerate(solve(net, x[i], 12)):
-        bce = F.binary_cross_entropy_with_logits(guess, y[i])
-        loss = loss + bce * (r + 1) / 12
-    opt.zero_grad()
-    loss.backward()
-    torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
-    opt.step()
-    slower.step()
-torch.save(net.state_dict(), "tiny.pt")
-```
-
-```output
-1109 numbers
-```
-
-Then 400 new mazes of each size, allowed 32 rounds:
-
-```python file=test.py loose
-import torch
-from mazes import many
-from tiny import Tiny, solve
-
-net = Tiny()
-net.load_state_dict(torch.load("tiny.pt"))
-for size in 8, 16:
-    x, y = many(400, size, seed=1)
-    right = []
-    with torch.no_grad():
-        for _, answer in solve(net, x, 32):
-            whole = ((answer > 0.5) == (y > 0.5)).all(-1).all(-1)
-            right.append(whole.float().mean().item())
-    shown = [f"{right[r - 1]:.0%}" for r in (1, 4, 8, 16, 32)]
-    print(f"{size} by {size}:", *shown)
-```
-
-```output
-8 by 8: 0% 17% 78% 96% 96%
-16 by 16: 0% 0% 19% 50% 76%
-```
+The last squares to get wet are up to 29 steps from the start.
 
 <LineChart
   label="Mazes entirely right, after each round"
@@ -358,22 +317,46 @@ for size in 8, 16:
   caption="A maze counts only if every one of its squares is right. The same 1,109 numbers are used every round."
 />
 
-On the mazes twice as wide, it was still getting better long after round 12, where training stopped. Yours will come out a little different: from five different starts we got between 73% and 82%. Nothing in the network knows how big a maze is. It keeps doing the one small thing it learned, and the water keeps spreading.
+Look at what happens after round 12, where its training stopped. It keeps getting better. It hasn’t learned any mazes, it has learned the rule. (From five different starts we got between 73% and 82%.)
 
-If your own problem is a grid or a fixed-size answer, such as a puzzle, a layout or a map, try a small network that goes round before you reach for a big one. Score every round in training, and then test it the way we did, on bigger cases and for more rounds than it trained with. If it keeps getting better, it learned the step and not the answers.
+## Where AI uses it
 
-## How the Tiny Recursion Model differs from ours
+The one that made the news is the Tiny Recursion Model, or TRM. It carries the same two things, its answer and its notes, and improves the answer up to 16 times. Its test was <Term id="arc-agi">ARC-AGI</Term>, a set of puzzles with coloured grids that people find easy and machines find hard. It got 44.6% on the first version and 7.8% on the second, and at the time that was better than most big chatbots.
 
-The network that beat the chatbots is the Tiny Recursion Model, or TRM, made at Samsung’s AI lab in Montreal in 2025. It carries the same two things ours does: its current answer, and a scratch pad of numbers. It updates the scratch pad six times, looking at the puzzle, the answer and the pad, and then rewrites the answer once. Three rounds of that make one improvement. It gets up to 16 improvements, and in training it’s scored after every one.
+A small network that goes round is worth a try whenever your problem is a grid or has an answer of a fixed size: a timetable, a layout, a sudoku.
 
-The test was ARC-AGI, a set of colour-grid puzzles built to be easy for people and hard for machines. TRM scored 44.6% on the first version and 7.8% on the second. The bigger recursive model it simplified, with 27 million parameters, had scored 40.3% and 5.0%. Nobody has a settled explanation of why going round works so much better than a larger, deeper network.
+## Where it goes wrong
 
-## What the ARC result rests on
+It’s tempting to say that a tiny model out-thought the giants. They didn’t have the same task. The chatbots had never seen the puzzles. TRM was trained on the examples that come with those very puzzles, and it answered by voting over 1,000 turned and recoloured copies of each. Others found later that the voting was worth about 11 points, and that most of its score was there after the first round.
 
-It’s tempting to say that a tiny model out-reasoned the giant ones. The comparison isn’t like for like. The chatbots are general models, given each puzzle cold. TRM trained on the example pairs of the very puzzles it was tested on, each with its own label, and answered by majority vote over 1,000 flipped, turned and recoloured copies.
+That last check is one you can always do. Mark the answer after one round and after many. If it’s 70% and then 72%, going round isn’t what does the work. For our mazes it was 0% and 76%.
 
-Other researchers then took it apart. The voting was worth about 11 points. With the puzzle’s label blanked out, it scored zero. And most of its accuracy was already there after the first round, so on ARC it was hardly going round at all.
+A network that lives on its own output can also run away with itself, and so `train.py` [cuts off steps that are too long](/learn/maths/vector-norms). And ours can flood a maze and nothing else.
 
-That last one is a check you can do on any recursive model. If it scores 70% after one round and 72% after sixteen, the first pass is doing the work. On our mazes, one round got nothing right and thirty-two got 76%.
+You’ve come from a single neuron to networks that read, draw and go over their own work. Two big fields are built on this. [Natural language processing](/learn/nlp) is about words, and [Computer vision](/learn/computer-vision) is about pictures. Take whichever you like first.
 
-What’s been shown is that a job made of many small local steps suits a tiny network that goes round. Whether it adds up to reasoning in general is still open. TRM does the one kind of puzzle it was trained on, on a grid no bigger than 30 by 30, and ours can flood a maze and nothing else. A model that can talk about anything is still enormous, and you can’t see how one works by running it. You have to read its files.
+## Your turn
+
+<Try>
+In the maze at the top, a wall falls down: the fourth square of the first row is open now. Which other square can the water reach, and in which rounds do the two get wet?
+
+<Answer>
+The open square is above one that got wet in round 4, so it’s wet in **round 5**. The square at the top right is next to it, and gets wet in **round 6**.
+</Answer>
+</Try>
+
+<Try>
+A network has ten layers, each with 1,109 weights of its own. How many weights is that? How far can it look, if every layer looks one square further? What does the recursive one need for the same?
+
+<Answer>
+**11,090** weights, and it can look **ten squares** far. The recursive one needs its **1,109** weights and ten rounds. For twenty squares it only needs more rounds.
+</Answer>
+</Try>
+
+<Try>
+A colleague’s recursive model for sudokus gets 81% right after one round and 82% after thirty. They want to double the number of rounds. What do you tell them?
+
+<Answer>
+**Going round hardly helps**, so more of it won’t either. The first round does nearly all of the work, as in an ordinary network. They could check whether **early rounds are marked in training**, and whether the answer really goes back in. If neither helps, a plain network would do the same with less computing.
+</Answer>
+</Try>
