@@ -1,0 +1,157 @@
+export const meta = {
+  slug: "changing-models",
+  title: "Changing models",
+  line: "Moving to another model without the customers noticing it.",
+  picture: "Thirty questions, the old model against the new one. Ten answers got better and one got worse, and that one’s about Canada.",
+  words: ["deprecation", "regression", "canary-release"],
+  seo: "How to change your LLM without breaking your app",
+  description: "Your model gets switched off in three months. Try the new one on thirty questions: ten got better with us, one got worse. Then let a few customers go first.",
+  question: "How do you migrate an app from one LLM to another?",
+  answer:
+    "Keep the model’s name in one place. Run your own test questions with the old and the new one, and compare them one by one. Adapt the instructions, since each model takes them differently. Then let the new one answer silently beside the old one, give it a few customers, and only then all of them.",
+  learn: [
+    "find out what gets worse as well as what gets better",
+    "adapt the instructions to the new model",
+    "move over in three small steps",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "butter", title: "The old one goes", kicker: "changing models" },
+};
+
+**Changing models** will happen to you, whether you want to or not. The one that you’re using today will be switched off one day, often only a year or two after it came out.
+
+An email arrives: “The model that you’re using will be retired on 31 March.” That’s called a <Term id="deprecation">deprecation</Term>. In some teams, panic breaks out. In others, somebody makes coffee, and by the evening it’s done. The difference isn’t luck. It’s [thirty questions](/learn/ai-engineering/a-test-set) in a file. We’ve been through it: from the small model to the bigger one, with everything that goes wrong.
+
+<Drawing name="hero" />
+
+## A new organist
+
+A church gets a new organist. They’re better than the old one, everybody says so. On the first Sunday they play faster, and half the congregation can’t keep up. They haven’t played a single wrong note.
+
+A model’s like that. “Better” means better on average, in other people’s tests. Your instructions, your checks and your customers have got used to the **old** one.
+
+## One by one
+
+The total says: from 18 to 27. Wonderful, take it. But you’ve learned to look at [which ones](/learn/ai-engineering/tests-on-every-change).
+
+```python file=switch.py mark=10-13
+import csv
+
+def load(name):
+    with open(f"shop/{name}.csv", encoding="utf8") as file:
+        return {row["id"]: row for row in csv.DictReader(file)}
+
+marks = load("hand")  # read by hand: good or bad
+old, new = load("answers-2"), load("answers-3")
+
+better = [id for id, m in marks.items()
+          if (m["small"], m["bigger"]) == ("bad", "good")]
+worse = [id for id, m in marks.items()
+         if (m["small"], m["bigger"]) == ("good", "bad")]
+print(len(better), "got better,", len(worse), "got worse")
+
+for id in worse + better[:2]:
+    print(f"\n{old[id]['question']}")
+    print("  old:", old[id]["answer"][:68])
+    print("  new:", new[id]["answer"][:68])
+```
+
+```output
+10 got better, 1 got worse
+
+When will it be here? I live in Canada.
+  old: We post from Porto to you within 3 to 5 days inside Europe and 6 to 
+  new: It takes 8 to 12 days to arrive in Canada. You should receive an ema
+
+When is delivery free?
+  old: Delivery costs €8 for orders over 100 EUR and is free otherwise.
+  new: Delivery is free if your order comes to 100 or more.
+
+Which days do you post parcels?
+  old: We post from Monday to Friday, with specific delivery times dependin
+  new: We post from Porto on Mondays, Wednesdays, and Fridays.
+```
+
+(You need [the answers and our marks](/lessons/shop.zip).) Ten got better. One got worse: Canada. The small model says 6 to 8 days, and that’s right. The bigger one says 8 to 12. That’s a <Term id="regression">regression</Term>, and it’s small. But if half of your customers live in Canada, it’s the most important line on the page.
+
+What do you do about it? Ask why. On our page it says: “6 to 8 days to Turkey, Morocco and Canada, and 8 to 12 days everywhere else.” It’s a long sentence with three numbers. If you turn it into a small list, every model will find it, the old and the new. **Quite often the page is what needs mending, and not the model.**
+
+## It needs other words
+
+<Drawing name="habits" />
+
+The instructions were made for the old one, with much trying out. Some of the lines are in there only because **that one** needed them. “Answer in English!!!” may have been necessary once. A newer one takes it so seriously that it answers a Spanish customer in English.
+
+So take the lines out one at a time and see whether anything’s missing. Most people end up with **shorter** instructions than before.
+
+And have a look at [your graders](/learn/ai-engineering/graders). They look for certain words. The new one says “That’s not something I can tell you”, and your check’s looking for “I don’t know”. Then thirty right answers look wrong.
+
+## Three small steps
+
+<Drawing name="steps" />
+
+The test questions are only your own. Real customers ask other things. So let the new one work **silently** for a few days: every real question goes to both, the customer gets the old answer, and the new one lands in a file. In the evening you read twenty of those in which the two didn’t agree. It costs a bit more for a week, and it’s the cheapest insurance there is.
+
+Then a <Term id="canary-release">canary</Term>: 5 in 100 customers get the new one. If they don’t [write again](/learn/ai-engineering/tracing) more often than the others, it’s 50, and then all.
+
+Keep the old one within reach until it’s switched off.
+
+## Make it easy for yourself
+
+All of this only works if the model’s name is in **one** place in your program.
+
+```python run=no
+MODEL = os.environ.get("SHOP_MODEL", "qwen3.5:4b")
+```
+
+Write the **exact** version. Many services have a name such as “latest” that always points to the newest. It’s convenient, until one Tuesday your helper’s different, and nobody’s changed anything.
+
+And save with each answer which model it came from. Without that, you can’t compare anything later.
+
+## Where AI uses it
+
+There’s a good side to it. Every few months there’s a model that can do more for the same money, or the same for a third. If moving takes an afternoon, you can **use** that. If it takes three months, you’re always paying last year’s price.
+
+That’s why people in this trade say: the model’s rented, and the test questions belong to you.
+
+## Where it goes wrong
+
+Too late. Two weeks before the date, everything’s in a hurry. Put it in the calendar on the day the email comes, and do the first step at once. It takes an hour.
+
+Everything at once: a new model, new instructions, and a new search as well. If it gets worse, you don’t know why. Change **one** thing, measure, then the next.
+
+Only the quality’s been measured. The new one’s better, and takes [twice as long](/learn/ai-engineering/picking-a-model). Put seconds and cost into the same table.
+
+And the saved places don’t fit. If you change the model for [the search](/learn/ai-engineering/vector-search), all the pages have to be worked out again. Don’t mix old and new.
+
+Everything that you’ve built can now be exchanged, piece by piece. Somebody could also write the next piece for you.
+
+## Your turn
+
+<Try>
+The new model gets 26 of 30, and the old one 25. The new one costs half as much. What do you look at before you decide?
+
+<Answer>
+**Which ones have got worse.** One more or less may be luck, so on quality they’re about the same, and half the price is a good reason. But if there’s an answer about allergies or refunds among those that got worse, repair that first.
+</Answer>
+</Try>
+
+<Try>
+Your check looks for “30 days”. The new model writes “thirty days” and “a month from delivery”. What do you do?
+
+<Answer>
+Make the check more generous for the first: `30|thirty`. The second’s **not** the same, since a month can have 31 days. For a promise to customers, it should say 30. So either the check’s right to complain, or you put “write numbers as digits” into the instructions.
+</Answer>
+</Try>
+
+<Try>
+You let both answer silently for a week, 4,000 questions. In 3,600 of them they say the same thing. How many do you read, and which?
+
+<Answer>
+None of the 3,600. Of the **400** in which they differ, about thirty, chosen at random. For each, note who’s right: old, new, both, or neither. If the new one wins in most of them and none of its mistakes is dangerous, go on.
+</Answer>
+</Try>

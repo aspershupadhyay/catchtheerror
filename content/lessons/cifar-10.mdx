@@ -1,31 +1,34 @@
 export const meta = {
   slug: "cifar-10",
   title: "CIFAR-10",
-  line: "A set of 60,000 tiny colour photos, sorted into ten kinds of thing.",
-  picture: "A tiny photo, so small that you can see the squares it’s made of. There are ten trays, and it goes in the one for cats.",
-  words: ["cifar-10", "pixel", "filter", "batch-norm", "data-augmentation", "overfitting", "confusion-matrix", "out-of-distribution"],
-  seo: "Classify real photos with CIFAR-10",
-  description:
-    "Train a network on 50,000 tiny colour photos, get more out of the ones you have, and see what it says about things it has never met.",
-  question: "What gets harder when digits become real photos?",
+  line: "Teaching a network ten kinds of things in 60,000 tiny colour photos.",
+  picture: "A network that reads digits gets half of these photos right. A bigger one gets 71, and after five rounds 80. A person gets 94.",
+  words: ["batch-norm", "confusion-matrix", "data-augmentation", "overfitting", "out-of-distribution", "cifar-10"],
+  seo: "CIFAR-10 in PyTorch: from 50% to 80% right",
+  description: "A cat, a truck or a frog, 32 pixels wide? Build a network that gets 80 of 100 right, find out what helps when photos are scarce, and what it says about a wolf.",
+  question: "How do you train a neural network on CIFAR-10?",
   answer:
-    "Nearly everything a digit keeps still. In a photo the light, the background, the angle and the colour all change while the answer stays the same, and two birds can have less in common than a bird and a plane. So you need more filters, more layers and a lot more examples, and it still gets some wrong.",
+    "Stack three layers of small windows, with batch norm between them, and double their number each time the picture gets smaller. One round through 50,000 photos gives 71% and five give 80%. If you have only a few photos, flip and shift them while training. That alone brought ten points in our test.",
   learn: [
-    "train a network on real photos and score it honestly",
-    "get more out of the photos you’ve already got",
-    "read a network’s mistakes, and not only its score",
+    "build a network for colour photos",
+    "say when augmentation helps and when it doesn’t",
+    "see what it does with something it doesn’t know",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 9,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "pieces", tone: "sky", title: "CIFAR-10", kicker: "60,000 very small photos" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sky", title: "Cat or frog?", kicker: "CIFAR-10" },
 };
 
-A network that reads 97% of handwritten digits gets half of these photos wrong. They’re from **CIFAR-10**, a set of 60,000 small colour photos, and it’s where many people train a network on real pictures for the first time. There are ten kinds: planes, cars, birds, cats, deer, dogs, frogs, horses, ships and trucks.
+**CIFAR-10** is a set of 60,000 small colour photos of ten kinds of things: planes, cars, birds, cats, deer, dogs, frogs, horses, ships and trucks. It’s where many people train a network on real pictures for the first time.
 
-Each photo is only 32 pixels wide and 32 high. This is how much you can see at that size.
+[The network for digits](/learn/computer-vision/convolutions) got 97 of 100 right. We gave it these photos, and it got **half**. That’s a bit sobering. A 7 is always light on dark, upright, and in the middle. A cat’s asleep in a basket, sits behind a flowerpot, or is just jumping out of the picture. You’ll find out what it takes for a network to get 80 right, and at the end you’ll show it a wolf.
+
+<Drawing name="hero" />
+
+## Thirty-two pixels
 
 <Photos
   label="What 32 pixels by 32 looks like"
@@ -39,11 +42,13 @@ Each photo is only 32 pixels wide and 32 high. This is how much you can see at t
   credit="National Park Service and NASA, public domain"
 />
 
-## Why photos are harder than digits
+There’s no more to see than that. With a bit of goodwill you recognise the wolf. A person who tried it on 400 of these photos got **94** right. So that’s roughly the most you can expect.
 
-A seven is always dark on light, always upright and always about the same size. A bird is a sparrow on a twig, or an ostrich, or half a gull against a grey sky. Between two photos of birds the colours change, the light changes, the angle changes and everything behind them changes. The only thing that’s the same is the word.
+## Why it’s harder
 
-We gave these photos to the little network from [the lesson on convolutions](/learn/computer-vision/convolutions). It got 50% right after one lap of training and 64% after five, where guessing gets 10%. On digits it can go a long way by asking whether there’s ink in some place. On a photo there’s something in every place. It has to learn which things matter, and for that it needs more room and a lot of examples.
+On a digit it can ask: is there ink in this place? On a photo there’s **something** in every place. Sky, grass, sofa. Between two photos of a bird, the colour’s different, the size, the light, and everything behind it. The only thing they have in common is the word.
+
+It has to find out by itself what matters. For that it needs more room and a lot of examples.
 
 ```python file=photos.py
 import numpy as np
@@ -67,11 +72,15 @@ print(x.shape)
 torch.Size([50000, 3, 32, 32])
 ```
 
-There are three numbers for every pixel now: red, green and blue. The 0.47 is about the average brightness in these photos and 0.25 is about how much it varies, so what goes in sits around zero.
+50,000 photos for learning, three colours, 32 × 32. The numbers 0.47 and 0.25 put the brightness around zero. Networks like that.
 
-## Build a bigger network with batch norm
+## The bigger network
 
-It’s the same idea as before, windows on top of windows, only bigger. There are twice as many filters, starting at 32. They double each time `MaxPool2d(2)` halves the picture’s width and height, which it does by keeping the highest number in each square of four. Between the layers there’s a [batch norm](/learn/deep-learning/normalization), which keeps the numbers in range so that the network can learn in big steps.
+<Drawing name="net" />
+
+It’s what you know, only more of it. Windows on windows, and there are twice as many in each layer. After each layer the picture’s cut to half its width and height. So the network knows less and less about **where** something is, and more and more about **what** it is.
+
+In between there’s <Term id="batch-norm">batch norm</Term>, which [keeps the numbers in a sensible range](/learn/deep-learning/normalization). Without it you’d have to learn in much smaller steps.
 
 ```python file=train.py after=photos.py mark=3-5
 from torch import nn
@@ -108,85 +117,76 @@ for i in (1, 3):
   cat: 51%
 ```
 
-One lap takes about a minute on an ordinary computer. Give it five laps instead and it gets to 80%.
+71 after one round, and that takes about a minute. After five it’s **80**. Cars are easy, since they always look like cars. Cats are hard.
 
-<Bars
-  label="Photos right, out of 100"
-  rows={[
-    { label: "Digit network, 1 lap", value: 49.7 },
-    { label: "Digit network, 5 laps", value: 63.7 },
-    { label: "Bigger, 1 lap", value: 71 },
-    { label: "Bigger, 5 laps", value: 80 },
-    { label: "A person", value: 94 },
-  ]}
-  unit="%"
-  digits={0}
-  to={100}
-  caption="We ran each network on the 10,000 test photos. The person is Andrej Karpathy, who did 400 of them by hand. The best networks have since passed him, with hundreds of times as many numbers as ours."
-/>
+<Drawing name="cats" />
 
-## Get more from the same photos with augmentation
+A <Term id="confusion-matrix">confusion matrix</Term> tells you that dogs are the problem, and that’s no surprise. But 58 cats are supposed to be frogs. Then look at those 58. Perhaps they’re all green in the background.
 
-A cat facing left is still a cat when it faces right. So flip half of the photos as they go past, slide them a few pixels in any direction, and the network never sees quite the same picture twice. That’s called **augmentation**, and everybody will tell you to do it.
+## Make more out of few
 
-We did, and it made no difference: 80.0% without it and 80.2% with. In five laps of 50,000 photos the network hadn’t seen any of them often enough to learn it by heart, so there was no [overfitting](/learn/machine-learning/overfitting) to cure. Then we took nine tenths of the photos away.
+A cat that’s looking to the left is still a cat when it’s looking to the right. So flip half of the photos while training, and shift them a few pixels. Then the network never sees quite the same picture twice. That’s <Term id="data-augmentation">augmentation</Term>, and everybody will tell you to do it.
 
-<LineChart
-  label="With only 5,000 photos to learn from"
-  series={[
-    { name: "flipped and moved", data: [[5, 47], [10, 57.2], [15, 62.5], [20, 67.9], [25, 70.9], [30, 73.3], [35, 74.1], [40, 74.9]] },
-    { name: "as they are", data: [[5, 43.3], [10, 55.9], [15, 62.9], [20, 64.7], [25, 65], [30, 65], [35, 65.1], [40, 65.1]] },
-  ]}
-  x="laps"
-  y="% right"
-  digits={0}
-  from={40}
-  to={80}
-  note={{ at: 20, text: "Knows its photos by heart, and stops" }}
-  caption="Ten points, from photos we already had. We ran both for 40 laps."
-/>
+We did. **It made no difference**: 80.0 without it, and 80.2 with.
 
-Augmentation is a promise that the change doesn’t alter the answer. For cats, a flip keeps that promise. A flipped 2 isn’t a 2, and a road sign that says “turn left” comes out as “turn right”. For those, make the pictures a bit darker or slide them over instead.
+Had we done something wrong? No. In five rounds with 50,000 photos, the network hadn’t seen any of them often enough to know it by heart. There was nothing to cure. So we took nine tenths of the photos away.
 
-## Read the mistakes one kind at a time
+<Drawing name="few" />
 
-80% is one number for ten different jobs. The network gets 93 cars in 100, and 57 cats. Here’s the cats’ row of its [confusion matrix](/learn/computer-vision/first-image-classifier):
+With 5,000 photos it’s quite another matter. Without the trick, it stops at 65 after 20 rounds, because it knows them all by heart. That’s <Term id="overfitting">overfitting</Term>. With the trick it goes on to 75.
 
-<Bars
-  label="What it said about 1,000 photos of cats"
-  rows={[
-    { label: "cat", value: 567 },
-    { label: "dog", value: 178 },
-    { label: "bird", value: 71 },
-    { label: "frog", value: 58 },
-    { label: "deer", value: 49 },
-    { label: "plane", value: 27 },
-    { label: "horse", value: 26 },
-    { label: "truck, ship or car", value: 24 },
-  ]}
-  digits={0}
-  caption="Dogs are the big one, more than twice as many as any other mistake."
-/>
+So it isn’t “always good”. It helps against one particular illness, and first you should look whether you’ve got it. And think about **which** changes are allowed. A cat may be flipped. The digit 2 may not.
 
-If two kinds keep getting mixed up with each other, the cheapest thing you can do is go and take more photos of those two.
+## And a wolf?
 
-Look at the photos as well, before you train on them. Scroll through 200 of each kind with the labels showing. You’ll find wrong labels, drawings where there should be photos, and the same picture twice. Students were paid to check every photo in CIFAR-10 by hand, and about 3 in every 100 of its test photos still turned out to have a near-copy in the training set.
+Now for the three photos from above. None of them is one of the ten kinds.
 
-## Show it something it has never met
+The wolf: “ship”, 32 percent sure. The astronaut: “truck”, 32 percent. The stuffed dinosaur: “bird”, and it’s **73 percent sure**.
 
-People tend to read 80% as “it knows what these things look like”. It means it can sort these ten kinds, in photos like these, 80 times in 100. Take the colour out and it drops to 72%. Halve the light, 69%. Turn them upside down, 39%.
+That isn’t stupid. We asked it a question with ten possible answers, and none of them was “none of these”. Something it’s never met is called <Term id="out-of-distribution">out of distribution</Term>, and a high number only says which of the ten it likes best. It doesn’t say that it’s right.
 
-A picture that’s none of the ten kinds is called **out of distribution**. The network has no way to say so, because [softmax](/learn/deep-learning/softmax) always shares out 100% between the ten. So it called our three pictures something:
+It’s fragile in other ways, too. Take the colour away: 72. Half as much light: 69. Turned upside down: 39. “80 percent right” means photos **like these**, and no others.
 
-<DataTable
-  cols={["We showed it", "It said", "How sure"]}
-  rows={[
-    ["The wolf", "ship", "32%"],
-    ["The stuffed toy", "bird", "73%"],
-    ["The astronaut", "truck", "32%"],
-  ]}
-  mark={1}
-  caption="73% sure, and there’s no bird in the picture. A high number only says which of the ten it likes best."
-/>
+## Where it’s used
 
-Every window in this network is 3 pixels across, because we picked 3. A dog’s face can fill one photo and be a few pixels in the next, so no single size suits both. Bigger windows would see more, and they cost far more to run.
+Nobody needs a program that tells a frog from a truck. But people have tried out new ideas on these photos for years, because a try takes minutes and not weeks. When a paper says “on CIFAR-10”, you now know what’s meant, and that 99 percent there doesn’t say much about the real world.
+
+What you take with you is how to go about it: first a small network, then a bigger one, look at the mistakes, and only then the tricks.
+
+## Where it goes wrong
+
+The same photo twice. In CIFAR-10 itself about 3 in 100 of the test photos have a near twin among those for learning. With your own photos it’s worse: ten shots of the same cat, eight to learn from and two for the exam. Split them up **by cat** and not by photo.
+
+`net.eval()` is missing. In the exam, batch norm behaves differently from training. If you leave out the line, the result depends on which photos are being looked at together.
+
+It’s learned the background. All the ships are on water. If there’s one in a dry dock, it’s no longer a ship.
+
+And you’re polishing the wrong thing. From 80 to 82 with the network, or from 65 to 75 with ten minutes of thought about the pictures?
+
+Every window here is three pixels wide, because we chose three. A dog’s face can fill the whole photo, or just be a dot in the corner. Which size is right for that?
+
+## Your turn
+
+<Try>
+Which of these changes would you allow when training? (a) Flip photos of leaves left to right. (b) Flip road signs left to right. (c) Make X-rays a bit lighter. (d) Turn photos of cars upside down.
+
+<Answer>
+(a) **Yes.** (b) **No**: “turn left” would become “turn right”. (c) **Yes**, since X-ray machines differ. (d) **No**, it’ll never see one like that, and it’d be learning for nothing. The question’s always: could that happen in real life, and does it stay the same thing?
+</Answer>
+</Try>
+
+<Try>
+After ten rounds your network has 99 of 100 right on the photos it’s learning from, and 62 on the others. What’s wrong, and what do you try first?
+
+<Answer>
+It knows its photos **by heart**. First flipping and shifting, because it costs nothing. Then more photos, if there’s any way to get them. A bigger network would make it worse.
+</Answer>
+</Try>
+
+<Try>
+How could you teach the network to say “none of these”?
+
+<Answer>
+You could add an **eleventh kind** with all sorts of other photos. That helps with things like those, and not with everything in the world. Or you let it pass if it’s [not sure enough](/learn/computer-vision/first-image-classifier). With the dinosaur, that wouldn’t have helped at 73 percent. It’s one of the unsolved problems.
+</Answer>
+</Try>

@@ -1,0 +1,144 @@
+export const meta = {
+  slug: "latency",
+  title: "Latency",
+  line: "Where the seconds go between a question and its answer, and how to get them back.",
+  picture: "The same helper four times. At first it takes 22 seconds, and in the end 5. Most of the gain comes from shorter answers.",
+  words: ["percentile", "latency", "time-to-first-token", "streaming"],
+  seo: "LLM latency: from 22 seconds to 5, step by step",
+  description: "An answer took 22 seconds, and in the end 5. See where the seconds go, which step brings the most, and why the average doesn’t tell you much.",
+  question: "How do you reduce LLM latency?",
+  answer:
+    "Find out first where the time goes: reading the question, writing the answer, or waiting for tools. Writing is nearly always the biggest part, so ask for shorter answers. Then send less text, put what stays the same at the front, do things side by side, and show the first words at once.",
+  learn: [
+    "split an answer into reading and writing",
+    "find the step that brings the most",
+    "look at the slowest customers, not the average",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "sky", title: "22 seconds", kicker: "latency" },
+};
+
+**Latency** is the time between asking and getting an answer. With a language model you can do a lot about it, as soon as you know what the seconds are being spent on.
+
+Our first helper took 22 seconds for an answer. Try that out in a shop: ask something, and count to 22 before you say another word. Most people have left by then. In the end it was 5 seconds, on the same laptop with the same small model. And the step that brought the most didn’t cost anything.
+
+<Drawing name="hero" />
+
+## Reading and writing
+
+A person who’s answering a letter needs a minute to read it and half an hour to write. If you want it quicker, there’s no point in sending a shorter letter. You say: “Two lines will do.”
+
+With a model the difference is even greater. The question’s there from the beginning, so it can read [all of it at once](/learn/mlops/serving-a-language-model). It can only write **one piece after the other**.
+
+<Drawing name="two" />
+
+With us, every single token that was written took 0.145 seconds, no matter what else we did. So you can work out in your head how long something will take: the seconds until the [first word](/learn/ai-engineering/streaming), and then the number of tokens × 0.145.
+
+## Step by step
+
+**As we began.** One line of instructions, and answers with 130 tokens. 2.7 seconds until the first word, and nearly 20 of writing.
+
+**Short answers.** “Answer in one or two short sentences.” Now it’s 35 tokens. 22 seconds have become **7.5**. Nothing else on this page brings anything like as much.
+
+**Less to read.** Three pages in place of all 13, chosen by [the search](/learn/ai-engineering/vector-search): 5.9. Only the right one: 5.1. That’s good, but look at the picture. It’s small compared to the first step.
+
+By the way, all 13 pages took only 2.4 seconds to read because they were **the same every time**. A good server remembers how the text begins. How to make use of that is [a lesson of its own](/learn/ai-engineering/prompt-caching).
+
+## Side by side
+
+Often it isn’t the model at all that’s being waited for. It’s the table with the orders, the search, a post office somewhere. If one thing doesn’t depend on the other, do them at the same time.
+
+```python file=together.py mark=19-20
+import asyncio
+import time
+
+async def find_order(number):
+    await asyncio.sleep(0.4)  # stands in for a slow table
+    return "sent on 2 December"
+
+async def find_page(question):
+    await asyncio.sleep(0.3)  # and this for the search
+    return "delivery"
+
+async def one_by_one():
+    return [await find_order("1031"), await find_page("How long?")]
+
+async def together():
+    return await asyncio.gather(find_order("1031"), find_page("How long?"))
+
+for way in (one_by_one, together):
+    start = time.time()
+    asyncio.run(way())
+    print(f"{way.__name__:10} {time.time() - start:.1f} s")
+```
+
+```output
+one_by_one 0.7 s
+together   0.4 s
+```
+
+It takes as long as the slowest one, and not as long as all of them together. With an agent that asks for three things, that’s worth more than a quicker model. (On your computer you might get a tenth more or less.)
+
+<Drawing name="cures" />
+
+## The average’s lying
+
+“4.6 seconds on average”, it says in the report. That sounds all right.
+
+<Drawing name="ten" />
+
+Nine customers waited for five seconds at most, and one waited 19. **Nobody** waited 4.6. So people look at the <Term id="percentile">percentiles</Term>: “half of them wait 3 seconds or less” is called p50, and “95 in 100 wait 6 seconds or less” is p95. The second one’s where the complaints come from.
+
+And then find out who the slow ones are. Often it’s always the same: long conversations, a certain tool, or the first question in the morning, when the model still has to be loaded.
+
+## Does it have to be a model at all?
+
+The quickest answer is one that you don’t have to work out. “What does delivery cost?” gets asked two hundred times a day. Put the answer on the page, right where people are looking.
+
+And a small model for the easy ones? In our test it was nearly twice as quick, and [it got 9 more of 30 wrong](/learn/ai-engineering/picking-a-model). Quick and wrong is the slowest way there is, since the customer has to write again.
+
+## Where AI uses it
+
+Whoever talks to a machine on the phone hears every half second. That’s why voice assistants do everything at once: they start to think while you’re still speaking. Programs that suggest code while you type have less than a third of a second. They use tiny models for it, and it’s all right if the suggestion’s sometimes no good.
+
+In job ads you’ll find “latency budgets”: how many of the two seconds may each part use?
+
+## Where it goes wrong
+
+It’s been measured with one person. With thirty at once, there’s a queue, and that isn’t in any of your numbers. Measure it when it’s full.
+
+The model thinks to itself for a long time before it answers. That can be hundreds of tokens that nobody sees and everybody waits for. For simple questions, turn it off (`reasoning_effort`).
+
+It got quicker, and worse. After every step, run [the thirty questions](/learn/ai-engineering/tests-on-every-change) again. If you leave out the page with the answer, it’ll be quick, but that’s all.
+
+And everybody’s staring at the model. The page takes three seconds to load before anybody’s even asked anything. Look at the **whole** way, from the click to the last word.
+
+## Your turn
+
+<Try>
+The first word comes after 1.2 seconds, and each token takes 0.02. How long does an answer with 400 tokens take, and one with 80?
+
+<Answer>
+1.2 + 400 × 0.02 = **9.2 seconds**, and 1.2 + 80 × 0.02 = **2.8**. The shorter answer saves 6.4 seconds. Even if it read in no time at all, you’d only save 1.2.
+</Answer>
+</Try>
+
+<Try>
+An agent looks up an order (0.5 s), asks the post office where it is (2 s) and searches the help pages (0.3 s). For the post office it needs the number from the order. What’s the quickest way?
+
+<Answer>
+The order and the search **together**: 0.5 seconds. Then the post office: 2 seconds. That’s **2.5** and not 2.8. The post office can’t start earlier, because it’s waiting for the number.
+</Answer>
+</Try>
+
+<Try>
+Half of your customers wait less than 2 seconds, and 5 in 100 wait more than 20. On average it’s 3. What do you do first?
+
+<Answer>
+Look at **the slow 5 in 100**. What do they have in common? If it’s always very long conversations, shorten those. Making the quick ones even quicker makes the average prettier, and nobody notices.
+</Answer>
+</Try>

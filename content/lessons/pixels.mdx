@@ -1,0 +1,185 @@
+export const meta = {
+  slug: "pixels",
+  title: "Pixels",
+  line: "The small squares that a photo is made of, and the numbers behind them.",
+  picture: "A cup of coffee, and the same cup as big squares. Each square is one colour, and each colour is three numbers.",
+  words: ["resolution", "pixel", "channel"],
+  seo: "What is a pixel? Images as numbers in Python",
+  description: "A photo of a cup is 720,000 numbers. Zoom in until you see them, change them with one line, and make the three mistakes that everybody makes at least once.",
+  question: "How does a computer store an image?",
+  answer:
+    "As a table of numbers. The picture is cut into small squares, the pixels, and each one gets three numbers from 0 to 255: how much red, how much green and how much blue. A photo of 400 by 600 pixels is 720,000 numbers. Everything that a program does with pictures is arithmetic on that table.",
+  learn: [
+    "read a photo as a table of numbers",
+    "crop, turn and shrink it with one line",
+    "recognise the three classic mistakes",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "clay", title: "720,000 numbers", kicker: "pixels" },
+};
+
+**A pixel** is one small square of a picture. A photo is nothing but a table of such squares, and each of them is three numbers.
+
+You see a cup of coffee. You also see that it’s on a wooden table, that there’s a spoon next to it, and that somebody’s about to drink it. A computer sees none of that. It gets 720,000 numbers. Everything in this course, from recognising a cat to a car that drives by itself, begins with this table. So let’s look at it until you can see the cup in it.
+
+<Drawing name="hero" />
+
+## Closer and closer
+
+<Photos
+  label="The same photo with fewer and fewer pixels"
+  items={[
+    { src: "/lessons/cup.webp", alt: "A cup of espresso with a white rim on a dark red saucer, a spoon beside it, on a wooden table", w: 600, h: 400, note: "600 across" },
+    { src: "/lessons/pixels-cup-60.webp", alt: "The same cup made of small squares. The cup can still be recognised.", w: 600, h: 400, note: "60 across" },
+    { src: "/lessons/pixels-cup-24.webp", alt: "The same picture made of large squares. Red, white and brown patches, and the cup can only be guessed.", w: 600, h: 400, note: "24 across" },
+  ]}
+  caption="Take a step back from the screen, and the cup comes back."
+  credit="Photo: Rachel Michetti, CC0"
+/>
+
+A mosaic on a church floor works the same way. From close up it’s coloured stones. From the gallery it’s a peacock. **How many** stones there are is the <Term id="resolution">resolution</Term>.
+
+Look at the eight pixels in the drawing above. They’re from the left edge of the cup: 80, 80, 82, and then suddenly 190. You could find the edge of the cup without ever having seen it, only by looking for the jump. Remember that. It’s [the next lesson](/learn/computer-vision/edges-and-filters).
+
+## Three numbers for each colour
+
+A screen has three tiny lamps for each <Term id="pixel">pixel</Term>: red, green and blue. The three numbers say how brightly each one shines.
+
+<Drawing name="three" />
+
+All three on full is white, and all three off is black. Why 255? Each number gets one byte, and with that you can count from 0 to 255. That’s 256 steps for each colour, and 16.7 million colours altogether.
+
+Each of the three tables is called a <Term id="channel">channel</Term>.
+
+<Drawing name="stack" />
+
+## With your own hands
+
+```python file=look.py
+import numpy as np
+from PIL import Image
+
+cup = np.array(Image.open("cup.webp").convert("RGB"))
+print(cup.shape, cup.dtype, cup.size, "numbers")
+print("rim:   ", cup[60, 192])
+print("saucer:", cup[300, 130])
+print("coffee:", cup[150, 290])
+
+print(cup[110, 170:178].mean(axis=1).round().astype(int))
+
+small = Image.fromarray(cup).resize((60, 40))
+print(np.array(small).size, "numbers are left")
+```
+
+```output
+(400, 600, 3) uint8 720000 numbers
+rim:    [255 233 219]
+saucer: [152  30   8]
+coffee: [232 147  55]
+[ 80  80  82 190 217 223 230 234]
+7200 numbers are left
+```
+
+([Here’s the photo](/lessons/cup.webp).) First comes the **row**, then the column. `cup[60, 192]` is 60 down and 192 across. That’s the other way round from maths, where x comes first, and everybody gets it wrong at some point.
+
+If a picture’s a table, then working on pictures is easy:
+
+`cup[50:250, 150:430]` cuts out the cup. `cup[::-1]` turns it upside down. `cup // 2` makes it half as bright. Every filter on your phone does something like this, only with more care.
+
+Shrinking it is different. From 720,000 numbers to 7,200, and what’s gone is **gone**. When somebody in a film says “enhance that!”, a program makes up what might have been there. It’s pretty, and it’s no proof of anything.
+
+## Three mistakes that you’ll make
+
+Nobody’s spared these. It’s good to have seen them once, so that you recognise them.
+
+<Photos
+  label="Three times the same photo, and three times something’s gone wrong"
+  items={[
+    { src: "/lessons/pixels-cup-bgr.webp", alt: "The same cup, but cup and saucer are bright blue and so is the table", w: 600, h: 400, note: "Red and blue swapped" },
+    { src: "/lessons/pixels-cup-wrong-order.webp", alt: "Nine small grey copies of the cup in a grid of three by three", w: 600, h: 400, note: "Colours first or last" },
+    { src: "/lessons/pixels-cup-white.webp", alt: "A white picture with only a few yellow dots and lines", w: 600, h: 400, note: "0 to 1, or 0 to 255" },
+  ]}
+  caption="There’s no error message with any of them."
+/>
+
+**Blue in place of red.** Most programs store red, green, blue. A very common one, OpenCV, does it the other way round: blue, green, red. If all the faces look like Smurfs, you know what it is.
+
+**Nine little cups.** Some programs want the colours at the end (400 × 600 × 3), others at the front (3 × 400 × 600), such as [PyTorch](/learn/deep-learning/tensor-shapes). If you just reshape the one into the other, the numbers land in the wrong places. They have to be **moved**.
+
+**All white.** Files count from 0 to 255. Networks like small numbers, so people divide by 255. If you do that twice or not at all, the picture’s black or white, and the network sees nothing.
+
+```python file=mistakes.py mark=6-7,14
+import numpy as np
+from PIL import Image
+
+cup = np.array(Image.open("cup.webp").convert("RGB"))
+
+blue = cup[:, :, ::-1]          # blue, green, red
+first = np.moveaxis(cup, 2, 0)  # colours first: 3 x 400 x 600
+mess = first.reshape(400, 600, 3)
+print(cup.shape, first.shape, mess.shape)
+
+as_floats = cup / 255           # now from 0 to 1
+print(cup.max(), as_floats.max())
+print(cup.mean().round(), as_floats.mean().round(2))
+
+too_much = cup + np.uint8(20)   # 250 + 20 = 270, and that's too big
+print(cup[60, 192], too_much[60, 192])
+```
+
+```output
+(400, 600, 3) (3, 400, 600) (400, 600, 3)
+255 1.0
+99.0 0.39
+[255 233 219] [ 19 253 239]
+```
+
+The last line’s a treat. We wanted to make the picture a bit brighter, and added 20. The red of the rim was 255. There’s no room for 275 in a byte, so it starts again from the beginning: **19**. The brightest place has turned dark.
+
+## How big is a photo?
+
+Your phone takes pictures with 3,000 × 4,000 pixels. Times three, that’s 36 million bytes. The file only has about 3 million. How does that work? JPEG and its younger relatives leave out what your eye doesn’t notice anyway, such as very small differences in colour.
+
+If you open it, all 36 million are back, or nearly the same ones. That’s why your computer runs out of memory with a thousand photos, although the folder only has 3 gigabytes.
+
+Networks get much smaller pictures, often just 224 × 224. That’s 150,528 numbers. It’s enough to tell a cup from a cat, and not enough to read the small print on the cup.
+
+## Where it goes wrong
+
+The picture’s lying on its side. Phones often store it as the camera saw it, and write “please turn” next to it. Some programs don’t read that note.
+
+There’s a fourth channel. PNG files often have one for see-through places. With `convert("RGB")` you get rid of it.
+
+It’s been squashed. If you turn 600 × 400 into 224 × 224, a round cup becomes an egg. Cut it square first, or add a border.
+
+And the numbers aren’t the world. The same white cup in the evening has 180 where it had 250 in the sun. To you it’s still white. To the table it’s another cup.
+
+## Your turn
+
+<Try>
+A square black-and-white picture is 28 pixels wide, with one number for each. How many numbers is that? And the same size in colour?
+
+<Answer>
+28 × 28 = **784**, and in colour three times as many: **2,352**. The first is the size of the handwritten digits on which a great many networks have learned to read.
+</Answer>
+</Try>
+
+<Try>
+What colour is it, roughly? (a) 255, 255, 0. (b) 20, 20, 20. (c) 255, 140, 0.
+
+<Answer>
+(a) **Yellow**: red and green light together. (With paint it’d be brown, but this is light.) (b) **Nearly black**. (c) **Orange**: a lot of red and half as much green.
+</Answer>
+</Try>
+
+<Try>
+Cut the spoon out of the photo. It’s about 260 to 330 down and 325 to 410 across. How many numbers are there in your piece?
+
+<Answer>
+`spoon = cup[260:330, 325:410]`. That’s 70 rows, 85 columns and 3 colours: **17,850** numbers. You can look at it with `Image.fromarray(spoon).show()`.
+</Answer>
+</Try>
