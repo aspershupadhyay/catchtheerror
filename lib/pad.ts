@@ -9,8 +9,8 @@ export type Mark = { d: string; pen: Pen | "paper"; w: number } | { text: string
 
 /** how many of each kind of shape are drawn afresh before the pen starts repeating its moves */
 const FRESH = 6;
-/** a line through more points than this is one stroke; `curve()` keeps its corners, because it only rounds a line of fewer points */
-const ONE_GO = 40;
+/** a line through more points than this is one stroke, drawn in one go */
+const ONE_GO = 16;
 /** a tenth of a unit, which is as fine as a stroke is written down */
 const fine = (v: number) => Math.round(v * 10) / 10;
 
@@ -41,7 +41,7 @@ export function pad(name: string) {
     path: (points: Pt[], pen?: Pen, w?: number) => {
       const p = neat(points);
       // an outline or a year of data is drawn in one go, twice over, and not as fifty little strokes
-      ink(p.length > ONE_GO ? curve(p, { seed: again("curve"), wobble: 0.8 }) : path(p, { seed: again("path") }), pen, w);
+      ink(p.length > ONE_GO ? curve(p, { seed: again("curve"), wobble: 0.8, corners: true }) : path(p, { seed: again("path") }), pen, w);
     },
     curve: (p: Pt[], pen?: Pen, w?: number) => ink(curve(neat(p), { seed: again("curve"), wobble: 0.8 }), pen, w),
     arrow: (a: Pt, b: Pt, pen?: Pen, w?: number, size = 9) => ink(line(a, b, { seed: next() }) + head(a, b, { seed: next(), size }), pen, w),

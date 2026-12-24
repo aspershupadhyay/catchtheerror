@@ -51,7 +51,7 @@ export function box(x: number, y: number, w: number, h: number, hand: Hand = {})
 }
 
 /** a smooth line through points, both passes staying within a pixel or so of the truth: this one draws data */
-export function curve(pts: readonly Pt[], { seed = 1, scale: [sx, sy] = [1, 1], wobble = 1 }: Hand = {}) {
+export function curve(pts: readonly Pt[], { seed = 1, scale: [sx, sy] = [1, 1], wobble = 1, corners = false }: Hand & { /** straight from point to point, however few there are */ corners?: boolean } = {}) {
   if (pts.length < 2) return "";
   const roll = dice(seed);
   const once = () => {
@@ -67,7 +67,7 @@ export function curve(pts: readonly Pt[], { seed = 1, scale: [sx, sy] = [1, 1], 
     });
     let out = `M${n(p[0][0])} ${n(p[0][1])}`;
     // few points: round the corners the way a hand does. Many: they're already the curve
-    if (p.length > 40) return out + p.slice(1).map((q) => `L${n(q[0])} ${n(q[1])}`).join("");
+    if (corners || p.length > 40) return out + p.slice(1).map((q) => `L${n(q[0])} ${n(q[1])}`).join("");
     for (let i = 0; i < p.length - 1; i++) {
       const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]];
       // never further than a third of the way to the next point, or two close together make a loop
