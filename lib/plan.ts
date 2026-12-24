@@ -1,7 +1,9 @@
 import library from "@/content/library.json";
+import words from "@/content/words.json";
 import { COURSE_FILES } from "@/content/generated";
-import type { CourseData, FieldData, GoalData, Sketch } from "@/lib/content-schema";
+import { before, type CourseData, type FieldData, type GoalData, type Sketch } from "@/lib/content-schema";
 import { COURSES, LESSONS, type Lesson } from "@/lib/courses";
+import { fill } from "@/lib/words";
 
 // The whole library as a visitor sees it: every field, every course in it with its full plan, written lessons and
 // planned ones, and the goals that lead through them. Menus, search and the feed show only what's written
@@ -32,6 +34,9 @@ export type Plan = Pick<CourseData, "slug" | "title" | "short" | "tagline" | "de
   href: string;
   field: FieldData;
   parts: PlanPart[];
+  /** the courses to take before this one, and those with everything they need, from the very beginning */
+  needs: { title: string; href: string }[];
+  path: { title: string; href: string }[];
   /** lessons written, and lessons in the plan */
   ready: number;
   total: number;
@@ -44,6 +49,8 @@ export type Plan = Pick<CourseData, "slug" | "title" | "short" | "tagline" | "de
 const FILES = COURSE_FILES as Record<string, CourseData>;
 const FIELD_LIST: readonly FieldData[] = library.fields;
 const GOAL_LIST: readonly GoalData[] = library.goals;
+
+const link = (slug: string) => ({ title: FILES[slug].title, href: `/learn/${slug}` });
 
 function build(slug: string): Plan {
   const def = FILES[slug];
@@ -69,6 +76,8 @@ function build(slug: string): Plan {
     description: def.description,
     outcomes: def.outcomes,
     start: def.start,
+    needs: (def.needs ?? []).map(link),
+    path: before(slug, FILES).map(link),
     sketch: def.sketch,
     href: `/learn/${slug}`,
     field: FIELD_LIST.find((f) => f.slug === def.field)!, // checked by checkLibrary
@@ -111,3 +120,16 @@ export function placeOf(l: Lesson) {
 
 /** The course somebody new is pointed at: the first one in content/library.json with anything written in it. */
 export const mainPlan = () => planOf(COURSES[0].slug);
+/** The subject it's in, with every course in the order to take them: what the home page opens with. */
+export const mainField = () => {
+  const { field } = mainPlan();
+  const courses = PLANS.filter((p) => p.field.slug === field.slug);
+  return { ...field, courses, ready: courses.reduce((n, p) => n + p.ready, 0) };
+};
+/** Where to go when a course is finished: the first open one that asks for it, or else the next open one in its subject. */
+export const nextCourse = (p: Plan) => {
+  const later = OPEN.slice(OPEN.indexOf(p) + 1).filter((x) => x.field.slug === p.field.slug);
+  return later.find((x) => x.needs.some((n) => n.href === p.href)) ?? later[0];
+};
+/** "8 lessons", "17 of 49 lessons ready" or "30 lessons planned": how much of a course there is */
+export const progressOf = (p: Plan) => fill(!p.open ? words.library.plan : p.ready === p.total ? words.library.all : words.library.ready, { ready: p.ready, total: p.total });

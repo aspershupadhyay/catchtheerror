@@ -3,9 +3,8 @@ import JsonLd from "@/components/JsonLd";
 import Sketch from "@/components/Sketch";
 import Link from "@/components/SmartLink";
 import copy from "@/content/words.json";
-import { GOALS, OPEN, PLANNED, type Plan } from "@/lib/plan";
+import { GOALS, OPEN, PLANNED, progressOf, type Plan } from "@/lib/plan";
 import { breadcrumbs, courseList, graph } from "@/lib/seo";
-import { fill } from "@/lib/words";
 
 // Every course there is or will be: the ones you can start, the ones that are a plan, and which to take for what.
 
@@ -28,7 +27,7 @@ const Rows = ({ plans }: { plans: readonly Plan[] }) => (
           </h3>
           <p>{p.tagline}</p>
         </div>
-        <p className="fact">{!p.open ? fill(t.plan, { total: p.total }) : p.ready === p.total ? fill(t.all, { total: p.total }) : fill(t.ready, { ready: p.ready, total: p.total })}</p>
+        <p className="fact">{progressOf(p)}</p>
       </li>
     ))}
   </ul>

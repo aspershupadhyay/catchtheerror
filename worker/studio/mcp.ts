@@ -2,7 +2,7 @@ import { ROOM } from "@/lib/drawings";
 import { checkDrawing, KINDS, LIMITS } from "@/lib/drawings/check";
 import { PENS, THINGS, type Drawing, type Drawings } from "@/lib/drawings/spec";
 import { AREAS, TERMS } from "@/lib/glossary";
-import { COVER_ARTS, LEARNS, LEVELS, OUTCOMES, PLAN_LIMITS, SKETCHES, TEMPLATE_NAMES, TITLE_MAX, TONES, checkLessonMeta } from "../../lib/content-schema";
+import { COVER_ARTS, LEARNS, LEVELS, NEEDS_MAX, OUTCOMES, PLAN_LIMITS, SKETCHES, TEMPLATE_NAMES, TITLE_MAX, TONES, checkLessonMeta } from "../../lib/content-schema";
 import { BLOCKS, LABS, TEMPLATES, houseRules, starter } from "../../lib/lesson-rules";
 import { voice } from "@/lib/voice";
 import * as content from "./content";
@@ -65,6 +65,7 @@ const courseFields = {
   field: s("The subject it belongs to: a field's slug from library_overview, like ai"),
   outcomes: strings(`What somebody can do at the end, ${OUTCOMES[0]} to ${OUTCOMES[1]} of them, each finishing "You can…" in 8 to 90 characters. Only what the lessons really teach; never promise a job.`, OUTCOMES),
   start: s("What you need to know before lesson one, 8 to 160 characters"),
+  needs: { type: "array", description: `The courses to take before this one, in order: up to ${NEEDS_MAX} slugs from library_overview. Only the ones straight before it; theirs are worked out. An empty list for a course to start with.`, maxItems: NEEDS_MAX, items: { type: "string" } },
   sketch: drawing("The drawing that stands for the course wherever it is listed"),
 };
 const coverSchema = {
@@ -351,6 +352,10 @@ const TOOLS: Tool[] = [
       for (const k of ["title", "short", "tagline", "description", "field", "start"] as const) if (typeof x[k] === "string") next[k] = x[k] as string;
       if (typeof x.sketch === "string") next.sketch = x.sketch as typeof next.sketch;
       if (Array.isArray(x.outcomes)) next.outcomes = x.outcomes as string[];
+      if (Array.isArray(x.needs)) {
+        if (x.needs.length) next.needs = x.needs as string[];
+        else delete next.needs;
+      }
       if (Array.isArray(x.parts)) next.modules = content.keepExtras(c.modules, x.parts as never);
       return content.saveCourse(env, a, slug, next, num(x.draft));
     },

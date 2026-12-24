@@ -26,6 +26,7 @@ export type CoverArt = keyof typeof COVER_ARTS;
 /** The drawings a course or one of its parts can have (lib/sketches.ts draws them). Each is the idea itself. */
 export const SKETCHES = {
   words: "a sentence and the words that could come next",
+  letters: "a short formula, and the number that goes in for its letter",
   dice: "a curve of chances with one part shaded",
   slope: "a ball on a hill, with the line that touches it",
   network: "circles in layers, wired up",
@@ -49,7 +50,7 @@ export const SKETCHES = {
 export type Sketch = keyof typeof SKETCHES;
 const SKETCH_NAMES = Object.keys(SKETCHES) as unknown as readonly Sketch[];
 
-export const LEVELS = ["Starter", "Intermediate"] as const;
+export const LEVELS = ["Starter", "Intermediate", "Advanced"] as const;
 export type Level = (typeof LEVELS)[number];
 
 export type PlannedSlot = { planned: string; question: string };
@@ -79,6 +80,8 @@ export type CourseData = {
   outcomes: string[];
   /** what you need to know before lesson one */
   start: string;
+  /** the courses to take before this one, in order: slugs. They make the path from beginner to advanced */
+  needs?: string[];
   tone: Tone;
   cover: { art: CoverArt };
   /** the drawing that stands for the course: one of lib/sketches.ts */
@@ -154,6 +157,8 @@ export const PLAN_LIMITS = { parts: 16, lessons: 16 } as const;
 export const TITLE_MAX = 34;
 /** A planned lesson has no line under it yet, so its title may say more. */
 export const PLANNED_MAX = 60;
+/** How many courses one course may ask for first. Each of those can ask for others. */
+export const NEEDS_MAX = 3;
 /** How many things a course, and a lesson, says you'll be able to do. */
 export const OUTCOMES = [3, 6] as const;
 export const LEARNS = [2, 4] as const;
@@ -170,6 +175,7 @@ export function checkCourse(v: unknown): Problems {
   if (typeof c.field !== "string" || !SLUG.test(c.field)) p.push("field must be one of the library's fields");
   list(p, c.outcomes, "what you can do at the end", OUTCOMES, [8, 90]);
   str(p, c.start, "what you need first", 8, 160);
+  if (c.needs !== undefined && (!Array.isArray(c.needs) || c.needs.length > NEEDS_MAX || c.needs.some((x) => typeof x !== "string" || !SLUG.test(x)))) p.push(`courses to take first: up to ${NEEDS_MAX} course slugs`);
   oneOf(p, c.sketch, "drawing", SKETCH_NAMES);
   oneOf(p, c.tone, "tone", TONES);
   if (!c.cover || typeof c.cover !== "object") p.push("cover is missing");
@@ -252,6 +258,20 @@ export function checkShelves(lib: LibraryData): Problems {
   return p;
 }
 
+/** Everything to take before a course, right back to the beginning, in the order to take it. */
+export function before(slug: string, courses: Record<string, unknown>, seen: string[] = [slug]): string[] {
+  const needs = (courses[slug] as CourseData | undefined)?.needs;
+  const out: string[] = [];
+  for (const n of Array.isArray(needs) ? needs : []) {
+    if (seen.includes(n)) {
+      out.push(n);
+      continue;
+    }
+    for (const x of [...before(n, courses, [...seen, n]), n]) if (!out.includes(x)) out.push(x);
+  }
+  return out;
+}
+
 /** Checks the library as a whole: every course listed exists, and every lesson a course names is written. */
 export function checkLibrary(lib: LibraryData, courses: Record<string, unknown>, lessons: Set<string>): Problems {
   const p: Problems = checkShelves(lib);
@@ -268,6 +288,10 @@ export function checkLibrary(lib: LibraryData, courses: Record<string, unknown>,
     if (c.slug !== slug) p.push(`${slug}.json says its slug is ${c.slug}`);
     for (const e of checkCourse(c)) p.push(`${slug}: ${e}`);
     if (!lib.fields?.some((f) => f.slug === c.field)) p.push(`${slug}: there's no field called "${c.field}"`);
+    for (const n of Array.isArray(c.needs) ? c.needs : []) {
+      if (!lib.courses.includes(n)) p.push(`${slug}: asks for "${n}" first, which isn't a course`);
+      else if (before(n, courses).includes(slug)) p.push(`${slug} and ${n} each ask for the other first`);
+    }
     for (const m of c.modules ?? [])
       for (const s of m.lessons ?? []) {
         if (typeof s !== "string") continue;

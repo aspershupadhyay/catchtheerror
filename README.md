@@ -114,7 +114,7 @@ Claude at `/admin/mcp`) is described in [docs/admin.md](docs/admin.md).
 
 ## Next
 
-- [ ] Part two of the AI course, then straight down (the order is in [CURRICULUM.md](CURRICULUM.md))
+- [ ] Maths for AI, part two onwards (the order is in [CURRICULUM.md](CURRICULUM.md))
 - [ ] A newsletter for new lessons (the first real server code: switch to `@opennextjs/cloudflare`; the CSP and headers
       move into the Worker)
 - [ ] Privacy-friendly, cookieless analytics (Cloudflare Web Analytics), announced on `/privacy` first

@@ -63,7 +63,7 @@ test("a lesson: exactly in the middle of the window, and it stays there in readi
 
 test("the ruler: ticks and how far you are, until you point at it. Then the names, from the top one down, and out from the bottom one up", async ({ page, isMobile }) => {
   test.skip(isMobile, "a phone has the dock");
-  for (const [path, width] of [["/learn/ai/tokens", 1180], ["/learn/ai/tokens", 1440], ["/learn/ai/derivatives", 1280], ["/learn/ai/docker-containers", 1920]] as const) {
+  for (const [path, width] of [["/learn/ai/tokens", 1180], ["/learn/ai/tokens", 1440], ["/learn/maths/derivatives", 1280], ["/learn/mlops/docker-containers", 1920]] as const) {
     const at = `${path} at ${width}`;
     await page.setViewportSize({ width, height: 800 });
     await page.goto(path);
@@ -170,7 +170,7 @@ test("a lesson's code: a line of 64 letters fits on a laptop", async ({ page, is
 });
 
 test("what a piece of code printed is under it, exactly as wide", async ({ page }) => {
-  await page.goto("/learn/ai/tensor-puzzles");
+  await page.goto("/learn/deep-learning/tensor-puzzles");
   const pairs = await page.locator(".rd-article > .code:has(+ .code-out)").evaluateAll((all) => all.map((c) => [c, c.nextElementSibling!].map((e) => ({ l: Math.round(e.getBoundingClientRect().left), r: Math.round(e.getBoundingClientRect().right) }))));
   expect(pairs.length).toBeGreaterThan(2);
   for (const [code, out] of pairs) expect(out).toEqual(code);

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
+import { courses } from "../../content/snapshot.json" with { type: "json" };
 
 // What a visit costs, in requests and in weight. Cloudflare serves files for nothing and bills for requests that run the Worker, which are the
 // studio's and Next.js's own page data (wrangler.jsonc, tests/unit/free.test.ts), so a reader's browser must never ask for either.
@@ -25,7 +26,7 @@ test("reading the site asks for nothing that runs code: not on a page, not on th
 
 test("how heavy a page may be, as it's sent", async ({ page }) => {
   const size = (f: string) => gzipSync(readFileSync(`out${f}`)).length / 1024;
-  for (const [path, html] of [["/index", 50], ["/learn/ai", 65], ["/learn/ai/derivatives", 45], ["/learn/ai/tokens", 115], ["/glossary", 80]] as const) {
+  for (const [path, html] of [["/index", 50], ["/learn/ai", 65], ["/learn/maths/derivatives", 45], ["/learn/ai/tokens", 115], ["/glossary", 80]] as const) {
     const page_ = readFileSync(`out${path}.html`, "utf8");
     expect(size(`${path}.html`), `${path}: the page`).toBeLessThan(html);
     const scripts = [...new Set([...page_.matchAll(/<script src="(\/_next\/static\/[^"]+\.js)"(?![^>]*noModule)/g)].map((m) => m[1]))];
@@ -36,18 +37,19 @@ test("how heavy a page may be, as it's sent", async ({ page }) => {
     expect(data).not.toMatch(/data-pen=\\+"/);
   }
   // most of a lesson with tools is there, and in its place, before any code runs
-  await page.goto("/learn/ai/derivatives");
+  await page.goto("/learn/maths/derivatives");
   await expect(page.locator(".rd-article .fig input").first()).toBeVisible();
 });
 
 test("a lesson is all there for a reader without scripts: words, drawings and the tools, in order", async ({ browser }) => {
   const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
-  await page.goto("/learn/ai/derivatives");
+  await page.goto("/learn/maths/derivatives");
+  const written = courses.maths.modules.flatMap((m) => m.lessons as unknown[]).filter((l) => typeof l === "string").length;
   const order = await page.locator(".rd-article > *").evaluateAll((all) => all.map((e) => e.className || e.tagName));
   expect(order.findIndex((c) => /\bslope\b/.test(c))).toBeGreaterThan(2);
   expect(order.length).toBeGreaterThan(20);
   await expect(page.locator(".rd-article .slope svg").first()).toBeVisible();
-  await expect(page.locator(".rail li a")).toHaveCount(125);
+  await expect(page.locator(".rail li a")).toHaveCount(written);
   await page.close();
 });
 

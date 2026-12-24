@@ -15,7 +15,7 @@ import copy from "@/content/words.json";
 import { courseBySlug, LESSONS, lessonBySlug, type Lesson } from "@/lib/courses";
 import { day } from "@/lib/format";
 import { TERMS } from "@/lib/glossary";
-import { placeOf } from "@/lib/plan";
+import { nextCourse, placeOf } from "@/lib/plan";
 import { railOf } from "@/lib/rail";
 import { breadcrumbs, graph, lessonData } from "@/lib/seo";
 import { fill } from "@/lib/words";
@@ -64,6 +64,7 @@ export default async function LessonPage({ params }: Props) {
   const next = c.lessons[l.index + 1];
   const prev = c.lessons[l.index - 1];
   const rail = railOf(plan);
+  const after = next ? undefined : nextCourse(plan);
   // the lesson's own glossary; a word another lesson teaches leads there
   const words = l.words.map((id) => {
     const t = TERMS.find((x) => x.id === id);
@@ -114,9 +115,12 @@ export default async function LessonPage({ params }: Props) {
               <span>{next.line}</span>
             </Link>
           ) : (
-            <Link href={c.href}>
-              <small>{t.last}</small>
-              <b>{t.course}</b>
+            <Link href={after?.href ?? c.href}>
+              <small>
+                {plan.ready === plan.total ? t.last : t.lastYet} {after ? t.nextCourse : null}
+              </small>
+              <b>{after?.title ?? t.course}</b>
+              {after ? <span>{after.tagline}</span> : null}
             </Link>
           )}
           <p>

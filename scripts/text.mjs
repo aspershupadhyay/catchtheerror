@@ -17,6 +17,7 @@ registerHooks({
 });
 const { plainLesson } = await import("../lib/markdown.ts");
 const { TERMS } = await import("../lib/glossary.ts");
+const { before } = await import("../lib/content-schema.ts");
 
 const dir = process.argv[2] ?? "out";
 const { library, courses, site, lessons, bodies, drawings } = JSON.parse(readFileSync(join(root, "content/snapshot.json"), "utf8"));
@@ -27,6 +28,15 @@ const save = (path, text) => {
 };
 const list = (items) => items.map((x) => `- ${x}`).join("\n");
 
+/** the lesson before and the lesson after, so a reader who came in the middle can go either way */
+const beside = (slug, course) => {
+  const all = course.modules.flatMap((m) => m.lessons.filter((x) => typeof x === "string"));
+  const at = all.indexOf(slug);
+  const row = (name, x) => (x ? `\n- ${name}: [${lessons[x].title}](${absolute(`/learn/${course.slug}/${x}.md`)})` : "");
+  return row("The lesson before", all[at - 1]) + row("The lesson after", all[at + 1]);
+};
+const takeFirst = (c) => before(c.slug, courses).map((x) => `[${courses[x].title}](${absolute(`/learn/${x}`)})`).join(", then ");
+
 const lessonText = (slug, course) => {
   const m = lessons[slug];
   const words = m.words.map((id) => TERMS.find((t) => t.id === id)).filter(Boolean);
@@ -36,7 +46,7 @@ const lessonText = (slug, course) => {
 
 - Page: ${absolute(`/learn/${course.slug}/${slug}`)}
 - Course: ${course.title} (${absolute(`/learn/${course.slug}`)})
-- Published ${m.published}${m.updated ? `, updated ${m.updated}` : ""} by ${site.site.name}. Free to read, about ${m.minutes} minutes.
+- Published ${m.published}${m.updated ? `, updated ${m.updated}` : ""} by ${site.site.name}. Free to read, about ${m.minutes} minutes.${beside(slug, course)}
 
 After this lesson you can:
 
@@ -62,7 +72,7 @@ for (const c of library.courses.map((slug) => courses[slug])) {
       return `### ${m.title}\n\n${m.blurb}\n\n${rows.join("\n")}`;
     })
     .join("\n\n");
-  const text = `# ${c.title}\n\n> ${c.description}\n\nBy the end, you can:\n\n${list(c.outcomes)}\n\nWhat you need first: ${c.start}\n\n## Lessons\n\n${parts}`;
+  const text = `# ${c.title}\n\n> ${c.description}\n\nBy the end, you can:\n\n${list(c.outcomes)}\n\nWhat you need first: ${c.start}${c.needs ? ` Take these courses first: ${takeFirst(c)}.` : ""}\n\n## Lessons\n\n${parts}`;
   save(`learn/${c.slug}.md`, text);
   full.push(text);
   for (const slug of written) {

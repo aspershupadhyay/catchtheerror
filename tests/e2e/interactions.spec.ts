@@ -163,7 +163,7 @@ test("footer: everywhere else to go, and the channels open in a new tab", async 
 });
 
 test("lesson kit: code tabs switch, the dial recalculates", async ({ page, isMobile }) => {
-  await page.goto("/learn/ai/softmax");
+  await page.goto("/learn/deep-learning/softmax");
 
   // code tabs, by mouse and by keyboard
   const tabs = page.getByRole("tablist", { name: "Versions of this example" });
@@ -184,7 +184,7 @@ test("lesson kit: code tabs switch, the dial recalculates", async ({ page, isMob
 });
 
 test("lesson kit: formulas are real maths, charts carry their numbers for screen readers", async ({ page }) => {
-  await page.goto("/learn/ai/softmax");
+  await page.goto("/learn/deep-learning/softmax");
   await expect(page.locator(".formula math")).toHaveCount(1);
   await expect(page.locator(".formula annotation")).toContainText("\\frac");
   const table = page.locator(".fig table");

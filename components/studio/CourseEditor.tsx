@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toneVars } from "@/lib/color";
 import {
   checkCourse,
+  NEEDS_MAX,
   OUTCOMES,
   PLAN_LIMITS,
   SKETCHES,
@@ -611,6 +612,32 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                     placeholder="Nothing. A browser is enough."
                     className="pr-16"
                   />
+                )}
+              </Row>
+              <Row label="Courses to take first" hint={`Up to ${NEEDS_MAX}, only the ones straight before it. Readers see them under the title.`}>
+                {(id, d) => (
+                  <div id={id} role="group" aria-label="Courses to take first" aria-describedby={d} className="flex flex-wrap gap-x-5 gap-y-1">
+                    {ov.courses
+                      .filter((c) => c.slug !== slug)
+                      .map((c) => {
+                        const needs = course.needs ?? [];
+                        const on = needs.includes(c.slug);
+                        return (
+                          <label key={c.slug} className="flex min-h-9 items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={on}
+                              disabled={!on && needs.length >= NEEDS_MAX}
+                              onChange={() => {
+                                const next = on ? needs.filter((x) => x !== c.slug) : [...needs, c.slug];
+                                set({ needs: next.length ? next : undefined });
+                              }}
+                            />
+                            {c.title}
+                          </label>
+                        );
+                      })}
+                  </div>
                 )}
               </Row>
             </Sheet>

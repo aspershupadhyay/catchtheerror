@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import JsonLd from "@/components/JsonLd";
 import Sketch from "@/components/Sketch";
 import Go from "@/components/site/Go";
@@ -11,6 +12,23 @@ import { breadcrumbs, courseData, graph } from "@/lib/seo";
 
 // A course: its name, one line, one button, and everything in it. A course that's still a plan has the same page; it says
 // so first, and stays out of search until there's something to read.
+
+/** a sentence about what to know first, with every open course it names leading there */
+function Named({ text, but }: { text: string; but: string }) {
+  const open = OPEN.filter((p) => p.slug !== but && text.includes(p.title));
+  if (!open.length) return text;
+  const at = new RegExp(`(${open.map((p) => p.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`);
+  return text.split(at).map((bit, i) => {
+    const p = open.find((x) => x.title === bit);
+    return p ? (
+      <Link key={i} href={p.href}>
+        {bit}
+      </Link>
+    ) : (
+      <Fragment key={i}>{bit}</Fragment>
+    );
+  });
+}
 
 type Props = { params: Promise<{ course: string }> };
 
@@ -37,6 +55,9 @@ export default async function CoursePage({ params }: Props) {
         <div>
           <h1>{plan.title}</h1>
           <p className="lead">{plan.tagline}</p>
+          <p className="first-take">
+            {t.needs} <Named text={plan.start} but={plan.slug} />
+          </p>
           {plan.open ? (
             <Go lessons={stopsOf(plan)} />
           ) : (

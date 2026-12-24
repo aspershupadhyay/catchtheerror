@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 // and what the home page downloads. Desktop project only: each test sets its own viewport.
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "sets its own viewport"));
 
-const KEY = ["/", "/learn", "/learn/ai", "/learn/web", "/learn/sql", "/learn/ai/derivatives", "/learn/ai/q-learning", "/learn/ai/tokens", "/learn/ai/softmax", "/learn/ai/prompt-injection", "/learn/ai/compounding-errors", "/learn/web/url-to-page", "/glossary", "/about", "/brand", "/privacy", "/no-such-page"];
+const KEY = ["/", "/learn", "/learn/ai", "/learn/web", "/learn/sql", "/learn/maths/derivatives", "/learn/reinforcement-learning/q-learning", "/learn/ai/tokens", "/learn/deep-learning/softmax", "/learn/ai/prompt-injection", "/learn/ai/compounding-errors", "/learn/web/url-to-page", "/glossary", "/about", "/brand", "/privacy", "/no-such-page"];
 const WIDTHS = [320, 360, 375, 390, 402, 414, 768, 820, 1024, 1280, 1440, 1920, 2560];
 
 for (const path of KEY) {
@@ -59,7 +59,7 @@ test("the home page downloads only what it shows", async ({ page }) => {
 });
 
 test("raised digits in a lesson are real superscripts", async ({ page }) => {
-  await page.goto("/learn/ai/softmax");
+  await page.goto("/learn/deep-learning/softmax");
   await expect(page.locator(".rd-article p", { hasText: "break the arithmetic" }).locator("sup")).toHaveText(["709", "88"]);
   expect(await page.locator(".rd-article").innerText()).not.toMatch(/[⁰⁴-⁹]/);
 });

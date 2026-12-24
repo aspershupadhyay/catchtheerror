@@ -8,7 +8,7 @@ the course pages and this file can't drift apart.
 
 - **A field is a subject:** AI, the web, programming, data, systems, security. Every course sits in one. A new field is
   a new entry in `content/library.json` (or the Studio's "Fields and goals"), and the site grows a section for it.
-- **A goal is a reason to be here:** work in AI, move into software, just understand it. It lists the courses that get
+- **A goal is a reason to be here:** build apps with AI, train models, move into software, just understand it. It lists the courses that get
   you there, in order. We say what you'll be able to do, never that you'll get a job.
 - **A course is a plan first.** All of its lessons are on show from the day it's planned, and every unwritten one says
   so. With no lessons written it's under "Coming next", its page tells search engines to stay away, and it isn't in the
@@ -16,8 +16,7 @@ the course pages and this file can't drift apart.
 
 ## The shape of a course
 
-- **It opens with what people came for.** The AI course starts with how a chatbot writes, not with the maths behind it. The
-  maths turns up in the parts that need it.
+- **It opens with what people came for.** How AI works starts with how a chatbot writes, not with the maths behind it.
 - **Parts are topics, named the way you'd look them up:** “Attention and transformers”, “Joining tables”. Each has one line and a
   drawing of the idea (`sketch`, one of `SKETCHES` in `lib/content-schema.ts`).
 - **Each part assumes only the ones above it.** Up to 16 parts of up to 16 lessons (`PLAN_LIMITS` in `lib/content-schema.ts`). An
@@ -58,35 +57,44 @@ A new kind is one more entry in `TEMPLATES`. Nothing else needs to change.
 
 ## The order
 
+A course says what to take before it (`needs` in its file). From those the site works out the whole path back to the beginning
+(`before` in `lib/content-schema.ts`), puts it in the structured data and in llms.txt, and checks that it never goes round in a
+circle. The home page shows the courses of the first subject in `content/library.json` in the order they're listed there.
+
 ```
-How the web works ──┬──> Security for builders
-   (start here)     └──> System design, plainly
+How AI works ──> Maths for AI ──> Machine learning
+  (no maths,        (from what     Deep learning ──> Natural language processing ──> Large language models
+   start here)      a letter is)               ├──> Computer vision
+                                               └──> Reinforcement learning
+Python from zero ──> all of the above that has code, AI engineering and MLOps
 
-Python from zero ───┬──> Build AI from scratch, once you write code in it
-                    └──> SQL and databases
-
-Git without fear
-   (any time)
+How the web works ──> Security for builders, System design
+SQL and databases, Git without fear: any time
 ```
 
-- **How the web works** comes first for most people: nearly everything else (security, system design, and much of
-  building with AI) happens over the web.
-- **Build AI from scratch** starts with no code at all. Knowing some Python helps from the second part on.
-- **Git without fear** stands alone.
-- **Security** and **System design** build on the web course; their lessons link back to it where it matters.
+- **How AI works** is the front door: what people came for, with nothing needed first. Every lesson after it has a harder one to
+  lean on.
+- **Each subject goes from its first idea to its hardest one.** Its first part assumes only what its `start` says, in words, and
+  names the courses it leans on by their titles, so the page can link them.
+- **A lesson lives in one course,** the one where somebody would look for it. Others link to it. Moving one needs its old address,
+  and the `.md` one, in `public/_redirects`. A test checks that each leads to a page in one step.
 
 ## Courses
 
 Every course, part and planned lesson is in `content/courses/`, and [/learn](https://catchtheerror.com/learn) shows all of
 them with how many are ready, so this file doesn't repeat the counts.
 
-The AI course covers what paid AI research courses cover, in our own order and our own words, and it's free.
+The AI courses cover what paid AI research courses cover, in our own order and our own words, and they're free. What each is
+missing was found by comparing it with what universities teach (Stanford's CS224N and CS231n, the contents of *Mathematics for
+Machine Learning*) and with what Google's Machine Learning Crash Course asks for first.
 
 ## Writing order
 
-1. The rest of the web course's first part (How DNS works, The padlock), then the other six it still needs.
-2. The first part of Python from zero, because two of the three goals start there.
-3. Then the course most people ask for. The AI course is written from top to bottom.
+1. **Maths for AI**, from the top. “Reading maths” is written. Then Describing numbers, and the older lessons in the later parts
+   rebuilt to the same standard as they come up.
+2. **Machine learning**, which is only a plan and is what most jobs use.
+3. **Python from zero**, because three of the four goals go through it, and **AI engineering**, starting with testing.
+4. The gaps in Deep learning, Natural language processing and Large language models. Then the web course's other seven.
 
 ## Adding a lesson
 
