@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./site";
 import library from "../../content/library.json" with { type: "json" };
 import site from "../../content/site.json" with { type: "json" };
 import snapshot from "../../content/snapshot.json" with { type: "json" };
@@ -8,13 +8,16 @@ import { fill } from "../../lib/words";
 // The home page and the courses page: what we teach, what's in it, and what's ready. Checked against the content files, so a
 // new course, part or goal needs nothing changed here.
 
-type Course = { slug: string; title: string; tagline: string; modules: { title: string; lessons: unknown[] }[] };
+type Course = { slug: string; field: string; title: string; tagline: string; modules: { title: string; lessons: unknown[] }[] };
 const courses = library.courses.map((s) => (snapshot.courses as unknown as Record<string, Course>)[s]);
 const ready = (c: Course) => c.modules.flatMap((m) => m.lessons).filter((l) => typeof l === "string").length;
 const total = (c: Course) => c.modules.flatMap((m) => m.lessons).length;
 const open = courses.filter(ready);
 const planned = courses.filter((c) => !ready(c));
-const [main, ...others] = open;
+const [main] = open;
+// the subject a newcomer starts in, and the courses open in the others
+const path = courses.filter((c) => c.field === main.field);
+const others = open.filter((c) => c.field !== main.field);
 
 test("home: says what you'll learn, and the first button is lesson one", async ({ page }) => {
   await page.goto("/");
@@ -36,14 +39,14 @@ test("home: once you've read a lesson, the button carries on from there", async 
   await expect(page).toHaveURL(new RegExp(`/${second}$`));
 });
 
-test("home: every part of the course is there and leads to its place in it", async ({ page }) => {
+test("home: every course in the main subject is there, in the order to take them", async ({ page }) => {
   await page.goto("/");
-  const parts = page.locator(".chapters > li");
-  await expect(parts).toHaveCount(main.modules.length);
-  for (const [i, m] of main.modules.entries()) {
-    await expect(parts.nth(i).getByRole("heading")).toHaveText(m.title);
-    await expect(parts.nth(i).getByRole("link")).toHaveAttribute("href", `/learn/${main.slug}#part-${i + 1}`);
-    await expect(parts.nth(i).locator(".sketch")).toBeAttached();
+  const rows = page.locator(".chapters > li");
+  await expect(rows).toHaveCount(path.length);
+  for (const [i, c] of path.entries()) {
+    await expect(rows.nth(i).getByRole("heading")).toHaveText(c.title);
+    await expect(rows.nth(i).getByRole("link")).toHaveAttribute("href", `/learn/${c.slug}`);
+    await expect(rows.nth(i).locator(".sketch")).toBeAttached();
   }
   await expect(page.locator(".courses > li")).toHaveCount(others.length);
 });

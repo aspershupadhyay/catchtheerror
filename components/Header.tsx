@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { Icon } from "@/components/Icon";
 import { Wordmark } from "@/components/Logo";
+import Link from "@/components/SmartLink";
 import Search, { useSearchShortcut } from "@/components/Search";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import { NAV, SITE } from "@/lib/site";
@@ -24,8 +24,7 @@ export default function Header() {
     addEventListener("cte:search", open);
     return () => removeEventListener("cte:search", open);
   }, [open]);
-  useEffect(() => dialog.current?.close(), [path]);
-  // pressed before this was running (lib/theme.ts): open it now. After the line above, which would close it again
+  // pressed before this was running (lib/theme.ts): open it now
   useEffect(() => {
     const d = document.documentElement.dataset;
     d.ready = "";

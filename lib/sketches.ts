@@ -22,6 +22,14 @@ const DRAW: Record<Sketch, (p: Pad) => void> = {
       p.box(88, 62 + i * 28, Number(long), 15, pen as Pen, undefined, 5);
     });
   },
+  letters: (p) => {
+    p.say("3 + 2", [104, 74], 40, "ink");
+    p.box(160, 40, 38, 44, "blue", "ink", 6);
+    p.say("d", [179, 74], 36, "blue");
+    p.arrow([179, 118], [179, 92], "ink");
+    p.say("5", [179, 142], 24, "violet");
+    p.say("= 13", [92, 134], 24, "violet");
+  },
   dice: (p) => {
     p.fill([[150, 122], ...span(150, 212, 10).map((x) => bell(x)), [212, 122]], "blue", 5.5);
     p.curve(span(18, 218, 26).map((x) => bell(x)), "ink", 2);

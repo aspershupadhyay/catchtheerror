@@ -3,6 +3,7 @@ import { box as rect, corners, hatch, line, seedOf, type Pt } from "@/lib/draw";
 import { byX, domain, num, overlapNote, pct, type Score } from "@/lib/mdx/kit";
 import { roomFor } from "@/lib/mdx/room";
 import { Fig, PointAt, SrTable } from "./Fig";
+import { Open } from "./Open";
 import { along, Key, PENS, Plot } from "./Plot";
 
 // Charts drawn at build time: no chart library in the browser, and nothing to download but the page. Each carries the same
@@ -157,6 +158,7 @@ export function DataTable({ cols, rows, bar, mark, total, caption, credit }: { c
   const cell = (v: string | number, j: number) => (typeof v === "number" ? num(v, Number.isInteger(v) ? 0 : 2) : v);
   return (
     <figure className="fig">
+      <Open says={typeof caption === "string" ? caption : cols.join(", ")} />
       <div className="sums" tabIndex={0} role="region" aria-label={typeof caption === "string" ? caption : "Table"}>
         <table>
           <thead>

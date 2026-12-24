@@ -251,6 +251,7 @@ export type CourseInput = {
   description: string;
   outcomes: string[];
   start: string;
+  needs?: string[];
   sketch: CourseData["sketch"];
   tone: CourseData["tone"];
   art: CourseData["cover"]["art"];
@@ -277,6 +278,7 @@ export async function createCourse(env: Env, actor: Actor, i: CourseInput) {
     description: i.description,
     outcomes: i.outcomes,
     start: i.start,
+    ...(i.needs?.length ? { needs: i.needs } : {}),
     tone: i.tone,
     cover: { art: i.art },
     sketch: i.sketch,
@@ -331,6 +333,7 @@ function describeCourseChange(a: CourseData, b: CourseData) {
   for (const k of ["title", "short", "tagline", "description", "field", "start", "sketch", "tone"] as const) if (a[k] !== b[k]) out.push(`${k}: "${a[k]}" → "${b[k]}"`);
   if (a.cover.art !== b.cover.art) out.push(`cover: ${a.cover.art} → ${b.cover.art}`);
   if (JSON.stringify(a.outcomes) !== JSON.stringify(b.outcomes)) out.push(`what you can do at the end: ${b.outcomes.join("; ")}`);
+  if (JSON.stringify(a.needs ?? []) !== JSON.stringify(b.needs ?? [])) out.push(`courses to take first: ${b.needs?.join(", ") || "none"}`);
   const count = (c: CourseData) => `${c.modules.length} parts, ${c.modules.reduce((n, m) => n + m.lessons.length, 0)} lessons`;
   if (JSON.stringify(a.modules) !== JSON.stringify(b.modules)) out.push(`plan: ${count(a)} → ${count(b)}`);
   return out.length ? `Changes ${b.title}:\n${out.map((x) => `- ${x}`).join("\n")}` : `No visible change to ${b.title}.`;
@@ -364,10 +367,19 @@ export async function deleteCourse(env: Env, actor: Actor, slug: string, draft?:
   const library = { ...s.library, goals, courses: s.library.courses.filter((x) => x !== slug) };
   const courses = { ...s.courses };
   delete courses[slug];
+  // and no other course goes on asking for it first
+  const files: Record<string, string | null> = { [`content/courses/${slug}.json`]: null, "content/library.json": json(library) };
+  for (const [k, x] of Object.entries(courses)) {
+    if (!x.needs?.includes(slug)) continue;
+    const { needs, ...rest } = x;
+    const left = needs.filter((n) => n !== slug);
+    courses[k] = left.length ? { ...x, needs: left } : rest;
+    files[`content/courses/${k}.json`] = json(courses[k]);
+  }
   return save(
     env,
     actor,
-    { kind: "remove", slug, draft, title: `Remove course: ${c.title}`, summary: `Takes "${c.title}" out of the library. Its written lessons stay in content/lessons and can be moved to another course.`, files: { [`content/courses/${slug}.json`]: null, "content/library.json": json(library) } },
+    { kind: "remove", slug, draft, title: `Remove course: ${c.title}`, summary: `Takes "${c.title}" out of the library. Its written lessons stay in content/lessons and can be moved to another course.`, files },
     { ...s, library, courses },
   );
 }

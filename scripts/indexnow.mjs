@@ -4,8 +4,11 @@
 //
 // The key isn't a secret: it's served at /<key>.txt to show that whoever sends this list also runs the site.
 //
-//   node scripts/indexnow.mjs [out] [--all]     --all sends every page, whenever it changed
-import { readdirSync, readFileSync } from "node:fs";
+//   node scripts/indexnow.mjs [out] [--all] [--before=old-sitemap.xml]
+//
+// --all sends every page, whenever it changed. --before takes the sitemap from before the deploy, and also sends the
+// addresses that weren't in it and the ones that are gone from it: a page that moved is new here and a redirect there.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const args = process.argv.slice(2);
@@ -17,7 +20,13 @@ const key = file.slice(0, -4);
 // the last two days, so a page dated in one time zone and shipped in another isn't missed
 const since = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
 const pages = [...readFileSync(join(out, "sitemap.xml"), "utf8").matchAll(/<url>\s*<loc>([^<]+)<\/loc>(?:\s*<lastmod>([^<]+)<\/lastmod>)?/g)];
-const urlList = pages.filter(([, , day]) => args.includes("--all") || (day && day.slice(0, 10) >= since)).map(([, url]) => url);
+const before = args.find((a) => a.startsWith("--before="))?.slice(9);
+const were = new Set(before && existsSync(before) ? [...readFileSync(before, "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url) : []);
+const are = new Set(pages.map(([, url]) => url));
+const urlList = [
+  ...pages.filter(([, url, day]) => args.includes("--all") || (day && day.slice(0, 10) >= since) || (were.size && !were.has(url))).map(([, url]) => url),
+  ...[...were].filter((url) => !are.has(url)),
+];
 
 if (!urlList.length) console.log("indexnow: nothing has changed");
 else {

@@ -1,5 +1,6 @@
 // catchtheerror.com on Cloudflare Workers: static files (Next's out/), served from the edge, plus the studio.
-// Almost every request is a static file and never runs code; run_worker_first lists the paths that do (worker/index.ts).
+// Nothing a reader asks for runs code. Cloudflare serves files for nothing, any number of them, and bills for requests that run the Worker,
+// so run_worker_first is the studio's paths and no others (worker/index.ts). tests/unit/free.test.ts fails if a public page matches one.
 // `npm run deploy` (or .github/workflows/deploy.yml on main) builds and ships it.
 //
 // Secrets are never in this file. Set them once with `npx wrangler secret put NAME` (docs/admin.md, "Setting up"):
@@ -13,10 +14,10 @@
   "main": "./worker/index.ts",
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/*$*", "/*__next.*", "/admin/api/*", "/admin/oauth/*", "/admin/mcp", "/admin/mcp/*", "/.well-known/oauth-*"],
+    "run_worker_first": ["/admin/*$*", "/admin/*__next.*", "/admin/api/*", "/admin/oauth/*", "/admin/mcp", "/admin/mcp/*", "/.well-known/oauth-*"],
     "directory": "./out",
-    // a file that isn't there goes to worker/site.ts, which sends the 404 page and tells browsers not to keep it
-    "not_found_handling": "none",
+    // a file that isn't there gets the 404 page, as a file: scanners ask for thousands of these
+    "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash"
   },
   // the studio's people, sessions and activity log: one SQLite database inside a Durable Object

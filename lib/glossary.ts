@@ -3,7 +3,7 @@ import rows from "@/content/glossary.json" with { type: "json" };
 // The glossary: one plain sentence for each word, then a second if it needs it. The words are content (content/glossary.json),
 // so the Studio and the MCP server can add them along with the lesson that needs them. `lesson` is the lesson that teaches the
 // idea properly, when there is one.
-export const AREAS = ["AI", "Web", "General"] as const;
+export const AREAS = ["AI", "Maths", "Web", "General"] as const;
 export type TermRow = { term: string; area: (typeof AREAS)[number]; def: string; also?: string; lesson?: string };
 export type Term = TermRow & { id: string };
 

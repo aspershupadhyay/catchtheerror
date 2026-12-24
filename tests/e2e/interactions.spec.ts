@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./site";
 import snapshot from "../../content/snapshot.json" with { type: "json" };
 import copy from "../../content/words.json" with { type: "json" };
 import plan from "../../content/courses/ai.json" with { type: "json" };
@@ -28,6 +28,13 @@ test("search: a press before the page's code has arrived isn't lost", async ({ p
   await expect(page.getByRole("combobox", { name: "Search" })).toBeVisible();
   // and it offers something before anybody types
   await expect(page.getByRole("option")).toHaveCount(5);
+  // the same for its key
+  if (isMobile) return;
+  await page.goto("/learn", { waitUntil: "commit" });
+  await expect(page.locator("h1")).toBeVisible();
+  await page.keyboard.press("/");
+  expect(await page.locator("dialog[open]").count()).toBe(0);
+  await expect(page.getByRole("combobox", { name: "Search" })).toBeVisible();
 });
 
 test("search: Escape closes it and nothing is found for nonsense", async ({ page, isMobile }) => {
@@ -156,7 +163,7 @@ test("footer: everywhere else to go, and the channels open in a new tab", async 
 });
 
 test("lesson kit: code tabs switch, the dial recalculates", async ({ page, isMobile }) => {
-  await page.goto("/learn/ai/softmax");
+  await page.goto("/learn/deep-learning/softmax");
 
   // code tabs, by mouse and by keyboard
   const tabs = page.getByRole("tablist", { name: "Versions of this example" });
@@ -177,7 +184,7 @@ test("lesson kit: code tabs switch, the dial recalculates", async ({ page, isMob
 });
 
 test("lesson kit: formulas are real maths, charts carry their numbers for screen readers", async ({ page }) => {
-  await page.goto("/learn/ai/softmax");
+  await page.goto("/learn/deep-learning/softmax");
   await expect(page.locator(".formula math")).toHaveCount(1);
   await expect(page.locator(".formula annotation")).toContainText("\\frac");
   const table = page.locator(".fig table");

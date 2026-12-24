@@ -6,13 +6,13 @@ import { serveSite } from "./site";
 
 export { StudioStore } from "./studio/store";
 
-// The Worker in front of catchtheerror.com. Almost every request is a static file and never runs this code
-// (wrangler.jsonc, assets.run_worker_first lists the exceptions). What does run:
+// The Worker in front of catchtheerror.com. Every page a reader opens is a static file and never runs this code
+// (wrangler.jsonc, assets.run_worker_first lists what does):
 // - /admin/api/*        the studio's API (worker/studio/api.ts)
 // - /admin/mcp          the MCP server for Claude, behind OAuth (worker/studio/mcp.ts)
 // - /admin/oauth/*      OAuth: authorize (a signed-in person approves), token and client registration
 // - /.well-known/oauth-* discovery documents for MCP clients
-// - Next.js data files (__next.*, or any path with a "$")  see worker/site.ts
+// - the studio's own Next.js data files (/admin/…__next.*)  see worker/site.ts
 
 const site = {
   async fetch(req: Request, env: Env) {

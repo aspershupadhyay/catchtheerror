@@ -221,11 +221,25 @@ describe("content operations (against a fake GitHub)", () => {
     await expect(content.updateLibrary(env, owner, { fields: fields.filter((f) => f.slug !== "ai") })).rejects.toThrow(/breaks the library/);
   });
 
+  it("says which courses come first, and won't let two wait for each other", async () => {
+    await content.saveCourse(env, owner, "sql", { ...snapshot.courses.sql, needs: ["python"] } as never);
+    expect(JSON.parse(written(gh)["content/courses/sql.json"]!).needs).toEqual(["python"]);
+    await expect(content.saveCourse(env, owner, "maths", { ...snapshot.courses.maths, needs: ["deep-learning"] } as never)).rejects.toThrow(/breaks the library/);
+    await expect(content.saveCourse(env, owner, "sql", { ...snapshot.courses.sql, needs: ["no-such-course"] } as never)).rejects.toThrow(/breaks the library/);
+  });
+
   it("takes a removed course out of the goals it was in", async () => {
     await content.deleteCourse(env, owner, "sql");
     const lib = JSON.parse(written(gh)["content/library.json"]!);
     expect(lib.courses).not.toContain("sql");
     for (const g of lib.goals) expect(g.courses).not.toContain("sql");
+  });
+
+  it("and out of the courses that asked for it first", async () => {
+    await content.deleteCourse(env, owner, "python");
+    const files = written(gh);
+    expect(JSON.parse(files["content/courses/deep-learning.json"]!).needs).toEqual(["maths"]);
+    expect(JSON.parse(files["content/courses/mlops.json"]!).needs).toBeUndefined();
   });
 
   it("refuses a change that would break the library", async () => {

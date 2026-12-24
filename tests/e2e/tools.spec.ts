@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator } from "./site";
 import copy from "../../content/words.json" with { type: "json" };
 import { bodies, courses } from "../../content/snapshot.json" with { type: "json" };
 

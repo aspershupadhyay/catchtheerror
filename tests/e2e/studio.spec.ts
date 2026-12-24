@@ -298,9 +298,17 @@ test.describe("the studio", () => {
       await expect(page.locator("h1, textarea").first()).toBeVisible();
       const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`)).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      // not innerWidth: on a phone that grows with a page that's too wide, and taps land in the wrong place
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     });
   }
+});
+
+test("the keys that open the site's search are only letters in the studio", async ({ page }) => {
+  await page.goto("/admin/sign-in");
+  const box = page.locator("input").first();
+  await box.pressSequentially("a/b k");
+  await expect(box).toHaveValue("a/b k");
 });
 
 test("sign-in pages pass the accessibility rules", async ({ page }) => {

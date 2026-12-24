@@ -140,9 +140,9 @@ We're the source. The page doesn't quote people or list references, so everythin
 
 ## The small AI
 
-The AI course is about one small AI that writes dinosaur names, and it gets better from part to part. When a lesson can use
-it without a second example getting in the way, use it: `dinosaurs.txt` has the 1,280 names (one a line, lower case, at `/lessons/dinosaurs.txt`). Every score in the
-course is measured the same way, so they can be compared:
+One small AI that writes dinosaur names runs through the AI courses, and it gets better from Deep learning to Large language models. When a lesson can use
+it without a second example getting in the way, use it: `dinosaurs.txt` has the 1,280 names (one a line, lower case, at `/lessons/dinosaurs.txt`). Every score in
+them is measured the same way, so they can be compared:
 
 ```python
 names = open("dinosaurs.txt").read().split()

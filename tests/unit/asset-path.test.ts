@@ -21,13 +21,13 @@ describe("assetPath", () => {
 describe("serveSite", () => {
   const year = "public, max-age=31536000, immutable";
   const files: Record<string, string> = { "/404": "<h1>That page doesn't exist.</h1>", "/_next/static/chunks/a.css": "a{}" };
-  // Cloudflare's asset server: public/_headers goes by the name, whether or not the file is there
+  // Cloudflare's asset server: public/_headers goes by the name, whether or not the file is there, and a file that isn't gets the 404 page
   const env = {
     ASSETS: {
       fetch: async (r: Request) => {
         const { pathname } = new URL(r.url);
         const headers = new Headers({ "Cache-Control": pathname.startsWith("/_next/static/") ? year : "public, max-age=0", "X-Frame-Options": "DENY" });
-        return new Response(files[pathname] ?? null, { status: pathname in files ? 200 : 404, headers });
+        return new Response(files[pathname] ?? files["/404"], { status: pathname in files ? 200 : 404, headers });
       },
     },
   } as unknown as Env;

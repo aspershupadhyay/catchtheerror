@@ -10,7 +10,8 @@ import { COURSES, LESSONS } from "@/lib/courses";
 import { BLOCKS, LABS, RETIRED, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
 import type { Drawings } from "@/lib/drawings/spec";
 import { plainLesson, SAY } from "@/lib/markdown";
-import { FIELDS, GOALS, OPEN, PLANNED, PLANS, TOTALS } from "@/lib/plan";
+import { before } from "@/lib/content-schema";
+import { FIELDS, GOALS, nextCourse, OPEN, PLANNED, planOf, PLANS, TOTALS } from "@/lib/plan";
 import { courseData, courseList, lessonData } from "@/lib/seo";
 import { absolute } from "@/lib/site";
 import { useMDXComponents } from "@/mdx-components";
@@ -36,6 +37,24 @@ describe("the library", () => {
   it("leads every goal somewhere", () => {
     for (const g of GOALS) expect(g.courses.length, g.slug).toBeGreaterThan(0);
   });
+  it("says what to take first, back to a course that needs nothing", () => {
+    for (const p of PLANS) {
+      expect(p.path.map((c) => c.href), p.slug).not.toContain(p.href);
+      for (const n of p.needs) expect(p.path, p.slug).toContainEqual(n);
+      // in order: nothing on the way asks for something that comes after it
+      for (const [i, c] of p.path.entries()) for (const n of planOf(c.href.split("/")[2]).needs) expect(p.path.slice(0, i), `${p.slug}: ${c.title}`).toContainEqual(n);
+    }
+    // and two courses can't each wait for the other
+    const loop = { a: { needs: ["b"] }, b: { needs: ["a"] } };
+    expect(before("b", loop)).toContain("a");
+    expect(before("a", loop)).toContain("a");
+  });
+  it("leads from the end of a course to another open one in its subject, and only forwards", () => {
+    for (const p of OPEN) {
+      const next = nextCourse(p);
+      if (next) expect([next.open, next.field.slug, OPEN.indexOf(next) > OPEN.indexOf(p)], p.slug).toEqual([true, p.field.slug, true]);
+    }
+  });
   it("numbers a course's lessons straight through its parts", () => {
     for (const p of PLANS) {
       let from = 1;
@@ -44,6 +63,25 @@ describe("the library", () => {
         from += part.lessons.length;
       }
       expect(from - 1).toBe(p.total);
+    }
+  });
+});
+
+describe("old addresses", () => {
+  const rules = readFileSync("public/_redirects", "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split(/\s+/));
+  const pages = new Set(sitemap().map((x) => new URL(x.url).pathname));
+  it("lead straight to a page that's there, in one step", () => {
+    expect(rules.length).toBeLessThan(2000); // the most Cloudflare takes
+    const from = new Set(rules.map(([a]) => a));
+    expect(from.size).toBe(rules.length);
+    // it counts every rule after one with a * as another of those, takes 100, and drops the rest without a word
+    const star = rules.findIndex(([a]) => a.includes("*"));
+    expect(star < 0 ? 0 : rules.length - star).toBeLessThan(20);
+    for (const [a, b, code] of rules) {
+      expect(code, a).toBe("301");
+      expect(pages.has(b.replace(/\.md$/, "")), `${a} → ${b}`).toBe(true);
+      expect(from.has(b), `${b} moves on again`).toBe(false);
+      expect(pages.has(a), `${a} is a page`).toBe(false);
     }
   });
 });

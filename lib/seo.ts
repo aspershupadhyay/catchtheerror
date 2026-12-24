@@ -1,5 +1,6 @@
 import type { Lesson } from "@/lib/courses";
 import { isoDay } from "@/lib/format";
+import { TERMS } from "@/lib/glossary";
 import { OPEN, planOf, type Plan } from "@/lib/plan";
 import { absolute, CHANNELS, SITE } from "@/lib/site";
 
@@ -62,7 +63,7 @@ export const courseData = (p: Plan) =>
         ...course(p),
         about: p.field.title,
         teaches: p.outcomes,
-        coursePrerequisites: p.start,
+        coursePrerequisites: [p.start, ...p.needs.map((c) => ({ "@type": "Course", name: c.title, url: absolute(c.href) }))],
         hasPart: p.parts.flatMap((l) => l.lessons.flatMap((x) => (x.href ? [{ "@type": "LearningResource", "@id": absolute(`${x.href}#lesson`), name: x.title, description: x.question, url: absolute(x.href) }] : []))),
       }
     : { "@type": "WebPage", "@id": absolute(`${p.href}#page`), name: p.title, description: p.description, url: absolute(p.href), publisher: org };
@@ -82,12 +83,15 @@ export const lessonData = (l: Lesson) => ({
   author: org,
   publisher: org,
   learningResourceType: "Lesson",
-  educationalLevel: l.level === "Starter" ? "Beginner" : "Intermediate",
+  educationalLevel: l.level === "Starter" ? "Beginner" : l.level,
   timeRequired: `PT${l.minutes}M`,
   teaches: l.learn,
   about: { "@type": "Thing", name: planOf(l.course.slug).field.title },
   ...FREE,
-  isPartOf: { "@id": absolute(`${l.course.href}#course`) },
+  isPartOf: { "@type": "Course", "@id": absolute(`${l.course.href}#course`), name: l.course.title, url: absolute(l.course.href) },
+  position: l.index + 1,
+  // the words it explains, which is what people and assistants look things up by
+  keywords: l.words.map((id) => TERMS.find((t) => t.id === id)?.term ?? id),
   encoding: { "@type": "MediaObject", encodingFormat: "text/markdown", contentUrl: absolute(`${l.href}.md`) },
 });
 

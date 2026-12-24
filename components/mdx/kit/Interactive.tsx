@@ -10,10 +10,6 @@ import { Dial } from "./parts";
 
 /* ------------------------------------------------------------------------------------------- step-through */
 
-export function Step({ children }: { title: string; children: ReactNode }) {
-  return <>{children}</>;
-}
-
 /** A process one step at a time. The numbers along the top are the steps, and any of them can be opened. */
 export function Steps({ children, label = "Step by step" }: { children: ReactNode; label?: string }) {
   const steps = Children.toArray(children).filter(isValidElement) as React.ReactElement<{ title: string; children: ReactNode }>[];

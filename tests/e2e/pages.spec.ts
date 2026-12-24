@@ -27,7 +27,7 @@ for (const path of PATHS) {
     expect(csp).toContain("script-src 'self' 'sha256-");
     expect(csp).toContain("default-src 'self'");
 
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, "sideways scroll").toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
   });

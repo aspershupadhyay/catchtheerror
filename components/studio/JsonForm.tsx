@@ -36,7 +36,7 @@ function Node({ path, value, onChange, readOnly, choices, depth = 0 }: { path: s
   const locked = readOnly || options === "locked";
   if (typeof value === "string")
     return (
-      <label className="grid gap-1.5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-4">
+      <label className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-4">
         <span className="label pt-3">{label}</span>
         {Array.isArray(options) ? (
           <Select value={value} disabled={locked} onChange={(e) => onChange(e.target.value)}>
@@ -56,7 +56,7 @@ function Node({ path, value, onChange, readOnly, choices, depth = 0 }: { path: s
     );
   if (typeof value === "number")
     return (
-      <label className="grid gap-1.5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-4">
+      <label className="grid grid-cols-[minmax(0,1fr)] gap-1.5 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-4">
         <span className="label">{label}</span>
         <Input type="number" value={value} disabled={locked} onChange={(e) => onChange(Number(e.target.value))} className="w-32" />
       </label>
@@ -70,7 +70,7 @@ function Node({ path, value, onChange, readOnly, choices, depth = 0 }: { path: s
     );
   if (Array.isArray(value))
     return (
-      <fieldset className="space-y-3">
+      <fieldset className="min-w-0 space-y-3">
         {depth > 0 ? <legend className="label text-ink">{label}</legend> : null}
         <ol className={typeof value[0] === "object" ? "space-y-8" : "space-y-2.5"}>
           {value.map((item, i) => (
@@ -100,7 +100,7 @@ function Node({ path, value, onChange, readOnly, choices, depth = 0 }: { path: s
     );
   if (value && typeof value === "object")
     return (
-      <fieldset className={depth === 0 ? "space-y-4" : "space-y-3"}>
+      <fieldset className={`min-w-0 ${depth === 0 ? "space-y-4" : "space-y-3"}`}>
         {depth > 0 && !/^\d+$/.test(key) ? <legend className="label text-ink">{label}</legend> : null}
         {Object.entries(value).map(([k, v]) => (
           <Node key={k} path={`${path}.${k}`} value={v} readOnly={readOnly} choices={choices} depth={depth + 1} onChange={(nv) => onChange({ ...value, [k]: nv })} />

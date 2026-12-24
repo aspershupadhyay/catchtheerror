@@ -1,11 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./site";
 import { courses, lessons } from "../../content/snapshot.json" with { type: "json" };
 
 // The lesson page (components/reader): the title and then the lesson, the three layouts, the bar that stays while you read, the
 // settings, the section arrows, the part of the course beside it, the ruler, the definitions, the saved choices, the sounds,
 // and no footer.
 
-const LESSON = "/learn/ai/softmax";
+const LESSON = "/learn/deep-learning/softmax";
+const COURSE = LESSON.split("/")[2] as keyof typeof courses;
 const reader = (page: Page) => page.locator(".rd");
 /** the bar with the settings on it: along the top of the sheet on a wide window, over the title on a small one */
 const barOf = (page: Page, isMobile: boolean) => page.locator(isMobile ? ".rd-bar" : ".rd-top");
@@ -20,15 +21,15 @@ test("reader: the title, one line, and then the lesson's own first words", async
   // every lesson says when it was last put right
   await expect(page.locator(".rd-end")).toContainText(/Updated \d+ \w+ 20\d\d\./);
   await (isMobile ? head : page.locator(".rd-top-c")).getByRole("link").click();
-  await expect(page).toHaveURL(/\/learn\/ai#part-\d+$/);
+  await expect(page).toHaveURL(/\/learn\/deep-learning#part-\d+$/);
 });
 
 // A picture opens the same way wherever it is: the lesson's own, a drawing in the text, a chart, or one you can play with.
 for (const [what, path, which] of [
   ["an older lesson's picture", LESSON, ".rd-fig"],
   ["a drawing in the text", "/learn/ai/tokens", ".rd-article > .drawing"],
-  ["a chart", "/learn/ai/activation-functions", ".rd-article .fig.opens"],
-  ["a chart you can play with", "/learn/ai/derivatives", ".rd-article .fig.plays"],
+  ["a chart", "/learn/deep-learning/activation-functions", ".rd-article .fig:not(:has(button:not(.open), input))"],
+  ["a chart you can play with", "/learn/maths/derivatives", ".rd-article .fig:has(input)"],
 ] as const)
   test(`reader: ${what} opens large over a blurred page, its words are typed under it, and it goes back`, async ({ page }) => {
     await page.goto(path);
@@ -63,8 +64,8 @@ for (const [what, path, which] of [
   });
 
 test("reader: a chart you can play with still plays when it's open, and comes back the way you left it", async ({ page }) => {
-  await page.goto("/learn/ai/derivatives");
-  const chart = page.locator(".rd-article .fig.plays").first();
+  await page.goto("/learn/maths/derivatives");
+  const chart = page.locator(".rd-article .fig:has(input)").first();
   await expect(chart).toBeVisible();
   // from the drawing itself, not only from the corner
   await chart.locator(".plot, svg").last().click({ position: { x: 40, y: 40 } });
@@ -94,9 +95,9 @@ test("reader: Escape closes one thing at a time: the picture, and then reading m
 });
 
 test("reader: a chart you can play with is all on the sheet when it's open", async ({ page, isMobile }) => {
-  for (const path of ["/learn/ai/derivatives", "/learn/ai/convolutions", "/learn/ai/learning-rate", "/learn/ai/embeddings"]) {
+  for (const path of ["/learn/maths/derivatives", "/learn/computer-vision/convolutions", "/learn/deep-learning/learning-rate", "/learn/nlp/embeddings"]) {
     await page.goto(path);
-    await page.locator(".rd-article .fig.plays button.open").first().click();
+    await page.locator(".rd-article .fig:has(button:not(.open), input) button.open").first().click();
     await page.waitForTimeout(600);
     const over = await page.locator(".rd-open").evaluate((s) => [s.scrollHeight - s.clientHeight, s.scrollWidth - s.clientWidth]);
     // a long one on a phone may still have to be scrolled, but never sideways
@@ -108,9 +109,9 @@ test("reader: a chart you can play with is all on the sheet when it's open", asy
 });
 
 test("reader: every picture, chart and drawing in a lesson can be opened", async ({ page }) => {
-  for (const path of ["/learn/ai/tokens", "/learn/ai/derivatives", "/learn/ai/convolutions", "/learn/ai/tensor-puzzles", "/learn/ai/attention"]) {
+  for (const path of ["/learn/ai/tokens", "/learn/maths/derivatives", "/learn/computer-vision/convolutions", "/learn/deep-learning/tensor-puzzles", "/learn/nlp/attention"]) {
     await page.goto(path);
-    await expect(page.locator(".rd-article .fig:is(.opens, .plays)").first()).toBeAttached({ timeout: 8000 }).catch(() => null);
+    await expect(page.locator(".rd-article .fig").first()).toBeAttached({ timeout: 8000 }).catch(() => null);
     const shut = await page.locator(".drawing, .rd-fig, .rd-article .fig").evaluateAll((all) => all.filter((f) => !f.parentElement!.closest(".fig") && !f.querySelector("button.open")).map((f) => f.className));
     expect(shut, path).toEqual([]);
     // and each says which one it opens
@@ -134,7 +135,7 @@ test("reader: the lesson's own words are at its end, each with its meaning", asy
   await expect(words.locator("dt")).toHaveCount(lessons.softmax.words.length);
   for (const d of await words.locator("dd").allTextContents()) expect(d.length).toBeGreaterThan(20);
   // a word's number in the text is its place in that list, in any lesson
-  for (const path of [LESSON, "/learn/ai/tokens", "/learn/ai/mixture-of-experts"]) {
+  for (const path of [LESSON, "/learn/ai/tokens", "/learn/llms/mixture-of-experts"]) {
     await page.goto(path);
     const list = (await words.locator("dt").allTextContents()).map((x) => x.trim());
     const text = await page.locator(".rd-article dfn[data-n]").evaluateAll((all) => all.map((e) => [(e as HTMLElement).dataset.n, (e as HTMLElement).dataset.t]));
@@ -150,7 +151,7 @@ test("reader: the lesson's own words are at its end, each with its meaning", asy
 });
 
 test("reader: a problem to work out keeps its answer to itself until you ask", async ({ page }) => {
-  await page.goto("/learn/ai/derivatives");
+  await page.goto("/learn/maths/derivatives");
   const first = page.locator(".try").first();
   await expect(first.locator("details > div")).toBeHidden();
   await first.getByText("Show the answer").click();
@@ -239,7 +240,7 @@ test("reader: the three layouts", async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".rd-ruler")).toBeHidden();
   await expect(page.locator(".rd-bar .rd-menu")).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
@@ -390,7 +391,7 @@ test("reader: sound off is off, even in a browser that won't let a page save any
     });
   });
   const notes = await countNotes(page);
-  await page.goto("/learn/ai/tensor-puzzles");
+  await page.goto("/learn/deep-learning/tensor-puzzles");
   const bar = barOf(page, isMobile);
   await bar.getByRole("button", { name: "Settings" }).click();
   await bar.getByRole("button", { name: "Mute sounds" }).click();
@@ -401,7 +402,7 @@ test("reader: sound off is off, even in a browser that won't let a page save any
 
 test("reader: nothing makes a sound until something is tapped, and never for a scroll", async ({ page }) => {
   const notes = await countNotes(page);
-  await page.goto("/learn/ai/derivatives");
+  await page.goto("/learn/maths/derivatives");
   await page.mouse.click(5, 5);
   await page.evaluate(async () => {
     for (let y = 0; y < 2400; y += 400) {
@@ -410,7 +411,7 @@ test("reader: nothing makes a sound until something is tapped, and never for a s
     }
   });
   expect(await notes()).toBe(0);
-  await page.goto("/learn/ai/tensor-puzzles");
+  await page.goto("/learn/deep-learning/tensor-puzzles");
   const button = page.locator(".rd-article .fig button:not(.open)").first();
   await button.click();
   expect(await notes()).toBeGreaterThan(0);
@@ -421,7 +422,7 @@ test("reader: the course beside a lesson is every part and every lesson, with th
   if (isMobile) await page.locator(".rd-bar .rd-menu").click();
   const rail = page.getByRole("navigation", { name: "Course" });
   await expect(rail).toBeVisible();
-  const parts = courses.ai.modules;
+  const parts: { title: string; lessons: unknown[] }[] = courses[COURSE].modules;
   await expect(rail.locator("p")).toHaveText(parts.map((m, i) => `${i + 1}. ${m.title}`));
   await expect(rail.locator("li")).toHaveCount(parts.reduce((n, m) => n + m.lessons.length, 0));
   await expect(rail.locator('[aria-current="page"]')).toHaveText(lessons.softmax.title);
@@ -437,12 +438,12 @@ test("reader: the course beside a lesson is every part and every lesson, with th
     expect(box.h, `"${box.name}" on a line or two`).toBeLessThan(80);
   }
   await rail.getByRole("link", { name: "Loss", exact: true }).click();
-  await expect(page).toHaveURL(/\/learn\/ai\/loss$/);
+  await expect(page).toHaveURL(new RegExp(`/learn/${COURSE}/loss$`));
   await expect(reader(page)).not.toHaveClass(/\bmenu\b/);
 });
 
 test("reader: a lesson near the end of a course opens with its own part of the list in view", async ({ page, isMobile }) => {
-  await page.goto("/learn/ai/kubernetes");
+  await page.goto("/learn/mlops/kubernetes");
   if (isMobile) await page.locator(".rd-bar .rd-menu").click();
   const here = page.locator('.rail [aria-current="page"]');
   // clear of where the list fades out, at the bottom and at the top
@@ -509,15 +510,16 @@ test("reader: the settings gear opens reading mode, sound and text size, and the
 
 test("reader: the arrows on the bar go to the lessons before and after", async ({ page, isMobile }) => {
   test.skip(isMobile, "a phone's bar has room for the title");
-  const list = courses.ai.modules.flatMap((m) => m.lessons as string[]);
+  // the written ones: a planned lesson is stepped over
+  const list = courses[COURSE].modules.flatMap((m) => m.lessons as unknown[]).filter((l) => typeof l === "string");
   const at = list.indexOf("softmax");
   await page.goto(LESSON);
   await page.locator(".rd-top").getByRole("link", { name: /^Next lesson: / }).click();
-  await expect(page).toHaveURL(new RegExp(`/learn/ai/${list[at + 1]}$`));
+  await expect(page).toHaveURL(new RegExp(`/learn/${COURSE}/${list[at + 1]}$`));
   await page.locator(".rd-top").getByRole("link", { name: `Previous lesson: ${lessons.softmax.title}` }).click();
   await expect(page).toHaveURL(new RegExp(`${LESSON}$`));
   // the first lesson has nothing before it
-  await page.goto(`/learn/ai/${list[0]}`);
+  await page.goto(`/learn/${COURSE}/${list[0]}`);
   await expect(page.locator(".rd-top").getByRole("link", { name: /^Previous lesson/ })).toHaveCount(0);
 });
 

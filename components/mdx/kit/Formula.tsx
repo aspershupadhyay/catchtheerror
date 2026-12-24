@@ -1,5 +1,7 @@
 import temml from "temml";
 import type { ReactNode } from "react";
+import Once from "@/components/Once";
+import { keep } from "@/lib/once";
 
 // Maths, typeset at build time as MathML: the browser draws it, screen readers read it, nothing ships to run.
 // Write TeX in `tex`; wrap a part in \class{k1}{…}, \class{k2}{…} or \class{k3}{…} to colour it, and give `keys` the
@@ -27,7 +29,7 @@ export function tex(src: string, display: boolean) {
 export function Formula({ tex: src, keys = [], caption }: { tex: string; keys?: ReactNode[]; caption?: ReactNode }) {
   return (
     <figure className="formula kit-figure">
-      <div tabIndex={0} className="overflow-x-auto py-1 text-center text-ink" dangerouslySetInnerHTML={{ __html: tex(src, true) }} />
+      <Once k={keep(tex(src, true))} tabIndex={0} className="overflow-x-auto py-1 text-center text-ink" />
       {keys.length ? (
         <ul className="mt-5 grid gap-3 [&>li]:mt-0! border-t border-line pt-4 text-sm leading-relaxed text-ink-2 sm:grid-cols-2 sm:gap-6">
           {keys.map((k, i) => (
@@ -45,5 +47,5 @@ export function Formula({ tex: src, keys = [], caption }: { tex: string; keys?: 
 
 /** Maths inside a sentence: <M tex="e^{z}" />. */
 export function M({ tex: src }: { tex: string }) {
-  return <span className="whitespace-nowrap" dangerouslySetInnerHTML={{ __html: tex(src, false) }} />;
+  return <Once as="span" k={keep(tex(src, false))} className="whitespace-nowrap" />;
 }

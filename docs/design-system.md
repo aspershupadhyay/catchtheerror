@@ -165,7 +165,7 @@ drawings in Excalifont.
   minutes on a lesson you've read.
 - **A lesson** (`app/(reader)/…/page.tsx`): the part it's in, the title, one line, its picture, and then the lesson. It ends with
   its own words explained, the next lesson, and who to tell about a mistake.
-- **Glossary, About, Logo, 404** (`app/(site)/`, `app/not-found.tsx`): a word or a promise on the left, what it means on the right.
+- **Glossary, About, Logo, 404** (`app/(site)/`, `app/global-not-found.tsx`): a word or a promise on the left, what it means on the right.
 
 ## The lesson page
 
@@ -224,7 +224,7 @@ plain text in `SAY` (`lib/markdown.ts`).
 
 - **Links:** import `Link` from `components/SmartLink.tsx`, not `next/link`. It loads a page on hover, focus or touch, not
   when the link scrolls into view. The menu bar is the one exception, so its pages open at once.
-- **Italics** cost a 100KB font. The home page uses none; a browser test checks it.
+- **Italics** cost a font of their own (21KB). The home page uses none; a browser test checks it.
 - **The game** loads after the page's words, and only on the pages that play it.
 - **The home page's sharing picture** is a photograph of the real first screen: `node scripts/og-home.mjs`.
 - **Raised digits** (e⁷⁰⁹, pⁿ) are typed as they are and set as superscripts by `lib/mdx/raised.mjs`, because Newsreader

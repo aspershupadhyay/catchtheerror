@@ -34,9 +34,11 @@ export function useDone() {
     sync();
     window.addEventListener(EVENT, sync);
     window.addEventListener("storage", sync);
+    window.addEventListener("pageshow", sync); // back to a page the browser had kept: it may have been a lesson ago
     return () => {
       window.removeEventListener(EVENT, sync);
       window.removeEventListener("storage", sync);
+      window.removeEventListener("pageshow", sync);
     };
   }, []);
   return done;

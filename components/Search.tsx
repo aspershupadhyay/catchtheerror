@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { search, type SearchEntry, type SearchKind } from "@/lib/search-core";
@@ -34,7 +33,6 @@ export function useSearchShortcut(open: () => void) {
 }
 
 export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogElement | null> }) {
-  const router = useRouter();
   const [index, setIndex] = useState<SearchEntry[] | null>(null);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -63,7 +61,7 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
 
   const go = (e: SearchEntry) => {
     dialog.current?.close();
-    router.push(e.href);
+    location.assign(e.href);
   };
 
   const onKey = (e: React.KeyboardEvent) => {
