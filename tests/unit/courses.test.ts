@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { COURSE_FILES } from "@/content/generated";
 import { COURSES, LESSONS } from "@/lib/courses";
 import { PLANNED_MAX, TITLE_MAX, type CourseData } from "@/lib/content-schema";
-import { TERMS, termsFile, withTerms, type TermRow } from "@/lib/glossary";
+import { checkTerm, TERMS, termsFile, withTerms, type TermRow } from "@/lib/glossary";
 
 // The library's rules (CURRICULUM.md and the house rules), checked on every build. If a lesson or a plan breaks one,
 // this fails before anything ships.
@@ -69,6 +69,10 @@ describe("lessons", () => {
 });
 
 describe("glossary", () => {
+  it("every word in the file is one the checker would let in", () => {
+    expect((JSON.parse(readFileSync("content/glossary.json", "utf8")) as TermRow[]).flatMap(checkTerm)).toEqual([]);
+    expect(checkTerm({ term: "K-nearest neighbours", area: "AI", def: "To sort something new, find the examples most like it.", also: ["KNN"] as unknown as string })).toHaveLength(1);
+  });
   it("a new word changes one line of the file, and leaves every other as it was", () => {
     const file = readFileSync("content/glossary.json", "utf8");
     const rows = JSON.parse(file) as TermRow[];
