@@ -1,0 +1,146 @@
+export const meta = {
+  slug: "testing-your-search",
+  title: "Testing your search",
+  line: "Checking whether the right page was found, before you blame the model.",
+  picture: "Two columns of bars. Search by words finds the right page first 14 times out of 26. After three small changes it’s 26 out of 26.",
+  words: ["recall-at-k", "mean-reciprocal-rank", "test-set"],
+  seo: "How to test RAG retrieval: recall@k and MRR by hand",
+  description: "Was the right page among the first three? Work out recall and MRR by hand, then take a real search from 14 to 26 out of 26 by finding out what goes wrong.",
+  question: "How do you evaluate retrieval in a RAG system?",
+  answer:
+    "Collect questions and note which page holds the answer to each. Run your search on them and count how often the right page is first, and how often it’s among the first three. Look at every miss. If the right page wasn’t found, no model can answer correctly, so repair the search first.",
+  learn: [
+    "tell a search mistake from a writing mistake",
+    "work out recall and MRR by hand",
+    "read the misses and repair the cause",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "sage", title: "26 of 26", kicker: "testing your search" },
+};
+
+**Testing your search** means checking one thing before all others: whether the right page was found at all. If it wasn’t, the best model in the world can only make something up.
+
+Most people do it the other way round. The answer’s wrong, so they change the instructions, then the model, then the instructions again. Very often neither was to blame. You’ll learn to tell the two apart in a minute, work out two numbers by hand, and then watch a search go from 14 right out of 26 to all 26.
+
+<Drawing name="hero" />
+
+## Which of the two was it?
+
+A waiter brings the wrong dish. Perhaps they got the order wrong, and perhaps the kitchen did. If you don’t know which, you’ll shout at the wrong person.
+
+<Drawing name="two" />
+
+It’s the same here. If the wrong page came out of the search, repair the search. If the right page was there and the answer’s wrong all the same, it’s the model or [its instructions](/learn/ai-engineering/writing-instructions). So look at **what was found** first. [A trace](/learn/ai-engineering/tracing) shows you that.
+
+## Questions with the page beside them
+
+You need questions for which you know the right page. Our [test set](/lessons/shop/questions.csv) has 30, and 26 of them have an answer on one of the pages. With those you can work out two numbers.
+
+**<Term id="recall-at-k">Recall at 3</Term>**: how often is the right page among the first three? It’s the one that counts most, because you’ll give the model those three.
+
+**<Term id="mean-reciprocal-rank">Mean reciprocal rank</Term>**, or MRR: how high up is it? First place counts 1, second a half, third a third.
+
+<Drawing name="mrr" />
+
+## Mark the search by words
+
+```python file=marks.py mark=11-14
+import csv
+
+from search import keyword_search
+
+with open("shop/questions.csv", encoding="utf8") as file:
+    asked = [row for row in csv.DictReader(file) if row["page"]]
+
+def marks(search, k=3):
+    places = []
+    for row in asked:
+        found = [name for name, _ in search(row["question"], k=13)]
+        places.append(found.index(row["page"]) + 1
+                      if row["page"] in found else None)
+    first = sum(place == 1 for place in places)
+    top = sum(place is not None and place <= k for place in places)
+    mrr = sum(1 / place for place in places if place) / len(places)
+    return first, top, mrr, places
+
+first, top, mrr, places = marks(keyword_search)
+print(f"right page first: {first} of {len(asked)}")
+print(f"in the top three: {top} of {len(asked)}")
+print(f"MRR: {mrr:.2f}")
+for row, place in zip(asked, places):
+    if place is None or place > 3:
+        print(f"  place {place}: {row['question']}")
+```
+
+```output
+right page first: 14 of 26
+in the top three: 21 of 26
+MRR: 0.68
+  place None: Is the shop open at Christmas?
+  place 6: I’ve just moved. Can my parcel go to the new flat?
+  place 4: My son gets a rash from sheep’s wool. What can he wear?
+  place 5: When will it be here? I live in Canada.
+  place None: Can I reach somebody on Saturday?
+```
+
+(It uses [`search.py`](/lessons/shop-helper/search.py).) 21 of 26 in the top three, so for five customers there’s nothing that the model could do. And below the numbers is what you really wanted to know: **which** five. *Christmas*, *moved*, *a rash*, *Canada*, *Saturday*. Those are everyday words that aren’t on the pages. That’s what search by meaning is for.
+
+## Read the misses
+
+Put `meaning_search` in there, and it’s 21 in first place, and all 26 in the top three. Titles on the pieces bring it [to 24](/learn/ai-engineering/chunking). What’s going on with the rest? These were the five misses with whole pages.
+
+<Drawing name="miss" />
+
+Four of the five went to the same page. It’s called *Returns (2024)*, it’s out of date, and it says 14 days where the shop now gives 30. It’s short and all about returns, so it wins every time.
+
+We could have tried a bigger model for the search. Instead we threw the page out. Now it’s 25 of 26, and with the titles on the pieces all 26.
+
+That happens all the time. The search does what it should, and **what it searches is a mess**. No number would have told us that, but reading five misses did.
+
+## Where AI uses it
+
+Every team that lets a model answer from its own files needs these numbers, and few have them. If somebody asks you in an interview how you’d improve such a system, begin like this: “First I’d look at whether the right page gets found.”
+
+Big search engines work with the same measures, only with millions of questions, and they also watch which result people click on.
+
+## Where it goes wrong
+
+The questions come from the pages. If you write them with the page in front of you, you use its words, and every search looks brilliant. Take real questions from customers, or have somebody write them who doesn’t know the pages.
+
+There’s more than one right page. If two pages both answer it, note both, and count it if either is found.
+
+26 of 26 isn’t the end. It means that your test has nothing left to teach you. Collect harder questions, such as ones that need two pages.
+
+And too much is found. If you give the model ten pages “to be on the safe side”, recall goes up and [the answers get worse](/learn/ai-engineering/context-engineering). Three good ones are better.
+
+The right page is on the table now. That leaves the model, and an answer that has to be right.
+
+## Your turn
+
+<Try>
+Five questions. The right page is in places 1, 1, 3, not found, not found. What are the recall at 3 and the MRR?
+
+<Answer>
+Among the first three it’s 3 of 5, so the recall is **60%**. The MRR is (1 + 1 + ⅓ + 0 + 0) ÷ 5 = **0.47**.
+</Answer>
+</Try>
+
+<Try>
+Search A has a recall at 3 of 90% and an MRR of 0.60. Search B has 80% and 0.78. You give the model three pages each time. Which one do you take?
+
+<Answer>
+Probably **A**. The model gets to see the right page more often, and it’s not so important whether that one is first or third. If you only ever pass on **one** page, B is better.
+</Answer>
+</Try>
+
+<Try>
+The helper told a customer that lamps are repaired for ten years. On the page it says five, and the trace shows that the page was found, in first place. What do you change?
+
+<Answer>
+**Not the search.** The model had the right page and wrote something else. Make the instructions stricter (“use only what’s on the pages”), have it [quote the sentence](/learn/ai-engineering/answers-with-sources), or check the number with code, and add the question to your tests.
+</Answer>
+</Try>

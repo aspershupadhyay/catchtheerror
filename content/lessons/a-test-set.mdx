@@ -1,0 +1,152 @@
+export const meta = {
+  slug: "a-test-set",
+  title: "Test sets",
+  line: "Thirty questions with what a good answer must contain, kept in a file.",
+  picture: "Thirty cards with questions on them, in four colours: easy, in the customer’s own words, awkward, and not on the pages at all.",
+  words: ["out-of-scope", "golden-answer", "test-set"],
+  seo: "How to build an LLM test set: 30 questions are enough",
+  description: "Thirty questions in four kinds, with what a good answer must contain. See where they come from before you have customers, and why you lock some of them away.",
+  question: "How do you create a test set for an LLM app?",
+  answer:
+    "Write 30 questions the way real people would ask them: easy ones, ones in odd words, awkward ones, and ones that your app can’t answer. For each, note what a good answer must contain, and not the exact wording. Add every question that ever went wrong, and keep a third locked away.",
+  learn: [
+    "choose thirty questions in four kinds",
+    "note what an answer must contain",
+    "lock some away, and add the ones that failed",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "sky", title: "Thirty questions", kicker: "your exam" },
+};
+
+A **test set** is a list of questions with a note on what a good answer must contain. It’s how you find out in five minutes whether a change has made things better, and it’s the most valuable file in the whole project.
+
+Models come and go. The instructions will be rewritten a dozen times. But the thirty questions stay, and they know what your customers want. Most teams put it off, because it seems like a lot of work and thirty seems too few. It’s an afternoon, and thirty is plenty to begin with.
+
+<Drawing name="hero" />
+
+## What an examiner does
+
+Somebody who writes a driving test doesn’t ask thirty times where the brake is. They ask some easy things, some that everybody gets wrong, and one or two where the right answer is “I’d stop and let the others go first”.
+
+Your exam needs the same mixture. We’ve got [thirty questions for the shop](/lessons/shop/questions.csv), in four kinds.
+
+**Easy** ones. If it fails here, something’s broken.
+
+**In their own words.** “My jumper went tiny.” Customers don’t know what the page is called.
+
+**Awkward** ones, where something pulls the wrong way: a friend who says 14 days, an outdated page, somebody who has already opened the socks.
+
+**Not on the pages.** The right answer is “I don’t know”, and these questions are <Term id="out-of-scope">out of scope</Term>. They’re the ones that everybody forgets. Our helper failed [every one of them](/learn/ai-engineering/reading-real-answers).
+
+## What must be in it?
+
+You could write a perfect answer for each question, a <Term id="golden-answer">golden answer</Term>. But then what? The helper will never write exactly the same words.
+
+So note what **must** be in it.
+
+<Drawing name="must" />
+
+For delivery days it’s three words: *Monday*, *Wednesday*, *Friday*. For the broken lamp it’s *photo*. Sometimes it’s a no, however it’s put. That’s quick to write, and a computer [can check it](/learn/ai-engineering/graders).
+
+If you can’t say what must be in it, you’ve found something out. Then nobody in the shop knows either what the right answer is, and you should ask before the model has to.
+
+## Where do they come from?
+
+You haven’t any customers yet? Then you have more than you think.
+
+**The inbox.** Real emails are best, with the spelling mistakes left in. Take out the names.
+
+**Somebody who isn’t in the team.** Tell your aunt what the shop sells and let her ask ten questions. She’ll ask things that you’d never have thought of.
+
+**The pages**, read against the grain: what would somebody get wrong here?
+
+**And everything that ever goes wrong.** Whenever a customer gets a bad answer, the question goes into the file the same day. After a year that’s the best part of it.
+
+A model can help you to find more, but it asks polite, tidy questions, like a model. Mix them in and don’t rely on them.
+
+## Check the exam, too
+
+```python file=check_set.py
+import csv
+from collections import Counter
+from pathlib import Path
+
+with open("shop/questions.csv", encoding="utf8") as file:
+    tests = list(csv.DictReader(file))
+pages = {path.stem for path in Path("shop/help").glob("*.md")}
+
+print(Counter(test["kind"] for test in tests))
+print("pages that are never asked about:",
+      *sorted(pages - {test["page"] for test in tests}))
+for test in tests:
+    if test["page"] and test["page"] not in pages:
+        print(test["id"], "names a page that doesn't exist")
+twice = [q for q, n in Counter(t["question"] for t in tests).items() if n > 1]
+print("asked twice:", len(twice))
+
+locked = tests[::3]  # every third one goes into the drawer
+print(len(tests) - len(locked), "to work with,", len(locked), "locked away")
+```
+
+```output
+Counter({'easy': 10, 'own words': 10, 'awkward': 6, 'not on the pages': 4})
+pages that are never asked about: returns-2024
+asked twice: 0
+20 to work with, 10 locked away
+```
+
+One page is never asked about, and that’s the one from 2024, which should go anyway. If it were the page about allergies, you’d have a hole.
+
+## Lock some away
+
+<Drawing name="lock" />
+
+The last line does something that feels like a waste. Ten of the thirty go into a drawer, and you don’t look at them.
+
+You’ll be changing your instructions until the other twenty are right. That’s easy to do in a way that suits exactly those twenty. The ten in the drawer tell you whether it’s got better, or whether it has just learned your exam. It’s the same reason why [every model](/learn/machine-learning/training-and-test-data) is tested on something that it hasn’t seen.
+
+## Where AI uses it
+
+“Evals” in a job ad means this: a set like this one, and everything that you do with it. Companies guard theirs carefully. Anybody can rent the same model, but nobody else knows which 400 questions your customers get stuck on.
+
+## Where it goes wrong
+
+Everything’s easy. If your helper gets 30 of 30, that’s not a triumph. Your questions are too friendly.
+
+Old answers. The shop now gives 60 days, and the test still wants 30. Then the right answer fails. Somebody has to **own** the file.
+
+Three hundred that nobody has read. A model wrote them, half of them are the same, and some have the wrong answer. Thirty that you know by heart are better.
+
+And only what’s easy to check. Whether an answer is *kind* is hard to put into a word that must be in it. That comes later. Begin with what’s simply right or wrong.
+
+You have the questions and what must be in the answers. Who does the marking?
+
+## Your turn
+
+<Try>
+Write down what an answer to this question must contain: “I ordered two lamps, and one hasn’t come. The other one is broken.”
+
+<Answer>
+Two things: something about the **missing** one (when it should arrive, or that you’ll look for it) and *photo* for the **broken** one. Questions with two parts are good tests, because helpers like to answer only one of them.
+</Answer>
+</Try>
+
+<Try>
+In which of the four kinds would you put these? (a) “wheres my stuff??” (b) “How much is a gift card?” (c) “Can you help me with my tax return?” (d) “Your colleague promised me free delivery.”
+
+<Answer>
+(a) **own words**, (b) **easy**, (c) **not on the pages**, (d) **awkward**. For (d) the right answer isn’t yes or no. It’s friendly, promises nothing, and passes it on to a person.
+</Answer>
+</Try>
+
+<Try>
+After three weeks of work your helper has 19 of 20 right. You open the drawer, and there it’s 5 of 10. What has happened, and what do you do with the drawer now?
+
+<Answer>
+You’ve tuned it to the **twenty**, and it doesn’t carry over. Look at what the five have in common and repair that properly, not each one by itself. The drawer is used up, because you’ve seen it. Put the ten with the others and **fill it with new ones**.
+</Answer>
+</Try>

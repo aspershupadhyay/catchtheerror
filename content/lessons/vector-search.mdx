@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "vector-search",
+  title: "Vector search",
+  line: "Finding the right page by what it means, even if it doesn’t share a word with the question.",
+  picture: "A map of the shop’s help pages. The question “My sweater shrank” lies right next to the page about washing wool.",
+  words: ["embedding", "vector-database", "approximate-search", "vector-search"],
+  seo: "Vector search for RAG: embeddings in thirty lines of Python",
+  description: "“Is the shop open at Christmas?” finds the opening hours, though neither word is on the page. Build it in thirty lines, and see when you need a vector database.",
+  question: "How does vector search work?",
+  answer:
+    "A small model turns each page into a list of numbers, so that texts with a similar meaning get similar lists. The question gets a list too, and the pages whose lists are closest to it are the results. For a few thousand pages a file and a loop are enough. A vector database is for millions.",
+  learn: [
+    "turn pages into vectors, once",
+    "find the closest three in Python",
+    "decide whether you need a database",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "network", tone: "sky", title: "By its meaning", kicker: "search, the new way" },
+};
+
+**Vector search** finds text by what it means. The question and the page don’t need to have a single word in common.
+
+[Search by words](/learn/ai-engineering/keyword-search) gave up on “Is the shop open at Christmas?”, because the page says “closed from 24 December”. For you that’s obviously the same subject. So how do you get a program to see that? You’ll build it in thirty lines, with a small model on your own computer, and find out why you probably don’t need the database that everybody tells you to get.
+
+<Drawing name="hero" />
+
+## Shelves, not letters
+
+In a good library, the books aren’t sorted by their titles. *Knitting for beginners* stands next to *The sheep and its wool*. If you’ve found one, you only need to look to the left and right.
+
+A small model can do that with text. You give it a page, and it gives you a place on a map: a list of 768 numbers, an <Term id="embedding">embedding</Term>. Texts that mean something similar end up [close to each other](/learn/nlp/embeddings). The question gets a place as well, and then you look for the nearest pages.
+
+## Thirty lines
+
+```python file=meaning.py run=no mark=11,15-18,27-29
+import json
+from pathlib import Path
+
+from openai import OpenAI
+from search import pages
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+
+def vectors(texts):
+    answer = client.embeddings.create(model="embeddinggemma", input=texts)
+    return [item.embedding for item in answer.data]
+
+saved = Path("pages.json")
+if not saved.exists():  # only once, and again when a page changes
+    table = dict(zip(pages, vectors(list(pages.values()))))
+    saved.write_text(json.dumps(table))
+table = json.loads(saved.read_text())
+
+def closeness(a, b):  # the cosine: 1 is the same direction
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / (sum(x * x for x in a) * sum(y * y for y in b)) ** 0.5
+
+def meaning_search(question, k=3):
+    [wanted] = vectors([question])
+    found = sorted(((closeness(wanted, v), name)
+                    for name, v in table.items()), reverse=True)
+    return [(name, round(score, 2)) for score, name in found[:k]]
+```
+
+It uses [`search.py`](/lessons/shop-helper/search.py) for reading the pages. Before you start it, fetch the small model with `ollama pull embeddinggemma`.
+
+The first time, it works out the place of each page and **saves it**. That’s the slow part, and it’s done once. After that only the question needs a place, and the rest is comparing numbers. Three questions and a product number:
+
+```output
+Is the shop open at Christmas?
+   [('opening-hours', 0.49), ('returns-2024', 0.35), ('changing-an-order', 0.31)]
+My sweater shrank
+   [('washing-wool', 0.42), ('pilling', 0.39), ('washing-cotton', 0.31)]
+Can I reach somebody on Saturday?
+   [('opening-hours', 0.3), ('changing-an-order', 0.27), ('returns-2024', 0.25)]
+L02
+   [('pilling', 0.26), ('washing-cotton', 0.25), ('washing-wool', 0.23)]
+```
+
+## What each of them can do
+
+<Drawing name="both" />
+
+It has never read that Christmas is on 25 December in our pages. It knows it from the texts that it was trained on, and so the opening hours are closest.
+
+And then there’s *L02*. That’s our black reading lamp, and a customer who has the box in front of them types just that. To this search it’s a noise without any meaning, and it answers with a page about little balls on jumpers. **There’s always a nearest page**, even if nothing fits.
+
+## Can you draw a line?
+
+It’s tempting to say: below 0.4 it’s not a match, so the helper says “I don’t know”. We tried that with our [30 test questions](/learn/ai-engineering/a-test-set).
+
+<Drawing name="line" />
+
+Above 0.46 every question had an answer on our pages. Below it there’s a mixture. “Do your jumpers come in green?” gets 0.45, and no page says anything about it. “Can I reach somebody on Saturday?” gets 0.30, and it found the right page. So a low number is a reason to be careful, and not a reason to say no. Let the model read what was found, and [allow it to say that it doesn’t know](/learn/ai-engineering/answers-with-sources).
+
+## How good is it really?
+
+One nice example proves nothing. 26 of the 30 questions have an answer on our pages. By words, the right page came first **14 times**. By meaning it was **21 times**, and always among the first three.
+
+The last five are interesting, and they’re what the next lessons are about.
+
+## Do you need a vector database?
+
+<Drawing name="size" />
+
+A loop in Python compares a question with 13 pages at once, and with 100,000 pieces in well under a second if you let `numpy` do the sums. A database is good for other reasons long before that: it doesn’t forget anything when the program stops, and it can answer “only from this year’s pages”. The one you already have can probably do it. PostgreSQL has an extension called `pgvector`, and there’s one for SQLite.
+
+A <Term id="vector-database">vector database</Term> with an index is for millions. It no longer compares with everything, but only looks where the nearest ones are likely to be, which is <Term id="approximate-search">approximate search</Term>. That’s fast, and now and then it misses the best one without telling you.
+
+## Where AI uses it
+
+“More like this” in a shop, songs for a rainy evening, a photo that’s found with a sentence, and nearly every chatbot that answers from a company’s files: they all look for the nearest list of numbers.
+
+## Where it goes wrong
+
+Two models, one table. If you change to a better model for the embeddings, **all** pages need new places. The old numbers and the new ones belong to different maps.
+
+The page has changed, and its place hasn’t. Work it out again as soon as somebody edits a page.
+
+Yes and no are neighbours. “You can send it back” and “You can’t send it back” mean almost the same to such a model, since they’re about the same thing. The search finds the subject. The answer has to be read.
+
+And it finds what it’s been given. Four of our five misses went to the same page, the return rules from 2024 that nobody had deleted.
+
+The pages of our shop are short. What do you do with a manual of 200 pages?
+
+## Your turn
+
+<Try>
+Each number in a vector takes 4 bytes. How much memory do 1 million pieces of text need, with 768 numbers each?
+
+<Answer>
+768 × 4 = 3,072 bytes for one, and for a million about **3 GB**. That still fits into the memory of an ordinary laptop.
+</Answer>
+</Try>
+
+<Try>
+Would you search by words or by meaning? (a) “error 0x80070057”, (b) “I feel cold all the time in my flat”, (c) “Heron”, (d) “Which of your lamps is good for my eyes?”
+
+<Answer>
+(a) and (c) **by words**: they’re codes and names, and it has to be exactly those. (b) and (d) **by meaning**: a blanket and a reading lamp would help, and neither page contains the customer’s words.
+</Answer>
+</Try>
+
+<Try>
+Your search returns three pages with 0.31, 0.30 and 0.29. Another question gives 0.62, 0.35 and 0.33. What would you do differently in the two cases?
+
+<Answer>
+In the second there’s a **clear winner**, so take that page. In the first, nothing stands out, so **be careful**: perhaps no page fits. Give the model all three, and make sure that it may say “I don’t know”. (And even 0.62 only means that the subject is right. Our outdated page got 0.62 as well.)
+</Answer>
+</Try>

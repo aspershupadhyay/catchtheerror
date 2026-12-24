@@ -1,0 +1,150 @@
+export const meta = {
+  slug: "reading-real-answers",
+  title: "Error analysis",
+  line: "Reading thirty answers with a pencil, and counting what goes wrong.",
+  picture: "Thirty answers sorted into five piles. The highest pile is called “made up”.",
+  words: ["failure-mode", "hallucination", "error-analysis"],
+  seo: "LLM error analysis: read 30 answers and count the piles",
+  description: "Thirty real answers, read one by one. The model invents an email address and four restaurants. Sort the mistakes into piles, and start with the biggest.",
+  question: "What is error analysis for LLM apps?",
+  answer:
+    "You read 30 to 50 real answers yourself, write down in your own words the first thing that’s wrong with each, sort the notes into piles and count them. The biggest pile is what you repair first. It takes an afternoon, and it tells you more than any ready-made score.",
+  learn: [
+    "write notes that lead somewhere",
+    "sort them into piles and count",
+    "choose what to repair first",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "rose", title: "Thirty answers", kicker: "and a pencil" },
+};
+
+**Error analysis** means sitting down with thirty real answers and a pencil. It’s the least glamorous job in this course, and the one that people who are good at this always do first.
+
+There are tools that give you a score, from 0 to 1, for “helpfulness”. A 0.73 has never told anybody what to do next. You’ll read what our helper really wrote to thirty customers, see what kinds of mistakes it makes, and know in the end exactly where to begin. Some of them are very funny. One is dangerous.
+
+<Drawing name="hero" />
+
+## Like a teacher with a pile of tests
+
+A teacher comes home with thirty tests. They don’t start with the average mark. They read, and after the tenth they say: “Half the class has mixed up *their* and *there*.” Now they know what tomorrow’s lesson will be about.
+
+Our first helper has a single line of instructions, “You are a helpful assistant for the online shop Lamp & Wool”, and all thirteen help pages. The model is a small one, Qwen3.5 with 0.8 billion parameters. You can read [all thirty answers](/lessons/shop/answers.csv) yourself, and I’d really do that before you go on.
+
+## Write down the first thing that’s wrong
+
+<Drawing name="notes" />
+
+For each answer, write **one short note in your own words**. Not “inaccurate”, but “invents an email address”. You want to be able to see the mistake again when you read the note next week.
+
+One note is enough. If the beginning is wrong, the rest usually follows from it, and thirty answers with five notes each will only make you tired.
+
+And don’t think up the kinds of mistakes beforehand. If you begin with a list like *tone, accuracy, completeness*, you’ll find tone, accuracy and completeness. You wouldn’t have found that it recommends alpaca to a child who can’t wear wool.
+
+<Drawing name="order" />
+
+## Now sort them
+
+When you’ve read them all, put notes together that need **the same repair**. Each pile is then one <Term id="failure-mode">way of failing</Term>. That’s how you know that two of them belong in one pile. We ended up with five, and [here are our notes](/lessons/shop/notes.csv).
+
+```python file=piles.py
+import csv
+from collections import Counter
+
+with open("shop/notes.csv", encoding="utf8") as file:
+    notes = list(csv.DictReader(file))
+
+piles = Counter(row["pile"] for row in notes)
+for pile, count in piles.most_common():
+    print(f"{pile:14}{count:3}  {'#' * count}")
+
+print()
+for row in notes:
+    if row["pile"] == piles.most_common(1)[0][0]:
+        print(row["id"], row["note"])
+```
+
+```output
+made up        11  ###########
+good            7  #######
+read it wrong   5  #####
+too long        5  #####
+old page        2  ##
+
+q02 “8 euros per item”, and dearer outside Europe
+q03 free from “100 items”
+q14 talks about a broken lamp
+q15 recommends alpaca and polyester
+q16 “write to us at [your email address]”
+q18 invents an email address
+q24 no refund, and how to get one
+q27 invents a website
+q28 says no. It can’t know that
+q29 invents four restaurants
+q30 says no. It can’t know that
+```
+
+Seven good ones out of thirty. If you’d only tried it out with two or three questions, you might have caught those.
+
+## What do the piles tell you?
+
+**Made up**, 11 times. An email address, a website, four restaurants, a discount. It also said that there are no green jumpers, although our pages don’t say anything about colours. They’re all the same mistake: it never says *“I don’t know”*. That’s a <Term id="hallucination">hallucination</Term>, and there’s a known cure. Nobody has told it that it’s allowed to.
+
+**Read it wrong**, 5 times. The page says 6 to 8 days for Canada, and it takes the number from the line below. A small model does that. A bigger one does it less.
+
+**Too long**, 5 times. The answer’s right, somewhere on page two.
+
+**Old page**, only twice, and it takes a minute to put right.
+
+So on Monday you don’t look for a better model. You write [better instructions](/learn/ai-engineering/writing-instructions), because they could deal with the biggest pile and the third one together. Then you read thirty again.
+
+## The one that matters most
+
+Counting isn’t everything. The alpaca is one answer in thirty, and it could put a child in hospital. So ask of every pile: how **often**, and how **bad**? Something that’s rare and dangerous comes before something that’s frequent and annoying.
+
+## Where AI uses it
+
+In job ads for this work you’ll read “evals”, and the people behind them all say the same: look at your data. Teams that make good helpers keep a fixed hour for it every week, with somebody at the table who really knows the subject. In a hospital that’s a nurse, and not the programmer.
+
+Later you’ll automate much of this. But a machine can only count what somebody has first **seen**.
+
+## Where it goes wrong
+
+A model does the reading. “Sort these mistakes for me” gives you tidy piles with reasonable names, and nobody in the team has read an answer. Do the first hundred yourself.
+
+Only the bad ones are read. If you only look at complaints, you don’t see what customers never notice, such as a wrong number that sounds right.
+
+You’re reading your own questions. Real customers write “???” and “it doesnt work”. As soon as you’ve got real ones, use those.
+
+And it stays a list. If nothing changes after two hours, they were wasted. Every pile gets a name, a next step and a date.
+
+You’ve read them once. You won’t want to do that by hand after every change. So how do you keep what you’ve found?
+
+## Your turn
+
+<Try>
+Which note is of more use, and why? (a) “Bad answer, tone not good.” (b) “Says ‘as an AI’ and doesn’t answer the question about the hole.”
+
+<Answer>
+**(b).** You can see the answer in front of you and know what to repair. With (a) you’d have to read it again next week, and somebody else wouldn’t know what you meant.
+</Answer>
+</Try>
+
+<Try>
+Read answer q24 in the [file](/lessons/shop/answers.csv). A customer wants a refund for little balls after two months. What’s wrong, and in which pile would you put it?
+
+<Answer>
+It says that there’s no refund, and then explains step by step how to apply for one, with an email address that doesn’t exist. We put it into **made up**. You may choose another one. What matters is that you’d repair it in the same way as the others there.
+</Answer>
+</Try>
+
+<Try>
+In 40 answers you find 18 that are too long, 6 with wrong numbers and 1 that reads out another customer’s address. In what order do you repair them?
+
+<Answer>
+First the **address**, even though it’s only one, because it breaks a promise and perhaps the law. Then probably the **wrong numbers**. The length is the biggest pile and quick to deal with, so you can do that in between.
+</Answer>
+</Try>

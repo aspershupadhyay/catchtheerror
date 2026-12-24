@@ -1,0 +1,150 @@
+export const meta = {
+  slug: "graders",
+  title: "Graders",
+  line: "Small programs that mark an answer as pass or fail, and don’t get tired.",
+  picture: "Thirty answers go through four gates: something missing, too long, an invented address, talks like a machine. Five get through, and later 24.",
+  words: ["grader", "false-pass", "regular-expression"],
+  seo: "LLM graders: check answers with code, and know the limits",
+  description: "Four checks in thirty lines mark sixty real answers in no time. Then we read all sixty one by one, and see what a line of code can’t see.",
+  question: "How do you grade LLM outputs automatically?",
+  answer:
+    "Begin with plain code: does the answer contain the right number, is it short enough, does it have an address you never gave it, does it fit the form? Each check says pass or fail, and why. It’s quick, free and always the same. But it can’t tell whether a sentence says the opposite, so keep reading a sample.",
+  learn: [
+    "turn a note into a check",
+    "count for each kind, not just a total",
+    "measure what your checks miss",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sage", title: "Pass or fail", kicker: "graders in code" },
+};
+
+A **grader** marks an answer as pass or fail. The best one to begin with is a few lines of ordinary code, since it’s quick, costs nothing, and gives the same mark on Friday evening as on Monday morning.
+
+You’ve read [thirty answers by hand](/learn/ai-engineering/reading-real-answers) and noted what was wrong. You don’t want to do that after every change. So you’ll turn your notes into checks, let them loose on sixty real answers, and then do what hardly anybody does: compare the marks with what you find by reading. The result is a bit of a shock.
+
+<Drawing name="hero" />
+
+## From a note to a line of code
+
+At the airport there’s a gate that beeps if you’re wearing metal. It doesn’t know whether you’re a good person. It knows one thing, and it’s very good at it.
+
+Your notes say things like “invents an email address”. What would a machine have to look for?
+
+<Drawing name="turn" />
+
+That works more often than you’d think. For the third one you’ve already noted in [your test set](/learn/ai-engineering/a-test-set) what must be in the answer. Such patterns are [regular expressions](/learn/nlp/finding-names-and-dates).
+
+```python file=grade.py mark=11-19
+import csv
+import re
+
+def load(name):
+    with open(f"shop/{name}.csv", encoding="utf8") as file:
+        return {row["id"]: row for row in csv.DictReader(file)}
+
+def problems(answer, test):
+    """everything that a line of code can see"""
+    for must in test["must"].split(";"):
+        if not re.search(must, answer, re.I):
+            yield "missing"
+    if len(answer.split()) > 60:
+        yield "too long"
+    if "@" in answer or "www." in answer:
+        yield "invented address"
+    if re.search(r"as an AI|your notes|\[your ", answer, re.I):
+        yield "talks like a machine"
+
+if __name__ == "__main__":
+    tests = load("questions")
+    for name in "answers", "answers-2":
+        answers = load(name)
+        found = {id: set(problems(answers[id]["answer"], test))
+                 for id, test in tests.items()}
+        print(name, "-", sum(not f for f in found.values()), "of 30 pass")
+        for kind in ("missing", "too long", "invented address",
+                     "talks like a machine"):
+            print(f"  {kind:21}{sum(kind in f for f in found.values()):3}")
+```
+
+```output
+answers - 5 of 30 pass
+  missing                7
+  too long              23
+  invented address       3
+  talks like a machine   3
+answers-2 - 24 of 30 pass
+  missing                6
+  too long               0
+  invented address       0
+  talks like a machine   0
+```
+
+`answers` is the first version of our helper, and `answers-2` the same model with [better instructions](/learn/ai-engineering/writing-instructions). A <Term id="grader">grader</Term> should always say **why** something failed, as this one does. “5 and 24” is a nice line for a report. The four lines below it are what you work with.
+
+## Now check the checker
+
+From 5 to 24, that’s wonderful. We could have stopped there. Instead we read all sixty, one after the other.
+
+<Drawing name="slip" />
+
+For the first version the program is a bit too strict. It fails a perfectly good answer because it’s 84 words long. For the second one it’s **six too many**. These are three of the six.
+
+<Drawing name="wrong" />
+
+The first contains the number 100, just as it should, and says the very opposite of what’s true. A program that looks for words can’t see that. An answer like this is a <Term id="false-pass">false pass</Term>, and it’s the kind of mistake that costs you, because nobody’s looking any more.
+
+So **read ten that passed**, every week. It takes five minutes, and it’s the only way to know what your marks are worth.
+
+## What code is good at
+
+It’s perfect wherever there’s a right form. Is it valid JSON? Does the order number exist? Is the total the sum of the lines? Has it quoted a sentence that’s [really on the page](/learn/ai-engineering/answers-with-sources)? Does the program that it wrote pass its tests? Use code for all of that, and nothing else.
+
+And make each check about **one** thing. If one of them says “too long and impolite”, you never know which it was.
+
+It isn’t good at *polite*, *helpful* or *does this contradict the page*. For that you need somebody who understands the sentence. That can be a person, or a second model, and then you have to [mark that one, too](/learn/ai-engineering/a-model-as-the-judge).
+
+## Where AI uses it
+
+When a model learns to do sums or to write programs, [a grader like this](/learn/llms/training-models-to-reason) decides millions of times what was right. Ready-made tools for testing call them assertions or scorers, and they come with dozens. The ones that help you the most you’ll write yourself, since they come from your own mistakes.
+
+## Where it goes wrong
+
+It’s too strict. “Six to eight days” fails, because you were looking for a 6 and an 8. Try a new check on answers that you know are good before you trust it.
+
+It becomes the goal. If the only thing that counts is having *Monday* in it, sooner or later there’s a Monday in every answer.
+
+The total hides it. Eighteen new right ones, and three new promises of a refund. Count the dangerous kinds separately, and let **one** of those be enough to stop you.
+
+And it’s written once and forgotten. The shop changes its days for posting, and from then on every right answer fails.
+
+Six got through. Can another model see what the code can’t?
+
+## Your turn
+
+<Try>
+Turn these notes into checks that code can do, if it’s possible: (a) “promises a refund”, (b) “sounds annoyed”, (c) “answers in English although the question was in French”, (d) “order number has five digits”.
+
+<Answer>
+(a) look for “refund” together with “we will”, roughly, and with false alarms. (b) **not with code**. (c) with a library that recognises languages, yes. (d) easily: a number that isn’t four digits long, or one that isn’t in the list of orders.
+</Answer>
+</Try>
+
+<Try>
+A program passes 90 of 100 answers. You read 20 of those that passed, and 3 of them are wrong. Roughly how many of the 100 are really good?
+
+<Answer>
+3 of 20 is 15%. Of the 90 that would be about 13 or 14 wrong ones, so **around 76** are good, and not 90. (Some of the 10 that failed may be fine as well.)
+</Answer>
+</Try>
+
+<Try>
+Add a check to `problems()` that would have caught “€8 for orders over 100 EUR and is free otherwise”. Is it worth it?
+
+<Answer>
+Something like: if “free” comes right before “otherwise”, fail it. That catches **this one sentence** and not the next one with the same mistake. For meaning, code is the wrong tool. Put your effort into a judge that has the page in front of it.
+</Answer>
+</Try>
