@@ -1,0 +1,197 @@
+export const meta = {
+  slug: "cross-entropy",
+  title: "Cross-entropy",
+  line: "What guessing costs when you go by the wrong chances.",
+  picture: "Eight of Leo’s orders. With questions planned for Maya they take 18 questions, and with a plan of his own they’d take 14.",
+  words: ["cross-entropy", "cross-entropy-loss", "perplexity", "nat", "logit", "token"],
+  seo: "Cross-entropy explained: loss, perplexity, bits and nats",
+  description: "What it costs to guess with the wrong chances in your head, worked out on eight drinks. Then why AI trains on it, and what perplexity, bits and nats are.",
+  question: "What is cross-entropy?",
+  answer:
+    "Cross-entropy is how hard something is to guess when you go by one set of chances and another is true. Take the surprise your own chances give each outcome, and average those by how often each really happens. It’s lowest when your chances are right, which is why AI models are trained to make it smaller.",
+  learn: [
+    "work out what a plan for the wrong habits costs",
+    "turn a model’s chances for a row of words into a loss and a perplexity",
+    "compare two models’ losses without being misled",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sage", title: "Cross-entropy", kicker: "the wrong friend’s plan" },
+};
+
+**Cross-entropy** says how hard something is to guess when you go by the wrong chances. It counts the yes-or-no questions you need, on average, if you planned them with somebody else’s habits in mind.
+
+It’s the number that nearly every language model is trained on. When somebody says that a model’s loss is down to 1.39, this is what they’re counting, in a unit you’ll meet further down.
+
+## Planning for the wrong friend
+
+Maya has coffee half the time, so [you ask about coffee first](/learn/maths/entropy), then tea, then juice. But today it’s Leo who orders, and you don’t know him. Out of 8 orders he has tea 4 times, water twice, and coffee and juice once each. (These numbers are made up too.)
+
+<Drawing name="plan" />
+
+You keep to the plan you made for Maya, because it’s the only one you have. Now count the questions for 8 of Leo’s orders.
+
+<Drawing name="hero" />
+
+It takes 18 questions, which is 2.25 an order. A plan made for him would ask about tea first and then water, and 14 would do, or 1.75 an order.
+
+The 1.75 is the entropy of Leo’s order. (It’s the same as Maya’s, because he has the same four chances, for other drinks.) The 2.25 is the <Term id="cross-entropy">cross-entropy</Term>: his habits, with a plan for hers.
+
+## Two lists of chances
+
+There are two lists here, and each has its own job. What you believe decides how many questions a drink takes. You thought he’d have water 1 time in 8, so it got three. What’s true decides how often you have to ask them.
+
+<Drawing name="sum" />
+
+As a formula it’s nearly the one for entropy, with p for what really happens and q for what you believed.
+
+<Formula
+  tex="H(p, q) = \sum_x \class{k1}{p(x)} \times \class{k2}{\left(-\log_2 q(x)\right)}"
+  keys={["How often this one really happens.", "How surprised you are when it does, going by what you believed."]}
+/>
+
+The only new thing is the q. Put p in both places, and you’re back at the entropy.
+
+## Cheapest when you’re right
+
+Take a smaller question: is it water, or something else? For Leo it’s water 1 time in 4. Set what you believe, and read off what it costs you on average.
+
+<Slope
+  label="What a belief costs"
+  f="-0.25*log2(x) - 0.75*log2(1-x)"
+  from={0.01}
+  to={0.97}
+  at={0.75}
+  show="height"
+  x="chance you give to water"
+  y="cost in bits"
+  caption="Look for the lowest point. It’s at 0.25, which is the truth."
+/>
+
+The cost is lowest at 0.25. It’s 0.81 bits there and not 0, because that’s the entropy, and nobody can avoid it. Everywhere else you pay more, and towards 0 and 1 it climbs without end. If you’re certain that he won’t have water, there’s no limit to what it costs you when he does. (With two outcomes, as here, programmers call it binary cross-entropy.)
+
+The lowest point is always at the truth, however many drinks there are. So nobody has to tell a model the true chances. Make it bring its cross-entropy down on enough examples, and its chances move towards them.
+
+## One right word
+
+When a language model practises on a text, the truth is very plain. One word really came next, so that word counts once, and all the others count 0 times. Say the text is “I would like tea”. For the last word, the model gave coffee, tea, juice and water the same chances that you gave Maya.
+
+<Drawing name="oneword" />
+
+All that’s left is the surprise of the right word. Tea had a chance of 1 in 4, so that’s 2 bits. How the model shared out the rest doesn’t matter.
+
+Do the same for each word, and take the average. (We made up these chances. The one for “I” is how often a text starts with it.)
+
+<Drawing name="row" />
+
+That’s 8 bits for 4 words, or 2 bits a word. It’s called the <Term id="cross-entropy-loss">cross-entropy loss</Term>, and [training is making it smaller](/learn/deep-learning/loss). You’ve met it from the other side as well. The model with the smallest total surprise is the one that makes the text most likely, so this is [maximum likelihood](/learn/maths/maximum-likelihood) again.
+
+## Perplexity, bits and nats
+
+Two bits a word is hard to picture. It’s what you’d pay to guess between four words that are all equally likely. So this model does no better than one that picks evenly among 2² = 4 words every time, and that 4 is its <Term id="perplexity">perplexity</Term>. (A model that’s sure and wrong has a high one too.)
+
+<Drawing name="ladder" />
+
+One bit more means twice as many words. The last line of the drawing is the same loss in another unit. Most AI programs take the natural logarithm, the one with base *e*, and then the unit is the <Term id="nat">nat</Term>. One bit is 0.69 nats, so 2 bits are 1.39 nats. The perplexity is the same either way: 2 to the power of the bits, or *e* to the power of the nats.
+
+## In PyTorch
+
+```python file=cost.py mark=8
+import math
+import torch
+import torch.nn.functional as F
+
+chances = torch.tensor([1/2, 1/4, 1/8, 1/8])   # coffee, tea, ...
+tea = torch.tensor(1)                          # its place, from 0
+
+loss = F.cross_entropy(chances.log(), tea)
+print(f"{loss:.3f} nats, {loss / math.log(2):.3f} bits")
+
+mistake = F.cross_entropy(chances, tea)
+print(f"{mistake:.3f}")
+perfect = F.cross_entropy(torch.tensor([0.0, 1.0, 0.0, 0.0]), tea)
+print(f"{perfect:.3f}")
+```
+
+```output
+1.386 nats, 2.000 bits
+1.398
+0.744
+```
+
+`cross_entropy` wants a model’s raw scores, its <Term id="logit">logits</Term>, because it does the [softmax](/learn/deep-learning/softmax) itself. We don’t have scores here, so the marked line uses the logarithms of the chances: softmax turns those back into the same chances.
+
+The last two lines are a mistake that’s easy to make. They hand over the chances themselves. There’s no error, and 1.398 looks fine. But a model that’s certain and right should pay 0, and here it’s told 0.744. With these four drinks it could never get lower.
+
+Now a real sentence, and what each word of it costs GPT-2. (You need `pip install transformers torch`, and the model is about half a gigabyte.)
+
+```python file=sentence.py mark=9
+import torch.nn.functional as F
+from math import log
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+tokenizer = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2")
+text = tokenizer("Would you like a cup of tea?", return_tensors="pt").input_ids
+scores = model(text).logits[0, :-1]
+costs = F.cross_entropy(scores, text[0, 1:], reduction="none") / log(2)
+for word, bits in zip(text[0, 1:], costs):
+    print(f"{bits:.2f}{tokenizer.decode(word)}")
+print(f"average {costs.mean():.2f}, perplexity {2 ** costs.mean():.1f}")
+```
+
+```output
+5.95 you
+3.38 like
+4.28 a
+6.10 cup
+0.21 of
+1.70 tea
+2.00?
+average 3.37, perplexity 10.4
+```
+
+The scores after each word are marked against the word that comes next. That’s why the scores lose their last row and the text its first word. We left out the piece that means “a new text starts here”, so GPT-2 had nothing to guess “Would” from. The “of” after “a cup” costs almost nothing.
+
+## Where it goes wrong
+
+If a model gives a chance of exactly 0 to something that then happens, the cost is endless, and so is the average of the whole book it’s in. That’s why people who build a model by counting [make sure that nothing gets a plain 0](/learn/maths/probability).
+
+The other trap is comparing two models that cut the text up differently. The loss is an average for each <Term id="token">token</Term>, and one model’s token may be a word and another’s a letter. Say that one pays 4 bits a word for “cup of tea”, and the other 1.5 bits a letter. (A space counts as a letter here, so this text has 10.)
+
+<Drawing name="pieces" />
+
+The one with the lower loss needs 15 bits for this text, and the other needs 12. So compare what the whole text costs. The same goes for perplexity, which is worked out from the loss.
+
+And don’t wait for the loss to reach 0. Real text has an entropy of its own, so if it’s close to 0, the model has probably seen that text before.
+
+You paid 2.25 for Leo’s orders, and nobody could have done better than 1.75. The rest came from going by the wrong habits. What if that’s the part you want to measure?
+
+## Your turn
+
+<Try>
+Another friend has juice half the time and water the other half. How many questions does an order of his take on Maya’s plan? What’s the entropy of his order?
+
+<Answer>
+Juice and water both take 3 questions on that plan, so it’s always **3**. With a plan of his own it’s one question, “juice?”, and the entropy is **1 bit**.
+</Answer>
+</Try>
+
+<Try>
+A model gave the right words the chances ⅛, ¼ and 1/16. What’s its loss in bits and in nats, and what’s its perplexity?
+
+<Answer>
+The costs are 3, 2 and 4 bits, so the average is 9 ÷ 3 = **3 bits**. That’s 3 × 0.693 = **2.08 nats**. The perplexity is 2³ = **8**.
+</Answer>
+</Try>
+
+<Try>
+Two models read the same page. The first cuts it into 100 tokens and has a loss of 3 bits a token. The second cuts it into 160 tokens and has a loss of 2 bits. Which one predicts the page better?
+
+<Answer>
+The first pays 100 × 3 = 300 bits for the page, and the second 160 × 2 = 320. So it’s the **first**, though its loss is higher.
+</Answer>
+</Try>

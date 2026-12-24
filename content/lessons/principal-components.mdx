@@ -1,0 +1,200 @@
+export const meta = {
+  slug: "principal-components",
+  title: "Principal components",
+  line: "The few directions in which your data spreads out the most.",
+  picture: "A bicycle from the side and from the front. The photo from the side keeps nearly everything, because it keeps the longest direction.",
+  words: ["dimensionality-reduction", "centring", "projection", "principal-component", "explained-variance", "z-score", "embedding"],
+  seo: "Principal component analysis (PCA) explained simply",
+  description: "How PCA squashes many columns into one or two: find the direction with the most spread by hand, say how much you kept, and map sentences from 384 numbers.",
+  question: "How do you squash a hundred columns into two?",
+  answer:
+    "Take the average away from every column, then find the direction in which the data spreads out the most, and the next one at a right angle to it. Those are the first two principal components. Give each row its place along them, and you can draw it. The share of the spread they hold says how much you kept.",
+  learn: [
+    "find the direction that keeps the most of some data",
+    "squash a table with a few lines of code, and say how much was lost",
+    "read a map of squashed data without trusting it too far",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sage", title: "Components", kicker: "keep the longest side" },
+};
+
+**Principal components** are the directions in which your data spreads out the most. Keep the first few and drop the rest, and a table with hundreds of columns becomes one that you can draw.
+
+Finding them is called principal component analysis, or PCA. It’s the first thing many people do with a table that’s too wide to look at, and the oldest and plainest kind of <Term id="dimensionality-reduction">dimensionality reduction</Term>. You already have all the parts.
+
+## Photograph a bicycle
+
+You’re selling a bicycle, and you can show one photo. You’d take it from the side.
+
+<Drawing name="hero" />
+
+A photo squashes three directions into two. From the front you lose the length, and that’s where most of the bicycle is. From the side you only lose the width. So look along the direction with the least in it, and keep the ones with the most.
+
+A table of numbers works the same way. Each column is a direction, and squashing the table means choosing which way to look.
+
+## Eight people, two numbers
+
+Here are eight people’s heights and arm spans, from fingertip to fingertip, in centimetres. (We’ve made them up so that the sums come out whole.)
+
+<Drawing name="people" />
+
+Tall people mostly have long arms, so the two lists nearly tell you the same thing: how big somebody is. Could one number do the job of two? Draw the people as dots.
+
+<Drawing name="cloud" />
+
+The cloud is long in one direction and thin in the other, and neither of them is straight up or straight across. Its middle is at the two means, 170 and 170.
+
+Before anything else, take those means away, so that the middle sits at 0. That’s <Term id="centring">centring</Term>. The first person’s 161 and 158 become [−9, −12], and the second’s 160 and 165 become [−10, −5].
+
+## Drop a shadow on a line
+
+Draw a line through the middle, and let every dot drop its shadow on it at a right angle. Where the shadow lands is that person’s one number.
+
+<Drawing name="shadow" />
+
+This line runs along [0.6, 0.8], an arrow [exactly 1 long](/learn/maths/vector-norms). The shadow, or <Term id="projection">projection</Term>, is a [dot product](/learn/maths/dot-products). For the second person it’s 0.6 × (−10) + 0.8 × (−5) = −10. That’s 10 from the middle, with a minus because it’s on the lower side.
+
+That dot is also 5 away from the line, and the shadow can’t tell you so. Check it with Pythagoras: from the middle to the dot, squared, is 10² + 5² = 125, and so is (−10)² + (−5)². What a line keeps and what it loses always add up to the same total, so the line that keeps the most loses the least. It’s the one that passes closest to the dots.
+
+This isn’t the line you [fitted to the taxi rides](/learn/maths/straight-lines). There you measured each miss straight up or down, because you were predicting one number from the other. Here both numbers count the same, so you measure at a right angle to the line.
+
+## Turn it until it keeps the most
+
+Square each person’s distance from the middle, add up all eight, and you get 1,000. How much of that do the shadows keep? It depends on the line.
+
+<Drawing name="turn" />
+
+If you keep only the heights, it’s 388. The arm spans keep 612. The slanting line keeps 900, and no other line does better. That direction is the first <Term id="principal-component">principal component</Term>. The second is at a right angle to it and has the other 100.
+
+900 out of 1,000 is 90%. It’s called the <Term id="explained-variance">explained variance</Term>, since the [variance](/learn/maths/spread) is the average of those same squares. With many columns, people often keep enough components for 90% or 95%, which is a habit and not a law.
+
+Now you can store one number for each person, and turn it back into two whenever you like. Start in the middle and go that far along the line.
+
+<Drawing name="back" />
+
+<Formula
+  tex="\text{score} = (x - \class{k1}{m}) \cdot \class{k2}{v_1}"
+  keys={["The score is that person’s one number. m is the means, 170 and 170. Take them away from the row x first.", "The first component, [0.6, 0.8]. For a second number, do the same with the second component."]}
+/>
+
+## Let the SVD find it
+
+Nobody turns a line by hand. Centre the table and take its singular value decomposition. The lists for the columns are the components, already in order, and the strengths squared are what each one keeps.
+
+```python file=people.py mark=9
+import numpy as np
+
+height = [161, 160, 168, 167, 173, 172, 180, 179]
+span = [158, 165, 159, 166, 174, 181, 175, 182]
+table = np.column_stack([height, span])
+
+middle = table.mean(axis=0)
+centred = table - middle
+_, strength, parts = np.linalg.svd(centred, full_matrices=False)
+first = parts[0] * np.sign(parts[0, 0])    # either sign is right
+print(first.round(2), strength.round(2))
+print("kept:", (strength**2 / (strength**2).sum()).round(2))
+
+score = centred @ first
+print("one number each:", score.round(1).tolist())
+print("the second person again:", (middle + score[1] * first).round(1))
+```
+
+```output
+[0.6 0.8] [30. 10.]
+kept: [0.9 0.1]
+one number each: [-15.0, -10.0, -10.0, -5.0, 5.0, 10.0, 10.0, 15.0]
+the second person again: [164. 162.]
+```
+
+30² is 900 and 10² is 100. With scikit-learn it’s `PCA(n_components=1)`, which does the centring for you, and the 90% is in `explained_variance_ratio_`. Many books use the eigenvectors of the covariance matrix instead. That’s the centred table, flipped and multiplied by the original, then divided by the number of rows, so [you know why](/learn/maths/singular-value-decomposition) the directions are the same.
+
+## Put the columns on one scale
+
+PCA goes where the spread is big. Write the heights in metres and leave the arm spans in centimetres, and 161 and 180 become 1.61 and 1.80.
+
+<Drawing name="units" />
+
+The first component now points straight up. It says that only arm span matters, and that it explains more than 99.99%. If your columns are in different units, divide each by its [standard deviation](/learn/maths/spread) after centring, so that you’re working with <Term id="z-score">z-scores</Term>. If they’re all in the same unit, you have a choice.
+
+Don’t skip the centring either. Without it the first direction here runs from 0 to the cloud and holds 99.97%, and all it tells you is that people aren’t 0 centimetres tall.
+
+## From 384 numbers to 2
+
+Now something you couldn’t draw. A small AI (all-MiniLM-L6-v2) turned fifteen short sentences into 384 numbers each, a list called an <Term id="embedding">embedding</Term>. We centred them and kept the first two components.
+
+<Space
+  label="Fifteen sentences, from 384 numbers to 2"
+  points={[
+    { name: "Add more salt", at: [0, 0.37], group: 0 },
+    { name: "I love pasta", at: [0.04, 0.53], group: 0 },
+    { name: "Bake the bread", at: [-0.08, 0.32], group: 0 },
+    { name: "The soup is cold", at: [0.48, 0.29], group: 0 },
+    { name: "Cut the cake", at: [-0.12, 0.18], group: 0 },
+    { name: "Rain is coming", at: [0.25, -0.44], group: 1 },
+    { name: "It snowed again", at: [0.26, 0.09], group: 1 },
+    { name: "A hot, dry day", at: [0.36, -0.03], group: 1 },
+    { name: "Take a raincoat", at: [0.34, -0.33], group: 1 },
+    { name: "It’s very windy", at: [0.29, -0.23], group: 1 },
+    { name: "The train is late", at: [-0.52, -0.02], group: 2 },
+    { name: "Buy a ticket", at: [-0.42, -0.28], group: 2 },
+    { name: "Change trains here", at: [-0.6, 0.02], group: 2 },
+    { name: "Sit by the window", at: [-0.06, -0.35], group: 2 },
+    { name: "Is this my stop?", at: [-0.22, -0.12], group: 2 },
+  ]}
+  groups={["food", "weather", "travel"]}
+  near={2}
+  caption="The colours are ours. The AI was never told the subjects. These two directions hold 24% of the spread, and the other 76% is in directions you can’t see here."
+/>
+
+Food is mostly at the top, the weather on the right and travel on the left, and nobody sorted them. The soup that’s cold has moved over to the weather’s side.
+
+But it’s a shadow. On this map “Bake the bread” is as close to “Add more salt” as “Change trains here” is to “The train is late”. In all 384 numbers, the two about trains are the closest pair of all, 0.94 apart. The two about food are 1.24 apart, hardly closer than a typical pair here, at 1.30. Two people’s shadows can touch while one of them stands far behind the other. So use a map like this to get ideas, and check them on the full lists.
+
+## Where it goes wrong
+
+Here are two sets of dots that PCA squashes badly.
+
+<Drawing name="wrong" />
+
+The longest direction isn’t always the one that matters. On the left there are two kinds of thing, and what tells them apart is the thin direction, the one you’d throw away. If you have a question about the data, check that your components can still answer it.
+
+And PCA only knows straight lines. On the right it puts the two ends of a road on the same spot. Methods that can bend, such as t-SNE and UMAP, draw such things better, and the distances on their maps mean even less.
+
+A component is also a mixture of every column. We called ours “how big somebody is”, and that name was our idea.
+
+## What you can do now
+
+This course began with a letter that stood for a number. Since then you’ve multiplied tables, followed a slope downhill, worked out how sure to be, and taken a matrix apart. It’s enough to start reading the formulas in an AI paper, one symbol at a time, and to look up the ones you haven’t met.
+
+Next comes [Machine learning](/learn/machine-learning), where you put it to work. Up to now, somebody gave you the numbers in the matrix. There, a machine has to find them.
+
+## Your turn
+
+<Try>
+A ninth person is 176 tall with an arm span of 178. What’s their one number? What do you get if you turn it back into two?
+
+<Answer>
+Take the means away: [6, 8]. Then 0.6 × 6 + 0.8 × 8 = 3.6 + 6.4 = **10**. Going back, 170 + 6 = **176** and 170 + 8 = **178**. Nothing is lost, because this dot lies exactly on the line.
+</Answer>
+</Try>
+
+<Try>
+You centre a table with three columns, and its strengths are 6, 3 and 2. How much do the first two components keep?
+
+<Answer>
+Square them: 36, 9 and 4, which add up to 49. The first two make 45, and 45 ÷ 49 is about **92%**.
+</Answer>
+</Try>
+
+<Try>
+A table of flats has the size in square metres (30 to 120), the number of rooms (1 to 5) and the rent (500 to 3,000). Somebody centres it and finds that the first component explains 99%. What does it probably point along, and what should they do?
+
+<Answer>
+Almost straight along **the rent**, because its numbers vary by far the most. They should **divide each column by its standard deviation** and start again. Then all three count.
+</Answer>
+</Try>
