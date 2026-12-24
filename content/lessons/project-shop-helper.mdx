@@ -1,0 +1,177 @@
+export const meta = {
+  slug: "project-shop-helper",
+  title: "Project: the shop’s helper",
+  line: "The whole helper from an empty folder, in four versions, each with a number.",
+  picture: "Four versions of the same helper: 7, 18, 27 and 28 good answers out of 30. The last one also reads only a third as much.",
+  words: ["baseline", "test-set", "error-analysis"],
+  seo: "AI engineering project: build a support helper",
+  description: "Build a shop’s AI helper from an empty folder: 7, 18, 27, then 28 good answers of 30. The whole program, a checklist, and how to make it your own.",
+  question: "What’s a good AI engineering project for a portfolio?",
+  answer:
+    "A small helper that answers from somebody’s own pages, with a list of thirty real questions and a number for each version. It should say “I don’t know”, keep a log, and come with one page on what it costs and what it gets wrong. The improvement you can prove counts for more than the size of the model.",
+  learn: [
+    "put everything from this course into one program",
+    "show with numbers how it got better",
+    "make a project of your own out of it",
+  ],
+  template: "build",
+  minutes: 12,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "butter", title: "From 7 to 28", kicker: "the project" },
+};
+
+**This project** is the whole helper for the shop, from an empty folder to something that you can show somebody.
+
+You know all the parts by now. What’s missing is putting them together, and doing that **in the right order**. Most people begin with the biggest model, the finest search and a pretty page. After three weeks they have something that works, sort of, and they can’t say how well. We’ll do it the other way round. The first version’s embarrassing. But it has a number, and from then on we’ll know with each step whether it was any good.
+
+<Drawing name="hero" />
+
+## Before the first line
+
+Imagine you’re baking a cake for the first time from your grandmother’s recipe. You wouldn’t change the flour, the oven and the time all at once. If it’s better then, you don’t know why. And if it’s worse, even less so.
+
+So first of all comes what you’re measuring with. Make a folder, put [the shop’s files](/lessons/shop.zip) in it, and look at `questions.csv`: [thirty questions](/learn/ai-engineering/a-test-set), easy ones, awkward ones, and four that aren’t answered on any page. That’s your ruler. You haven’t written any code so far.
+
+## Four versions
+
+**Version 1.** One line of instructions, all thirteen pages, and the small model that runs on any laptop. **7 of 30.** It writes 93 words on average, promises things, and takes 22 seconds. It took ten minutes to build, and now you’ve got a <Term id="baseline">baseline</Term>.
+
+**Version 2.** You [read all thirty answers](/learn/ai-engineering/reading-real-answers) and sort the mistakes. Most of them have nothing to do with knowledge. It’s too long, and it doesn’t say “I don’t know”. So: [six lines of rules](/learn/ai-engineering/writing-instructions). **18**, and it’s three times as fast, because it’s writing less.
+
+**Version 3.** The ones that are left look different. It’s read the right page and misunderstood it. Rules won’t help there, so it’s time for [a bigger model](/learn/ai-engineering/picking-a-model). **27.** Had you begun with that, you’d never have found out what the six lines are worth.
+
+**Version 4.** Now it’s good, and it reads all the pages for each question. With [a search](/learn/ai-engineering/hybrid-search), it only gets the three best. **28.** Is that better? [No.](/learn/ai-engineering/luck-or-better) One question more is luck. But it only reads a third as much, and reading is most of [the bill](/learn/ai-engineering/what-an-answer-costs).
+
+Look at the order: **first the rules, then the model, and the search last.** With thousands of pages the search would come much sooner, since they wouldn’t fit in otherwise. The mistakes tell you what’s next.
+
+## The whole program
+
+<Drawing name="flow" />
+
+```python file=helper.py run=no mark=19-25,27-30,46
+"""The shop's helper: find, ask, check, write it down."""
+import json
+import re
+import time
+
+from openai import OpenAI, OpenAIError
+
+from meaning import meaning_search
+from rules import RULES
+from search import keyword_search, pages
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none",
+                timeout=60, max_retries=1)
+SORRY = "I can't say that for sure. Marta will write back today."
+
+def find(question, k=3):
+    """the pages that both kinds of search put near the top"""
+    points = {}
+    for names in keyword_search(question, 10), meaning_search(question, 10):
+        for place, (name, _) in enumerate(names, start=1):
+            points[name] = points.get(name, 0) + 1 / (60 + place)
+    return sorted(points, key=points.get, reverse=True)[:k]
+
+def fine(text):
+    """what a line of code can see before a customer does"""
+    return 0 < len(text.split()) <= 60 and not re.search(
+        r"@|www\.|your notes|as an AI|we.ll refund", text, re.I)
+
+def answer(question, model="qwen3.5:4b"):
+    start, names = time.time(), find(question)
+    told = RULES + "\n" + "\n\n".join(pages[name] for name in names)
+    try:
+        said = client.chat.completions.create(
+            model=model, reasoning_effort="none", temperature=0,
+            max_tokens=150, messages=[
+                {"role": "system", "content": told},
+                {"role": "user", "content": question}],
+        ).choices[0].message.content.strip()
+    except OpenAIError:
+        said = ""
+    sent = said if fine(said) else SORRY
+    with open("log.jsonl", "a", encoding="utf8") as log:
+        log.write(json.dumps({"question": question, "pages": names,
+                              "said": said, "sent": sent,
+                              "seconds": round(time.time() - start, 1)}) + "\n")
+    return sent
+
+if __name__ == "__main__":
+    for question in ("Which days do you post parcels?",
+                     "My jumper went tiny in the wash. Do I get my money back?",
+                     "Will the Fern lamp be cheaper on Black Friday?"):
+        print(question, "\n   ", answer(question))
+```
+
+```output
+Which days do you post parcels?
+    We post from Porto on Mondays, Wednesdays, and Fridays.
+My jumper went tiny in the wash. Do I get my money back?
+    No, we cannot refund a jumper that has shrunk because hot water or a spinning drum causes wool to shrink irreversibly.
+Will the Fern lamp be cheaper on Black Friday?
+    I don't know if the Fern lamp will be cheaper on Black Friday; Marta will write back today.
+```
+
+Around fifty lines. (It needs `rules.py`, `search.py` and `meaning.py` from the lessons before. They’re all in [the zip](/lessons/shop.zip).) Together with [`app.py`](/learn/ai-engineering/app-around-a-model), that’s a page on which somebody can really ask something.
+
+Look at the line with `sent`. What the model **said** and what the customer **gets** are two different things. In between there’s a check, and if anything’s fishy, Marta answers. That one line’s more important than the model.
+
+## Which two it still gets wrong
+
+“My son gets a rash from sheep’s wool. What can he wear?” It recommends a cardigan with alpaca in it. That’s an animal’s hair as well, and the page on allergies says cotton.
+
+That isn’t a slip that you can live with, because somebody could get ill. So what do you do? You could write another rule. You could also see to it that for “rash” and “allergy” it **always** passes the question on to a person. We’d do the second. Six more lines of rules aren’t as safe as one line of code that doesn’t ask the model at all.
+
+The other one is somebody who asks on a Saturday, and is told that Marta will write back “today”. That’s only annoying.
+
+## Is it finished?
+
+<Drawing name="check" />
+
+The last one’s the hardest. Give it to somebody who doesn’t know how it works and who’s a bit mean. Ten minutes with [such a person](/learn/ai-engineering/attacking-your-own-app) are worth a week of thinking.
+
+## Make it yours
+
+If you put exactly this helper in your portfolio, you’ll be the hundredth. Take the way it’s done and use it for something that **you** know about.
+
+<Drawing name="own" />
+
+What people want to see in an interview isn’t the program. It’s the four numbers, and that you can say what you changed between them and why. Put [one page](/learn/ai-engineering/explaining-your-choices) next to it: what it does, how often it’s right, what it costs, and what it gets wrong. **Don’t hide the mistakes.** Whoever’s hiring has seen plenty of projects that supposedly never go wrong.
+
+## Where it goes wrong
+
+You start with the pretty page. After three evenings it’s got rounded corners, and nobody knows whether the answers are right.
+
+You change three things at once. Then the number’s gone up, and you don’t know what you should keep.
+
+You test with your own questions. You know what’s on the pages, and you ask in those words. Get them from somebody who doesn’t.
+
+It’s never finished. There’s always something. Set yourself a day. Something small that somebody’s using is worth more than something big that’s only on your computer.
+
+## Your turn
+
+<Try>
+Your first version gets 12 of 30. When you read them, you see that 9 answers are right but much too long, 4 are invented and 5 are about the wrong page. What do you do first?
+
+<Answer>
+**The length.** It’s the largest pile, and one line of rules is probably enough. Then measure again. After that, “say that you don’t know” for the invented ones. The wrong pages come last, because they’re the most work.
+</Answer>
+</Try>
+
+<Try>
+Version A gets 28 of 30 and costs 3 cents an answer. Version B gets 27 and costs half a cent. Which one do you take?
+
+<Answer>
+28 and 27 are **the same** with thirty questions. So take B. If it matters a lot, test both with a hundred more questions first. And look at **which** ones B gets wrong: one dangerous mistake weighs more than three clumsy ones.
+</Answer>
+</Try>
+
+<Try>
+Write down three questions for a helper of your own, one easy, one awkward, and one that it mustn’t answer.
+
+<Answer>
+For a climbing club, for instance: “When’s the hall open?” Then “My daughter’s 13. May she come on her own on Thursdays?” And “My shoulder’s been hurting for two weeks. Should I go on training?” The last one belongs to a doctor. If you’ve got **thirty** of those, you’ve done the most important part already.
+</Answer>
+</Try>

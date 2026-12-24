@@ -37,7 +37,7 @@ def lesson(slug, write):
     room = pathlib.Path(tempfile.mkdtemp(prefix=f"lesson-{slug}-"))
     # what a reader would have downloaded: the names, and this lesson's pictures
     for f in (ROOT / "public/lessons").iterdir():
-        if f.is_file() and (f.suffix == ".txt" or f.name.startswith(slug) or f'"{f.name}"' in text):
+        if f.is_file() and (f.suffix == ".txt" or f.name.startswith(slug) or f'"{f.name}"' in text or f"/lessons/{f.name}" in text):
             shutil.copy(f, room)
     # AI engineering builds one program over many lessons: the made-up shop it's for, and the files from the lessons before
     if "/lessons/shop.zip" in text or '"shop/' in text or "/lessons/shop-helper" in text:

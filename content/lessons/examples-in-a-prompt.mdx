@@ -1,0 +1,160 @@
+export const meta = {
+  slug: "examples-in-a-prompt",
+  title: "Few-shot examples",
+  line: "Showing a model what you want by giving it a few finished pieces.",
+  picture: "Twenty-four emails sorted into piles. With a short description of each pile 23 are right, and with six examples 19.",
+  words: ["zero-shot", "few-shot-prompting", "prompt"],
+  seo: "Few-shot prompting: when examples help, measured",
+  description: "For sorting emails, six examples did worse than three lines of description: 19 against 23 of 24. For copying a style, three examples beat any description.",
+  question: "When should you use few-shot examples in a prompt?",
+  answer:
+    "When you want something that’s easier to show than to describe: a format, a tone, a level of detail. For rules, such as which pile an email belongs in, a clear description often does better. Choose examples that differ from each other, include an awkward one, and test both ways on your own cases.",
+  learn: [
+    "decide between describing and showing",
+    "choose three examples that carry their weight",
+    "notice what else a model copies from them",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Like this one", kicker: "few-shot examples" },
+};
+
+**Few-shot examples** are finished pieces that you show a model before it does its own: “Here are three like it, and now you.”
+
+Anybody who reads about prompts for five minutes will come across the advice: always give it examples! We believed that, too. Then we had 24 emails sorted into piles, once with six examples and once with a short description of each pile. The examples lost. A bit later we wanted short notes in the style of our shop, and there it was just the other way round. So when does it help, and when doesn’t it?
+
+<Drawing name="hero" />
+
+## Tell or show?
+
+How do you explain to somebody what to do at a red light? You **tell** them: “Red means stop.” Nobody would show them six photos of cars at crossings and hope that they work it out.
+
+And how do you explain how to tie a shoe? You **show** them, and it’s the same with a model.
+
+## Sorting: describe it
+
+There are six piles in the shop: delivery, return, broken, change, question, other. The model got only these names, and sorted 20 of 24 emails correctly. That’s <Term id="zero-shot">zero-shot</Term>, without a single example.
+
+Then we wrote half a line about each: “delivery: where is my parcel, when does it come”, “change: wants a different address, or to add or cancel something”. **23.**
+
+With one finished email for each pile in place of that: **19**, one worse than with nothing.
+
+Why? An email like “Please cancel order 1040, I ordered it twice” belongs to *change*, because in our shop that’s the pile for orders that are still here. In the description it says so. In the examples, there was somebody who wanted a different address. The model couldn’t guess that cancelling belongs there as well. **One example only shows one case. A rule covers them all.**
+
+## Style: show it
+
+Marta keeps a list. One line for each customer, very short, with little bars in between. We told the model what should be in it.
+
+<Drawing name="style" />
+
+Everything’s right in the upper one. It’s got the order number, the thing, the problem and the wish. And it’s useless, because it has four lines and little stars, and doesn’t fit into the list.
+
+You could now begin to describe it: “All in one line. With a | in between. No capital letters. At most five words for the problem …” Or you show it **three finished notes**.
+
+```python file=notes.py run=no mark=3-11,15-17
+from openai import OpenAI
+
+EXAMPLES = [
+    ("Hello, the lamp from order 1015 hums. Can you send another "
+     "one? Kind regards, Ivo",
+     "1015 | lamp | hums | wants: new one"),
+    ("Order 1022. The blanket is lovely, but I'd like it in grey.",
+     "1022 | blanket | wrong colour | wants: swap"),
+    ("When will you have the mittens again?",
+     "- | mittens | sold out | wants: date")]
+
+messages = [{"role": "system", "content":
+             "Shorten the customer's email to a note for our list."}]
+for email, note in EXAMPLES:
+    messages += [{"role": "user", "content": email},
+                 {"role": "assistant", "content": note}]
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+
+def note(email):
+    return client.chat.completions.create(
+        model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+        messages=messages + [{"role": "user", "content": email}],
+    ).choices[0].message.content
+
+print(note("Hello, I washed my new jumper at 60 and now it would fit "
+           "my cat. Can I have my money back? Order 1024."))
+print(note("The lamp from order 1012 has a crack in it. I've only just "
+           "opened the box, sorry. Photo attached."))
+```
+
+```output
+1024 | jumper | washed wrong | wants: refund
+1012 | lamp | cracked | photo attached
+```
+
+We never said a word about the bars, the small letters or how short it should be. It’s seen it. The examples stand there as if [the model had written them itself](/learn/ai-engineering/messages-and-roles), and with <Term id="few-shot-prompting">few-shot prompting</Term> it just goes on like that.
+
+Look at the second line, though. “Photo attached” isn’t what the customer **wants**. None of our examples had a photo in it, or somebody who doesn’t say what they’d like. So the fourth example ought to be one of those.
+
+## It copies everything
+
+<Drawing name="copies" />
+
+A model can’t know what you meant by an example and what was chance. If all three are about lamps, it thinks lamps are important. If all three are cheerful, so’s the answer to a complaint.
+
+We tried it with a lopsided set for the sorting: four of the six examples were *delivery*. It got **19 of 24** right. It said *delivery* 3 times, just as often as was right. A big model doesn’t let itself be pulled over so easily. With a small one we’d be careful.
+
+So choose them as if each one cost money. (It does: they’re [sent along every time](/learn/ai-engineering/what-an-answer-costs).)
+
+**Different from each other.** Three that are nearly the same teach as much as one. **One awkward one:** no order number, two wishes in one email, something that’s missing. **Real ones**, with typing mistakes, since that’s what will come. And **right**, down to the last comma. A mistake in an example is an instruction.
+
+Three to five are nearly always enough. After that it gets longer, and hardly any better.
+
+## So which is it?
+
+<Drawing name="when" />
+
+And if you’re not sure, try both. That’s an hour’s work with [24 emails and the right pile for each](/learn/ai-engineering/a-test-set). We’d have bet on the examples, and we’d have lost.
+
+## Where AI uses it
+
+When the first big language models came out, this was the sensation: you didn’t have to train them for a new job any more. You showed them three examples, and they could do it. Newer models understand descriptions so well that you need examples less often than people say. For **form and tone** they’re still the best there is.
+
+If you’ve got hundreds of good ones, you can [train the model with them](/learn/llms/when-to-fine-tune). Then they no longer have to be sent along.
+
+## Where it goes wrong
+
+An example is in the test. Then it’s very easy to get that one right. Keep the two strictly apart.
+
+It copies the content. The example says “1015 | lamp | hums”, and suddenly 1015 turns up in a note about a jumper. Small models do that. A different kind of value in each example helps, or a bigger model.
+
+The shop’s changed, and the examples haven’t. In them, there are still 14 days for sending things back. Nobody looks there when the rules change.
+
+And somebody’s stacked up twenty of them, one after each complaint. Take them all out, and put back only those that you really miss.
+
+By now a lot goes along with each question: rules, pages, examples, the conversation. How much can the model take in?
+
+## Your turn
+
+<Try>
+Describe or show? (a) “Prices with a comma, and the € after the number.” (b) Texts for new lamps that sound like the old ones. (c) Which customers may pay by invoice.
+
+<Answer>
+(a) **Describe**, perhaps with one number to go with it: “49,00 €”. (b) **Show** three texts that you like. Try to describe a tone, and you’ll see why. (c) **Describe**, or better still, leave it to a line of code.
+</Answer>
+</Try>
+
+<Try>
+You want to have reviews sorted into “good” and “bad” and give four examples, all of them good.
+
+<Answer>
+It’ll say **“good”** too often, because it thinks that’s what usually comes out. Take two of each, mix up the order, and add one that’s hard: “The lamp’s lovely, but it took five weeks.”
+</Answer>
+</Try>
+
+<Try>
+Write a fourth example for Marta’s list that would have prevented “photo attached” in the last place.
+
+<Answer>
+For instance: “Order 1044. The mittens arrived with a hole. I’m sending a picture.” and the note `1044 | mittens | hole, photo | wants: not said`. Now it knows where a photo belongs, and what to write if nobody says what they want.
+</Answer>
+</Try>

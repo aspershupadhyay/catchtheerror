@@ -1,0 +1,156 @@
+export const meta = {
+  slug: "prompt-caching",
+  title: "Prompt caching",
+  line: "Not reading the same beginning again for every single customer.",
+  picture: "The rules and pages take 3.2 seconds to read. If the model may keep its notes on them, each new question takes 0.2.",
+  words: ["kv-cache", "prompt-caching", "prefix"],
+  seo: "Prompt caching: 3 seconds or 0.2, measured",
+  description: "The same rules and pages are sent with every question. Keep the model’s notes on them, and reading takes 0.2 seconds and not 3. One clock at the top ruins it.",
+  question: "How does prompt caching work?",
+  answer:
+    "When a model reads a text, it makes notes on every token. If the next request begins with exactly the same text, those notes can be used again, and only the rest has to be read. So put what never changes at the front and what’s new at the end. With many services the reused part is far cheaper.",
+  learn: [
+    "say what can be reused and what can’t",
+    "put a prompt in the right order",
+    "check on the bill whether it’s working",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "sage", title: "Read it once", kicker: "prompt caching" },
+};
+
+**Prompt caching** means that a model doesn’t have to read the beginning of a text again if it’s read exactly the same beginning before.
+
+With every question that a customer asks, we send 1,200 tokens of rules and help pages along. The question itself has seven. So for a thousand customers, the model reads the same thirteen pages a thousand times, from the first word to the last, as if it had never seen them. You can save it nearly all of that. You don’t have to change a single word for it, only the **order**.
+
+<Drawing name="hero" />
+
+## The judge and the files
+
+A judge has read a case, 300 pages, and made notes. The next day a witness comes. Would the judge read all 300 pages again? They look at their notes and only listen to the witness.
+
+While it’s reading, a model makes [notes on every token](/learn/mlops/serving-a-language-model), its <Term id="kv-cache">KV cache</Term>. Normally they’re thrown away after the answer. With <Term id="prompt-caching">prompt caching</Term> they’re kept for a few minutes. If another question comes that begins with **the same** text, it goes on from there.
+
+## Three seconds or 0.2
+
+```python file=cache.py run=no mark=19-20,29
+import copy
+import time
+
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+from rules import instructions
+
+name = "Qwen/Qwen2.5-0.5B-Instruct"
+tok = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name)
+torch.set_num_threads(1)
+
+def read(text, notes=None):
+    """read a text, going on from the notes on what came before"""
+    ids = tok(text, return_tensors="pt").input_ids
+    start = time.process_time()
+    with torch.no_grad():
+        out = model(ids, past_key_values=copy.deepcopy(notes),
+                    use_cache=True, logits_to_keep=1)
+    return ids.shape[1], time.process_time() - start, out.past_key_values
+
+always = instructions() + "\n\nCustomer: "
+count, seconds, notes = read(always)
+print(f"rules and pages: {count} tokens, {seconds:.1f} s")
+
+for question in ("When do you post parcels?", "Do you repair lamps?"):
+    _, again, _ = read(always + question)
+    _, quick, _ = read(question, notes)
+    print(f"{question}  all of it {again:.1f} s, with notes {quick:.1f} s")
+
+_, late, _ = read("It's 10:05. " + always + "Do you repair lamps?")
+print(f"with the time in front: {late:.1f} s")
+```
+
+```output
+rules and pages: 1199 tokens, 3.2 s
+When do you post parcels?  all of it 3.3 s, with notes 0.2 s
+Do you repair lamps?  all of it 2.9 s, with notes 0.2 s
+with the time in front: 3.0 s
+```
+
+(It uses [`rules.py`](/lessons/shop-helper/rules.py) and [the shop’s pages](/lessons/shop.zip), with a small model on a single processor core.) It’s about fifteen times quicker, and it isn’t an approximation. The notes are exactly what it would have worked out again.
+
+Now look at the last line.
+
+## One clock in the wrong place
+
+Somebody wanted the helper to know what time it is, and wrote at the very top: “It’s 10:05.” A minute later it says 10:06.
+
+<Drawing name="order" />
+
+The notes on a word depend on **everything that comes before it**. If the first character is different, all the notes after it are worthless. So only the <Term id="prefix">prefix</Term> can be reused, the part from the beginning up to the first difference. One little clock at the top, and it’s back to 3 seconds. At the bottom, next to the question, it does no harm at all.
+
+It’s not only clocks. The customer’s name in the first line. A list of tools in a different order each time. A page with “read 1,204 times” on it. If it’s a tiny bit different every time, it belongs at the bottom.
+
+## Sort it by how often it changes
+
+<Drawing name="layers" />
+
+At the top is what’s the same for everybody. Below that is what’s the same for **this customer**. At the very end comes what’s new.
+
+A conversation fits in nicely by itself: with every question [the pile](/learn/ai-engineering/messages-and-roles) gets longer at the bottom, and the top stays as it is. So never change anything further up in the pile. If you shorten the third message to save a few tokens, everything after it has to be read again. That can cost more than it saves.
+
+## On the bill
+
+<Drawing name="bill" />
+
+Companies pass on part of what they save. Whatever’s reused often costs only about a **tenth**. With our 1,200 tokens and a thousand questions a day, that’s 15 dollars a month and not 113.
+
+There are small differences. With some it happens by itself, as soon as the beginning’s long enough, usually 1,000 tokens or more. With others you have to put in a mark: “keep everything up to here”. Then the first time costs a little extra. And after a few minutes without a question, the notes are thrown away.
+
+Whether it’s working is in the answer. In `usage` there’s a field for it, called something like `cached_tokens`. If that says 0 all the time, something at the top is changing.
+
+## Where AI uses it
+
+Agents would hardly be affordable without it. In every round of [the loop](/learn/ai-engineering/agent-loop), the whole pile goes along again: twenty rounds with 50,000 tokens each. A program that writes code often reuses 90 percent and more of what it reads, and the people who build such things keep a close eye on that number.
+
+It also changes how you think. [Three pages](/learn/ai-engineering/chunking) chosen for each question, or all thirteen, always the same? With a cache, the second may be the cheaper one.
+
+## Where it goes wrong
+
+Something’s added at the top. A new rule, a new tool, and for a few minutes it’s slow and dear again. That’s no problem once a day. If your program does it for each customer, it is.
+
+The gaps are too long. If a question comes only every half hour, the notes have been thrown away by then. Then it’s no use, and the marks only cost extra.
+
+Everybody’s in one drawer. The notes on the shop’s rules may be used for everyone. What’s in Zoe’s conversation may not. The big services keep that apart. If you run a server yourself, see to it.
+
+Not every model can do it. The one that answers for our shop on the laptop keeps its notes in a form that can’t be cut off in the middle. So it reads everything again each time, however well it’s sorted. Measure before you count on it.
+
+And it’s being mistaken for a memory. The model doesn’t **know** anything more. It only reads faster.
+
+## Your turn
+
+<Try>
+Put these in the right order: the question, today’s date, the shop’s rules, the conversation so far, the customer’s name and orders, the help pages.
+
+<Answer>
+Rules, help pages, name and orders, conversation so far, today’s date, question. (The date changes only once a day, so it could also stand directly after the pages. Next to the question it can’t do any harm.)
+</Answer>
+</Try>
+
+<Try>
+A prompt has 5,000 tokens, and 4,500 of them are always the same. A million tokens cost 2 dollars, and 0.20 if they’re reused. What do 1,000 calls cost without and with a cache?
+
+<Answer>
+Without: 5 million tokens, **10 dollars**. With: 4.5 million × 0.20 = 0.90 and 0.5 million × 2 = 1.00, together **1.90 dollars**.
+</Answer>
+</Try>
+
+<Try>
+Your bill hasn’t gone down, although everything’s in the right order. Which three things do you check?
+
+<Answer>
+Whether `cached_tokens` is above 0. Whether the beginning is really **exactly** the same (print two of them and compare). And whether it’s long enough and the questions come often enough. Very often it’s a list whose order changes, such as the tools.
+</Answer>
+</Try>

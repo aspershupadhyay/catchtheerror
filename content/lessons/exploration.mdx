@@ -1,0 +1,161 @@
+export const meta = {
+  slug: "exploration",
+  title: "Exploration",
+  line: "Deciding when to try something new, and when to stay with what’s good.",
+  picture: "A year of lunches in three cafés. Always taking the best so far gets it wrong in 22 of 100 years, and being curious about what you know least in none.",
+  words: ["multi-armed-bandit", "epsilon-greedy", "upper-confidence-bound", "regret", "thompson-sampling", "exploration-and-exploitation"],
+  seo: "Exploration vs exploitation: greedy, epsilon, UCB",
+  description: "Three cafés, 365 lunches, and nobody tells you which one’s best. Why always taking the best so far goes wrong in 22 of 100 years, and a rule that never did.",
+  question: "What is the exploration-exploitation trade-off?",
+  answer:
+    "If you always take what’s been best so far, you may miss something better. If you keep trying new things, you hardly use what you know. Good rules try out a lot at first and less later on, and they’re curious about what they know least. In our test the hopeful rule found the best café in 100 of 100 years.",
+  learn: [
+    "say why “the best so far” can go wrong",
+    "use two simple rules for trying things out",
+    "decide how much trying out is worth it",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "butter", title: "Three cafés", kicker: "exploration" },
+};
+
+**Exploration** means trying something of which you don’t yet know how good it is. The opposite is to stay with what’s been good so far.
+
+You’ve started a new job, and there are three cafés round the corner. The first lunch at Anna’s is all right. The one on the corner’s really good, and at the pier the soup was cold. So from now on you go to the corner. That’s perfectly sensible. But the pier’s the best of the three by far, and you happened to be there on a bad day. **You’ll never find out.** How do you decide so that doesn’t happen?
+
+<Drawing name="hero" />
+
+## One bad day
+
+<Drawing name="luck" />
+
+Every café has good days and bad ones. One lunch says next to nothing. If the best one had bad luck on the day you went, it’s out of the race for ever, because you’ll never go back to see that it was only luck.
+
+With the others it’s different. If a bad café has a lucky day, you go there again, and after a week you’ve noticed. **Being too kind corrects itself. Being too harsh doesn’t.** Remember that, not only for cafés.
+
+It’s called the <Term id="multi-armed-bandit">multi-armed bandit</Term>, after slot machines, the “one-armed bandits”. You’re standing in front of several of them, and you don’t know which one pays best.
+
+## Three ways of choosing
+
+**Always the best so far.** It sounds clever, and it’s what most people do.
+
+**One day in ten: anywhere.** The other nine, you go to the best. That’s <Term id="epsilon-greedy">epsilon-greedy</Term>. It’s a bit crude: after three hundred lunches it still goes to the worst one now and then. But it never gives up on anybody.
+
+**Hopeful.** Give a bonus to every café that you know little about. Then go where the marks and the bonus together come to the most. “Who knows, perhaps it’s great there.”
+
+<Drawing name="bonus" />
+
+If it’s good, wonderful. If it isn’t, you’ve been there once more, and the bonus has shrunk. So it takes care of itself. The rule’s called <Term id="upper-confidence-bound">UCB</Term>, for *upper confidence bound*: you take every café to be as good as it **could** reasonably be.
+
+## A year of lunches
+
+Let’s have the three of them eat, 365 days, and 300 years over.
+
+```python file=lunch.py mark=15,18-19,23-24
+import math
+import random
+
+GOOD = {"Anna's": 6.0, "the corner": 7.0, "the pier": 8.0}   # nobody knows this
+NAMES = list(GOOD)
+
+def lunch(cafe):
+    """a mark out of ten, on a good day or a bad one"""
+    return random.gauss(GOOD[cafe], 2)
+
+def stick(count, mean, day):
+    return max(NAMES, key=mean.get)            # always the best so far
+
+def sometimes(count, mean, day):
+    if random.random() < 0.1:                  # one day in ten: anywhere
+        return random.choice(NAMES)
+    return max(NAMES, key=mean.get)
+
+def hopeful(count, mean, day):                 # little known: maybe great
+    return max(NAMES, key=lambda c: mean[c] + 2 * math.sqrt(
+        2 * math.log(day) / count[c]))
+
+def year(choose):
+    marks = {cafe: [lunch(cafe)] for cafe in NAMES}   # each one once
+    for day in range(4, 366):
+        mean = {c: sum(m) / len(m) for c, m in marks.items()}
+        cafe = choose({c: len(m) for c, m in marks.items()}, mean, day)
+        marks[cafe].append(lunch(cafe))
+    return marks
+
+random.seed(1)
+for choose in (stick, sometimes, hopeful):
+    years = [year(choose) for _ in range(300)]
+    pier = sum(len(y["the pier"]) for y in years) / 300
+    best = sum(max(y, key=lambda c: len(y[c])) == "the pier" for y in years)
+    print(f"{choose.__name__:9} {pier:3.0f} lunches at the pier, "
+          f"the right favourite in {best / 3:.0f} of 100 years")
+```
+
+```output
+stick     281 lunches at the pier, the right favourite in 78 of 100 years
+sometimes 314 lunches at the pier, the right favourite in 95 of 100 years
+hopeful   327 lunches at the pier, the right favourite in 100 of 100 years
+```
+
+In 22 of 100 years, the first one spends the whole year in the wrong café and is quite content. The hopeful one found the pier **every time**, and it even went there most often. Being curious doesn’t cost it anything in the end. It’s only curious where there’s still something to find out.
+
+What you’ve missed out on, compared with somebody who knew from the start, is your <Term id="regret">regret</Term>. With the first it grows every day, for ever. With the last it grows more and more slowly.
+
+## How much is it worth?
+
+<Drawing name="when" />
+
+If you’ve got 365 lunches ahead of you, it pays to look around for a week or two. On your **last** day in town you simply go to your favourite. Whatever you’d still find out, you couldn’t use.
+
+And if something changes, a new cook perhaps, what you know gets old. Then you ought to look in again now and then, even at the ones you’ve written off.
+
+(There’s a third good rule. For each café, roll dice for how good it might be, given what you’ve seen so far, and go where the dice say the most. The less you know, the wilder the dice. It’s called <Term id="thompson-sampling">Thompson sampling</Term>, and many people like it best.)
+
+## Where it’s used
+
+Which headline gets clicked on, which advert, which picture for a film: behind that there’s often one of these rules. The ordinary way would be [a fair test](/learn/maths/testing-a-claim), half and half, for two weeks. Then for two weeks half of the people get the worse one. A bandit shifts them over while it’s still going on.
+
+Doctors have been discussing it for a long time: how many patients should still get the old medicine when the new one seems to be better?
+
+And in reinforcement learning it’s there at every corner. Our [agent in the little town](/learn/reinforcement-learning/agents-and-rewards) has to decide it anew on each square.
+
+## Where it goes wrong
+
+It’s too soon to say. If you decide after three lunches, chance has decided. With large differences you see it quickly, and with small ones you need hundreds.
+
+The marks come late. If you only learn after a month whether somebody’s happy with a lamp, the rule’s been working blind for a month. Then it’s better to stay with a fair test.
+
+Trying things out hurts somebody. With lunch it’s only a bad soup. With medicines or brakes, “let’s see what happens” isn’t allowed. There you test in a safe place first.
+
+And a rule that wants clicks will find what gets clicks. Whether that’s good for people is [another question](/learn/reinforcement-learning/reward-hacking).
+
+In the little town, it’s more complicated than at lunch. There, one step doesn’t only bring points, but also takes you to another square. How good is it to be **there**?
+
+## Your turn
+
+<Try>
+After 20 days, Anna’s has 7.2 on average after 15 visits, the corner 6.8 after 4, and the pier 6.9 after 1. Where does each of the three rules go?
+
+<Answer>
+The best so far: **Anna’s**. One day in ten anywhere: nearly always **Anna’s** as well. Hopeful: **the pier**, because after a single visit the bonus there is by far the largest.
+</Answer>
+</Try>
+
+<Try>
+You’re on holiday in a small town for three days, with one dinner a day. How would you do it? And if you moved there?
+
+<Answer>
+For three days: go to a new place on the first, and if it was good, perhaps go again. Trying out hardly pays. If you’re **staying for years**, a month of curiosity is a bargain, since you’ll profit from it a thousand times.
+</Answer>
+</Try>
+
+<Try>
+Why does somebody who’s too kind about unknown things find out about a mistake sooner than somebody who’s too harsh?
+
+<Answer>
+The kind one **goes there** and sees that it wasn’t that great. The harsh one stays away, and nothing ever happens that could prove them wrong. So with things you hardly know, it pays to be a little too kind.
+</Answer>
+</Try>

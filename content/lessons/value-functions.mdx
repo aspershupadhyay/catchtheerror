@@ -1,0 +1,188 @@
+export const meta = {
+  slug: "value-functions",
+  title: "Value functions",
+  line: "A number for every place that says how well things will go from there.",
+  picture: "A town with a number on each square: 100 beside the café, then 96, 92 and so on, and 76 at the start. Each is worth its best neighbour, less one step.",
+  words: ["bellman-equation", "value-function", "value-iteration", "discount-factor"],
+  seo: "Value functions and the Bellman equation, by hand",
+  description: "How good is it to be on this corner? Work it out backwards from the café, square by square, and see why the best way changes as soon as the streets are icy.",
+  question: "What is a value function in reinforcement learning?",
+  answer:
+    "It gives each state a number: how much reward you can count on from there if you go on well. The Bellman equation says how to get it. A place is worth what the best next step brings, plus what the place you end up in is worth. Go over all the places again and again until nothing changes any more.",
+  learn: [
+    "work out what a place is worth from its neighbours",
+    "read the best way off the numbers",
+    "say what the discount does",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "sage", title: "100, 96, 92 …", kicker: "value functions" },
+};
+
+**A value function** gives every place a number that says how well things will go for you from there on.
+
+You’re standing at a corner in a strange town. Is that a good corner? You can’t see it by looking at it. There’s nothing to eat here. But if the café’s just round the next one, it’s a wonderful corner, and if there’s only a car park for miles around, it’s a miserable one. **A place is as good as what comes after it.** That sounds like a proverb, and it’s a formula that you can work out with a pencil.
+
+<Drawing name="hero" />
+
+## Count backwards
+
+Here’s [the little town](/learn/reinforcement-learning/agents-and-rewards) again, only with rounder numbers. The café brings 100 points, tar costs 100 and ends the walk, and each step costs 4.
+
+Don’t begin at the start. Begin **at the goal**. If you’re standing right in front of the café, you need one more step, and it brings 100. So that square’s worth 100.
+
+One further back: a step costs 4, and then you’re standing on a square worth 100. That’s 96. Then 92, 88, 84. At the bottom left, where you begin, you get to **76**.
+
+Look at what you’ve got there. You don’t need a map any more. From every square, go to **the neighbour with the largest number**. That’s the best way, from wherever you are.
+
+## One square and its neighbours
+
+<Drawing name="one" />
+
+Try all four ways out. Each brings something at once (mostly −4), and takes you somewhere that’s worth something. Add up the two, and take the best.
+
+<Formula tex="V(\text{here}) = \max_{\text{way}} \big( \text{pay} + V(\text{there}) \big)" caption="The best, over all the ways out, of what the step pays plus what the next place is worth." />
+
+That’s the <Term id="bellman-equation">Bellman equation</Term>. Nearly everything in this course rests on it. And the numbers together are the <Term id="value-function">value function</Term>.
+
+Of course you notice something odd: to know what this square’s worth, you have to know what the neighbour’s worth. And to know that, you need **its** neighbours, and this one’s among them. It goes round in a circle.
+
+## Just begin anywhere
+
+Put 0 on every square. That’s wrong, but never mind. Then go over all of them with the equation, again and again.
+
+```python file=town.py mark=22-23,29
+MAP = ["...xo", ".#...", ".#.x.", "S...."]      # o the café, x tar, # a wall
+WAYS = {"^": (-1, 0), ">": (0, 1), "v": (1, 0), "<": (0, -1)}
+OPEN = [(r, c) for r in range(4) for c in range(5) if MAP[r][c] in ".S"]
+
+def step(here, way):
+    r, c = here[0] + WAYS[way][0], here[1] + WAYS[way][1]
+    if not (0 <= r < 4 and 0 <= c < 5) or MAP[r][c] == "#":
+        r, c = here                              # a bump, and it stays put
+    pay = {"o": 100, "x": -100}.get(MAP[r][c], -4)
+    return (r, c), pay
+
+def worth(here, way, V, slip=0):
+    """what this step brings, and what you can count on afterwards"""
+    sides = {"^": "<>", "v": "<>", "<": "^v", ">": "^v"}[way]
+    total = 0
+    for w, chance in [(way, 1 - slip), *[(s, slip / 2) for s in sides]]:
+        there, pay = step(here, w)
+        total += chance * (pay + V.get(there, 0))
+    return total
+
+def solve(slip=0, show=()):
+    V, sweep = dict.fromkeys(OPEN, 0), 0
+    while True:
+        new = {s: max(worth(s, w, V, slip) for w in WAYS) for s in OPEN}
+        sweep += 1
+        if sweep in show:
+            print(f"after sweep {sweep}:")
+            picture(new)
+        if max(abs(new[s] - V[s]) for s in OPEN) < 0.01:
+            return new, sweep
+        V = new
+
+def picture(V):
+    for r in range(4):
+        print(*[f"{V[r, c]:4.0f}" if (r, c) in V else f"{MAP[r][c]:>4}"
+                for c in range(5)])
+
+if __name__ == "__main__":
+    V, sweeps = solve(show=(1, 2, 4))
+    print(f"done after {sweeps} sweeps:")
+    picture(V)
+```
+
+```output
+after sweep 1:
+  -4   -4   -4    x    o
+  -4    #   -4   -4  100
+  -4    #   -4    x   -4
+  -4   -4   -4   -4   -4
+after sweep 2:
+  -8   -8   -8    x    o
+  -8    #   -8   96  100
+  -8    #   -8    x   96
+  -8   -8   -8   -8   -8
+after sweep 4:
+ -16  -16   88    x    o
+ -16    #   92   96  100
+ -16    #   88    x   96
+ -16  -16  -16   88   92
+done after 9 sweeps:
+  80   84   88    x    o
+  76    #   92   96  100
+  72    #   88    x   96
+  76   80   84   88   92
+```
+
+After the first round, only the square in front of the café knows anything. After the second, its neighbours have heard about it. The news travels backwards by one square a round. After nine rounds nothing changes any more, and then it’s **right**. This way of doing it is called <Term id="value-iteration">value iteration</Term>.
+
+That you can begin with nonsense and still end up with the truth is one of the nicest things about it.
+
+## Icy streets
+
+So far, you always got where you wanted to go. Now it’s frozen overnight. In one step out of five you slip and land on the square to the left or right of it.
+
+The equation can deal with that. For each way you add up what **may** happen, [each with its chance](/learn/maths/expected-value). In the program that’s the `slip`.
+
+<Drawing name="ice" />
+
+The start’s now worth only **22** and not 76. That was to be expected. But look at the left column. When it’s dry, you go up there and round the top. When it’s icy, the arrows point **down**. The way at the top passes between two squares of tar, and there you’d better not slip. So it takes the long way round.
+
+Nobody told it to be careful. It’s simply in the numbers.
+
+## Now, or later?
+
+Usually there’s one more number in the equation. What’s still to come is multiplied by a little less than 1 in each step, by 0.95 perhaps, the <Term id="discount-factor">discount factor</Term>.
+
+<Drawing name="discount" />
+
+You know that from yourself: a hundred euros today are better than a hundred euros in ten years. It also makes the sum come out if there’s no end, in a game that goes on for ever. And it’s a dial for how far ahead somebody looks. At 0.5 it’s only the next few steps that count. At 0.999 it’s hundreds of them.
+
+## Where it’s used
+
+Your satnav does something very similar. In chess programs, a network says how good a position is, without playing it to the end. Shops decide like that how much to order, and power stations when to fill their reservoirs.
+
+In a [language model](/learn/llms/learning-from-human-feedback) that’s learning from points, too, there’s a second part that guesses after each word how well the answer’s going to turn out.
+
+## Where it goes wrong
+
+You need to know the town. For the equation, you have to know where each step leads and what it brings. Mostly you don’t. The way out is [the next lesson](/learn/reinforcement-learning/q-learning).
+
+There are too many places. Our town has 15 free squares, and chess has more positions than there are atoms in the earth. Then no table’s any good, and [a network](/learn/reinforcement-learning/learning-to-play-a-game) has to guess the numbers.
+
+The wall’s forgotten. If you bump into something, you stay where you are, and that costs 4 as well. If the program forgets that, it finds short cuts through houses.
+
+And the discount’s too strong. At 0.8, the café’s worth hardly anything twenty steps away. It then stays at home, and everybody wonders why.
+
+## Your turn
+
+<Try>
+In front of a square there are two ways. One brings −4 and leads to a square worth 60. The other brings −10 and leads to one worth 70. What’s the square worth, and where do you go?
+
+<Answer>
+−4 + 60 = 56, and −10 + 70 = **60**. So it’s worth 60, and you take the **second** way, although its first step is the dearer one.
+</Answer>
+</Try>
+
+<Try>
+A square’s in front of the café (100). On ice, you get there 8 times out of 10, and twice you slip on to tar (−100). What’s that step worth?
+
+<Answer>
+0.8 × 100 + 0.2 × (−100) = **60**. If there’s a detour that brings 70 for certain, take that.
+</Answer>
+</Try>
+
+<Try>
+With a discount of 0.5, what are 100 points worth that come in three steps? And what will somebody who thinks like that do with a savings account?
+
+<Answer>
+100 × 0.5 × 0.5 × 0.5 = **12.5**. They won’t save anything, since what’s far away hardly counts for them. The agent isn’t stupid. It’s doing just what the number tells it.
+</Answer>
+</Try>

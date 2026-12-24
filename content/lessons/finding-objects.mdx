@@ -1,0 +1,176 @@
+export const meta = {
+  slug: "finding-objects",
+  title: "Object detection",
+  line: "A network that draws a box around every thing it finds in a picture, and names it.",
+  picture: "A detector found 225 boxes with cars in one photo. After throwing out the duplicates there are 18, on 14 different cars.",
+  words: ["bounding-box", "iou", "non-maximum-suppression", "mean-average-precision", "object-detection"],
+  seo: "Object detection: boxes, IoU and NMS explained",
+  description: "How many cars are in this car park? A ready-made network says 225. Learn how boxes work, how to compare two of them, and the ten lines that bring it down to 18.",
+  question: "How does object detection work?",
+  answer:
+    "A network looks at thousands of places in a picture and says for each of them what’s there, how sure it is, and how far the box reaches in all four directions. The same thing is found many times over. So the surest box is kept, and all that overlap it by more than half are thrown out.",
+  learn: [
+    "read a box and its four numbers",
+    "work out how well two boxes agree",
+    "turn 225 boxes into 18 and judge the result",
+  ],
+  template: "build",
+  minutes: 10,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "How many cars?", kicker: "object detection" },
+};
+
+**Object detection** doesn’t only say what’s in a picture. It also says **where**, and it does that for every single thing in it.
+
+So far each picture got one answer: a cat, a tulip, a sick leaf. But hardly any photo has only one thing in it. How many cars are there in this one? Count for yourself before you read on. We’d like to know what a ready-made network has to say about it. Its first answer is 225.
+
+<Photos label="A car park in Florida" items={[{ src: "/lessons/cars.webp", alt: "A car park full of sports cars. In front there’s a yellow and a red one with open roofs, behind them a blue, a grey and another red one, and at the back many more with people standing around", w: 960, h: 638 }]} credit="NASA, public domain" />
+
+And this is where we’ll get to by the end:
+
+<Drawing name="hero" />
+
+## A box is four numbers
+
+<Drawing name="box" />
+
+You only need two corners: the upper left one and the lower right one. That’s called a <Term id="bounding-box">bounding box</Term>. Together with “car” and “0.99 sure”, that’s one find.
+
+## Ask everywhere
+
+How do you look for your keys? You look at one place after another, on the table, under the newspaper, on the shelf, and at each you ask: are they here?
+
+That’s how the network does it. [Its windows](/learn/computer-vision/convolutions) slide over the picture anyway. So at every place we let it answer three questions.
+
+<Drawing name="ask" />
+
+At most places the answer’s “nothing here”. Around a car, though, a good many places put their hands up at once. The door says “car!”, the wheel says “car!”, and the boot as well. Each of them draws its own box, and they’re all a little bit different.
+
+```python file=cars.py mark=8-9,15
+import torch
+from PIL import Image
+from torchvision.models import detection
+from torchvision.transforms.functional import to_tensor
+
+kind = detection.FasterRCNN_MobileNet_V3_Large_FPN_Weights.DEFAULT
+net = detection.fasterrcnn_mobilenet_v3_large_fpn(weights=kind).eval()
+net.roi_heads.nms_thresh = 1.0            # give us all the duplicates too
+net.roi_heads.detections_per_img = 1000
+
+photo = Image.open("cars.webp").convert("RGB")
+with torch.no_grad():
+    found = net([to_tensor(photo)])[0]
+
+sure = (found["scores"] > 0.5) & (found["labels"] == 3)   # 3 is "car"
+boxes = found["boxes"][sure].tolist()     # the surest one comes first
+print(len(boxes), "boxes")
+```
+
+```output
+225 boxes
+```
+
+([This is the photo](/lessons/cars.webp).)
+
+<Photos label="All the boxes it’s more than half sure of" items={[{ src: "/lessons/cars-all.webp", alt: "The same photo with hundreds of red boxes on it. They lie on top of one another in thick bundles, one bundle for each car", w: 960, h: 638 }]} />
+
+The yellow car alone has been found 36 times. All of them are right. It’s just that nobody can do anything with them.
+
+## How well do two boxes agree?
+
+To throw out duplicates, we have to know when two boxes mean the same thing. For that there’s a simple number. Take what **both** cover, and divide it by what they cover **together**.
+
+<Drawing name="iou" />
+
+It’s called <Term id="iou">IoU</Term>, intersection over union. At 1 the two are exactly the same, and at 0 they don’t touch. The 0.33 from the drawing feels like more, doesn’t it? If you move a box by just a quarter of its width, you quickly lose a lot.
+
+## Keep the best one
+
+Now it’s easy. Take the box that it’s surest of. Throw out all the ones that agree with it by more than half. Then take the surest of the rest, and so on.
+
+```python file=keep.py after=cars.py mark=10-13
+def overlap(a, b):
+    wide = min(a[2], b[2]) - max(a[0], b[0])
+    high = min(a[3], b[3]) - max(a[1], b[1])
+    both = max(wide, 0) * max(high, 0)
+    size = lambda c: (c[2] - c[0]) * (c[3] - c[1])
+    return both / (size(a) + size(b) - both)
+
+kept = []
+for box in boxes:
+    if all(overlap(box, other) < 0.5 for other in kept):
+        kept.append(box)
+print(len(kept), "boxes")
+```
+
+```output
+18 boxes
+```
+
+That’s got a grand name, <Term id="non-maximum-suppression">non-maximum suppression</Term>. It’s been in nearly every detector for decades. With `nms_thresh` the network would have done it by itself, and we only switched it off so that you could see it.
+
+## Let’s look closely
+
+<Photos label="What’s left: green for a car, orange for one that we already had" items={[{ src: "/lessons/cars-kept.webp", alt: "The photo with 18 boxes. 14 green ones are each around a different car, and 4 orange ones are around part of a car that already has a green box", w: 960, h: 638 }]} />
+
+18 boxes, but only **14 cars**. The yellow one still has two. The second box is only around its open cockpit, and that agrees with the big one by less than half. So the rule thinks it’s another car.
+
+And at the back there are more, at least half a dozen that it didn’t find at all. They’re small, dark and half hidden.
+
+You could ask it to be surer.
+
+<Drawing name="cut" />
+
+It’s [the old trade-off](/learn/machine-learning/precision-and-recall). Above 0.9 every box is right, and most of the cars are missing. Which one you want depends on what it’s for. To count parking spaces you’d rather have the first. A car that has to brake would rather brake once too often.
+
+To give a detector one mark for all of this, people go through every threshold and every kind of thing, and take the average. That’s <Term id="mean-average-precision">mAP</Term>, and it’s the number you’ll see in every comparison.
+
+## Which ones there are
+
+Ours first looks for places that might be worth it and then looks at those more closely. That’s thorough, and a bit slow. **YOLO** (“you only look once”) does it all in a single go and manages dozens of pictures a second, even on small devices. **DETR** and its descendants use [attention](/learn/computer-vision/vision-transformers). There the boxes know about one another, so that no duplicates come up in the first place, and nobody has to throw any out.
+
+With a few hundred photos of your own, with boxes drawn by hand, you can [teach a ready-made one](/learn/computer-vision/fine-tuning-images) to find your things.
+
+## Where it’s used
+
+At the checkout that recognises your apples, in the car that sees pedestrians, on the football pitch, where it follows the ball. In hospitals it draws a box around a spot in an X-ray, so that somebody takes a second look. And on farms it counts sheep from the air.
+
+## Where it goes wrong
+
+A crowd. If two people are standing one behind the other, their boxes agree by more than half. The rule throws one of them out, although it was right.
+
+Too small. The picture’s made smaller before the network gets to see it. A bird in the distance is then three pixels wide. Cut large photos into pieces and look at them one by one.
+
+The numbers get mixed up. Some write a box as two corners, and others as a middle, a width and a height. Some count in pixels, and others from 0 to 1. If all your boxes are a bit off, look there first.
+
+And “not found” isn’t “not there”. That sounds obvious, until somebody builds a gate on it.
+
+A box is a rather coarse thing, by the way. In the one around the yellow car there’s also a lot of tarmac, and a piece of the red one. Can it be done more exactly?
+
+## Your turn
+
+<Try>
+One box goes from (0, 0) to (10, 10), the other from (0, 0) to (10, 5). What’s their IoU? Would the rule keep both?
+
+<Answer>
+They share 10 × 5 = 50, and together they cover 100: **0.5**. In our program a box is kept only if it’s **below** 0.5, so the second one goes. At exactly half, it’s a question of taste.
+</Answer>
+</Try>
+
+<Try>
+Two boxes of 4 × 4 lie side by side, and one is moved by 2 to the right. What’s their IoU?
+
+<Answer>
+They share 2 × 4 = 8. Together: 16 + 16 − 8 = 24. That’s 8 ÷ 24 = **0.33**. Half of each box is shared, and still it’s only a third.
+</Answer>
+</Try>
+
+<Try>
+You’re counting people at a crowded station, and there are always too few. Do you raise or lower the 0.5 in the rule? What’s the price?
+
+<Answer>
+**Raise** it, to 0.7 for instance. Then boxes that lie close together are allowed to stay, and people one behind the other are both counted. The price is that some are counted twice.
+</Answer>
+</Try>

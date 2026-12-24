@@ -1,32 +1,34 @@
 export const meta = {
   slug: "fine-tuning-images",
   title: "Fine-tuning an image model",
-  line: "Letting the top layers of a trained network adjust to your own photos.",
-  picture: "A leaf with spots goes in, and “sick” comes out. The two lower layers are locked, and the top two are free to change.",
-  words: ["fine-tuning", "layer", "pretrained", "resnet-18", "frozen", "learning-rate", "distribution-shift"],
-  seo: "How much of a trained network should you fine-tune?",
-  short: "Fine-tuning images",
-  description:
-    "Teach a borrowed network to spot sick bean leaves. Choose how much of it may change and how fast, and see which choice wrecks it.",
-  question: "How much of a borrowed network should you change?",
+  line: "Letting part of a borrowed network change, by just the right amount.",
+  picture: "Four ways to train on 300 leaves. New last layer: 78 of 100. The last block too: 84. Everything in small steps: 78. Everything in big steps: 33.",
+  words: ["frozen", "learning-rate", "distribution-shift", "fine-tuning", "pretrained", "resnet-18"],
+  seo: "Fine-tuning an image model: which layers, what steps",
+  description: "Healthy bean leaf or sick one? Free the right layers of a borrowed network and it gets 84 of 100. Take steps that are too big, and it forgets all it ever knew.",
+  question: "How do you fine-tune a pretrained image model?",
   answer:
-    "Start with the last layer only, then let the last block change too, in much smaller steps. Go further when you have more pictures, or when yours look nothing like what it learned from. Big steps wipe out what you borrowed, however few layers you touch.",
+    "Swap the last layer and train it alone first. Then let the last block change as well, in steps about thirty times smaller than those of the new layer. Free more only if you have a thousand pictures or more. Stop when the score on photos you’ve kept back no longer improves, and test on photos from another place.",
   learn: [
-    "choose which layers to unfreeze, and know what it costs",
-    "give old and new layers different learning rates in PyTorch",
-    "test a fine-tuned model in the place it’s going to work",
+    "decide how much of a network should change",
+    "give old and new layers different steps",
+    "test it where it’s going to work",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 9,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "sage", title: "Fine-tuning", kicker: "how much to change, and how fast" },
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "sage", title: "A small nudge", kicker: "fine-tuning" },
 };
 
-**Fine-tuning** a network means letting some of its trained layers change to suit your own photos. Free the right ones, in small steps, and it beats training a new last layer alone. Free them all, in big steps, and the network forgets everything you borrowed it for.
+**Fine-tuning** a network for pictures means that you don’t only give it a new last layer. You also let some of its old ones change, so that they suit your photos better.
 
-The job here is to tell a healthy bean leaf from two kinds of sick one.
+[Last time](/learn/computer-vision/transfer-learning) we didn’t touch what we’d borrowed. That works well as long as your photos look a bit like holiday photos. Now somebody would like to know whether a bean plant’s ill, and among the thousand things that the network knows, there’s no “leaf with rust”. It ought to learn something new, then. Only not too much, or it forgets the rest. How easily that happens is what surprised us most.
+
+<Drawing name="hero" />
+
+## Rust or spots?
 
 <Photos
   label="Healthy, rust, or leaf spot?"
@@ -39,26 +41,19 @@ The job here is to tell a healthy bean leaf from two kinds of sick one.
   credit="Makerere AI Lab, the iBean dataset, MIT licence"
 />
 
-There are 1,295 of these leaves, photographed on farms in Uganda with an ordinary phone by a university lab in Kampala. Plant experts went along and said what was wrong with each leaf while it was still on the plant.
+There are 1,295 such photos, taken with an ordinary phone on farms in Uganda. Experts went along and looked at each leaf while it was still on the plant.
 
-## Which layers hold what
+## A cook learns to bake
 
-This is ResNet-18, the **pretrained** network we’re borrowing. It has already learned from more than a million everyday photos.
+Remember the cook who wanted to make sushi? Now they’re going to learn to bake. They don’t have to learn again how to hold a knife or switch on an oven. But some habits get in the way. They’ve always done it by feel, and now they have to weigh everything.
 
-<Blocks
-  label="ResNet-18, from the photo to the answer"
-  open={4}
-  parts={[
-    { name: "First windows", note: "9,536 numbers. They look for edges and patches of colour. A bean leaf has those, and so does a bus, so there’s little reason to change them." },
-    { name: "Blocks 1 and 2", note: "673,536 numbers. Corners, stripes and textures. Still useful for nearly any photo." },
-    { name: "Block 3", note: "2,099,712 numbers. Bigger patterns, made out of those." },
-    { name: "Block 4", note: "8,393,728 numbers, three quarters of the whole network. This is where it’s most tied to the photos it learned from, so it has the most to unlearn.", key: true },
-    { name: "New last layer", note: "1,539 numbers, all random when we start. People call it the head. It turns what block 4 found into three scores: healthy, rust, spot." },
-  ]}
-  caption="Tap a part. The further down you go, the more a part belongs to the old job. So people unfreeze from the bottom up."
-/>
+So you leave alone what’s useful everywhere, and change what’s tied to the old job. In a network, you can say quite well where that is:
 
-**Freezing** a part means its numbers can’t move, and you train the rest around it. The `.eval()` below also keeps the averages in its [batch norm](/learn/deep-learning/normalization) as they came. The lit line does the freezing. Run it to count what each choice sets free:
+<Drawing name="layers" />
+
+At the front it sees edges. A bean leaf has those, and so has a bus. At the back it knows things like “a wheel” or “a dog’s ear”, and with leaves that’s no help. So people begin **at the back**.
+
+What isn’t supposed to change is <Term id="frozen">frozen</Term>. One line is enough for that:
 
 ```python file=borrow.py mark=8
 from torch import nn
@@ -85,52 +80,27 @@ for changes in [["fc"], ["layer4", "fc"], everything]:
 11,178,051  100%
 ```
 
-## How much to unfreeze, measured
+Three quarters of all the numbers are in block 4. If you free that one as well, that’s already most of it.
 
-We gave it 300 leaves and 60 steps of training, and every 15 steps we checked it on 261 leaves it hadn’t seen. Then we did it again with more of the network set free.
+## How far?
 
-<Knob
-  label="How much should move?"
-  knob="What’s allowed to change"
-  start={0}
-  stops={[
-    { at: "last layer", data: [[15, 57.4], [30, 73.9], [45, 76.5], [60, 77.8]], says: "It has to make do with what the network already notices. That gets it to 78, and it levels off." },
-    { at: "+ block 4", data: [[15, 72.5], [30, 81.2], [45, 82.6], [60, 84.2]], says: "Faster, and further: 84. It can bend its biggest patterns to suit leaves." },
-    { at: "all, small steps", data: [[15, 58.9], [30, 67.5], [45, 72.9], [60, 78.2]], says: "78, and still climbing. More to move, so it needs more time and more leaves." },
-    { at: "all, big steps", data: [[15, 33.4], [30, 33.5], [45, 33.2], [60, 33.4]], says: "33: a guess. The steps were 100 times bigger, and they wiped out what it knew before it learned anything new." },
-  ]}
-  x="training steps"
-  y="new leaves right, %"
-  from={0}
-  to={100}
-  caption="Each line is the average of three runs, or two for the last one, with different leaves each time. For the borrowed layers, small steps are a learning rate of 0.0001 and big ones 0.01. With three kinds of leaf, guessing gets 33."
-/>
+We took 300 leaves and trained for 60 steps, in four different ways.
 
-Compare the last two settings. The same numbers were free to move, and only the size of the step was different. One climbed to 78. The other had lost everything useful within fifteen steps and never got off 33. If you get one thing right in fine-tuning, make it the size of the step.
+<Drawing name="steps" />
 
-Freeing block 4 won here, and that depends on how many leaves you have. So we did it with fewer, and then with all of them:
+Only the last layer: it gets to 78 and stays there. It has to make do with what the others notice.
 
-<Grid
-  label="New leaves right, out of 100"
-  grids={[
-    {
-      top: ["last layer", "+ block 4", "everything"],
-      side: ["60 leaves", "300 leaves", "1,032 leaves"],
-      rows: [[73, 79, 74], [78, 84, 78], [79, 89, 93]],
-      as: "heat",
-      range: [50, 100],
-      digits: 0,
-      mark: ["0,1", "1,1", "2,2"],
-    },
-  ]}
-  caption="The more leaves you have, the more of the network is worth changing. The bottom row is one run each, of 200 steps. With 261 leaves in the test, don’t make much of a gap under five."
-/>
+With block 4: **84**, and quicker, too.
 
-It’s natural to think that the more you train, the better it gets. It does if you have enough pictures. With 60, training everything was no better than training the last layer. And from 300 leaves to 1,032 the last layer hardly gained, because it only has 1,539 numbers and had run out of things to adjust.
+Everything, in small steps: 78, and still climbing. There’s more to change, so it needs more time and more leaves.
 
-## Give old and new layers different learning rates
+And everything in **big** steps: 33. That’s guessing. Within fifteen steps, it had wiped out everything it had learned from over a million photos, and it hadn’t learned anything new.
 
-The new last layer starts out random, so it has a long way to go. Block 4 starts out good and needs a nudge. One learning rate can’t suit both, so give each its own.
+Look at the last two again. It’s the same network, the same leaves and the same numbers that may change. Only the <Term id="learning-rate">learning rate</Term> is different. If you want to get just one thing right, let it be this one.
+
+## Two speeds
+
+The new last layer begins with random numbers. It has a long way to go. Block 4 is already good and only needs a nudge. One speed can’t suit both, so give each its own.
 
 ```python file=leaves.py
 import torch
@@ -148,8 +118,6 @@ def load(split, n):
     x = torch.stack([ready(photo) for photo in rows["image"]])
     return x, torch.tensor(rows["labels"])
 ```
-
-The `Normalize` numbers are how bright and how varied the photos were that the network first learned from. It expects yours to be scaled the same way.
 
 ```python file=tune.py after=borrow.py mark=11-12
 import torch
@@ -184,20 +152,66 @@ fc: 70%
 layer4 + fc: 83%
 ```
 
-The two lit lines are the point: 0.0001 for the borrowed block and 0.003 for the new layer, which is thirty times bigger. A frozen part never gets a gradient, so the optimizer leaves it alone even though it’s on the list.
+There they are, in the two lit lines: 0.0001 for the old one and 0.003 for the new one. That’s **thirty times** more.
 
-That’s one run on one pick of 300 leaves, and the first score is 8 points under the average above. Don’t judge by a single run.
+(That’s only one run. The first number is eight points below the average of three. Never judge by a single run.)
 
-At work, go in this order. Train the last layer alone and write down the score. Free the last block, with steps ten to thirty times smaller. Free more only if you have the pictures to pay for it. Stop when the score on photos you kept back stops improving, whatever the training score is doing, and keep some photos that you only score once, at the very end.
+## It depends on how many you have
 
-## Test it in the place it’s going to work
+<Drawing name="howmany" />
 
-Makoto Koike built a cucumber sorter for his parents’ farm in Japan. He photographed 7,000 cucumbers that his mother had graded by hand, trained a network on them from nothing, and built a machine around it. On photos he’d kept back, it was right over 95% of the time. On the farm it was right about 70% of the time.
+With 60 leaves, freeing everything brings nothing. With a thousand it’s the best by far, and the last layer alone hardly gets any better, because it only has 1,539 numbers and nothing left to turn.
 
-A gap like that is what you get when the real world looks different from the training photos, which is called **distribution shift**. Borrowing a network doesn’t save you from it, and fine-tuning can make it worse. The more you bend a network to fit your photos, the more it forgets about everybody else’s. So training everything can win on familiar photos and lose on unfamiliar ones.
+So at work, go step by step. **First only the last layer**, and write down the score. Then the last block, in small steps. More only if you’ve got a lot of pictures. And stop when photos you’ve [kept back](/learn/machine-learning/training-and-test-data) no longer get better, whatever the score on the others says.
 
-Say you have 200 photos of mushrooms, all taken with your phone in one wood, and people will send you photos from everywhere. Changing the last layer gets 86% on the ones you kept back. Changing everything gets 90%. Don’t pick either yet. Your test photos come from the same wood as the training photos, so the 90% may only mean it has learned that wood. Fifty photos from other places will tell you.
+## Test it where it’s going to work
 
-The training takes an afternoon. The test takes the week, and it’s where to be fussy: keep back photos from a different day, a different camera or a different building, never from the session you trained on.
+A man in Japan built a machine to sort his parents’ cucumbers. His mother had sorted 7,000 of them by hand for it, and he’d taken photos. On photos he’d kept back, it got more than 95 of 100 right. On the farm it was about **70**.
 
-Even a fussy test assumes that nobody is trying to trick you. Our best network gets 93 leaves in 100. Somebody who knows its weights can change a photo by less than you can see, and pick the answer it gives.
+The light was different there. The cucumbers lay differently. That’s called <Term id="distribution-shift">distribution shift</Term>, and fine-tuning can even make it worse: the more you bend a network to **your** photos, the more it forgets about everybody else’s.
+
+So don’t keep back just any photos. Keep back those from another day, another camera, another field. The training takes an afternoon. Getting the test photos takes a week, and that week is what decides whether the thing’s any good.
+
+## Where it’s used
+
+In factories that look for scratches, in clinics, in apps for plants and mushrooms, and on satellites. Nearly every one of them began with a borrowed network, and somebody had to decide how much of it might change.
+
+With language models it’s the same decision, only that there you [stick a small part on](/learn/llms/lora) and leave everything else as it was.
+
+## Where it goes wrong
+
+It’s forgotten everything. The score sits at exactly what guessing would give. Make the steps ten times smaller before you look for anything else.
+
+`eval()` or `train()`. A borrowed network has [batch norm](/learn/deep-learning/normalization) in it, with averages from the old photos. With only a few pictures at a time, leave them as they were, as we do in `borrow`.
+
+You freed the layer and didn’t give it to the optimizer. Then it may change, and nobody changes it. Print how many numbers are free, and check that they’re in the list.
+
+And you’ve been looking at the test for too long. If you try twenty settings and take the best one on the test photos, you’ve chosen by it, and it’s no longer a test. Keep some that you look at **once**, at the very end.
+
+Our best network gets 93 of 100 leaves right. And yet somebody could change one of these photos so little that you’d never notice, and it would say whatever they want. How’s that possible?
+
+## Your turn
+
+<Try>
+What do you free? (a) 40 photos of two kinds of screw. (b) 20,000 X-rays. (c) 500 photos of dog breeds.
+
+<Answer>
+(a) **Only the last layer.** (b) **Everything**, in small steps: there are plenty of pictures, and they look quite unlike holiday photos. (c) The last layer, and then try the last block. Dogs are something it knows really well already, so perhaps the first is enough.
+</Answer>
+</Try>
+
+<Try>
+After the first ten steps, the score falls from 60 to 34 with three kinds, and it stays there. What’s happened, and what do you do?
+
+<Answer>
+The steps were **too big**, and it’s lost what it knew. 34 is guessing. Start again from the borrowed network (not from where it is now), with a tenth of the learning rate for the old layers.
+</Answer>
+</Try>
+
+<Try>
+You’ve got 200 photos of mushrooms, all taken by you in one wood. Changing the last layer gets 86 on photos you kept back, changing everything gets 90. Which one do you put in the app?
+
+<Answer>
+**You can’t say yet.** Your test photos are from the same wood, and the 90 may only mean that it knows that wood. Get fifty from other people and other places, and let them decide. (And with mushrooms, an app should never have the last word.)
+</Answer>
+</Try>

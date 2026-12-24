@@ -1,31 +1,34 @@
 export const meta = {
   slug: "transfer-learning",
   title: "Transfer learning",
-  line: "Starting from a network that’s already trained and giving it a new last layer.",
-  picture: "A pianist takes up the organ. Three skills carry over from the piano, and only the pedals are new.",
-  words: ["transfer-learning", "layer", "resnet-18", "pretrained", "frozen", "features", "auc"],
-  seo: "How transfer learning reuses a trained network",
-  description:
-    "Take a network that already knows how to see, swap its last layer, and teach it five kinds of flower in a second. Then measure what that was worth.",
-  question: "How do you borrow what another network already knows?",
+  line: "Borrowing a network that has already learned to see, and teaching it one new thing.",
+  picture: "With ten photos of each flower, a new network gets 54 of 100 right and a borrowed one 77. The new one needs more than 200 of each to come close.",
+  words: ["pretrained", "frozen", "features", "auc", "resnet-18", "transfer-learning"],
+  seo: "Transfer learning in PyTorch with ten photos per class",
+  description: "Ten photos of each flower are enough for 77 of 100, if you borrow a network that’s seen a million others. Three short programs, and a mistake without a message.",
+  question: "What is transfer learning?",
   answer:
-    "Take a network that has already learned to recognise things, cut off its last layer, and put a small new one in its place. The rest has learned to see edges, textures and shapes, and those are useful for nearly any photo. Only the new layer needs training, so a handful of examples and a few seconds will do.",
+    "You take a network that has learned from more than a million everyday photos, keep everything but its last layer, and train a new last layer for your own job. The borrowed part already knows edges, petals and textures. So ten photos of each kind can be enough, and training takes seconds.",
   learn: [
-    "borrow a trained network and teach it something new in seconds",
-    "measure what borrowing was worth, against starting from nothing",
-    "avoid the mistake that ruins it without an error",
+    "swap the last layer of a borrowed network",
+    "save the slow part and do it only once",
+    "say when borrowing doesn’t help much",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 9,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "exchange", tone: "sage", title: "Borrowed eyes", kicker: "ten photos will do" },
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "rose", title: "Ten photos", kicker: "transfer learning" },
 };
 
-With ten photos of each kind of flower, a network trained from nothing gets 54 out of 100 new ones right. With **transfer learning** it’s 77. You take a network that has already learned from more than a million everyday photos, keep everything but its last layer, and train a new last layer for your own job.
+**Transfer learning** means that you don’t start from the beginning. You take a network that’s already learned to see from a million photos, and teach it only the last little bit.
 
-Ten photos isn’t much to go on. These three all have the same label.
+You’d like to know which flower’s growing by the roadside, and you’ve got ten photos of each kind. Ten! [The last network](/learn/computer-vision/cifar-10) had 5,000 of each. If you train a new one with your ten, it gets 54 of 100 right. Borrow one, and it’s 77, with fifteen lines of code. Nearly everybody who does something with pictures for a living does it like this.
+
+<Drawing name="hero" />
+
+## Ten of these
 
 <Photos
   label="Three photos, all labelled dandelion"
@@ -38,11 +41,23 @@ Ten photos isn’t much to go on. These three all have the same label.
   credit="Basheer Tome, Manu and Jean-Raphaël Guillaumin on Flickr, CC BY 2.0"
 />
 
-A new network has to work out edges, petals and flower names, all from 50 pictures like these. A trained one has the first part done. To tell a teapot from a kettle it had to learn to see an edge, a curve, a shine, a rough patch and a smooth one, and none of that is about teapots.
+All three are dandelions. And all three are among the ten from which it’s supposed to learn what a dandelion is.
 
-## Start with ten photos of each flower
+A new network has to learn everything from these few: what an edge is, what a petal is, and that a white ball of fluff is the same thing as a yellow flower. That’s too much to ask.
 
-The full set has 3,670 photos, free to use under a CC BY licence. Every photographer’s name is in the download.
+## Who can already cook?
+
+Two people want to learn to make sushi. One’s never held a knife. The other one’s been a cook for ten years, but has never made sushi. Whom do you need to show it to for longer?
+
+The borrowed network is the cook. It’s seen 1.2 million photos of a thousand things, from teapots to terriers. To tell a teapot from a kettle, it had to learn what’s round, what shines and what’s rough. **None of that is about teapots.** It’s about seeing.
+
+It’s called ResNet-18, and because it’s been trained already, people say it’s <Term id="pretrained">pretrained</Term>.
+
+## Swap the last layer
+
+<Drawing name="swap" />
+
+At the very end there’s a layer that makes scores for a thousand things out of what it’s noticed. We don’t need that one. We unscrew it and put on a new one for five flowers. Everything else stays as it is, and people say that it’s <Term id="frozen">frozen</Term>.
 
 ```python file=flowers.py
 import tarfile
@@ -65,25 +80,15 @@ print(len(photos), photos.classes)
 3670 ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips']
 ```
 
-`kind.transforms()` cuts and scales each photo exactly as the borrowed network is used to. Get this wrong and nothing tells you. We ran everything below again and forgot to divide the pixels by 255. There was no error, it trained as usual, and it got 36 right where it should have had 75. The network had learned from numbers between about −2 and 2, and we were giving it numbers up to 255. So always use the transforms that came with the weights, and when a borrowed network does badly, look there first.
+`kind.transforms()` cuts and scales each photo exactly as the borrowed network’s used to. Remember this line. We’ll come back to it.
 
-## Swap the last layer and train only that
+## What it says about a photo
 
-We’re borrowing **ResNet-18**, which has 11.7 million numbers in it. Because it’s already trained, people call it **pretrained**. At the end there’s a layer that turns what it noticed into scores for the 1,000 things it knows. We don’t need those, so off it comes.
+Without its last layer, the network hands out 512 numbers for each photo. Those are the <Term id="features">features</Term>, its notes, so to speak.
 
-<Blocks
-  label="A borrowed network with a new job"
-  open={1}
-  parts={[
-    { name: "A photo", note: "224 pixels across, as it’s used to." },
-    { name: "Borrowed: 17 layers", note: "11.2 million numbers, and we don’t touch one of them. They turn any photo into a list of 512 numbers: how much edge, how much fur, how much yellow, and hundreds of things nobody has a name for." },
-    { name: "New: one layer", key: true, note: "512 numbers in, 5 scores out. That’s 2,565 numbers to train, and it starts from random." },
-    { name: "Daisy, dandelion, rose, sunflower or tulip", note: "The biggest score wins." },
-  ]}
-  caption="The part we train is less than a four-thousandth of the whole. It’s one row of ordinary neurons."
-/>
+<Drawing name="features" />
 
-The borrowed part never changes, which is called being **frozen**. The 512 numbers it gives for a photo are the photo’s **features**, and they’re the same every time, so each photo only has to go through once. Keep the 512 numbers and throw away the photo.
+And as it’s frozen, it always says the same about the same photo. So each one only has to go through **once**. Save the 512 numbers, and you can put the photo aside.
 
 ```python file=borrow.py after=flowers.py mark=5
 import torch
@@ -110,7 +115,7 @@ print(seen.shape)
 torch.Size([50, 512])
 ```
 
-Fifty rows of 512 numbers. That’s the whole training set now, and training on it is nothing:
+Fifty rows with 512 numbers each. That’s now your whole training set. The rest is over in less than a second:
 
 ```python file=last.py after=borrow.py
 last = nn.Linear(512, 5)
@@ -129,45 +134,64 @@ print(f"{right.float().mean():.0%} of new photos")
 75% of new photos
 ```
 
-Most of the wait was the photos going through. The training itself was over in about a second. Which ten photos you happen to pick matters: over five different tens, we got 77 on average.
+You’ve built that already: it’s [a single layer of neurons](/learn/deep-learning/layer-of-neurons). (75 here and 77 above is just the luck of which ten photos you draw.)
 
-## Measure what the borrowed network was worth
+Is it really what it’s learned, or just how it’s built? We took the same network, filled it with random numbers and borrowed **that**. It got 38.
 
-We gave both kinds of network more and more photos. The new one is a small network like the one for [CIFAR-10](/learn/computer-vision/cifar-10), trained for 400 steps every time.
+## The mistake without a message
 
-<LineChart
-  label="New flowers right, out of 100"
-  series={[
-    { name: "borrowed", data: [[5, 69.2], [10, 76.9], [20, 80.6], [50, 85.3], [100, 86.9], [200, 88]] },
-    { name: "from nothing", data: [[5, 51.1], [10, 54.5], [20, 59.6], [50, 63.5], [100, 71.4], [200, 72.4]] },
-  ]}
-  x="photos of each kind"
-  y="right"
-  digits={0}
-  from={0}
-  to={100}
-  caption="We tested on 100 others of each kind. With ten of each, the borrowed one is already past where the new one gets with 200."
-/>
+We did everything once more and left out one little thing. We forgot to divide the pixels by 255. There was no error. It trained as always. And it got **36** and not 75.
 
-You can check that it’s the learning that helps, and that the design of the network isn’t doing it alone. Take the same ResNet, fill it with random numbers and borrow that. With ten photos of each it gets 38.
+It had learned with numbers between about −2 and 2, and it got numbers up to 255. To it, that was a picture in which everything’s blindingly white. So always use the `transforms` that belong to the network. If a borrowed one is strangely bad, look there first, and not at your photos.
 
-So you don’t need thousands of photos to make a useful classifier. Somebody took them already, and somebody paid for the training. You need enough to teach the last layer, and enough more, kept back, to find out if it worked. If you’ve got 100, don’t train on them all.
+## When it doesn’t help much
 
-## When transfer learning helps less
+<Drawing name="far" />
 
-It depends on how far you are from what the network has seen. Flowers are close to home, and one of its 1,000 things is a daisy. So we tried something it had certainly never been shown: fields, rivers and factories photographed from a satellite, from a set called EuroSAT.
+With pictures of the earth from a satellite, it only brought eight points. They look quite different from holiday photos, and are mostly colour and texture. Even a small new network can learn that from a few examples.
 
-<DataTable
-  cols={["Ten photos of each", "From nothing", "Borrowed", "Gain"]}
-  rows={[
-    ["Five kinds of flower", "54%", "77%", "+23"],
-    ["Ten kinds of land, from space", "68%", "76%", "+8"],
-  ]}
-  caption="It still helps, by less. These pictures are mostly colour and texture, and a small new network may be able to learn those from a few examples. All four scores are ours."
-/>
+There’s also a ceiling. From 50 photos of each flower to 200, the borrowed one only got from 85 to 88. It notices what it’s always noticed. If your job depends on something that it never had to see, a new last layer has nothing to work with. Then the layers underneath have to learn too, and that’s [the next lesson](/learn/computer-vision/fine-tuning-images).
 
-Say you want to sort X-rays of hands, and you’ve only got 60. X-rays are a long way from holiday photos, so the gain may be small. It’s a couple of hours’ work to find out: train on 30 and keep 30 back. Training on all 60 would leave you with a network and no idea if it works.
+And it can’t give you what’s **missing** from the photos. Networks for skin cancer are built like this. When researchers tested one on pictures with enough people with dark skin in them, it fell from 0.88 to 0.56. On that scale, <Term id="auc">AUC</Term>, 1 is perfect and 0.5 is like tossing a coin. For people with dark skin it was exactly that: 0.50.
 
-It doesn’t fix what’s missing from your photos either. Networks for spotting skin cancer are built this way, starting from everyday photos and moving on to skin. When researchers tested one on photos chosen so that people with dark skin were properly represented, its score fell from 0.88 to 0.56, and on dark skin it was 0.50. On that scale, called **AUC**, 1 is perfect and 0.5 is tossing a coin.
+## Where it’s used
 
-There’s a ceiling as well. Going from 50 photos of each flower to 200 only took the borrowed network from 85 to 88. Its frozen layers notice what they always noticed, and if your job hangs on something they never learned to see, a new last layer has nothing to work with.
+In nearly every app that recognises something in pictures. Birds, rashes, scratches on car doors, ripe tomatoes. Hardly anybody trains one of these from nothing. With text it’s the same, and with [language models](/learn/llms/when-to-fine-tune) it’s called fine-tuning.
+
+If you have a project of your own in mind, try this first. It costs an afternoon, and it tells you whether the thing can work at all.
+
+## Where it goes wrong
+
+The exam’s too easy. Ten photos of the same dandelion, taken one after the other, half of them for learning and half for testing. Then you’re testing whether it recognises that one photo.
+
+Only one half is new. If you’ve got 60 pictures, learn from 30 and keep 30. It’s tempting to take all 60 for learning. But then you don’t know how good it is, and neither does anybody else.
+
+It’s learned something else. All your roses are in vases, and all your daisies are in a meadow. Then it knows vases.
+
+And you’re not allowed to. For some networks and photo collections there are rules about what you may use them for. Read the licence before you build a product on it.
+
+## Your turn
+
+<Try>
+The new last layer goes from 512 numbers to 5 flowers. How many weights does it have (with a bias for each flower)? How many would it be for 100 kinds of flower?
+
+<Answer>
+512 × 5 + 5 = **2,565**. For 100: 512 × 100 + 100 = **51,300**. With ten photos each that would already be quite a lot to learn.
+</Answer>
+</Try>
+
+<Try>
+Your borrowed network gets 41 of 100 flowers right. A friend got 75 with the same photos. What do you check first?
+
+<Answer>
+Whether the photos are **prepared** as the network’s used to: the size, the cutting, 0 to 1 and not 0 to 255, the average and the spread, and [red before blue](/learn/computer-vision/pixels). After that, whether `eval()` has been called.
+</Answer>
+</Try>
+
+<Try>
+You want to sort X-rays of hands into “broken” and “not broken”, and you’ve got 60. Do you borrow or start from nothing?
+
+<Answer>
+**Borrow.** X-rays are a long way from holiday photos, so expect less. But with 60 pictures you’d get next to nothing from scratch. Try it with 30, test on 30, and before anybody relies on it, a doctor has to look at far more than that.
+</Answer>
+</Try>
