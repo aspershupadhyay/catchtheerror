@@ -1,0 +1,148 @@
+export const meta = {
+  slug: "matrix-transformations",
+  title: "Linear transformations",
+  line: "One matrix stretches, turns, leans or flattens the whole map at once.",
+  picture: "A house drawn on squared paper, and the same house after a matrix. Every corner has moved, and the lines are still straight.",
+  words: ["linear-transformation", "row-and-column", "identity-matrix", "determinant", "activation-function"],
+  seo: "What a matrix does to space: stretch, turn, squash",
+  description: "How to see any 2 by 2 matrix as a move of the whole page, why its columns tell you where everything goes, what the determinant means, and what AI layers do.",
+  question: "Where does a matrix send every point?",
+  answer:
+    "Its columns tell you. The first column is where the arrow [1, 0] lands and the second is where [0, 1] lands, and everything else follows. The result is always a stretch, a turn, a lean, a flip or a squash, or several at once, and straight lines stay straight.",
+  learn: [
+    "read off what a 2 by 2 matrix does from its columns",
+    "work out how much bigger it makes things",
+    "say why a stack of matrices needs something bent between them",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "rose", title: "Stretch it", kicker: "what a matrix does" },
+};
+
+A matrix moves things. Feed it a point on a map and it gives you another point. Feed it every point on the map, and the whole map stretches, turns, leans or folds flat, all in one go.
+
+You’ve used matrices as [tables of orders](/learn/maths/matrices). This is the same sum seen from the outside, and it’s how people who work with them every day picture them. It tells you what a layer of an AI is doing to the numbers that pass through it, and what it can never do by itself.
+
+## Draw a house, and move it
+
+Take some squared paper and draw a house on it. Every corner is a point, a list of two numbers. Multiply each of them by the matrix [[2, 1], [0, 1]] and draw the house again.
+
+<Drawing name="hero" />
+
+The house is wider and it leans, and so does the paper it’s drawn on. But look at what hasn’t changed. Straight lines are still straight. Squares that were side by side still are, and they’re all still the same size as each other. The bottom left corner hasn’t moved at all.
+
+A move like that is called a <Term id="linear-transformation">linear transformation</Term>. It’s all that a matrix can do, and every matrix does one.
+
+## The columns tell you everything
+
+You don’t have to work out every corner. Follow two short arrows: one square to the right, [1, 0], and one square up, [0, 1]. Where do they land?
+
+<Drawing name="columns" />
+
+They land on the <Term id="row-and-column">columns</Term> of the matrix. That’s always so. Multiply by [1, 0], and you take one lot of the first column and nothing of the second. That’s [mixing the columns](/learn/maths/matrices), the second way to read the sum.
+
+And once you know where those two have gone, you know where everything has gone. The point [2, 3] is 2 arrows to the right and 3 up. After the move it’s still 2 of the first and 3 of the second, wherever they now point.
+
+<Drawing name="point" />
+
+So you can read a matrix like a set of directions. The first column says what happens to “right”, and the second says what happens to “up”.
+
+## Five moves
+
+<Drawing name="five" />
+
+A stretch has its numbers on the diagonal and 0s elsewhere. 2 and 1 make the house twice as wide and leave its height alone. In a turn, right becomes up, and up becomes left. A flip has a −1 in it, which swaps left and right as a mirror does.
+
+In a lean, up now goes a bit to the right as well, which is how a letter is made *italic*. And in a squash, up becomes nothing at all, so the whole house ends up on one line.
+
+Whatever 2 by 2 matrix you’re given, it’s some mixture of these. One does nothing at all: [[1, 0], [0, 1]]. Its columns say that right stays right and up stays up. It’s called the <Term id="identity-matrix">identity matrix</Term>.
+
+## One after the other
+
+What if you turn the house and then stretch it? Multiply by one matrix and then by the other. Or [multiply the two matrices first](/learn/maths/matrix-multiplication), and you get one that does both in a single move.
+
+<Drawing name="order" />
+
+The order matters, and here you can see why. If you turn first, the stretch pulls it from foot to roof. If you stretch first, it pulls from side to side. That’s all it means that you can’t swap two matrices.
+
+(They’re written from right to left. In S × T × point, T touches the point first.)
+
+## How much bigger
+
+Every square on the paper gets bigger or smaller by the same amount, so one number says how much, and it’s called the <Term id="determinant">determinant</Term>.
+
+<Drawing name="area" />
+
+For [[a, b], [c, d]] it’s ad − bc. Here that’s 3 × 2 − 1 × 1 = 5, so everything has five times the area it had. A turn has a determinant of 1, because nothing changes size. A flip has −1: the same size, but the wrong way round.
+
+And a squash has 0. The house has no area left, because it’s a line. That’s worth watching for, since you can never get the house back from a line.
+
+```python file=move.py mark=6
+import numpy as np
+
+move = np.array([[2, 1], [0, 1]])
+corners = np.array([[0, 2, 2, 1, 0],            # how far right
+                    [0, 0, 1.4, 2.2, 1.4]])     # how far up
+print(move @ corners)
+
+turn = np.array([[0, -1], [1, 0]])
+stretch = np.array([[2, 0], [0, 1]])
+print((stretch @ turn).tolist(), (turn @ stretch).tolist())
+print(round(np.linalg.det(move), 2), round(np.linalg.det(turn), 2))
+```
+
+```output
+[[0.  4.  5.4 4.2 1.4]
+ [0.  0.  1.4 2.2 1.4]]
+[[0, -2], [1, 0]] [[0, -1], [2, 0]]
+2.0 1.0
+```
+
+Each corner is a column here, so one multiplication moves the whole house.
+
+## What a layer of an AI does
+
+A layer with 1,000 inputs and 1,000 outputs does this to a space with 1,000 directions. Nobody can picture that, but the moves are the same: some directions are stretched, some shrunk, and the whole thing is turned. If there are fewer outputs than inputs, some directions are squashed flat.
+
+It explains something that puzzles people at first. Why does a network need anything apart from matrices?
+
+<Drawing name="bend" />
+
+Suppose the orange dots are one kind of thing and the blue dots another, and you want a straight line between them. However you stretch and turn, the orange ones stay inside the ring. And a hundred matrices in a row [are only one matrix](/learn/maths/matrix-multiplication), so a deeper stack doesn’t help. You need something that can bend the paper. That’s the <Term id="activation-function">activation function</Term> between the layers, and [it’s a very small thing](/learn/deep-learning/activation-functions).
+
+## Where it goes wrong
+
+A matrix can’t move the whole house 3 squares to the right. Whatever you do, the starting point [0, 0] stays put, because any matrix times a list of 0s gives 0s. If you want to shift things, you have to add something afterwards. In a neuron, that’s the [bias](/learn/maths/variables).
+
+It’s also easy to read the matrix by its rows and get the picture sideways. For the picture, it’s the columns.
+
+A matrix moves every point, and you’ve seen that some moves throw something away. So here’s the question to ask next. If you only know where a point ended up, can you find out where it came from?
+
+## Your turn
+
+<Try>
+What does [[3, 0], [0, 3]] do to the house? And [[1, 0], [0, −1]]?
+
+<Answer>
+The first makes everything **3 times as wide and 3 times as high**, so 9 times the area. The second sends up to down: it **flips the house upside down**, like a reflection in water.
+</Answer>
+</Try>
+
+<Try>
+Write the matrix that sends [1, 0] to [0, 1] and [0, 1] to [1, 0]. What’s its determinant?
+
+<Answer>
+The columns are where the arrows land: **[[0, 1], [1, 0]]**. The determinant is 0 × 0 − 1 × 1 = **−1**, so it’s a flip and nothing changes size.
+</Answer>
+</Try>
+
+<Try>
+Where does [[2, 4], [1, 2]] send [1, 0] and [0, 1]? What does that tell you about its determinant?
+
+<Answer>
+[1, 0] goes to **[2, 1]** and [0, 1] to **[4, 2]**, which is on the same line, only twice as far. Everything ends up on that one line, so the area is gone and the determinant is **0**. Check: 2 × 2 − 4 × 1 = 0.
+</Answer>
+</Try>
