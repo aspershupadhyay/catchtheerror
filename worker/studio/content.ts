@@ -232,14 +232,14 @@ async function state(env: Env, ref: string) {
 }
 
 /** What a part can also have. A part with no drawing of its own borrows the course's where there has to be one: the home page and share images. */
-type Extras = Pick<ModuleData, "sketch" | "side">;
-const extrasOf = (p: Extras): Extras => ({ ...(p.sketch ? { sketch: p.sketch } : {}), ...(p.side ? { side: true } : {}) });
+type Extras = Pick<ModuleData, "sketch" | "side" | "also">;
+const extrasOf = (p: Extras): Extras => ({ ...(p.sketch ? { sketch: p.sketch } : {}), ...(p.side ? { side: true } : {}), ...(p.also?.length ? { also: p.also } : {}) });
 
 /** A replanned course keeps each part's extras: a part that doesn't mention them takes the ones it had, by title. */
 export const keepExtras = (before: ModuleData[], after: ModuleData[]): ModuleData[] =>
   after.map((m) => {
     const old = before.find((o) => o.title === m.title);
-    return { title: m.title, blurb: m.blurb, ...extrasOf({ sketch: m.sketch ?? old?.sketch, side: m.side ?? old?.side }), lessons: m.lessons };
+    return { title: m.title, blurb: m.blurb, ...extrasOf({ sketch: m.sketch ?? old?.sketch, side: m.side ?? old?.side, also: m.also ?? old?.also }), lessons: m.lessons };
   });
 
 export type CourseInput = {

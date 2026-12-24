@@ -20,8 +20,9 @@ the course pages and this file can't drift apart.
 - **Parts are topics, named the way you'd look them up:** “Attention and transformers”, “Joining tables”. Each has one line and a
   drawing of the idea (`sketch`, one of `SKETCHES` in `lib/content-schema.ts`).
 - **Each part assumes only the ones above it.** Up to 16 parts of up to 16 lessons (`PLAN_LIMITS` in `lib/content-schema.ts`). An
-  optional part (`"side": true`) is worth doing but nothing below depends on it.
-- **On the page it's a contents list:** every lesson by name, with its minutes, numbered straight through the course.
+  optional part (`"side": true`) is worth doing but nothing below depends on it. A lesson has one home. If it belongs in another course too, name it
+  in that part's `also`: the course page lists it there and links to where it lives.
+- **On the page it's a contents list:** every lesson by name, with its minutes, numbered by its part (`03.02`), and each part says how much is in it.
 - **What you'll be able to do** (`outcomes`) and what you need first (`start`) are for search engines and AI assistants. The page
   says what it is in one line and lists what's in it. Only claim what the lessons teach.
 - **A lesson's title is its topic,** the way you'd look it up: “Softmax”. 34 characters at most (`TITLE_MAX`). The `line` under it

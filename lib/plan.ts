@@ -14,6 +14,8 @@ import { fill } from "@/lib/words";
 // sitemap, the search index and the structured data pick it up.
 
 export type PlanLesson = { title: string; question: string; /** minutes to read, once it's written */ minutes?: number; slug?: string; href?: string };
+/** a lesson that lives in another course: `course` is that one's name, or the short one if it's long */
+export type BorrowedLesson = PlanLesson & { course: string };
 export type PlanPart = {
   /** where it is on the course page */
   id: string;
@@ -26,9 +28,11 @@ export type PlanPart = {
   /** the course goes on without it */
   side: boolean;
   lessons: PlanLesson[];
+  /** lessons of other courses that belong here too. They aren't counted in the course's total: they're counted at home */
+  also: BorrowedLesson[];
+  /** minutes to read everything written in it, borrowed lessons included */
+  minutes: number;
   ready: number;
-  /** the first of its lessons, counted through the whole course from 1 */
-  from: number;
 };
 export type Plan = Pick<CourseData, "slug" | "title" | "short" | "tagline" | "description" | "outcomes" | "start" | "sketch"> & {
   href: string;
@@ -54,16 +58,19 @@ const link = (slug: string) => ({ title: FILES[slug].title, href: `/learn/${slug
 
 function build(slug: string): Plan {
   const def = FILES[slug];
-  let from = 1;
   const parts = def.modules.map((m, n): PlanPart => {
+    const written = (s: string) => {
+      const l = LESSONS.find((x) => x.slug === s);
+      if (!l) throw new Error(`${slug}: no lesson "${s}"`);
+      return { title: l.title, question: l.question, minutes: l.minutes, slug: l.slug, href: l.href, course: l.course.title.length > 14 ? FILES[l.course.slug].short : l.course.title };
+    };
     const lessons = m.lessons.map((slot): PlanLesson => {
       if (typeof slot !== "string") return { title: slot.planned, question: slot.question };
-      const l = LESSONS.find((x) => x.slug === slot);
-      if (!l) throw new Error(`${slug}: no lesson "${slot}"`);
-      return { title: l.title, question: l.question, minutes: l.minutes, slug: l.slug, href: l.href };
+      const { course: _, ...own } = written(slot);
+      return own;
     });
-    const part = { id: `part-${n + 1}`, n: n + 1, title: m.title, blurb: m.blurb, sketch: m.sketch, side: !!m.side, lessons, ready: lessons.filter((l) => l.href).length, from };
-    from += lessons.length;
+    const also = (m.also ?? []).map(written);
+    const part = { id: `part-${n + 1}`, n: n + 1, title: m.title, blurb: m.blurb, sketch: m.sketch, side: !!m.side, lessons, also, minutes: [...lessons, ...also].reduce((n, l) => n + (l.minutes ?? 0), 0), ready: lessons.filter((l) => l.href).length };
     return part;
   });
   const all = parts.flatMap((l) => l.lessons);

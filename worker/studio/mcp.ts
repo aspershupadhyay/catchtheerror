@@ -44,6 +44,7 @@ const drawing = (description: string) => s(description, { enum: Object.keys(SKET
 const partFields = {
   sketch: drawing("The drawing beside this part on the course page. Left out, the part has none there, and the home page and share images use the course's."),
   side: { type: "boolean", description: "true if it's optional: worth doing, but the course goes on without it" },
+  also: { type: "array", items: { type: "string" }, description: "Lessons of other courses that belong in this part too, by slug. The course page lists them after the part's own and links to where they are. A part can be nothing but these: give it `lessons: []`." },
 };
 const partSchema = {
   type: "object",
@@ -332,7 +333,7 @@ const TOOLS: Tool[] = [
     name: "update_course",
     title: "Edit a course",
     description:
-      "Renames or rewords a course, or replans it. Give only what changes. `parts`, if given, replaces the whole plan: keep written lessons by their slug (as strings) and planned ones as {planned, question}. A part keeps its extras (sketch, side) unless you give new ones. Writers can't change its field, colour or cover. Saved as a draft.",
+      "Renames or rewords a course, or replans it. Give only what changes. `parts`, if given, replaces the whole plan: keep written lessons by their slug (as strings) and planned ones as {planned, question}. A part keeps its extras (sketch, side, also) unless you give new ones. Writers can't change its field, colour or cover. Saved as a draft.",
     role: "writer",
     input: {
       slug: s("Course slug"),

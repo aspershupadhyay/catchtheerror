@@ -56,9 +56,9 @@ const blank: CourseData = {
 };
 
 /** The part with its extras changed. An empty one is left out of the file, so a plain part stays plain. */
-function withExtras(m: ModuleData, change: Pick<ModuleData, "sketch" | "side">): ModuleData {
+function withExtras(m: ModuleData, change: Pick<ModuleData, "sketch" | "side" | "also">): ModuleData {
   const next = { ...m, ...change };
-  for (const k of ["sketch", "side"] as const) if (!next[k]) delete next[k];
+  for (const k of ["sketch", "side", "also"] as const) if (!next[k]) delete next[k];
   return next;
 }
 
@@ -163,6 +163,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
             blurb: m.blurb,
             sketch: m.sketch,
             side: m.side,
+            also: m.also,
             lessons: m.lessons
               .filter(
                 (l): l is { planned: string; question: string } =>
@@ -726,6 +727,16 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                           Optional
                         </label>
                       </div>
+                      <Input
+                        className="sm:col-span-2"
+                        aria-label={`Part ${i + 1}, lessons from other courses`}
+                        placeholder="Lessons from other courses, by slug: attention, embeddings"
+                        defaultValue={m.also?.join(", ") ?? ""}
+                        onBlur={(e) => {
+                          const also = e.target.value.split(/[\s,]+/).filter(Boolean);
+                          setModule(i, withExtras(m, { also: also.length ? also : undefined }));
+                        }}
+                      />
                     </div>
                     <ol className="space-y-2 bg-sheet-2/50 px-5 py-4 sm:px-6">
                       {m.lessons.map((l, j) => (

@@ -194,8 +194,10 @@ describe("content operations (against a fake GitHub)", () => {
     // a plan that only names the parts, the way Claude sends one
     const plain = before.map(({ title, blurb, lessons }) => ({ title, blurb, lessons }));
     expect(content.keepExtras(before, plain)).toEqual(before);
-    const [a, b] = content.keepExtras(before, [{ ...plain[1], side: true }, { ...plain[2], title: "A new name" }]);
-    expect(a).toMatchObject({ side: true, sketch: before[1].sketch });
+    const [a, b] = content.keepExtras(before, [{ ...plain[1], side: true, also: ["attention"] }, { ...plain[2], title: "A new name" }]);
+    expect(a).toMatchObject({ side: true, sketch: before[1].sketch, also: ["attention"] });
+    // and one it already had stays when the plan doesn't mention it
+    expect(content.keepExtras([a], [{ ...plain[1] }])[0].also).toEqual(["attention"]);
     expect(before[2].sketch).toBeTruthy();
     expect(b.sketch).toBeUndefined(); // a renamed part is a new one
   });
