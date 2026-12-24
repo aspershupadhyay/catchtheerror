@@ -1,0 +1,167 @@
+export const meta = {
+  slug: "samples",
+  title: "Samples",
+  line: "What a few can tell you about all of them.",
+  picture: "A jar of 10,000 beans, and a thousand scoops of 100 from it. The scoops pile up round the truth, 60 red in 100, in the shape of a bell.",
+  words: ["population", "sample", "standard-error", "sampling-bias", "random-sample", "survivorship-bias"],
+  seo: "Samples and standard error explained with a jar of beans",
+  description: "Why 1,000 people can speak for a country, how far out a sample usually is, why four times the data only halves the wobble, and what more data can’t fix.",
+  question: "How can a small sample tell you about a whole population?",
+  answer:
+    "If people were picked at random, one by one, a sample usually lands close to the truth. How close depends on how many you took, and hardly at all on how big the whole group is. Four times as many halves the error. If the picking favoured some over others, a bigger sample is just as wrong.",
+  learn: [
+    "work out how far out a sample usually is",
+    "say how many more you need to be twice as close",
+    "spot a sample that more data won’t put right",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "rose", title: "Samples", kicker: "a few for all of them" },
+};
+
+A **sample** is a few things taken out of a lot of them, to find out about the lot. You take one when you taste soup with a spoon, and a newspaper does when it asks a thousand people how a country will vote.
+
+You can say how far out a sample usually is, and how much bigger it has to be to do better. There’s also a kind of mistake that no size puts right, and it’s in surveys, in the news and in what AI learns from.
+
+## One scoop
+
+You have a big jar with 10,000 beans in it, some red and some white, and you’d like to know what share of them is red. All the beans in the jar are the <Term id="population">population</Term>, the whole group you’re asking about. Nobody wants to count them all. So you stir the jar well and scoop out 100, and those are your <Term id="sample">sample</Term>.
+
+You count them, and 62 are red. Is the jar 62% red, then? Put them back, stir, and scoop again. We let a program do the scooping, five times.
+
+<Drawing name="five" />
+
+It’s the same jar every time, and there are five different answers. None of them is a mistake. By luck, some scoops catch a few more red beans than others. So the thing to find out is how far off a scoop like yours can be.
+
+## A thousand scoops
+
+In real life you get one scoop. A program can take as many as it likes. So we gave it a jar with exactly 6,000 red beans, 60 in every 100, and let it take a thousand.
+
+<Drawing name="hero" />
+
+They pile up round the truth, and the pile is close to [a bell](/learn/maths/bell-curve). It’s very nearly the [binomial](/learn/maths/common-distributions) from the last lesson. Every bean adds 1 if it’s red and 0 if it isn’t, and a hundred small separate things are added up. Most scoops come close. The worst of the thousand found only 43.
+
+How wide is the pile? You know how to measure that, with the [standard deviation](/learn/maths/spread), and here it’s 4.9 beans. When a pile is made of answers from samples, its standard deviation has a name of its own: the <Term id="standard-error">standard error</Term>. It says how far out one scoop usually is.
+
+<Drawing name="error" />
+
+The usual rule for a bell holds here as well. About two scoops in three are within one standard error of the truth, and about 95 in 100 are within two. Of our thousand, 959 were no more than 10 out.
+
+## Four times the beans for half the wobble
+
+To get closer, take a bigger scoop. Here are a thousand scoops each of 25, 100 and 400 beans. The arrows reach two standard errors each way.
+
+<Drawing name="sizes" />
+
+From 25 beans to 100 is four times the counting, and the pile is only half as wide. Four times as many again, and it halves again. That’s because luck partly cancels. In four times as many beans the count is only twice as far out: about 10 beans for a scoop of 400, where it was 5 for a scoop of 100. Share twice the error among four times the beans, and it’s half.
+
+You can work it out without scooping at all.
+
+<Formula
+  tex="\text{standard error} = \frac{\class{k1}{\sigma}}{\sqrt{\class{k2}{n}}}"
+  keys={["How much one bean differs from the next: the standard deviation of single beans.", "How many beans are in the scoop."]}
+/>
+
+For σ, count a red bean as 1 and a white one as 0. The mean is 0.6, so the red ones are 0.4 away from it and the white ones 0.6. Square those and average them over the jar: 0.6 × 0.16 + 0.4 × 0.36 = 0.24. The square root is 0.49. There’s a short cut for anything that’s yes or no: the 0.24 is the share times the rest, 0.6 × 0.4.
+
+So for 100 beans it’s 0.49 ÷ 10 = 0.049, or 4.9 percentage points. We’ll call them points. (From 60% to 65% is 5 of them.) The formula works for the average of anything, such as heights or waiting times.
+
+## The size of the jar hardly matters
+
+Most people think that a bigger jar needs a bigger scoop. Look at the formula again. The size of the jar isn’t in it.
+
+<Drawing name="jars" />
+
+What counts is how many beans you took, and that the jar was stirred. One spoon is enough to taste a small pan of soup or a huge one. The size only matters when your scoop is a good part of the jar. From the jar of 1,000 you’re taking a tenth, and that’s why it’s 4.6.
+
+So 1,000 people can speak for a town or for a country of 100 million. The standard error is 1.6 points at most, in either. The hard part is picking them.
+
+```python file=scoops.py mark=6-7
+import random
+from math import sqrt
+from statistics import pstdev
+
+def shares(beans, jar=10_000, times=10_000):   # % red in each scoop
+    red = jar * 6 // 10            # numbered beans, the red ones first
+    scoops = (random.sample(range(jar), beans) for _ in range(times))
+    return [100 * sum(b < red for b in s) / beans for s in scoops]
+
+random.seed(37)
+print(shares(100, times=5))
+for beans in [25, 100, 400]:
+    formula = 100 * sqrt(0.6 * 0.4 / beans)
+    print(beans, round(pstdev(shares(beans)), 1), round(formula, 1))
+for jar in [100_000, 10_000, 1_000]:
+    print(f"jar of {jar:,}:", round(pstdev(shares(100, jar)), 1))
+```
+
+```output
+[62.0, 64.0, 56.0, 59.0, 54.0]
+25 9.8 9.8
+100 4.9 4.9
+400 2.4 2.4
+jar of 100,000: 4.9
+jar of 10,000: 4.9
+jar of 1,000: 4.6
+```
+
+For each size there’s the standard error measured from 10,000 scoops, and then the formula’s. Last are the three jars.
+
+## A scoop from the wrong place
+
+Now suppose nobody stirs. The red beans are a little bigger than the white ones, and when a jar is carried about, the bigger ones work their way up, as they do in a bag of mixed nuts. In the top fifth of the jar, 80 in every 100 are red. And the top is where your scoop goes in.
+
+<Drawing name="top" />
+
+The scoops pile up round 80. Take four times as many beans, and the pile gets narrower, still round 80. You’re surer than before, of a number that’s wrong. This is <Term id="sampling-bias">sampling bias</Term>, and size doesn’t cure it.
+
+What cures it is how you pick. In a <Term id="random-sample">random sample</Term>, every bean has the same chance of being chosen, and each is picked separately. Reaching in with your eyes shut isn’t random, because your hand never gets to the bottom. Nor is asking one whole street in a town, even a street picked by chance, because neighbours are alike. With people, you’d start from a list of everybody and let a computer draw the names.
+
+## Where AI uses it
+
+What a language model learns from is a scoop of the world, and it’s taken from the top of the jar. It’s mostly what somebody wrote down and put online, and far more of that is in English than in any other language. So it’s usually weaker on what lies further down, and a bigger scoop from the same place won’t change that.
+
+The questions in a test are a scoop as well. A model that gets 60 out of 100 has a standard error of 4.9 points, so another hundred questions could easily have given it 55 or 65. And at each step of its training, a model looks at only a handful of examples, called a batch. Four times the batch is four times the work, and it only halves the wobble in [the direction it takes](/learn/maths/gradients).
+
+## Where it goes wrong
+
+Ask who answered. A shop writes to its 40 customers, and 8 of them are unhappy. (We’ve made up these numbers.) Six of the unhappy ones write back, and only four of the others bother.
+
+<Drawing name="answers" />
+
+The answers say that most customers are cross, and it’s one in five. People who choose themselves aren’t a random sample, however many there are.
+
+Then ask what’s missing. Nearly every 40-year-old washing machine you see still works, and that doesn’t mean they were better made in those days. The ones that broke were thrown away. This is <Term id="survivorship-bias">survivorship bias</Term>, and it hides in any collection of winners.
+
+And check how many there are in the part you’re talking about. A thousand people are plenty for a country. If only 40 of them are students, then what it says about students has a standard error of up to 8 points.
+
+In real life you’ll have one scoop, and yours says 62. You know how far out a scoop like that usually is. So what can you honestly say about the jar?
+
+## Your turn
+
+<Try>
+You scoop 400 beans from another jar, and half of them are red. What’s the standard error of that half?
+
+<Answer>
+The share times the rest is 0.5 × 0.5 = 0.25, and its square root is 0.5. Divide by √400, which is 20: 0.5 ÷ 20 = 0.025, or **2.5 points**.
+</Answer>
+</Try>
+
+<Try>
+From a jar of a million beans you scoop 100, and your standard error is about 5 points. How many do you need to get it down to 1? And how many if the jar held ten million?
+
+<Answer>
+You want it five times smaller, so you need 5 × 5 = 25 times as many beans: about **2,500**. With ten million in the jar it’s **still about 2,500**, because that’s a tiny part of either jar.
+</Answer>
+</Try>
+
+<Try>
+A gym asks 400 people who come in at seven on a Monday morning whether its opening hours suit them. 95% say yes. Somebody suggests asking 4,000, to be sure. What would that change, and what would you do?
+
+<Answer>
+The standard error would shrink, and **the answer would be just as wrong**. People who can’t come at that hour aren’t there to be asked, and neither are the ones who left because of the hours. Better to draw a few hundred names at random from the list of members, including those who’ve left.
+</Answer>
+</Try>

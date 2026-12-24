@@ -1,0 +1,156 @@
+export const meta = {
+  slug: "bayes-rule",
+  title: "Bayes’ rule",
+  line: "How far one clue should move your guess.",
+  picture: "A smoke alarm, and the 100 evenings when it went off. On 10 of them there was a fire, and on the other 90 somebody had burnt the toast.",
+  words: ["base-rate", "bayes-rule", "prior", "posterior", "odds", "likelihood-ratio", "naive-bayes"],
+  seo: "Bayes’ rule explained with a smoke alarm",
+  description: "The smoke alarm goes off. How likely is a fire? Count evenings, get the formula from them, add a second clue, and see how a spam filter does the same sum.",
+  question: "How does Bayes’ rule work?",
+  answer:
+    "You start with how likely something was before you saw the clue. Multiply by how often the clue turns up when the thing is true, and divide by how often the clue turns up at all. If the thing is rare, even a good clue leaves it unlikely, because the false alarms come from a much bigger group.",
+  learn: [
+    "work out how likely a fire is once the alarm goes off",
+    "add a second clue to the first",
+    "say why a detector that’s right 99% of the time can still be wrong most times it goes off",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "clay", title: "The alarm rings", kicker: "is it a fire?" },
+};
+
+**Bayes’ rule** says how far one clue should move your guess. You begin with how likely something was, a clue turns up, and the rule gives you the new chance.
+
+It’s how a doctor ought to read a test, and how a spam filter reads your email. It also explains a surprise: a detector can be right 99% of the time, and still be wrong 9 times out of 10 when it goes off.
+
+## The alarm goes off
+
+You’re on the sofa, and the smoke alarm in the kitchen starts to ring. It’s a good alarm. It never misses a fire, and it gives a false alarm on only about 1 evening in 100. How likely is it that there’s a real fire?
+
+It’s tempting to say 99%. Count evenings instead. Take 10,000 evenings of cooking, in all the flats of a big building, with numbers we’ve made up. There’s a fire on 10 of them, and the alarm rings every time. (In a real kitchen fires are rarer still.) On 90 of the other evenings somebody burns the toast, and it rings then too.
+
+<Drawing name="split" />
+
+So it rings on 100 evenings. How many of those are fires?
+
+<Drawing name="hero" />
+
+10 out of 100, or 10%. Nine times in ten, it’s toast.
+
+You should still get up and look. A moment ago the chance of a fire was 1 in 1,000, and now it’s 1 in 10. The alarm has made it a hundred times likelier. That still leaves it unlikely, because fires were so rare to begin with.
+
+## How rare it is matters most
+
+How common something is before you have any clue is called the <Term id="base-rate">base rate</Term>. Put the very same alarm in three buildings, with the same cooks and the same toast.
+
+<Drawing name="rare" />
+
+Where fires are common, more than half of the alarms are real. Where there’s one fire in 10,000 evenings, it’s 1 alarm in about 91. So nobody can tell you what an alarm means from the alarm alone.
+
+## The rule
+
+You knew P(alarm | fire), how often it rings when there’s a fire. What you wanted was P(fire | alarm). Those are [two different questions](/learn/maths/conditional-probability), and <Term id="bayes-rule">Bayes’ rule</Term> takes you from one to the other.
+
+It comes straight out of the last lesson. You can work out the chance of a fire *and* an alarm from either end, and it has to be the same number: P(alarm) × P(fire | alarm) = P(fire) × P(alarm | fire). Divide both sides by P(alarm).
+
+<Formula
+  tex="P(\text{fire} \mid \text{alarm}) = \frac{\class{k1}{P(\text{alarm} \mid \text{fire})} \times \class{k2}{P(\text{fire})}}{\class{k3}{P(\text{alarm})}} = \frac{1 \times 0.001}{0.01} = 0.1"
+  keys={["How often it rings when there’s a fire. Here it’s every time, so 1.", "How likely a fire was before it rang: 10 evenings in 10,000.", "How often it rings at all, for whatever reason: 100 evenings in 10,000."]}
+/>
+
+The chance you start with is called the <Term id="prior">prior</Term>, and the one you end up with is the <Term id="posterior">posterior</Term>.
+
+## A second clue
+
+As you get up, the alarm in the hall starts ringing too. It’s further from the toaster. Let’s say it goes off with 9 fires in 10, but only 1 burnt toast in 10 sets it off. Go back to the 100 evenings when the first one rang.
+
+<Drawing name="hall" />
+
+Both of them rang on 18 evenings, and 9 of those were fires. Now it’s 50%.
+
+That sum didn’t start at 1 in 1,000. It started at the 10% that the first alarm had left you with. The posterior from one clue is the prior for the next.
+
+## The quick way: odds
+
+There’s a way to do this in your head, with <Term id="odds">odds</Term>. Instead of “10 out of 100”, put the two sides next to each other: 10 fires against 90 lots of toast, or 1 to 9, which is also written 1 : 9. Before any alarm it was 10 evenings against 9,990, or 1 to 999.
+
+Then ask how strong the clue is. How many times more often does it turn up *with* a fire than without one? The kitchen alarm rings every time with a fire, and without one on 90 evenings in 9,990, which is 1 in 111. So it’s 111 times as often. The hall alarm rings on 9 in 10 against 1 in 10, so 9 times. This number is the <Term id="likelihood-ratio">likelihood ratio</Term>, and all you do is multiply.
+
+<Drawing name="odds" />
+
+1 to 999, times 111, is 111 to 999, and that’s 1 to 9. To turn odds back into a chance, divide the first by the two together: 1 ÷ (1 + 9) = 10%.
+
+A clue with a ratio of 1 leaves the odds where they were, and one below 1 counts against a fire. That happens in the last line here, where the hall alarm stays quiet. It does that with 1 fire in 10 and 9 burnt toasts in 10, so its ratio is a ninth.
+
+```python file=alarm.py mark=2
+def update(odds, with_fire, without):
+    return odds * with_fire / without
+
+def chance(odds):
+    return f"{odds / (1 + odds):.1%}"
+
+start = 10 / 9990
+kitchen = update(start, 10 / 10, 90 / 9990)
+print("any evening ", chance(start))
+print("kitchen     ", chance(kitchen))
+print("hall as well", chance(update(kitchen, 9 / 10, 1 / 10)))
+print("hall quiet  ", chance(update(kitchen, 1 / 10, 9 / 10)))
+```
+
+```output
+any evening  0.1%
+kitchen      10.0%
+hall as well 50.0%
+hall quiet   1.2%
+```
+
+## Where AI uses it
+
+A spam filter can do just this, with words as its clues. Say you’ve sorted 100 emails by hand, 20 spam and 80 real, and counted who uses which word. (Made-up numbers again.)
+
+<Drawing name="spam" />
+
+A new email says “free” and “meeting”. You start at 20 spam against 80 real, or 1 to 4. “Free” is 10 times as common in spam (50% against 5%), which makes it 10 to 4. “Meeting” is 5 times as common in real email, so divide by 5: 2 to 4, the same as 1 to 2. The chance that it’s spam is 1 in 3, so leave it in the inbox. This is called <Term id="naive-bayes">naive Bayes</Term>, and it learns by nothing more than counting.
+
+The alarm also tells you how to read a claim about any detector. Ours is right on 9,910 evenings in 10,000: the 9,900 quiet ones and the 10 fires. You could sell it as “99% accurate”.
+
+<Drawing name="right" />
+
+It’s the same for a program that looks for stolen bank cards, or for essays written by an AI. When it accuses somebody, “99% accurate” isn’t the number you need. Ask how many of the ones it flagged turned out to be real. That share is called its *precision*, and it depends on how rare the thing is.
+
+## Where it goes wrong
+
+Leaving out the base rate is the big mistake, and the second is to count one clue twice. If the second alarm hung right next to the first, the same toast would set off both. It would tell you nothing new. Multiply by 111 again anyway, and you’d be over 90% sure of a fire that probably isn’t there. Naive Bayes makes this mistake with every pair of words that usually come together, and that’s what’s naive about it.
+
+And don’t start at exactly 0. Whatever you multiply 0 by, it stays 0, so if you’re certain that a fire is impossible, no alarm will ever change your mind. The same goes for starting at exactly 1. Keep a little room, as you did with [add-one smoothing](/learn/maths/probability).
+
+A chance of 10% was enough to get you off the sofa. A 10% chance of rain probably won’t make you take a coat. So a chance alone doesn’t tell you what to do. You also have to weigh what’s at stake, and there’s a sum for that.
+
+## Your turn
+
+<Try>
+Out of 1,000 new phones, 100 have a fault. A test stops 90 of those 100. It also stops 90 of the 900 good ones by mistake. A phone has just been stopped. How likely is it to have a fault?
+
+<Answer>
+180 phones are stopped, and 90 of them are faulty: 90 ÷ 180 = **50%**. The test is right about 9 phones in every 10, and still half of the ones it stops are fine.
+</Answer>
+</Try>
+
+<Try>
+In the weather diary, P(rain) = 0.3, P(cloudy) = 0.4 and P(cloudy | rain) = 0.8. Use Bayes’ rule to work out P(rain | cloudy).
+
+<Answer>
+P(cloudy | rain) × P(rain) ÷ P(cloudy) = 0.8 × 0.3 ÷ 0.4 = 0.24 ÷ 0.4 = **0.6**. That’s the 60% you got by counting days in the last lesson.
+</Answer>
+</Try>
+
+<Try>
+The word “winner” is in 8 of the 20 spam emails and in 2 of the 80 real ones. An email says “free” and “winner”. What are the odds that it’s spam, and what’s the chance? Why might that be too sure?
+
+<Answer>
+8 in 20 is 40% and 2 in 80 is 2.5%, so “winner” is 16 times as common in spam. The odds are 1 to 4, times 10, times 16: 160 to 4, or **40 to 1**. That’s a chance of 40 in 41, about **98%**. It may be too sure because the two words often come **together**, so one clue was partly counted twice.
+</Answer>
+</Try>

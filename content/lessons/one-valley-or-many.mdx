@@ -1,0 +1,166 @@
+export const meta = {
+  slug: "one-valley-or-many",
+  title: "Convexity",
+  line: "When the first low point you find is the lowest one there is.",
+  picture: "The total walk to a drinks stall, for each place on the beach. One stall gives one valley. A second stall gives two, and only one of them is the lowest.",
+  words: ["convex", "local-optimum", "minimum", "k-means", "linear-regression", "logistic-regression"],
+  seo: "Convex functions, local minima and global minima explained",
+  description: "Place a drinks stall on a beach, then a second one, and see why one search always finds the best spot and the other can get stuck somewhere worse.",
+  question: "When is the first low point you find the lowest one?",
+  answer:
+    "When the curve is convex. Join any two points of it with a straight line, and the curve never rises above that line. Then there’s nowhere to get stuck. If the curve isn’t convex, there may be several low points, and the one you reach depends on where you start, so try several starts and keep the best.",
+  learn: [
+    "test whether a curve is convex with a straight line",
+    "tell a local minimum from the global one",
+    "say which AI models have one valley, and what happens with the others",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "sky", title: "Convexity", kicker: "one valley, or many?" },
+};
+
+**Convexity** is what lets you trust the first low point you find. A convex curve never bends downwards, so if it has a low point, that’s the lowest there is.
+
+If the thing you want to make small is convex, go downhill until you can’t get any lower, and you’re done. If it isn’t, there may be other low points, and then where you end depends on where you began.
+
+<Drawing name="hero" />
+
+## Where to put the stall
+
+Your drinks stall can stand anywhere along the beach. There’s a post every 50 metres, numbered from 0 to 12. Say seven people have put down their towels: two at post 2, three at post 4 and two at post 10. You want the seven of them together to walk as little as possible.
+
+<Drawing name="beach" />
+
+At post 4 the total is 16 posts. At 3 and at 5 it’s 19. Try every post and you get a curve, and you can work out what shape it must have.
+
+<Drawing name="vees" />
+
+One person’s walk is a V. It’s 0 at their own towel, and 1 more for every post you move away. Add up seven V’s, and you get one bowl with its lowest point at 4.
+
+You can feel why it’s 4. Move the stall either way, and you’re further from five people and closer to two. (Post 4 is where the person in the middle of the row lies, the [median](/learn/maths/averages).) So start wherever you like, keep going as long as the total falls, and you can’t miss it.
+
+## The straight line test
+
+Here’s how to recognise a curve like that. Pick two places on it and join them with a straight line. If the curve never rises above the line, whichever two you pick, it’s <Term id="convex">convex</Term>.
+
+Take posts 2 and 10, where the totals are 22 and 34. Halfway between them, at post 6, the line is at 28. The real total there is 22, which is under the line.
+
+<Drawing name="under" />
+
+<Formula
+  tex="\class{k1}{f(t a + (1 - t) b)} \le \class{k2}{t f(a) + (1 - t) f(b)}"
+  keys={["The curve, at a place between a and b. At t = 0 you’re at b, at t = 1 you’re at a, and at ½ you’re halfway.", "The straight line, at that same place."]}
+/>
+
+With a = 2, b = 10 and t = ½, that says 22 ≤ 28. (The sign ≤ means “at most”.) It has to hold for every a, every b and every t from 0 to 1. So one pair that passes proves nothing, and one that fails settles it: the curve isn’t convex. It could still have only one valley. You just can’t be sure of it any more.
+
+In practice nobody checks pairs. A V is convex, x² is convex, a straight line is convex, and whenever you add convex curves together, the total is convex too. So you look at what your curve is made of. And if it’s smooth, there’s a second way to check: its [second derivative](/learn/maths/curvature) is never below 0.
+
+## A second stall
+
+Business is good. The first stall stays at post 4, and you’re putting up another. Everybody will go to the nearer one, and you have two places in mind.
+
+<Drawing name="places" />
+
+Walk the second stall along the beach and work out the total each time. That’s the lower curve in the first drawing. At post 2 it’s 12. At post 4, right beside the other stall, it’s 16, because it saves nobody a step. At post 10 it’s 4.
+
+Somebody who starts at post 3 and goes downhill ends at 2. Every small move from there makes things worse, so they stop. That’s a <Term id="local-optimum">local minimum</Term>: the lowest point nearby. Somebody who starts at post 6 ends at 10, the <Term id="minimum">global minimum</Term>, with a third of the walking.
+
+<Drawing name="above" />
+
+This curve fails the test. From post 2 to post 10 the line goes from 12 down to 4, and halfway it’s at 8. The curve is at 12. And that shows why a convex curve has no false bottoms. The line from a false bottom to the true one goes down all the way. A curve that has to stay under that line would have to go down as well, and you’d never have stopped.
+
+## Start again somewhere else
+
+Standing in a valley, you can’t tell whether there’s a deeper one. But you can start again from another place. Here both stalls may move, and each run starts them at two random posts.
+
+```python file=stalls.py mark=16-18
+import random
+people = [2, 2, 4, 4, 4, 10, 10]
+
+def walk(stalls):   # everybody goes to the nearest stall
+    return sum(min(abs(p - s) for s in stalls) for p in people)
+
+def settle(a, b):   # keep making the best small move, until none helps
+    while True:
+        moves = [(a + i, b + j) for i in (0, -1, 1) for j in (0, -1, 1)]
+        best = min(moves, key=walk)
+        if walk(best) >= walk((a, b)):
+            return a, b
+        a, b = best
+
+random.seed(1)
+for _ in range(5):
+    start = random.sample(range(13), 2)
+    end = settle(*start)
+    print("start at", start, "end at", end, "total", walk(end))
+```
+
+```output
+start at [2, 9] end at (4, 10) total 4
+start at [12, 1] end at (10, 4) total 4
+start at [4, 1] end at (4, 2) total 12
+start at [7, 12] end at (4, 10) total 4
+start at [7, 10] end at (4, 10) total 4
+```
+
+The third run got stuck. Of all 156 ways to start, 30 end at 12, which is about one in five. So start five times and keep the best. The chance that all five get stuck is about 1 in 4,000.
+
+A famous method for sorting things into groups gets there in bigger moves. Give everybody to the nearest stall. Move each stall to the middle of its own customers. Then do both again, until nothing changes. When the middle is the [mean](/learn/maths/averages), it’s called <Term id="k-means">k-means</Term>, and it can get stuck too. Here are 24 people we’ve made up, seen from above, and three stalls.
+
+<Drawing name="kmeans" />
+
+On the left, every small move of a stall makes the total worse. (K-means adds up the squares of the distances.) Only a big one would help: taking one of the two left-hand stalls across to the groups that share one. Programs can try several starts for you, but check that yours does. In scikit-learn you have to ask for it, with `n_init=10`.
+
+## Where AI uses it
+
+Fitting a line with [least squares](/learn/maths/systems-of-equations), or <Term id="linear-regression">linear regression</Term>, is convex. Each squared miss is convex, so the total is too. <Term id="logistic-regression">Logistic regression</Term>, which gives you a chance and not an amount, is convex as well. Wherever you start, going downhill takes you to the same loss.
+
+A neural network isn’t convex, and your stalls can show you why. Call them A and B, and let them change places.
+
+<Drawing name="swap" />
+
+A at 4 and B at 10 is as good as A at 10 and B at 4. But halfway between those two answers both stand at 7, and that’s terrible. Neurons can change places as well. Swap two in the same layer, along with all their weights, and the network gives exactly the same answers. So its best setting has twins, and the straight line from one twin to another nearly always goes over a hill.
+
+That sounds hopeless, and it isn’t. We trained three models on 1,400 small pictures of handwritten digits, from 20 random starts each. (All three had the same gentle pull on their weights, to stop them growing for ever, and the loss here includes it.)
+
+<Drawing name="nets" />
+
+With 4 neurons in the middle it’s a lottery, as it was with your two stalls. With 64, all 20 runs ended at nearly the same loss, and they got between 96 and 98% of new pictures right. Each had found its own set of weights, and all 20 sets were about equally good. People see this again and again in big networks. The usual explanation is that with so many directions to go in, there’s nearly always still a way down, but it isn’t settled.
+
+## Where it goes wrong
+
+The usual mistake is to run something once and report what came out. If there may be several valleys, run it from several starts, and say how far apart the results were.
+
+The opposite mistake is to think that convex means quick. A long thin valley, like the one with [the time in minutes](/learn/maths/going-downhill), is convex, and walking along it takes for ever. And a bowl can have a flat bottom, with many answers that are equally good.
+
+So far your stalls could stand wherever they liked. Real choices come with rules: a budget, a deadline, a rope that’s only so long. What’s the best you can do then?
+
+## Your turn
+
+<Try>
+Four people lie at posts 1, 2, 4 and 9. Work out the total walk for a stall at 1, 2, 3, 4 and 5, and say where it should stand.
+
+<Answer>
+The totals are 12, 10, 10, 10 and 12. **Anywhere from 2 to 4** is equally good. It’s still convex, with one valley. This one just has a flat bottom.
+</Answer>
+</Try>
+
+<Try>
+A curve is 5 high at one place, 9 high at another, and 8 high exactly halfway between them. Can it be convex? What’s the highest it could be there?
+
+<Answer>
+Halfway along the straight line it’s (5 + 9) ÷ 2 = 7. The curve is at 8, above the line, so it’s **not convex**. A convex curve could be **7** at most.
+</Answer>
+</Try>
+
+<Try>
+People lie at 1, 2, 3, 9, 10 and 11. Two stalls start at 1 and 2. Send everybody to the nearest stall, move each stall to its middle customer, and then do both once more. Say where the stalls are now, and what the total walk is.
+
+<Answer>
+At first only the person at 1 goes to the first stall. The middle one of the other five, 2, 3, 9, 10 and 11, is 9, so the second stall moves there. Now 1, 2 and 3 go to the first stall, and 9, 10 and 11 to the second. They move to **2 and 10**, and the total is 1 + 0 + 1 + 1 + 0 + 1 = **4**. A poor start doesn’t always get stuck.
+</Answer>
+</Try>

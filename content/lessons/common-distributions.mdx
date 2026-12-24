@@ -1,0 +1,164 @@
+export const meta = {
+  slug: "common-distributions",
+  title: "Common distributions",
+  line: "Six shapes of chance that turn up everywhere, and the question each one answers.",
+  picture: "Six small graphs from one day at a café: cake or no cake, how many cakes, which drink, how many people, how long a wait, and how heavy a scoop of coffee is.",
+  words: ["bernoulli-distribution", "binomial-distribution", "categorical-distribution", "poisson-distribution", "exponential-distribution", "normal-distribution"],
+  seo: "Common probability distributions, in one day at a café",
+  description: "Bernoulli, binomial, categorical, Poisson, exponential and normal: the question each one answers, the numbers that fix it, and the AI loss that comes with it.",
+  question: "Which probability distribution should I use?",
+  answer:
+    "Ask what kind of question it is. Yes or no: Bernoulli. How many yeses in a fixed number of tries: binomial. One choice from a list: categorical. How many things happen in a stretch of time: Poisson. How long until the next one: exponential. A measurement with many small causes: often close to normal.",
+  learn: [
+    "pick the distribution that fits a question",
+    "work out a small binomial chance by hand",
+    "say which loss an AI’s last layer goes with",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "lilac", title: "Six shapes", kicker: "one day at a café" },
+};
+
+A **probability distribution** says what could happen and how likely each of those things is. You can always build one by counting. But a few shapes come up so often that they have names, and once you know which one you’ve got, a number or two usually tells you all the rest.
+
+Each shape answers one kind of question. For an AI it matters which one you pick, because that decides how its mistakes are counted.
+
+## Six questions about one café
+
+Here are six things you might want to know about a small café, with numbers we’ve made up.
+
+<Drawing name="hero" />
+
+In grey, under each name, is what fixes the shape. The blue ones are for things you count or list, and every bar is a chance. The orange ones are for things you measure, where a chance is [an area under the curve](/learn/maths/integrals).
+
+## Yes or no, and how many times yes
+
+3 customers in 10 buy cake. For one customer, yes has a chance of 0.3 and no has 0.7. That’s called a <Term id="bernoulli-distribution">Bernoulli distribution</Term>.
+
+How many of the next ten will buy one? Start smaller, with three customers and exactly one cake. It could be the first who buys it, or the second, or the third.
+
+<Drawing name="ways" />
+
+Each of those ways has a chance of 0.147, and there are three, so it’s 0.441. That’s the <Term id="binomial-distribution">binomial distribution</Term>: the number of ways, times the chance of one of them.
+
+<Formula
+  tex="P(k \text{ yeses}) = \class{k1}{\binom{n}{k}} \times \class{k2}{p^k (1-p)^{n-k}}"
+  keys={["How many ways there are to pick which k of the n customers buy cake. For 1 out of 3, it’s 3.", "The chance of any one way, where p is the chance of a yes: k times a yes and n − k times a no. Here that’s 0.3 × 0.7 × 0.7."]}
+/>
+
+Here it is for ten customers.
+
+<Drawing name="ten" />
+
+The likeliest number is 3, and it only comes up 27% of the time. That’s why ten days of [weather](/learn/maths/probability) weren’t enough. A binomial only holds if the number of tries is fixed, the chance stays the same, and nobody copies anybody else.
+
+## One thing from a list
+
+Which drink will it be? Coffee has a chance of 0.5, tea 0.3, and juice and water 0.1 each. Exactly one of them happens, so they add up to 1. That’s a <Term id="categorical-distribution">categorical distribution</Term>.
+
+A language model gives you one of these for every token it writes, on a much longer menu. GPT-2’s has 50,257 things on it, and [one gets picked](/learn/ai/sampling).
+
+## How many in twenty minutes
+
+On average 12 people an hour walk in, which is 4 in twenty minutes. There’s no “out of” here. But cut the time into 1,200 seconds, and in each one there’s a chance of 1 in 300 that somebody comes in. Now it’s a binomial again, with a great many tries and a tiny chance. Cut it finer still and the answer stops changing. What’s left is the <Term id="poisson-distribution">Poisson distribution</Term>. All it needs is the average, as long as people come on their own and that average stays the same.
+
+<Drawing name="people" />
+
+Its standard deviation is always the square root of its average: √4 = 2 here. So the busier a place is, the steadier it is for its size. With 4 people on average, being 2 out is normal. With 100, being 10 out is.
+
+## How long until the next one
+
+And how long will you wait for the next person? The average is 5 minutes. Short waits are the most common, and nothing stops one from going on for half an hour. This is the <Term id="exponential-distribution">exponential distribution</Term>.
+
+Nobody has come in for five minutes. Is somebody due? Here’s what happens to 1,000 waits.
+
+<Drawing name="waits" />
+
+The share still going after t minutes is [*e*](/learn/maths/exponentials) to the power of −t ÷ 5. After 5 minutes that’s 37%, after another 5 it’s 37% of those, and so on. A wait that has already lasted five minutes is just like one that’s only starting: on average there are 5 more to come. It’s called memoryless. A bus with a timetable isn’t like that, because the longer you’ve waited, the closer it is.
+
+## Something you measure
+
+A scoop of coffee weighs 18 grams on average, with a standard deviation of 1. Many small things push it up or down, so you get [the bell curve](/learn/maths/bell-curve), or <Term id="normal-distribution">normal distribution</Term>. About 68% of the scoops weigh between 17 and 19 grams.
+
+Python’s SciPy library has all of them ready-made except the categorical, which is only a list of chances. Here are four. `pmf` is the chance of exactly that many, `sf` of more than that, and `cdf` of that or less. `logpdf` is the logarithm of the curve’s height.
+
+```python file=cafe.py
+from scipy import stats
+
+print("3 of 10 buy cake   ", round(stats.binom.pmf(3, 10, 0.3), 3))
+print("nobody for 20 min  ", round(stats.poisson.pmf(0, 4), 3))
+print("wait over 5 min    ", round(stats.expon.sf(5, scale=5), 3))
+scoop = stats.norm(18, 1)
+print("scoop from 17 to 19", round(scoop.cdf(19) - scoop.cdf(17), 3))
+
+for weight in [18, 19, 20, 21]:
+    print(weight, round(-scoop.logpdf(weight), 3))
+```
+
+```output
+3 of 10 buy cake    0.267
+nobody for 20 min   0.018
+wait over 5 min     0.368
+scoop from 17 to 19 0.683
+18 0.919
+19 1.419
+20 2.919
+21 5.419
+```
+
+## Where AI uses it
+
+A model predicts something, then you see what really happened, and the loss is [minus the logarithm](/learn/maths/logarithms) of the chance it had given to that. (For something measured, it’s the height of the curve.) Do that for each distribution and you get the losses you’ll find in PyTorch. A [sigmoid](/learn/maths/exponentials) at the end of a model gives the chance for a Bernoulli, and [softmax](/learn/deep-learning/softmax) gives a whole categorical.
+
+<Drawing name="last" />
+
+The names on the right are what programmers call this same sum in each case. Cross-entropy gets [a lesson of its own](/learn/maths/cross-entropy).
+
+For the bell, look at the last four lines the code printed. After the first, 0.919, they’re higher by 0.5, 2 and 4.5. The misses were 1, 2 and 3 grams, and those are their squares, halved (because the standard deviation here is 1). The 0.919 never changes, so it doesn’t matter. Training with squared error comes to the same as assuming that the misses make a bell curve that’s equally wide everywhere.
+
+It works the other way round as well. A model that predicts how many people will come in shouldn’t be free to say −2. Let it give the average of a Poisson.
+
+## Where it goes wrong
+
+The usual mistake is a bell curve for everything. The café’s waits have an average of 5 minutes and, as always with this shape, a standard deviation of 5 as well. Put those two numbers into a bell.
+
+<Drawing name="tail" />
+
+It says that 16% of the waits are shorter than nothing, and that you’ll wait over 20 minutes about 1 time in 740. The real answer is 1 in 55. That’s the 0.018 from the code: waiting over 20 minutes is the same thing as nobody coming in for 20 minutes. Incomes and file sizes have a tail like this too, often a much longer one.
+
+The other mistake is to forget that people have to come on their own.
+
+<Drawing name="bunch" />
+
+With 4 people on average, a Poisson gives ten or more a chance of less than 1 in 100, and forty at once is as good as impossible. It happens as soon as a bus full of tourists stops outside. There’s a quick check. In a Poisson, the variance equals the average. If your counts are spread out far more than that, things are arriving in bunches, or some hours are busier than others.
+
+We’ve been handing you the numbers all along: 3 in 10, 12 an hour, 18 grams. In real life nobody does. You sit there for an afternoon, count what you see, and hope that it speaks for the whole year. How far can you trust it?
+
+## Your turn
+
+<Try>
+Which distribution fits each question? Will it rain tomorrow? How many of the 20 lamps in a box are broken? How many minutes until the next phone call? Which of five exits will this driver take?
+
+<Answer>
+Rain, yes or no: **Bernoulli**. Lamps, a number out of a fixed 20: **binomial**, as long as they break separately. The time until a call that could come at any moment: **exponential**. One exit from a list of five: **categorical**.
+</Answer>
+</Try>
+
+<Try>
+3 customers in 10 buy cake. What’s the chance that exactly two of the next three do? And all three?
+
+<Answer>
+Two yeses and a no: 0.3 × 0.3 × 0.7 = 0.063. The no can be the first, second or third, so there are three ways: 3 × 0.063 = **0.189**. All three can happen in only one way: 0.3 × 0.3 × 0.3 = **0.027**.
+</Answer>
+</Try>
+
+<Try>
+A help desk gets 9 calls an hour on average, each on its own. How many would be a normal amount to be out by? One hour there were 21. What would you suspect?
+
+<Answer>
+The standard deviation is √9 = **3**, so 6 to 12 calls is an ordinary hour. 21 is 12 more than the average, four times the usual miss. The calls probably **weren’t separate**: something broke, and a lot of people rang about the same thing.
+</Answer>
+</Try>

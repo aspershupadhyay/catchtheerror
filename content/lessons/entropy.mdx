@@ -1,131 +1,200 @@
 export const meta = {
   slug: "entropy",
   title: "Entropy",
-  line: "How hard something is to guess, on average, counted in yes or no questions.",
-  picture: "The gift is in one of 8 boxes. Each yes or no answer halves what’s left, so 3 questions are enough to find it.",
-  words: ["entropy", "surprise", "probability", "bit-of-surprise", "logarithm"],
-  seo: "Entropy: how to measure surprise",
-  description:
-    "How hard something is to guess, in bits. Measure one surprise, take the average, and see why random letters can’t be squeezed and a page of English can.",
-  question: "How do you measure surprise?",
+  line: "How hard something is to guess, on average, counted in yes-or-no questions.",
+  picture: "Guessing a friend’s drink with yes-or-no questions. Coffee takes one, tea takes two, and juice and water take three.",
+  words: ["entropy", "bit-of-surprise", "logarithm", "surprise", "huffman-code", "decision-tree"],
+  seo: "Entropy explained: how to measure surprise in bits",
+  description: "Guess a friend’s drink with yes-or-no questions, count them, and you have entropy. Why it’s measured in bits, what it says about zip files and about AI.",
+  question: "What is entropy in information theory?",
   answer:
-    "Take the chance you gave something and work out minus its logarithm. Things you expected score near zero, and unlikely things score high. Entropy is the average of that over everything that could happen, so it says how hard something is to guess.",
+    "Entropy says how hard something is to guess, on average. For each thing that could happen, count how many times you’d halve 1 to reach its chance. The average of those, weighted by the chances, is the entropy in bits. No plan of yes-or-no questions needs fewer on average, and even the best may need a little more.",
   learn: [
     "turn a chance into a surprise, in bits",
-    "say which of two things is harder to guess, with a number",
-    "explain what entropy is without mentioning disorder",
+    "work out the entropy of a list of chances",
+    "say what an entropy means for a file, and for an AI’s next word",
   ],
   template: "idea",
-  minutes: 4,
-  level: "Starter",
+  minutes: 8,
+  level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "bars", tone: "sky", title: "Entropy", kicker: "surprise, in bits" },
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "sky", title: "Entropy", kicker: "surprise, in bits" },
 };
 
-Some things are easy to guess and some aren’t, and **entropy** puts a number on the difference. It’s how surprised you should expect to be, on average, before you know what happens. Something you can always see coming scores 0, a coin toss scores 1, and a letter of English comes out at about 1 as well, which says how much of what we write could be guessed.
+**Entropy** says how hard something is to guess, on average, before you know what it is. It’s counted in yes-or-no questions. If you always know what’s coming, it’s 0. For the toss of a fair coin it’s 1.
 
-## Surprise is high when you gave something a low chance
+It tells you how small a file can be squeezed without losing anything, how unsure a language model is about its next word, and why even a perfect model couldn’t guess all of a text.
 
-Entropy is an average of surprises, so start with one surprise. Our small model learned to write names from a list of dinosaur names, by counting which letter tends to follow which two. Here it reads one of them a letter at a time. Under each letter is how surprised it was.
+## A guessing game
 
-<Grid
-  label="How surprised it was at each letter, in bits"
-  grids={[
-    {
-      top: ["T", "Y", "R", "A", "N", "N", "O", "S", "A", "U", "R", "U", "S", "end"],
-      rows: [[4.03, 4.61, 1.68, 1.64, 3.97, 4.13, 3.97, 1.42, 0.34, 0.17, 0.12, 0.3, 0.13, 0.17]],
-      as: "heat",
-      digits: 1,
-    },
-  ]}
-  caption="T and Y were hard to see coming. Once it has read NOS, the rest is easy: the last six symbols together surprise it less than the R did."
-/>
+Your friend Maya has ordered a drink, and you’re trying to guess which. She only answers yes or no. You know her habits: out of 8 orders, about 4 are coffee, 2 are tea, 1 is juice and 1 is water. (We made these numbers up.)
 
-Plenty of names start with a T, and hardly any go on with a Y, so the Y gets the highest number. Each one is worked out from the chance the model had given that letter just before it saw it. High chance, low surprise.
+You’d ask about coffee first, then tea, then juice.
 
-The unit is the **bit**, and it counts coin tosses. A chance of a half is one toss, so it’s worth 1 bit. A quarter is two tosses that both come up heads, and that’s 2 bits. To turn any chance into bits, ask how many times you’d halve 1 to get down to it.
+<Drawing name="hero" />
 
-<DataTable
-  cols={["The chance you gave it", "Surprise", "As surprising as"]}
-  rows={[
-    ["99%", "0.01 bits", "Something you were sure of"],
-    ["50%", "1 bit", "Heads"],
-    ["25%", "2 bits", "Two heads in a row"],
-    ["4%", "4.6 bits", "The Y in Tyrannosaurus"],
-    ["0.1%", "10 bits", "Ten heads in a row"],
-    ["0%", "endless", "Something you said couldn’t happen"],
-  ]}
-  mark={1}
-  caption="Halve the chance and the surprise goes up by one bit. Say something’s impossible, and there’s no number big enough."
-/>
+Half the time you’re done after one question. Once three drinks are ruled out it must be the fourth, so juice and water both take three. Play it for 8 orders, and count.
 
-“How many halvings” is what a **logarithm** in base 2 tells you. The logarithm of a number below 1 is negative, so there’s a minus in front to turn it round:
+<Drawing name="count" />
 
-<Formula
-  tex="\text{surprise} = -\log_2 \class{k1}{p}"
-  keys={["The chance you gave to the thing that happened."]}
-/>
+That’s 14 questions for 8 orders, or 1.75 each. It’s an [average over many orders](/learn/maths/expected-value), and no single drink takes 1.75.
 
-There’s a good reason to count this way: surprises add up. The chance of two coin tosses is one chance times the other, and the surprise is one surprise plus the other. So the surprise of a whole name is the sum of the numbers under its letters.
+## Why no other plan is better
 
-## Entropy is the average surprise
+You could also start with “Is it hot?”, because coffee and tea are and the other two aren’t.
 
-A weather station in a desert sends “dry” on 99 days out of 100, and “rain” on the other. Rain would be worth 6.64 bits, a big surprise. Dry is worth 0.0145. To get the average, weigh each one by how often it happens: 0.99 × 0.0145 plus 0.01 × 6.64 is about 0.08 bits a day. The entropy is low, because you can nearly always guess.
+<Drawing name="hot" />
 
-That’s the whole sum, for however many things could happen:
+Now every drink takes 2 questions, so 8 orders take 16. This plan treats coffee and water as if they were equally likely, and for Maya they aren’t.
+
+Look at what your own plan does with those 8 orders.
+
+<Drawing name="halves" />
+
+Each question splits what’s left into two equal halves, and that’s when an answer tells you the most. When you’re nearly sure what she’ll say, you learn hardly anything by asking. None of your questions could tell you more than it does, so no plan gets below 1.75.
+
+That’s the <Term id="entropy">entropy</Term> of Maya’s order. The unit is the <Term id="bit-of-surprise">bit</Term>: what you learn from one question whose two answers are equally likely.
+
+## The surprise of one drink
+
+On your plan, how many questions does one drink need? As many as the times you have to halve 1 to get down to its chance. A half is one halving, a quarter is two, an eighth is three. A <Term id="logarithm">logarithm</Term> in base 2 [counts exactly that](/learn/maths/logarithms), except that below 1 it comes out negative: log₂ of ⅛ is −3. So put a minus in front, and you have the <Term id="surprise">surprise</Term> of that drink, in bits. (In [the last lesson](/learn/maths/maximum-likelihood) you took ln. It’s the same surprise, and base 2 counts it in questions.)
+
+<Drawing name="surprise" />
+
+Read it from the right. Something you were certain of is no surprise at all. The smaller the chance, the bigger the surprise, and towards 0 it grows without end. It needn’t be a whole number: a drink that somebody has one time in ten is worth 3.32 bits.
+
+Surprises also add up. If today’s order has nothing to do with yesterday’s, the chance of tea and then juice is ¼ × ⅛, which is 1/32. That’s five halvings: two for the tea and three for the juice.
+
+## The average surprise
+
+Entropy is the weighted average of those surprises, with the chances as the weights. For Maya that’s ½ × 1 + ¼ × 2 + ⅛ × 3 + ⅛ × 3 = 1.75.
+
+<Drawing name="average" />
+
+For any list of chances, it’s one line:
 
 <Formula
   tex="H = \sum_x \class{k1}{p(x)} \times \class{k2}{\left(-\log_2 p(x)\right)}"
   keys={["How often this one happens.", "How surprised you are when it does."]}
 />
 
-A single surprise is about one thing that happened. Entropy is about the situation, before anything has. Work it out for what follows each letter in our names, and you can see which letters keep you guessing.
+<Drawing name="friends" />
+
+A friend who always has coffee is at 0. With two drinks the most there can be is 1 bit, and with four it’s 2, when they’re all equally likely. Maya’s habits bring her down from 2 to 1.75.
+
+```python file=entropy.py mark=4
+from math import log2
+
+def entropy(chances):
+    return sum(p * -log2(p) for p in chances if p > 0)
+
+print("always coffee:", entropy([1]))
+print("Maya:", entropy([1/2, 1/4, 1/8, 1/8]))
+print("any of the four:", entropy([1/4, 1/4, 1/4, 1/4]))
+print("coffee 9 times in 10:", round(entropy([0.9, 0.1]), 2))
+```
+
+```output
+always coffee: 0.0
+Maya: 1.75
+any of the four: 2.0
+coffee 9 times in 10: 0.47
+```
+
+The marked line is the formula. (It skips a chance of 0, which has no logarithm.) The last friend has coffee nine times out of ten, and otherwise tea. But you can’t be done in less than one question, so what does 0.47 mean?
+
+## Short codes for common drinks
+
+Write 1 for yes and 0 for no, and your game turns every drink into a code. Coffee is 1, tea is 01, juice is 001 and water is 000.
+
+<Drawing name="codes" />
+
+Each digit takes up one bit in a computer. You don’t need gaps between the codes, because none of them is the start of another. This is a <Term id="huffman-code">Huffman code</Term>, and it’s half of how a zip file works. (The other half is noticing that something has come up before.)
+
+Now for the 0.47. Take that friend’s orders two at a time. The four pairs happen 81%, 9%, 9% and 1% of the time, if one day has nothing to do with the next. Give them the codes 1, 01, 001 and 000, and two orders take 1.29 digits on average, about 0.65 each. Take more orders at once and you get as close to 0.47 as you like, but never below it. Entropy is the floor.
+
+Here’s the method zip files use, on 100,000 random orders.
+
+```python file=squeeze.py mark=5
+import random, zlib
+
+def bits_each(orders):
+    packed = zlib.compress(orders.encode(), 9)
+    return len(packed) * 8 / len(orders)   # a byte is 8 bits
+
+random.seed(1)
+maya = "".join(random.choices("ctjw", [4, 2, 1, 1], k=100_000))
+even = "".join(random.choices("ctjw", k=100_000))
+print(f"Maya: {bits_each(maya):.1f}")
+print(f"any of the four: {bits_each(even):.1f}")
+print(f"always coffee: {bits_each('c' * 100_000):.1f}")
+```
+
+```output
+Maya: 2.2
+any of the four: 2.4
+always coffee: 0.0
+```
+
+It counted Maya’s habits for itself and got down to 2.2 bits an order, where her floor is 1.75. For four equal drinks it’s 2.4, and the floor is 2. It loses a little by looking for repeats as well, because in random orders they aren’t worth finding. A cleverer program comes closer, but none gets under.
+
+## Where AI uses it
+
+A language model gives a chance to every word that could come next, so its next word has an entropy too. We gave GPT-2, a small model from 2019, three beginnings.
+
+<Drawing name="gpt" />
+
+After “Thank you very” there’s almost nothing to guess. After “My favourite drink is”, its best guess gets only 7%. It’s as unsure as somebody picking from about 880 equally likely words, which is 2 to the power of 9.78. Even a perfect model would be well above 0 here, because nobody can know what the next person’s favourite is.
+
+Some programs watch this number while a model writes. If it jumps in the middle of a date or a name, that’s a good place to check.
+
+A <Term id="decision-tree">decision tree</Term> is another kind of AI, and it’s a plan of questions just like yours. To choose each question, the program that builds it tries many and keeps the one that sorts the answers best. Entropy is one of the usual ways to measure that.
+
+## Where it goes wrong
+
+Entropy depends on what you already know. If somebody has coffee, tea, coffee, tea, for ever, counting says half and half, 1 bit. But if you know what they had yesterday, there’s nothing left to guess. We tried it on 1,280 dinosaur names. If you only know how common each letter is, the next one is worth 4.08 bits. Knowing the letter before it brings that down to 3.17 on average.
 
 <Bars
   label="How hard is the next letter to guess?"
   rows={[
     { label: "after an A", value: 3.66 },
-    { label: "after an O", value: 3.43 },
-    { label: "after a U", value: 2.23 },
     { label: "after an S", value: 2.11 },
     { label: "after a Q", value: 1.78 },
   ]}
   unit=" bits"
   digits={2}
   to={4.75}
-  note="If all 27 symbols were equally likely, every bar would reach the end: 4.75 bits."
-  caption="Entropy of what comes next, in 1,280 dinosaur names. Nearly anything can follow an A. A Q is mostly followed by a U or an I."
+  note="26 letters and the end of a name: if all 27 were equally likely, it would be 4.75 bits."
+  caption="A Q is mostly followed by a U or an I."
 />
 
-## Work out the entropy of any text
+Low entropy doesn’t mean right, either. It says how sure a model is, and a model can be sure of something false. And high entropy may only mean that there are many good ways to go on.
 
-A few lines will do it. Count each letter, turn the counts into shares, and average the surprise. The lit line is the formula above, because `log2(1 / p)` is the same number as −log₂ p.
+You planned your questions for Maya, and you were right about her habits. What does it cost you if they’re somebody else’s?
 
-```python file=entropy.py mark=6
-from collections import Counter
-from math import log2
+## Your turn
 
-def entropy(text):
-    shares = [n / len(text) for n in Counter(text).values()]
-    return sum(p * log2(1 / p) for p in shares)
+<Try>
+A café has 16 drinks, and a stranger picks any of them with the same chance. How many yes-or-no questions do you need, and what’s the entropy?
 
-names = "".join(open("dinosaurs.txt").read().split())
-for text in ["aaaaaaaa", "abababab", "abcdefgh", names]:
-    print(f"{text[:8]}: {entropy(text):.2f}")
-```
+<Answer>
+Halve the menu each time: 16, 8, 4, 2, 1. That’s **4 questions**, and the entropy is log₂ 16 = **4 bits**.
+</Answer>
+</Try>
 
-```output
-aaaaaaaa: 0.00
-abababab: 1.00
-abcdefgh: 3.00
-aardonyx: 4.00
-```
+<Try>
+Another friend has coffee half the time, and tea, juice, water and milk an eighth of the time each. What’s the entropy? Is he harder to guess than somebody who picks evenly among four drinks?
 
-Eight of the same letter is no surprise at all. Two letters taking turns are a coin toss, as far as this code can tell, because it only counts letters and never notices the pattern. The last line is all our [dinosaur names](/lessons/dinosaurs.txt) run together: 4.00 bits a letter, against 4.70 if every letter were as common as every other. That gap is what counting letters teaches you.
+<Answer>
+½ × 1 + 4 × ⅛ × 3 = 0.5 + 1.5 = **2 bits**. Four equal drinks are 2 bits as well, so they’re **equally hard**.
+</Answer>
+</Try>
 
-You’d think random letters contain no information. In this sense they contain the most there is, since no guess is better than any other, and you can’t write a page of XQVZK in fewer letters without losing something. A page of English shrinks a long way in a zip file because so much of it is easy to guess. Claude Shannon, who invented this measure, had people guess English one letter at a time, and put it at about one bit a letter. So you can say how much English a model has learned: how far it has come down from the 4 or so you get by counting letters, towards 1.
+<Try>
+Maya orders twice, once in the morning and once in the afternoon. What’s the entropy of the two orders together if they have nothing to do with each other? And if she always has the same again in the afternoon?
 
-Password checkers count in bits, too. Eight random lowercase letters are worth 8 × 4.7, about 38 bits. A common word with a capital and a 1 on the end looks harder and is far easier to guess, because so many people do exactly that. And teams building with language models watch the entropy of the next word. When it jumps in the middle of a date or a name, the model isn’t sure, and that’s a good place to stop and check.
-
-Entropy is worked out with the true chances, and it’s the surprise that nobody can avoid. A model doesn’t have the true chances. It has its own, and wherever they’re off, it’s surprised more than it had to be. That extra is the part you can do something about.
+<Answer>
+If they have nothing to do with each other, the surprises add up: 1.75 + 1.75 = **3.5 bits**. If the afternoon always repeats the morning, it adds nothing, and it’s **1.75 bits**.
+</Answer>
+</Try>

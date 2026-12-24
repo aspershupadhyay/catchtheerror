@@ -1,0 +1,183 @@
+export const meta = {
+  slug: "best-within-limits",
+  title: "Constrained optimization",
+  line: "Finding the best you can do when there’s a limit you have to keep.",
+  picture: "Three seating areas along a wall, each fenced off with the same 40 metres of rope. The one that’s 20 by 10 has the most room.",
+  words: ["constraint", "lagrange-multiplier", "penalty", "weight-decay", "clipping", "kl-penalty"],
+  seo: "Constrained optimization and Lagrange multipliers, simply",
+  description: "Fence off the biggest seating area with 40 metres of rope, find out what one more metre would be worth, and see how a fine can do the work of a rule.",
+  question: "How do you find the best choice when there’s a limit?",
+  answer:
+    "If the limit doesn’t stop you, ignore it. If it does, the best choice lies right on the limit, at the spot where moving along it gains nothing more. There the gradient of what you want is a multiple of the gradient of the limit. That multiple, the Lagrange multiplier, says what loosening the limit a tiny bit is worth.",
+  learn: [
+    "find the best choice when a limit gets in the way",
+    "work out what loosening a limit would be worth",
+    "swap a rule for a fine, and tell when it’s too small",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sage", title: "Best within limits", kicker: "40 metres of rope" },
+};
+
+**Constrained optimization** is finding the best you can do when there’s a limit to keep: the most seats for this much rope, or the most accurate model that fits on a phone.
+
+Without a limit you look for level ground. With one, the best spot is often on the edge of what’s allowed, where the ground is still climbing. So you need another way to recognise it, and that way also tells you what the limit is costing you.
+
+<Drawing name="hero" />
+
+## Forty metres of rope
+
+You want to fence off some seating next to your drinks stall. You have 40 metres of rope. The sea wall makes one side for nothing, so the rope only has to go round the other three. Which shape gives you the most room?
+
+Come 5 metres out from the wall, and the two short sides use up 10 metres of rope. That leaves 30 along the front, and 30 × 5 is 150 square metres. Come 15 metres out and there’s only 10 left for the front, so it’s 150 again. In between, at 10 metres out, it’s 20 × 10 = 200.
+
+<Drawing name="depth" />
+
+The rope is a <Term id="constraint">constraint</Term>: a limit that every choice has to keep. Here it did you a favour. All the rope gets used, so choosing one side settles the other. What’s left is an ordinary hill, with its top at 10.
+
+## A limit that bites
+
+Now there’s a rule, to keep the path by the water free: seating may come at most 15 metres out. You only wanted 10, so nothing changes. A limit like that is called slack.
+
+Next year they change it to 8. Now 10 isn’t allowed, and the best you can do is go right up to the limit: 24 × 8 = 192.
+
+<Drawing name="rules" />
+
+This limit bites. (The books say it’s “active”, or “binding”.) Look at the slope there. If you come y metres out, 40 − 2y is left for the front, so the area is y × (40 − 2y), which is 40y − 2y². Its slope is 40 − 4y, and at 8 metres that’s 8. You’d still be climbing if you were allowed to. So with a limit that bites, looking for a slope of 0 doesn’t work any more.
+
+## Where the curve touches the line
+
+Forget that rule, and go back to the rope. You won’t always be able to turn two choices into one, so here’s the same problem with both still open.
+
+<Drawing name="touch" />
+
+Every spot is a shape, so many metres along the wall and so many out. The straight line holds the shapes that use exactly 40 metres. Each curve joins shapes with the same area, like the [rings on the map of the valley](/learn/maths/gradients).
+
+The 150 curve crosses the line, and at a crossing you can always slide along the line to a better curve. The 250 curve never gets to the line, because you haven’t got the rope. The best curve you can reach is the one that only just touches it. At that spot, sliding either way gains nothing.
+
+## What one more metre is worth
+
+What does one more metre of rope buy you? You could use it along the wall, or to come further out.
+
+<Drawing name="metre" />
+
+At 30 by 5, a metre along adds 5 square metres. A metre further out adds 30 and takes 2 metres of rope, one for each side, which is 15 for each metre of rope. So you’d move rope from the front to the sides, and go on until both ways buy the same. That’s at 20 by 10, and there a metre of rope buys 10 square metres. This number is called the <Term id="lagrange-multiplier">Lagrange multiplier</Term>. It’s written λ, the Greek letter lambda.
+
+You can see it in the [gradients](/learn/maths/gradients) too. The area is x × y, for x metres along and y out. Each metre along adds y, and each metre out adds x, so its gradient is [y, x], and here that’s [10, 20]. For the rope it’s [1, 2]. The two point the same way, and one is λ times the other.
+
+<Drawing name="arrows" />
+
+<Formula
+  tex="\class{k1}{\nabla \text{area}} = \class{k2}{\lambda} \, \nabla \text{rope}"
+  keys={["The gradient of what you want more of: [y, x].", "What one more metre of rope is worth: 10 square metres."]}
+/>
+
+That gives you the answer without a drawing. [y, x] = λ × [1, 2] says that y = λ and x = 2λ. Put those into the rope, x + 2y = 40, and you get 4λ = 40. So λ is 10, and the shape is 20 by 10. (If more than one shape fitted, you’d compare them.)
+
+Is a metre really worth 10? With 41 metres the best is 20.5 by 10.25, which is 210.1 square metres. So yes, nearly: λ is right for a tiny bit more rope, and a good guess for a metre. And a slack limit has a λ of 0, because being allowed 16 metres out instead of 15 is worth nothing to you.
+
+```python file=rope.py mark=8
+from scipy.optimize import minimize
+
+def best(rope, out=100):
+    limits = [
+        {"type": "ineq", "fun": lambda s: rope - s[0] - 2 * s[1]},
+        {"type": "ineq", "fun": lambda s: out - s[1]},
+    ]
+    found = minimize(lambda s: -s[0] * s[1], [10, 5], constraints=limits)
+    along, away = found.x
+    print(f"{along:.2f} by {away:.2f} is {along * away:.2f}")
+
+best(rope=40)
+best(rope=41)
+best(rope=40, out=15)
+best(rope=40, out=8)
+```
+
+```output
+20.00 by 10.00 is 200.00
+20.50 by 10.25 is 210.13
+20.00 by 10.00 is 200.00
+24.00 by 8.00 is 192.00
+```
+
+The marked line is the search. It only knows how to go down, so it’s given [minus the area](/learn/maths/going-downhill). “ineq” means that a limit’s number has to stay at 0 or above: the rope that’s left, and the metres you could still go out.
+
+## A fine instead of a rule
+
+The rule is still 8 metres, but now you pay a fine for every metre you’re over, every day. Say each square metre of seating earns you 1 a day (we’ve made that up). How far out do you go?
+
+<Knob
+  label="What you keep, after the fine"
+  knob="The fine for each metre over"
+  start={0}
+  stops={[
+    { at: "0", data: [[5.0, 150.0], [5.5, 159.5], [6.0, 168.0], [6.5, 175.5], [7.0, 182.0], [7.5, 187.5], [8.0, 192.0], [8.5, 195.5], [9.0, 198.0], [9.5, 199.5], [10.0, 200.0], [10.5, 199.5], [11.0, 198.0], [11.5, 195.5], [12.0, 192.0], [12.5, 187.5], [13.0, 182.0]], says: "No fine at all: you go 10 metres out, as if there were no rule." },
+    { at: "2", data: [[5.0, 150.0], [5.5, 159.5], [6.0, 168.0], [6.5, 175.5], [7.0, 182.0], [7.5, 187.5], [8.0, 192.0], [8.5, 194.5], [9.0, 196.0], [9.5, 196.5], [10.0, 196.0], [10.5, 194.5], [11.0, 192.0], [11.5, 188.5], [12.0, 184.0], [12.5, 178.5], [13.0, 172.0]], says: "You come back to 9.5 metres, and pay 3 a day. You’re still well over the limit." },
+    { at: "4", data: [[5.0, 150.0], [5.5, 159.5], [6.0, 168.0], [6.5, 175.5], [7.0, 182.0], [7.5, 187.5], [8.0, 192.0], [8.5, 193.5], [9.0, 194.0], [9.5, 193.5], [10.0, 192.0], [10.5, 189.5], [11.0, 186.0], [11.5, 181.5], [12.0, 176.0], [12.5, 169.5], [13.0, 162.0]], says: "9 metres out: 198, less a fine of 4. That’s 194, and better than the 192 you’d get by obeying." },
+    { at: "6", data: [[5.0, 150.0], [5.5, 159.5], [6.0, 168.0], [6.5, 175.5], [7.0, 182.0], [7.5, 187.5], [8.0, 192.0], [8.5, 192.5], [9.0, 192.0], [9.5, 190.5], [10.0, 188.0], [10.5, 184.5], [11.0, 180.0], [11.5, 174.5], [12.0, 168.0], [12.5, 160.5], [13.0, 152.0]], says: "8.5 metres. Closer, and still half a metre over." },
+    { at: "8", data: [[5.0, 150.0], [5.5, 159.5], [6.0, 168.0], [6.5, 175.5], [7.0, 182.0], [7.5, 187.5], [8.0, 192.0], [8.5, 191.5], [9.0, 190.0], [9.5, 187.5], [10.0, 184.0], [10.5, 179.5], [11.0, 174.0], [11.5, 167.5], [12.0, 160.0], [12.5, 151.5], [13.0, 142.0]], says: "Now the best place is exactly at the limit, 8 metres out." },
+    { at: "12", data: [[5.0, 150.0], [5.5, 159.5], [6.0, 168.0], [6.5, 175.5], [7.0, 182.0], [7.5, 187.5], [8.0, 192.0], [8.5, 189.5], [9.0, 186.0], [9.5, 181.5], [10.0, 176.0], [10.5, 169.5], [11.0, 162.0], [11.5, 153.5], [12.0, 144.0], [12.5, 133.5], [13.0, 122.0]], says: "A bigger fine changes nothing any more. You’re already keeping to the rule." },
+  ]}
+  base={{ name: "without a fine", data: [[5.0, 150.0], [5.5, 159.5], [6.0, 168.0], [6.5, 175.5], [7.0, 182.0], [7.5, 187.5], [8.0, 192.0], [8.5, 195.5], [9.0, 198.0], [9.5, 199.5], [10.0, 200.0], [10.5, 199.5], [11.0, 198.0], [11.5, 195.5], [12.0, 192.0], [12.5, 187.5], [13.0, 182.0]] }}
+  x="metres out from the wall"
+  y="earned a day"
+  from={120}
+  to={205}
+  caption="The grey line is without a fine. Find the smallest fine that brings the top back to 8 metres."
+/>
+
+It takes a fine of 8, and 8 was the slope at the limit. So λ has a second meaning: it’s the smallest fine that makes you keep the rule of your own accord. There’s always one when the problem is [convex](/learn/maths/one-valley-or-many), like this hill turned over, and there’s some room inside the limit. For the rope itself there’s none. Twice the rope gives you four times the area, so a big enough area pays any fine per metre.
+
+A fine like that is called a <Term id="penalty">penalty</Term>. Take it off the thing you want to make big, and you can walk by the slope as before. Keep the steps short, though. At 8 metres the slope jumps, and a long step hops over the limit and back.
+
+## Where AI uses it
+
+Training uses both kinds. <Term id="weight-decay">Weight decay</Term>, in its simplest form, makes the model pay for the squares of its weights, so none of them grows without a good reason.
+
+<Drawing name="weights" />
+
+It works much like giving the weights a budget. The rings are the loss, and the best model within the budget sits where a ring touches its edge.
+
+<Term id="clipping">Clipping</Term> is a hard limit: [a step that’s too long](/learn/maths/vector-norms) gets cut back. And when a chatbot is trained with rewards, it often pays a fine for drifting away from the model it was before, called a <Term id="kl-penalty">KL penalty</Term>. Without something to hold it back, it tends to find [odd ways to please the judge](/learn/reinforcement-learning/policy-gradients).
+
+## Where it goes wrong
+
+A fine only works if it’s big enough. At 1 a day you’d go 9.75 metres out and gladly pay, and the path would be blocked. A search does the same: if breaking a rule brings in more than it costs, it breaks the rule. With weight decay a fine can also be too big, because every weight pays, however small. Then the cheapest model has all its weights near zero, and it has learned nothing.
+
+The other mistake is to leave the limit until the end. Suppose you plan as if you had 50 metres, find out that you’ve got 40, and shorten the front until it fits.
+
+<Drawing name="cut" />
+
+It keeps to the limit, and it isn’t the best shape that does. The same can happen to a model that’s trained first and squeezed onto a phone afterwards.
+
+You can now find the best of something, with or without a limit. The last part of this course goes back to matrices. A matrix turns nearly every arrow you give it. Are there any that it leaves pointing the same way?
+
+## Your turn
+
+<Try>
+There’s no wall, so your 40 metres of rope have to go round all four sides. Try 15 by 5, 12 by 8 and 10 by 10. Which is biggest, and how does it compare with the best shape at the wall?
+
+<Answer>
+75, 96 and 100. The **square, 10 by 10**, is biggest. It has 100 square metres, exactly half of what you get with the wall.
+</Answer>
+</Try>
+
+<Try>
+The rule changes to at most 6 metres out. What’s your best shape now? And how big must the fine be, for each metre over, to make you keep to it?
+
+<Answer>
+Go right up to the limit: 6 out leaves 40 − 12 = 28 along, so **28 by 6**, which is 168 square metres. The slope there is 40 − 4 × 6 = 16, so the fine has to be at least **16 a day**.
+</Answer>
+</Try>
+
+<Try>
+You find another rope and now have 60 metres, with the wall. Use y = λ and x = 2λ to find the best shape. What’s a 61st metre worth?
+
+<Answer>
+2λ + 2λ = 60, so λ = 15, and the shape is **30 by 15**, or 450 square metres. A 61st metre is worth about **15 square metres**. (Exactly, 30.5 × 15.25 = 465.1.)
+</Answer>
+</Try>

@@ -207,3 +207,17 @@ test("every page's words are a size from the scale", async ({ page, isMobile }) 
     expect(odd, path).toEqual([]);
   }
 });
+
+test("a map of things: every name stays inside the picture, however narrow the phone", async ({ page, isMobile }) => {
+  for (const path of ["/learn/maths/principal-components", "/learn/nlp/embeddings", "/learn/ai/retrieval"])
+    for (const width of isMobile ? [320, 390, 430] : [768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(path);
+      const map = page.locator(".space-in").first();
+      const out = await map.evaluate((m) => {
+        const box = m.getBoundingClientRect();
+        return [...m.querySelectorAll("button")].map((b) => ({ name: b.textContent, r: b.getBoundingClientRect() })).filter(({ r }) => r.left < box.left - 9 || r.right > box.right + 9);
+      });
+      expect(out.map((x) => x.name), `${path} at ${width}px`).toEqual([]);
+    }
+});

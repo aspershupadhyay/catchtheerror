@@ -17,6 +17,10 @@ Excalidraw draws (the method is rough.js), in a tenth of the code, and it return
 browser nothing. The wobble is seeded: the same drawing is the same on the server and in the browser, and a line doesn't
 shiver when you move a slider. `curve()` stays within about a pixel of the data; the others can stray further.
 
+In a drawing with many of the same thing, the first six of each kind of shape are drawn afresh and the later ones repeat their moves
+(`again` in `lib/pad.ts`). Strokes that repeat compress to almost nothing, which is what keeps a jar of beans or a histogram light. A
+lesson may weigh 100 KB as it's sent (`tests/e2e/fast.spec.ts`): what makes one heavy is hundreds of shapes of different sizes.
+
 | What | Where |
 | --- | --- |
 | A lesson's drawings | `content/drawings/<slug>.json`: lists of instructions, drawn by `lib/drawings/spec.ts`, checked by `lib/drawings/check.ts`, shown by `components/mdx/kit/Drawing.tsx`. `hero` is under the title, `card` is on the cards (`components/site/Peek.tsx`, from `/pictures/<slug>.svg`) and on share images |

@@ -1,119 +1,158 @@
 export const meta = {
   slug: "kl-divergence",
   title: "KL divergence",
-  line: "The extra cost of believing one set of chances when another is true.",
-  picture: "The café got ready for 50 hot drinks and 50 cold. People wanted 90 and 10, so it was 40 hot ones short with 40 cold ones left over.",
-  words: ["kl-divergence", "surprise", "bit-of-surprise", "cross-entropy", "entropy", "forward-and-reverse-kl", "knowledge-distillation"],
-  seo: "KL divergence: how to measure what a wrong guess costs",
-  description:
-    "The extra surprise you pay when your chances don’t match the real ones. Count it on a coin, set your own guess and watch the cost, then get it right in PyTorch.",
-  question: "What does it cost you to believe the wrong chances?",
+  line: "What you waste by believing the wrong chances.",
+  picture: "Leo’s 8 orders take 18 questions on a plan made for Maya. On a plan of his own they’d take 14, so 4 questions are wasted.",
+  words: ["kl-divergence", "cross-entropy", "entropy", "forward-and-reverse-kl", "knowledge-distillation"],
+  seo: "KL divergence explained, with an everyday example",
+  description: "The questions you waste when you plan for the wrong friend. Work it out in both directions, see why they differ, and get it the right way round in PyTorch.",
+  question: "What does KL divergence measure?",
   answer:
-    "KL divergence is how much more surprised you’ll be, on average, because you believed one set of chances when another was true. It’s zero when they match, it’s never negative, and it isn’t the same both ways round.",
+    "KL divergence measures how much you waste, on average, when you go by one set of chances and another is true. It’s the cross-entropy minus the entropy: zero when the two match, and never below it. It isn’t the same both ways round, so it isn’t a distance.",
   learn: [
-    "work out what a wrong guess costs, in bits",
-    "say why the order of the two guesses matters",
-    "use it in PyTorch without getting it backwards",
+    "work out what a wrong belief wastes, in bits",
+    "say why it isn’t the same both ways round, and what each way does to a model",
+    "use it in PyTorch without getting it back to front",
   ],
   template: "idea",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 7,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "branch", tone: "sky", title: "KL", kicker: "what a wrong guess costs" },
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "clay", title: "KL divergence", kicker: "questions you wasted" },
 };
 
-If you’re convinced a fair coin is loaded, you’ll be surprised more often than you need to be. **KL divergence** is that extra surprise, averaged over many tosses. It tells you how far one set of chances is from another in a single number, which is how you say what a model’s wrong beliefs are costing it, and how you train a small model to copy a big one.
+**KL divergence** is what you waste, on average, by believing the wrong chances. Counted in yes-or-no questions, it’s the ones you wouldn’t have needed if you’d known better.
 
-## Count what a wrong belief costs you
+It’s 0 when you’re right, and it grows the further off you are. So people use it to say how far one set of chances is from another. It’s how you teach a small model to copy a big one, and stop a chatbot from drifting too far from the model it was.
 
-The coin is fair, and you believe it lands on heads 99 times in 100. [Surprise](/learn/maths/entropy) is counted in bits: 1 for something with a chance of a half, and one more each time the chance halves.
+## The questions you waste
 
-<DataTable
-  cols={["What happens", "How often", "Your surprise", "If you’d known"]}
-  rows={[
-    ["Heads", "50%", "0.01 bits", "1 bit"],
-    ["Tails", "50%", "6.64 bits", "1 bit"],
-  ]}
-  total={["Average", "", "3.33 bits", "1 bit"]}
-  caption="Heads hardly surprises you, but half the tosses are tails, and every one of those is a shock. The average is what you pay per toss."
-/>
+Leo has tea half the time, water a quarter of the time, and coffee and juice an eighth each. You don’t know that. You ask him the questions that [suit Maya](/learn/maths/cross-entropy), who has coffee half the time, tea a quarter, and juice and water an eighth each.
 
-You pay 3.33 bits a toss. Somebody who knew the coin was fair would pay 1. The difference, 2.33 bits, is the KL divergence.
+<Drawing name="hero" />
 
-All three numbers have names you’ll meet at work. Your 3.33 is the **cross-entropy**: the average surprise when you believe one thing and another is true. The 1 is the **entropy**: the surprise nobody can avoid, even knowing everything. What’s left is the price of being wrong.
+His 8 orders take 18 questions, and on a plan of his own they’d take 14. You’ve wasted 4 in 8 orders, or half a question an order on average. That half is the <Term id="kl-divergence">KL divergence</Term>.
 
-<Formula
-  tex="\text{KL} = \text{cross-entropy} - \text{entropy}"
-/>
+In the words of the last lessons, it’s the <Term id="cross-entropy">cross-entropy</Term> minus the <Term id="entropy">entropy</Term>: 2.25 − 1.75 = 0.5 bits. The entropy is what you’d pay even if you knew everything about Leo. The rest is the price of being wrong about him.
 
-So a perfect model doesn’t have a cross-entropy of zero. A fair coin still costs 1 bit a toss when you know it’s fair. It’s the KL that goes to zero.
+## Drink by drink
 
-## Set your own guess and watch the cost
+Here’s where those 4 questions come from. Under each drink is what it takes on Maya’s plan, and what it would take on his.
 
-This one has four outcomes. It’s what really comes after a U in the 1,280 dinosaur names our small model learns from. Pretend you don’t know, set the sliders, and see what being wrong costs.
+<Drawing name="waste" />
 
-<Wager
-  label="What comes after a U?"
-  options={["S", "R", "A", "anything else"]}
-  truth={[44.2, 37.6, 2.9, 15.3]}
-  start={[25, 25, 25, 25]}
-  caption="Match your guess to the truth and the extra cost falls to nothing, but the surprise doesn’t: some of it is always there. Then drag S to zero."
-/>
+Tea takes one question too many, 4 times over, and water one too many, twice. Coffee goes the other way. You ask about it first, because of Maya, so you save 2 on the one coffee he has. One drink can come out below zero like that. The total can’t, because no plan beats the one that’s made for him.
 
-At S = 0% the cost is endless. You said something can’t happen, and it happens 44 times in 100. That’s why models that count [add one to every count](/learn/maths/probability): a small wrong chance costs a little, and a zero costs everything.
-
-The same sum tells you what a better model is worth. After a U, a model that only knows how common each letter is pays 3.66 bits. The entropy there is 2.23, so its wrong beliefs cost it 1.43 bits every time there’s a U. A model that looks back one letter gets all of that back.
-
-## The formula adds up one cost for each outcome
-
-For each thing that can happen, ask how much more likely it really is than you thought, and take the logarithm. Weigh that by how often it happens, and add them all up.
+Each of those differences is a logarithm. Leo has tea twice as often as you believed, ½ and not ¼, and log₂ 2 = 1 question too many. He has coffee a quarter as often as you believed, ⅛ and not ½, and log₂ ¼ = −2, so that’s 2 saved.
 
 <Formula
   tex="D(\class{k1}{p} \,\|\, \class{k2}{q}) = \sum_x \class{k1}{p(x)} \log_2 \frac{\class{k1}{p(x)}}{\class{k2}{q(x)}}"
-  keys={["p is what really happens.", "q is what you believed."]}
+  keys={["p is what really happens: Leo’s habits.", "q is what you believed: Maya’s habits."]}
 />
 
-For the coin that’s 0.5 × log₂(0.5 ÷ 0.99) for heads, which is −0.49, and 0.5 × log₂(0.5 ÷ 0.01) for tails, which is 2.82. Together they make 2.33 again. One outcome can come out below zero. The total never does.
+The two lines in the middle only keep p and q apart, and have nothing to do with the length of a vector. For coffee, tea, juice and water the sum is ⅛ × (−2) + ½ × 1 + ⅛ × 0 + ¼ × 1 = 0.5. Now set your own belief about Leo, and watch what it costs.
 
-## Put the truth on the left, because the order matters
+<Wager
+  label="What does Leo have?"
+  options={["Coffee", "Tea", "Juice", "Water"]}
+  truth={[1, 4, 1, 2]}
+  start={[40, 20, 10, 10]}
+  caption="It starts with Maya’s habits. Match Leo’s and the extra cost goes to 0, but the average surprise stops at 1.75. Then drag a drink down to 0%. (An eighth is 12.5%, and it shows as 13%.)"
+/>
 
-It’s tempting to call this the distance between two sets of chances, and people do. But a distance is the same in both directions, and KL divergence usually isn’t.
+## It isn’t the same both ways round
 
-Take the coin again. It’s fair and you believe 99 to 1: you pay 2.33 bits a toss. Now swap them. It really does land on heads 99 times in 100, and you believe it’s fair: you pay 0.92. The first is a rude shock half the time. In the second you were ready for anything, and mostly saw heads.
+People like to call this the distance between two sets of chances. But a distance is the same there and back. Plan your questions for Leo, and let Maya order.
 
-You pay for being wrong in the world as it really is. So decide which set of chances is the true one, and put that on the left.
+<Drawing name="both" />
 
-Both directions get used in training. With the truth on the left, called **forward KL**, a model spreads itself to cover everything that might happen. With the model on the left, called **reverse KL**, it tends to pick one thing that’s safe and stick to it.
+Now it’s 5 wasted questions in 8 orders, or 0.625 bits, and not 0.5. The big mistake here is about coffee, and that’s what Maya has most. You pay for a mistake as often as it really comes up. So decide first which of the two is the truth, and put that one on the left in the formula. (Its cousin, Jensen-Shannon divergence, is the same both ways.)
 
-## In PyTorch, your guess goes first and as logarithms
+## A plan with a hole in it
 
-PyTorch’s function takes the two the other way round from the formula: your guess first, then the truth. It also wants the guess as logarithms already. Ask for `reduction="sum"`, because the default averages the terms instead of adding them. The answer comes out in base *e*, and dividing by the log of 2 turns it into bits.
+The gap between the two directions can be far bigger. A third friend, Ana, has coffee half the time and tea or water a quarter each. She never has juice, so your plan for her leaves it out.
+
+<Drawing name="hole" />
+
+Use that plan on Maya, and one day she has juice. No question of yours will ever get there, so the cost is endless. Now use Maya’s plan on Ana. Coffee and tea take what they should, and water takes 3 questions when 2 would do. That’s a quarter of the time, so you waste 0.25 bits.
+
+Allowing for something that never happens costs you something, and more the likelier you made it. Ruling out something that does happen has no limit to its cost.
+
+## Cover everything, or settle on one
+
+That decides how a model behaves when it’s too simple to match the truth. Suppose Leo comes to the café at about 8:00 or at about 16:00, and never in between. Your model can only say one time, give or take some hours: one [bell curve](/learn/maths/bell-curve). We had a computer find the best bell for each direction.
+
+<Drawing name="humps" />
+
+With the truth first, the model pays whenever Leo turns up at a time it had nearly ruled out. So it spreads until it covers both, and the time it thinks likeliest is noon, when he never comes. You can also put the model on the left. Then you average over the times the model names, and it pays for naming one when he’s hardly ever there. So it settles on 8:00, or just as well on 16:00, and ignores the other.
+
+These are called <Term id="forward-and-reverse-kl">forward and reverse KL</Term>. Neither is wrong. The first gives you a model that’s ready for anything, and the second one that keeps to something safe.
+
+## Where AI uses it
+
+Plain training on text has the truth first: the words the model is marked on are the ones people really wrote, as often as they wrote them. In <Term id="knowledge-distillation">knowledge distillation</Term>, the truth is another model. The big one gives its chances for the next word, and the small one is trained to bring its KL divergence from them down.
+
+<Drawing name="distil" />
+
+These are two real models, SmolLM2 with 360 million parameters and with 135 million. The text itself would only show the small one a single right word, such as “chocolate”. The big one’s list also says that cocoa is nearly as good, and that coffee is unlikely in this sentence. Over all the words it knows, the small model wastes 1.55 bits here.
+
+KL divergence also works as a leash. When people train a chatbot with rewards, it can wander off into nonsense that happens to score well. So they often [take points off for every bit](/learn/llms/learning-from-human-feedback) it drifts from the model it was. There it’s usually the chatbot that comes first.
+
+## Where it goes wrong
+
+PyTorch takes the two the other way round from the formula: what you believed first, and then the truth. It also wants the first one as logarithms.
 
 ```python file=kl.py mark=9
 import math
 import torch
 import torch.nn.functional as F
 
-fair = torch.tensor([0.5, 0.5])
-sure = torch.tensor([0.99, 0.01])
+leo = torch.tensor([1/8, 1/2, 1/8, 1/4])   # coffee, tea, juice, water
+maya = torch.tensor([1/2, 1/4, 1/8, 1/8])
 
-# your guess, as logs, and then the truth
-right = F.kl_div(sure.log(), fair, reduction="sum")
-# no logs: it runs, and the answer is nonsense
-wrong = F.kl_div(sure, fair, reduction="sum")
-
-print(f"{right.item() / math.log(2):.2f} bits")
-print(f"{wrong.item():.2f}")
+# what you believed, as logarithms, and then the truth
+waste = F.kl_div(maya.log(), leo, reduction="sum")
+swapped = F.kl_div(leo.log(), maya, reduction="sum")
+no_logs = F.kl_div(maya, leo, reduction="sum")
+for nats in [waste, swapped, no_logs]:
+    print(f"{nats / math.log(2):.3f} bits")
 ```
 
 ```output
-2.33 bits
--1.19
+0.500 bits
+0.625 bits
+-2.088 bits
 ```
 
-The second call left out the logarithms. PyTorch didn’t complain, and it printed a number that can’t exist. If you ever see a KL divergence clearly below zero, something was passed in the wrong form.
+The last call forgot the logarithms. PyTorch didn’t complain, and it printed a number that can’t exist. A KL divergence clearly below zero means that something went in wrong. Ask for `reduction="sum"` as well. If you leave it out, PyTorch warns you, averages over the four drinks and gives you 0.125 bits. (`"batchmean"` is for a table with a row for each example. On a single list like this one it gives 0.125 too.)
 
-You’ll use that function for two jobs above all. Small models are often trained to copy a big one: run the same text through both, and push the small one until its chances match. That’s **distillation**, and KL divergence is what gets pushed down. It also holds a model back. When people train a chatbot with rewards, it can wander off into nonsense that happens to score well, so they add a cost for every bit it drifts from the model it started as.
+And a small total can hide a big mistake. If a model is hopeless at something that comes up one time in a thousand, that hardly shows in the average.
 
-All of this needs the true chances, and for real text nobody has them. You can’t look up how likely “the” was in this sentence. All you ever get is the one word that was really written, and a model has to be marked on that.
+So you can put one number on how wrong a set of chances is. When you have a number like that, how do you find the settings that make it as small as it can be?
+
+## Your turn
+
+<Try>
+Another friend picks evenly among the four drinks. How many bits do you waste on an order of his if you use Maya’s plan?
+
+<Answer>
+The plan takes ¼ × (1 + 2 + 3 + 3) = 2.25 questions. His entropy is 2 bits, because all four are equally likely. So you waste 2.25 − 2 = **0.25 bits**.
+</Answer>
+</Try>
+
+<Try>
+Now the other way round: you believe that Maya picks evenly among the four, so every drink takes 2 questions. What do you waste? Does that make KL divergence a distance after all?
+
+<Answer>
+You pay 2 and her entropy is 1.75, so it’s **0.25 bits** again. **No.** Here the two happen to agree. Leo and Maya gave 0.5 and 0.625, and one pair that disagrees is enough.
+</Answer>
+</Try>
+
+<Try>
+A model gives “tea” a chance of 1 in 32, and it’s really the next word 1 time in 4. How much does tea alone add to the KL divergence? And what does it add if the model gives it a chance of 0?
+
+<Answer>
+Tea is 8 times as likely as the model believes, and log₂ 8 = 3. It happens a quarter of the time, so it adds ¼ × 3 = **0.75 bits**. With a chance of 0, the cost is **endless**.
+</Answer>
+</Try>

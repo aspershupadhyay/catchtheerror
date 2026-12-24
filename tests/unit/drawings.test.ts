@@ -37,6 +37,14 @@ describe("the language", () => {
   it("comes out the same every time, on the server and in the browser", () => {
     expect(svg(all.tokens.hero.wide, "tokens/hero", ROOM.wide)).toEqual(svg(all.tokens.hero.wide, "tokens/hero", ROOM.wide));
   });
+  it("draws two hundred beans as six beans over and over, so they take up hardly any room", () => {
+    const beans = (n: number) => Array.from({ length: n }, (_, i) => ({ oval: [20 + (i % 20) * 21.7, 20 + Math.floor(i / 20) * 15.3, 10, 7], fill: "red" }) as Item);
+    const strokes = (n: number) => [...svg(beans(n), "x", ROOM.wide).inner.matchAll(/ d="m[-\d. ]+([a-z][^"]*)"/g)].map((m) => m[1]);
+    // the first six are each their own
+    expect(new Set(strokes(6)).size).toBe(12);
+    expect(strokes(200)).toHaveLength(400);
+    expect(new Set(strokes(200)).size).toBeLessThan(30);
+  });
   it("picks one part out and turns the rest grey", () => {
     const pens = (lit?: string) => {
       const p = pad("x");

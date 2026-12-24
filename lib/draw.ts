@@ -149,7 +149,8 @@ export function swing(a: Pt, b: Pt, bend = 20, { seed = 1, size = 10, wobble = 1
 /** the same path in about half the letters: each number is how far it moved, to a tenth of a unit. For drawings whose units are pixels */
 export function slim(d: string) {
   let [x, y] = [0, 0]; // where the pen really is after rounding, so the rounding never adds up
-  const r = (v: number) => Math.round(v * 10) / 10;
+  // to hundredths first: a half would go up or down by accident, and the same shape in two places would be written in two ways
+  const r = (v: number) => Math.round(Math.round(v * 100) / 10) / 10;
   const write = (v: number) => (v < 0 ? "-" : " ") + String(Math.abs(v)).replace(/^0\./, ".");
   const pairs: Record<string, number> = { M: 1, L: 1, Q: 2, C: 3 }; // how many points each command takes; the last is where it ends
   return d.replace(/([A-Y])([^A-Z]*)|Z/g, (_, op: string, rest: string) => {

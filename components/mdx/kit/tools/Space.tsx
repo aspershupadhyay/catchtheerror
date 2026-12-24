@@ -8,13 +8,18 @@ import { along, Tool } from "../parts";
 
 export type Place = { name: string; at: [number, number]; group?: number };
 
+type Spot = { x: number; name: string };
+
+/** How wide a name is with its dot, as a share of the picture, on the narrowest phone. */
+const wide = (s: Spot) => 7 + s.name.length * 2.8;
+
+/** A name with no room to the right of its dot is written on the left of it. */
+const flips = (s: Spot) => s.x > 50 && s.x + wide(s) > 100;
+
 /** Names that would sit on top of each other on a phone are moved apart, up or down, by a hair: each needs room for a finger. */
-function apart(spots: { x: number; y: number; name: string }[]) {
+function apart(spots: (Spot & { y: number })[]) {
   const ROOM = 6.6; // % of the picture's height a name needs
-  const ends = (s: { x: number; name: string }) => {
-    const wide = 7 + s.name.length * 2.8;
-    return s.x > FLIP ? [s.x - wide, s.x + 4] : [s.x - 4, s.x + wide];
-  };
+  const ends = (s: Spot) => (flips(s) ? [s.x - wide(s), s.x + 4] : [s.x - 4, s.x + wide(s)]);
   const ys = spots.map((s) => s.y);
   for (let turn = 0; turn < 40; turn++)
     spots.forEach((a, i) => {
@@ -30,9 +35,6 @@ function apart(spots: { x: number; y: number; name: string }[]) {
     });
   return ys.map((y) => Math.min(97, Math.max(3, y)));
 }
-
-// a name this far to the right is written on the left of its dot
-const FLIP = 74;
 
 /** Things placed so that alike ones are close: words, pictures, songs. Tap one to see what's nearest. */
 export function Space({ label, points, groups = [], near = 3, credit, caption }: { label: string; points: Place[]; /** what each colour stands for */ groups?: string[]; near?: number; credit?: string; caption?: ReactNode }) {
@@ -67,7 +69,7 @@ export function Space({ label, points, groups = [], near = 3, credit, caption }:
           ))}
         </svg>
         {points.map((p, i) => (
-          <button key={p.name} type="button" aria-pressed={i === at} className={X(p) > FLIP ? "flip" : undefined} data-group={p.group ?? 0} data-near={closest.some((c) => c.i === i) || undefined} style={{ left: `${X(p)}%`, top: `${Y(p)}%` }} onClick={() => setAt(i === at ? -1 : i)}>
+          <button key={p.name} type="button" aria-pressed={i === at} className={flips({ x: X(p), name: p.name }) ? "flip" : undefined} data-group={p.group ?? 0} data-near={closest.some((c) => c.i === i) || undefined} style={{ left: `${X(p)}%`, top: `${Y(p)}%` }} onClick={() => setAt(i === at ? -1 : i)}>
             <i aria-hidden="true" />
             {p.name}
           </button>

@@ -1,0 +1,159 @@
+export const meta = {
+  slug: "confidence-intervals",
+  title: "Confidence intervals",
+  line: "A measured number, and how far out it could easily be.",
+  picture: "A scoop of 100 beans with 62 red ones, and a ruler with 52 to 72% shaded. A range made this way catches the truth about 95 times in 100.",
+  words: ["standard-error", "margin-of-error", "confidence-interval", "bootstrap-sample"],
+  seo: "Confidence intervals and the bootstrap, explained simply",
+  description: "What “62%, give or take 10” means, where the 10 comes from, what 95% does and doesn’t say, and how to judge whether two AI scores really differ.",
+  question: "What does a 95% confidence interval mean?",
+  answer:
+    "It’s a range round a measured number, worked out in a way that catches the truth about 95 times in 100. For a share it’s about two standard errors either side. The 95% is how often the method works. It isn’t the chance that this one range is right, and it covers only the luck of the sample, not a badly picked one.",
+  learn: [
+    "put an honest range round a share you’ve measured",
+    "say what the 95% promises and what it doesn’t",
+    "judge whether two results really differ",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "sky", title: "Give or take", kicker: "an honest range" },
+};
+
+A **confidence interval** is a range round a measured number that says how far out it could easily be. “62%, give or take 10” is one.
+
+A number from a sample looks more certain than it is. With its range beside it, you can judge whether two results really differ, whether an AI’s better score could be only luck, and how much more you’d have to count to be surer.
+
+## From a scoop to a range
+
+You [stirred a jar, scooped out 100 beans and found 62 red ones](/learn/maths/samples). What can you say about the whole jar? You can’t say that it’s 62% red, because the next scoop would probably give another number.
+
+But you do know something about scoops. About 95 in 100 of them land within two <Term id="standard-error">standard errors</Term> of the truth, and for 100 beans that’s about 10 points. Now turn it round. Suppose that the truth is 60. If your scoop is within 10 points of the truth, then the truth is within 10 points of your scoop.
+
+<Drawing name="turn" />
+
+So start at 62 and go 10 points each way. The jar is probably somewhere between 52% and 72% red.
+
+<Drawing name="hero" />
+
+There’s one snag. To work out the standard error you need the jar’s real share, which is the very thing you don’t know. So use your scoop’s share in its place: √(0.62 × 0.38 ÷ 100) = 0.0485. It hardly matters. With 50% it would be 0.050, and with 70% it would be 0.046.
+
+<Formula
+  tex="\class{k1}{p} \; \pm \; \class{k2}{2 \sqrt{\frac{p(1-p)}{n}}}"
+  keys={["The share in your scoop: 0.62.", "Two standard errors: 2 × 0.0485, or about 0.10, for n = 100 beans."]}
+/>
+
+The 10 points are called the <Term id="margin-of-error">margin of error</Term>, and 52% to 72% is a 95% <Term id="confidence-interval">confidence interval</Term>. Programs use 1.96 where we’ve used 2, because that’s nearer to 95 in 100 on a [bell curve](/learn/maths/bell-curve).
+
+## What the 95% means
+
+In the last lesson, a program took a thousand scoops from a jar that was exactly 60% red. Here are the first forty, each with its own range. Yours is the one at the top.
+
+<Drawing name="forty" />
+
+37 of the forty have the truth in them, and three miss. Over all thousand scoops, 951 ranges caught it. That’s the 95%. It says how often this way of making a range works, and that’s all that “probably” meant further up.
+
+It doesn’t say whether yours is one of the good ones. Nothing about a scoop of 71 tells you that it was a lucky one. So people are careful not to say “there’s a 95% chance that the jar is between 52 and 72”. The jar stays the same, and it’s the ranges that move about. To give the jar itself a chance, you’d have to start from what you believed before you scooped, and that’s a job for [Bayes’ rule](/learn/maths/bayes-rule). If you had no idea beforehand and the scoop is a decent size, the two come out much the same.
+
+## Surer means wider
+
+Why 95? It’s a habit, and you can choose another.
+
+<Drawing name="levels" />
+
+One standard error either side catches the truth about 68 times in 100. For 99 times you need about 2.6 of them, and the range gets wider. You can be more certain or more exact, and only more beans will give you both.
+
+For a share that isn’t far from a half, there’s a rule you can do in your head: the margin is about 1 ÷ √n. With 100 beans that’s 10 points, with 400 it’s 5, with 1,000 it’s 3 and with 10,000 it’s 1.
+
+## Scoop from your own scoop
+
+A share has a neat formula, and so does a mean. What if you want the [median](/learn/maths/averages) length of a bean? There’s no simple formula for that one. What you’d really like is to go back to the jar a few thousand times and see how much the answer moves.
+
+You can’t, but the scoop in your hand is the best picture of the jar that you’ve got. So scoop from that. Draw a bean, write it down, **put it back**, and go on until you have as many as before.
+
+<Drawing name="again" />
+
+One of these is a <Term id="bootstrap-sample">bootstrap sample</Term>. Make 10,000 of them, work out your number for each, and look where the middle 95 in every 100 lie. The method is called the **bootstrap**.
+
+```python file=again.py mark=6
+import random
+from statistics import mean, median
+random.seed(1)
+
+def middle95(scoop, what, times=10_000):
+    tries = sorted(what(random.choices(scoop, k=len(scoop)))
+                   for _ in range(times))
+    return tries[times // 40], tries[-times // 40]
+
+beans = [1] * 62 + [0] * 38              # 1 is red, 0 is white
+print(mean(beans), middle95(beans, mean))
+
+mm = [10, 11, 11, 12, 12, 12, 13, 13, 13, 13, 14, 14, 14,
+      14, 15, 15, 15, 16, 16, 17, 17, 18, 19, 20, 22]
+print(median(mm), middle95(mm, median))  # lengths we've made up
+```
+
+```output
+0.62 (0.52, 0.71)
+14 (13, 16)
+```
+
+The last line of the function cuts off the lowest 250 and the highest 250 of the 10,000 results, which is 2.5% at each end. For the red beans that leaves 52% to 71%, nearly what the formula gave. The same lines then do the median length of 25 beans: 14 millimetres, and between 13 and 16. But what didn’t get into your scoop can’t come out of it, so with only a handful of beans, don’t trust it.
+
+## A test score is a scoop too
+
+A model gets 82% on a test of 200 questions. Those questions are a scoop out of all the ones that could have been asked, so the score has a margin as well: 2 × √(0.82 × 0.18 ÷ 200) = 0.054, about 5 points. Another model gets 84% on 200 other questions.
+
+<Drawing name="models" />
+
+Ask them different questions, and it could easily be the other way round. To get the margin of one score down to 1 point, you’d need about 6,000 questions.
+
+## Compare the difference
+
+If two ranges don’t touch, luck alone would hardly ever do that. But if they do overlap, it doesn’t settle anything. Take 400 beans from each of two jars. One scoop is 62% red and the other 54%.
+
+<Drawing name="diff" />
+
+Each has a margin of 5 points, and the ranges overlap between 57 and 59. What you want to know about is the gap, and it has a margin of its own. That isn’t 5 + 5. For the gap to be out by 10, the two misses would have to pull it the same way and add up to 10, and that hardly ever happens. Margins of separate scoops add up like the sides of [a right-angled triangle](/learn/maths/vector-norms): √(5² + 5²) is about 7.
+
+So the gap is 8, give or take 7: a range from 1 to 15. Zero isn’t in it, so two jars that were just the same would seldom give scoops this far apart. The real gap could still be a small one.
+
+The two test scores work the same way. Put in 200 questions, 82 and 84, and make the test longer until the lead is bigger than its margin. (Try 3,000.)
+
+<LeadCheck />
+
+## Where it goes wrong
+
+The range covers the luck of the scoop and nothing else. Take 400 beans from the top of a jar that nobody stirred, and you might get 80%, give or take 4. It’s a narrow, confident range round the wrong number. When a poll misses by far more than its margin, look at who was asked.
+
+And the formula falls apart at the ends. If you scoop ten beans and all are red, it says 100%, give or take 0. That can’t be right, and most programs have a better formula for this. For a quick answer there’s the rule of three: if you’ve looked at n of something and seen no failure, there could still be as many as about 3 in every n. (It works from about 30 up.) An AI agent that did 100 jobs without a mistake could still be failing at 3 in 100. With a failure rate like that, a clean run of 100 still happens about one time in twenty.
+
+Back to scoops of 100. Yours had 62 red beans, and a scoop from the jar next to it has 50. How often would luck alone do that, if the two jars were the same? You can see for yourself with no formula at all, by shuffling.
+
+## Your turn
+
+<Try>
+You scoop 400 beans and half of them are red. What’s the 95% range for the jar?
+
+<Answer>
+The standard error is √(0.5 × 0.5 ÷ 400) = 0.5 ÷ 20 = 0.025. Two of those are 5 points, so it’s **45% to 55%**. The rule 1 ÷ √400 gives the same.
+</Answer>
+</Try>
+
+<Try>
+Twenty teams each measure something and give a 95% confidence interval. About how many of the twenty will have missed the truth? Can you tell which?
+
+<Answer>
+5 in 100 miss, so of twenty you’d expect **about one**. It could be none, or two or three. And **no**, you can’t tell from the range which one it is.
+</Answer>
+</Try>
+
+<Try>
+Two models each get 400 questions of their own. One scores 90% and the other 80%. Work out the margin of each, then the margin of the gap. Could the lead be only luck?
+
+<Answer>
+For the first, √(0.9 × 0.1) = 0.3, and 0.3 ÷ 20 = 0.015, so its margin is 3 points. For the second, √(0.8 × 0.2) = 0.4, and 0.4 ÷ 20 = 0.02, so 4 points. The gap’s margin is √(3² + 4²) = 5. The lead is 10, give or take 5, a range **from 5 to 15 points**. Zero is far outside it, so **luck alone would hardly ever do this**.
+</Answer>
+</Try>
