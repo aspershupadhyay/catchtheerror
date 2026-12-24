@@ -2,7 +2,7 @@ export const meta = {
   slug: "jacobians",
   title: "The Jacobian",
   line: "A table of how much every output moves when you change each input.",
-  picture: "Open the hot tap and you get more heat and more flow. Open the cold one and you get less heat and more flow.",
+  picture: "Open the hot tap and the water gets warmer, with more of it. Open the cold one and it gets cooler, with more of it.",
   words: ["jacobian", "gradient", "inverse-matrix", "singularity", "vector-jacobian-product", "diagonal"],
   seo: "What a Jacobian is, explained with two taps",
   description: "Two taps and four slopes: read a Jacobian, predict and steer with it, send a gradient back through it, and see why AI never builds the big ones.",
@@ -28,13 +28,13 @@ It has a grand name (say ja-KOH-bee-an, after the mathematician Carl Jacobi) and
 
 ## Two taps and a shower
 
-You have a hot tap and a cold tap. Hot water is at 60 degrees, and cold at 10. You’re running 4 litres a minute of hot and 6 of cold, so 10 litres a minute come out, at 30 degrees.
+You have a hot tap and a cold tap. Hot water is at 60 degrees, and cold at 10. You’re running 6 litres a minute of hot and 4 of cold, so 10 litres a minute come out. To find how warm it is, average the two, and let each count for as many litres as there are: (6 × 60 + 4 × 10) ÷ 10 = 40 degrees. That’s a good hot shower.
 
 Now open the hot tap a little. More water comes out, and it’s hotter. Open the cold one instead, and more comes out, but it’s cooler.
 
 <Drawing name="hero" />
 
-One slope can’t describe that. You need four, one for each tap and each reading. How much does the heat go up for each extra litre of hot? Measure it as you would any [slope](/learn/maths/derivatives). With a tiny bit more hot, the temperature goes up at a rate of 3 degrees a litre. A tiny bit more cold brings it down at 2 degrees a litre. The flow goes up by 1 either way, since a litre is a litre.
+One slope can’t describe that. You need four, one for each tap and each reading. How much warmer does it get for each extra litre of hot? Measure it as you would any [slope](/learn/maths/derivatives). With 6.01 litres of hot it’s 400.6 ÷ 10.01, about 40.02 degrees. That’s 0.02 more for 0.01, so 2 degrees a litre. A tiny bit more cold brings it down at 3 degrees a litre. The flow goes up by 1 either way, since a litre is a litre.
 
 ## Read the table
 
@@ -55,7 +55,7 @@ Turn hot up by 0.2 and cold down by 0.2. What happens? Multiply the table by tha
 
 <Drawing name="predict" />
 
-The flow stays the same, and it gets 1 degree warmer. Work it out from the start to check: 4.2 litres at 60 and 5.8 at 10, over 10 litres, is exactly 31 degrees.
+The flow stays the same, and it gets 1 degree warmer. Work it out from the start to check: 6.2 litres at 60 and 3.8 at 10, over 10 litres, is exactly 41 degrees.
 
 It works because close up, [everything is nearly straight](/learn/maths/derivatives), and a matrix is what “straight” looks like when there are several numbers. For a big turn of the taps it’s only a rough guess, because the slopes change on the way.
 
@@ -67,8 +67,8 @@ import numpy as np
 def shower(hot, cold):
     return np.array([hot + cold, (60 * hot + 10 * cold) / (hot + cold)])
 
-h, now = 1e-6, shower(4, 6)
-J = np.column_stack([(shower(4 + h, 6) - now) / h, (shower(4, 6 + h) - now) / h])
+h, now = 1e-6, shower(6, 4)
+J = np.column_stack([(shower(6 + h, 4) - now) / h, (shower(6, 4 + h) - now) / h])
 print(J.round(2))
 print("same flow, 1 degree more:")
 print(np.linalg.solve(J, [0, 1]).round(2))
@@ -76,24 +76,24 @@ print(np.linalg.solve(J, [0, 1]).round(2))
 
 ```output
 [[ 1.  1.]
- [ 3. -2.]]
+ [ 2. -3.]]
 same flow, 1 degree more:
 [ 0.2 -0.2]
 ```
 
 A robot arm does this many times a second. Its inputs are the joints and its outputs are where the hand is, and it solves for the turns that move the hand where it’s wanted.
 
-Sometimes that can’t be done. If the hot water has run out and both taps give 10 degrees, the row for heat is [0, 0], and nothing you do changes the temperature. The table [can’t be undone](/learn/maths/inverses-and-rank). In a robot it’s called a <Term id="singularity">singularity</Term>. Stretch your own arm out straight, and no joint can push your hand any further out.
+Sometimes that can’t be done. If the hot water has run out and both taps give 10 degrees, the row for degrees is [0, 0], and nothing you do changes the temperature. The table [can’t be undone](/learn/maths/inverses-and-rank). In a robot it’s called a <Term id="singularity">singularity</Term>. Stretch your own arm out straight, and no joint can push your hand any further out.
 
 ## Send a complaint back
 
-Somebody in the shower says it’s too hot. Say each extra degree makes them 2 points crosser, and they don’t mind about the flow. So the slopes of the complaint are 0 for flow and 2 for heat. How much is each tap to blame?
+Somebody in the shower says it’s too hot. Say each extra degree makes them 2 points crosser, and they don’t mind about the flow. So the slopes of the complaint are 0 for flow and 2 for degrees. How much is each tap to blame?
 
 Go along each way and multiply, then add the ways up. That’s [the chain rule](/learn/maths/chain-rule), and for a whole table it’s one [multiplication](/learn/maths/matrix-multiplication), with the row on the left.
 
 <Drawing name="back" />
 
-A bit more hot makes it worse by 6, and a bit more cold makes it better by 4. That’s how a mistake at the end of a network finds its way back. Each layer has a Jacobian, and a row of slopes goes in at one end and comes out at the other.
+Each extra litre of hot makes it worse by 4, and each extra litre of cold makes it better by 6. That’s how a mistake at the end of a network finds its way back. Each layer has a Jacobian, and a row of slopes goes in at one end and comes out at the other.
 
 A row times a Jacobian is called a <Term id="vector-jacobian-product">vector-Jacobian product</Term>, or VJP. It’s the one sum that a training library does all day.
 
@@ -105,7 +105,7 @@ You can often see what a step does from where the zeros are.
 
 On the left, each output depends only on its own input, so everything sits on the <Term id="diagonal">diagonal</Term>. [Activation functions](/learn/deep-learning/activation-functions) are like that. On the right, every number changes the average, so every output feels it.
 
-[Softmax](/learn/deep-learning/softmax) is of the second kind. Here are four words that could follow “The cat sat on the”, with scores that we’ve made up. Their chances are 64%, 21%, 13% and 2%.
+[Softmax](/learn/deep-learning/softmax) is of the second kind. Here are four words that could follow “The cat sat on the”, with scores that we’ve made up. Their chances are 64%, 21%, 13% and 2%. Each column is one word’s score, and each row is one word’s chance. The numbers say how many percentage points the chance moves for each extra point of score, to begin with.
 
 <Drawing name="soft" />
 
@@ -113,7 +113,7 @@ The chances have to add up to 100%, so if mat gets 23 points more, the other thr
 
 ## Why nobody builds the big ones
 
-Four words make 16 slopes. A real model chooses from tens of thousands. For GPT-2 it’s 50,257, and its softmax table would have about 2.5 billion squares, for a single word. That’s 10 gigabytes.
+Four words make 16 slopes. A real model chooses from tens of thousands. For GPT-2 it’s 50,257, and its softmax table would have about 2.5 billion squares, for a single word. At 4 bytes each, that’s 10 gigabytes.
 
 You don’t need it. What you want is the row that comes out, and for most steps there’s a short sum that gives you that row without the table. For the one that doubles every number, it’s obvious: double the row. For softmax it takes two lines.
 
@@ -144,7 +144,7 @@ The first line of the output built the table, and the second never did. They’r
 
 The table can be written the other way up, with inputs as rows, and some books do it. If your sizes don’t fit, that’s the first thing to look at. In this course and in PyTorch, the outputs are the rows.
 
-And a Jacobian is only true for the spot where you measured it. At 4 and 6 litres the hot tap adds 3 degrees a litre. At other settings it’s another number. The slopes have slopes of their own.
+And a Jacobian is only true for the spot where you measured it. At 6 and 4 litres the hot tap adds 2 degrees a litre. At other settings it’s another number. The slopes have slopes of their own.
 
 ## Your turn
 
@@ -157,10 +157,10 @@ A row for each output and a column for each input: **10 by 1,000**, which is 10,
 </Try>
 
 <Try>
-At the same taps, you turn both up by 0.1. What happens to the flow and the heat?
+At the same taps, you turn both up by 0.1. What happens to the flow and to how warm it is?
 
 <Answer>
-Flow: 0.1 + 0.1 = **0.2 litres a minute more**. Heat: 3 × 0.1 − 2 × 0.1 = **0.1 degrees warmer**.
+Flow: 0.1 + 0.1 = **0.2 litres a minute more**. Degrees: 2 × 0.1 − 3 × 0.1 = −0.1, so it’s **0.1 degrees cooler**.
 </Answer>
 </Try>
 
