@@ -1,0 +1,195 @@
+export const meta = {
+  slug: "going-downhill",
+  title: "Optimization",
+  line: "Finding the settings that give you the most, or cost you the least.",
+  picture: "The profit of a drinks stall for each price it could charge. The owner starts at a price of 4 and walks up the curve towards 6, where it’s highest.",
+  words: ["objective-function", "grid-search", "noise", "random-search", "normalization", "sgd", "hyperparameter"],
+  seo: "Optimization explained simply: finding the best settings",
+  description: "Find the best price for a drink three ways, see what each try costs you, and learn what goes wrong with noise, many settings and mixed-up units.",
+  question: "How do you find the best settings when you can only try things out?",
+  answer:
+    "Say in one number what you want, then search for the settings that make it highest or lowest. With one or two settings you can try every combination. With more, measure the slope and move a little that way, again and again. Repeat your measurements if they’re noisy, and put all the settings on the same scale first.",
+  learn: [
+    "say what “best” means as one number",
+    "choose between trying everything and following the slope",
+    "tell when luck or mixed-up units are holding a search back",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "butter", title: "Finding the best", kicker: "what should a drink cost?" },
+};
+
+**Optimization** is finding the settings that give you the most of something you want, or the least of something you don’t: the price that earns the most, or the numbers that make an AI least wrong.
+
+You can already [follow a slope downhill](/learn/maths/gradients), and you know [how long a step can be](/learn/maths/curvature). This is about the rest: what to aim for, what each try costs, and when to stop.
+
+<Drawing name="hero" />
+
+## The price of a drink
+
+You run a drinks stall on a beach. Each drink costs you 2 to make. You set a price in the morning, and in the evening you count what you’ve earned.
+
+Here’s the rule behind it, with numbers we’ve made up. At a price of 2 you’d sell 80 drinks a day, and every 1 you add to the price loses you 10 customers. So at 5 you sell 50 and earn 3 on each, which is 150. At 9 you earn 7 on each, and only 10 people buy one: 70. But you don’t know this rule. All you ever see is one evening’s money.
+
+What you want as big as possible is called the <Term id="objective-function">objective function</Term>. Here a price goes in and a day’s profit comes out. The simplest way to find its highest point is to try every price.
+
+<Drawing name="tries" />
+
+After nine days you know: 6 is best, with 160 a day. This is <Term id="grid-search">grid search</Term>, and with one thing to set it’s often the right plan. It can only find a price that’s on your list, though.
+
+People write the question like this:
+
+<Formula
+  tex="\class{k1}{p^*} = \arg\max_p \; \class{k2}{(p - 2)(100 - 10p)} = 6"
+  keys={["The best price; the star marks the winner. “arg max” asks where the highest point is, and “max” would ask how high: 160.", "The profit at a price of p: what you earn on each drink, times how many you sell."]}
+/>
+
+## Walk uphill
+
+The slope gets you there sooner. Start at 4. Charge 3 one day and 5 the next, and you earn 70 and 150. That’s 80 more for 2 on the price, so the slope at 4 is 40.
+
+It’s above zero, so go up. Take a learning rate of one fortieth. (The bend here is 20, so [anything under a tenth](/learn/maths/curvature) would do.) The step is 40 ÷ 40 = 1, and it takes you to 5. There you try 4 and 6, which earn 120 and 160. The slope is 20, so the next step is half as long. The one after that brings you to 5.75, and six days have gone by.
+
+When do you stop? You can’t see how far off the top is, but you do know the slope. It was 40, then 20, then 10, so the next one will be about 5. Another 1 on the price would bring you 5 a day at most, which is hardly worth two more days of trying. (In fact you’re less than 1 a day short.)
+
+Notice that you *added* the slope, because you want the highest point. Most programs only go down, so people put a minus in front and look for the bottom.
+
+<Drawing name="flip" />
+
+The answer is the same. In AI the thing to make small is the [loss](/learn/deep-learning/loss), and papers say “arg min”.
+
+## No two days are the same
+
+Real days aren’t that tidy. Say that the weather and plain luck move a day’s profit up or down by 30 or so.
+
+<Drawing name="luck" />
+
+Each dot is one day, with the luck rolled by a computer. On average 6 earns 10 more than 5, and the luck hides it. How often would this <Term id="noise">noise</Term> fool you?
+
+```python file=noisy.py mark=14-15
+import numpy as np
+dice = np.random.default_rng(0)
+
+def evening(price, days=1):   # the average profit, with each day's luck in it
+    luck = dice.normal(0, 30, days).mean()
+    return (price - 2) * (100 - 10 * price) + luck
+
+for days in [1, 10, 100]:
+    wrong = sum(evening(5, days) > evening(6, days) for _ in range(10_000))
+    print(f"days at each price: {days}, wrong {wrong / 100:.0f}% of the time")
+
+price = 4
+for step in range(1, 31):
+    slope = (evening(price + 1) - evening(price - 1)) / 2
+    price += slope / 40
+    if step % 5 == 0:
+        print(f"after {step} steps: {price:.2f}")
+```
+
+```output
+days at each price: 1, wrong 41% of the time
+days at each price: 10, wrong 23% of the time
+days at each price: 100, wrong 1% of the time
+after 5 steps: 7.51
+after 10 steps: 5.49
+after 15 steps: 5.78
+after 20 steps: 6.47
+after 25 steps: 5.57
+after 30 steps: 6.38
+```
+
+Even with ten days of each you’d pick the wrong price more than 2 times in 10. More days help, but [only slowly](/learn/maths/samples).
+
+There are two ways out. One is to compare prices that lie further apart. Between 4 and 6 the difference is 40, and one day of each is right 83% of the time. (Not too far, though: 5 and 7 are on either side of the top, and earn the same.) The other is in the marked lines. Take a rough slope from two days, make a small move without waiting to be sure, and measure again.
+
+<Drawing name="walk" />
+
+Some steps go the wrong way, but they’re right on average, so the price climbs quickly and then wanders round 6. A search that runs on luck like this is called **stochastic**, which means random. If the wandering bothers you, make the steps smaller towards the end.
+
+## More than one thing to set
+
+You can also choose how long to open. Ten prices with ten opening times are 100 days. Everything else you add makes it ten times longer.
+
+<Drawing name="grids" />
+
+Ten things would take 27 million years. With the slope, each new thing only adds two days to a step, so ten things are 20 days a step.
+
+Something else is often better than a tidy grid, too. Say you’re choosing a price and a colour for your sign, and nobody has told you that the colour makes no difference.
+
+<Drawing name="darts" />
+
+In nine days the tidy plan learned about three prices. Picking at random, called <Term id="random-search">random search</Term>, learned about nine. It tends to win when only some of the settings matter and you can’t tell which.
+
+## Put everything on the same scale
+
+Say that 8 hours a day is best, and that being 2 hours off costs as much as being 2 off with the price. You’re at a price of 4 and open for 6 hours, so each of the two is losing you 40 a day. You write the time in hours, and a friend writes it in quarter-hours. You both walk by the slope with the same learning rate. Here’s the profit turned over into a valley, seen from above.
+
+<Drawing name="rings" />
+
+Your first step covers 1 of the 2 hours you need. For your friend the valley is four times as long. It’s also four times as gentle, because a quarter of an hour changes the profit less than an hour does. So the first step covers a quarter of a quarter-hour, out of 8. That’s 16 times as slow, and in minutes it’s 60 × 60 = 3,600 times. Turn the knob and watch.
+
+<Knob
+  label="The same stall, in different units"
+  knob="The opening time is in"
+  start={0}
+  stops={[
+    { at: "hours", data: [[0, 80.0], [1, 20.0], [2, 5.0], [3, 1.2], [4, 0.3], [5, 0.1], [6, 0.0], [7, 0.0], [8, 0.0], [12, 0.0], [16, 0.0], [20, 0.0], [24, 0.0], [28, 0.0], [32, 0.0], [36, 0.0], [40, 0.0], [44, 0.0], [48, 0.0], [52, 0.0], [56, 0.0], [60, 0.0]], says: "Both settings arrive together. After 4 steps you’re within 1 a day of the best." },
+    { at: "half-hours", data: [[0, 80.0], [1, 40.6], [2, 25.9], [3, 18.6], [4, 13.9], [5, 10.6], [6, 8.1], [7, 6.2], [8, 4.7], [12, 1.6], [16, 0.6], [20, 0.2], [24, 0.1], [28, 0.0], [32, 0.0], [36, 0.0], [40, 0.0], [44, 0.0], [48, 0.0], [52, 0.0], [56, 0.0], [60, 0.0]], says: "Now it takes 14 steps." },
+    { at: "quarter-hours", data: [[0, 80.0], [1, 47.5], [2, 37.7], [3, 33.7], [4, 31.2], [5, 29.2], [6, 27.3], [7, 25.6], [8, 24.1], [12, 18.7], [16, 14.5], [20, 11.2], [24, 8.7], [28, 6.8], [32, 5.2], [36, 4.1], [40, 3.2], [44, 2.4], [48, 1.9], [52, 1.5], [56, 1.1], [60, 0.9]], says: "59 steps. The price was right after a handful, and all the rest is spent on the time." },
+    { at: "minutes", data: [[0, 80.0], [1, 50.0], [2, 42.5], [3, 40.6], [4, 40.1], [5, 40.0], [6, 39.9], [7, 39.9], [8, 39.9], [12, 39.9], [16, 39.8], [20, 39.8], [24, 39.7], [28, 39.7], [32, 39.6], [36, 39.6], [40, 39.6], [44, 39.5], [48, 39.5], [52, 39.4], [56, 39.4], [60, 39.3]], says: "The price arrives, and the opening time hardly moves. It would take 13,280 steps." },
+  ]}
+  x="steps"
+  y="what you’re still losing a day"
+  from={0}
+  to={80}
+  caption="Nothing about the stall has changed. Only the unit has."
+/>
+
+A bigger learning rate won’t cure it, because the price would soon jump out of its valley. Counting in hours will. In a simple model, each weight is a setting that multiplies one column of the data. If one column is in metres and another in millimetres, their weights need very different steps. So people rescale the columns first: take away the mean, and divide by the [standard deviation](/learn/maths/spread). That’s <Term id="normalization">normalization</Term>.
+
+## Where AI uses it
+
+Training is this search. The objective is the loss, there can be billions of settings, and [backpropagation](/learn/deep-learning/backpropagation) gives the slopes for all of them at once. It’s noisy too, because each step looks at only a random handful of the examples. That’s <Term id="sgd">stochastic gradient descent</Term>.
+
+The settings you choose yourself, such as the learning rate, are called <Term id="hyperparameter">hyperparameters</Term>. People find those by trying, [often at random](/learn/deep-learning/hyperparameter-search).
+
+## Where it goes wrong
+
+The worst mistake comes before the search, when somebody picks the wrong thing to make big. Suppose you had counted the money in the till, and forgotten what the drinks cost you.
+
+<Drawing name="goal" />
+
+You’d have settled on 5, with 250 in the till, and earned 150 a day in place of 160. The search did its job, and it was the wrong job. An app that’s told to keep people looking at it does that job well too, whether or not it’s good for them.
+
+And don’t believe the winner’s score. Try fifty prices for a day each, and the one on top is partly there by luck, so run it again before you count on it.
+
+All along there was only one hill, so wherever you started, you’d get to its top. How would you know if there was a higher one behind it?
+
+## Your turn
+
+<Try>
+Fruit gets dearer, and each drink now costs you 4 to make. The customers haven’t changed. Try the prices from 5 to 9. Which is best, and what do you earn?
+
+<Answer>
+You sell 50, 40, 30, 20 and 10 drinks, and earn 1, 2, 3, 4 and 5 on each. That’s 50, 80, 90, 80 and 50. So **7** is best, with **90** a day. The drink costs 2 more, and the best price goes up by only 1.
+</Answer>
+</Try>
+
+<Try>
+Drinks cost 2 again, and you’re charging 7. You try 6 and earn 155, and then you try 8 and earn 135. What’s the slope, and with a rate of one fortieth, what’s your next price?
+
+<Answer>
+(135 − 155) ÷ 2 = **−10**. The step is −10 ÷ 40 = −0.25, so your next price is **6.75**. Without luck it would have been 160 and 120, and a slope of −20. The noise got the size wrong, and the direction right.
+</Answer>
+</Try>
+
+<Try>
+A model has 5 settings to choose, and one try takes an hour. How long does a grid with 10 values for each take? And measuring one slope for each setting, with two tries apiece?
+
+<Answer>
+10 × 10 × 10 × 10 × 10 = 100,000 tries, so **100,000 hours**, more than 11 years. The slopes take 5 × 2 = 10 tries, or **10 hours**, for one step.
+</Answer>
+</Try>

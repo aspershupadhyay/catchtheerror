@@ -201,6 +201,9 @@ export function checkCourse(v: unknown): Problems {
   return p;
 }
 
+/** The longest name that fits on one line of the contents list. */
+const SHORT_MAX = 26;
+
 export function checkLessonMeta(v: unknown): Problems {
   const p: Problems = [];
   const m = v as Partial<LessonMeta>;
@@ -210,7 +213,8 @@ export function checkLessonMeta(v: unknown): Problems {
   str(p, m.line, "line under the title", 20, 95);
   str(p, m.picture, "words under the picture", 20, 160);
   list(p, m.words, "words", [3, 10], [1, 60]);
-  if (m.short !== undefined) str(p, m.short, "short title", 2, 26);
+  if (m.short !== undefined) str(p, m.short, "short title", 2, SHORT_MAX);
+  else if (typeof m.title === "string" && m.title.length > SHORT_MAX) p.push(`title is longer than ${SHORT_MAX} characters, so the contents list needs a "short" one as well`);
   str(p, m.description, "description", 40, 160);
   str(p, m.seo, "title in search results", 12, 60);
   str(p, m.question, "question", 8, 200);
