@@ -1,0 +1,164 @@
+export const meta = {
+  slug: "words-that-matter",
+  title: "TF-IDF",
+  line: "A score for how much a word says about one text, compared with all the others.",
+  picture: "One review, word by word. “The” is in every review and gets 0. “Food” is in one of ten, and “patio” in one of a hundred, so they count for more.",
+  words: ["inverse-document-frequency", "tf-idf", "cosine-similarity"],
+  seo: "TF-IDF explained by hand, with a small search in Python",
+  description: "Why “patio” tells you more than “the”: work out TF-IDF by hand on one review, then build a search over 989 real ones in a few lines of Python.",
+  question: "What is TF-IDF, and how do you work it out?",
+  answer:
+    "It scores how much a word says about a text. Take how often the word is in that text, and multiply it by a number that’s bigger the fewer texts have the word: the logarithm of all texts divided by the texts that have it. Words that are everywhere get next to nothing, and rare words count for a lot.",
+  learn: [
+    "work out a TF-IDF score by hand",
+    "build a small search over your own texts",
+    "say what it can’t find",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sage", title: "TF-IDF", kicker: "rare words say more" },
+};
+
+**TF-IDF** scores how much a word says about one text. A word gets a high score if it’s often in this text and rare in the others.
+
+With it you can find the page that fits a question, or say in five words what a long document is about. For decades it was how nearly every search worked, and it’s still the first thing to try on your own files, because it takes a few lines and nothing has to be trained.
+
+## The commonest word says the least
+
+Take one review: “the patio, the food, the food”. Which word tells you most about it?
+
+If you [count words](/learn/nlp/counting-words), “the” wins with three. But every other review has “the” in it as well, so finding it here tells you nothing. Say you have 100 reviews (we’ve made these up). All of them have “the”, ten have “food”, and only this one has “patio”.
+
+<Drawing name="hero" />
+
+So a word should count for more the rarer it is. How much more?
+
+## How rare is it
+
+Divide all the reviews by the ones that have the word. For “the” that’s 100 ÷ 100 = 1, for “food” 100 ÷ 10 = 10, and for “patio” 100 ÷ 1 = 100. Those numbers run away too fast: “patio” isn’t a hundred times as important as “the”. So take [the logarithm](/learn/maths/logarithms), which counts the zeros: 0, 1 and 2.
+
+<Drawing name="rare" />
+
+A word that’s everywhere gets 0. Each time a word is ten times rarer, it gets one point more. This is the <Term id="inverse-document-frequency">inverse document frequency</Term>, or IDF.
+
+Now multiply it by how often the word is in this text, which is called the term frequency, or TF.
+
+<Drawing name="table" />
+
+That’s <Term id="tf-idf">TF-IDF</Term>. “Food” is common but it’s in there twice, and “patio” is rare and in there once, so here they come out even. “The” is gone, and nobody needed [a list of stop words](/learn/nlp/cleaning-up-text) to get rid of it.
+
+<Formula
+  tex="\text{TF-IDF} = \class{k1}{\text{tf}} \times \class{k2}{\log \frac{N}{n}}"
+  keys={["How often the word is in this text.", "How rare it is: all the texts, N, divided by the n texts that have the word."]}
+/>
+
+```python file=rare.py mark=6
+from math import log10
+
+seen_in = {"the": 100, "food": 10, "patio": 1}
+review = "the patio the food the food".split()
+for word, n in seen_in.items():
+    score = review.count(word) * log10(100 / n)
+    print(word, score)
+```
+
+```output
+the 0.0
+food 2.0
+patio 2.0
+```
+
+## Looking for the patio
+
+Now somebody searches for “the patio”. Give each review the points of the words it shares with the search, and put the best on top.
+
+<Drawing name="search" />
+
+By plain counting the first two are level, because the second one says “the” four times. With TF-IDF the first review gets the 2 points for “patio”, and the others get nothing.
+
+Books use the natural logarithm, *ln*, and not the one that counts zeros. It makes every score about 2.3 times as big, and that changes nothing about which review comes first. Here’s how rare five words are in [the 989 real reviews](/lessons/reviews.csv) (D. Kotzias, UCI, CC BY 4.0).
+
+<Drawing name="real" />
+
+## A search in a few lines
+
+`TfidfVectorizer` works out the scores for every word in every review. To compare a search with a review, multiply their two rows number by number and add up, which is [a dot product](/learn/maths/dot-products).
+
+```python file=search.py mark=11
+import csv
+from sklearn.feature_extraction.text import (CountVectorizer,
+                                             TfidfVectorizer)
+
+rows = csv.DictReader(open("reviews.csv", encoding="utf8"))
+texts = [row["text"] for row in rows]
+for kind in [CountVectorizer, TfidfVectorizer]:
+    counter = kind().fit(texts)
+    table = counter.transform(texts)
+    search = counter.transform(["the patio is lovely"])
+    score = (table @ search.T).toarray()[:, 0]
+    print(kind.__name__)
+    for i in score.argsort()[::-1][:2]:
+        print("  ", round(score[i], 2), texts[i][:62])
+```
+
+```output
+CountVectorizer
+   5 I was proven dead wrong by this sushi bar, not only because th
+   4 The staff is great, the food is delish, and they have an incre
+TfidfVectorizer
+   0.38 I liked the patio and the service was outstanding.
+   0.37 The patio seating was very comfortable.
+```
+
+Counting brings back long reviews full of “the” and “is”. TF-IDF brings back the two about the patio.
+
+You may wonder why the scores stay below 1. A long text has more words, so it would collect more points for the same subject. scikit-learn therefore divides each row by [its length](/learn/maths/vector-norms), so that every row ends up exactly 1 long.
+
+<Drawing name="length" />
+
+With rows of length 1, the dot product is the <Term id="cosine-similarity">cosine similarity</Term>: 1 for two texts with the same words in the same proportions, and 0 for two that share none. (scikit-learn also adds 1 in a few places, so that nothing is ever divided by 0 and a word like “the” keeps a little weight. So its numbers aren’t exactly ours.)
+
+## Where AI uses it
+
+It’s good at one thing that newer methods are bad at: the exact word. A part number, a surname or the name of a medicine is rare, so it gets a huge score. That’s why many systems that let a chatbot [look things up in your files](/learn/ai/retrieval) run two searches at once, one for words and one for meaning. The word search there is usually BM25, a close relative that doesn’t let a word count for ever more each time it’s repeated.
+
+You can also use the scores as columns, in place of plain counts. On our reviews that lifted the share it got right from 80.7% to 81.3%. That’s next to nothing, because telling praise from complaints takes ordinary words such as “not” and “good”.
+
+## Where it goes wrong
+
+It only knows spelling. Search for “terrace”, and the reviews about the patio get 0. Search for “patios”, and you get nothing either, unless you’ve [cut words down to their stems](/learn/nlp/cleaning-up-text) first.
+
+Rare isn’t the same as important, either. A typing mistake is the rarest word there is. People often leave out words that are in only one or two texts, with `min_df=3`, if the pile is big.
+
+And how rare a word is depends on the pile. “Chicken” is rare among restaurant reviews, and in a book of chicken recipes it would be worth nothing. If your pile changes a lot, work the numbers out again.
+
+“Terrace” and “patio” mean nearly the same, and here they’re as far apart as any two words can be. Where could a computer find out that they belong together?
+
+## Your turn
+
+<Try>
+You have 1,000 emails, and “invoice” is in 10 of them. One email has it three times. What’s the TF-IDF score of “invoice” there, with the logarithm that counts zeros?
+
+<Answer>
+1,000 ÷ 10 = 100, and that has two zeros, so it’s 2. Three times 2 is **6**.
+</Answer>
+</Try>
+
+<Try>
+Use the table from the review above, and two more made-up reviews: “the food, the food, the food” and “the patio, the patio”. Which of the two comes first in a search for “food on the patio”, by adding up the points? (No review has “on”, so it doesn’t count.)
+
+<Answer>
+The first gets 3 × 1 = 3 for “food”. The second gets 2 × 2 = **4** for “patio”, so **the second** comes first.
+</Answer>
+</Try>
+
+<Try>
+A shop has 500 products, and each description ends with “Made with care in our workshop”. A customer searches for “workshop lamp”. How much does “workshop” help the search, and why is that a good thing?
+
+<Answer>
+It’s in all 500, so 500 ÷ 500 = 1 and its logarithm is 0: it helps **not at all**. That’s good, because the search is then decided by “lamp”. If a real workshop lamp should come first, the shop has to take the sentence out of the other descriptions, and “workshop” is rare again.
+</Answer>
+</Try>

@@ -1,0 +1,145 @@
+export const meta = {
+  slug: "summaries",
+  title: "Summarization",
+  line: "Saying what a long text says in a few sentences, without adding anything.",
+  picture: "A chapter of 2,181 words becomes three sentences. Most of it has to go, and the skill is in choosing what stays.",
+  words: ["extractive-summary", "abstractive-summary", "hallucination"],
+  seo: "Text summarization explained: extractive and abstractive",
+  description: "Summarise chapter one of Alice in Wonderland by picking sentences and by writing new ones, with real models. Then check every claim, and see what got lost.",
+  question: "How does automatic summarization work, and can you trust it?",
+  answer:
+    "One way picks out the most typical sentences and copies them, so nothing is made up, but it reads badly. The other writes new sentences, which reads well and can be wrong. Long texts are often summarised in pieces, and each round loses more. So check the claims against the text, and ask what was left out.",
+  learn: [
+    "tell picking out from writing anew",
+    "check a summary claim by claim",
+    "see what gets lost when a text is cut in pieces",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "lilac", title: "In short", kicker: "summarization" },
+};
+
+**Summarization** turns a long text into a short one that says the same. The hard part isn’t the writing. It’s deciding what can go.
+
+People use it every day now, for meetings they missed, reports they won’t read and long threads of messages. Whoever relies on it should know two things: how a summary comes about, and how it goes wrong. You’ll do both with a chapter you can look up yourself, [the first one](/lessons/alice.txt) of *Alice’s Adventures in Wonderland*.
+
+<Drawing name="hero" />
+
+## Three sentences for a friend
+
+Here’s ours. *Alice follows a white rabbit down a hole and falls for a very long time. At the bottom there’s a lovely garden behind a tiny door, and she’s far too big for it. She drinks something that makes her small, but by then she’s left the key on the table.*
+
+To write that, we had to read all of it, decide what the story turns on, and drop the marmalade, the cat and the lamps. Now let a machine try.
+
+## Pick sentences out
+
+The oldest way doesn’t write at all. Find out which words are typical of the text, with [TF-IDF](/learn/nlp/words-that-matter), and keep the sentences that have the most of them. (This is made up.)
+
+<Drawing name="pick" />
+
+This is an <Term id="extractive-summary">extractive summary</Term>. On the real chapter it kept 3 of 62 sentences, and one of them was “Well! thought Alice to herself, after such a fall as this, I shall think nothing of tumbling down stairs!”
+
+Everything in it is true, because it’s copied. But the sentences don’t belong together. One says “so she went back to the table”, and you’ve never heard of a table.
+
+## Write new sentences
+
+The other way is an <Term id="abstractive-summary">abstractive summary</Term>: a model reads the text and writes its own. We gave the chapter to T5, the small model from [the last lesson](/learn/nlp/answering-from-a-page).
+
+```python file=alice.py mark=12
+import torch
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+cut = AutoTokenizer.from_pretrained("google-t5/t5-small")
+model = AutoModelForSeq2SeqLM.from_pretrained("google-t5/t5-small")
+
+book = open("alice.txt", encoding="utf8").read()
+chapter = " ".join(book.split("CHAPTER II.")[0].split()[5:])
+print(len(chapter.split()), "words")
+
+ids = cut("summarize: " + chapter, return_tensors="pt",
+          max_length=512, truncation=True)
+with torch.no_grad():
+    short = model.generate(**ids, max_new_tokens=70, num_beams=4,
+                           no_repeat_ngram_size=3)
+text = cut.decode(short[0], skip_special_tokens=True)
+for line in range(0, len(text.split()), 11):
+    print(" ".join(text.split()[line:line + 11]))
+```
+
+```output
+2181 words
+the rabbit-hole went straight on like a tunnel for some way,
+and then dipped suddenly down. she fell down a very deep
+well, so suddenly she had not a moment to think about
+stopping herself. when she looked at the sides of the well,
+she saw maps and pictures hung upon pegs
+```
+
+That’s fluent, and it’s right. But where’s the garden? T5 reads 512 tokens and no more. The marked line cuts off the rest, and nobody tells you.
+
+<Drawing name="reads" />
+
+## Longer than it can read
+
+So cut the chapter into seven pieces, and summarise each. Then summarise the seven summaries.
+
+<Drawing name="tree" />
+
+This is what came out at the end: “a white Rabbit with pink eyes ran close by her, and hurried on her feet. she took down a jar from one of the shelves as she fell past it. the white rabbis was still in sight when she turned the corner.”
+
+The garden was in the fifth summary, and the key in the fourth and the sixth. The last round threw them out and kept the marmalade. Each round can only choose from what the one before has left, and none of them knows what the whole story is about.
+
+## Check every claim
+
+Take the seven summaries apart into single claims, and look each of them up.
+
+<Drawing name="claims" />
+
+These are small slips. A bigger danger is a summary that’s well written and has little to do with the text. We gave the whole chapter to a small chat model, Qwen2.5 with half a billion numbers, which can read that much. It began like this:
+
+*“In Chapter 10, Alice finds herself in a strange situation where she has to choose between staying in bed and exploring the nearby forest.”* Later she comes out of the well in “a very tall tree”.
+
+There’s no bed in the chapter, no forest and no tree. This is <Term id="hallucination">hallucination</Term>. Large models do this much less. But they do it in the same confident voice, so you can’t hear the difference.
+
+## Where AI uses it
+
+Notes of meetings, the gist of a hundred reviews, a doctor’s letter in plain words, the news in one paragraph. Large models can read a whole book at once, and mostly write good summaries. What helps them is what would help a person: say who it’s for, what they need to decide, and how long it may be.
+
+## Where it goes wrong
+
+What’s been left out is the thing you can’t see. A summary that says “the medicine helped most patients” may be true, and leave out that three of them had to go to hospital. For anything that matters, ask for the exceptions, too: what speaks against this?
+
+Numbers and names slip more easily than anything else. Check those first, against the text.
+
+And in a long document, models take more from the beginning and the end than from the middle. If something important is on page 40 of 80, ask about it directly.
+
+A summary says the same with fewer words. What about saying the same with other words, in another language?
+
+## Your turn
+
+<Try>
+The typical words of a text are *flood*, *bridge* and *school*. Which two of these sentences would picking out keep? “The flood took the bridge.” “Nobody had expected it.” “The school by the bridge was closed.” “A dog was found.”
+
+<Answer>
+The first has **2** of them (flood, bridge) and the third has **2** (school, bridge). The others have none. So it keeps **the first and the third**.
+</Answer>
+</Try>
+
+<Try>
+A report has 14,000 words. A model can read 350 at a time and turns them into 50. How many pieces are there in the first round? How many words come out, and how many rounds does it take until everything fits into one last piece?
+
+<Answer>
+14,000 ÷ 350 = **40** pieces, which makes 40 × 50 = 2,000 words. That’s 6 pieces, and 300 words. Those fit into one, so it takes **three rounds**, and whatever was in all three was chosen three times.
+</Answer>
+</Try>
+
+<Try>
+Your boss gets a summary of 300 customer emails each morning. It’s always friendly, and always four lines long. Name two things that could be going wrong without anybody noticing, and a check for each.
+
+<Answer>
+It may **leave out** rare but serious things, such as somebody who got hurt: ask it every day for the worst single email as well. And it may **say things nobody wrote**: once a week, take one summary apart and look for each claim in the emails. Four lines for 300 emails also means that most of them can’t be in it.
+</Answer>
+</Try>

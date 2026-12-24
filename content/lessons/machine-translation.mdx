@@ -1,33 +1,46 @@
 export const meta = {
   slug: "machine-translation",
   title: "Machine translation",
-  line: "Turning a sentence in one language into the same sentence in another, word order and all.",
-  picture: "Green comes before tea in English and after it in Spanish, so two of the lines cross. “El” has no partner at all.",
-  words: ["machine-translation", "attention", "sequence-to-sequence-model", "encoder-and-decoder", "vector", "cross-attention", "gru", "teacher-forcing"],
-  seo: "How machine translation works",
-  description:
-    "Watch a real model find the right word at the far end of a sentence, then build a small translator in Keras that reads dates in four languages.",
-  question: "How do you turn a sentence into another language, word order and all?",
+  line: "Turning a sentence into another language, which is far more than swapping its words.",
+  picture: "“The black cat sleeps on the red chair” in English and in French. The lines between the words cross wherever French puts the colour second.",
+  words: ["cross-attention", "beam-search", "machine-translation"],
+  seo: "Machine translation explained, with a real translator",
+  description: "Watch a real translator reorder words, look back at the Russian it reads, and tell you that a ball got tired. See what it can’t know, and how to check it.",
+  question: "How does machine translation work?",
   answer:
-    "One half of the network reads the whole sentence and leaves a note for every piece. The other half writes the translation one piece at a time, and before each one it looks back over the notes for the part it needs, wherever that is.",
+    "One network reads the whole sentence, and a second one writes the new sentence piece by piece, looking back at the part it needs. It keeps a few half-finished versions and picks the best in the end. It’s nearly always fluent, and wrong where the sentence itself doesn’t say enough, such as who “you” or “it” is.",
   learn: [
-    "say what the encoder, the decoder and attention each do",
-    "build a translator that reads dates in four languages",
-    "know which mistakes to check a translation for first",
+    "say why swapping words isn’t translating",
+    "follow a search that keeps two versions",
+    "find the mistakes that sound right",
   ],
-  template: "build",
-  minutes: 5,
+  template: "idea",
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "exchange", tone: "sage", title: "Machine translation", kicker: "word order and all" },
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "rose", title: "In other words", kicker: "machine translation" },
 };
 
-Swap each word of one Russian sentence for an English one and you get “This book to‑me gave sister”. **Machine translation** has to turn that into “My sister gave me this book”. The words are the easy part. English wants them in a different order, so a translator reads the whole sentence first, then writes the new one a piece at a time and looks back at whichever part it needs.
+**Machine translation** turns a sentence into another language. It has been a dream since the first computers, and today it’s good enough that people use it to rent flats, read the news and fall in love.
 
-## Attention: look back at the part you need
+It’s also a job where mistakes hide well, because they’re written in perfect sentences. You’ll use a real translator here, see how it works, and catch it saying that a ball got tired.
 
-That sentence went through a small free model from the University of Helsinki, which knows Russian and English. Tap the English words, and see where it was looking when it wrote each one.
+<Drawing name="hero" />
+
+## More than swapping words
+
+If every word had a twin in every language, you could look them up one by one. The first translation machine shown in public, in 1954, worked much like that, with 250 words and six rules. But French says “cat black”, and “chair red”. And then there are sentences like this.
+
+<Drawing name="miss" />
+
+There’s no word to swap here. The one who’s missed is the subject in French, and the one who misses comes along as “me”. You have to understand the sentence first, and then say it again.
+
+## One reads, one writes
+
+So a translator reads everything before it writes anything. It has two halves, which you’ve built yourself [for dates](/learn/deep-learning/sequence-to-sequence). The encoder turns each word of the old sentence into a list of numbers. The decoder writes the new one, a piece at a time, and before each piece it looks back.
+
+Here’s where a real one looked. The Russian says, word for word, “This book to-me gave sister”. Tap the English words.
 
 <Attend
   label="Tap an English word"
@@ -49,152 +62,98 @@ That sentence went through a small free model from the University of Helsinki, w
   caption="“Sister” looks at сестра and “gave” at подарила. “My” looks all over the place, because there’s nothing there to find. The Russian words look at each other, which is how the model reads the sentence before it writes. We ran this on Helsinki-NLP/opus-mt-ru-en and averaged its heads."
 />
 
-English nearly always starts with who did it, so the first real word it needs, сестра, is the last one in the Russian. And there’s no “my” in the Russian at all. The model put it there because English wants to know whose sister.
+English nearly always begins with who did it, so the first word it needs, *sister*, is the last one in the Russian. This is <Term id="cross-attention">cross-attention</Term>: the [queries](/learn/nlp/attention) come from the new sentence, and the keys and values from the old one.
 
-This is a **sequence-to-sequence** model, and it has two halves. The **encoder** reads the whole sentence and leaves a note for each piece: a vector that stands for it in this sentence. The **decoder** writes, one piece at a time. Before each piece it looks back over the notes and takes more from some than from others. That looking back is **attention**. When one half looks at the other like this, it’s called **cross-attention**, and [attention](/learn/nlp/attention) has a lesson of its own.
+## Try it
 
-<Flow
-  label="Writing the first few words"
-  lanes={["Encoder", "Notes", "Decoder"]}
-  steps={[
-    { from: 0, to: 1, says: "One note for each word" },
-    { from: 2, to: 1, says: "Who did it?" },
-    { from: 1, to: 2, says: "Mostly сестра" },
-    { from: 2, to: 2, says: "Writes “sister”" },
-    { from: 2, to: 1, says: "Did what?" },
-    { from: 1, to: 2, says: "Mostly подарила" },
-    { from: 2, to: 2, says: "Writes “gave”" },
-  ]}
-  caption="The questions are lists of numbers, and nobody wrote them. The network learned what to ask."
-/>
+This one is from the University of Helsinki. It knows only one thing, how to get from English to French, and it has 75 million numbers. (Install `sentencepiece` as well, which cuts the text into pieces.)
 
-Most of us picture something simpler: swap each word for its twin in the other language, then tidy up the order. The first translation machine shown in public, in 1954, did work like that, with 250 words and six rules. It doesn’t get far, because there’s no twin for “my”, and no rule that covers every sentence. A network has no list of word pairs. It writes a new sentence with the old one in view.
+```python file=french.py mark=9
+import torch
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-## Build a translator that reads dates
+name = "Helsinki-NLP/opus-mt-en-fr"
+cut = AutoTokenizer.from_pretrained(name)
+model = AutoModelForSeq2SeqLM.from_pretrained(name)
 
-A real translator needs millions of sentences and a graphics card. Dates give you the whole problem in miniature: different words, a different order, and little words that vanish. This one goes from how people write them in four languages to how computers do, `2026-12-22`. First, a file that makes up as many examples as you want.
+def french(text):
+    best = model.generate(**cut(text, return_tensors="pt"), num_beams=4)
+    return cut.decode(best[0], skip_special_tokens=True)
 
-```python file=dates.py
-import datetime
-import random
-
-STYLES = {
-    "{m} {d}, {y}": "january february march april may june july "
-        "august september october november december",
-    "{d} de {m} de {y}": "enero febrero marzo abril mayo junio "
-        "julio agosto septiembre octubre noviembre diciembre",
-    "{d} {m} {y}": "janvier février mars avril mai juin juillet "
-        "août septembre octobre novembre décembre",
-    "{d}. {m} {y}": "januar februar märz april mai juni juli "
-        "august september oktober november dezember",
-}
-
-CHARS = "~0123456789 ,.-abcdefghijklmnopqrstuvwxyzäéû"
-def numbers(text, size):
-    return [CHARS.index(c) for c in text.ljust(size, "~")]
-
-def pair():
-    number = random.randrange(711858, 748383)     # 1950 to 2049
-    day = datetime.date.fromordinal(number)
-    style, months = random.choice(list(STYLES.items()))
-    month = months.split()[day.month - 1]
-    text = style.format(d=day.day, m=month, y=day.year)
-    return text, day.isoformat()
-```
-
-Now the network. It works a character at a time, so nobody has to tell it what a month is.
-
-```python file=model.py mark=12-18
-import keras
-import numpy as np
-from dates import numbers, pair
-from keras import layers
-
-keras.utils.set_random_seed(0)
-pairs = [pair() for _ in range(9000)]
-asked = np.array([numbers(a, 26) for a, _ in pairs])
-wanted = np.array([numbers(b, 10) for _, b in pairs])
-so_far = np.pad(wanted, ((0, 0), (1, 0)))[:, :10]
-
-letter = layers.Embedding(44, 24)
-read, said = keras.Input((26,)), keras.Input((10,))
-both_ways = layers.Bidirectional(
-    layers.GRU(48, return_sequences=True))
-notes = both_ways(letter(read))
-state = layers.GRU(96, return_sequences=True)(letter(said))
-found = layers.Attention()([state, notes])
-known = layers.concatenate([state, found])
-model = keras.Model([read, said],
-                    layers.Dense(44, "softmax")(known))
-model.compile(keras.optimizers.Adam(0.01),
-              "sparse_categorical_crossentropy")
-model.fit([asked, so_far], wanted, batch_size=128,
-          epochs=2, verbose=0)
-```
-
-`asked` is 9,000 dates as people write them, and `wanted` is the same dates as they should come out. The marked lines are the two halves and the looking back:
-
-- `both_ways` is the encoder. A **GRU** is a layer that goes along a row and carries a memory with it. This one goes both ways, so each note knows what comes before and after.
-- `state` is the decoder’s memory of what it has written so far.
-- `found` is attention. It compares `state` with every note and brings back a blend, mostly from the notes that match. The two have to be the same size to be compared, which is why the 48 numbers from each direction add up to the 96 in `state`.
-
-`known` lays `state` and `found` side by side, and the last layer turns them into a chance for each of the 44 characters.
-
-While it trains, `so_far` gives the decoder the right answer up to that point, whatever it guessed itself. That’s called **teacher forcing**. When it’s translating there’s no right answer to give it, so it writes one character, adds it to what’s been said, and goes round again.
-
-```python file=translate.py after=model.py mark=8
-from dates import CHARS
-
-def translate(text):
-    read = np.array([numbers(text, 26)])
-    said = np.zeros((1, 11), int)
-    for i in range(10):
-        guess = model.predict([read, said[:, :10]], verbose=0)
-        said[0, i + 1] = guess[0, i].argmax()
-    return "".join(CHARS[c] for c in said[0, 1:])
-
-for text in ["22 de diciembre de 2026", "december 22, 2026",
-             "22 décembre 2026", "22. dezember 2026"]:
-    print(translate(text))
+for text in ["The black cat sleeps on the red chair.",
+             "I miss you.",
+             "The dog chased the ball until it was tired.",
+             "How are you, my love?"]:
+    print(french(text))
 ```
 
 ```output
-2026-12-22
-2026-12-22
-2026-12-22
-2026-12-22
+Le chat noir dort sur la chaise rouge.
+Tu me manques.
+Le chien a poursuivi la balle jusqu'à ce qu'elle soit fatiguée.
+Comment allez-vous, mon amour ?
 ```
 
-We tried it on 600 new dates and it got 598 right. Look at where it was looking:
+The first two are perfect. In the third, look at the end.
 
-<Grid
-  label="What each part of the answer looked at, in %"
-  grids={[
-    { name: "Spanish", top: ["22", "de", "diciembre", "de", "2026"], side: ["2026", "12", "22"], rows: [[0, 3, 0, 0, 63], [0, 1, 71, 29, 0], [99, 1, 0, 0, 0]], as: "heat", digits: 0 },
-    { name: "English", top: ["december", "22,", "2026"], side: ["2026", "12", "22"], rows: [[0, 0, 53], [100, 0, 0], [1, 99, 0]], as: "heat", digits: 0 },
-  ]}
-  caption="It starts at the far end for the year, then goes back. Nobody told it about word order. The rest of the year’s share went on the blank space just after the text."
-/>
+## The ball was tired
 
-Google Translate moved Chinese to English over to a much bigger network of this shape in 2016. Today’s translators keep the two halves or drop one, and use [transformers](/learn/nlp/transformer-block) in place of GRUs.
+<Drawing name="tired" />
 
-## Check what it does with something it can’t translate
+French has no word for “it”. A dog is a “he” and a ball is a “she”, so you have to decide what “it” is before you can write it down. It’s the question from [Attention](/learn/nlp/attention), and this translator got it wrong. With “until it was **flat**” it writes “elle” too, and then it happens to be right.
 
-It always gives an answer. Here are four things it has never seen:
+Nobody who only reads the French would suspect anything. It’s a good French sentence about a tired ball.
 
-<DataTable
-  cols={["You type", "It writes", "What happened"]}
-  rows={[
-    ["22 dicembre 2026", "2026-12-22", "Italian, which it was never taught. Close enough to Spanish."],
-    ["31 february 2000", "2000-02-31", "There’s no such day."],
-    ["22 de diciembre", "1964-12-22", "You didn’t say which year, so it picked one."],
-    ["dinosaur", "1162-06-03", "It isn’t a date in any language."],
-  ]}
-  caption="It learned to write dates, so a date is what you get. A network can’t hand back a blank unless somebody taught it to."
-/>
+## What the sentence doesn’t say
 
-Big translators do this too, and theirs are harder to spot. “My sister” was one: a sensible guess that was never in the Russian. It could have been “his sister”, and nothing in the translation tells you that it was a guess. If it matters, somebody has to go back to the original.
+“How are you, my love?” French has two words for “you”, one for friends and family and one for strangers. Ours says “Comment allez-vous, mon amour ?”, which is how you’d talk to a duchess.
 
-So if you’re the one checking a translation, go to the numbers, the names and every “not” first. A clumsy sentence gets noticed by whoever reads it. A smooth one with the wrong dose in it doesn’t. For real text, use a translation service or a free model such as the Helsinki one, which runs on PyTorch. For dates themselves, use a date library: it’s exact, and it knows February.
+You can’t blame it on the model alone. English doesn’t say how well two people know each other. A translator that sees one sentence at a time has to guess, and it guesses whatever was most common in the texts it learned from. That’s also why “The nurse arrived. He was tired” came out with a female nurse who’s then called “he”.
 
-Everything here still starts from text. The decoder never sees that text, though. It only sees the notes, and it would work just as well from notes about something else, such as the squares of a photo.
+## Keep a few versions
+
+When it writes, it has [a chance for every next piece](/learn/nlp/n-grams). Always taking the likeliest sounds sensible, but it isn’t always best. (These numbers are made up.)
+
+<Drawing name="beam" />
+
+A looks better than B at first. But after A nothing fits really well, and after B something does. So keep two versions, or four, go on with all of them, and drop the worst after each piece. That’s <Term id="beam-search">beam search</Term>, and `num_beams=4` in the program asks for it.
+
+## Where AI uses it
+
+The big language models translate as well, and mostly better, since they can read a whole page and take a hint: “This is a message to my grandmother.” The small special ones are still used where it has to be fast, cheap or private. The one above runs on a laptop with no connection to anybody.
+
+## Where it goes wrong
+
+Sayings are taken at their word. “It’s raining cats and dogs” came out as French cats and French dogs falling from the sky.
+
+Names, numbers and small words such as “not” matter most and are easy to miss. If somebody will act on the translation, a contract or how to take a medicine, let a person who speaks both languages read it.
+
+And translating it back doesn’t prove much. The French sentence about the ball goes back to English as “until it was tired”, and looks fine.
+
+French and Russian are among the languages with the most text on the web. How do models do with the other seven thousand?
+
+## Your turn
+
+<Try>
+A translator can begin with X (chance 0.5) or Y (chance 0.4). After X the best next piece has the chance 0.5, and after Y it has 0.8. Which does it pick if it always takes the likeliest piece? And which with two versions in hand?
+
+<Answer>
+Piece by piece it takes **X**, and ends at 0.5 × 0.5 = 0.25. With two versions it finds that Y gives 0.4 × 0.8 = 0.32, so it takes **Y**.
+</Answer>
+</Try>
+
+<Try>
+Translate “I miss you” word for word into French: “Je manque toi”. A French reader would understand something like “I lack you” or “I’m missing from you”. What does a translator have to know to avoid this?
+
+<Answer>
+That **who does what changes places** in this sentence: the person who’s missed becomes the subject. It can’t learn that from a list of words. It has to have seen **whole sentences** in both languages.
+</Answer>
+</Try>
+
+<Try>
+A shop translates its product pages into six languages. To check them, somebody translates each back into English and compares. Name a mistake this finds, and one it doesn’t.
+
+<Answer>
+It finds things that **got lost**, such as a missing sentence or a wrong number. It doesn’t find what English **can’t show**: the wrong “you”, or an “it” that has become the wrong thing. For those you need somebody who reads the language.
+</Answer>
+</Try>

@@ -1,0 +1,140 @@
+export const meta = {
+  slug: "bert",
+  title: "BERT",
+  line: "A model that reads a whole text at once and learned English by filling in gaps.",
+  picture: "A gap in the middle of a sentence. The words before it say that something was poured, and the words after it say into what.",
+  words: ["masked-language-modelling", "bert", "self-supervised-learning"],
+  seo: "BERT explained: filling in gaps, and when to use it today",
+  description: "BERT reads both sides of a gap. Let it fill some in, see why it can’t write, and learn when a small reader is a better choice than a chat model.",
+  question: "What is BERT, and is it still used?",
+  answer:
+    "BERT is a transformer that reads a whole text at once, in both directions. It learned by guessing words that had been hidden. It can’t write, but with a small extra layer it sorts texts, tags names or compares sentences, fast and cheaply. Newer versions such as ModernBERT still do that work in search and in sorting.",
+  learn: [
+    "say how BERT was trained, and what for",
+    "explain why it reads well and can’t write",
+    "choose between a small reader and a chat model",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sky", title: "BERT", kicker: "fill in the gap" },
+};
+
+**BERT** is a language model that reads a whole text at once, forwards and backwards. It learned by filling in gaps, and it’s made for understanding a text, not for writing one.
+
+It came out in 2018, which is long ago in this field, and models like it still work in places you use every day: they help to decide which pages a search finds, which messages are spam and which reviews are angry. In [the last lesson](/learn/nlp/finding-names-and-dates) one read a letter for you. Here’s how it got to know so much about words, and when you’d still choose one today.
+
+<Drawing name="hero" />
+
+## Fill in the gap
+
+What’s missing in “She poured the ___ into the cup”? You used the words before the gap, and also the ones after it. If the sentence went on “into the tank and drove off”, you’d say something else.
+
+[A model that writes](/learn/nlp/tiny-gpt) can’t do that, because it only ever sees what came before. BERT sees both sides. These are its best guesses.
+
+<Drawing name="ends" />
+
+It has never seen a kitchen or a car. (And it isn’t perfect: nobody drives off on water.)
+
+## How it learned
+
+Take a page of text and cover about one word in seven. Let the model guess the covered ones, and correct it.
+
+<Drawing name="hide" />
+
+This is called <Term id="masked-language-modelling">masked language modelling</Term>. The answers were on the page all along, so nobody has to mark anything. You know the idea from [self-supervised learning](/learn/deep-learning/self-supervised-learning). <Term id="bert">BERT</Term> did it with the whole of the English Wikipedia and thousands of books. By the end, it had to know what goes with what: that cups hold tea, that “she” needs “poured” and not “pour”, and that France has a capital.
+
+```python file=gap.py mark=11
+import torch
+from transformers import AutoModelForMaskedLM, AutoTokenizer
+
+cut = AutoTokenizer.from_pretrained("bert-base-uncased")
+bert = AutoModelForMaskedLM.from_pretrained("bert-base-uncased")
+
+def fill(text):
+    ids = cut(text, return_tensors="pt")
+    gap = ids.input_ids[0].tolist().index(cut.mask_token_id)
+    with torch.no_grad():
+        chances = bert(**ids).logits[0, gap].softmax(dim=0)
+    best = chances.topk(3)
+    return [f"{cut.decode([i])} {c:.0%}"
+            for c, i in zip(best.values, best.indices)]
+
+for text in ["She poured the [MASK] into the cup.",
+             "The capital of France is [MASK].",
+             "A robin is a [MASK].", "A robin is not a [MASK]."]:
+    print(text, *fill(text), sep="  ")
+```
+
+```output
+She poured the [MASK] into the cup.  water 13%  tea 10%  coffee 10%
+The capital of France is [MASK].  paris 42%  lille 7%  lyon 6%
+A robin is a [MASK].  robin 38%  bird 32%  pigeon 1%
+A robin is not a [MASK].  robin 57%  bird 10%  pigeon 1%
+```
+
+## Why it can’t write
+
+Ask BERT to continue “Once upon a time” by always adding a gap at the end, and you get this:
+
+```text
+Once upon a time . ' . . . . . . . . . .
+```
+
+It was never trained for that. All its exercises had words on the right-hand side as well. When there’s nothing after the gap, the likeliest thing is that the sentence is over.
+
+<Drawing name="who" />
+
+The difference is [the mask in attention](/learn/nlp/self-attention-by-hand). With it, a model can learn to write and pays by never looking ahead. Without it, a model reads better and can’t write.
+
+## One reader for many jobs
+
+BERT’s real talent is the list of numbers it has for each word after reading the whole text. Put a small layer behind it and train it on your own job. A few hundred or thousand marked examples are enough, since BERT brings along the English.
+
+<Drawing name="jobs" />
+
+You’ve met all three: [telling praise from complaints](/learn/nlp/sentiment-analysis), [finding names](/learn/nlp/finding-names-and-dates) and [comparing meanings](/learn/nlp/embeddings).
+
+## Which to take today
+
+BERT has 110 million numbers. On the reviews, a model of its kind needed 9 milliseconds for each on an ordinary computer, and a chat model of half a billion needed 313, for the same score. If you have the same question about a million texts, that’s the difference between three hours and four days.
+
+If you start something new, take a newer reader. ModernBERT, from the end of 2024, reads 8,192 tokens where BERT stops at 512, and it’s faster too. And if every question is a different one, or you need an answer in sentences, take a model that writes.
+
+## Where it goes wrong
+
+It knows what goes together, and not what’s true. We asked it for “A robin is a ___”, and besides “robin” it said “bird”. Then we asked for “A robin is **not** a ___”, and got the same two words.
+
+It also repeats what it has read about people. For “He works in a hospital. He is a ___” the first guess is a doctor. For “she”, it’s a nurse. If you put a layer behind it that sorts job applications, that comes along.
+
+And BERT reads no more than 512 tokens, which is about a page. Longer texts are often cut off without a word, and then it judges a contract by its first page. Check how long your texts are.
+
+It can find a word that’s missing. Can it also find an answer that’s already on the page?
+
+## Your turn
+
+<Try>
+Fill the gap in “The ___ barked all night”, and in “The ___ barked its orders”. Which words helped you, and could a model that only sees what comes before have done it?
+
+<Answer>
+**Dog**, and something like **a sergeant** or a loudspeaker. All the help is **behind the gap**, in “barked all night” and “barked its orders”. A model that only looks back has nothing but “The” to go on.
+</Answer>
+</Try>
+
+<Try>
+A page has 420 words, and one in seven is covered. How many words does BERT have to guess? If you cover other words next time, is it a new exercise?
+
+<Answer>
+420 ÷ 7 = **60**. And **yes**, with other gaps it’s a new exercise, so one page can be used many times.
+</Answer>
+</Try>
+
+<Try>
+For each job, would you take a small reader like BERT or a model that writes? Sort 2 million support emails into six groups every night. Suggest the next word while somebody types. Answer a customer’s question about their own contract, in two sentences.
+
+<Answer>
+The emails: **a reader** with a small layer, because it’s the same question 2 million times. The next word: **a model that writes**, since it has only what came before. The contract: **a model that writes**, and give it the contract to read.
+</Answer>
+</Try>

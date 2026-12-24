@@ -1,0 +1,177 @@
+export const meta = {
+  slug: "cleaning-up-text",
+  title: "Cleaning up text",
+  line: "Making “Good!” and “good” the same word, and knowing what each step costs.",
+  picture: "Six ways of writing “good” in 989 restaurant reviews, 94 times in all. To a computer they’re six different words until somebody tidies up.",
+  words: ["token", "vocabulary", "stop-word", "stemming", "lemmatization", "unicode", "tokenizer"],
+  seo: "Text preprocessing: lower case, stop words and stemming",
+  description: "Clean 989 real restaurant reviews step by step: lower case, splitting, stop words and stems. See what each step gives you, and which one makes things worse.",
+  question: "Which text cleaning steps do you need before counting or searching words?",
+  answer:
+    "To count or search words, put everything in lower case and split off the punctuation. Stemming, which cuts words down to a common stem, can help a little. Be careful with ready-made stop word lists, because most of them throw out “not”. A language model needs almost none of this, since its tokenizer keeps everything.",
+  learn: [
+    "split a sentence into words a computer can count",
+    "say what each cleaning step costs you",
+    "tell when text should be left as it is",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Clean text", kicker: "one word, one spelling" },
+};
+
+**Cleaning up text** means making sure that the same word is always written in the same way before a computer counts it or looks for it. To a computer “Good!” and “good” have nothing to do with each other.
+
+Each step is a line or two of code, and it’s the first thing people do with a pile of emails, reviews or notes. Each step also throws something away. By the end you’ll know which ones earn their keep, and when it’s better to leave the text alone.
+
+## Six ways to write good
+
+You’d like to know what people say about restaurants, and you have [989 sentences from real reviews](/lessons/reviews.csv). (D. Kotzias, UCI, CC BY 4.0.) Start with something easy: how often do they say “good”?
+
+Ask a computer to split the text wherever there’s a space, and to count.
+
+<Drawing name="hero" />
+
+It finds 55. But people also write a full stop after the word, or a comma, or two exclamation marks, and they start sentences with it. So it’s 94, and the first answer missed two out of five.
+
+## Small letters, and only the words
+
+Two rules mend nearly all of that. Put everything in lower case. Then keep the runs of letters, and drop whatever is between them.
+
+<Drawing name="split" />
+
+Each piece you end up with is called a <Term id="token">token</Term>. Here a token is a word, and all the different ones together are the <Term id="vocabulary">vocabulary</Term>. In Python a *regular expression* does the job, which is a pattern for text.
+
+```python file=clean.py mark=5
+import re
+
+def words(text):
+    text = text.lower()
+    return re.findall(r"[a-z]+(?:'[a-z]+)?", text)
+
+print(words("Not good!! We don't come back."))
+print(words("The café on 5th Street, $12"))
+```
+
+```output
+['not', 'good', 'we', "don't", 'come', 'back']
+['the', 'caf', 'on', 'th', 'street']
+```
+
+The pattern says: some letters from a to z, and perhaps an apostrophe with more letters after it. That keeps “don’t” in one piece. Look at the second line, though. It has never heard of é, so the café has become a “caf”, and the numbers have gone. Write `\w` for `[a-z]`, and it takes the letters of any language, and digits too.
+
+So look at what your rule does to real sentences before you let it loose on all of them.
+
+<Drawing name="lost" />
+
+Are these a loss? If you’re counting praise for soup, no. If you sort questions about programming, you can’t do without “C++”.
+
+## Words that are in everything
+
+The ten commonest words in the reviews, such as “the”, “and” and “was”, make up nearly a quarter of all the text. They say little about soup or service. People call them <Term id="stop-word">stop words</Term>, and many programs come with a list of them to throw out.
+
+Before you use such a list, read it. This is what scikit-learn’s list of 318 words does to a complaint.
+
+<Drawing name="stop" />
+
+It has “not”, “no” and “never” in it. In our reviews 153 have one of those three, and only 24 of the 153 are good ones. So the list throws away some of the best clues there are.
+
+## Cutting words down
+
+“Waited an hour” and “the waiting was awful” are about the same thing. <Term id="stemming">Stemming</Term> cuts the ends off by rule, so that they count as one word.
+
+<Drawing name="stems" />
+
+The rules know nothing about meaning. They turn “service” into “servic”, which doesn’t matter, since nobody has to read it. They also bring “universe” and “university” together, and that does matter if you run a university.
+
+<Term id="lemmatization">Lemmatization</Term> does the same job with a dictionary. It gives you a real word each time, and knows that “better” belongs to “good”. It’s slower, and it needs a dictionary for your language.
+
+## What each step was worth
+
+Here’s each step on all 989 reviews. The first number is how many different words are left.
+
+```python file=steps.py mark=11-12
+import csv, re
+from nltk.stem.snowball import SnowballStemmer
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+
+rows = csv.DictReader(open("reviews.csv", encoding="utf8"))
+texts = [row["text"] for row in rows]
+cut = SnowballStemmer("english").stem
+
+def words(text):
+    return re.findall(r"[a-z]+(?:'[a-z]+)?", text.lower())
+steps = {"as written": str.split, "only words": words,
+         "stems": lambda t: [cut(w) for w in words(t)],
+         "no stop words": lambda t: [w for w in words(t)
+                                     if w not in ENGLISH_STOP_WORDS]}
+for name, step in steps.items():
+    print(name, len({w for text in texts for w in step(text)}))
+```
+
+```output
+as written 2951
+only words 2032
+stems 1674
+no stop words 1816
+```
+
+Fewer words isn’t the goal, though. So we let a simple program learn from nine tenths of the reviews whether a sentence is praise or a complaint, and tried it on the rest, over and over. (The next lesson builds that program.)
+
+<Drawing name="steps" />
+
+Lower case and splitting take it from 75% to 81%. Stems hardly change anything. And throwing out the stop words makes it worse, because “not good” has turned into “good”. One set of reviews can’t tell you what will happen with yours. The way to find out is the same: try a step, and keep it only if it helps.
+
+## Letters that only look the same
+
+Every letter, sign and emoji has a number in a list called <Term id="unicode">Unicode</Term>. Some letters are in there twice, so to speak.
+
+<Drawing name="twins" />
+
+If one of your files was written on another kind of computer, a search for “café” can miss half of the cafés, and you’ll stare at the screen and see nothing wrong. `unicodedata.normalize("NFC", text)` turns the second kind into the first. Do it before anything else, on the texts and on what people type into the search box.
+
+Curly and straight apostrophes are another such pair. Our pattern only knows the straight one, so it cuts “don’t” with a curly one into “don” and “t”.
+
+## Where AI uses it
+
+A <Term id="tokenizer">tokenizer</Term> does this job for a language model, and [it throws nothing away](/learn/ai/tokens): capitals, commas and emoji all get a number. The model has read so much that it learns by itself what “Good” and “good” have in common, and that capital letters can mean shouting. So don’t clean a text before you give it to one. Take out what isn’t part of the message, such as menus and cookie notices from a web page, and leave the sentences as they are.
+
+You still need these steps when you count words, when you search for them, and when you look for copies of the same text in a big pile.
+
+## Where it goes wrong
+
+The commonest mistake is to clean one side only. If the reviews are in small letters and somebody searches for “Soup”, nothing comes back. Use the same function for both, always.
+
+Keep the original as well. When a result looks strange, you’ll want to read what the person really wrote, and nobody can turn “us” back into “US”.
+
+And these rules are for English. German gives every noun a capital, Chinese and Japanese put no spaces between words, and Turkish has two different letters i. For another language, ask somebody who reads it.
+
+Now you have a list of words for every review. How does a computer tell from a list of words whether somebody liked the soup?
+
+## Your turn
+
+<Try>
+Use both rules, lower case and only words, on “GOOD soup, good price. Really Good!!” How many tokens are there, and how many different ones?
+
+<Answer>
+good, soup, good, price, really, good: that’s **6** tokens. Three of them are “good”, so there are **4** different ones.
+</Answer>
+</Try>
+
+<Try>
+Two reviews say “The soup was never cold” and “The soup was cold”. Take out the stop words *the*, *was* and *never*. What’s left of each, and what have you lost?
+
+<Answer>
+**Both** become “soup cold”. One was praise and the other a complaint, and now nothing tells them apart.
+</Answer>
+</Try>
+
+<Try>
+You search 1,000 recipes for “crème”, and you find 12. Your friend searches the same file on another computer and finds 30. Nobody made a typing mistake. What’s the likely reason, and what do you do about it?
+
+<Answer>
+The è can be one sign, or an e with a separate accent, and each computer types it in its own way. **Bring both the recipes and the search word into one form**, with `unicodedata.normalize("NFC", …)`, and you should both find 42. (That’s if each of you had found only your own kind.)
+</Answer>
+</Try>

@@ -1,0 +1,140 @@
+export const meta = {
+  slug: "n-grams",
+  title: "N-grams",
+  line: "Guessing the next word by counting what followed the last few before.",
+  picture: "“Said the …” is in Alice in Wonderland 209 times. The king comes next most often, then the hatter and the mock turtle.",
+  words: ["language-model", "n-gram-model", "smoothing"],
+  seo: "N-grams explained: a language model you can count by hand",
+  description: "Build a language model by counting the words of Alice in Wonderland. Let it write, and see why it reads better the further back it looks, until it only quotes.",
+  question: "What is an n-gram model?",
+  answer:
+    "It’s a language model made by counting. Go through a text and note which word followed each run of one, two or three words. To write, look up the last few words and pick one of those that followed, the common ones more often. It’s quick and simple, and it knows nothing about a run of words it hasn’t seen.",
+  learn: [
+    "build a text generator by counting",
+    "say why looking further back turns into quoting",
+    "deal with words that never came up",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "clay", title: "N-grams", kicker: "said the …" },
+};
+
+An **n-gram** is a run of *n* words: “said the” is a 2-gram, and “said the king” is a 3-gram. Count all the runs in a pile of text, and you can guess what comes next from what came next before.
+
+That’s already a <Term id="language-model">language model</Term>, and you can build it in fifteen lines. It’s worth doing, because ChatGPT is trained at the same job of guessing the next piece of a text. Once you’ve seen where counting gets stuck, you’ll know what all the rest of its machinery is for.
+
+## Said the
+
+Open *Alice’s Adventures in Wonderland*, and look for “said the”. It’s in there 209 times. What comes next?
+
+<Drawing name="hero" />
+
+The king is the likeliest, with 29 out of 209, or 14%. The hatter has 10%, and the mock turtle 9%. Do the same for every pair of words in the book, and you’ve got a table that says for each pair what may follow it, and how often it did. People call it an <Term id="n-gram-model">n-gram model</Term>, and this one a 3-gram model, or trigram model, because it’s built from runs of three.
+
+## Let it write
+
+To write with it, start with any two words. Look them up, and pick one of the words that followed, the common ones more often. Then move along by one word and do it again.
+
+<Drawing name="slide" />
+
+This program does it with one word back, then two, then four. It treats a comma or a full stop as a word of its own.
+
+```python file=write.py mark=9
+import random, re
+from collections import Counter, defaultdict
+
+text = open("alice.txt", encoding="utf8").read().lower()
+words = re.findall(r"[a-z]+(?:’[a-z]+)?|[.,;:!?]", text)
+
+def write(back, start, length=24):
+    after = defaultdict(Counter)
+    for i in range(back, len(words)):
+        after[tuple(words[i - back:i])][words[i]] += 1
+    pick, out = random.Random(1), start.split()
+    while len(out) < length:
+        seen = after[tuple(out[-back:])]
+        out += pick.choices(list(seen), seen.values())
+    return re.sub(r" ([.,;:!?])", r"\1", " ".join(out))
+
+for back in [1, 2, 4]:
+    print(back, "back:", write(back, "alice was beginning to"))
+```
+
+```output
+1 back: alice was beginning to see the procession, all crowded round face and then said in reply. and waited in these in her
+2 back: alice was beginning to get in? there might be some sense in your knocking, the poor little feet, to the table
+4 back: alice was beginning to get very tired of sitting by her sister on the bank, with her head in the lap of her
+```
+
+With one word back, it’s nonsense that sounds a little like English. With two, you get half a line that makes sense, and then it wanders off. With four it reads beautifully.
+
+## Why it reads so well
+
+It’s the book. With four words back the program isn’t writing at all, it’s quoting. See how often there’s only one word that it could pick.
+
+<Drawing name="one" />
+
+After a single word there’s a choice about half the time. After a run of four words, in 97 cases out of 100, only one word ever followed, so the next word is whatever Lewis Carroll wrote. We let it write 300 pieces of 30 words each. On average, the longest stretch copied from the book was 4 words with one word back, 8 with two, 16 with three and 24 with four.
+
+So looking further back has a price. The book has 2,634 different words, which makes nearly 7 million possible pairs. It uses about 14,000 of them. For runs of three there are 18 billion possible ones, and a book holds a vanishing part of them. You can read a whole library, and most runs of five words will still be new.
+
+## Words that never came up
+
+What’s the chance of “said the turnip”? The table says 0, because it never happened. That’s a problem as soon as you use the model to judge a sentence somebody else wrote. The chance of a sentence is [all the chances multiplied](/learn/maths/conditional-probability), and one 0 makes the whole of it impossible.
+
+The simplest cure is to pretend you’ve seen everything once more than you did. It’s a kind of <Term id="smoothing">smoothing</Term>, and it [works well for a die](/learn/maths/probability). Here there are 2,634 words to be kind to.
+
+<Drawing name="add" />
+
+The king falls from 14% to 1%, and nine tenths go to words that never followed “said the” in the whole book. That’s far too generous.
+
+A better idea is to back off: if you haven’t seen the word after these two, see how often it came after one, and if that fails too, how common it is by itself.
+
+<Drawing name="back" />
+
+Good n-gram models mix all three, and give most weight to the longest run they’ve seen often enough. (“Turnip” isn’t in the book at all, so even the last step needs a small chance set aside for new words.)
+
+## Where AI uses it
+
+Phones suggested the next word this way for years, and speech recognition used it to choose between “recognise speech” and “wreck a nice beach”. It’s still a good tool when you need something tiny and fast. Runs of three letters, for instance, are enough to tell which language a sentence is in. It’s also what you should [compare a bigger model with](/learn/machine-learning/training-and-test-data), to see what the extra work has bought you.
+
+The people who prepare text for large models use n-grams as well. If a long run of words turns up in two documents, one of them is probably a copy.
+
+## Where it goes wrong
+
+To this model “said the king” and “said the queen” have nothing in common. Whatever it learned about one is no help with the other. A network that gives each word [a list of numbers](/learn/nlp/word-vectors) can carry it over, since the two lists are close together.
+
+It also forgets. In “the keys that she had left on the table were”, it’s “keys” that decides between “was” and “were”, and that’s eight words back. No table reaches that far.
+
+And if it’s quoting, somebody’s words come out. Train such a model on people’s messages, and “my address is” will be followed by an address. Large models can do this too, with texts they’ve seen many times.
+
+So two words back writes more freely, and four words back reads better. Which model is the best? You’ll need a way to give it a mark.
+
+## Your turn
+
+<Try>
+Here’s the whole text: “the cat sat on the mat and the cat ran”. Looking one word back, what can follow “the”, and with what chances?
+
+<Answer>
+“The” is there three times. Twice it’s followed by “cat”, and once by “mat”. So **cat has ⅔ and mat has ⅓**.
+</Answer>
+</Try>
+
+<Try>
+Use the same text, and start with “the”. What’s the chance that the model writes “the cat ran”?
+
+<Answer>
+“Cat” after “the” is ⅔. After “cat” came “sat” once and “ran” once, so “ran” is ½. Together it’s ⅔ × ½ = **⅓**. (“The mat ran” gets 0, because “ran” never came after “mat”.)
+</Answer>
+</Try>
+
+<Try>
+Somebody wants to improve a model that looks two words back by letting it look six words back, on the same book. What will its writing look like, and what would you suggest?
+
+<Answer>
+It will **copy the book word for word**, because hardly any run of six words is in there twice. Looking further back only helps with **far more text**. With one book, stay at two, and fall back to one when there’s nothing to go on.
+</Answer>
+</Try>

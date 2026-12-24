@@ -1,158 +1,150 @@
 export const meta = {
   slug: "sentiment-analysis",
   title: "Sentiment analysis",
-  line: "Telling a good review from a bad one by the words in it.",
-  picture: "Each word that matters gets a number. Lovely adds 2, noisy takes 1 away, clean adds 1, and the review ends up at +2.",
-  words: ["sentiment-analysis", "bag-of-words", "neuron", "weight", "logistic-regression", "data-leakage"],
-  seo: "Sentiment analysis: tell a good review from a bad one",
-  description:
-    "Build a review reader in twenty lines of Keras, open it up to see which words it trusts, and find the reviews it’s going to get wrong.",
-  question: "How does a network tell a rave from a complaint?",
+  line: "Telling praise from complaints by reading what people wrote.",
+  picture: "The same 200 restaurant reviews, judged three ways. Counting words gets 163 right, and a small model that has read film reviews gets 185.",
+  words: ["baseline", "fine-tuning", "data-leakage", "sentiment-analysis"],
+  seo: "Sentiment analysis in Python: three ways, compared",
+  description: "Judge 200 real restaurant reviews by counting words, with a small trained model and with a chat model. Compare their scores, speed and favourite mistakes.",
+  question: "What’s the best way to do sentiment analysis?",
   answer:
-    "It learns a number for each word from reviews people have already marked: up for words found in raves, down for words found in complaints. Add up a new review’s words and you’re right almost nine times in ten. Bigger models also read the order.",
+    "A small model that’s been trained on reviews, such as DistilBERT, is usually the best value: on 200 restaurant reviews it got 185 right, where counting words got 163. A chat model needs no training and can answer finer questions, but it’s over 30 times slower. Mixed reviews and plain facts trip all of them up.",
   learn: [
-    "build a review reader in twenty lines of Keras",
-    "open it up and see which words it trusts",
-    "spot the reviews it’s going to get wrong",
+    "sort reviews with a ready-trained model in ten lines",
+    "choose between counting, a small model and a chat model",
+    "find out where yours goes wrong before customers do",
   ],
-  template: "build",
-  minutes: 5,
+  template: "idea",
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "bars", tone: "rose", title: "Rave or complaint?", kicker: "a number for every word" },
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "clay", title: "Happy or not?", kicker: "sentiment analysis" },
 };
 
-**Sentiment analysis** is telling praise from complaints by reading the words. The simplest version that works gives every word a number, learned from reviews people have already marked, and adds them up. On film reviews it has never seen, that’s right 88 times in 100, and you can open it afterwards and read what it learned.
+**Sentiment analysis** sorts what people write into praise and complaints. A shop with ten thousand reviews can’t read them all, but it would like to know today that people have begun to complain about the soup.
 
-## Give every word a number
+It’s one of the oldest jobs in language processing, and you can do it with thirty lines of code or with a single question to a chatbot. You’ll try three ways on the same 200 reviews, and then look at what all three get wrong.
 
-The reviews are the Large Movie Review Dataset: 50,000 of them, half raves and half complaints. A rave gave the film 7 out of 10 or more, a complaint gave it 4 or less, and nothing in between is included. Keras downloads them for you. This is the whole program.
+<Drawing name="hero" />
 
-```python file=words.py mark=10-14,17
-import keras
-import numpy as np
+## Count words
 
-SIZE = 5000                         # only the most common words
-imdb = keras.datasets.imdb
-(x, y), (new_x, new_y) = imdb.load_data(num_words=SIZE)
-index = imdb.get_word_index()
-number = {word: i + 3 for word, i in index.items()}
+You’ve done this already. In [Bag of words](/learn/nlp/counting-words) a program learned from 789 restaurant reviews how much each word speaks for praise, and then judged 200 others. It got 163 right. (The reviews are D. Kotzias’s, UCI, CC BY 4.0.)
 
-def tick(reviews):
-    page = np.zeros((len(reviews), SIZE), "float32")
-    for row, review in enumerate(reviews):
-        page[row, [i for i in review if i > 3]] = 1
-    return page
+It takes no time, it runs anywhere, and you can print the weights and see what it has learned. That makes it a good <Term id="baseline">baseline</Term>. But it’s blind to order, so “good, not bad” and “bad, not good” get the same verdict.
 
-keras.utils.set_random_seed(0)
-model = keras.Sequential([keras.layers.Dense(1, "sigmoid")])
-model.compile("adam", "binary_crossentropy", metrics=["accuracy"])
-model.fit(tick(x[:10000]), y[:10000], epochs=6, verbose=0)
-score = model.evaluate(tick(new_x[:5000]), new_y[:5000], verbose=0)
-print(f"right on new reviews: {score[1]:.0%}")
+## Borrow somebody who can read
+
+DistilBERT is a small [transformer](/learn/nlp/transformer-block) with 67 million numbers. It first learned English by filling in gaps, and then somebody trained it further on sentences from film reviews, each marked as praise or not. Such extra training for one job is called <Term id="fine-tuning">fine-tuning</Term>. We can use it as it is.
+
+```python file=reader.py mark=13
+import csv
+import torch
+from sklearn.model_selection import train_test_split
+from transformers import (AutoModelForSequenceClassification,
+                          AutoTokenizer)
+
+name = "distilbert/distilbert-base-uncased-finetuned-sst-2-english"
+cut = AutoTokenizer.from_pretrained(name)
+model = AutoModelForSequenceClassification.from_pretrained(name)
+
+def praise(texts):
+    with torch.no_grad():
+        scores = model(**cut(texts, padding=True, return_tensors="pt"))
+    return scores.logits.softmax(dim=1)[:, 1].tolist()
+
+rows = list(csv.DictReader(open("reviews.csv", encoding="utf8")))
+_, test = train_test_split(rows, test_size=200, random_state=0,
+                           stratify=[row["good"] for row in rows])
+says = [p for i in range(0, 200, 25)
+        for p in praise([row["text"] for row in test[i:i + 25]])]
+right = sum((p > 0.5) == (row["good"] == "1")
+            for p, row in zip(says, test))
+print(right, "of 200")
+for text in ["The soup was good, not bad.",
+             "The soup was bad, not good."]:
+    print(f"{praise([text])[0]:.0%} praise:", text)
 ```
 
 ```output
-right on new reviews: 88%
+185 of 200
+100% praise: The soup was good, not bad.
+0% praise: The soup was bad, not good.
 ```
 
-`tick` turns a review into 5,000 zeros, one for each of the commonest words, and puts a 1 where the word is there. Everything else is thrown away: the order, the commas, how many times. That’s called a **bag of words**. (The 3s are there because Keras keeps the first few numbers for marks such as “start of review”.)
+It gets 185 of the 200, though it had only learned about films, and never saw one of our restaurant reviews. And because it reads the words in order, it knows what “not” belongs to.
 
-`Dense(1, "sigmoid")` is a single [neuron](/learn/deep-learning/single-neuron) with one weight for each word. It adds up the weights of the words that are there and squashes the total into a chance. That makes this **logistic regression**. It learns from 10,000 reviews and is tested on 5,000 others, and it gets 88% of those right without being able to tell the start of a sentence from the end.
+## Ask a chatbot
 
-## Open it up and read what it learned
+A chat model has never been trained for this job at all. You just ask: “Is this restaurant review good or bad? Answer with one word.” We asked Qwen2.5 with half a billion numbers, which is about as small as they come.
 
-With one weight for each word, you can print them.
+It also got 185, without a single example. It gets the soup right, and it even sees through “Oh great, another hour of waiting”, which the trained reader took for praise.
 
-<Grid
-  label="What each word is worth"
-  grids={[
-    { name: "Pulls down", side: ["worst", "waste", "awful", "boring", "bad", "save"], rows: [[-0.83], [-0.65], [-0.6], [-0.53], [-0.51], [-0.43]], as: "heat", digits: 2, range: [-0.83, 0.83] },
-    { name: "Hardly counts", side: ["not", "the", "good"], rows: [[-0.12], [0.01], [0.12]], as: "heat", digits: 2, range: [-0.83, 0.83] },
-    { name: "Pulls up", side: ["perfect", "excellent", "7", "great"], rows: [[0.58], [0.53], [0.51], [0.43]], as: "heat", digits: 2, range: [-0.83, 0.83] },
-  ]}
-  caption="Below zero pulls towards complaint, above zero towards rave. “The” is in everything, so it’s worth nothing."
-/>
+## Which one to take
 
-Two of those look odd. “Save” is there because complaints tell you to save your money, or say that nothing could save the film. And 7 is worth as much as “excellent”, because people end their reviews with a mark out of ten. The network found the answer written at the bottom of the page.
+The scores of the last two are the same, so look at the time. These are for one ordinary computer without a graphics card.
 
-When the answer has got into the question like that, it’s called **data leakage**, and this is how you catch it. Companies sort support messages, app reviews and survey answers with models like this one. Before you trust yours, print its twenty strongest words in each direction. A star rating in there is a leak. A product name or somebody’s signature is a shortcut that won’t last either.
+<Drawing name="time" />
 
-“Good” is odder still, because it hardly counts. So we went back and looked at all 50,000 reviews.
+The chat model needs more than 30 times as long as the trained reader. For thousands of reviews a day, a small trained model is usually the best value. Take a chat model when you need more than a yes or no, or when you have no examples and only a few hundred texts. If neither does well enough on your own reviews, mark a few hundred yourself and [train the small one a bit further](/learn/deep-learning/self-supervised-learning).
 
-<DataTable
-  cols={["Reviews with", "How many", "Raves"]}
-  rows={[
-    ["7/10", "403", "96%"],
-    ["not the best", "207", "69%"],
-    ["great", "12,562", "67%"],
-    ["good", "18,950", "49%"],
-    ["not bad", "287", "35%"],
-    ["bad", "11,750", "25%"],
-    ["worst", "4,428", "9%"],
-  ]}
-  bar={2}
-  mark={3}
-  caption="A complaint is as likely to say “good” as a rave is: a good idea, a good cast, a good place for a nap."
-/>
+## It always has an opinion
 
-“Not bad” sounds like praise, and only 35 in 100 of the reviews that say it are raves. We read some of the complaints. It’s mostly said about one part of the film: the acting is not bad, but the rest is. Look at what people really write before you decide what a word means.
+Here’s what the trained reader makes of four sentences.
 
-## See where adding up fails
+<Drawing name="facts" />
 
-This is all the network does with “not bad”. Try to set the weights so that it comes out as praise.
+Nobody ever showed it a plain fact, because its film sentences were all praise or complaint. So “We ordered the soup” has to be one of the two. If your texts have facts and questions in them, you need a third kind, neutral, with examples of it. And don’t take its percentages for doubt: [they can be very sure and wrong](/learn/deep-learning/softmax).
 
-<Neuron
-  label="“Not bad”"
-  inputs={[{ name: "not", value: 1, weight: -0.1 }, { name: "bad", value: 1, weight: -0.5 }]}
-  bias={0}
-  most={1}
-  bend="sigmoid"
-  says={["It reads a complaint.", "It reads praise."]}
-  caption="You can do it. But if you made “bad” a good word, every review that calls a film bad is now praise. If you made “not” a very good word, “not good” is glowing."
-/>
+## Two feelings in one sentence
 
-No setting gets all four right: good, bad, not good and not bad. Each word adds the same amount wherever it is, and “not” needs to turn its neighbour round. The network we trained has the same trouble.
+Real reviews are often both.
 
-```python file=ask.py after=words.py
-def ask(text):
-    ids = [number[word] for word in text.split()]
-    return model.predict(tick([ids]), verbose=0)[0, 0]
+<Drawing name="order" />
 
-for text in ["bad", "not bad", "good", "not good"]:
-    print(f"{text}: {ask(text):.0%} praise")
-```
+It has learned that people save what they really think for after the “but”. That’s true surprisingly often. For the owner, though, both sentences say the same: praise the cook, and talk to the waiters. So ask about each thing separately.
 
-```output
-bad: 38% praise
-not bad: 35% praise
-good: 54% praise
-not good: 51% praise
-```
+<Drawing name="aspects" />
 
-It calls “not bad” a complaint and “not good” a coin toss. Giving each word a weight works because most people who hate a film use words like “awful”, and it fails whenever the order matters.
+A chat model can fill in a form like this if you ask for it. That’s its real advantage over the others.
 
-It also only knows films. It has learned which reviews a word turned up in, and nothing about what the word means. Of the film reviews that say “unpredictable”, 69% are raves, because an unpredictable plot is a good thing. Use the same model on car reviews, with every word kept in, and “the steering is unpredictable” counts as praise. When you move to a new subject, you need new marked examples.
+## Where AI uses it
 
-## Find out how much reading the order helps
+Support teams use it to put angry messages first. Companies watch how people talk about a new product, week by week. For that, the single verdicts needn’t be perfect. If one in ten is wrong all the time, you’ll still see complaints double.
 
-Less than you’d think, on whole reviews. We gave the same network a number for every *pair* of words as well. “Not worth” became a strong complaint, “well worth” a strong rave, and the score went up from 88% to 89%. A long review has so many plain words in it that they outvote the tricky ones.
+## Where it goes wrong
 
-On short ones it’s another story. DistilBERT is a model with 67 million numbers that read a great deal of ordinary English first, and was then shown marked film reviews. It’s free to download, so we asked both.
+“Oh great, another hour of waiting.” The trained reader is 99% sure that this is praise. Sarcasm says the opposite of what it means. The chat model saw through this one, but often only the situation gives it away.
 
-<DataTable
-  cols={["Sure it’s praise", "Adding up", "DistilBERT"]}
-  rows={[
-    ["not bad", "35%", "100%"],
-    ["it was not boring", "34%", "100%"],
-    ["not worth seeing", "51%", "0%"],
-    ["i wanted to love it", "58%", "100%"],
-    ["oh great another sequel", "52%", "100%"],
-  ]}
-  caption="DistilBERT turns “not” round correctly every time. The last two are complaints, the very last a sarcastic one, and it’s more certain of the wrong answer than the small network is."
-/>
+Read its mistakes before you rely on it. Among the trained reader’s 15 were “Bacon is hella salty”, from somebody who loved it, and “He came running after us when he realized my husband had left his sunglasses on the table”, which is praise without one kind word in it.
 
-Start with the small one all the same. It’s quick, it’s cheap, and you can read every weight in it, which gives you something to beat. If you do need the bigger kind and you get it from Hugging Face, you’ll need PyTorch: their library dropped TensorFlow in version 5.
+And look at what it has really learned. When we trained a word counter on film reviews, one of its strongest signs of praise was the number 7. Many people end a review with “7/10”, so the answer was in the text. That’s <Term id="data-leakage">data leakage</Term>, and such a model is lost when the marks are gone. Print the twenty strongest words, and see if you believe them.
 
-Both of these squeeze a whole review into one number. That’s enough for praise or complaint, and no use at all when the answer is a sentence. To turn “not bad” into French, a network has to keep hold of every word, know where each one was, and write new ones, often in a different order.
+You know now whether a customer is angry. What if you need to know who they are, and which order they mean?
+
+## Your turn
+
+<Try>
+A model judges 1,000 reviews, 800 of them happy, and gets 82% right. Its colleague says “happy” every time without reading. How many does each get right? What do you conclude?
+
+<Answer>
+The model gets **820**, and the colleague **800**. It has learned hardly anything that saying “happy” doesn’t give you. Look at how many of the **200 complaints** it finds.
+</Answer>
+</Try>
+
+<Try>
+Which of these would you expect to go wrong, and why? “I’ve had worse.” “The waiter spilled wine on me and it was the best evening of my life.” “Open until ten.”
+
+<Answer>
+Probably all three. The first is faint praise made of a **complaining word**. The second has something bad in front and something wonderful **at the end**, so a reader that keeps the order should manage, and a counter may not. The third is **a fact**, and there’s no right answer without a neutral kind.
+</Answer>
+</Try>
+
+<Try>
+You run a hotel with 40 reviews a month, and you want to know what guests say about breakfast, beds and noise. Which of the three would you take, and how would you check it?
+
+<Answer>
+**A chat model**, with a question about each of the three things. 40 a month is so few that speed and cost don’t matter, and you need more than one verdict. To check it, fill in the form **yourself for one month**, before you look at its answers, and compare.
+</Answer>
+</Try>
