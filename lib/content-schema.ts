@@ -65,6 +65,8 @@ export type ModuleData = {
   sketch?: Sketch;
   /** optional: worth doing, but the course goes on without it */
   side?: boolean;
+  /** lessons of other courses that belong here too, by slug: the course page lists them after this part's own, each at its own address */
+  also?: string[];
 };
 export type CourseData = {
   slug: string;
@@ -188,7 +190,9 @@ export function checkCourse(v: unknown): Problems {
       str(p, m?.blurb, `${at} summary`, 3, 140);
       if (m?.sketch !== undefined) oneOf(p, m.sketch, `${at}, drawing`, SKETCH_NAMES);
       if (m?.side !== undefined && typeof m.side !== "boolean") p.push(`${at}, optional must be true or false`);
-      if (!Array.isArray(m?.lessons) || m.lessons.length < 1 || m.lessons.length > PLAN_LIMITS.lessons) return void p.push(`${at} has 1 to ${PLAN_LIMITS.lessons} lessons`);
+      const also = m?.also ?? [];
+      if (!Array.isArray(also) || also.length > PLAN_LIMITS.lessons || also.some((s) => typeof s !== "string" || !SLUG.test(s))) return void p.push(`${at}, lessons from other courses: up to ${PLAN_LIMITS.lessons} lesson slugs`);
+      if (!Array.isArray(m?.lessons) || (!m.lessons.length && !also.length) || m.lessons.length > PLAN_LIMITS.lessons) return void p.push(`${at} has 1 to ${PLAN_LIMITS.lessons} lessons`);
       m.lessons.forEach((s, j) => {
         if (typeof s === "string") {
           if (!SLUG.test(s)) p.push(`${at}, lesson ${j + 1}: "${s}" is not a lesson slug`);
@@ -305,6 +309,13 @@ export function checkLibrary(lib: LibraryData, courses: Record<string, unknown>,
         homes.set(s, slug);
       }
   }
+  // a borrowed lesson has to be written, and at home somewhere else
+  for (const slug of lib.courses)
+    for (const m of (courses[slug] as CourseData | undefined)?.modules ?? [])
+      for (const s of Array.isArray(m.also) ? m.also : []) {
+        if (!homes.has(s)) p.push(`${slug}: "${s}", listed from another course, isn't a written lesson in any`);
+        else if (homes.get(s) === slug) p.push(`${slug}: "${s}" is this course's own lesson, so it can't be listed from another`);
+      }
   for (const slug of Object.keys(courses)) if (!seen.has(slug)) p.push(`${slug}.json is not listed in library.json`);
   return p;
 }

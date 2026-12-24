@@ -2,7 +2,10 @@ import { expect, test } from "./site";
 import snapshot from "../../content/snapshot.json" with { type: "json" };
 import copy from "../../content/words.json" with { type: "json" };
 import plan from "../../content/courses/ai.json" with { type: "json" };
+import engineering from "../../content/courses/ai-engineering.json" with { type: "json" };
 import site from "../../content/site.json" with { type: "json" };
+
+const two = (n: number) => String(n).padStart(2, "0");
 
 test("search: the shortcut opens it, typing finds a lesson, Enter opens it", async ({ page, isMobile }) => {
   await page.goto("/");
@@ -103,16 +106,28 @@ test("keyboard: the skip link is the first stop and jumps to the content", async
 
 const lessons = plan.modules.flatMap((m) => m.lessons);
 
-test("the course: every part and every lesson in order, numbered straight through", async ({ page }) => {
+test("the course: every part and every lesson in order, each numbered by its part", async ({ page }) => {
   await page.goto("/learn/ai");
   const parts = page.locator(".toc > section");
   await expect(parts).toHaveCount(plan.modules.length);
   const rows = page.locator(".toc-rows > li");
   await expect(rows).toHaveCount(lessons.length);
-  await expect(rows.locator("i")).toHaveText(lessons.map((_, i) => String(i + 1)));
+  await expect(rows.locator("i")).toHaveText(plan.modules.flatMap((m, p) => m.lessons.map((_, i) => `${two(p + 1)}.${two(i + 1)}`)));
+  await expect(parts.locator("header .n").first()).toHaveText("01");
   // only a written lesson is a link; the rest say so
   await expect(rows.locator("a")).toHaveCount(lessons.filter((l) => typeof l === "string").length);
   await expect(rows.filter({ hasText: copy.course.planned })).toHaveCount(lessons.filter((l) => typeof l !== "string").length);
+});
+
+test("the course: a part can list lessons that live in other courses, each at its own address", async ({ page }) => {
+  const at = engineering.modules.findIndex((m) => "also" in m && m.also?.length);
+  const part = engineering.modules[at] as { lessons: string[]; also: string[] };
+  await page.goto("/learn/ai-engineering");
+  const rows = page.locator(".toc > section").nth(at).locator(".toc-rows > li");
+  await expect(rows).toHaveCount(part.lessons.length + part.also.length);
+  const hrefs = await rows.locator("a").evaluateAll((all) => all.map((a) => a.getAttribute("href")!));
+  expect(hrefs.map((h) => h.split("/").pop())).toEqual([...part.lessons, ...part.also]);
+  expect(hrefs.slice(part.lessons.length).every((h) => !h.startsWith("/learn/ai-engineering/"))).toBe(true);
 });
 
 test("the course: a lesson you've read has a tick, and the button goes to the next one", async ({ page }) => {

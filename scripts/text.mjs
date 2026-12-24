@@ -69,6 +69,11 @@ for (const c of library.courses.map((slug) => courses[slug])) {
   const parts = c.modules
     .map((m) => {
       const rows = m.lessons.map((x) => (typeof x === "string" ? `- [${lessons[x].title}](${absolute(`/learn/${c.slug}/${x}`)}): ${lessons[x].question}` : `- ${x.planned}: ${x.question} (planned)`));
+      // lessons of other courses that belong here too, at their own addresses
+      for (const x of m.also ?? []) {
+        const home = Object.values(courses).find((o) => o.modules.some((y) => y.lessons.includes(x)));
+        rows.push(`- [${lessons[x].title}](${absolute(`/learn/${home.slug}/${x}`)}): ${lessons[x].question} (in ${home.title})`);
+      }
       return `### ${m.title}\n\n${m.blurb}\n\n${rows.join("\n")}`;
     })
     .join("\n\n");

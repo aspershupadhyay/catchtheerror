@@ -167,8 +167,10 @@ drawings in Excalifont.
 - **Home** (`app/(site)/page.tsx`): one line, one button, a sentence you can write the way a chatbot does, and every part of the
   course with its drawing. The button carries on from where you stopped.
 - **Courses** (`/learn`): what's ready, what's planned, and which to take for what.
-- **A course** (`app/(site)/learn/[course]/page.tsx`): its name, one line, the button, and its contents. A tick stands in for the
-  minutes on a lesson you've read.
+- **A course** (`app/(site)/learn/[course]/page.tsx`): its name, one line, the button, and its contents. A part has a number (`03`), its name,
+  one line and how much is in it (`5 lessons · 37 min`), and its lessons are numbered by it (`03.02`). A tick stands in for the minutes on a
+  lesson you've read. A part can also list lessons that live in other courses (`also` in the course's file): they come after its own, say
+  which course they're from, lead to their own address, and aren't counted in the course's total.
 - **A lesson** (`app/(reader)/…/page.tsx`): the part it's in, the title, one line, its picture, and then the lesson. It ends with
   its own words explained, the next lesson, and who to tell about a mistake.
 - **Glossary, About, Logo, 404** (`app/(site)/`, `app/global-not-found.tsx`): a word or a promise on the left, what it means on the right.

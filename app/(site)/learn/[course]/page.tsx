@@ -7,11 +7,21 @@ import LessonRows from "@/components/site/Parts";
 import Peek from "@/components/site/Peek";
 import Link from "@/components/SmartLink";
 import copy from "@/content/words.json";
-import { OPEN, planOf, PLANS, stopsOf } from "@/lib/plan";
+import { OPEN, planOf, PLANS, stopsOf, type PlanPart } from "@/lib/plan";
 import { breadcrumbs, courseData, graph } from "@/lib/seo";
+import { fill, two } from "@/lib/words";
 
 // A course: its name, one line, one button, and everything in it. A course that's still a plan has the same page; it says
 // so first, and stays out of search until there's something to read.
+
+/** "5 lessons · 37 min": how much there is in a part, and how much of it is ready */
+function sizeOf(p: PlanPart) {
+  const t = copy.course;
+  const n = p.lessons.length + p.also.length;
+  const ready = p.ready + p.also.length;
+  const size = fill(!ready ? t.waiting : ready < n ? t.part : n === 1 ? t.one : t.size, { n, ready, minutes: p.minutes });
+  return p.side ? `${size} · ${t.optional}` : size;
+}
 
 /** a sentence about what to know first, with every open course it names leading there */
 function Named({ text, but }: { text: string; but: string }) {
@@ -77,11 +87,12 @@ export default async function CoursePage({ params }: Props) {
           <section key={p.id} id={p.id} aria-labelledby={`${p.id}-h`}>
             <header>
               {p.sketch ? <Sketch name={p.sketch} /> : null}
+              <p className="n">{two(p.n)}</p>
               <h2 id={`${p.id}-h`}>{p.title}</h2>
               <p>{p.blurb}</p>
-              {p.side ? <p className="fact">{t.optional}</p> : null}
+              <p className="n">{sizeOf(p)}</p>
             </header>
-            <LessonRows lessons={p.lessons} from={p.from} />
+            <LessonRows lessons={[...p.lessons, ...p.also]} part={two(p.n)} />
           </section>
         ))}
       </Peek>

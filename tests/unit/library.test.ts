@@ -55,15 +55,8 @@ describe("the library", () => {
       if (next) expect([next.open, next.field.slug, OPEN.indexOf(next) > OPEN.indexOf(p)], p.slug).toEqual([true, p.field.slug, true]);
     }
   });
-  it("numbers a course's lessons straight through its parts", () => {
-    for (const p of PLANS) {
-      let from = 1;
-      for (const part of p.parts) {
-        expect(part.from, `${p.slug} / ${part.title}`).toBe(from);
-        from += part.lessons.length;
-      }
-      expect(from - 1).toBe(p.total);
-    }
+  it("adds up the minutes of what's written in each part, borrowed lessons included", () => {
+    for (const p of PLANS) for (const l of p.parts) expect(l.minutes, `${p.slug} / ${l.title}`).toBe([...l.lessons, ...l.also].reduce((n, x) => n + (x.minutes ?? 0), 0));
   });
 });
 

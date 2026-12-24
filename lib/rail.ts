@@ -10,7 +10,8 @@ export type Rail = { href: string; parts: { n: number; title: string; lessons: R
 
 export const railOf = (plan: Plan): Rail => ({
   href: plan.href,
-  parts: plan.parts.map((p) => ({
+  // a part that only points at other courses' lessons has nothing to list here
+  parts: plan.parts.filter((p) => p.lessons.length).map((p) => ({
     n: p.n,
     title: p.title,
     lessons: p.lessons.map(({ slug, title, minutes }) => {

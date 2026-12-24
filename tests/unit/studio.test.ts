@@ -189,13 +189,37 @@ describe("content operations (against a fake GitHub)", () => {
     expect(gh.prs[0].body).toContain("Nothing is live until this is published");
   });
 
+  it("makes a part of nothing but other courses' lessons, and plans a first lesson for an empty one", async () => {
+    await content.createCourse(env, owner, {
+      title: "Databases, plainly",
+      short: "Databases",
+      tagline: "Tables, indexes and transactions, from the ground up.",
+      description: "A free course on how databases store, find and protect your data, with diagrams and small experiments to run.",
+      field: "data",
+      outcomes: ["say what an index does", "read a query plan", "choose where to keep something"],
+      start: "Nothing. Having used a spreadsheet helps.",
+      sketch: "table",
+      tone: "clay",
+      art: "stack",
+      parts: [
+        { title: "From elsewhere", blurb: "Lessons that live in another course.", lessons: [], also: ["attention"] },
+        { title: "Our own", blurb: "Still to be planned.", lessons: [] },
+      ],
+    });
+    const { modules } = JSON.parse(written(gh)["content/courses/databases.json"]!);
+    expect(modules[0]).toMatchObject({ lessons: [], also: ["attention"] });
+    expect(modules[1].lessons).toHaveLength(1);
+  });
+
   it("keeps each part's drawing when a course is replanned", async () => {
     const before = snapshot.courses.ai.modules as Parameters<typeof content.keepExtras>[0];
     // a plan that only names the parts, the way Claude sends one
     const plain = before.map(({ title, blurb, lessons }) => ({ title, blurb, lessons }));
     expect(content.keepExtras(before, plain)).toEqual(before);
-    const [a, b] = content.keepExtras(before, [{ ...plain[1], side: true }, { ...plain[2], title: "A new name" }]);
-    expect(a).toMatchObject({ side: true, sketch: before[1].sketch });
+    const [a, b] = content.keepExtras(before, [{ ...plain[1], side: true, also: ["attention"] }, { ...plain[2], title: "A new name" }]);
+    expect(a).toMatchObject({ side: true, sketch: before[1].sketch, also: ["attention"] });
+    // and one it already had stays when the plan doesn't mention it
+    expect(content.keepExtras([a], [{ ...plain[1] }])[0].also).toEqual(["attention"]);
     expect(before[2].sketch).toBeTruthy();
     expect(b.sketch).toBeUndefined(); // a renamed part is a new one
   });
