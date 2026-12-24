@@ -20,6 +20,8 @@ shiver when you move a slider. `curve()` stays within about a pixel of the data;
 In a drawing with many of the same thing, the first six of each kind of shape are drawn afresh and the later ones repeat their moves
 (`again` in `lib/pad.ts`). Strokes that repeat compress to almost nothing, which is what keeps a jar of beans or a histogram light. A
 lesson may weigh 100 KB as it's sent (`tests/e2e/fast.spec.ts`): what makes one heavy is hundreds of shapes of different sizes.
+A line through more than 16 points is drawn in one go and keeps its corners, because it's data. A shape with more than 16 corners is the
+outline of something real, so they're rounded.
 
 | What | Where |
 | --- | --- |

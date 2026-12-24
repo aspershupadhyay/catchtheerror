@@ -1,0 +1,184 @@
+export const meta = {
+  slug: "logistic-regression",
+  title: "Logistic regression",
+  line: "It adds up the clues for a yes or a no and turns the total into a chance.",
+  picture: "A phone message with 8 digits in it, and a curve shaped like an S. At 8 digits the curve says that the chance of spam is 80%.",
+  words: ["odds", "logistic-regression", "logit", "sigmoid", "cross-entropy-loss", "decision-boundary"],
+  seo: "Logistic regression explained with a spam filter",
+  description: "How logistic regression turns clues into a chance, worked out on one message: odds that double, the sigmoid, the loss, and the same thing in scikit-learn.",
+  question: "What is logistic regression?",
+  answer:
+    "Logistic regression answers a yes-or-no question with a chance. It multiplies each clue by a weight and adds them up to get a score, and a curve called the sigmoid squashes the score into a number between 0 and 1. Training looks for the weights that make the real answers least surprising.",
+  learn: [
+    "work out a chance from a count of clues, with odds",
+    "read what each weight says about the odds",
+    "fit it to thousands of real messages, and say what its border looks like",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "sage", title: "Yes or no?", kicker: "how sure, from 0 to 1" },
+};
+
+**Logistic regression** answers a yes-or-no question with a chance. It adds up the clues to get a score, and then squashes the score into a number between 0 and 1.
+
+It’s what many people try first when the answer is yes or no. Is this message spam? Will this customer leave? It learns in a second, you can read off why it said what it said, and it tells you how sure it is.
+
+## Digits give it away
+
+A message arrives on your phone: “You’ve won 500! Call 12345.” Part of what gives it away is the numbers. A prize, a price, a number to call: spam is full of digits, and a friend who asks where you are hardly uses any.
+
+<Drawing name="hero" />
+
+You can count how good a clue that is. [This file](/lessons/messages.csv) has 5,171 real phone messages that people sorted by hand into spam and good ones. (The texts are private, so it only holds facts about each one: how long it was, how many digits it had, and which common words were in it.) [Hold back a quarter](/learn/machine-learning/training-and-test-data) and look at the other 3,878.
+
+<Drawing name="counts" />
+
+It’s a good clue. Now you want a rule that turns a number of digits into a chance.
+
+## Why a straight line won’t do
+
+You could fit [a straight line](/learn/machine-learning/linear-regression). Call spam 1 and a good message 0, and draw the line that misses by the least.
+
+<Drawing name="line" />
+
+At 30 digits it says 139%, and nothing has a chance of 139%. At 10 digits it says 48%, when 9 in 10 of those are spam. A chance has to start near 0, climb somewhere in the middle, and level off before it gets to 1. A straight line can’t level off.
+
+## Every digit doubles the odds
+
+Think in <Term id="odds">odds</Term>, as you did with [the smoke alarm](/learn/maths/bayes-rule): spam on one side, good messages on the other. Say that among messages without digits there’s 1 spam for every 64 good ones. And say that every digit doubles the first number. After one digit it’s 2 to 64, which is the same as 1 to 32, and that’s how the picture writes it. Now read our message one digit at a time.
+
+<Drawing name="odds" />
+
+After six digits, 1 to 64 has become 64 to 64, which is the same as 1 to 1. That’s 50%. After eight it’s 4 to 1, and to turn odds into a chance you divide the first number by both together: 4 ÷ (4 + 1) = 80%.
+
+Twenty digits would make it 16,384 to 1. That’s very close to 100%, and it never gets there, however long you go on. So the curve levels off by itself.
+
+These two numbers aren’t made up. They’re what <Term id="logistic-regression">logistic regression</Term> finds in the 3,878 messages, rounded a little: it starts at 1 to 61, and multiplies by 1.99 for every digit. (Among the messages without digits we counted 30 spam and 2,862 good ones, which is 1 to 95. One curve has to suit all the messages at once, so it doesn’t go exactly through every dot.)
+
+## From a score to a chance
+
+How many doublings is a message away from even odds? With 8 digits it’s 2 above, and with none it’s 6 below. In general it’s digits − 6, and that *is* a straight line. So use the line for a score that can be any size, and squash the score into a chance afterwards.
+
+<Drawing name="squash" />
+
+Programs count in *e* and not in doublings. One doubling is 0.693, because *e* to the power of 0.693 [is 2](/learn/maths/logarithms). Six of them are 4.158. So our score is really 0.693 × digits − 4.158, and for this message it comes to 1.386. It’s the logarithm of the odds, and people call it a <Term id="logit">logit</Term>. The curve that does the squashing is the <Term id="sigmoid">sigmoid</Term>.
+
+<Formula
+  tex="P(\text{spam}) = \frac{1}{1 + e^{-(\class{k1}{w x} + \class{k2}{b})}}"
+  keys={["The clue x, here 8 digits, times its weight w, here 0.693. The odds are multiplied by e to the power of w for each digit.", "Where the score starts when there’s no clue at all: −4.158, which is odds of 1 to 64."]}
+/>
+
+## Finding the two numbers
+
+To find the best weight and the best start, you need to say how bad a pair of them is. Use [cross-entropy](/learn/maths/cross-entropy): how surprised is the rule by what each message turned out to be? Take ours, which got 80%.
+
+<Drawing name="cost" />
+
+If it was spam, the surprise is −ln(0.8) = 0.22. If it was a good message, the rule had only given that 20%, and it costs −ln(0.2) = 1.61. The average over all the messages is the <Term id="cross-entropy-loss">loss</Term>. Set the weight yourself, and look for the lowest one.
+
+<Knob
+  label="What does each digit do to the odds?"
+  knob="Each digit multiplies the odds by"
+  start={1}
+  stops={[
+    { at: "1.1", data: [[0, 36.1], [0.5, 37.2], [1, 38.3], [1.5, 39.4], [2, 40.6], [2.5, 41.7], [3, 42.9], [3.5, 44.1], [4, 45.2], [4.5, 46.4], [5, 47.6], [5.5, 48.8], [6, 50.0], [6.5, 51.2], [7, 52.4], [7.5, 53.6], [8, 54.8], [8.5, 55.9], [9, 57.1], [9.5, 58.3], [10, 59.4], [10.5, 60.6], [11, 61.7], [11.5, 62.8], [12, 63.9], [12.5, 65.0], [13, 66.1], [13.5, 67.1], [14, 68.2], [14.5, 69.2], [15, 70.2]], says: "Average cost 0.45. Far too flat. It gives 36% to a message without digits, and only 70% to one with 15." },
+    { at: "1.3", data: [[0, 17.2], [0.5, 19.1], [1, 21.2], [1.5, 23.5], [2, 25.9], [2.5, 28.5], [3, 31.3], [3.5, 34.2], [4, 37.2], [4.5, 40.3], [5, 43.5], [5.5, 46.7], [6, 50.0], [6.5, 53.3], [7, 56.5], [7.5, 59.7], [8, 62.8], [8.5, 65.8], [9, 68.7], [9.5, 71.5], [10, 74.1], [10.5, 76.5], [11, 78.8], [11.5, 80.9], [12, 82.8], [12.5, 84.6], [13, 86.3], [13.5, 87.7], [14, 89.1], [14.5, 90.3], [15, 91.4]], says: "Average cost 0.22. Better, but it still gives a message without digits a chance of 17%, when it’s 1%." },
+    { at: "1.6", data: [[0, 5.6], [0.5, 7.0], [1, 8.7], [1.5, 10.8], [2, 13.2], [2.5, 16.2], [3, 19.6], [3.5, 23.6], [4, 28.1], [4.5, 33.1], [5, 38.5], [5.5, 44.2], [6, 50.0], [6.5, 55.8], [7, 61.5], [7.5, 66.9], [8, 71.9], [8.5, 76.4], [9, 80.4], [9.5, 83.8], [10, 86.8], [10.5, 89.2], [11, 91.3], [11.5, 93.0], [12, 94.4], [12.5, 95.5], [13, 96.4], [13.5, 97.1], [14, 97.7], [14.5, 98.2], [15, 98.6]], says: "Average cost 0.12. Close." },
+    { at: "2", data: [[0, 1.5], [0.5, 2.2], [1, 3.0], [1.5, 4.2], [2, 5.9], [2.5, 8.1], [3, 11.1], [3.5, 15.0], [4, 20.0], [4.5, 26.1], [5, 33.3], [5.5, 41.4], [6, 50.0], [6.5, 58.6], [7, 66.7], [7.5, 73.9], [8, 80.0], [8.5, 85.0], [9, 88.9], [9.5, 91.9], [10, 94.1], [10.5, 95.8], [11, 97.0], [11.5, 97.8], [12, 98.5], [12.5, 98.9], [13, 99.2], [13.5, 99.5], [14, 99.6], [14.5, 99.7], [15, 99.8]], says: "Average cost 0.10. The lowest you can get to on this dial. Every digit doubles the odds." },
+    { at: "3", data: [[0, 0.1], [0.5, 0.2], [1, 0.4], [1.5, 0.7], [2, 1.2], [2.5, 2.1], [3, 3.6], [3.5, 6.0], [4, 10.0], [4.5, 16.1], [5, 25.0], [5.5, 36.6], [6, 50.0], [6.5, 63.4], [7, 75.0], [7.5, 83.9], [8, 90.0], [8.5, 94.0], [9, 96.4], [9.5, 97.9], [10, 98.8], [10.5, 99.3], [11, 99.6], [11.5, 99.8], [12, 99.9], [12.5, 99.9], [13, 100.0], [13.5, 100.0], [14, 100.0], [14.5, 100.0], [15, 100.0]], says: "Average cost 0.13. Now it’s too sure. When it’s wrong about a message, it pays a lot for it." },
+    { at: "8", data: [[0, 0.0], [0.5, 0.0], [1, 0.0], [1.5, 0.0], [2, 0.0], [2.5, 0.1], [3, 0.2], [3.5, 0.5], [4, 1.5], [4.5, 4.2], [5, 11.1], [5.5, 26.1], [6, 50.0], [6.5, 73.9], [7, 88.9], [7.5, 95.8], [8, 98.5], [8.5, 99.5], [9, 99.8], [9.5, 99.9], [10, 100.0], [10.5, 100.0], [11, 100.0], [11.5, 100.0], [12, 100.0], [12.5, 100.0], [13, 100.0], [13.5, 100.0], [14, 100.0], [14.5, 100.0], [15, 100.0]], says: "Average cost 0.23. Almost a step: no below 6 digits, yes above. It says yes and no to the same messages as before, and it pays more than twice as much for them." },
+  ]}
+  dots={[[0, 1], [1, 2], [2, 15], [3, 18], [4, 30], [5, 71], [6, 73], [7, 67], [8, 85], [9, 50], [10, 90], [11, 91], [12, 94], [13, 100], [14, 96], [15, 94]]}
+  x="digits in the message"
+  y="chance of spam, %"
+  from={0}
+  to={100}
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+  caption="A dot is the share of spam among the messages with that many digits. Only 8 messages had 9 of them, so that dot could have landed anywhere. We kept even odds at 6 digits, to leave one thing to turn."
+/>
+
+The computer turns both numbers at once by [going downhill](/learn/maths/going-downhill). For each message, the slope along the weight is the chance it got, minus the truth (1 for spam and 0 for good), times its digits. If ours is spam, that’s (0.8 − 1) × 8 = −1.6, so a bigger weight would make its cost smaller. A message the rule is already sure and right about gives a slope close to 0. There’s [only one valley](/learn/maths/one-valley-or-many), so it doesn’t matter where you start.
+
+## On the real messages
+
+```python file=spam.py mark=10
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+
+messages = pd.read_csv("messages.csv")
+train, test = train_test_split(
+    messages, test_size=0.25, random_state=0,
+    stratify=messages.spam)
+model = LogisticRegression().fit(train[["digits"]], train.spam)
+
+print(f"no digits: 1 to {np.exp(-model.intercept_[0]):.0f}")
+print(f"each digit: times {np.exp(model.coef_[0, 0]):.2f}")
+ours = pd.DataFrame({"digits": [8]})
+print(f"8 digits: {model.predict_proba(ours)[0, 1]:.0%}")
+right = model.predict(test[["digits"]]) == test.spam
+print(f"right on new messages: {right.mean():.1%}")
+```
+
+```output
+no digits: 1 to 61
+each digit: times 1.99
+8 digits: 80%
+right on new messages: 96.8%
+```
+
+`predict_proba` gives two chances for each message, first for “no” and then for “yes”, so the 1 in the brackets picks the second. `predict` only says yes or no, and it says yes from 50%.
+
+It gets 96.8% right on messages it has never seen. Always saying “good” would get 87.4%, so that’s the number to beat.
+
+## Two clues, one straight border
+
+A second clue gets a weight of its own. Give it the letters as well, and each digit multiplies the odds by 1.92 and each letter by 1.005. That sounds like nothing, but 100 more letters multiply them by 1.68. The rule changes its mind where the score is 0, and that place is called the <Term id="decision-boundary">decision boundary</Term>.
+
+<Drawing name="border" />
+
+It’s a straight line. With three clues it would be a flat sheet, and it never bends, however many you have. If very short and very long messages were spam and the middling ones weren’t, no weight for length could say so. You’d have to give it [a better column](/learn/machine-learning/features), such as how far the length is from the usual.
+
+With the cut at 50%, the letters don’t help. With them it gets 1,251 of the 1,293 held-back messages right, and digits alone got 1,252. (We’ll [look at them again](/learn/machine-learning/roc-curves) without a cut.)
+
+## Where it goes wrong
+
+Twice the odds isn’t twice the chance. A ninth digit takes our message from 4 to 1 to 8 to 1, and the chance only goes from 80% to 89%. When you read that something “doubles the odds”, ask what the odds were.
+
+Don’t compare raw weights, either. A letter gets a smaller one than a digit partly because a message has so many more of them. scikit-learn also puts [a fine on big weights](/learn/machine-learning/regularisation) unless you set `alpha=0`, so with several clues, put the columns on one scale first. (We didn’t here, to keep the weights readable.) The fine has its uses. If one clue split your examples perfectly, a steeper curve would always cost less, and without a fine the weight would grow for ever.
+
+Can you trust the chances? At the ends you can. On the held-back messages it gave 123 a chance above 90%, and 121 of them were spam. In the middle, less so. To the training messages with 3 to 5 digits it gave 18% on average, and 32% of them were spam. One curve with two numbers can’t follow every bend, so check it on your own data, group by group.
+
+For more than two kinds there’s a version with a score for each kind, and [softmax](/learn/deep-learning/softmax) in place of the sigmoid.
+
+So it’s right 96.8% of the time. Is what’s left spam that got through, or your friends’ messages in the bin? That one number can’t tell you.
+
+## Your turn
+
+<Try>
+A message has 3 digits. By our rule, what are the odds that it’s spam, and what’s the chance? What are they with 10 digits?
+
+<Answer>
+Three doublings turn 1 to 64 into 8 to 64, which is **1 to 8**. The chance is 1 ÷ 9 = **11%**. Ten digits are two more than eight, so 4 to 1 becomes **16 to 1**, and 16 ÷ 17 = **94%**.
+</Answer>
+</Try>
+
+<Try>
+Another rule looks at the links in an email. It starts at odds of 1 to 9, and each link multiplies them by 3. How many links bring the chance to 50%? What is it with 3 links?
+
+<Answer>
+1 to 9, then 3 to 9, then 9 to 9: **two links** make it even. A third makes it 27 to 9, which is 3 to 1, and the chance is 3 ÷ 4 = **75%**.
+</Answer>
+</Try>
+
+<Try>
+Suppose we add a clue that’s 1 if the sender is in your contacts and 0 if not, and training gives it a weight of −1.386. What does it do to the odds? What’s the chance now for our message with 8 digits?
+
+<Answer>
+The score for 8 digits was 1.386, so now it’s 0, and the odds are 1 to 1. The clue **divides the odds by 4**, because −1.386 is two halvings. The chance falls from 80% to **50%**.
+</Answer>
+</Try>

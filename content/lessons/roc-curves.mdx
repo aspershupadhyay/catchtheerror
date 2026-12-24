@@ -1,0 +1,167 @@
+export const meta = {
+  slug: "roc-curves",
+  title: "ROC curves and AUC",
+  line: "A way to compare models before anybody has picked a threshold.",
+  picture: "Ten messages in order, and a staircase drawn from them. Every spam is a step up and every good message is a step to the right.",
+  words: ["roc-curve", "threshold", "recall", "false-positive-rate", "auc", "precision-recall-curve"],
+  seo: "ROC curve and AUC explained, drawn by hand",
+  description: "Draw a ROC curve by hand from ten messages, see why its area is a count of pairs, compare three real spam filters, and learn when the curve flatters.",
+  question: "What do a ROC curve and AUC tell you?",
+  answer:
+    "A ROC curve shows, for every threshold at once, how many of the things you’re looking for a model finds and how many false alarms it gives. AUC is the area under it. It’s the chance that the model gives a random yes a higher score than a random no, so 1 is perfect and 0.5 is a coin toss.",
+  learn: [
+    "draw a ROC curve from a short list",
+    "work out an AUC by counting pairs",
+    "say when to use a precision-recall curve instead",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sky", title: "Up and across", kicker: "every threshold at once" },
+};
+
+A **ROC curve** shows every threshold of a yes-or-no model in one line: how much it finds, and what it costs in false alarms. The area under the line is called the **AUC**, and it’s the most quoted single number for models of this kind.
+
+With them you can compare two filters before anybody has [picked a threshold](/learn/machine-learning/picking-a-threshold). You can also see through a number like “0.98”, which can belong to a filter that nobody would want.
+
+## Up for spam, across for good
+
+Take the same ten messages as last time, in order of their chance of spam: 95, 90, 75, 70, 60, 40, 30, 20, 10 and 5%. The first, second, fourth and seventh really are spam. Start in the bottom left corner of some squared paper and go down the list. For each spam, draw one step up. For each good message, draw one step to the right.
+
+<Drawing name="hero" />
+
+You’ve drawn a <Term id="roc-curve">ROC curve</Term>. (The letters stand for *receiver operating characteristic*. It’s a name from the days of radar, and it won’t help you.)
+
+Every spot on the staircase is a <Term id="threshold">threshold</Term>. Stop after two messages, which is a threshold of 80%, and you’re 2 up and none across. Stop after five, and you’re 3 up and 2 across.
+
+<Drawing name="points" />
+
+So that lists of any length can be compared, both sides are written as shares. Up the side goes the share of the spam you’ve caught, and that’s <Term id="recall">recall</Term>. Along the bottom goes the share of the good messages you’ve lost, called the <Term id="false-positive-rate">false positive rate</Term>. After five messages that’s 3 ÷ 4 = 75% up and 2 ÷ 6 = 33% across.
+
+## What the shape says
+
+<Drawing name="three" />
+
+A perfect filter has all the spam at the top of its list, so the line goes straight up and then straight across. If a filter knows nothing, spam and good messages turn up in any old order, and the line wanders from corner to corner. A line *below* that one means the filter has it backwards. Swap its yes and no, and it’s a useful filter.
+
+So the more area there is under the line, the better the order. That’s the <Term id="auc">AUC</Term>, short for *area under the curve*. The whole sheet counts as 1, and a coin toss gets 0.5.
+
+## The area is a count of pairs
+
+Our sheet is 6 squares wide and 4 high. Give each spam a row and each good message a column, and every square is one spam against one good message. Colour it if the spam got the higher chance.
+
+<Drawing name="pairs" />
+
+The coloured squares are just the ones under the staircase, 20 out of 24, so the AUC is 0.83. That gives you a plain way to say it. Pick a spam and a good message at random, and 83 times in 100 the filter gives the spam the higher chance. (If two get the same chance, it counts as half a square.)
+
+```python file=pairs.py mark=8
+from sklearn.metrics import roc_auc_score
+
+chances = [0.95, 0.90, 0.75, 0.70, 0.60,
+           0.40, 0.30, 0.20, 0.10, 0.05]
+is_spam = [1, 1, 0, 1, 0, 0, 1, 0, 0, 0]
+spam = [c for c, s in zip(chances, is_spam) if s == 1]
+good = [c for c, s in zip(chances, is_spam) if s == 0]
+wins = sum(a > b for a in spam for b in good)
+pairs = len(spam) * len(good)
+print(wins, "of", pairs, "is", round(wins / pairs, 3))
+auc = roc_auc_score(is_spam, chances)
+print("scikit-learn says", round(auc, 3))
+```
+
+```output
+20 of 24 is 0.833
+scikit-learn says 0.833
+```
+
+## Three real filters
+
+When we built [the first filter](/learn/machine-learning/logistic-regression), it looked at digits only. Then we gave it the length of the message too, and at a threshold of 50% it did no better: 1,251 right, against 1,252. Here are both of them on the 1,293 messages we held back, and a third, also a logistic regression, that reads [the words](/lessons/messages.csv).
+
+<LineChart
+  label="Three filters, at every threshold"
+  series={[
+    { name: "the words, AUC 0.984", data: [[0, 66.9], [0.1, 76.7], [0.3, 84], [0.5, 84.7], [1, 89.6], [1.5, 91.4], [2, 91.4], [3, 92.6], [4, 94.5], [5, 94.5], [7, 95.7], [10, 96.3], [12, 96.3], [15, 96.9], [20, 96.9]] },
+    { name: "letters and digits, 0.978", data: [[0, 71.2], [0.1, 71.2], [0.3, 74.2], [0.5, 75.5], [1, 84], [1.5, 87.1], [2, 87.1], [3, 89.6], [4, 92.6], [5, 92.6], [7, 92.6], [10, 93.9], [12, 93.9], [15, 93.9], [20, 94.5]] },
+    { name: "digits, 0.963", data: [[0, 66.9], [0.1, 71.2], [0.3, 74.2], [0.5, 75.5], [1, 81], [1.5, 85.9], [2, 85.9], [3, 89.6], [4, 89.6], [5, 89.6], [7, 92.6], [10, 92.6], [12, 92.6], [15, 92.6], [20, 94.5]] },
+  ]}
+  x="good messages lost, %"
+  y="spam caught, %"
+  from={60}
+  to={100}
+  caption="Only the left fifth is shown. Nobody would throw away more than 20% of their good messages."
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+/>
+
+The length does help. 950 of these messages have no digits in them, and 9 of those are spam. To the first filter they all look the same. The second can at least put the longer ones first. None of the 950 gets a chance above 9%, so a score at the threshold of 50% couldn’t show it.
+
+When two lines cross, the area can mislead you.
+
+<Drawing name="cross" />
+
+These two have the same AUC. But on your phone you’d only ever use the left edge, where hardly any good messages are lost, and there A is better. So look at the lines, and not only at the number.
+
+## When spam is rare, it flatters
+
+Both sides of a ROC curve are shares of one kind of message. So it doesn’t matter to the curve how rare the spam is, and to you it matters a great deal. Take a spot on the curve where 90% of the spam is caught and 3% of the good messages are lost.
+
+<Drawing name="rare" />
+
+If there are 7 good messages to each spam, that may be good enough: 4 in 5 of the messages in the junk folder are spam. If there are 1,000, then 3% of the good messages is a flood, and 97 out of 100 things in the junk folder don’t belong there. The curve is the same, and so is the AUC.
+
+When what you’re looking for is rare, draw a <Term id="precision-recall-curve">precision-recall curve</Term>. It puts [precision](/learn/machine-learning/precision-and-recall) up the side, and precision does notice. We kept the filter with letters and digits, and counted each good message many times over to make the spam rarer.
+
+<LineChart
+  label="The same filter, with rarer and rarer spam"
+  series={[
+    { name: "1 in 8 is spam", data: [[10, 100], [30, 100], [50, 100], [60, 100], [70, 100], [72, 98.4], [74, 97.6], [76, 95.5], [78, 95.5], [80, 93], [82, 92.6], [84, 92.6], [86, 90.4], [88, 84.7], [90, 79.9], [92, 78.5], [94, 46.5], [96, 36.4], [98, 34], [100, 17.3]] },
+    { name: "1 in 100", data: [[10, 100], [30, 100], [50, 100], [60, 100], [70, 100], [72, 80.8], [74, 73.9], [76, 59.9], [78, 59.9], [80, 48], [82, 46.6], [84, 46.6], [86, 39.9], [88, 27.9], [90, 21.8], [92, 20.4], [94, 5.7], [96, 3.9], [98, 3.5], [100, 1.4]] },
+    { name: "1 in 1,000", data: [[10, 100], [30, 100], [50, 100], [60, 100], [70, 100], [72, 29.4], [74, 21.9], [76, 12.9], [78, 12.9], [80, 8.4], [82, 8], [84, 8], [86, 6.2], [88, 3.7], [90, 2.7], [92, 2.5], [94, 0.6], [96, 0.4], [98, 0.4], [100, 0.1]] },
+  ]}
+  x="spam caught, %"
+  y="precision, %"
+  from={0}
+  to={100}
+  caption="The AUC is 0.978 for all three. Up to 70% of the spam, it makes no mistakes on these messages. After that, precision depends on how rare the spam is."
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+/>
+
+The area under this kind of curve is called *average precision*. Here it goes from 0.94 to 0.82 to 0.73. A filter that knows nothing gets about the share of spam, so 0.126 or 0.01 or 0.001, and not a comfortable 0.5.
+
+## Where it goes wrong
+
+AUC only looks at the order. Divide every chance by ten, and it stays the same, though the chances are now nonsense. So it can’t tell you if 80% means 80%, and you still have to pick a threshold afterwards.
+
+A common slip in code is to hand over the answers instead of the chances. `roc_auc_score(test.spam, model.predict(…))` runs without a word and gives 0.90 for the digits filter, when the true figure is 0.963. It needs the second column of `predict_proba`.
+
+And AUC averages over thresholds you’d never use. Half of the sheet belongs to thresholds that lose more than half of your good messages. Two models whose AUCs differ by 0.002 may be far apart at the left edge, where you need them, or the difference [may be luck](/learn/maths/confidence-intervals).
+
+By AUC the filter that reads words came out on top, without knowing how many digits there were. (The lead over letters and digits is small enough to be luck.) How do you learn from words, when all you can do is count them?
+
+## Your turn
+
+<Try>
+A filter puts six messages in this order: spam, good, spam, spam, good, good. Draw the staircase. What’s the AUC?
+
+<Answer>
+Up, right, up, up, right, right, on a sheet of 3 by 3. The first spam comes before all 3 good messages, and the other two spam come before 2 each. That’s 3 + 2 + 2 = 7 of 9 pairs, so **0.78**.
+</Answer>
+</Try>
+
+<Try>
+Somebody halves every chance that a filter gives. What happens to its AUC? What happens to the junk folder if the threshold stays at 60%?
+
+<Answer>
+The order is the same, so **the AUC doesn’t change**. But no chance is above 50% now, so **nothing** goes in the junk folder. They’d have to halve the threshold too.
+</Answer>
+</Try>
+
+<Try>
+A company sells a detector for stolen cards with an AUC of 0.98. At its best threshold it catches 80% of the stolen ones and stops 1% of honest payments. 1 payment in 1,000 is made with a stolen card. Out of 100,000 payments, how many does it stop, and how many of those are really stolen?
+
+<Answer>
+100 are stolen, and it stops 80 of them. It also stops 1% of the other 99,900, which is 999. So it stops **1,079** payments, and 80 of those are stolen: about **7 in 100**. Ask them for the precision.
+</Answer>
+</Try>

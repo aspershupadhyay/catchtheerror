@@ -1,0 +1,198 @@
+export const meta = {
+  slug: "picking-a-threshold",
+  title: "Picking a threshold",
+  line: "The chance at which a maybe becomes a yes is yours to choose.",
+  picture: "Ten messages in order of their chance of spam. A line at 50% loses two good messages and lets one spam in. A line at 80% loses none and lets two in.",
+  words: ["threshold", "expected-value", "validation-set", "calibrated"],
+  seo: "How to choose a classification threshold (not just 0.5)",
+  description: "Why 50% is only a default, how to turn the price of each mistake into a threshold, where to test it, and how to check that 80% really means 80%.",
+  question: "How do you choose the threshold for a classifier?",
+  answer:
+    "Put a price on each kind of mistake. If a false alarm costs 4 and a miss costs 1, say yes from a chance of 4 ÷ (4 + 1) = 80%. That works when the model’s chances can be trusted. If you aren’t sure they can, try many thresholds on validation data and take the one with the lowest total cost.",
+  learn: [
+    "turn the prices of two mistakes into a threshold",
+    "choose one on validation data without fooling yourself",
+    "check whether a model’s 80% means 80%",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "rose", title: "Where’s the line?", kicker: "50% is only a default" },
+};
+
+A **threshold** is the chance at which a maybe becomes a yes. At or above it, the message goes in the junk folder. Below it, it stays.
+
+If you don’t say anything, most programs use 50%, and nobody chose that with your problem in mind. Moving it is free. It needs no new data and no new training, and it can save you more than a better model would.
+
+## Ten messages in order
+
+A filter has given ten messages a chance of being spam. (We made them up.) Four of them really are spam: the first, the second, the fourth and the seventh. Put them in order and draw a line. That’s the <Term id="threshold">threshold</Term>, and everything to the left of it goes in the junk folder.
+
+<Drawing name="hero" />
+
+With the line at 50%, two good messages are lost and one spam gets in. With the line at 80%, no good message is lost and two spam get in. Which is better? If you only count mistakes, it’s 3 against 2. But the mistakes aren’t the same size.
+
+## Put a price on each mistake
+
+How many adverts would you delete to save one message from a friend? Say 4. Then a lost good message costs 4, and a spam in the inbox costs 1. The line at 50% costs 2 × 4 + 1 = 9, and the line at 80% costs 2. Try every place where the line could go.
+
+<Drawing name="bills" />
+
+Two messages in the junk folder is the cheapest, and that’s a line anywhere between 75% and 90%.
+
+The 4 is your decision, and the filter can’t make it for you. It’s worth the trouble all the same. A rough price that you’ve thought about is better than 50%, because 50% has a price in it too: it says that both mistakes are equally bad.
+
+## The sum that gives the threshold
+
+You can get the threshold straight from the prices. Take one message with a chance of 75%. Bin it (put it in the junk folder), and in 25 cases out of 100 you’ve lost a good one, so on average that costs 0.25 × 4 = 1. Leave it, and in 75 cases out of 100 you’ve let spam in: 0.75 × 1 = 0.75. Leaving it is cheaper. These are <Term id="expected-value">expected values</Term>, [what it costs on average](/learn/maths/expected-value).
+
+<Drawing name="lines" />
+
+The higher the chance, the less it costs to bin the message and the more it costs to leave it. The two are equal where 4 × (1 − chance) = 1 × chance, and that’s at a chance of 4 ÷ 5 = 80%.
+
+<Formula
+  tex="\text{threshold} = \frac{\class{k1}{\text{false alarm}}}{\class{k1}{\text{false alarm}} + \class{k2}{\text{miss}}} = \frac{4}{4 + 1} = 80\%"
+  keys={["What a false alarm costs: a good message in the junk folder, 4.", "What a miss costs: a spam in the inbox, 1."]}
+/>
+
+Only the ratio matters, so it’s all the same whether you count in adverts, minutes or money. When both mistakes cost the same you get 50%. When a miss costs more, as with an illness, the threshold drops below 50%: to 20% if it costs four times as much, and lower still the more it costs.
+
+## Try it on messages it hasn’t seen
+
+The sum trusts the filter’s chances completely. So check it against real messages, and not the ones the filter learned from, because on those it looks better than it is. You need [a third pile](/learn/machine-learning/training-and-test-data), the <Term id="validation-set">validation set</Term>.
+
+<Drawing name="piles" />
+
+Here’s the bill on the 970 [real messages](/lessons/messages.csv) in that pile, 123 of them spam, for every threshold. Change the price, and watch where the line is lowest.
+
+<Knob
+  label="What the mistakes cost, at every threshold"
+  knob="One lost message is as bad as"
+  start={1}
+  stops={[
+    { at: "1 spam", data: [[2, 231], [3, 112], [4, 78], [5, 68], [7, 54], [10, 42], [15, 35], [20, 36], [25, 36], [30, 38], [35, 40], [40, 39], [45, 39], [50, 37], [55, 37], [60, 39], [65, 40], [70, 41], [75, 40], [80, 40], [85, 41], [90, 43], [95, 49], [97, 51], [99, 56]], says: "The sum says 50%. Anywhere from 15 to 60% costs between 35 and 40." },
+    { at: "4 spam", data: [[2, 909], [3, 421], [4, 285], [5, 233], [7, 168], [10, 114], [15, 71], [20, 60], [25, 60], [30, 62], [35, 61], [40, 57], [45, 57], [50, 46], [55, 46], [60, 48], [65, 46], [70, 47], [75, 43], [80, 43], [85, 44], [90, 46], [95, 52], [97, 54], [99, 59]], says: "The sum says 80%, and that’s where the bill is lowest, at 43. At 20% it’s 60." },
+    { at: "10 spam", data: [[2, 2265], [3, 1039], [4, 699], [5, 563], [7, 396], [10, 258], [15, 143], [20, 108], [25, 108], [30, 110], [35, 103], [40, 93], [45, 93], [50, 64], [55, 64], [60, 66], [65, 58], [70, 59], [75, 49], [80, 49], [85, 50], [90, 52], [95, 58], [97, 60], [99, 65]], says: "The sum says 91%. Every good message in the junk folder now adds 10, so a low threshold is very expensive. From 75 to 90% the bill is 49 to 52." },
+    { at: "50 spam", data: [[2, 11305], [3, 5159], [4, 3459], [5, 2763], [7, 1916], [10, 1218], [15, 623], [20, 428], [25, 428], [30, 430], [35, 383], [40, 333], [45, 333], [50, 184], [55, 184], [60, 186], [65, 138], [70, 139], [75, 89], [80, 89], [85, 90], [90, 92], [95, 98], [97, 100], [99, 105]], says: "The sum says 98%. But the one good message still lost at 80% is lost at 98% too, so going further right only lets more spam in." },
+  ]}
+  x="threshold, %"
+  y="the bill for 970 messages"
+  from={0}
+  to={300}
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+  caption="A logistic regression that looks at letters and digits. The more a lost message costs, the further right the lowest point goes, up to about 80%. After that there’s only one good message left to lose."
+/>
+
+```python file=bill.py mark=21
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+messages = pd.read_csv("messages.csv")
+rest, test = train_test_split(
+    messages, test_size=0.25, random_state=0,
+    stratify=messages.spam)
+train, check = train_test_split(
+    rest, test_size=0.25, random_state=0, stratify=rest.spam)
+columns = ["letters", "digits"]
+model = make_pipeline(StandardScaler(), LogisticRegression())
+model.fit(train[columns], train.spam)
+
+def bill(pile, threshold):
+    chance = model.predict_proba(pile[columns])[:, 1]
+    lost = ((chance >= threshold) & (pile.spam == 0)).sum()
+    let_in = ((chance < threshold) & (pile.spam == 1)).sum()
+    return 4 * lost + let_in
+
+for threshold in [0.2, 0.5, 0.6, 0.7, 0.8, 0.9]:
+    print(f"{threshold:.0%}: {bill(check, threshold)}")
+print("test at 50% and 80%:", bill(test, 0.5), bill(test, 0.8))
+```
+
+```output
+20%: 60
+50%: 46
+60%: 48
+70%: 47
+80%: 43
+90%: 46
+test at 50% and 80%: 70 60
+```
+
+The lowest is at 80%, just where the sum said. Don’t read too much into that. From 50 to 90% the bills are within 5 of each other, and one lost message is 4, so with so few mistakes to count, the exact spot is mostly luck. Use the validation set to see that the sum isn’t far wrong, and if the two disagree by a little, trust the sum.
+
+On the test pile 80% costs 60, and 50% would have cost 70. (At work you’d open that pile once. We use the same 1,293 messages all through this part, so that you can compare the lessons.)
+
+## When 80% means 80%
+
+All this rests on one thing. When the filter says 80%, it should be spam 8 times in 10. Then it’s <Term id="calibrated">calibrated</Term>, like [the honest forecaster](/learn/maths/probability). Check it in the same way: collect the messages that all got about the same chance, and count.
+
+<Drawing name="tens" />
+
+Here are two filters that read the words in all 5,171 messages. Each message was judged by a filter that hadn’t seen it.
+
+<LineChart
+  label="What two filters said, and how often it was spam"
+  series={[
+    { name: "naive Bayes", data: [[1.1, 1.2], [15.3, 2.8], [38.5, 22.8], [60.4, 40.7], [83.3, 66.1], [99.2, 96.6]] },
+    { name: "logistic regression", data: [[1.4, 1.1], [17.4, 17.8], [38.6, 43.3], [60.5, 65.3], [81.6, 92], [98.5, 98.6]] },
+    { name: "a perfect forecaster", data: [[0, 0], [100, 100]] },
+  ]}
+  x="the chance it gave, %"
+  y="how often it was spam, %"
+  from={0}
+  to={100}
+  note={{ at: 60, text: "Said 60%, and it was 41%" }}
+  caption="Messages sorted into six groups by the chance they got. Below the straight line, a filter is too sure."
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+/>
+
+Logistic regression stays much closer to the line, and where it’s off, it isn’t sure enough. The other one, [naive Bayes](/learn/machine-learning/naive-bayes), is too sure of itself. When it said about 60%, on 54 messages, it was spam 41% of the time. Use a threshold of 80% on both, and naive Bayes bins 31 good messages where logistic regression bins 7.
+
+You can put that right without touching the filter. Learn a second, small curve on the validation set that turns what it said into what really happened. In scikit-learn it’s `CalibratedClassifierCV`, with your trained filter wrapped in `FrozenEstimator`. Or skip the sum, and choose the threshold on the validation set by its bill alone.
+
+## Two lines instead of one
+
+You don’t have to decide everything with a yes or a no.
+
+<Drawing name="zones" />
+
+The filter handles the messages it’s sure about, and somebody looks at the rest. Sometimes the lines come from how many people you have. If your team can check 20 payments a day, show them the 20 with the highest chance, and never mind the threshold.
+
+## Where it goes wrong
+
+Don’t pick the threshold on the test pile. You’d be choosing the one that happened to suit those messages, and your last mark would come out too good.
+
+A threshold also goes stale. If the spammers change their habits, or the filter is trained again, 80% may mean something else. Check it [on fresh messages](/learn/mlops/monitoring-a-model) every so often. And if somebody has balanced the training data by adding more spam than there really is, all the chances come out too high, so the sum no longer works. That’s in [Class imbalance](/learn/machine-learning/rare-cases).
+
+Every number so far belongs to one threshold. Say you have two filters and haven’t decided on a threshold for either. Can you tell which is better?
+
+## Your turn
+
+<Try>
+For a first test for an illness, a false alarm costs 1 and a miss costs 9. What should the threshold be?
+
+<Answer>
+1 ÷ (1 + 9) = **10%**. Anybody with a chance of 10% or more should have the second test.
+</Answer>
+</Try>
+
+<Try>
+Take the ten messages again: 95, 90, 75, 70, 60, 40, 30, 20, 10 and 5%, and the first, second, fourth and seventh are the ones to find. This time a miss costs 3 and a false alarm costs 1. What does the sum say? What does it cost there, and what would 50% cost?
+
+<Answer>
+The sum says 1 ÷ (1 + 3) = **25%**, so the first seven get a yes. All four are found, with 3 false alarms, and the bill is **3**. At 50% the first five get a yes: 2 false alarms and 1 miss, which is 2 + 3 = **5**.
+</Answer>
+</Try>
+
+<Try>
+A filter said about 90% for 200 messages, and 150 of them were spam. Is it calibrated? You’ve worked out that you want to bin messages from a chance of 80%. What will happen to the ones it gives 90%?
+
+<Answer>
+150 ÷ 200 = 75%, so **no**, it’s too sure. The sum says to leave a message alone when its real chance is 75%, but the filter will **bin** these, because it says 90%. On average each one costs 0.25 × 4 = 1, when leaving it would cost 0.75.
+</Answer>
+</Try>

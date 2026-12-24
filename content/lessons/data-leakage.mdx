@@ -1,0 +1,183 @@
+export const meta = {
+  slug: "data-leakage",
+  title: "Data leakage",
+  line: "When a model gets to see something it won’t have on the day you use it.",
+  picture: "A line of time with the moment you need the answer marked on it. The forecast comes before it and is fine to use. The takings come after it, a leak.",
+  words: ["data-leakage", "feature-selection", "pipeline", "shortcut-learning"],
+  seo: "Data leakage in machine learning: examples and fixes",
+  description: "A perfect score is usually a bad sign. See how the answer slips into a model’s columns, rows and preparation, how to find it, and how a pipeline helps.",
+  question: "What is data leakage in machine learning?",
+  answer:
+    "A model leaks when it learns or is scored with something it won’t have in real use: a column that’s filled in after the event, a near copy of a hidden example, or numbers worked out from the whole file before it was split. The score looks wonderful and doesn’t last. For every column, ask when you’ll know it.",
+  learn: [
+    "spot a column that gives the answer away",
+    "split first, and prepare the data inside a Pipeline",
+    "check a score that looks too good",
+  ],
+  template: "case",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "rose", title: "Too good to be true", kicker: "data leakage" },
+};
+
+**Data leakage** is when a model gets to see something it won’t have on the day you use it. It might be the answer itself, a clue to it, or a near copy of an example it’s being tested on.
+
+It’s a nasty mistake because it looks like success. The score goes up, everybody’s pleased, and it’s only months later, with the model in use, that somebody notices it can’t do the job. You’ll learn where leaks get in, how to find one, and a habit that stops one whole kind of them.
+
+## The perfect model
+
+Here’s a page from the notebook at your bike stand. (It’s made up. Hiring a bike costs 3.)
+
+<Drawing name="notebook" />
+
+Give a model the weekday, the forecast and the takings, and it soon finds out that the bikes are the takings divided by 3. It’s right about every day it has seen. It’s right about [every hidden day](/learn/machine-learning/training-and-test-data) as well, because the hidden rows have the takings in them too.
+
+Then comes the evening when you want to know how many bikes to get ready for tomorrow. What are tomorrow’s takings?
+
+## When will you know it
+
+This is <Term id="data-leakage">data leakage</Term>, and splitting the data didn’t catch it. What catches it is one question for every column: **will I know this at the moment I need the answer?**
+
+<Drawing name="hero" />
+
+A table doesn’t show you that moment. One row holds things from the evening before next to things from the evening after, and they look alike. In [the real file](/lessons/bikes.csv) (H. Fanaee-T, UCI, CC BY 4.0), hires are the sum of two other columns: `members`, who have a membership, and `casual`, everybody else.
+
+```python file=perfect.py mark=6,9
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+days = pd.read_csv("bikes.csv")
+days["day"] = range(len(days))
+for leak in [["casual", "members"], ["members"], ["casual"], []]:
+    usual = ["temp", "humidity", "wind", "day", "holiday"]
+    words = pd.get_dummies(days[["season", "weekday", "weather"]])
+    table = days[usual + leak].join(words)
+    model = LinearRegression().fit(table[:584], days.hires[:584])
+    misses = days.hires[584:] - model.predict(table[584:])
+    print(f"{misses.abs().mean():5.0f}", "with", leak)
+```
+
+```output
+    0 with ['casual', 'members']
+  278 with ['members']
+  776 with ['casual']
+ 1009 with []
+```
+
+With both columns the model is never out by a single hire. With one of them it isn’t perfect, only better than it should be, and that’s how leaks usually look at work. (The weather columns aren’t innocent either. We come back to them at the end.)
+
+They’re often columns that get filled in afterwards. A model is meant to say which patients have pneumonia, and one column says who was given antibiotics. Another is meant to say which customers will leave, and one column gives the reason for their last call. Both were written down once somebody already knew.
+
+## An average that looks ahead
+
+Leaks can be quieter than that. Somebody thinks that a busy week makes a busy day, and adds the average hires of the week round each day. Tested on the last 147 days as usual, [a forest](/learn/machine-learning/random-forests) goes from being out by 824 to being out by 681.
+
+<Drawing name="week" />
+
+That average has the answer in it, and the three days after it. Take the seven days before instead, which you really would know, and most of the gain is gone. (On 300 earlier days it went the same way: 811 with neither, 679 with the leak and 789 with the honest average.) In pandas it’s the difference between `rolling(7, center=True)` and `shift(1).rolling(7)`.
+
+## Rows that know each other
+
+A leak can get in through the rows as well. If the same patient has scans in both piles, the model only has to recognise the patient.
+
+<Drawing name="patients" />
+
+If a row is in the file twice, one copy may be hidden and the other one learned. And you’ve seen [what days do to each other](/learn/machine-learning/cross-validation). On the last 147 days, a forest that had learned from days on both sides was out by 632, and one that only knew the days before by 824. Things that belong together go in the same pile.
+
+## Dice that predict the future
+
+The last way in is hard to believe until you’ve seen it. Take 100 people, and toss a coin for each: that’s the answer. Give every person 5,000 columns of random numbers, as if you’d rolled dice for them. There’s nothing to learn here, so any honest score is about 50%.
+
+But 5,000 columns are a lot, so first you keep the 20 that go best with the answer. That’s called <Term id="feature-selection">feature selection</Term>. Here are all 5,000, by how closely each goes with the coin. The ones you keep come from the two ends.
+
+<Drawing name="dice" />
+
+Now do cross-validation with those 20, and then do it again with the picking inside each turn.
+
+```python file=dice.py mark=11,13
+import numpy as np
+from sklearn.feature_selection import SelectKBest
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+
+rng = np.random.default_rng(0)
+columns = rng.normal(size=(100, 5000))
+coin = rng.integers(0, 2, 100)
+
+best = SelectKBest(k=20).fit_transform(columns, coin)
+first = cross_val_score(LogisticRegression(), best, coin)
+steps = make_pipeline(SelectKBest(k=20), LogisticRegression())
+inside = cross_val_score(steps, columns, coin)
+print(f"picked first, then split: {first.mean():.0%}")
+print(f"split first, then picked: {inside.mean():.0%}")
+```
+
+```output
+picked first, then split: 85%
+split first, then picked: 48%
+```
+
+85% on the toss of a coin. (Over 30 runs it’s 87% on average, and 50% the honest way.) Among 5,000 columns, some go with the answers by luck. The 20 luckiest were picked with all 100 answers on view, including the ones that were hidden afterwards.
+
+<Drawing name="order" />
+
+Anything that looks at the whole file can do this, and usually it’s less dramatic. When we put the bike columns [on one scale](/learn/machine-learning/features) before cutting the folds and not inside them, it made no difference that we could measure. But you can’t tell beforehand which kind you have, and doing it right costs nothing.
+
+## A pipeline as a habit
+
+`make_pipeline` ties the steps together, so that scikit-learn treats them as one model. When it’s trained, every step learns from the training rows only. When it’s used, every step does the same again to the new rows. Put the scaling, the filling of gaps and the picking of columns in a <Term id="pipeline">pipeline</Term>, give the whole thing to `cross_val_score`, and this kind of leak can’t happen.
+
+The other kinds still can. A pipeline has no idea when a column was filled in, or that two rows are the same person.
+
+## How to find a leak
+
+Start by being suspicious. If experts get 80% and your model gets 99%, look for the leak before you celebrate. Then train a small model on each column alone.
+
+<Drawing name="alone" />
+
+If one column does nearly all the work, find the person who fills it in, and ask when they do it. But this only finds the loud ones. `casual` is a leak as well, and it looks quite ordinary. So ask when you’ll know it about every column.
+
+The surest test takes patience. Write down the model’s answers *before* anybody knows the truth, and mark them when the truth comes in. A model can’t have seen what hasn’t happened.
+
+## Where AI uses it
+
+A model that looks for skin cancer in photos can end up looking for a ruler, because doctors lay one beside the spots that worry them. That’s <Term id="shortcut-learning">shortcut learning</Term>, and it’s a leak in the shape of a picture. And [language models](/learn/llms/benchmark-contamination) may have read the test they’re being scored on.
+
+## Where it goes wrong
+
+Tables get overwritten. Today’s customer list has today’s address and today’s number of complaints, and not what it said on the day you’d have asked. Get the values as they were then, or your model learns from the future.
+
+Don’t throw out every strong column, either. If you really know it in time, it isn’t a leak, however well it does.
+
+And we have to own up to one. The file has the temperature as it turned out, and the evening before you only have a forecast. When we made the temperature wrong by about 3 degrees, as a poor forecast might be, the forest went from 824 to 905, and that was with the real rain, wind and humidity still in there. So our scores on the bikes are all too kind.
+
+Now the model only sees what it should. But are the numbers it sees true?
+
+## Your turn
+
+<Try>
+At breakfast you want to know if your train will be late this evening. Which of these can the model have: the weekday, yesterday’s delay, the number of complaints today, the weather forecast, the time the train really left?
+
+<Answer>
+**The weekday, yesterday’s delay and the forecast.** At breakfast nobody has complained about this evening yet, and the train hasn’t left.
+</Answer>
+</Try>
+
+<Try>
+A model says which customers will leave next month, and it’s right 99% of the time. A tree with one column, `discount_offered`, gets 97%. The discount is offered to people who ring up to cancel. What has happened, and what do you do?
+
+<Answer>
+The column is filled in **after** the customer has decided, so it’s a leak: the model finds people who have already said they’re leaving. **Take it out**, look at each other column in the same way, and expect a much lower score that you can believe.
+</Answer>
+</Try>
+
+<Try>
+You have 2,000 photos of 100 patients. Somebody works out the average brightness of all the photos and takes it off each one, splits the photos at random, and trains a model. Find two leaks. Which is worse, and how would you do it?
+
+<Answer>
+The **average** was worked out with the hidden photos in it, and photos of **the same patient** are in both piles. The second is worse, because the model can recognise people, while one average over 2,000 photos hardly changes. Split **by patient** first, and then work out the average **from the training photos only**.
+</Answer>
+</Try>

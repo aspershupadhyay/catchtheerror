@@ -1,0 +1,193 @@
+export const meta = {
+  slug: "nearest-neighbours",
+  title: "Nearest neighbours",
+  line: "To answer for something new, find the most similar cases you know and let them vote.",
+  picture: "Five known birds and a new one on a map of weight and flipper length. A ring holds the three nearest: two Gentoos and an Adélie, so it’s a Gentoo.",
+  words: ["nearest-neighbour", "k-nearest-neighbours", "hyperparameter", "vector-database", "curse-of-dimensionality"],
+  seo: "K-nearest neighbours (KNN) explained with penguins",
+  description: "Name a penguin by asking the birds most like it. Work it out by hand, see one scale turn 80% into 99%, choose k, and learn what it costs with many rows.",
+  question: "How does k-nearest neighbours work?",
+  answer:
+    "It keeps all the examples. For something new, it measures how far away each example is, takes the k nearest, and gives the answer most of them have. For a number, it takes their average. Put every column on one scale first, or the one with the biggest numbers decides everything.",
+  learn: [
+    "name a new case by hand from its three nearest neighbours",
+    "explain why columns need one scale before you measure distances",
+    "choose how many neighbours vote, and say what the method costs",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "rose", title: "Neighbours", kicker: "ask who’s most alike" },
+};
+
+**Nearest neighbours** answers for something new by finding the most similar cases it knows and letting them vote. To name a penguin, it looks up the few birds most like it, and gives the name that most of them have.
+
+There’s nothing to train, and you can explain any answer by pointing at the birds it came from. The same idea finds you a song like the one you’re playing, and the right page when you search by meaning. It also goes wrong in a way that gives no warning, and you’ll see that first.
+
+## Five birds and a new one
+
+You’ve met a model with [a memory](/learn/machine-learning/training-and-test-data), which copied the one bird most like the new one: its <Term id="nearest-neighbour">nearest neighbour</Term>. It learned too much from one odd bird. So ask the three nearest and take a vote.
+
+Five birds have names, and a new one comes in with a flipper of 215 millimetres and a weight of 4,200 grams. (We’ve made up all six.) It’s a Gentoo, a light one, but the model doesn’t know that.
+
+How alike are two birds? Treat each bird’s numbers as a place, and measure [the straight line](/learn/maths/vector-norms) between two places: take one from the other, square, add up, and take the square root. The first Adélie is 28 millimetres and 0 grams away from the new bird, so its distance is 28. The first Gentoo has the same flipper and is 800 grams heavier, so its distance is 800.
+
+<Drawing name="raw" />
+
+The three nearest are all Adélies, so the vote goes to Adélie, and it’s wrong. A flipper 28 millimetres longer is a big difference between two birds, and 400 grams isn’t. But the sum treats a millimetre and a gram as if they were the same thing, and the grams are nearly always the bigger number.
+
+## On one scale
+
+You know the cure from [Features](/learn/machine-learning/features). Measure each column in steps of its own spread: 14 millimetres for a flipper and 800 grams for a weight. Now the first Adélie is 28 ÷ 14 = 2 steps away, and the first Gentoo 800 ÷ 800 = 1.
+
+<DataTable
+  cols={["Bird", "Flipper, mm", "Weight, g", "Distance as it stands", "Distance in steps"]}
+  rows={[
+    ["Adélie", "187", "4,200", "28", "2"],
+    ["Adélie", "187", "3,800", "401", "2.1"],
+    ["Adélie", "194", "4,600", "401", "1.6"],
+    ["Gentoo", "215", "5,000", "800", "1"],
+    ["Gentoo", "229", "5,000", "800", "1.4"]
+  ]}
+  caption="From the new bird, 215 mm and 4,200 g, to each of the others. The last bird is 1 step away on both, so √(1 + 1) = 1.4."
+/>
+
+<Drawing name="hero" />
+
+It’s the same map with the flippers stretched to count as much as the weights, and now two of the three nearest are Gentoos. This is <Term id="k-nearest-neighbours">k-nearest neighbours</Term>, or KNN for short, where k is how many get a vote. Here k is 3.
+
+## The same mistake on 333 real birds
+
+Give it all four measurements of [the real birds](/lessons/penguins.csv), and let five neighbours vote. `cross_val_score` cuts the birds into ten piles, hides each pile once, and gives you ten scores. ([Cross-validation](/learn/machine-learning/cross-validation) has a lesson of its own.)
+
+```python file=nearest.py mark=13
+import pandas as pd
+from sklearn.model_selection import (StratifiedKFold,
+                                     cross_val_score)
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+birds = pd.read_csv("penguins.csv").dropna()
+columns = ["bill_length", "bill_depth", "flipper", "weight"]
+ten = StratifiedKFold(10, shuffle=True, random_state=0)
+
+raw = KNeighborsClassifier(n_neighbors=5)
+scaled = make_pipeline(StandardScaler(), KNeighborsClassifier(5))
+for name, model in [("as they stand", raw), ("scaled", scaled)]:
+    scores = cross_val_score(model, birds[columns],
+                             birds["species"], cv=ten)
+    print(f"{name}: {scores.mean():.1%}")
+```
+
+```output
+as they stand: 79.9%
+scaled: 98.8%
+```
+
+The marked line joins the scaler and the model into one, so that the averages and spreads are worked out afresh from the training birds each time. One line takes it from 80% to nearly 99%. Nobody told you that the first model was broken: no error, only a middling score.
+
+<Drawing name="share" />
+
+As the numbers stand, more than 99.9% of the squared distance between two birds is weight, on average. The other three only get a say when two birds weigh almost the same. Leave the weight out altogether, and the same model gets 97% without any scaling.
+
+## How many neighbours
+
+You choose k, and training doesn’t change it. A setting like that is a <Term id="hyperparameter">hyperparameter</Term>. Here’s what it does to 58 of the birds, Adélies and chinstraps, with longer bills to the right and longer flippers further up.
+
+<Drawing name="maps" />
+
+With one neighbour the border twists round single birds. With nine, one odd bird is outvoted. If all 58 vote, the answer is always the commonest kind.
+
+To see it in the score, make it harder: all three kinds, and only the flipper and the weight to go by.
+
+<LineChart
+  label="From one neighbour to nearly all of them"
+  series={[
+    { name: "hidden birds", data: [[1, 75.0], [3, 76.3], [5, 77.9], [9, 79.3], [15, 80.4], [25, 81.1], [51, 80.3], [75, 79.0], [101, 78.7], [151, 78.4], [201, 77.7], [251, 76.2], [275, 43.8], [299, 43.8]] },
+    { name: "birds it has seen", data: [[1, 96.6], [3, 87.1], [5, 84.1], [9, 82.6], [15, 81.9], [25, 82.2], [51, 80.9], [75, 79.3], [101, 78.7], [151, 78.5], [201, 77.9], [251, 76.2], [275, 43.8], [299, 43.8]] },
+  ]}
+  x="how many neighbours vote"
+  y="% right"
+  from={40}
+  to={100}
+  caption="An average over 50 splits. The best on hidden birds is about 25 neighbours, at 81%."
+  credit="Palmer Station LTER and K. Gorman, CC0"
+/>
+
+One neighbour gets 97% of the birds it has seen and only 75% of the hidden ones. (It isn’t 100%, because a few birds have the same flipper and weight as a bird of another kind.) Around 25 it does best. Past that it gets duller, and near the end it says “Adélie” to everybody. So try a few values, such as 1, 5, 15 and 50, and compare them on the validation set. With all four measurements it hardly matters here: anything from 1 to 50 gets 98% or 99%. When there are only two kinds, an odd number saves you from ties.
+
+If the answer is a number, such as a weight, take the average of the neighbours’ numbers instead of a vote.
+
+## What it costs
+
+In its plainest form, `fit` only stores the birds. The work comes later, because every question has to be compared with every stored case. For 333 birds that’s nothing. For ten million songs it’s ten million distances each time somebody presses play. So big collections use an index, which keeps similar things together and looks only in the likely places. (Scikit-learn builds a simple one by itself when there are only a few columns.) The fastest ones miss the very nearest now and then. A <Term id="vector-database">vector database</Term> is built round one of those.
+
+Many columns bring another trouble. Scatter 1,000 points at random, and ask how far the nearest one is compared with the farthest.
+
+```python file=crowd.py mark=6
+import numpy as np
+rng = np.random.default_rng(0)
+for columns in [2, 10, 100, 1000]:
+    points = rng.random((1000, columns))
+    new = rng.random(columns)
+    away = np.sqrt(((points - new) ** 2).sum(axis=1))
+    print(f"{columns} columns: {away.min() / away.max():.0%}")
+```
+
+```output
+2 columns: 1%
+10 columns: 22%
+100 columns: 72%
+1000 columns: 90%
+```
+
+<Drawing name="crowd" />
+
+With two columns there’s a real neighbour close by. With a thousand, everybody is about as far away as everybody else, and “nearest” means little. It’s called the <Term id="curse-of-dimensionality">curse of dimensionality</Term>. It bites hardest when the columns have nothing to do with each other, as here. Real columns usually go together, and then it’s milder.
+
+## Where AI uses it
+
+When you search by meaning, a model has already turned every page into [a list of hundreds of numbers](/learn/nlp/embeddings), trained so that pages about the same thing land close together. Your question becomes a list like that too, and the nearest pages come back. Many chatbots look things up in your files [that way](/learn/ai/retrieval). The voting is gone, and the idea is the same.
+
+## Where it goes wrong
+
+The vote favours whatever there’s most of. If you know a hundred Adélies and two Gentoos, and five neighbours vote, no bird will ever be called a Gentoo.
+
+<Drawing name="rare" />
+
+You can let closer neighbours count for more, with `weights="distance"`, or take a smaller k.
+
+It also always answers. A king penguin has five nearest neighbours like any other bird, however far away they are. So look at the distance as well as the vote, and if it’s much bigger than usual, say you don’t know.
+
+And it carries its examples around with it. If they’re people, then so are the neighbours, and you have to keep their data safe for as long as the model is in use.
+
+For a few thousand rows with a handful of good columns, it’s a fine first thing to try. What it can’t give you is a rule. How many more bikes are hired for each degree warmer? Neighbours can only show you days that were alike. For that you want a line.
+
+## Your turn
+
+<Try>
+From nearest to farthest, a new bird’s neighbours are an Adélie, a Gentoo, a Gentoo, an Adélie and a Gentoo. What is it called with k = 1, with k = 3 and with k = 5?
+
+<Answer>
+With one vote it’s an **Adélie**. With three it’s a **Gentoo**, two to one. With five it’s a **Gentoo**, three to two.
+</Answer>
+</Try>
+
+<Try>
+A new bird has a flipper of 201 millimetres and weighs 4,200 grams. Bird A has 201 and 3,800, and bird B has 229 and 4,200. Which one is nearer as the numbers stand, and which in steps of 14 millimetres and 800 grams?
+
+<Answer>
+As they stand, A is 400 away and B is 28, so **B** is nearer. In steps, A is 400 ÷ 800 = 0.5 away and B is 28 ÷ 14 = 2, so **A** is nearer.
+</Answer>
+</Try>
+
+<Try>
+A bank has 9,990 ordinary payments and 10 fraudulent ones, and it uses k = 25. Can it ever call a payment fraud? What’s the biggest odd k with which it could?
+
+<Answer>
+**No.** Fraud would need 13 of the 25 votes, and there are only 10 examples of it. With **k = 19** it needs 10 votes, so it could, if all ten were among the nearest 19. That still won’t happen often, so a bank would have to do something about the shortage first. [Class imbalance](/learn/machine-learning/rare-cases) is about that.
+</Answer>
+</Try>

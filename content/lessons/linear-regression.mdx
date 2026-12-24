@@ -1,0 +1,188 @@
+export const meta = {
+  slug: "linear-regression",
+  title: "Linear regression",
+  line: "Predicting a number with the straight line that misses the examples by the least.",
+  picture: "Five days at a bike stand, each a dot, and the line through them. For a day of 22 degrees the line says 54 bikes.",
+  words: ["least-squares", "parameter", "residual", "extrapolation", "outlier", "linear-regression"],
+  seo: "Linear regression explained by hand and in scikit-learn",
+  description: "Fit a line to five days at a bike stand by hand, then to a real year in scikit-learn. What its two numbers say, and where it can’t be trusted.",
+  question: "What is linear regression?",
+  answer:
+    "Linear regression predicts a number with a straight line. From examples with known answers it finds the line with the smallest total of squared misses. That line is two numbers: a start, and a slope that says how much the answer changes for each step of the input. With more inputs, each gets its own slope.",
+  learn: [
+    "find the best line through a few points by hand",
+    "fit one to real data with scikit-learn, and say what its two numbers mean",
+    "say how far out it is, and where it can’t be trusted",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sage", title: "Linear regression", kicker: "the line that misses least" },
+};
+
+**Linear regression** learns to predict a number with a straight line. You give it examples you know the answer to, it finds the line that comes closest to them all, and for a new case you read the answer off the line.
+
+It’s the first thing to try when the answer is an amount, such as a price, a time or a number of customers. It takes hardly any time to train, you can say in a sentence what it has learned, and anything cleverer has to beat it to be worth the trouble.
+
+## Five days at a bike stand
+
+You hire out bikes by a park, and every evening you decide how many to get ready for tomorrow. Warm days are busier, so you’ve written down five of them. (We made these numbers up, to keep the sums easy.)
+
+<Drawing name="days" />
+
+The temperature is your only [feature](/learn/machine-learning/features), and the number of bikes is the label, the thing you want to predict. The forecast for tomorrow is 22 degrees, and there’s no such day in your list. So draw the five days as dots, put a line through them, and use the line.
+
+<Drawing name="hero" />
+
+That line is the whole model. You’ve [fitted one before](/learn/maths/straight-lines), to taxi rides, and a few lines of code found it for you. This time you’ll see how.
+
+## Through the middle
+
+“Closest” needs a meaning. The usual one is the smallest total of squared misses, called <Term id="least-squares">least squares</Term>, and the next lesson asks why it’s squares. The line that wins can be found in two steps.
+
+First, it always goes through the middle of the dots. Your five days have a [mean](/learn/maths/averages) of 15 degrees and a mean of 40 bikes, so it passes through 15 and 40. If it ran above that point, the dots would lie further below it than above it, all told, and sliding it down would help.
+
+Now the tilt. Stand in the middle, and look at each day from there. The day of 25 degrees is 10 to the right of you and 22 up, so it says 2.2 bikes for each degree.
+
+<Drawing name="votes" />
+
+The others say 2.1, 1.6 and 1.2. (The day of 15 degrees is straight above you, so it has nothing to say about the tilt.) You want an average of those four, but they shouldn’t all count the same. Far from the middle, a few bikes more or less hardly change the slope. Close to it, they change it a lot. So the far days are better witnesses, and with least squares each day counts for its distance across, times itself.
+
+<Drawing name="counts" />
+
+Multiply each slope by what it counts, and add up: 210 + 40 + 30 + 220 = 500. Divide by all the counts together, 100 + 25 + 25 + 100 = 250, and the slope is 2.
+
+The line goes through 15 and 40, so 15 degrees further down, at 0, it’s at 40 − 15 × 2 = 10. That gives you the model: **10 + 2 × degrees**. For 22 degrees it’s 10 + 44 = 54 bikes.
+
+Books write the same sum in one go. A bar over a letter means the average of it.
+
+<Formula
+  tex="\text{slope} = \frac{\sum \class{k1}{(x - \bar{x})} \, \class{k2}{(y - \bar{y})}}{\sum (x - \bar{x})^2}"
+  keys={["How far across a day is from the middle, in degrees.", "How far up it is, in bikes. Across times up is the same as its slope times across squared, which is what you added."]}
+/>
+
+You can check that no other slope does better. Here’s the total of the squared misses for every line through the middle, with slopes from 1 to 3. Move along it, and see where it’s lowest.
+
+<Slope
+  label="What each slope costs"
+  f="26 + 250*(x-2)^2"
+  from={1}
+  to={3}
+  at={1.3}
+  show="height"
+  x="slope, in bikes a degree"
+  y="total of the squared misses"
+  caption="The lowest it gets is 26, at a slope of 2. Move away from 2, and it goes up by 250 times your step squared."
+/>
+
+## What the two numbers say
+
+The 2 says that each extra degree goes with 2 more bikes, on average. The 10 is what the line says for 0 degrees. Be careful with that one, because you’ve never had a day of 0 degrees. It’s there to put the line at the right height. The two numbers are the model’s <Term id="parameter">parameters</Term>, and training is finding them.
+
+Then look at what the line got wrong. What really happened, less what the line says, is called a <Term id="residual">residual</Term>.
+
+<Drawing name="left" />
+
+They always add up to 0, because the line goes through the middle. Leave out the signs, and they come to 10 bikes over 5 days, or 2 a day. But the line was chosen to suit these five days, and it has never seen tomorrow, so expect more than that. You can try it out: hide one day, fit the other four, and see how far out the line is on the hidden one. Do that for each day in turn, and it’s out by 3.5 on average.
+
+## A real year
+
+Now the real thing. [This file](/lessons/bikes.csv) has every day of 2011 and 2012 at a bike hire scheme in one city, with the weather and the number of hires. Here’s a line for the 365 days of 2011.
+
+```python file=line.py mark=7
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+days = pd.read_csv("bikes.csv")
+first = days[days.date < "2012"]
+model = LinearRegression()
+model.fit(first[["temp"]], first.hires)
+print(f"{model.intercept_:.0f} + {model.coef_[0]:.0f} a degree")
+
+misses = first.hires - model.predict(first[["temp"]])
+print(f"out by {misses.abs().mean():.0f} a day on average")
+average = first.hires - first.hires.mean()
+print(f"always the average: {average.abs().mean():.0f}")
+
+tomorrow = pd.DataFrame({"temp": [22]})
+print(f"at 22 degrees: {model.predict(tomorrow)[0]:.0f}")
+```
+
+```output
+1631 + 119 a degree
+out by 701 a day on average
+always the average: 1198
+at 22 degrees: 4256
+```
+
+`fit` does what you did by hand. (The double brackets are there because it wants a table of features, even if there’s only one. A name that ends in `_` is something the model learned.) In this city, each degree goes with about 119 more hires a day.
+
+<Drawing name="year" />
+
+That’s only the Saturdays, so that you can see them. The line is out by 701 hires a day. Is that good? Compare it with the dullest guess there is, which is to say the year’s average every day. That’s out by 1,198, so one column of numbers got rid of two fifths of the error.
+
+## Where the line stops
+
+A straight line goes on for ever, and people don’t. Here’s the average day of 2011 for every stretch of 5 degrees.
+
+<Drawing name="heat" />
+
+There were 19 days above 28 degrees, and every one of them came in below the line, by 965 hires on average. Go on to 45 degrees and the line promises 7,001, when the busiest day of the whole year had 6,043. That’s <Term id="extrapolation">extrapolation</Term>, using a rule where it has never been tested, and nothing in the line itself will warn you.
+
+You can also leave the data without noticing. Take the same line into 2012, to temperatures it knows well.
+
+<LineChart
+  label="Average hires a day, for each stretch of 5 degrees"
+  series={[
+    { name: "2012", data: [[-1.3, 2084], [3.3, 2602], [7.4, 4348], [12.6, 5483], [17.8, 6629], [22.3, 6884], [26.8, 6837], [31.0, 5677]] },
+    { name: "2011", data: [[-1.7, 1247], [2.8, 1741], [7.4, 2483], [12.3, 3157], [17.4, 4133], [22.7, 4562], [26.9, 4558], [31.3, 3582]] },
+    { name: "the line from 2011", data: [[-1.7, 1428], [31.3, 5366]] },
+  ]}
+  x="degrees"
+  y="hires a day"
+  from={0}
+  caption="In 2012 the same weather brought more hires at every temperature."
+  credit="H. Fanaee-T, UCI, CC BY 4.0"
+/>
+
+It’s too low on 344 days out of 366, and over the year it falls short by about 2,100 hires a day, because the scheme had grown. The line learned what a degree was worth in 2011. It has no idea that there’s such a thing as a year.
+
+## Where AI uses it
+
+When a neural network predicts an amount, its last layer usually works like a linear regression. All the layers before it turn a photo or a page of text into better features, and the last one multiplies each by a weight and adds them up. People use a separate one to look inside a model as well. If a linear regression on the numbers inside a language model can tell roughly when a film came out, even for films it wasn’t fitted on, then something about the year is in there. It doesn’t prove that the model uses it.
+
+## Where it goes wrong
+
+A slope isn’t a cause. Warm days also have more hours of light, and more people are on holiday. The 119 covers everything that came with a warmer day in that city, and [the correlation can’t tell you which part did it](/learn/maths/correlation).
+
+And watch what you’ll really know when you need the answer. The file has the temperature as it turned out. The evening before, you only have a forecast, and if that’s wrong by 3 degrees, your prediction moves by about 360 hires.
+
+Last, there’s the odd day, or <Term id="outlier">outlier</Term>. A storm on one hot day can tilt the whole line, and squaring makes it worse. So why do people square the misses at all?
+
+## Your turn
+
+<Try>
+What does your line say for a day of 12 degrees? That day, 30 bikes went out. What’s the residual?
+
+<Answer>
+10 + 2 × 12 = **34 bikes**. The residual is 30 − 34 = **−4**: four fewer than the line said.
+</Answer>
+</Try>
+
+<Try>
+Fit a line by hand to three days: 10 degrees and 20 bikes, 20 degrees and 50 bikes, 30 degrees and 50 bikes. What does it say for 24 degrees?
+
+<Answer>
+The middle is 20 degrees and 40 bikes. The first day is −10 across and −20 up, a slope of 2. The second has no say, and the third is +10 across and +10 up, a slope of 1. Both count for 100, so the slope is **1.5**. At 0 degrees the line is at 40 − 20 × 1.5 = **10**. For 24 degrees it says 10 + 36 = **46 bikes**.
+</Answer>
+</Try>
+
+<Try>
+Measure children between 2 and 12 years old, and a line fits their height well: 77 + 6 × age, in centimetres. What does it say for somebody of 30? And does the 77 mean that a newborn baby is 77 centimetres long?
+
+<Answer>
+77 + 180 = **257 centimetres**, which is nonsense, because people stop growing. And **no**: a newborn is about 50 centimetres long, because babies grow much faster than 6 centimetres a year. Both 0 and 30 are outside the ages that the line was fitted to.
+</Answer>
+</Try>

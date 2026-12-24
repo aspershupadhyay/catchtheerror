@@ -99,7 +99,8 @@ export function draw(p: Pad, items: readonly Item[], lit?: string) {
       if (it.text) p.say(it.text, [x, mid(y, size)], size, pen(it.pen));
     } else if ("shape" in it) {
       if (fill(it.fill)) p.fill(it.shape.map(pt), it.fill!, 6.5);
-      p.path([...it.shape, it.shape[0]].map(pt), pen(it.pen));
+      // with this many corners it's the outline of something real, and a hand would round them
+      (it.shape.length > 16 ? p.curve : p.path)([...it.shape, it.shape[0]].map(pt), pen(it.pen));
     } else if ("tiles" in it) {
       const [x0, y] = it.at;
       const h = it.h ?? 34;

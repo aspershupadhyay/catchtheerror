@@ -19,6 +19,7 @@ export function checkTerm(t: TermRow): string[] {
   if (typeof t?.term !== "string" || t.term.length < 2 || t.term.length > 48 || !termId(t.term)) return [`${at}: a word needs a name, 2 to 48 characters`];
   if (typeof t.def !== "string" || t.def.length < 20 || t.def.length > 260) out.push(`${at}: say what it means in a sentence or two, 20 to 260 characters`);
   else if (!/[.!?]$/.test(t.def)) out.push(`${at}: the meaning is a sentence, so it ends with a full stop`);
+  if (t.also !== undefined && (typeof t.also !== "string" || t.also.length < 2 || t.also.length > 60)) out.push(`${at}: its other name (also) is one line of text, up to 60 characters`);
   if (!AREAS.includes(t.area)) out.push(`${at}: area is one of ${AREAS.join(", ")}`);
   return out;
 }

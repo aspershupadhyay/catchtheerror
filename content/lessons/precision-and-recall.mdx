@@ -1,0 +1,171 @@
+export const meta = {
+  slug: "precision-and-recall",
+  title: "Precision and recall",
+  line: "How much of what a model flags is right, and how much of the thing it finds.",
+  picture: "A row of 13 messages: 12 spam and 1 good. The junk folder holds 9 of the spam and the good one, so precision is 9 of 10 and recall is 9 of 12.",
+  words: ["precision", "recall", "f1-score", "base-rate"],
+  seo: "Precision vs recall explained, with F1 and examples",
+  description: "Precision and recall worked out on 13 messages, why one falls when the other rises, which one to care about, what F1 hides, and scikit-learn on real data.",
+  question: "What is the difference between precision and recall?",
+  answer:
+    "Precision is the share of the things a model flagged that were right, such as how much of the junk folder is really spam. Recall is the share of the things it should have flagged that it did, such as how much of the spam was caught. Flag more, and recall goes up while precision usually falls.",
+  learn: [
+    "work out precision, recall and F1 from a few counts",
+    "decide which of the two matters more for a job",
+    "say why precision falls when the thing you look for is rare",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "butter", title: "Two shares", kicker: "of the same nine" },
+};
+
+**Precision** is how much of what a model flagged, or picked out, was right. **Recall** is how much of what it should have flagged it really did flag.
+
+Most claims about a detector come down to these two, whether it looks for spam, tumours or stolen bank cards. If somebody only tells you one of them, ask for the other.
+
+## Two shares of the same nine
+
+Go back to [the 100 messages](/learn/machine-learning/confusion-matrix). 12 were spam. The filter put 10 in the junk folder, and 9 of those really were spam. Leave out the 87 good messages that it left alone, and 13 messages remain.
+
+<Drawing name="hero" />
+
+Look at the junk folder first. It holds 10 messages, and 9 belong there, so the filter’s <Term id="precision">precision</Term> is 9 ÷ 10 = 90%. Now look at all the spam. There were 12, and 9 were caught, so its <Term id="recall">recall</Term> is 9 ÷ 12 = 75%.
+
+<Formula
+  tex="\begin{aligned} \text{precision} &= \frac{9}{9 + \class{k1}{1}} \\[14pt] \text{recall} &= \frac{9}{9 + \class{k2}{3}} \end{aligned}"
+  keys={["The false positives: good messages in the junk folder. They pull precision down.", "The false negatives: spam it missed. They pull recall down."]}
+/>
+
+The 9 on top is the same. What’s added underneath is one kind of mistake or the other. And neither share counts the 87 true negatives, so a filter can’t get a good mark for leaving ordinary messages alone.
+
+Doctors call recall *sensitivity*. They put a different share next to it, *specificity*: of the good ones, how many were left alone? Here that’s 87 of 88.
+
+## One goes up, the other comes down
+
+The filter gives every message a chance of being spam, so you can put them in order with the surest spam first. Then you decide how far down the list to go.
+
+<Drawing name="slide" />
+
+Take only the first 8, and everything in the folder is spam. Precision is 100%, but four spam got away. Go down to 16 and you have all the spam, with four good messages in there as well.
+
+Recall never falls as you go further. Precision usually comes down, with a few wobbles on the way. So with the same filter you nearly always pay for more of one with some of the other. To get more of both you need a better filter, one that puts the spam nearer the top.
+
+It also means that each of them is easy to get on its own.
+
+<Drawing name="ends" />
+
+So when somebody tells you that their detector has a recall of 100%, you still don’t know if it’s any use. It may be flagging everything.
+
+## Which mistake costs more
+
+So which one should you go for? Ask what each mistake costs.
+
+<Drawing name="scales" />
+
+If the filter bins a job offer (puts it in the junk folder), you may never find out. If it lets an advert through, you delete it. So for spam, go for precision. A first test for an illness is the other way round. A false alarm means a second test and a worried week. A miss can cost a life. So go for recall, and let the second test be the precise one.
+
+Ask as well what happens to the things that get flagged. If a person looks at each one, you can live with a lower precision. If a bank card is blocked on the spot, you can’t.
+
+## One number, if you must
+
+Sometimes you have to rank twenty models, and one number would be handy. The plain average won’t do. Think of the filter that calls everything spam. It catches all 12, so its recall is 100%, and 12 of the 100 it flags are spam, so its precision is 12%.
+
+<Drawing name="f1" />
+
+The <Term id="f1-score">F1 score</Term> is two times precision times recall, divided by precision plus recall. It stays close to the lower of the two, so you can’t get a good one by being good at only one thing. In counts it’s simpler: twice what was caught, divided by what was flagged plus what was there. For our filter that’s 2 × 9 ÷ (10 + 12) = 82%.
+
+But F1 treats both mistakes as equally bad. Work it out for the list above, and the first 8 messages give 80%, while all 16 give 86%. So between those two, F1 picks the one that throws away four messages from your friends. Use it to compare models quickly, and never to decide how one should behave. (There’s a version called F2 that leans towards recall, and F0.5 leans towards precision.)
+
+## On the real messages
+
+This is the filter that counts digits, on the 1,293 [real messages](/lessons/messages.csv) we held back, 163 of them spam. We ask it to be nearly certain, then fairly sure, then only a little suspicious.
+
+```python file=shares.py mark=14-15
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import f1_score, precision_score
+from sklearn.metrics import recall_score
+from sklearn.model_selection import train_test_split
+
+messages = pd.read_csv("messages.csv")
+train, test = train_test_split(
+    messages, test_size=0.25, random_state=0,
+    stratify=messages.spam)
+model = LogisticRegression().fit(train[["digits"]], train.spam)
+chance = model.predict_proba(test[["digits"]])[:, 1]
+for cut in [0.99, 0.5, 0.05]:
+    flagged = chance > cut
+    p = precision_score(test.spam, flagged)
+    r = recall_score(test.spam, flagged)
+    f1 = f1_score(test.spam, flagged)
+    print(f"over {cut:.0%}: precision {p:.0%},",
+          f"recall {r:.0%}, F1 {f1:.0%}")
+```
+
+```output
+over 99%: precision 100%, recall 63%, F1 77%
+over 50%: precision 93%, recall 81%, F1 87%
+over 5%: precision 69%, recall 93%, F1 79%
+```
+
+<LineChart
+  label="Every cut from 1% to 99%"
+  series={[
+    { name: "precision, %", data: [[1, 12.6], [2, 44.9], [3, 44.9], [5, 69.3], [7, 81.6], [10, 81.6], [15, 85.5], [20, 85.5], [30, 92.1], [40, 93], [50, 93], [60, 94.9], [70, 94.8], [80, 96.1], [90, 98.4], [95, 99.1], [99, 100]] },
+    { name: "recall, %", data: [[1, 100], [2, 94.5], [3, 94.5], [5, 92.6], [7, 89.6], [10, 89.6], [15, 87.1], [20, 87.1], [30, 85.9], [40, 81], [50, 81], [60, 79.8], [70, 78.5], [80, 75.5], [90, 74.2], [95, 71.2], [99, 62.6]] },
+  ]}
+  x="flag a message if its chance of spam is over, %"
+  from={0}
+  to={100}
+  caption="The same filter all the way along. A stricter cut buys precision, and pays with recall."
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+/>
+
+## The same filter on another phone
+
+In 1,000 messages on your phone there would be 120 spam and 880 good ones. Your aunt hardly gets any spam, only 4 among her 880 good messages. Put the very same filter on her phone. It still catches 3 spam out of every 4, and it still bins 1 good message in 88.
+
+<Drawing name="rare" />
+
+Recall hasn’t changed. Precision has gone from 90% to 23%, because the good messages it takes by mistake now outnumber the spam. It’s [the smoke alarm](/learn/maths/bayes-rule) again: the rarer the thing, the more of the alarms are false. So precision belongs to a filter *and* the messages it gets. Measure it on the mix you’ll really have, with the <Term id="base-rate">base rate</Term> you’ll really have.
+
+You’ll meet both words in AI too. When a chatbot [looks things up](/learn/ai/retrieval) before it answers, recall asks if the right page was among those it fetched, and precision asks how many of the fetched pages were any use.
+
+## Where it goes wrong
+
+Recall is hard to know once a filter is in use. You can open the junk folder and count the good messages. But nobody sends you a list of the spam it missed, or of the stolen cards that were never noticed. Somebody has to go through a sample of what was let through, by hand, or your recall is a guess.
+
+Check which kind was called positive. Look for good messages instead of spam, and the same filter gets 87 of 90 for precision and 87 of 88 for recall. They’re much prettier numbers. scikit-learn takes the kind marked 1.
+
+And look at how few things are behind a share. 9 out of 12 is 75%, but with so few messages the true recall [could well be anywhere from a half to nearly all of it](/learn/maths/confidence-intervals).
+
+You’ve seen three places to stop on the list. Somebody has to pick one, and there’s a way to work it out.
+
+## Your turn
+
+<Try>
+32 spam come in. The filter flags 20 messages, and 16 of those are spam. What are the precision, the recall and the F1?
+
+<Answer>
+Precision: 16 ÷ 20 = **80%**. Recall: 16 ÷ 32 = **50%**. F1: 2 × 16 ÷ (20 + 32) = 32 ÷ 52 = **62%**.
+</Answer>
+</Try>
+
+<Try>
+In a factory, a camera looks for cracks in glass jars. A jar that’s flagged gets thrown away, and that costs next to nothing. A cracked jar that’s missed may cut somebody. Which of the two shares should be high? Would it change your mind if every flagged jar made the whole factory stop for an hour?
+
+<Answer>
+**Recall.** A miss can hurt somebody, and a false alarm costs next to nothing. If every alarm stopped the factory, false alarms would be expensive as well, so you’d need **both**: a better camera, or a quick second check before anything stops.
+</Answer>
+</Try>
+
+<Try>
+Put the same filter on a third phone. It gets 8 spam and 440 good messages. The filter catches 3 spam in 4, and it bins 1 good message in 88. What are the recall and the precision?
+
+<Answer>
+It catches 6 of the 8 spam, so the recall is still **75%**. It bins 440 ÷ 88 = 5 good messages. So there are 11 messages in the folder, and 6 of them are spam: 6 ÷ 11 = **55%**.
+</Answer>
+</Try>

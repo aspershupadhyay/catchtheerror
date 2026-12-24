@@ -1,0 +1,318 @@
+export const meta = {
+  slug: "project-a-model",
+  title: "Project: a model, start to finish",
+  line: "One question about bikes, taken from an empty page to an answer you’d defend.",
+  picture: "Five months of forecasts beside what really happened. The ten worst days are marked, and the lowest is the day of a storm.",
+  words: ["mean-absolute-error", "data-leakage", "lag-feature", "validation-set", "baseline", "pipeline", "error-analysis"],
+  seo: "A machine learning project from start to finish, in Python",
+  description: "Forecast a day’s bike hires in seven short pieces of code: an honest baseline, no leaks, a split by time, one look at the test, the worst days explained.",
+  question: "What are the steps of a machine learning project?",
+  answer:
+    "Find out who needs the answer and when. Check the data. Keep only what you’d know at that moment, and split it. Score a dull guess, then a few models, and choose on validation data. Test the winner once, look at its worst mistakes, and say plainly if it’s worth running. Then save it, and keep watching it.",
+  learn: [
+    "take a question from raw data to a tested model",
+    "choose columns and a split that match how the model will be used",
+    "explain a model’s worst mistakes, and say what it’s worth",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  short: "Project: a model",
+  cover: { art: "route", tone: "sage", title: "Start to finish", kicker: "how many bikes today?" },
+};
+
+A **machine learning project** is the whole road from somebody’s question to an answer they can act on. Training the model is one short stretch of it.
+
+You’ll walk it once, on real data, in seven short pieces of code. With other data and another question, it’s a piece of work you can show at an interview, where people have seen plenty of high scores and want to know if you’d notice when one is wrong. Here’s where you’ll end up. Each point of the blue line was forecast early that morning.
+
+<Drawing name="hero" />
+
+## The question comes first
+
+How many bikes will be hired today? Ask who wants to know. Say it’s somebody who decides at six in the morning how many vans will move bikes to where they’re needed.
+
+That settles three things. You need one number a day. You can use every day up to yesterday, and nothing that only today will show. And 500 too many is about as bad as 500 too few, so you’ll mark it with the average size of a miss, the <Term id="mean-absolute-error">mean absolute error</Term>.
+
+## Look before you build
+
+[The file](/lessons/bikes.csv) should have a row for every day of 2011 and 2012 at a real hire scheme. (H. Fanaee-T, UCI, CC BY 4.0.) Check that before you believe it.
+
+```python file=look.py mark=6
+import pandas as pd
+
+days = pd.read_csv("bikes.csv", parse_dates=["date"])
+print(len(days), "days,", days.isna().sum().sum(), "gaps,",
+      days.date.duplicated().sum(), "twice")
+print("one row a day:", (days.date.diff().dt.days[1:] == 1).all())
+early = days.hires[:584]          # the other 147 days are the test
+print("hires from", early.min(), "to", early.max())
+```
+
+```output
+731 days, 0 gaps, 0 twice
+one row a day: True
+hires from 431 to 8362
+```
+
+Nothing is missing, and the marked line says that each date is one day after the one before. (The one number we know to be false, [a humidity of 0](/learn/machine-learning/messy-data), is in a column you won’t use.) The last 147 days will be the test, so look only at the others.
+
+<LineChart
+  label="Hires a day, averaged over each week"
+  data={[[1, 1345], [2, 1193], [3, 1322], [4, 1067], [5, 1406], [6, 1537], [7, 2044], [8, 1598], [9, 1919], [10, 1597], [11, 2404], [12, 2366], [13, 2013], [14, 2547], [15, 2755], [16, 2998], [17, 4175], [18, 4170], [19, 4480], [20, 4199], [21, 4795], [22, 4554], [23, 4647], [24, 4733], [25, 4714], [26, 5138], [27, 4820], [28, 4789], [29, 4532], [30, 4030], [31, 4415], [32, 4498], [33, 4241], [34, 4721], [35, 4312], [36, 3267], [37, 4724], [38, 4072], [39, 4733], [40, 3993], [41, 4225], [42, 4357], [43, 3980], [44, 3414], [45, 3746], [46, 3532], [47, 2630], [48, 3457], [49, 3022], [50, 3399], [51, 2894], [52, 1710], [53, 2672], [54, 3344], [55, 2838], [56, 3121], [57, 3984], [58, 3486], [59, 3196], [60, 3891], [61, 3546], [62, 4235], [63, 5294], [64, 6777], [65, 5188], [66, 6334], [67, 5743], [68, 6554], [69, 4850], [70, 5817], [71, 6223], [72, 6279], [73, 6374], [74, 6176], [75, 7435], [76, 6883], [77, 6363], [78, 6892], [79, 6279], [80, 6369], [81, 6399], [82, 6909], [83, 7088]]}
+  x="week, from the start of 2011"
+  y="hires a day"
+  from={0}
+  caption="It dips in winter, and the second spring is far above the first."
+  credit="H. Fanaee-T, UCI, CC BY 4.0"
+/>
+
+(You’ve seen the test days already, at the top of this page and in earlier lessons. That does no harm as long as nothing you saw decides how you build. At work, put them away first.)
+
+## What you know at six in the morning
+
+Some columns in the file are too good. The casual hires and the members’ hires add up to the answer. The weather is there as it turned out, and at six nobody knows that yet. If you used them, that would be <Term id="data-leakage">data leakage</Term>: a lovely score, and a model that can’t be used.
+
+So ask of every column whether you’d have it at six. You’d have the calendar, and the hires of every day up to yesterday.
+
+<Drawing name="morning" />
+
+A column with an earlier value of the thing you’re forecasting is a <Term id="lag-feature">lag feature</Term>. `shift(1)` makes one by moving a column down a row.
+
+```python file=morning.py after=look.py mark=2-4
+table = days[["date", "hires", "weekday", "holiday"]].copy()
+table["yesterday"] = days.hires.shift(1)
+table["last_week"] = days.hires.shift(7)
+table["average"] = days.hires.shift(1).rolling(7).mean()
+table = table[7:]           # the first week has no week before it
+print(table.head(1).to_string(index=False, float_format="%.0f"))
+
+learn, check, test = table[:430], table[430:577], table[577:]
+for pile in [learn, check, test]:
+    first, last = pile.date.iloc[[0, -1]].dt.date
+    print(len(pile), "days,", first, "to", last)
+```
+
+```output
+      date  hires weekday  holiday  yesterday  last_week  average
+2011-01-08    959     Sat        0       1510        985     1345
+430 days, 2011-01-08 to 2012-03-12
+147 days, 2012-03-13 to 2012-08-06
+147 days, 2012-08-07 to 2012-12-31
+```
+
+Check one row by hand before you go on. The seven days before 8 January 2011 had 985, 801, 1,349, 1,562, 1,600, 1,606 and 1,510 hires, so all three are right.
+
+The model will always look ahead, so [split by time](/learn/machine-learning/training-and-test-data).
+
+<Drawing name="split" />
+
+The middle stretch is the <Term id="validation-set">validation set</Term>, for choosing. The last one stays shut until the end.
+
+## A guess that costs nothing
+
+What would you say without any model? The same as yesterday, or as this weekday last week, or the average of the last seven days. Yesterday’s number jumps about, and the average is slow to notice a change, so try halfway between those two as well.
+
+```python file=dull.py after=morning.py mark=7
+def miss(says, pile):
+    return (pile.hires - says).abs().mean()
+
+def dull(pile):
+    return {"yesterday": pile.yesterday, "last_week": pile.last_week,
+            "average": pile.average,
+            "halfway": (pile.yesterday + pile.average) / 2}
+
+for name, says in dull(check).items():
+    print(f"{name}: out by {miss(says, check):.0f}")
+```
+
+```output
+yesterday: out by 900
+last_week: out by 1130
+average: out by 841
+halfway: out by 776
+```
+
+Halfway is the best of them, out by 776 hires a day, and you can work it out on paper. That’s your <Term id="baseline">baseline</Term>. A model has to beat it to be worth anything.
+
+## Four models, asked twice
+
+Try a [weighted sum](/learn/machine-learning/many-inputs) trained on squares, the same sum trained on [the sizes of its misses](/learn/machine-learning/squared-error), a forest and boosting. Each one sits in a <Term id="pipeline">pipeline</Term> with the steps that get its columns ready, so those are learned from the learning days only.
+
+```python file=models.py after=dull.py mark=16,22,25
+from sklearn.compose import make_column_transformer
+from sklearn.ensemble import GradientBoostingRegressor as Boosting
+from sklearn.ensemble import RandomForestRegressor as Forest
+from sklearn.linear_model import LinearRegression, QuantileRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+models = {
+    "sum, by squares": LinearRegression(),
+    "sum, by sizes": QuantileRegressor(alpha=0),
+    "forest": Forest(200, min_samples_leaf=5, random_state=0),
+    "boosting": Boosting(loss="absolute_error", random_state=0)}
+
+def known(pile, base):
+    hires = pile[["yesterday", "last_week", "average"]]
+    return hires.sub(base, axis=0).join(pile[["weekday", "holiday"]])
+
+def train(name, pile, base):
+    prep = make_column_transformer((OneHotEncoder(), ["weekday"]),
+                                   remainder=StandardScaler())
+    model = make_pipeline(prep, models[name])
+    return model.fit(known(pile, base), pile.hires - base)
+
+def forecast(model, pile, base):
+    return base + model.predict(known(pile, base))
+```
+
+`base` is taken off all the hires before a model sees them, the answer included, and `forecast` puts it back. With a base of 0, the models get the plain numbers. With last week’s average as the base, they get changes, such as 300 above it. Try both.
+
+```python file=choose.py after=models.py mark=3-5
+print(" " * 16, "plain", " changes")
+for name in models:
+    plain = forecast(train(name, learn, 0), check, 0)
+    changes = forecast(train(name, learn, learn.average),
+                       check, check.average)
+    print(f"{name:16}{miss(plain, check):6.0f}",
+          f"{miss(changes, check):8.0f}")
+```
+
+```output
+                 plain  changes
+sum, by squares    830      771
+sum, by sizes      760      752
+forest            1602      776
+boosting          1832      805
+```
+
+<Drawing name="models" />
+
+With plain numbers, the forest and boosting are hopeless. On 137 of the 147 validation days, last week’s average was higher than any they had learned from, and [trees can’t go beyond what they’ve seen](/learn/machine-learning/decision-trees).
+
+<Drawing name="change" />
+
+The changes stay within what the models had learned from, on all but a few days. So now all four are between 752 and 805. The columns mattered more than the model.
+
+The sum trained on sizes comes first, at 752. That’s only 24 better than the halfway rule. (We also tried the season and yesterday’s weather, which you’d know at six. Neither brought even 10 more.)
+
+## One look at the test
+
+Train the winner on both earlier stretches, and open the last one.
+
+```python file=final.py after=models.py mark=2
+earlier = table[:577]
+final = train("sum, by sizes", earlier, earlier.average)
+test = test.assign(says=forecast(final, test, test.average).round(),
+                   weather=days.weather)
+print({name: round(miss(says, test))
+       for name, says in dull(test).items()})
+print("the model:", round(miss(test.says, test)))
+
+out = (test.says - test.hires).abs()
+gain = (dull(test)["halfway"] - test.hires).abs() - out
+weeks = gain.groupby((test.index - test.index[0]) // 7).mean()
+print("closer than halfway in", (weeks > 0).sum(), "of 21 weeks")
+worst = test.loc[out.nlargest(10).index.sort_values()]
+print(worst[["date", "weekday", "weather", "hires", "says"]]
+      .to_string(index=False, float_format="%.0f"))
+```
+
+```output
+{'yesterday': 878, 'last_week': 1195, 'average': 919, 'halfway': 813}
+the model: 777
+closer than halfway in 15 of 21 weeks
+      date weekday weather  hires  says
+2012-08-19     Sun  cloudy   4549  7335
+2012-09-18     Tue  cloudy   4073  7618
+2012-10-02     Tue     wet   4639  7402
+2012-10-07     Sun  cloudy   3510  7299
+2012-10-28     Sun  cloudy   4459  7462
+2012-10-29     Mon     wet     22  6151
+2012-10-30     Tue  cloudy   1096  3890
+2012-11-22     Thu   clear   2425  5182
+2012-11-24     Sat   clear   2277  4547
+2012-12-22     Sat   clear   1749  4356
+```
+
+It’s out by 777 hires a day, against 813 for halfway, and it was closer in 15 of the 21 weeks. ([Boosting](/learn/machine-learning/boosting) came closer on these same days, but there it was told each day’s weather.)
+
+You can read this model, too. It starts from last week’s average and goes 0.39 of the way to yesterday. Then it adds something for the weekday, such as 253 on a Thursday or −106 on a Sunday, and takes off 365 on a holiday. So it’s nearly the halfway rule, with a calendar.
+
+## The ten worst days
+
+Now read the worst mistakes one by one. That’s <Term id="error-analysis">error analysis</Term>, and you’ll often learn more from it than from the score.
+
+<Drawing name="worst" />
+
+All ten forecasts are too high. Three belong to the storm at the end of October. On the 29th the scheme had closed at one in the morning, so at six nobody would have asked. (It still counts in the score. Don’t throw out test days after you’ve seen them.) Then there’s a public holiday, the Saturday after it, and the last Saturday before Christmas. On the other four the weather had turned damper or colder than in the week before.
+
+So what most of them share is weather that the model wasn’t told about. We gave it the day’s real weather, as changes from the last seven days, and tried that on the validation days, because the test is over. It went from 752 to 707, and the other three models landed between 689 and 707. A real report would bring a bit less, and perhaps still more than the model did.
+
+## What you’d tell your boss
+
+Five sentences will do: “At six in the morning we can say how many bikes will be hired that day, and over the last five months of 2012 we were out by 777 on average. Halfway between yesterday and last week’s average, which anybody can work out on paper, was out by 813. Both can be thousands too high when the weather turns or round a holiday, so look outside before you book the vans. I’d start with that rule, because it costs nothing. Then I’d try a weather report, which could bring us up to 45 closer, and test that on new days.”
+
+What are 36 hires a day worth? If a bike goes out five times a day, say, it’s the work of 7 bikes. For that, somebody has to keep a program running, mend it when it breaks and train it again. One bike scheme can probably do without. With the same gain in a hundred cities, the answer may be another one. A model has earned its place when it beats the best simple rule by more than it costs to keep.
+
+## Save it
+
+Now train once more, on the test days too. Leave out the two days when a storm closed the scheme early, 27 August 2011 and 29 October 2012, because those numbers don’t say how many people wanted a bike.
+
+```python file=save.py after=models.py mark=4
+import joblib
+
+shut = table.date.isin(pd.to_datetime(["2011-08-27", "2012-10-29"]))
+ready = table[~shut]           # without the two days of storms
+joblib.dump(train("sum, by sizes", ready, ready.average),
+            "bikes.joblib")
+
+week = days.hires[-7:]         # the next morning
+today = pd.DataFrame({
+    "weekday": ["Tue"], "holiday": 1, "yesterday": week.iloc[-1],
+    "last_week": week.iloc[0], "average": week.mean()})
+says = forecast(joblib.load("bikes.joblib"), today, today.average)
+print(f"1 January 2013: {says[0]:.0f} hires")
+```
+
+```output
+1 January 2013: 1997 hires
+```
+
+The pipeline in the file only gives the change. So keep `known` and `forecast` with it, and use the same version of scikit-learn. A file like this can run code when somebody opens it, so [only open your own](/learn/deep-learning/saving-a-model).
+
+## Where it goes wrong
+
+The test covers five months, and next year may not look like them. So train the model again every month, and keep the halfway rule running next to it. If the gap between the two closes, [something has changed](/learn/mlops/monitoring-a-model).
+
+And now that you’ve seen the ten worst days, you’ll want to fix them. Do, but you’ll need fresh days to find out if it helped. At an interview, start with those ten days and the halfway rule. Anybody can show a score.
+
+That’s the end of the course. You can take a question, build something, test it and say honestly what it’s worth. Pictures, sound and text don’t come in neat columns, and [Deep learning](/learn/deep-learning) finds its own. It begins with [one neuron](/learn/deep-learning/single-neuron), a weighted sum like the one that won here. If you’d rather have this model running every morning without you, that’s [MLOps](/learn/mlops/what-mlops-is-for).
+
+## Your turn
+
+<Try>
+It’s early on a Tuesday. Yesterday had 5,000 hires, and the last seven days had 4,000 on average. What does the halfway rule say? What does the model say, if it adds 202 on a Tuesday? And if that Tuesday is a public holiday?
+
+<Answer>
+Halfway is **4,500**. The model says 4,000 + 0.39 × 1,000 + 202 = **4,592**. On a holiday it’s 4,592 − 365 = **4,227**. Look at 22 November again, and you’ll see that 365 can be far too little.
+</Answer>
+</Try>
+
+<Try>
+At six in the morning, four more columns are on offer: whether today is a school holiday, how many members will ride today, how much rain fell yesterday, and how many bikes will be repaired today. Which of them can you use?
+
+<Answer>
+**The school holiday and yesterday’s rain.** The calendar is printed in advance, and yesterday is over. The members’ rides are part of the answer, and at six nobody knows today’s repairs.
+</Answer>
+</Try>
+
+<Try>
+A colleague has a model for the same file that’s out by only 475 a day. She picked her test days at random, and used each day’s temperature. Is hers better than your 777?
+
+<Answer>
+**You can’t tell.** Her test days lie between days that the model learned from, so it had seen the days on both sides. And it was told the weather, which nobody has at six in the morning. Give both models the same split and the columns you’d have at six, and then compare. Ask how the halfway rule does on her days, too.
+</Answer>
+</Try>

@@ -1,0 +1,183 @@
+export const meta = {
+  slug: "cross-validation",
+  title: "Cross-validation",
+  line: "Every example takes a turn at being hidden, so the same data gives you several scores.",
+  picture: "Ten days cut into five pairs. In each of five turns another pair is hidden, and two ideas are scored on it. One is out by 10 on average, the other by 6.",
+  words: ["cross-validation", "fold", "hyperparameter", "grid-search"],
+  seo: "Cross-validation explained: k folds, grid search and time",
+  description: "One split can pick the wrong model. Give every example a turn at being hidden, compare fairly, choose settings, and use folds that look like the real job.",
+  question: "What is cross-validation?",
+  answer:
+    "Cut your data into parts, often five, and train five times. Each time a different part is left out and used for the score. The average of the five scores is steadier than the score of one split. Things that belong together stay in one part, and if you’ll predict the future, hide the future.",
+  learn: [
+    "cut data into folds and work out the score by hand",
+    "compare two models turn by turn and choose a setting",
+    "pick folds that look like the job the model will do",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sage", title: "Take turns", kicker: "five scores, not one" },
+};
+
+**Cross-validation** gives every example a turn at being hidden. You cut your data into, say, five parts and train five times. Each time another part is left out and used for the score, so you end up with five scores.
+
+Their average is steadier than the score from a single split, and how far apart they are hints at how much to trust it. It’s how people choose between models and settings when they haven’t got much data. Done carelessly, it can also promise you far more than you’ll get.
+
+## Ten days and two ideas
+
+You have ten dry days from [your bike stand](/learn/machine-learning/linear-regression), all about equally warm. (We’ve made them up.) On five weekdays 43, 27, 39, 31 and 35 bikes went out, and at the weekends 47, 55, 51, 59 and 63. What will you say for the next day like that?
+
+<Drawing name="days" />
+
+The first idea is one number for every day, the average of all the days it knows. The second is two numbers, one average for weekdays and one for the weekend. To see which is better, [hide some days](/learn/machine-learning/training-and-test-data). Take the 43 and the 47 away, and let both ideas work out their averages again from the other eight.
+
+<Drawing name="first" />
+
+One number is out by 2, and two numbers are out by 10. So one number is better?
+
+## Everybody has a turn
+
+Put those two days back and hide another pair, until each of the ten has been hidden once. In every turn both ideas start again from nothing and see only the other eight days.
+
+<Drawing name="hero" />
+
+In the four other turns it’s the other way round. On average, two numbers are out by 6 and one number by 10. Only the pair you hid first said the opposite.
+
+This is <Term id="cross-validation">cross-validation</Term>, and each of the five parts is a <Term id="fold">fold</Term>. Every day was learned from four times and used for the score once, and no idea was ever scored on a day it had seen.
+
+## How much steadier it is
+
+Now [the real bike scheme](/lessons/bikes.csv) (H. Fanaee-T, UCI, CC BY 4.0). Suppose the counter broke now and then, and you’d like a model to fill in the lost days from the weather and the date. Use the first 584 days, and leave the last 147 for the end. How far out is [a random forest](/learn/machine-learning/random-forests) of 100 trees?
+
+We scored it on 30 single splits, with a fifth of the days hidden each time. Then we did five folds, also 30 times.
+
+<Drawing name="heaps" />
+
+With one split you might have reported 360 or 515 for the same forest. The averages over five folds all lie between 419 and 446. In code, scikit-learn takes the turns for you.
+
+```python file=folds.py mark=13-14
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import KFold, cross_val_score
+
+days = pd.read_csv("bikes.csv")
+days["day"] = range(len(days))
+answers = ["date", "casual", "members", "hires"]
+table = pd.get_dummies(days.drop(columns=answers))
+known, hires = table[:584], days.hires[:584]
+
+def turns(model, folds):
+    return -cross_val_score(model, known, hires, cv=folds,
+                            scoring="neg_mean_absolute_error")
+
+line = LinearRegression()
+forest = RandomForestRegressor(random_state=0)
+folds = KFold(5, shuffle=True, random_state=0)
+for name, model in [("line", line), ("forest", forest)]:
+    out = turns(model, folds)
+    print(name, out.round(), "average", round(out.mean()))
+```
+
+```output
+line [515. 648. 510. 554. 570.] average 559
+forest [410. 510. 388. 415. 407.] average 426
+```
+
+(`cross_val_score` wants a higher score to be a better one, so it puts a minus in front of every error. The marked lines take it off again.)
+
+The days in the second turn were hard for both models. That’s why you compare models **turn by turn, on the same folds**. The forest’s five errors are spread over 122 hires, which seems a lot next to a lead of 133. But it won every single turn, by at least 100. It’s the trick of [giving two models the same questions](/learn/maths/testing-a-claim).
+
+Don’t work out a [margin of error](/learn/maths/confidence-intervals) from the five scores as if they were separate scoops. Any two turns share three quarters of what they learned from, so the usual formula makes you too sure.
+
+## Choosing a setting
+
+A forest has <Term id="hyperparameter">hyperparameters</Term>, settings that you choose before it learns anything. How many days must a pile at the end of a tree hold? How many columns may each question choose from? Try three values of each, in every combination, on the same five turns.
+
+<Drawing name="grid" />
+
+That’s a <Term id="grid-search">grid search</Term>. `GridSearchCV` runs it, and then trains the winner once more on all the days you gave it. The winner here is out by 416, and four others are within 22 of that. With differences that small, it’s partly the luckiest. So take the final mark from days that had no part in choosing.
+
+<Drawing name="whole" />
+
+With too few examples to put a test set away, do the choosing again inside every turn: hide a fold, find the best setting with folds cut from the rest, and only then look at the hidden one. That’s **nested cross-validation**. With five turns outside and five inside, the 45 forests become 225, and 5 more to score the winners.
+
+## Folds that look like the job
+
+Go back to the first forest, the one with 426. Now somebody asks about the next two months. Can you promise them the same?
+
+When you shuffle, the day before a hidden day and the day after it are usually both in the training pile. For days that got lost, that’s just how it will be. For days that haven’t happened yet, it isn’t.
+
+<Drawing name="order" />
+
+`TimeSeriesSplit` keeps the days in order. Here each turn hides 60 days and learns only from what came before them.
+
+```python file=ahead.py after=folds.py mark=3-4
+from sklearn.model_selection import TimeSeriesSplit
+
+ahead = TimeSeriesSplit(5, test_size=60)
+out = turns(forest, ahead)
+print("forest", out.round(), "average", round(out.mean()))
+
+forest.fit(known, hires)
+misses = days.hires[584:] - forest.predict(table[584:])
+print("the 147 days after that:", round(misses.abs().mean()))
+```
+
+```output
+forest [ 695.  690. 1225.  828.  615.] average 811
+the 147 days after that: 824
+```
+
+Don’t compare the 811 with the 426 yet. These are other days, and busier ones, and the first turns had fewer to learn from. To be fair, we scored the forest on the same 300 days again, and let it learn from just as many, picked from before *and* after. Then we did that for the last 147 days.
+
+<Drawing name="promise" />
+
+We cut the 584 days in eight other ways as well. The forest was always 1.5 to 2.1 times as far out on days to come as on lost ones. In order, the averages ran up to 1,148, so don’t read 811 as exact.
+
+And the winner of the grid? On the last 147 days it’s out by 853, and the forest that nobody tuned by 824. Shuffled folds had picked it for another job. (With 300 trees that forest gets [821](/learn/machine-learning/random-forests).)
+
+So before you cut, ask what the model will be given when it’s in use. If it’s for new patients, all the visits of one patient go in one fold, and `GroupKFold` does that. If only one example in twenty is of the kind you’re after, `StratifiedKFold` puts a fair share of them in every fold.
+
+## Where AI uses it
+
+Five or ten folds are usual, and they cost you five or ten times the training. For a table with a few thousand rows that’s often seconds. Nobody trains a big language model five times, and with a million hidden examples one split hardly wobbles anyway. But if you train a small model on 300 marked documents, folds are the honest way to score it.
+
+## Where it goes wrong
+
+People ask which of the five models to keep. **None of them.** The scores tell you how good your recipe is. Train it once more, on everything.
+
+Write `cv=5` for a model that predicts a number, and scikit-learn cuts the file without shuffling. If the file is sorted by price, each turn is asked about prices it has never met.
+
+And whatever learns from the data, such as the averages for [one scale](/learn/machine-learning/features), belongs inside the turns, or the hidden fold has had a say.
+
+Each turn trained the same recipe on slightly different days. Some kinds of model hardly change when you do that, and others change completely. Is that good or bad?
+
+## Your turn
+
+<Try>
+Two models took the same five turns. A was out by 12, 9, 14, 10 and 15 minutes, and B by 10, 8, 13, 11 and 13. What’s the average of each? Which would you use, and which turn alone would have misled you?
+
+<Answer>
+A: 60 ÷ 5 = **12**. B: 55 ÷ 5 = **11**. B is ahead in four turns out of five, so use **B**, though the lead is small. The **fourth** turn alone said A.
+</Answer>
+</Try>
+
+<Try>
+You try 4 values of one setting with 5 of another, on ten folds. How many times does the model get trained, counting the last time on everything? If one training takes 3 seconds, how long is that? What would you do if it took 3 hours?
+
+<Answer>
+4 × 5 × 10 = 200, and 1 more is **201**. At 3 seconds each that’s about **10 minutes**. At 3 hours it would be 25 days, so use **one validation set**, and try fewer settings.
+</Answer>
+</Try>
+
+<Try>
+A gym has 3,000 visits by 200 members, and a model says how long a visit will last. With shuffled folds it’s out by 6 minutes. The gym wants to use it for people who have just joined. Do you believe the 6, and how would you cut the folds?
+
+<Answer>
+**No.** With a shuffle, most hidden visits belong to a member whose other visits the model has seen, so it knows their habits. For somebody new it won’t. Put **all the visits of a member in one fold**, and expect more than 6.
+</Answer>
+</Try>

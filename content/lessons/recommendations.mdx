@@ -1,0 +1,168 @@
+export const meta = {
+  slug: "recommendations",
+  title: "Recommendations",
+  line: "Guessing what somebody would like from what other people liked.",
+  picture: "A table of marks that five friends gave to six films, with eight holes in it. The hole for Ada and Island is lit, and the guess is 4.",
+  words: ["collaborative-filtering", "matrix-factorisation", "embedding", "cold-start", "feedback-loop", "exploration-and-exploitation"],
+  seo: "How recommendation systems work, by hand and in Python",
+  description: "Five friends, six films and a table full of holes. Fill one from people like you, from films like it, and from hidden tastes, and see what it does to people.",
+  question: "How do recommendation systems work?",
+  answer:
+    "They keep a table of who liked what, with most of it empty, and guess the gaps. The guess comes from people with similar marks, from similar things, or from a few numbers learned for each person and each thing. New people and new things are hard, because there’s nothing to compare yet.",
+  learn: [
+    "fill a gap from similar people and from similar films, by hand",
+    "learn a few hidden tastes for each person and film in a few lines of code",
+    "say how a recommender can narrow what people see, and what to do about it",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "rose", title: "For you", kicker: "what would you like next?" },
+};
+
+**Recommendations** are guesses at what somebody would like, made from what other people liked. An app that suggests films, songs or shoes has a huge table of people and things, with most of it empty, and it guesses what belongs in the gaps.
+
+You’ll fill the same gap in three ways here, and the third is close to what big apps do. After that you’ll know why their first suggestions to you are so poor, and why the later ones can get so narrow.
+
+<Drawing name="hero" />
+
+## A table full of holes
+
+Five friends have given marks from 1 to 5 to six films. (We made up the friends, the films and the marks.) Nobody has seen all of them. Ada hasn’t seen Island. What would she give it?
+
+The app knows nothing about the films, not even that Rocket is full of explosions. All it has is the marks. Working from other people’s marks alone is called <Term id="collaborative-filtering">collaborative filtering</Term>.
+
+## People like Ada
+
+Ask who marks as she does. Take the films that Ada and somebody else have both seen, and see how far apart their marks are. For Ben that’s Heist (4 and 4), Spies (3 and 4) and Paris (1 and 3). The differences are 0, 1 and 2, so on average they’re 1 apart.
+
+<Drawing name="people" />
+
+Nobody is closer, and Ben gave Island a 5. But look again at those three films. Ada’s marks add up to 8 and Ben’s to 11, so he gives 1 more for each. Some people are simply more generous. Take that 1 off, and the guess for Ada is 4.
+
+With more people, you’d take the twenty or so who are most like her, and average what they say. This way is called user-based.
+
+## Films like Island
+
+Now turn the table on its side, and ask which films get the same marks as Island. You compare columns instead of rows, and it’s called item-based.
+
+<Drawing name="films" />
+
+Rocket and Heist are half a mark away. Ada gave them 5 and 4, so the guess is 4.5. (Two shared viewers is far too few to trust. In a real shop you’d have thousands.)
+
+This is how “people who bought this also bought” works. Shops like it because what goes with what hardly changes from one day to the next. So they can work out the lists at night and show them at once. They can also say why: “because you liked Rocket”.
+
+## Hidden tastes
+
+Suppose you knew two things about every film: how much action is in it, and how much romance. And two things about every person: how much they care for each. Ada’s taste is [1, −1]. She likes action, and romance puts her off. Island is [2, 1], a lot of action and some romance.
+
+<Drawing name="tastes" />
+
+Start from 3, the middle mark, and add the [dot product](/learn/maths/dot-products) of the two lists: 1 × 2 + (−1) × 1 = 1. So Ada would give it 4.
+
+Nobody has to type in those numbers. Start with small random ones, and look at the marks you do have. If the guess for one is 4 and the real mark was 5, nudge both lists a little, so that the guess comes out higher. Do that for every mark, again and again, and you’re [going downhill](/learn/maths/going-downhill) on the squared misses.
+
+<Formula
+  tex="\text{total} = \sum_{\class{k1}{\text{marks we have}}} \left(\text{mark} - 3 - \class{k2}{p \cdot f}\right)^2"
+  keys={["Only the places with a mark in them count. The holes are left out, and not counted as 0.", "The person’s list p times the film’s list f. Both are learned."]}
+/>
+
+This is <Term id="matrix-factorisation">matrix factorisation</Term>, and you’ve seen [why it isn’t quite an SVD](/learn/maths/singular-value-decomposition): an SVD needs a table without holes.
+
+```python file=fill.py mark=15
+import numpy as np
+
+no = np.nan    # hasn't seen it
+marks = np.array([[ 5, no,  4,  3,  2,  1],    # Ada
+                  [no,  5,  4,  4, no,  3],    # Ben
+                  [ 1,  2,  2, no,  4,  5],    # Cleo
+                  [ 3, no,  3,  4,  4, no],    # Dev
+                  [ 1,  1, no,  2,  3, no]])   # Ema
+seen = ~np.isnan(marks)
+
+rng = np.random.default_rng(0)
+people = rng.normal(0, 0.1, (5, 2))
+films = rng.normal(0, 0.1, (6, 2))
+for step in range(5000):
+    miss = np.where(seen, marks - 3 - people @ films.T, 0)
+    more_p, more_f = miss @ films, miss.T @ people
+    people += 0.02 * more_p
+    films += 0.02 * more_f
+print((3 + people @ films.T).round(1))
+```
+
+```output
+[[5. 4. 4. 3. 2. 1.]
+ [5. 5. 4. 4. 3. 3.]
+ [1. 2. 2. 3. 4. 5.]
+ [3. 4. 3. 4. 4. 5.]
+ [1. 1. 2. 2. 3. 3.]]
+```
+
+The marked line works out every miss, and puts a 0 where there’s no mark, so that a hole pulls on nothing. In the end all eight holes are filled, and Ada’s is 4 again. It’s suspiciously tidy, because we built the table out of two tastes in the first place. Real people have moods, and they press the wrong star. In a famous contest with 100 million real marks, the winners still had an [RMSE](/learn/machine-learning/squared-error) of about 0.86 of a star.
+
+Inside, the two numbers it found aren’t action and romance. They’re some mixture of the two that does the same job, and with real films you can rarely put a name to them. So people call them **latent factors**, which only means hidden causes.
+
+## In a big app
+
+A million people and 10,000 films make a table with 10 billion places. With 50 numbers for each person and each film, you only store about 50 million. Somebody with five marks could be learned by heart that way, so people add [a fine on big numbers](/learn/machine-learning/regularisation). The lists are <Term id="embedding">embeddings</Term>, and finding films for Ada is a search for the ones that lie her way.
+
+Large apps usually do it in two steps. That quick search picks a few hundred out of millions. Then a slower model, which also knows the time of day and what you watched last, puts them in order.
+
+## New people and new films
+
+Fay has just joined, and a film called Storm has just come out.
+
+<Drawing name="cold" />
+
+None of the three ways can say anything about them. That’s the <Term id="cold-start">cold start</Term>. For a new person, show what’s popular and ask for three films they love. For a new film, use what you know about it, such as its kind, its actors or its description, and place it near films like that until the first marks come in.
+
+## What it does to people
+
+Your suggestions change what people watch, and what they watch is what you learn from next. That’s a <Term id="feedback-loop">feedback loop</Term>. We tried it on 20,000 made-up viewers. Each of them enjoys 6 in 10 action films and 5 in 10 romances. The app shows everybody five of each, and from then on whatever kind has done best so far.
+
+After 1,000 films it had settled on one kind for nearly everybody, and showed them nothing else. For 27% that was romance, the kind they like a little less. For them, action had a bad start, so the app stopped showing it, and it never got a chance to put that right.
+
+Then we ran it again, with one film in ten picked at random.
+
+<Drawing name="loop" />
+
+Only 4% were still stuck with romance. The random films showed the app where it was wrong. Giving up a few places to find something out is called <Term id="exploration-and-exploitation">exploration</Term>, and many big apps do some of it.
+
+But look at what it didn’t mend. The app still settles on one kind for nearly everybody, though they like both almost as much. The only variety comes from the random films themselves, and half of those are the usual kind anyway. If you want people to see both, you have to ask the app for that.
+
+## Where it goes wrong
+
+Most apps don’t get marks. They get clicks, and somebody who didn’t click on a film may never have noticed it. So a missing click isn’t a 0.
+
+You also get what you ask for. If the app is trained to keep people watching, it finds what they can’t stop watching, and that isn’t always what they’re glad they saw. Somebody has to choose what counts as good.
+
+And which of the three ways is best? Hide some marks you have, guess them, and see who’s closest. But another handful of hidden marks might give you another winner. How do you test fairly when you have so little?
+
+## Your turn
+
+<Try>
+Cleo hasn’t seen Spies. Ema has seen Rocket, Island and Letters, as Cleo has. How far apart are they? What’s the guess for Cleo, once you’ve allowed for how generous each of them is?
+
+<Answer>
+Their marks are 1 and 1, 2 and 1, 4 and 3, so the differences are 0, 1 and 1: **2 ÷ 3, or about 0.7 apart**. Cleo’s add up to 7 and Ema’s to 5, so Cleo gives about 0.7 more for each film. Ema gave Spies a 2, so the guess is **about 2.7**.
+</Answer>
+</Try>
+
+<Try>
+A new film has [1, 2]: some action and a lot of romance. Ada’s taste is [1, −1], Cleo’s is [−1, 1] and Dev’s is [0, 1]. What mark would each of them give it? Who should see it first?
+
+<Answer>
+Ada: 3 + 1 − 2 = **2**. Cleo: 3 − 1 + 2 = **4**. Dev: 3 + 0 + 2 = **5**. Show it to **Dev**.
+</Answer>
+</Try>
+
+<Try>
+A music app only suggests the kinds of music each listener has played most. A year later its makers say: “90% of what people play is what we suggested, so our suggestions are excellent.” What’s wrong with that, and what could they do to find out?
+
+<Answer>
+People can mostly only play what they’re shown, so the 90% says more about **what was on the screen** than about taste. They could give **a random group** of listeners a more mixed list, and compare how many of them are still there, and still happy, a few months later. Keeping a few places for something different also shows them what they’ve been missing.
+</Answer>
+</Try>

@@ -1,0 +1,206 @@
+export const meta = {
+  slug: "random-forests",
+  title: "Random forests",
+  line: "Hundreds of trees that each learn from a different draw of the examples, and then vote.",
+  picture: "One penguin is shown to five small trees that don’t agree with each other. Four say chinstrap and one says Adélie, so the forest says chinstrap.",
+  words: ["bootstrap-sample", "bagging", "ensemble", "random-forest", "out-of-bag-score"],
+  seo: "Random forests explained, with bagging and OOB score",
+  description: "Why hundreds of shaky decision trees beat one careful tree: random draws, hidden columns and a vote, by hand and then on real bike hires.",
+  question: "How does a random forest work?",
+  answer:
+    "A random forest grows hundreds of decision trees. Each learns from its own random draw of the examples and may only choose from a few random columns at each question, so the trees make different mistakes. Then they vote, or for a number take the average, and most of those mistakes cancel out.",
+  learn: [
+    "draw a bootstrap sample by hand, and see how the tree changes",
+    "say why a vote helps, and what limits it",
+    "grow a forest with scikit-learn and test it on the rows its trees never saw",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sage", title: "Random forests", kicker: "a vote among trees" },
+};
+
+A **random forest** is a few hundred decision trees that vote. Each one learns from its own random draw of the examples, so they make different mistakes. A mistake that only a few of them make gets outvoted.
+
+It’s what many people try first when a straight line isn’t enough for their table of data. There’s little to set, the columns can stay in any units, and more trees hardly ever do harm. In exchange, you can’t read the model any more.
+
+## Ten birds out of a box
+
+[A single tree](/learn/machine-learning/decision-trees) changes its mind easily. Watch it happen. Put the ten birds from last time in a box. Draw one, note it down, put it back, and do that ten times. Some come up twice or more, and some never.
+
+<Drawing name="helpings" />
+
+That’s called a <Term id="bootstrap-sample">bootstrap sample</Term>. The computer drew these three for us, and we grew a tree on each. The first tree asks about the bill first, and the other two about the flipper. The third drew no chinstraps at all, so it has never heard of them.
+
+Now an eleventh bird comes in, a chinstrap with a flipper of 202 millimetres and a bill of 47, close to where the kinds meet. (The maps have flippers across and bills upwards.)
+
+<Drawing name="maps" />
+
+Two trees out of three are right, so a vote gets it right. (So does one tree grown on all ten birds. The maps show how easily that could have gone wrong.) Grow a thousand trees like this, and 688 say chinstrap, 217 Adélie and 95 Gentoo. Learning from many draws and then voting is called <Term id="bagging">bagging</Term>, short for bootstrap aggregating. Here are the first five trees with the same bird. The way it takes through each is in black.
+
+<Drawing name="hero" />
+
+## Why a vote helps
+
+Say that five trees are each right about 7 birds in 10, and that where one goes wrong has nothing to do with where the others do. Now count how often at least three of them are right, with [the number of ways times the chance of one of them](/learn/maths/common-distributions), as with the cakes in the café.
+
+<Drawing name="vote" />
+
+Exactly three can be right in 10 ways, and each way has a chance of 0.7³ × 0.3², which makes 31%. Add four and five, and it’s 84%. None of the five got any better.
+
+This is true of any <Term id="ensemble">ensemble</Term>, a group of models that answer together, and it hangs on the words “nothing to do with”. If all five go wrong on the same birds, the vote is right 70% of the time, like each of them. [Ensembles](/learn/deep-learning/model-ensembles) shows what lies in between.
+
+## Hiding some of the columns
+
+Trees from the same box are a lot alike. If the flipper is the best clue, most of them start with it. So a random forest does one more thing: at every question, a tree is only offered a few columns, picked at random. For penguins it’s two of the four.
+
+<Drawing name="first" />
+
+A <Term id="random-forest">random forest</Term> is both together: random draws of the rows, and random columns at every question. Each tree gets a little worse at its job, and the group usually gets better, because the trees have less in common. Here it is on [the real birds](/lessons/penguins.csv) (Palmer Station LTER and K. Gorman, CC0): 249 to learn from, and [the same 84 hidden](/learn/machine-learning/training-and-test-data).
+
+```python file=birds.py mark=15
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+birds = pd.read_csv("penguins.csv").dropna()
+columns = ["bill_length", "bill_depth", "flipper", "weight"]
+train, test = train_test_split(birds, test_size=0.25,
+    random_state=0, stratify=birds["species"])
+X, y = train[columns], train["species"]
+
+one = DecisionTreeClassifier(random_state=0).fit(X, y)
+forest = RandomForestClassifier(300, oob_score=True,
+    random_state=0).fit(X, y)
+print(f"out of bag: {forest.oob_score_:.1%}")
+for name, model in [("one tree", one), ("300 trees", forest)]:
+    says = model.predict(test[columns])
+    right = (says == test["species"]).sum()
+    print(f"{name}: {right} of {len(test)}")
+```
+
+```output
+out of bag: 98.8%
+one tree: 79 of 84
+300 trees: 81 of 84
+```
+
+The trees aren’t pruned. Each may overfit in its own way, because the vote takes care of that. Taken one by one, the 300 got 78.6 of the 84 right on average, a little fewer than the one tree that saw every bird. Together they got 81. (Two birds could be luck. Over 60 different splits it was 80.5 for one tree and 81.7 for a forest.)
+
+## A test that costs nothing
+
+The first draw missed three Gentoos. So the first tree can be tested on those three, and it’s a fair test. In a big data set every tree misses about 37% of the examples, so each example has about 110 trees out of 300 that never saw it. Let only those vote on it, do that for every example, and you get the <Term id="out-of-bag-score">out-of-bag score</Term>. Here it’s 98.8%, and nothing had to be held back for it. On the 84 hidden birds it was 96.4%. That gap is mostly luck: over the 60 splits the two averaged 97.6% and 97.3%.
+
+## The bikes
+
+For an amount, a forest takes the average of what its trees say. Here are seven of them on one day.
+
+<Drawing name="day" />
+
+On average the seven are out by 1,217, and their average is out by 93. It isn’t often that close. But the average can never be further out than its trees are on average, because misses in opposite directions cancel.
+
+Learn from the first 584 days of [the bike file](/lessons/bikes.csv) as usual, and test on the last 147. `day` is the day number. The pipeline first turns the words into columns of 0 and 1, and leaves out the columns that aren’t named, such as `members`, which is part of the answer.
+
+```python file=bikes.py mark=24-25
+import pandas as pd
+from sklearn.compose import make_column_transformer
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.tree import DecisionTreeRegressor
+
+days = pd.read_csv("bikes.csv")
+days["day"] = range(len(days))
+words = ["season", "weekday", "weather"]
+numbers = ["temp", "humidity", "wind", "day", "holiday"]
+train, test = days[:584], days[584:]
+
+def out_by(model):
+    table = make_column_transformer(
+        (OneHotEncoder(), words), ("passthrough", numbers))
+    model = make_pipeline(table, model).fit(train, train.hires)
+    says = model.predict(test)
+    return round(mean_absolute_error(test.hires, says))
+
+print("one tree:", [out_by(DecisionTreeRegressor(random_state=s))
+                    for s in range(5)])
+forest = RandomForestRegressor(300, random_state=0)
+print("300 trees:", out_by(forest))
+```
+
+```output
+one tree: [989, 1089, 968, 1127, 943]
+300 trees: 821
+```
+
+The five single trees had the same days and the same columns. All that `random_state` changes here is which of two equally good cuts is taken, and still the error jumps about between 943 and 1,127. The forest is out by 821. A [straight sum](/learn/machine-learning/many-inputs) with the same columns was out by 1,009.
+
+<LineChart
+  label="How many trees does it take?"
+  data={[[1, 1144], [2, 1011], [3, 956], [4, 926], [5, 907], [7, 884], [10, 865], [15, 850], [20, 841], [30, 832], [40, 828], [50, 826], [75, 824], [100, 823]]}
+  x="trees in the forest"
+  y="out by, in hires a day"
+  from={0}
+  note={{ at: 30, text: "30 trees: 832" }}
+  caption="The same 300 trees added in 1,200 different orders, on average."
+  credit="H. Fanaee-T, UCI, CC BY 4.0"
+/>
+
+The first ten trees do most of the work. A hundred get to 823 and three hundred to 821, and that’s about the end of it. The reason fits on one line.
+
+<Formula
+  tex="\text{squared miss of } n \text{ trees} = \class{k1}{\rho \, \sigma^2} + \class{k2}{\frac{(1 - \rho) \, \sigma^2}{n}}"
+  keys={["What the trees have in common. σ² is the squared miss of one tree, on average, and ρ says how alike the misses of two trees are, from 0 (nothing in common) to 1 (the same misses). It’s a correlation, but measured from 0 and not from the average miss. More trees don’t touch this part.", "The rest. It shrinks as you add trees, just as a bigger sample wobbles less."]}
+/>
+
+The ρ is a kind of [correlation](/learn/maths/correlation). The formula is about squares, so for this one sum measure in [RMSE](/learn/machine-learning/squared-error), which counts big misses for more. One tree’s RMSE is 1,590 and ρ is 0.58, so no number of trees gets below √0.58 × 1,590, about 1,210. The forest that’s out by 821 on average has an RMSE of 1,211, so it’s there already. To do better, you need trees that are better or less alike.
+
+## Where AI uses it
+
+Forests do well on tables with a few hundred to a few hundred thousand rows: who will pay late, which machine will break down next, what grows in a field seen by satellite. Try one right after the straight sum. The trees don’t wait for each other, so a computer can grow several at once (`n_jobs=-1`), and 300 trees on our 584 days took about a second. An answer costs more than with one tree: all 300 have to be kept and asked.
+
+## Where it goes wrong
+
+A forest still can’t [go beyond what it has seen](/learn/machine-learning/decision-trees). The highest number it gave for those 147 days is 7,571, and the busiest of them had 8,714 hires.
+
+The free score is only honest when the examples have nothing to do with each other.
+
+<Drawing name="when" />
+
+Know Tuesday and Thursday, and Wednesday is easy. For anything that runs in time, test on later days.
+
+Check how many columns are on offer, too. For kinds, scikit-learn offers a few. For amounts it offers them all unless you set `max_features`, so our bike forest was only bagging. Here that was lucky. With 4 of the 19 columns at each question it’s out by 1,065, because so much hangs on the day number, and most questions never got to see it. Try a few values on validation days.
+
+And nobody can read 300 trees. You can [ask a model what it leaned on](/learn/machine-learning/explaining-a-prediction), but if you have to justify every answer, one small tree may be better.
+
+The trees in a forest grow side by side, and none knows where the others went wrong. What if each new tree started from the mistakes that are left?
+
+## Your turn
+
+<Try>
+Three trees are each right 60% of the time, and their mistakes have nothing to do with each other. How often is the vote right? And if each is right only 40% of the time?
+
+<Answer>
+Two right and one wrong can happen in 3 ways: 3 × 0.6 × 0.6 × 0.4 = 0.432. All three: 0.216. Together that’s **65%**. With 40% it’s 3 × 0.4 × 0.4 × 0.6 + 0.064 = **35%**, so voting makes it worse. The members have to be right more often than not.
+</Answer>
+</Try>
+
+<Try>
+You draw four times from a box of four birds, putting the bird back each time. What’s the chance that a certain bird never comes up? In a forest of 100 trees grown like that, about how many can be tested on it?
+
+<Answer>
+Each draw misses it with a chance of ¾, so four in a row do with ¾ × ¾ × ¾ × ¾ = 81/256, about **32%**. That’s about **32 trees**.
+</Answer>
+</Try>
+
+<Try>
+A forest of five trees has learned from flats that cost between 100 and 900 a week. What’s the most it can ever say about a palace? What would a thousand more trees change, for the palace and for ordinary flats?
+
+<Answer>
+Every leaf answers with the average of flats it has seen, so it can’t say more than **900**, and more trees **don’t change that**. For ordinary flats they’d **help**, because the average of only five trees still wobbles.
+</Answer>
+</Try>

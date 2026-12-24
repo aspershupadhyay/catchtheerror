@@ -91,8 +91,8 @@ Machine Learning*) and with what Google's Machine Learning Crash Course asks for
 ## Writing order
 
 1. **Maths for AI** is finished: 49 lessons, all to the new standard. It's the example for the rest.
-2. **Machine learning**, being written now, is what most jobs use. Then **Deep learning**, **Natural language processing**, **Large
-   language models**, **AI engineering**, **Computer vision**, **Reinforcement learning** and **MLOps**, each finished before the next goes out.
+2. **Machine learning** is finished too: 31 lessons, on real data (penguins, bikes and text messages). Then **Deep learning**, being
+   written now, **Natural language processing**, **Large language models**, **AI engineering**, **Computer vision**, **Reinforcement learning** and **MLOps**, each finished before the next goes out.
 3. The older lessons in **How AI works**. Then **Python from zero**, because three of the four goals go through it, and the web course's other
    seven.
 

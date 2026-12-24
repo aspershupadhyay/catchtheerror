@@ -1,0 +1,224 @@
+export const meta = {
+  slug: "decision-trees",
+  title: "Decision trees",
+  line: "A model that asks one yes-or-no question after another until it gets to an answer.",
+  picture: "A plan of two questions. A flipper over 205 millimetres means a Gentoo. If it isn’t, the length of the bill tells an Adélie from a chinstrap.",
+  words: ["decision-tree", "gini-impurity", "overfitting", "pruning", "extrapolation"],
+  seo: "Decision trees explained by hand and in scikit-learn",
+  description: "How a decision tree picks its questions, worked out on ten penguins. Then read a real one, see it learn a bird by heart, and stop it in time.",
+  question: "How does a decision tree choose its questions?",
+  answer:
+    "It tries every place it could cut every column, and keeps the question that leaves the least mixed piles. Then it does the same inside each pile, and so on. How mixed a pile is gets measured with Gini impurity, the chance that two examples drawn from it are of different kinds. For numbers, it uses squared error.",
+  learn: [
+    "work out which question a tree should ask first",
+    "read a real tree, and grow one with scikit-learn",
+    "stop it before it learns its examples by heart",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "butter", title: "Decision trees", kicker: "yes, no, yes: a Gentoo" },
+};
+
+A **decision tree** answers by asking one yes-or-no question after another, and each answer decides what it asks next. Training a tree means finding good questions, and the computer picks them itself, from examples.
+
+You can read everything a small tree knows, which you can’t say of many models. It’s quick to train, too. And many of the best models for tables of data are hundreds of trees put together, so the next two lessons stand on this one.
+
+## Ten birds and two measurements
+
+One cut was nearly enough to [tell Gentoos from other penguins](/learn/machine-learning/learning-from-examples). Now you want to name all three kinds, and one question only makes two piles. So ask another afterwards, the way you’d [guess a friend’s drink](/learn/maths/entropy).
+
+<Drawing name="hero" />
+
+That’s a whole <Term id="decision-tree">decision tree</Term>. To see where its questions come from, take ten new birds that we’ve made up. Each has two measurements, the length of its flipper and the length of its bill.
+
+<Drawing name="birds" />
+
+A tree may ask whether a measurement is over some number, and nothing else. Here are three such questions.
+
+<Drawing name="piles" />
+
+The third isn’t much use, because both its piles are still a mixture. The first gets all the Gentoos out, and the second all the Adélies. Which of those two is better? Counting mistakes won’t tell you. Name each pile after its commonest kind, and either way it’s the two chinstraps that come out wrong.
+
+## How mixed a pile is
+
+There’s still a difference. The first question leaves five birds in a mixed pile, and the second leaves seven. So you want a number for how mixed a pile is.
+
+Take the three Adélies and two chinstraps. Draw a bird, note its kind, put it back, and draw again. How often do you get two different kinds? There are 5 × 5 = 25 ways that can go.
+
+<Drawing name="pairs" />
+
+In 12 of them the kinds differ, so this pile scores 12 ÷ 25 = 0.48. A pile with only one kind scores 0. That’s its <Term id="gini-impurity">Gini impurity</Term>.
+
+<Formula
+  tex="\text{Gini} = 1 - \sum_k \class{k1}{p_k^2}"
+  keys={["The share of the pile that’s of one kind, times itself: the chance of drawing that kind twice. Here that’s 0.6² + 0.4² = 0.52 for two alike, so 0.48 for two different."]}
+/>
+
+A question leaves two piles, so take the average, with every bird counting once. After the first question, 5 birds are in a pile that scores 0 and 5 in one that scores 0.48, which makes 0.24. All ten together scored 0.62.
+
+```python file=first.py mark=6-7
+kinds = "GGGGGCCAAA"     # Gentoos, chinstraps, Adélies
+flipper = [208, 212, 216, 220, 224, 192, 200, 186, 195, 202]
+bill = [45, 49, 46, 50, 48, 49, 51, 38, 41, 39]
+
+def gini(pile):
+    shares = [pile.count(kind) / len(pile) for kind in set(pile)]
+    return 1 - sum(share ** 2 for share in shares)
+
+def score(column, cut):
+    no = [k for k, x in zip(kinds, column) if x <= cut]
+    yes = [k for k, x in zip(kinds, column) if x > cut]
+    total = len(no) * gini(no) + len(yes) * gini(yes)
+    return total / len(kinds)
+
+print("flipper over 205:", round(score(flipper, 205), 2))
+print("bill over 43:", round(score(bill, 43), 2))
+print("bill over 47:", round(score(bill, 47), 2))
+```
+
+```output
+flipper over 205: 0.24
+bill over 43: 0.29
+bill over 47: 0.48
+```
+
+The lowest is best. The computer tries every cut in every column like this, and 205 beats them all, so the flipper goes first. (Entropy does the same job as Gini.)
+
+## One question after another
+
+The pile of Gentoos is finished. The other five birds get a question of their own. Among them, the longest Adélie bill is 41 millimetres and the shortest chinstrap one 49, so the cut goes halfway, at 45. That leaves two piles that both score 0.
+
+<Drawing name="rooms" />
+
+On the map, a question is always a straight cut, and the second only goes through the part it was asked in. The rooms at the end are called the tree’s **leaves**. The most questions it can ask about one bird is its **depth**, here 2.
+
+A tree never takes a question back. It asks whatever is best right now, even when a worse question would have set up a better one afterwards. That’s called greedy. Trying every possible tree would take far too long.
+
+## On the real birds
+
+Now [the 333 real penguins](/lessons/penguins.csv) (Palmer Station LTER and K. Gorman, CC0), with four measurements. They’re split [as before](/learn/machine-learning/training-and-test-data): 249 to learn from and 84 hidden.
+
+```python file=tree.py mark=11
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier, export_text
+
+birds = pd.read_csv("penguins.csv").dropna()
+columns = ["bill_length", "bill_depth", "flipper", "weight"]
+train, test = train_test_split(birds, test_size=0.25,
+    random_state=0, stratify=birds["species"])
+
+for depth in [2, None]:
+    tree = DecisionTreeClassifier(max_depth=depth, random_state=0)
+    tree.fit(train[columns], train["species"])
+    if depth == 2:
+        print(export_text(tree, feature_names=columns))
+    seen = tree.score(train[columns], train["species"])
+    new = tree.score(test[columns], test["species"])
+    print(f"{tree.get_n_leaves()} leaves: "
+          f"seen {seen:.0%}, new {new:.0%}")
+```
+
+```output
+|--- flipper <= 206.50
+|   |--- bill_length <= 44.65
+|   |   |--- class: Adelie
+|   |--- bill_length >  44.65
+|   |   |--- class: Chinstrap
+|--- flipper >  206.50
+|   |--- bill_depth <= 18.10
+|   |   |--- class: Gentoo
+|   |--- bill_depth >  18.10
+|   |   |--- class: Chinstrap
+
+4 leaves: seen 97%, new 94%
+11 leaves: seen 100%, new 94%
+```
+
+Each step to the right is one question further down. `<=` means “no, it isn’t over”. (The depth of a bill is how thick it is from top to bottom.) Here’s the same tree with its birds.
+
+<Drawing name="real" />
+
+You can print it on a card and argue about it. Each leaf also tells you how many birds it rests on. “Gentoo” was right for all 89 that it learned from, and for 29 of the 30 hidden ones that ended up there. “Chinstrap” on the far right rests on six.
+
+## Grown to the end
+
+The last line of the output is the same tree without a limit. It went on until every pile had a single kind in it. That took 10 questions where the small tree has 3, and they put the last seven birds right. On hidden birds it’s no better than before.
+
+To see what it asks, give it only the flipper and the length of the bill, so that it fits on a map, and look closely at one part.
+
+<Drawing name="strips" />
+
+Two Adélies have unusually long bills, and the tree cut a thin strip round each. So if the flipper is under 194.5 millimetres, a bill of 46.0 makes it an Adélie, and 45.9 or 46.1 a chinstrap. No penguin works like that. The tree has learned two birds by heart, and that’s <Term id="overfitting">overfitting</Term>.
+
+So you hold it back. Limit the depth (`max_depth`), or only allow leaves with, say, five examples or more (`min_samples_leaf`). Or grow it to the end and then cut off the branches that gain too little, which is called <Term id="pruning">pruning</Term> (`ccp_alpha`). Pick the setting that does best on validation data.
+
+## A number at the end
+
+A tree can also predict an amount. Then each leaf answers with the average of its examples, and the best question is the one that leaves the smallest [squared error](/learn/machine-learning/squared-error). This one guesses a day’s bike hires from nothing but the temperature, using the 365 days of 2011 in [the bike file](/lessons/bikes.csv). “Out by” is the average miss here, the MAE. [The straight line](/learn/machine-learning/linear-regression) is out by 701 on its own days, and by 705 on hidden ones.
+
+<Knob
+  label="How deep may the tree go?"
+  knob="Questions deep"
+  start={1}
+  stops={[
+    { at: "1", data: [[-5.2,2274],[-3.95,2274],[-2.7,2274],[-1.45,2274],[-0.2,2274],[1.05,2274],[2.3,2274],[3.55,2274],[4.8,2274],[6.05,2274],[7.3,2274],[8.55,2274],[9.8,2274],[11.05,2274],[12.3,2274],[13.55,2274],[13.55,2414],[13.55,2554],[13.55,2693],[13.55,2833],[13.55,2973],[13.55,3113],[13.55,3253],[13.55,3392],[13.55,3532],[13.55,3672],[13.55,3812],[13.55,3952],[13.55,4091],[13.55,4231],[13.55,4371],[14.77,4371],[16,4371],[17.22,4371],[18.44,4371],[19.67,4371],[20.89,4371],[22.11,4371],[23.34,4371],[24.56,4371],[25.78,4371],[27.01,4371],[28.23,4371],[29.45,4371],[30.68,4371],[31.9,4371]], says: "One question, two answers: under and over 13.5 degrees. It’s out by 714 on the days it learned from and by 725 on hidden ones." },
+    { at: "2", data: [[-5.2,1353],[-4.01,1353],[-2.83,1353],[-1.64,1353],[-0.46,1353],[0.73,1353],[1.91,1353],[3.1,1353],[3.1,1526],[3.1,1698],[3.1,1871],[3.1,2043],[3.1,2216],[3.1,2388],[3.1,2561],[4.59,2561],[6.09,2561],[7.58,2561],[9.07,2561],[10.56,2561],[12.06,2561],[13.55,2561],[13.55,2774],[13.55,2988],[13.55,3201],[13.55,3414],[13.55,3627],[13.55,3841],[13.55,4054],[14.51,4054],[15.46,4054],[16.42,4054],[17.38,4054],[18.34,4054],[19.29,4054],[20.25,4054],[20.25,4124],[20.25,4193],[20.25,4263],[20.25,4333],[20.25,4403],[20.25,4472],[20.25,4542],[21.91,4542],[23.58,4542],[25.24,4542],[26.91,4542],[28.57,4542],[30.24,4542],[31.9,4542]], says: "Four steps. It’s out by 627 on the days it learned from and by 658 on hidden ones." },
+    { at: "3", data: [[-5.2,1272],[-2.7,1272],[-0.2,1272],[2.3,1272],[2.3,1393],[2.3,1513],[2.3,1634],[2.57,1634],[2.83,1634],[3.1,1634],[3.1,1811],[3.1,1989],[3.1,2166],[4.22,2166],[5.33,2166],[6.45,2166],[6.45,2356],[6.45,2545],[6.45,2735],[8.82,2735],[11.18,2735],[13.55,2735],[13.55,3185],[13.55,3635],[13.55,4085],[15.73,4085],[17.92,4085],[20.1,4085],[20.1,3389],[20.1,2692],[20.1,1996],[20.15,1996],[20.2,1996],[20.25,1996],[20.25,2859],[20.25,3723],[20.25,4586],[23.48,4586],[26.72,4586],[29.95,4586],[29.95,4270],[29.95,3953],[29.95,3637],[30.6,3637],[31.25,3637],[31.9,3637]], says: "Now eight steps, and there’s a slot at 20.2 degrees with one day in it. It’s out by 588 on the days it learned from and by 631 on hidden ones." },
+    { at: "5", data: [[-5.2,1279],[1.25,1279],[1.25,1546],[2.05,1546],[2.05,762],[2.3,762],[2.3,2063],[2.45,2063],[2.45,1686],[2.8,1686],[2.8,1204],[2.95,1204],[2.95,1126],[3.1,1126],[3.1,2870],[3.45,2870],[3.45,2182],[6.15,2182],[6.15,1718],[6.25,1718],[6.25,1107],[6.45,1107],[6.45,2740],[11.25,2740],[11.25,2053],[11.7,2053],[11.7,3618],[12.15,3618],[12.15,2707],[13.55,2707],[13.55,3932],[13.65,3932],[13.65,3498],[14.15,3498],[14.15,4336],[17.35,4336],[17.35,3900],[20.1,3900],[20.1,1996],[20.25,1996],[20.25,5805],[20.35,5805],[20.35,4360],[21.95,4360],[21.95,4627],[29.95,4627],[29.95,3915],[30.15,3915],[30.15,3745],[31.65,3745],[31.65,3336],[31.9,3336]], says: "More slots, each for a few odd days. It’s closer to the days it has seen, and further from the hidden ones. It’s out by 546 on the days it learned from and by 645 on hidden ones." },
+    { at: "no limit", data: [[-5.2,981],[-4.35,981],[-4.35,986],[-3.45,986],[-3.45,1416],[-2.55,1416],[-2.55,1605],[-1.6,1605],[-1.6,822],[-1.35,822],[-1.35,1538],[-1.05,1538],[-1.05,1321],[-0.65,1321],[-0.65,1421],[-0.3,1421],[-0.3,1182],[-0.15,1182],[-0.15,1263],[0,1263],[0,1162],[0.2,1162],[0.2,1272],[0.4,1272],[0.4,1501],[0.55,1501],[0.55,1450],[0.7,1450],[0.7,1550],[0.85,1550],[0.85,1746],[0.95,1746],[0.95,1360],[1.1,1360],[1.1,1097],[1.25,1097],[1.25,1685],[1.35,1685],[1.35,1562],[1.5,1562],[1.5,1386],[1.75,1386],[1.75,1708],[2.05,1708],[2.05,762],[2.3,762],[2.3,2063],[2.45,2063],[2.45,1728],[2.6,1728],[2.6,1600],[2.8,1600],[2.8,1204],[2.95,1204],[2.95,1126],[3.1,1126],[3.1,2870],[3.45,2870],[3.45,2423],[3.8,2423],[3.8,1160],[4,1160],[4,2739],[4.15,2739],[4.15,1526],[4.25,1526],[4.25,1914],[4.35,1914],[4.35,2119],[4.45,2119],[4.45,2371],[4.55,2371],[4.55,1685],[4.7,1685],[4.7,1712],[4.85,1712],[4.85,2445],[4.95,2445],[4.95,3403],[5.15,3403],[5.15,2746],[5.35,2746],[5.35,1767],[5.55,1767],[5.55,2468],[5.8,2468],[5.8,1849],[6,1849],[6,2420],[6.15,2420],[6.15,1718],[6.25,1718],[6.25,1107],[6.45,1107],[6.45,2999],[6.65,2999],[6.65,3727],[6.75,3727],[6.75,3096],[6.85,3096],[6.85,2340],[6.95,2340],[6.95,2723],[7.05,2723],[7.05,1317],[7.15,1317],[7.15,3368],[7.25,3368],[7.25,2274],[7.35,2274],[7.35,3926],[7.45,3926],[7.45,3257],[7.55,3257],[7.55,2471],[7.65,2471],[7.65,2134],[7.75,2134],[7.75,1577],[7.9,1577],[7.9,3669],[8.05,3669],[8.05,2637],[8.15,2637],[8.15,985],[8.25,985],[8.25,2121],[8.35,2121],[8.35,3649],[8.6,3649],[8.6,3492],[8.95,3492],[8.95,1131],[9.15,1131],[9.15,2192],[9.35,2192],[9.35,1852],[9.55,1852],[9.55,3184],[9.65,3184],[9.65,2620],[9.75,2620],[9.75,3249],[9.85,3249],[9.85,2933],[10,2933],[10,3125],[10.2,3125],[10.2,623],[10.35,623],[10.35,2808],[10.5,2808],[10.5,4035],[10.7,4035],[10.7,3271],[10.9,3271],[10.9,4046],[11.05,4046],[11.05,1446],[11.15,1446],[11.15,4090],[11.25,4090],[11.25,1873],[11.35,1873],[11.35,2162],[11.45,2162],[11.45,2271],[11.55,2271],[11.55,1607],[11.7,1607],[11.7,4381],[11.85,4381],[11.85,3695],[12,3695],[12,3286],[12.15,3286],[12.15,1436],[12.35,1436],[12.35,2475],[12.55,2475],[12.55,3141],[12.65,3141],[12.65,3142],[12.75,3142],[12.75,2703],[12.9,2703],[12.9,2946],[13.1,2946],[13.1,3351],[13.35,3351],[13.35,2825],[13.55,2825],[13.55,3932],[13.65,3932],[13.65,2594],[13.75,2594],[13.75,3854],[13.9,3854],[13.9,3267],[14.05,3267],[14.05,3710],[14.15,3710],[14.15,4372],[14.3,4372],[14.3,4195],[14.45,4195],[14.45,4608],[14.65,4608],[14.65,4175],[14.95,4175],[14.95,4511],[15.15,4511],[15.15,4765],[15.4,4765],[15.4,2034],[15.65,2034],[15.65,3867],[15.75,3867],[15.75,4210],[15.85,4210],[15.85,4274],[15.95,4274],[15.95,4874],[16.05,4874],[16.05,3767],[16.25,3767],[16.25,4714],[16.45,4714],[16.45,3915],[16.65,3915],[16.65,4333],[16.85,4333],[16.85,4419],[16.95,4419],[16.95,4638],[17.05,4638],[17.05,4717],[17.15,4717],[17.15,4917],[17.25,4917],[17.25,4826],[17.35,4826],[17.35,3820],[17.45,3820],[17.45,3007],[17.65,3007],[17.65,4265],[17.85,4265],[17.85,3644],[18.15,3644],[18.15,4106],[18.45,4106],[18.45,5202],[18.55,5202],[18.55,4563],[18.7,4563],[18.7,5117],[18.85,5117],[18.85,3115],[19,3115],[19,3808],[19.2,3808],[19.2,4191],[19.5,4191],[19.5,2913],[19.85,2913],[19.85,3881],[20.1,3881],[20.1,1996],[20.25,1996],[20.25,5805],[20.35,5805],[20.35,4776],[20.45,4776],[20.45,4748],[20.55,4748],[20.55,2395],[20.8,2395],[20.8,4449],[21.05,4449],[21.05,4592],[21.3,4592],[21.3,4581],[21.6,4581],[21.6,4337],[21.75,4337],[21.75,4188],[21.85,4188],[21.85,4377],[21.95,4377],[21.95,5204],[22.05,5204],[22.05,5895],[22.15,5895],[22.15,4727],[22.25,4727],[22.25,4713],[22.4,4713],[22.4,4793],[22.55,4793],[22.55,4154],[22.65,4154],[22.65,5046],[22.75,5046],[22.75,4936],[22.85,4936],[22.85,5058],[22.95,5058],[22.95,4918],[23.05,4918],[23.05,4978],[23.15,4978],[23.15,5538],[23.25,5538],[23.25,4338],[23.35,4338],[23.35,4788],[23.45,4788],[23.45,4484],[23.55,4484],[23.55,4422],[23.7,4422],[23.7,3820],[23.85,3820],[23.85,4548],[23.95,4548],[23.95,4204],[24.05,4204],[24.05,4708],[24.15,4708],[24.15,3948],[24.25,3948],[24.25,5923],[24.4,5923],[24.4,4609],[24.6,4609],[24.6,5279],[24.75,5279],[24.75,5191],[24.85,5191],[24.85,4710],[25.05,4710],[25.05,4334],[25.25,4334],[25.25,4679],[25.35,4679],[25.35,4280],[25.5,4280],[25.5,4968],[25.65,4968],[25.65,4578],[25.75,4578],[25.75,4966],[25.9,4966],[25.9,5016],[26.05,5016],[26.05,4966],[26.15,4966],[26.15,5353],[26.3,5353],[26.3,3574],[26.45,3574],[26.45,4647],[26.6,4647],[26.6,5119],[26.8,5119],[26.8,3812],[26.95,3812],[26.95,4648],[27.05,4648],[27.05,4586],[27.15,4586],[27.15,4592],[27.35,4592],[27.35,4586],[27.65,4586],[27.65,4086],[27.85,4086],[27.85,3974],[27.95,3974],[27.95,4553],[28.05,4553],[28.05,4332],[28.2,4332],[28.2,4428],[28.35,4428],[28.35,4413],[28.45,4413],[28.45,4471],[28.55,4471],[28.55,4390],[28.7,4390],[28.7,4845],[29.05,4845],[29.05,4258],[29.55,4258],[29.55,4475],[29.85,4475],[29.85,4302],[29.95,4302],[29.95,3915],[30.15,3915],[30.15,3784],[30.65,3784],[30.65,3606],[31.2,3606],[31.2,3846],[31.65,3846],[31.65,3336],[31.9,3336]], says: "It runs after every day. Only days with the very same temperature still share a step. It’s out by 324 on the days it learned from and by 752 on hidden ones." },
+  ]}
+  dots={[[8.2,985],[-0.2,959],[3,1248],[-5.2,981],[1.2,1098],[3,1005],[2.5,1472],[10.8,1635],[5.3,1969],[10.1,2077],[7.5,2132],[14.2,3117],[4.5,2496],[6.8,2252],[8.1,2455],[12.2,795],[13.6,4036],[14.2,5312],[16.4,4714],[16.5,3409],[20.3,5805],[22.8,4758],[21.8,5342],[26.1,4966],[24.7,5119],[24.7,5202],[26.7,5119],[26.5,5336],[24.3,5923],[31.9,3285],[29.8,4475],[25.7,4294],[24.2,4150],[24.8,5191],[24,1115],[23.5,4484],[23,5345],[15.1,4511],[20.5,5423],[11.3,2429],[16.5,5409],[15.8,5217],[11.9,4308],[3.9,627],[7.4,3926],[8.8,4067],[7.5,3663],[9.7,3068],[6.1,3614],[4.9,3190],[4.1,2739],[6.2,1011],[11.3,2485]]}
+  x="degrees"
+  y="hires a day"
+  from={0}
+  credit="H. Fanaee-T, UCI, CC BY 4.0"
+  caption="The dots are the Saturdays, and the tree learned from every day. For the hidden days we hid a tenth of the year at a time, until each day had had its turn."
+/>
+
+At three questions there’s a slot at 20.2 degrees. That’s 7 September, a wet Wednesday when only 1,996 bikes went out, and it has a leaf to itself. Even so, three is the best depth here. With no limit, the tree does worse on hidden days than the straight line.
+
+<Drawing name="beyond" />
+
+Past the last example, a tree goes on level. For 45 degrees it says 3,637, the average of the six hottest days it saw. That’s probably nearer the truth than the line’s 7,001. But growth is beyond it too. In 2012 the scheme was bigger, and on 264 of the 366 days more bikes went out than the highest number this tree can say. There’s no <Term id="extrapolation">extrapolation</Term> in a tree at all.
+
+## Where AI uses it
+
+Trees suit tables, where a column means something by itself: an age, a price, a temperature. One dot of a photo doesn’t, so for pictures, sound and text people mostly use neural networks. A single small tree is the choice when somebody has to be able to follow each step. You don’t have to [put the columns on one scale](/learn/machine-learning/features), because grams and kilos make the same piles. And answers are cheap: 20 questions that each halve the pile sort out a million examples.
+
+## Where it goes wrong
+
+A tree only cuts straight across one column at a time. If what matters is two columns together, such as how heavy a bird is *for its size*, it needs a long staircase of small cuts. Give it that as a column of its own.
+
+Leave out columns that only number the rows, such as a customer’s number. They have a place to cut after every row, and one may look good by luck.
+
+And look at the first question again. On the 249 real birds the best question about flippers scores 0.30, and the best one about bills 0.32. Swap a few birds and the bill could win, and then everything below it would change too. What can you do with a model that changes its mind so easily?
+
+## Your turn
+
+<Try>
+Use the tree that was grown on the real birds. What does it say about a bird with a flipper of 195 millimetres and a bill 47 long and 18 deep? And one with a flipper of 215 and a bill 47 long and 15 deep?
+
+<Answer>
+The first flipper isn’t over 206, so the next question is about length, and 47 is over 44.6: a **chinstrap**. The second flipper is over 206, so it asks how deep the bill is, and 15 isn’t over 18.1: a **Gentoo**. It never looks at the length of that one.
+</Answer>
+</Try>
+
+<Try>
+Ten birds, five male and five female. Question A leaves 4 males with 1 female, and 1 male with 4 females. Question B leaves 3 males by themselves, and 2 males with 5 females. How many mistakes does each make? Which one would a tree ask?
+
+<Answer>
+Both make **2 mistakes**. For A, each pile scores 1 − (0.8² + 0.2²) = 0.32, so the average is 0.32. For B, one pile scores 0 and the other 1 − (4 + 25) ÷ 49 = 0.41, and 7 birds out of 10 are in it, so it’s 0.29. The tree asks **B**.
+</Answer>
+</Try>
+
+<Try>
+Four days: 20 bikes at 10 degrees, 30 at 12, 60 at 20 and 70 at 24. A tree may ask one question. Where would you cut, and what does it then say for 22 degrees, and for 40?
+
+<Answer>
+Cut between 12 and 20, at **16 degrees**, because that leaves 20 with 30, and 60 with 70. Above the cut the average is 65, so it says **65 bikes** for 22 degrees and **65** for 40 as well.
+</Answer>
+</Try>
