@@ -240,7 +240,7 @@ test("reader: the three layouts", async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".rd-ruler")).toBeHidden();
   await expect(page.locator(".rd-bar .rd-menu")).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
 

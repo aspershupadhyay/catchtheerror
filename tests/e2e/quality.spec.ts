@@ -19,7 +19,7 @@ for (const path of KEY) {
         // a button is what you see of it: the space round an icon, for a finger, may reach into the margin
         const links = [...header.querySelectorAll("a, button > svg")].map((a) => a.getBoundingClientRect().right);
         const edge = innerWidth - parseFloat(getComputedStyle(header).paddingRight);
-        return { overflow: document.documentElement.scrollWidth - innerWidth, h1Left: h1.left, h1Right: h1.right, header: header.getBoundingClientRect().width, past: Math.max(...links) - edge };
+        return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, h1Left: h1.left, h1Right: h1.right, header: header.getBoundingClientRect().width, past: Math.max(...links) - edge };
       });
       expect(m.overflow, `${width}px scrolls sideways`).toBeLessThanOrEqual(0);
       expect(m.h1Left, `${width}px: title starts off screen`).toBeGreaterThanOrEqual(0);
