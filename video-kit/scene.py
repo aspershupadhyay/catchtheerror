@@ -104,14 +104,22 @@ def plant(loc, s):
     for o in new:
         if not o.parent: o.parent = e
 
+def lamp(loc, s=1):
+    '''a small table lamp: the practical light in the back of the shot'''
+    sh = mat('shade', (.8, .55, .3), .8, Emission_Color=(1, .5, .17, 1), Emission_Strength=1.7)
+    bpy.ops.mesh.primitive_cone_add(vertices=64, radius1=.085 * s, radius2=.055 * s, depth=.12 * s, location=(loc[0], loc[1], loc[2] + .30 * s)); bpy.context.object.data.materials.append(sh)
+    bpy.ops.mesh.primitive_cylinder_add(radius=.008 * s, depth=.25 * s, location=(loc[0], loc[1], loc[2] + .125 * s)); bpy.context.object.data.materials.append(DARK)
+    area((loc[0], loc[1] - .1, loc[2] + .3 * s), (0, 0, 0), (.16, .16), 3.4 * s, (1, .56, .24))
+def wall(y, col):
+    bpy.ops.mesh.primitive_plane_add(size=6, location=(0, y, 1), rotation=(math.pi / 2, 0, 0)); bpy.context.object.data.materials.append(mat('wall', col, .85))
 if SHOT == 'chat':
-    SCR, TX = phone(); world('hotel1k', .9, 20); area((-.5, .45, .5), (0, 0, 0), (.5, .35), 4.2); FST = 6.3
+    SCR, TX = phone(); world('hotel1k', .16, 20); area((-.45, .35, .28), (0, .02, 0), (.25, .2), 6.5, (1, .6, .3)); area((.5, .5, .4), (0, 0, 0), (.5, .3), 4, (.42, .6, 1)); FST = 9
     KEYS = [(0, 208, 172, 384, -15, 36, -4), (1.2, 200, 250, 386, -11, 31, -3), (3.2, 200, 372, 410, -4, 20, -1.5), (5.0, 196, 424, 484, 3, 8, 0), (6.2, 196, 426, 494, 4, 6, .3)]
 elif SHOT == 'article':
-    SCR, TX = laptop(); world('hotel1k', .62, 200); area((-.7, .1, .6), (0, 0, .08), (.5, .5), 5); plant((.30, .42, 0), .55); FST = 2.4
+    SCR, TX = laptop(); world('hotel1k', .07, 200); wall(1.0, (.3, .22, .17)); lamp((-.36, .5, 0)); area((.3, .75, .15), (.2, 1, .45), (.3, .1), 3, (1, .5, .22)); area((.7, .5, .6), (0, 0, .1), (.6, .5), 3.5, (.4, .58, 1)); plant((.27, .42, 0), .5); FST = 2.8
     KEYS = [(0, 400, 330, 900, 26, 7, -1.5), (1.1, 400, 335, 820, 20, 5, -1), (2.5, 500, 540, 860, 8, 3, 0), (3.7, 425, 612, 480, -10, 5, .8), (6.2, 425, 611, 440, -15, 4, 1)]
 else:
-    SCR, TX = monitor(); world('hotel1k', .75, 160); area((-.9, -.2, .9), (0, 0, .1), (.6, .5), 6); plant((.46, .32, 0), .7); FST = 2.4
+    SCR, TX = monitor(); world('hotel1k', .07, 160); wall(1.2, (.3, .22, .17)); lamp((-.40, .66, .16), 1.25); area((.3, .85, .3), (.25, 1.2, .75), (.5, .1), 6, (1, .5, .22)); area((.9, .5, .7), (0, .1, .2), (.6, .5), 5, (.4, .58, 1)); plant((.44, .40, 0), .8); FST = 3
     KEYS = [(0, 640, 380, 1080, -30, 6, 2), (1.3, 700, 330, 960, -22, 4, 1.4), (2.4, 916, 170, 700, -9, 0, .4), (3.15, 910, 168, 670, -7, 0, .3), (3.95, 446, 160, 430, 12, 1, -.6), (6.2, 440, 158, 385, 17, 1, -1)]
 
 # ---------- the camera ----------
@@ -152,7 +160,7 @@ S.render.use_persistent_data = True; S.render.use_motion_blur = True; S.render.m
 S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = 1080, 1920, SCALE
 S.view_settings.view_transform = 'Standard'; S.render.image_settings.file_format = 'PNG'
 os.makedirs(OUT, exist_ok=True); import time
-for f in ([int(x) for x in STILLS.split(',')] if STILLS else range(N)):
+for f in ([int(x) for x in STILLS.split(',')] if STILLS else range(opt('from', 0), opt('to', N))):
     fn = f'{OUT}/{f:04d}.png'
     if os.path.exists(fn) and not STILLS: continue
     t0 = time.time(); src = f'{UI}/{f:04d}.png'
