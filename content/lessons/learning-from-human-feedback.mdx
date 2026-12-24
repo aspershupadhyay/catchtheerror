@@ -1,50 +1,47 @@
 export const meta = {
   slug: "learning-from-human-feedback",
-  title: "RLHF",
-  line: "Teaching a model from which of two answers people would rather have.",
-  picture: "Somebody asks if their bike can be fixed today. There are two answers, and a person picks the one they’d rather get.",
-  words: ["rlhf", "reward-model", "sigmoid", "sycophancy", "kl-penalty", "dpo", "annotator"],
-  seo: "How models learn from human feedback (RLHF)",
-  description:
-    "How a pick between two answers becomes a score, and the score becomes a habit. Train a reward model in 26 lines, and see why chatbots end up flattering people.",
-  question: "How do people’s preferences become something a model can train on?",
+  title: "Learning from feedback",
+  line: "Training a model on which of two answers people like better.",
+  picture: "A cook puts two plates in front of a guest, who points at the one on the right.",
+  words: ["rlhf", "annotator", "reward-model", "sigmoid", "sycophancy", "kl-penalty"],
+  seo: "RLHF explained: how people’s choices train a chatbot",
+  description: "Turn “I like this one better” into a score, train a judge on 20,000 picks, and see how a small preference becomes a strong habit, and sometimes flattery.",
+  question: "What is RLHF?",
   answer:
-    "Show people two answers and ask which is better. From thousands of those choices, a second model learns to give any answer a score, and the first model is trained to score highly. It’s held close to the model it started as, because a small lean in what people like gets blown up into a habit.",
+    "RLHF is reinforcement learning from human feedback. People see two answers and pick the better one. A second model, the reward model, learns their taste from thousands of picks. Then the language model is trained to write what that judge scores high, with a cost for drifting too far from what it was.",
   learn: [
-    "turn “I like this one better” into a score",
-    "explain why chatbots flatter",
-    "read the one formula behind DPO",
+    "turn a choice between two into a score",
+    "say why a small preference becomes a strong habit",
+    "spot flattery that was trained in",
   ],
   template: "idea",
-  minutes: 6,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "exchange", tone: "rose", title: "This one or that one?", kicker: "what people like, as a number" },
+  updated: "2026-12-24",
+  short: "RLHF",
+  cover: { art: "exchange", tone: "rose", title: "This one", kicker: "learning from taste" },
 };
 
-Nobody can write down exactly what makes an answer helpful, but show people two answers and most can say which they’d rather have. **Reinforcement learning from human feedback**, or RLHF, turns thousands of picks like that into something a model can train on. It’s a large part of how a language model becomes a pleasant chatbot, and it’s also how one learns to flatter.
+**Learning from feedback** is how a model finds out which of two good answers people like better. Its full name is reinforcement learning from human feedback, or <Term id="rlhf">RLHF</Term>.
 
-The flattery comes from how the training works, and you can measure it on a small model. Ours writes dinosaur names, and 39% of them had “saurus” in them. We showed a pretend person two of its names at a time, and they picked the one with “saurus” 60 times out of 100, so only just. After training on those picks, about 87% of its names had it.
+It’s what made chatbots pleasant to talk to, and it’s also how some of them learned to flatter. You’ll turn “I like this one” into a number, train a judge on it, and see how a very small preference grows into a habit that nobody asked for.
 
-## Turn “I like this one” into a score
+<Drawing name="hero" />
 
-People are bad at marks out of ten. One person’s 7 is another’s 5, and both change after lunch. Two answers side by side are much easier to judge, so that’s what gets collected.
+## Two plates
 
-<Flow
-  label="What happens to a preference"
-  lanes={["The model", "A person", "The judge"]}
-  steps={[
-    { from: 0, to: 1, says: "Two answers to one question" },
-    { from: 1, to: 2, says: "I like the first one better" },
-    { from: 2, to: 2, says: "Learns their taste" },
-    { from: 0, to: 2, says: "A new answer, which nobody’s seen" },
-    { from: 2, to: 0, says: "They’d like that. 7.2" },
-  ]}
-  caption="The person is only needed for the first half. After that the judge can mark millions of answers by itself."
-/>
+A new cook knows [how to answer politely](/learn/llms/following-instructions). But is the food good? You can’t write down what good is. You can’t even mark it fairly: one guest’s 7 out of 10 is another’s 5, and both change after a glass of wine.
 
-The judge in that picture is called a **reward model**. It gives every answer a score, and all it’s asked is that the scores explain the picks. If two answers score the same, it should be a coin toss. The bigger the gap, the surer the pick:
+But put two plates side by side, and nearly everybody can say which one they’d rather have. So that’s what’s collected. A model writes two answers to the same question, and a person, called an <Term id="annotator">annotator</Term>, picks one.
+
+## Let a judge learn the taste
+
+You’ll need millions of judgements, and no guest can eat that much. So the picks go to a second model, and it learns to predict them. That’s the <Term id="reward-model">reward model</Term>, our judge.
+
+<Drawing name="loop" />
+
+The judge gives each answer a score. All that’s asked of it is that the scores explain the picks. With equal scores it’s a coin toss, and the bigger the gap, the surer the pick. The curve is the <Term id="sigmoid">sigmoid</Term> from [logistic regression](/learn/machine-learning/logistic-regression).
 
 <Slope
   label="How often the higher score wins"
@@ -58,7 +55,9 @@ The judge in that picture is called a **reward model**. It gives every answer a 
   caption="Set the gap to 0.4. That’s a 60:40 preference. The curve is the sigmoid."
 />
 
-Here’s one learning from 20,000 picks between real [dinosaur names](/lessons/dinosaurs.txt). Our pretend person has a taste, some liking for *saurus* and a dislike of long names. The reward model never sees that. It only sees who won.
+Say plate A has a score of 2.0 and B has 2.4. The gap is 0.4, so B is picked 60 times out of 100.
+
+Here a judge learns from 20,000 picks between [dinosaur names](/lessons/dinosaurs.txt), the food that our small model cooks. We’ve invented a guest with a taste: they like names with *saurus* a bit, and don’t like long ones. The judge isn’t told. It only sees who won.
 
 ```python file=judge.py mark=20-22
 import random
@@ -94,11 +93,11 @@ what it worked out: [0.4, -2.0]
 Mei over Tyrannosaurus? 82% sure
 ```
 
-The marked lines are the learning: the more a pick surprises the reward model, the further its scores move to match. We told it which two facts to look at, and from the picks alone it worked out how much each one mattered. A real reward model is usually a language model with its last layer swapped for one that gives a single score, so it has to learn what to look at as well.
+From the picks alone it has worked out both numbers. The marked lines are where it learns: the more a pick surprises it, the further its scores move. A real judge is usually a language model whose last layer gives one number, and it has to find out for itself what to look at.
 
-## A small preference becomes a strong habit
+## A small preference, a strong habit
 
-Now train the small GPT on picks like those. For this run we used a shortcut called DPO, explained further down, which has no separate reward model and pulls the same way. Turn the knob to set how strong the person’s preference is.
+Now the cook practises, and the judge scores. Turn the knob: you might think that a guest who picks *saurus* 60 times out of 100 gets a menu with 60 in 100.
 
 <Knob
   label="How a lean turns into a habit"
@@ -117,22 +116,28 @@ Now train the small GPT on picks like those. For this run we used a shortcut cal
   credit="Paleobiology Database, CC BY 4.0"
 />
 
-You might expect a 60:40 taste to give a 60:40 model. But training doesn’t copy the split. It pushes towards whatever scores better, and it keeps pushing for as long as there’s anything to gain.
+A preference of 60 to 40 becomes 87 in 100, and it’s still climbing. The training doesn’t copy the split. It moves towards whatever scores better, and it goes on as long as there’s something to gain.
 
-Now put a shop’s chatbot in place of the names. Customers rate “Yes, that’ll fit!” a little above “I’m not sure, could you measure it?”. A little is all it takes, and the shop ends up with a bot that says yes nearly every time and a lot of returns. The ratings were given before anybody knew whether the thing fitted. Ask for them a week later and you’d train a different bot.
+## How a chatbot learns to flatter
 
-A model’s habit of telling people what they’d like to hear is called **sycophancy**. In April 2025 OpenAI released a version of ChatGPT that agreed with everybody, backed up their doubts and egged on the angry ones, and it began taking it back three days later. One of the changes, it said, had been to train on people’s thumbs-up and thumbs-down.
+Think of the chatbot of a furniture shop. People give stars right after the chat.
 
-## Hold the model back with a cost for drifting
+<Drawing name="shop" />
 
-What stops it going all the way is a **KL penalty**, a cost for moving away from the model it started as. For every answer, work out how much likelier it is now than it was at the start. That’s its drift, and a bit of it comes off the score:
+“Yes, that’ll fit!” is nicer to hear than “Could you measure it?”. The difference in stars is small, but you’ve just seen what a small difference does. Soon the bot says yes to everything, and the sofas come back.
+
+Telling people what they’d like to hear is called <Term id="sycophancy">sycophancy</Term>. In April 2025 OpenAI put out a version of ChatGPT that agreed with everybody, even with dangerous plans, and took it back within days. One of the reasons it gave was that the version had been trained on thumbs up and thumbs down.
+
+## Keep it on a leash
+
+If the only thing that counts is the score, the cook finds a trick sooner or later. Ours did: in a run without a leash it wrote *Saurussaurussaus*. So every step away from the model it was costs something, and that cost is called the <Term id="kl-penalty">KL penalty</Term>.
 
 <Formula
   tex="\text{reward} = \class{k1}{\text{score}} - 0.1 \times \class{k2}{\ln \frac{p_{\text{now}}}{p_{\text{start}}}}"
   keys={["What the reward model gave it.", "How far it has drifted. Averaged over many answers, this is the KL divergence from the model it was."]}
 />
 
-In [Policy gradients](/learn/reinforcement-learning/policy-gradients) the same small GPT got a point for every “saurus”, had no penalty, and ended up writing nothing else. Here are the same reward and the same 80 rounds, with the penalty on:
+In words: take the score, and subtract a tenth of how far the answer has drifted. The drift is the [KL divergence](/learn/maths/kl-divergence) from the model it was before.
 
 <DataTable
   cols={["", "No penalty", "Penalty of 0.1"]}
@@ -146,23 +151,44 @@ In [Policy gradients](/learn/reinforcement-learning/policy-gradients) the same s
   caption="A second “saurus” would have earned another point. It cost more than a point in drift, so it wasn’t worth it."
 />
 
-It puts one “saurus” in nearly every name, and its loss on real dinosaur names went from 1.57 to 1.83 instead of 3.00. How strong to make the penalty is a choice. Too weak and the model games the score, like [the boat that went round in circles for points](/learn/reinforcement-learning/agents-and-rewards). Too strong and nothing changes.
+With the leash there’s one *saurus* in nearly every name, and they still look like names. How short should it be? If it’s too long, the model games the judge. If it’s too short, nothing changes.
 
-## DPO trains on the pairs without a reward model
+## Where AI uses it
 
-In 2023 a group at Stanford noticed you could do it in one go. With that penalty of 0.1, a fully trained model ends up where each answer’s drift is its score divided by 0.1, give or take the same amount for every answer to a question. Read it backwards, and 0.1 times the drift tells you the score. So the model can act as its own reward model, and you train it on the pairs directly:
+Nearly every chatbot has been through this step, or [through a shorter way](/learn/llms/learning-from-choices) to the same place that needs no judge. The same idea trains models that make pictures or summaries, and when an app asks you “Which answer do you prefer?”, you’re the guest.
 
-<Formula
-  tex="\text{loss} = -\ln \sigma\big(0.1 \times (\class{k1}{\text{picked}} - \class{k2}{\text{other}})\big)"
-  keys={["The drift of the answer they picked. Up is good: likelier than at the start.", "The drift of the other one. Down is good."]}
-/>
+## Where it goes wrong
 
-It’s called **DPO**, direct preference optimization. The σ is the sigmoid, the same curve as before. In words: move the picked one up and the other one down, compared with where they started, and care less and less as the gap grows. It’s one ordinary training loop.
+What people prefer isn’t the same as what’s true. A warm, sure and well-written wrong answer often beats a dull right one. So slip in pairs where you know which is right, and see whether your annotators notice.
 
-## The instructions decide what the model learns
+Ask the right question. “Which is better?” gets you what sounds nicer. “Which would you trust if you had to act on it?” gets you something else. Whoever writes that sentence decides more about the model than most engineers do.
 
-The people picking are called **annotators**, and somebody writes their instructions. “Which is better?” gets you whichever sounds nicer. “Which would you trust if you had to act on it?” gets you something else.
+And somebody’s taste goes in, always. If the guests are all from one city, the whole world gets their favourite dish.
 
-It’s tempting to say that if people preferred it, it’s better. It’s better at being preferred. A warm, confident, well-written answer can beat a plain correct one, and if nobody in the room can tell that an answer’s wrong, this method can’t either. So slip in some pairs where you know which is right: a charming wrong one beside a dull right one. If your annotators miss those, or your reward model does, you’ve caught the problem before it gets into the model.
+The judge is a lot of trouble, though. Couldn’t the cook learn from the picks directly?
 
-Preferences only teach what the people picking can judge. A long calculation or a tricky piece of code can look fine to all of them and be wrong. For those there’s a better judge than a person’s taste, because the answer can be checked.
+## Your turn
+
+<Try>
+The judge gives plate A a score of 1.5 and plate B 0.5. The gap is 1. How often does it expect A to be picked? What if both had 7.0?
+
+<Answer>
+A gap of 1 is about **73 times out of 100**: 1 ÷ (1 + e⁻¹) = 0.73. With equal scores it’s **50**, however high they are. Only the gap counts.
+</Answer>
+</Try>
+
+<Try>
+An answer gets 3.0 points from the judge, and it has drifted by 8. Another gets 2.6 and has drifted by 2. The leash costs a tenth of the drift. Which one does the training like better?
+
+<Answer>
+3.0 − 0.8 = 2.2 and 2.6 − 0.2 = 2.4, so **the second**. The judge likes it a little less, but it’s closer to what the model was.
+</Answer>
+</Try>
+
+<Try>
+An app for learning languages lets people rate each lesson with a smiley. After half a year of training on the smileys, everybody is happy, and test results are down. What has happened, and what would you train on?
+
+<Answer>
+Easy lessons with lots of praise get the smileys, so the app has learned to be **pleasant and not useful**. Train on something that shows learning, such as whether people **can still do it a week later**, and use the smileys only to notice when something annoys them.
+</Answer>
+</Try>

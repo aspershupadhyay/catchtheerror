@@ -1,35 +1,38 @@
 export const meta = {
   slug: "fine-tuning-settings",
   title: "Fine-tuning settings",
-  line: "How hard to push when you train a finished model further, and when to stop.",
-  picture: "The same soup three times. A pinch of salt does nothing, a handful ruins it, and the right amount is somewhere between.",
-  words: ["fine-tuning-settings", "catastrophic-forgetting", "overfitting", "epoch", "checkpoint", "early-stopping", "learning-rate", "rehearsal"],
-  seo: "The fine-tuning settings that matter most",
-  description:
-    "Watch a tiny network forget its sums, then turn the learning rate on a real fine-tune and find the settings that keep the old skill and the new one.",
-  question: "Which settings matter most when you fine-tune?",
+  line: "How big the steps are and when you stop, which decides how much a model forgets.",
+  picture: "A child has learned to add one. After a week of adding two they’re perfect at it, and now they say that 6 + 1 is 8.",
+  words: ["catastrophic-forgetting", "overfitting", "epoch", "checkpoint", "early-stopping", "learning-rate", "rehearsal", "fine-tuning-settings"],
+  seo: "Fine-tuning settings: learning rate, epochs, forgetting",
+  description: "Watch a network learn to add two and forget how to add one, in ten seconds. Then choose a learning rate, know when to stop, and keep what the model could do.",
+  question: "What are the most important fine-tuning settings?",
   answer:
-    "How big each step is, and when you stop. Both decide how hard you push a model that already knows something, and pushing too hard makes it memorise your examples and forget the rest. Use a small learning rate, save copies as you go, and keep the one that does best on examples it hasn’t seen.",
+    "The learning rate and when you stop. Steps that are too big, or too many of them, make a model learn your examples by heart and forget what it knew. Start small, save a copy every so often, test each on examples it hasn’t seen and on things it could do before, and keep the earliest good one.",
   learn: [
-    "read two curves and pick the moment to stop",
-    "choose a first learning rate, with and without LoRA",
-    "stop a model forgetting what it already knew",
+    "see a network forget, and say why",
+    "pick a learning rate and a place to stop",
+    "mix in old examples so that less is lost",
   ],
-  template: "idea",
-  minutes: 5,
-  level: "Intermediate",
+  template: "build",
+  minutes: 9,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "decay", tone: "sage", title: "How hard to push", kicker: "small steps, and stop early" },
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "clay", title: "Not too hard", kicker: "fine-tuning settings" },
 };
 
-Two **fine-tuning settings** matter more than the rest: how big each step is, and when you stop. Between them they decide how hard you push a model that already knows something. Push too hard and it learns your examples by heart and forgets everything else.
+**Fine-tuning settings** decide how hard you push a model that already knows something. Two matter more than all the others: how big each step is, and when you stop.
 
-## See a network forget in ten seconds
+If you push too gently, nothing happens. Push too hard and the model learns your examples by heart and forgets nearly everything else. You’ll make a small network forget how to add one, in about ten seconds, and then see how to teach without wiping.
 
-Teach a small network to add one, all the way from 1 + 1 to 9 + 1, until it gets every sum right. Then teach it to add two, the way you might with a child. Before the second lesson it says 6 + 1 is 7. Afterwards it says 8. You can run the whole thing yourself.
+<Drawing name="hero" />
 
-The first file sets it up, with 50 neurons in the middle. `ones` are the sums with a 1 in them and `twos` are the sums with a 2. `old` is the ones without 1 + 2 and 2 + 1, which are in both lists.
+## Teach it ones, then twos
+
+Teach a child to add one, all the way from 1 + 1 to 9 + 1. The next week you only practise adding two. A child would still know the ones. A network?
+
+The first file builds a small one. `ones` are the sums with a 1 in them and `twos` the ones with a 2. `old` leaves out 1 + 2 and 2 + 1, because they’re in both.
 
 ```python file=ones.py
 import torch
@@ -60,7 +63,7 @@ def teach(sums, times):
         opt.step()
 ```
 
-Then come the twos. The code stops every ten rounds to test the network on the ones it isn’t being shown any more.
+Now the twos. After every ten rounds we test it on the ones that it doesn’t get to see any more.
 
 ```python file=twos.py after=ones.py mark=11
 def right(sums):
@@ -91,13 +94,15 @@ rounds  ones  twos  6 + 1
    100    0%  100%  8
 ```
 
-By round 30 it knows every two and has lost four out of five of the ones, and 6 + 1 is 8. The network hasn’t gone blank. It learned “the answer is two more” and applies it to everything. This is called **catastrophic forgetting**.
+<Drawing name="forget" />
 
-A fine-tune is that second lesson. The model arrives knowing a great deal, you teach it one more thing, and nothing tells it to hold on to the rest.
+After 20 rounds four out of five of the ones are gone, and after 70 all of them. It hasn’t gone blank. It has learned “the answer is two more”, and now it uses that for everything. This is called <Term id="catastrophic-forgetting">catastrophic forgetting</Term>.
 
-## Measure what it forgets as well as what it learns
+A fine-tune is that second week. The model arrives knowing a great deal, you teach it one more thing, and nothing tells it to keep the rest.
 
-Our small GPT has read the names of 88,331 animals, none of them dinosaurs, and here it’s learning to write dinosaur names from a list of 1,152. One line is the thing we’re teaching. The other is what it already knew.
+## Watch both
+
+Our small GPT had read the names of 88,331 animals, and here it’s learning to write the names of dinosaurs from a list of 1,152. One line is what we’re teaching, and the other what it could do before.
 
 <LineChart
   label="Learning dinosaurs, losing everything else"
@@ -113,17 +118,19 @@ Our small GPT has read the names of 88,331 animals, none of them dinosaurs, and 
   caption="Lower is better. We ran this on our small GPT. It sees 64 names a step, so 18 steps is once through the list."
 />
 
-Two things go wrong, at different times. From about step 125 the dinosaurs stop getting better, and after 200 they get worse. That’s **overfitting**, learning the list by heart, and you’d spot it. But the other animals were getting worse from the first step, and if you only measured dinosaurs you’d never know.
+If you only looked at the dinosaurs, you’d think all was well until step 125. But the other animals got worse from the very first step. So measure two things: **the new job, and something from the old one**.
 
-More training is good advice for a model that knows nothing and has the internet to read. A fine-tune has a short list and goes round it again and again. Once through the list is an **epoch**, and by the tenth there’s little left to learn from it but the exact words.
+## Know when to stop
 
-So save a copy, or **checkpoint**, every so often, and keep the one that does best on examples it hasn’t seen. That’s **early stopping**. When two copies are as good as each other, keep the earlier one. If a model tuned on 800 letters scores best at step 60 and hasn’t moved much by step 300, take step 60. The other has had 240 more steps to forget everything else.
+After step 200 even the dinosaurs get worse. The model has gone round its short list so often that it starts to know it by heart, which is <Term id="overfitting">overfitting</Term>. Once through the list is an <Term id="epoch">epoch</Term>, and a fine-tune rarely needs more than two or three.
 
-One warning about “best”. For a chatbot, the loss on held-back examples can go up while the answers themselves go on improving. Look at the loss first, then read what each copy writes.
+<Drawing name="stop" />
 
-## Choose a learning rate that won’t break it
+So save a copy every so often, called a <Term id="checkpoint">checkpoint</Term>, test each one on examples it hasn’t practised with, and keep the best. That’s <Term id="early-stopping">early stopping</Term>. If two are equally good, take the earlier one, because it has had less time to forget.
 
-The [learning rate](/learn/deep-learning/learning-rate) matters more here than it did in training from nothing, because now there’s something to break. Turn it and see.
+## Choose the size of the steps
+
+The size is the <Term id="learning-rate">learning rate</Term>. When you train a model from nothing there’s nothing to break. Here there is.
 
 <Knob
   label="The same fine-tune at five step sizes"
@@ -143,9 +150,9 @@ The [learning rate](/learn/deep-learning/learning-rate) matters more here than i
   caption="Lower is better. We ran this on our small GPT, and everything but the learning rate is the same in all five. Before fine-tuning, other animals scored 1.74 on the sample used here."
 />
 
-A bigger step gets you there sooner and leaves you less time to notice you’ve passed it. When in doubt, go smaller and wait.
+At the biggest one it scores 3.79 on other animals, and knowing nothing at all scores 3.30. It’s worse than a model that has never read a word. If you aren’t sure, go smaller and wait longer.
 
-[LoRA](/learn/llms/lora) changes the number. It trains thin grids that begin at zero, so each step has to be larger to have the same effect. In published tests its best rate comes out about ten times the one for full fine-tuning. You can see that gap in the recipes for LIMA and Guanaco, two fine-tunes of models the same size:
+For a [LoRA](/learn/llms/lora) the number is about ten times as big, since its thin grids start from zero. These are two real recipes to start from, for models of the same size.
 
 <DataTable
   cols={["", "LIMA", "Guanaco"]}
@@ -160,11 +167,11 @@ A bigger step gets you there sooner and leaves you less time to notice you’ve 
   caption="Start from numbers like these, from somebody with a model your size, and change one thing at a time."
 />
 
-You can worry less about the rank of a LoRA. It hardly matters, as long as there’s room for what you’re teaching. Which layers you cover does matter, so put a LoRA beside every one. Covering only the attention layers, which was the first advice, comes out worse.
+Which layers get a LoRA matters too: all of them, and not only the attention. The rank matters less than people think.
 
-## Mix in some of the old examples
+## Mix in the old
 
-The network forgot the ones because nobody showed it any. So show it some, which is called **rehearsal**, or **replay**. In each step of our fine-tune, we slipped in a few of the animals it had already read:
+The network forgot the ones because nobody showed it any. So show it some. In each step we slipped in a few of the animals that it had already read, which is called <Term id="rehearsal">rehearsal</Term>.
 
 <DataTable
   cols={["What it trained on", "Dinosaurs", "Other animals"]}
@@ -178,15 +185,44 @@ The network forgot the ones because nobody showed it any. So show it some, which
   caption="Loss, so lower is better. We ran these on our small GPT. Each row is the copy that did best on hidden dinosaurs."
 />
 
-One in four cost nothing on dinosaurs and saved a third of the damage. Half and half saved more than that and started to cost. Real teams do the same with a few general questions among the special ones.
+One in four cost nothing on the dinosaurs and saved a third of the damage. If you train a model to answer your hotel’s guests, put a few ordinary questions between the letters: a sum, a translation, a short summary.
 
-## Plan your first afternoon
+## Where AI uses it
 
-Fine-tuning runs are short, so do several.
+Whoever fine-tunes, by hand or by clicking on a website, meets these numbers: learning rate, epochs, batch size, LoRA rank. If a service only offers a few of them, the rest are set for you, and it’s good to know what they’d do.
 
-1. Train on twenty examples only, for long enough to learn them by heart. If the model can’t do that, the settings aren’t your problem. The data isn’t reaching it.
-2. Run three learning rates, each three times the last, and save a copy every fifty steps.
-3. Make one table: each copy’s score on the job, and its score on a handful of things the model could do before.
-4. Keep the best copy, then change one thing and run again.
+## Where it goes wrong
 
-That handful is the weak spot. It only catches the damage you thought to look for, and our “other animals” line is one average over every kind of animal. A fine-tune can wreck something small and important, such as saying no to a dangerous request, and leave the average where it was.
+Start with the test that nobody does. Train on **twenty examples**, for long enough that the model knows them by heart. If it can’t do even that, your settings aren’t the trouble. Your examples aren’t reaching it.
+
+Then run three learning rates, each three times the last, and put every saved copy in one table: how it does on the job, and how it does on the old things. After that, change one thing at a time.
+
+A warning about “best”: for a chatbot, the loss on new examples may already be rising while the answers still get better to read. Let the number narrow it down to three copies, and then read what each one writes.
+
+So you’ve kept the best copy. Is it really better than the model you had before?
+
+## Your turn
+
+<Try>
+You have 800 letters and show the model 16 at a time. How many steps is one epoch? How many are three? If you save a copy every 50 steps, how many copies do you have after three epochs?
+
+<Answer>
+800 ÷ 16 = **50 steps**, so three epochs are **150 steps**, and you have **3 copies**. That’s few. Save every 10 or 25 steps, and you can choose better.
+</Answer>
+</Try>
+
+<Try>
+Three copies, each with its mistakes on new letters and on old jobs (less is better). Step 60: 0.42 and 0.30. Step 120: 0.41 and 0.44. Step 300: 0.55 and 0.71. Which one do you keep?
+
+<Answer>
+**Step 60.** Step 120 is better by a hair at the new job, and it has forgotten a lot more of the rest. Step 300 is worse at both.
+</Answer>
+</Try>
+
+<Try>
+Change `teach(twos, 10)` so that in each round the network also sees the sums in `old`. What do you expect to happen to the column for the ones? Try it.
+
+<Answer>
+With `teach(twos + old, 10)` the ones **stay at 100%** all the way. The twos still get learned, but it takes 80 rounds and not 30, because the two kinds pull in different directions. That’s rehearsal, and what it costs.
+</Answer>
+</Try>

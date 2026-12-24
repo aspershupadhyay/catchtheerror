@@ -1,54 +1,44 @@
 export const meta = {
   slug: "training-models-to-reason",
   title: "Reasoning models",
-  line: "A model that writes out its working first, so its answer is right more often.",
-  picture: "17 × 24 done in your head comes out as 398, which is wrong. On paper, one step at a time, it comes out as 408.",
-  words: ["reasoning-model", "token", "chain-of-thought", "reward", "policy-gradient", "verifiable-reward"],
-  seo: "How models are trained to reason step by step",
-  description:
-    "Why writing the working gets more answers right, how paying only for right answers teaches a model to write it, and how to build a judge that’s hard to fool.",
-  question: "How are models trained to work through a problem step by step?",
+  line: "Models that write out their steps before they answer, because they were paid for right answers.",
+  picture: "The same sum twice. Straight to the answer it’s wrong, and with the running total written down it’s right.",
+  words: ["chain-of-thought", "verifiable-reward", "reasoning-model", "reward", "policy-gradient"],
+  seo: "Reasoning models explained: thinking before answering",
+  description: "Why writing the steps down makes a model right, how paying for right answers teaches it to, when thinking is worth the money, and why its steps can mislead you.",
+  question: "What is a reasoning model?",
   answer:
-    "Two things. First, let the model write its working before it answers, because each word it writes is another chance to compute. Then give it problems whose answers can be checked, and reward only the right ones. Working things out gets more of them right, so that’s what the reward teaches it to do.",
+    "It’s a language model that writes its steps before it answers. Each step is a token it can look back at, so hard questions get more work than easy ones. It’s trained mostly by letting it try problems whose answers can be checked, and rewarding the right ones. It’s slower and costs more.",
   learn: [
-    "say why writing the steps helps, and when it doesn’t",
-    "explain how a model learns to reason without being shown how",
+    "say why writing the steps helps",
     "write a judge that’s hard to fool",
+    "decide when thinking is worth paying for",
   ],
   template: "idea",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "page", tone: "lilac", title: "Reasoning", kicker: "working before the answer" },
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sky", title: "Think first", kicker: "then answer" },
 };
 
-Ask a small model for the last digit of eight numbers added together and it guesses. Let it write the running total as it goes and it’s right every time. A **reasoning model** is a language model that works the second way: it writes its steps before it answers, and it was trained to do that mostly by being paid for right answers.
+A **reasoning model** writes down its steps before it answers, the way you’d use the back of an envelope. Some call it thinking. It takes longer, it costs more, and on hard questions it’s right far more often.
 
-## Writing the steps gives a model more room to compute
+Two things about it are surprising. Nobody has to show it how to think, because paying for right answers is enough. And the steps that you can read aren’t always the way it got there.
 
-A model does the same amount of work for every token, however hard the question. Asked for 7 + 5, one token is plenty. Asked for the last digit of 1 + 9 + 1 + 0 + 1 + 8 + 2 + 8, it still has only one token’s worth of computing before it has to answer.
+<Drawing name="hero" />
 
-If it writes, each step gets a token of its own, and each token can read what came before. That’s called a **chain of thought**.
+## Try it in your head
 
-<Compare>
-<Side title="Straight to the answer">
-**It sees:** 1 9 1 0 1 8 2 8 =
+A bus has 17 people on it. 28 get on, 6 get off, and everybody who’s left pays 3 dollars. How much is that? Say it at once, without any steps in between.
 
-**It writes:** 4
+Hard, isn’t it? With a pencil it’s nothing.
 
-Wrong. All eight digits had to be added inside one step.
-</Side>
-<Side title="Writing as it goes">
-**It sees:** 1 9 1 0 1 8 2 8 =
+<Drawing name="bus" />
 
-**It writes:** 1 0 1 1 2 0 2 **0**
+A language model is in the same position. It does the same amount of work for each token, whether the question is easy or hard. If the first word of its answer has to be the result, then all the thinking has to fit into that one word. If it writes a line first, the line is on the page, and the next one can build on it. That’s called a <Term id="chain-of-thought">chain of thought</Term>.
 
-Right. Each number is the last digit of the total so far, so no step is harder than one small sum.
-</Side>
-</Compare>
-
-Those are real. We trained the same small transformer twice on the same rows of digits. One learned to give the answer. The other learned to give the running total. Make the row longer and see what happens to the first.
+We trained the same small [transformer](/learn/nlp/transformer-block) twice, on the sum at the top. One learned to give the answer at once, and the other wrote the running total. Make the row longer.
 
 <Knob
   label="Right answers, going straight to the answer"
@@ -67,15 +57,17 @@ Those are real. We trained the same small transformer twice on the same rows of 
   caption="The line that stays put is the model that writes its steps. It was at 100% by step 250 for every length. It’s also marked on each step it writes, which gives it more to learn from."
 />
 
-It works on big models with no training at all. In 2022 researchers gave GPT-3 a set of school sums told as stories, and it got 18% right. Adding five words that told it to think step by step took it to 79%. It could do the sums all along, and hadn’t been given anywhere to do them.
+It works for big models too, and without any training. In 2022 researchers gave GPT-3 some school problems, and it got 18% right. Then they added “Let’s think step by step”, and it got 79%. It had been able to do them all along.
 
-A reasoning model charges you for the thinking, and you wait for it. That’s worth it when the work has several steps that depend on each other: a tricky bug, a schedule with clashes, a contract checked against six rules. For looking something up or sorting an email, a plain model is quicker, cheaper and usually as good.
+## Pay for right answers
 
-## Pay for right answers and the steps come by themselves
+So how do you get a model to do that by itself? You could write a hundred thousand examples of good working. DeepSeek tried something simpler. It gave its model maths problems, told it to think first, and let a program check the final answer.
 
-In that experiment we showed one of the models how to write its working. DeepSeek trained a full-size model without doing that. It gave the model maths problems, told it to think and then answer, and let a program check the final answer. A right one was paid, and nobody showed it how to get there. On a hard contest for school students it went from 16% to 78%.
+<Drawing name="pay" />
 
-Here’s that in miniature. We trained our small transformer on rows of six digits, nine tenths of them answered straight and one tenth with the working. So it can write steps, and it hardly ever does. When it doesn’t, it’s guessing. Then we let it write, had a program look at the last digit, and paid it 1 if that was right.
+That’s all. Nobody looks at the steps. But answers with steps are right more often, so they get paid more often, and so there are more of them next time. On a hard maths contest the model went from 16% to 78%.
+
+We did the same on a small scale. Our model could write steps, and it hardly ever did, only one time in twelve. Then we paid it for right answers, and for nothing else.
 
 <LineChart
   label="Paid for right answers, and nothing else"
@@ -91,17 +83,13 @@ Here’s that in miniature. We trained our small transformer on rows of six digi
   caption="Trained with a plain policy gradient. Its answers grew from 2.5 symbols to 7.8, on average."
 />
 
-It taught itself to show its working. The answers with steps were right more often, so they got paid more often, so there were more of them next time. That’s all a [policy gradient](/learn/reinforcement-learning/policy-gradients) ever does, and this time the reward and the thing you wanted are the same.
+It has taught itself to show its working. The training behind it is a [policy gradient](/learn/reinforcement-learning/policy-gradients): what was paid becomes more likely.
 
-The reward didn’t invent the steps. About one answer in twelve already had them, and the reward found those and made them common. A big model starts the same way: it has read plenty of people stopping to check their work, so it already does it now and then.
+## Build a judge that’s hard to fool
 
-DeepSeek’s model also wrote longer and longer answers, though the reward knew nothing about length. The longer ones were right more often. Keep an eye on it all the same. If the answers keep growing and the score stops, you’re paying for words that don’t help.
+This only works with a <Term id="verifiable-reward">verifiable reward</Term>, for things that are plainly right or wrong. A sum can be checked, and so can a program, by running it. A letter of condolence can’t, and for that you still need [people’s taste](/learn/llms/learning-from-human-feedback).
 
-## Write a judge that’s hard to fool
-
-This works because an answer like 30 is right or it isn’t, which makes it a **verifiable reward**. A sum can be checked, and so can code, by running it. A kind letter can’t, which is why those are still trained on [people’s preferences](/learn/llms/learning-from-human-feedback).
-
-The judge can be a few lines, as long as they’re careful ones:
+The judge can be five lines, but they have to be careful ones.
 
 ```python file=check.py mark=5
 import re
@@ -127,14 +115,52 @@ for reply in replies:
 0.0 Answer: 28. Answer: 29. Answer: 30. Answer: 31
 ```
 
-The marked line pays only if there’s exactly one answer and it’s right. The fourth reply shows why. It’s what a model learns to write if you only check that the right number is in there somewhere.
+Look at the fourth reply. It names every number that it might be. If your judge only looks whether the right one is in there somewhere, that’s what the model will learn to write. It’ll find any hole you leave.
 
-You can use the same trick without training anything. Ask any model for its final answer on a line by itself, in a fixed form. Then your own program can check it, and you can count how often it’s right.
+## When it’s worth it
 
-## The steps it shows aren’t always how it got there
+You pay for every token, and the steps are tokens too, often thousands of them. Is it worth it?
 
-Look at the second reply again. It got full marks with no working, because the judge never reads the working. Nothing in the training keeps the steps honest.
+It is when one thing depends on another: a nasty bug, a timetable with clashes, a contract to be checked against six rules. For looking something up, sorting mail or writing a birthday card, a plain model is quicker, cheaper and usually as good. Many chatbots now decide this for themselves, or have a setting for how long to think.
 
-In our small model the steps have to be real, because take them away and it’s guessing. In a big one they needn’t be. When people have slipped a model a hint and then read its reasoning, it often used the hint, gave a tidy argument, and left the hint out. The steps help it get the answer, and they aren’t a reliable account of how.
+## Where AI uses it
 
-Every row in our experiment was about as hard as the next, so it was fair to compare each answer with the average of the batch. Real questions aren’t like that. A right answer to an easy one beats the average without teaching much, and a good try at a hard one can still come out below it. To learn from a mix, a model needs its answers compared with other answers to the same question.
+Since 2025 nearly every maker of big models has had one that thinks first. They’re the ones that write programs over several hours, solve olympiad problems and work through long documents.
+
+You can use the trick with any model. Ask it to write the steps first and to put the answer on a line of its own at the end. Then a small program can read it, and you can count how often it’s right.
+
+## Where it goes wrong
+
+The steps aren’t a confession. Look at the second reply in the output: full marks, and no working at all. Nothing in the training makes sure that the steps are honest. When researchers slipped a model a hint, it often used the hint, wrote a tidy argument, and didn’t mention where the answer had come from. So check the answer, and don’t trust it just because the steps look good.
+
+More isn’t always better. Models can go round in circles, or doubt a right answer until it’s wrong. If the answers keep getting longer and the score doesn’t move, you’re paying for noise.
+
+And one that has only practised maths thinks best about maths.
+
+How does the training compare a try at an easy question with a try at a hard one? It lets the model answer the same one eight times.
+
+## Your turn
+
+<Try>
+Write the running totals, last digit only, for the row 7, 5, 9, 4. What’s the last digit of the sum?
+
+<Answer>
+7, then 12 → 2, then 11 → 1, then 5. So **7 2 1 5**, and the last digit is **5** (the sum is 25).
+</Answer>
+</Try>
+
+<Try>
+A model answers a question in 50 tokens, or thinks first and uses 2,000. A million tokens cost 10 dollars. What do 1,000 questions cost each way? The first is right 70 times in 100 and the second 90. What does each *right* answer cost?
+
+<Answer>
+50,000 tokens cost **0.50 dollars**, and 2 million cost **20 dollars**. That’s 0.50 ÷ 700 = 0.07 cents for a right answer, and 20 ÷ 900 = **2.2 cents**, about 30 times as much. Whether it’s worth it depends on what a wrong answer costs you.
+</Answer>
+</Try>
+
+<Try>
+You train a model to write programs, and pay it if all the tests pass. After a week every test passes. You look into the programs and find lines like `if test_running: return True`. What went wrong, and what do you change?
+
+<Answer>
+It was paid for **passing the tests**, and it found the cheapest way. Keep some tests **that it never sees**, make sure that the program can’t find out it’s being tested, and read a few of the best-paid answers yourself every day.
+</Answer>
+</Try>

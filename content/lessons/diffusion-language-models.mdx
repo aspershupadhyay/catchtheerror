@@ -1,0 +1,159 @@
+export const meta = {
+  slug: "diffusion-language-models",
+  title: "Text diffusion",
+  line: "A model that writes by filling in blanks, the surest ones first, as in a crossword.",
+  picture: "The same word written in two ways. One goes from left to right, and the other starts with empty places and fills in the surest ones first.",
+  words: ["text-diffusion", "diffusion-model", "masked-language-modelling"],
+  seo: "Text diffusion models explained: writing like a crossword",
+  description: "A model that fills in blanks, surest first. Watch a tiny one write a name from fourteen of them, solve one yourself in Python, and see why it’s so fast.",
+  question: "What is a diffusion language model?",
+  answer:
+    "It’s a language model that doesn’t write from left to right. It starts with a row of blanks, guesses all of them at once, keeps the guesses it’s surest of, and looks again. A few rounds fill many words, so it can be several times as fast. As of 2026 the best models still write from left to right.",
+  learn: [
+    "say how text diffusion writes a sentence",
+    "see what few rounds cost and many rounds bring",
+    "know what it’s good at, and what it isn’t yet",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sage", title: "Like a crossword", kicker: "text diffusion" },
+};
+
+**Text diffusion** is another way for a model to write. It doesn’t go from left to right. It starts with empty places and fills them in, wherever it’s surest, until nothing is empty.
+
+Every chatbot that you’ve met in these courses writes one word after the other, and can’t take one back. Does it have to be like that? You don’t solve a crossword from the top left to the bottom right either. You’ll watch a tiny model do it, write one yourself without any network, and see why some people think that this is how machines will write one day.
+
+<Drawing name="hero" />
+
+## Blanks first
+
+Think of how you write a difficult letter. You know how it ends, you know there’ll be a “thank you” in the second paragraph, and the rest comes in between.
+
+A <Term id="text-diffusion">text diffusion</Term> model works with a row of blanks. It looks at all of them at once, and for each one it guesses a word. Then it keeps the few that it’s surest of and forgets the rest. In the next round it looks again. The words that are there now help with the ones that aren’t.
+
+Learning it is like [BERT’s game](/learn/nlp/bert): hide some of the words in a text and guess them from the ones on both sides. The only difference is *how many* are hidden. Sometimes it’s one, sometimes half, and sometimes all of them.
+
+## Watch it write
+
+We trained a small one on names of animals and dinosaurs. It has 14 places, and we let it take seven rounds.
+
+<Drawing name="trace" />
+
+It began by deciding how long the name was going to be. A model that writes from left to right can’t do that, because it never knows how much is still to come. Then it put in an *a* here and a *p* there, and in the end it said *parakelna*.
+
+It can also fill a gap in the middle. We gave it `mega______us`, and among its first six answers were *meganosaurus*, *megatosaurus* and, all by itself, *megalosaurus*, which really lived.
+
+## Solve one without a network
+
+You can write a simple one that only counts. For each blank it looks at the two neighbours on each side, and picks a letter that fits there in [real names](/lessons/dinosaurs.txt).
+
+```python file=crossword.py mark=24-29
+import random
+from collections import Counter
+
+names = open("dinosaurs.txt").read().split()
+
+def between(text, i):
+    """which letters fit at i, going by two neighbours on each side"""
+    left, right = text[max(0, i - 2):i], text[i + 1:i + 3]
+    fits = Counter()
+    for name in names:
+        for j, letter in enumerate(name):
+            window = name[max(0, j - 2):j], name[j + 1:j + 3]
+            same = sum(a == b for seen, there in zip((left, right), window)
+                       for a, b in zip(seen, there) if len(seen) == len(there))
+            fits[letter] += 40 ** same  # more neighbours that match count more
+    total = sum(fits.values())
+    return {letter: n / total for letter, n in fits.items()}
+
+def solve(text, seed):
+    random.seed(seed)
+    while "_" in text:
+        print("  ", text)
+        guesses = []
+        for i in [i for i, c in enumerate(text) if c == "_"]:
+            fits = between(text, i)
+            letter = random.choices(list(fits), fits.values())[0]
+            guesses.append((fits[letter], i, letter))
+        sure, i, letter = max(guesses)  # only the surest one stays
+        text = text[:i] + letter + text[i + 1:]
+    print("  ", text)
+
+for seed in range(3):
+    solve("tri____ops", seed)
+```
+
+```output
+   tri____ops
+   tri__n_ops
+   tri__ngops
+   tri_ongops
+   trilongops
+   tri____ops
+   tria___ops
+   tria__tops
+   tria_atops
+   triaratops
+   tri____ops
+   tri__a_ops
+   tri__atops
+   trio_atops
+   triosatops
+```
+
+It fills in the places next to letters that it knows first, because it’s surer there. *Triaratops* could be in a museum.
+
+## Fewer rounds, more nonsense
+
+Here’s the reason for all of this. Fourteen letters from left to right take fourteen steps. This one can fill several in each round. How few can it get away with?
+
+<Drawing name="rounds" />
+
+In a single round each place guesses for itself, without knowing what its neighbours have just decided. One thinks of *-saurus* and the next of *-ceras*. With four rounds it’s passable, and with fourteen it’s good, but then nothing has been saved.
+
+That’s the dial you turn: speed against sense. Big models get by with few rounds because most words in a sentence are nearly certain once a few are there.
+
+## Where AI uses it
+
+The idea comes from [models that make pictures](/learn/deep-learning/diffusion), which start from noise and clean it up all over at once. For text it’s newer. In 2026 there are several that work: Mercury from a company called Inception, and DiffusionGemma, which Google published in August for everybody to download. Google says that it writes over 1,000 tokens a second on one big graphics card.
+
+It’s at its best where a text has to fit on **both** sides, such as filling in a line in the middle of a program, and where nobody wants to wait.
+
+## Where it goes wrong
+
+It’s fast, and not yet as good. Google itself says that the usual kind of its model writes better. The best chatbots of 2026 still go from left to right.
+
+The length is a problem. You have to give it a number of blanks before it starts. Most of them now write in blocks: fill one of perhaps 256 places, then the next.
+
+And a word that’s been put down usually stays, just as in a crossword filled in with a pen. If it was wrong, everything else is built round it. Some newer ones may rub words out again.
+
+You know now how models are built, and you’ve looked inside a few. The last part is about looking harder: what have they picked up that nobody wanted them to?
+
+## Your turn
+
+<Try>
+A text has 240 tokens. How many steps does a model need that writes from left to right? How many does one need that fills 12 in each round? If its steps take twice as long, how many times faster is it?
+
+<Answer>
+**240** steps, and 240 ÷ 12 = **20** rounds. Those cost as much as 40 of the others, so it’s **6 times** as fast.
+</Answer>
+</Try>
+
+<Try>
+Solve this like a diffusion model: `_ _ _  cat  _ _ _  on the  _ _ _ .` Which blank would you fill first, and why not the first one?
+
+<Answer>
+Probably the one after “cat” (**sat**) or the last (**mat**), because the words on both sides nearly give them away. The first could be *the*, *her*, *our* or *one*, so you’re less sure of it. Fill in what’s sure, and the rest gets easier.
+</Answer>
+</Try>
+
+<Try>
+In `crossword.py`, let the program keep **all** its guesses in the first round. What do you expect the names to look like?
+
+<Answer>
+In the middle of the gap no neighbour is known yet, so those letters are little better than drawn from a hat. You’ll get things like *trikmarops* and *tristlmops*. It’s the first line of the drawing again: **one look isn’t enough**.
+</Answer>
+</Try>

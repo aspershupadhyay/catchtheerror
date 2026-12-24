@@ -1,33 +1,58 @@
 export const meta = {
   slug: "inside-llama-4",
-  title: "Llama 4",
-  line: "An open model from Meta that keeps most of itself switched off for each word it reads.",
-  picture: "The building has 128 rooms and only one has its light on. The hall is lit too, because everybody goes through it.",
-  words: ["llama-4", "parameter", "mixture-of-experts", "config-file", "shared-expert", "active-parameters", "early-fusion", "leaderboard"],
-  seo: "Inside Llama 4: what Meta changed",
-  description:
-    "Read Scout and Maverick from their config files. Count the parameters yourself, see why the bigger one is no slower, and sort Meta’s facts from its claims.",
-  question: "What did Meta change in Llama 4, and which changes matter?",
+  title: "Inside Llama 4",
+  line: "A model from Meta that was built to read ten million tokens at once.",
+  picture: "Four floors of the model. On three of them each word sees only its own chapter, and on the fourth it sees the whole book.",
+  words: ["shared-expert", "early-fusion", "leaderboard", "llama-4", "mixture-of-experts", "active-parameters"],
+  seo: "Inside Llama 4: how it reads ten million tokens",
+  description: "Three layers in four see only their own chapter, and the fourth the whole book, without page numbers. Do the sums for Scout and Maverick from their files.",
+  question: "How does Llama 4 handle such long inputs?",
   answer:
-    "Mostly one thing that’s known to work: a mixture of experts, so each token uses 17 billion of Maverick’s 400 billion numbers. The rest, from very long inputs to a new way of setting the training knobs, is Meta’s word, with few details and no technical report.",
+    "In three of every four layers, a token only looks within its own block of 8,192 tokens. In the fourth it looks at everything before it, with no position information, so that no position is too far away. That saves most of the memory. Meta says Scout takes 10 million tokens, which isn’t the same as understanding them.",
   learn: [
-    "read Llama 4’s design from its config files",
-    "check Meta’s 17 billion against the numbers themselves",
-    "sort its claims into measured, claimed and missing",
+    "say how three near layers and a far one share the work",
+    "work out what ten million tokens cost in memory",
+    "check whose score is on a leaderboard",
   ],
   template: "idea",
-  minutes: 4,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "sage", title: "Inside Llama 4", kicker: "two models, one engine" },
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "sky", title: "Llama 4", kicker: "ten million tokens" },
 };
 
-**Llama 4** is a pair of models from Meta whose weights anybody can download: Scout, with about 108 billion parameters, and Maverick, with about 400 billion. Maverick stores nearly four times as much as Scout and does the same amount of work for each token. You can see how in a small file that comes with the weights, and it’s a better guide to the model than the announcement was.
+**Llama 4** is a pair of models from Meta, Scout and Maverick. The smaller one was built to read ten million tokens in one go. It’s the first model you’ll take apart here.
 
-## Scout and Maverick do the same work per token
+That’s about 13 times *War and Peace*. A model that looked at everything all the time would need two terabytes just for its notes. You’ll see the simple trick in Meta’s own files, do the sums yourself, and find out why “ten million” on a box isn’t the end of the story.
 
-Nearly every language model on Hugging Face comes with a file called config.json, which gives the size of everything as plain numbers. Here’s what Scout’s and Maverick’s say, with what the model card adds about training:
+<Drawing name="hero" />
+
+## Three floors for the chapter, one for the book
+
+When you read a thick novel, most of the time you only need the page you’re on and what happened just before. Now and then you have to think of something from 600 pages ago.
+
+Llama 4 divides that work between its layers. In three of every four, a token looks only at its own block of 8,192 tokens, the chapter. In the fourth it looks at the whole book. Then it starts again, twelve times over, for 48 layers.
+
+So news from page 3 can still reach page 9,000. It just has to wait for the next fourth floor.
+
+## A book without page numbers
+
+There’s a second problem. A model has to know [where each word stands](/learn/nlp/positional-encoding). Llama 4 was trained on texts of up to 256,000 tokens. What’s it to make of position 9,000,000, a number it has never seen?
+
+Its answer: on the fourth floor there aren’t any page numbers. There, a token looks for what fits, wherever it is. The order of words is only taken care of within the chapter, where the numbers never get higher than 8,192. Meta calls the mixture **iRoPE**.
+
+## What ten million tokens cost
+
+For each token it has read, a model keeps [notes](/learn/llms/cheaper-attention): a key and a value in every layer. In Llama 4 that’s 2 × 8 × 128 numbers in each, at 2 bytes, so 4,096 bytes for each layer.
+
+<Drawing name="memory" />
+
+But on the chapter floors you may forget a chapter once it’s over. Only the 12 far layers have to remember everything. That’s 515 gigabytes, which is still a room full of graphics cards. So hardly anybody who offers Scout lets you use all of the ten million.
+
+## Two sizes, the same speed
+
+Both models came out in April 2025, and both are [mixtures of experts](/learn/llms/mixture-of-experts). One comparison is worth a look.
 
 <DataTable
   cols={["", "Scout", "Maverick"]}
@@ -45,13 +70,11 @@ Nearly every language model on Hugging Face comes with a file called config.json
   caption="From the two config.json files and Meta’s model card on Hugging Face."
 />
 
-Everything that decides the work per token is the same: the layers, the width and the attention. The feed-forward part comes out equal too. A token in one of Maverick’s plain layers goes through a block 16,384 wide. A token in a layer with experts goes through the shared one and one more, each 8,192 wide, which costs the same. Maverick just has more experts to choose from, 128 to a layer where Scout has 16, and each token still only visits one.
+Nearly everything is the same, except how many experts there are to choose from.
 
-Oddly, the smaller Scout read nearly twice as much and used twice the computing, and Meta didn’t say why.
+<Drawing name="two" />
 
-## Count the parameters and check the 17 billion
-
-Meta says each token uses 17 billion parameters. The sizes are enough to check it. Each feed-forward block, dense or expert, is a [SwiGLU](/learn/deep-learning/activation-functions), so it’s three grids of numbers. Attention is four: queries, keys, values and output. In the code, `d` is the width, `kv` the sets of keys and values, and `hd` how many numbers each head has. This runs without downloading anything:
+Every token goes to one expert, and also through a <Term id="shared-expert">shared expert</Term> that they all use. Is it true, then, that both use 17 billion parameters for each token, as Meta says? The file is enough to check.
 
 ```python file=count4.py
 d, layers, heads, kv, hd = 5120, 48, 40, 8, 128
@@ -80,45 +103,52 @@ Scout: 107.8 billion, 17.2 used per token
 Maverick: 400.7 billion, 17.2 used per token
 ```
 
-Hugging Face counts the files themselves at 108.6 and 401.6 billion. The gap, nearly the same for both, is the part that reads pictures and the routers, which we left out. So the 17 billion is true.
+It’s true. Maverick stores almost four times as much and does the same amount of work. It’s just as fast, and at 16 bits it needs 800 GB before it says a word.
 
-Those two totals are what you need before you pick an open model. The parameters per token set the speed and the cost. The total sets the memory: Maverick is fast, but at 16 bits it needs about 800 GB before it says a word.
+Pictures go in as tokens too, mixed with the text from the very beginning of the training. That’s called <Term id="early-fusion">early fusion</Term>, and [a later lesson](/learn/llms/models-that-see-and-hear) is about it.
 
-## Look inside Maverick’s layers
+## Can it really read all that?
 
-Here’s one pair of Maverick’s layers, from the config and the code Hugging Face uses to run it. Tap each part:
+Meta showed that Scout finds one planted sentence in ten million tokens. That proves it can *reach* that far. Understanding is something else. Ask who knew what when, in a book of that length, and it has to connect a hundred places, not find one.
 
-<Blocks
-  label="Two of Maverick’s 48 layers"
-  parts={[
-    { name: "Attention", note: "40 heads, five to each set of keys and values: grouped-query attention. Three layers in every four only look back within blocks of 8,192 tokens and know where each token is. Every fourth looks at everything, with no idea of position at all." },
-    { name: "Feed-forward, dense", note: "One block 16,384 wide. Every token uses all of it." },
-    { name: "Attention", note: "The same kind, with its own numbers." },
-    [
-      { name: "Shared expert", note: "8,192 wide. Every token goes through it." },
-      { name: "1 of 128 experts", note: "8,192 wide each. A router picks one for each token.", key: true },
-    ],
-  ]}
-  loop={{ from: 0, to: 3, says: "24 times" }}
-  caption="Scout is the same, except every layer has experts, 16 of them, and no layer is dense."
-/>
+So take the number on the box as the size of the door. How much gets through it, you have to try out with your own long texts.
 
-Meta calls the attention pattern **iRoPE**. The layers with no position information are meant to let it stretch to very long inputs. Images go in as tokens alongside the text from the start, which is called **early fusion**.
+## Where AI uses it
 
-## What’s measured, what’s claimed and what’s missing
+The pattern of near and far layers has become common. By 2026 most new open models look at everything only in some of their layers, or in none, and make up for the rest in cheaper ways.
 
-Some of this is known to matter. Mixing experts has been measured for years, by Google, by Mistral, and in our own small one in [Mixture of experts](/learn/llms/mixture-of-experts). The shared expert that every token goes through had already been used by DeepSeek.
+Meta itself has gone further. Its Muse Spark of April 2026 was closed at first. Muse Spark Open, half a year later, came with its files: 816 billion parameters, 42 billion of them for each token.
 
-The rest is Meta’s word. It says a new method called MetaP sets the training knobs, such as the learning rate of each layer, reliably, and it gave no more detail than that. It says Scout handles 10 million tokens, and it showed Scout finding a planted sentence in an input that long. That shows the model can reach that far back, which is less than understanding what’s there. It also described a much larger teacher model, Behemoth, with 288 billion parameters used per token, whose weights never appeared.
+## Where it goes wrong
 
-What’s missing is a technical report. We couldn’t find one. The training data gets a sentence, which says it includes public and licensed data and posts from Instagram and Facebook.
+When Llama 4 came out, Maverick stood near the top of a <Term id="leaderboard">leaderboard</Term> where people vote for the better of two answers. But the model that had won those votes was called *Llama-4-Maverick-03-26-Experimental*. It had been tuned for chatting, and nobody could download it. The one you could download came in far lower.
 
-## Check that a score belongs to the model you can download
+A score belongs to exactly the model that earned it. If there’s a date or “experimental” in the name, check whether that’s the one you can have.
 
-Meta’s launch gave Maverick a score of 1417 on LMArena, a leaderboard where people vote between two models’ answers. That put it near the top. The score belonged to an experimental chat version tuned for conversation, and that wasn’t the one anybody could download. When the released Maverick was put up for votes instead, it ranked below models that were months old.
+There’s also something you won’t find. Meta never published a proper report on Llama 4, so the files tell us *what* they built, but not why, or what they’d tried first. The next model comes with a report of more than fifty pages.
 
-A score belongs to exactly the model that earned it. The name on the leaderboard was Llama-4-Maverick-03-26-Experimental. When a name has a date or the word experimental in it, find out whether that’s the one you can use, and look for scores from someone who didn’t make it.
+## Your turn
 
-Meta has moved on since. Muse Spark, in April 2026, was closed, and Muse Spark Open, six months later, came with its weights: 816 billion parameters, 42 billion per token.
+<Try>
+A model has 24 layers. Every third one looks at everything, and the others only at their own block of 1,000 tokens. How many far layers are there? How many blocks are there in a text of 60,000 tokens?
 
-Config files tell you what a company built. They can’t tell you why it chose this or what else it tried, and for Llama 4 Meta hasn’t said. To see how a design gets chosen, you need a company that published its working.
+<Answer>
+**8 far layers** and 16 near ones. The text has **60 blocks**.
+</Answer>
+</Try>
+
+<Try>
+Scout keeps 4,096 bytes for each token and far layer, and it has 12 of those. How much is that for a text of 128,000 tokens?
+
+<Answer>
+12 × 4,096 × 128,000 = 6.3 billion bytes, about **6.3 GB**. (The chapter layers add a little, and always the same amount.)
+</Answer>
+</Try>
+
+<Try>
+A lawyer has 40,000 pages of files and says: “We’ll just put it all into the model with ten million tokens.” What would you test first, and what’s the alternative?
+
+<Answer>
+Hide some facts **in different places**, and ask questions that need **two or three** of them together. If it finds one and misses the connection, you know. The alternative is to **search** for the pages that matter first and give the model only those, which is also a great deal cheaper.
+</Answer>
+</Try>

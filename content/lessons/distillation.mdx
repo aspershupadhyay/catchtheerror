@@ -1,0 +1,126 @@
+export const meta = {
+  slug: "distillation",
+  title: "Distillation",
+  line: "A big model teaches a small one, and its doubts are the best part of the lesson.",
+  picture: "What’s missing from the soup? The cookbook says salt. The master says mostly salt, perhaps lemon, a little pepper, and never sugar.",
+  words: ["teacher-model", "soft-labels", "distillation"],
+  seo: "Distillation explained: a big model teaches a small one",
+  description: "Why a master’s guesses teach more than the right answer. A tiny model gets from 1.88 to 1.72 with the same names, because a big one tells it what else would do.",
+  question: "What is model distillation?",
+  answer:
+    "It’s training a small model to imitate a big one. The small one doesn’t only see the right answer, it sees how likely the big one finds every answer, or it learns from texts that the big one has written. It ends up better than it would alone, and it’s far cheaper to run than its teacher.",
+  learn: [
+    "say what a list of chances teaches that one answer doesn’t",
+    "choose between copying guesses and copying texts",
+    "know when you may, and when you may not",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "butter", title: "The master", kicker: "and the apprentice" },
+};
+
+**Distillation** is when a big model teaches a small one. The small one ends up knowing far more than it could have learned by itself, and it costs a fraction to run.
+
+It’s how many of the small, quick models on your phone were made. The surprising part is what the teacher passes on. It isn’t the right answers, because those were in the book all along. It’s the *doubts*. You’ll see how much they’re worth on a model with 15,099 numbers.
+
+<Drawing name="hero" />
+
+## The book and the master
+
+A young cook tastes a soup. Something’s missing. The cookbook says: salt. And that’s that.
+
+The master cook says: “Salt, most likely. Lemon would do as well. Perhaps a bit of pepper. Never sugar.” That’s one question, and the apprentice has learned four things. They’ve learned that salt and lemon are related, and that sugar has no business here.
+
+Text is like the cookbook. It only ever shows a model the one word that came next. A <Term id="teacher-model">teacher model</Term> gives a chance for every word there is, and such a list is called <Term id="soft-labels">soft labels</Term>.
+
+## What a big model says about “mega”
+
+Our big model has 342,651 numbers and writes names of dinosaurs, after having read 88,331 other animals. Ask it what comes after “mega”.
+
+<Drawing name="mega" />
+
+In the list there’s *Megalosaurus*, so the right answer is an *l*. A small model that learns from the list is told: *l*, and everything else is wrong. But *p* and *s* would have been perfectly good. Here’s what each lesson does to its scores.
+
+```python file=lessons.py
+letters = ["l", "p", "s", "t", "c", "d", "rest"]
+teacher = [0.28, 0.15, 0.15, 0.08, 0.07, 0.06, 0.21]
+only_right = [1, 0, 0, 0, 0, 0, 0]  # the name went on with an l
+student = [1 / 7] * 7  # it has no idea yet
+
+print("letter  one right answer  the teacher's chances")
+for name, right, chance, now in zip(letters, only_right, teacher, student):
+    # each score moves by what it should be, minus what it is
+    print(f"{name:6}  {right - now:+16.2f}  {chance - now:+21.2f}")
+```
+
+```output
+letter  one right answer  the teacher's chances
+l                  +0.86                  +0.14
+p                  -0.14                  +0.01
+s                  -0.14                  +0.01
+t                  -0.14                  -0.06
+c                  -0.14                  -0.07
+d                  -0.14                  -0.08
+rest               -0.14                  +0.07
+```
+
+With one right answer, the *l* shoots up and all the others are pushed down, the good ones just as hard as the silly ones. With the teacher’s chances, everything moves gently to where it belongs. (How far two such lists are apart is measured by the [KL divergence](/learn/maths/kl-divergence), and that’s the loss people use here.)
+
+## Does it help?
+
+We trained a really small model with 15,099 numbers, 23 times smaller than the big one, in four ways.
+
+<Drawing name="results" />
+
+From the names alone it gets to 1.88. With **the very same names**, and the big one’s guesses beside every letter, it gets to 1.72. It hasn’t seen one extra name. That gap is bigger than what most clever tricks in this course have brought.
+
+## Copy the guesses, or copy the texts
+
+There’s a second way. Let the big model *write*, and give the small one that to read. We had it write 12,000 names, and nearly all of them are new. That worked just as well, 1.72 again, and both together were best.
+
+Which one can you use? For the guesses you need the inside of the teacher, so it has to be a model whose files you have. And both must cut text into the same tokens. Texts are all you get from a model that lives on somebody else’s computers. That’s why most distillation today is simply this: ask a big model for thousands of good answers, throw out the wrong ones, and [train a small one](/learn/llms/when-to-fine-tune) on the rest.
+
+## Where AI uses it
+
+DistilBERT, a well-known early one, is 40% smaller than BERT and runs 60% faster, and its makers say it kept 97% of what BERT could do. When DeepSeek published its big [reasoning model](/learn/llms/training-models-to-reason), six small ones came with it that had learned from its answers. Most families of models now have little ones that were taught by their big sisters.
+
+For your own work it’s often the best deal there is. Let a big model do the job for a month, collect what was good, and train a small one that does only this.
+
+## Where it goes wrong
+
+The apprentice learns the master’s mistakes as well. If the teacher makes something up, the pupil makes it up with the same confidence. So check the answers before you pass them on.
+
+It also learns only where the teacher was asked. Out there on its own, with a strange question, it’s still a small model.
+
+And you may not always do it. Many companies that sell access to big models forbid you to train a competing one on the answers. Read the terms first. With open models it depends on the licence, and some ask you to keep their name in yours.
+
+You now know how a model is made, taught and made small. Time to open a few famous ones and look inside.
+
+## Your turn
+
+<Try>
+A master gives these chances for what’s missing: salt 70, lemon 20, pepper 10. The apprentice thinks salt 40, lemon 40, sugar 20. Which scores go up in the next lesson, and which go down?
+
+<Answer>
+Salt goes **up** by 30 and pepper **up** by 10. Lemon goes **down** by 20 and sugar **down** by 20. All together that’s zero, as it has to be.
+</Answer>
+</Try>
+
+<Try>
+A big model costs 10 dollars for a million tokens, and a small one 0.40. You need 50 million tokens a month. Teaching the small one costs 900 dollars once. After how many months has that paid off?
+
+<Answer>
+The big one costs 500 dollars a month and the small one 20, so you save 480. 900 ÷ 480 is a little under 2, so **after two months**, if the small one is good enough.
+</Answer>
+</Try>
+
+<Try>
+A newspaper lets a big model sort 100,000 letters from readers by subject, and trains a small one on that. In a test on 500 more letters sorted by the big model, the small one agrees 96 times in 100. The editor is delighted. What’s missing?
+
+<Answer>
+It only shows that the small one **imitates** well. If the big one was wrong, the small one is wrong with it, and that counts as agreement. Have **a person** sort a few hundred letters, and compare **both** models with that.
+</Answer>
+</Try>

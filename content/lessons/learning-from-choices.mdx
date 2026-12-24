@@ -1,0 +1,163 @@
+export const meta = {
+  slug: "learning-from-choices",
+  title: "DPO",
+  line: "Learning from which answer people picked, without a judge in between.",
+  picture: "Two ways from a pile of picks to a better model. The long one goes through a judge, and the short one goes straight there.",
+  words: ["dpo", "reward-model", "kl-penalty"],
+  seo: "DPO explained: train a model from picks, with no judge",
+  description: "Make the answer people picked likelier and the other one less likely, compared with the start. One pair by hand, then a real model you teach to be brief.",
+  question: "What is DPO, direct preference optimization?",
+  answer:
+    "DPO trains a language model straight from pairs of answers in which people picked one. It makes the picked answer more likely and the other less likely, each compared with the model you started from. It needs no reward model and no reinforcement learning, just ordinary training, so it’s simpler and cheaper than RLHF.",
+  learn: [
+    "work one pair through by hand",
+    "teach a real chat model to be brief",
+    "see when it has gone too far",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sage", title: "No judge", kicker: "straight from the picks" },
+};
+
+**DPO** teaches a model from people’s picks, straight away and without a judge. The letters stand for *direct preference optimization*.
+
+[Learning from feedback](/learn/llms/learning-from-human-feedback) works, but it’s a lot of machinery: a second model that learns people’s taste, and then a training that’s easily thrown off course. In 2023 a group at Stanford showed that you can often leave all that out. You’ll work it through on one pair, and then teach a real chat model to be brief with twenty picks.
+
+<Drawing name="hero" />
+
+## Up with one, down with the other
+
+A guest has tasted two plates and pointed at one. You could send that to a judge who learns the guest’s taste, and let the cook practise in front of the judge. Or you could simply tell the cook: more like this one, and less like that.
+
+<Term id="dpo">DPO</Term> does the second. For each pair it makes the picked answer a bit more likely, and the other one a bit less.
+
+But compared with what? A short answer is always more likely than a long one, since each extra word makes a sentence rarer. So you compare each answer **with itself**: how likely is it now, and how likely was it at the start? For that you keep a copy of the model from before.
+
+## One pair by hand
+
+Here’s a guest who picked the short answer. After some training, this is where the two are.
+
+<Drawing name="pair" />
+
+The short one has become 1.5 times as likely, and the long one a quarter as likely. 1.5 ÷ 0.25 = 6. So the model now takes the side of the guest 6 to 1, which is 6 out of 7, or **86%** sure. At the start it was 1 to 1. As a formula it looks like this:
+
+<Formula
+  tex="\text{loss} = -\ln \sigma\big(0.1 \times (\class{k1}{\text{picked}} - \class{k2}{\text{other}})\big)"
+  keys={["The drift of the answer they picked. Up is good: likelier than at the start.", "The drift of the other one. Down is good."]}
+/>
+
+Two things are new there. The curve is [the sigmoid](/learn/machine-learning/logistic-regression) again, which turns a gap into a chance. And the 0.1 is the leash. It makes the model feel less sure than it is: with it our 6 to 1 counts as only 54%, so there’s still something to learn. A bigger number would make it satisfied sooner, and it would stay closer to where it started.
+
+The surer it is, the less a pair teaches it, and once it’s quite sure nothing moves any more.
+
+## Teach a model to be brief
+
+SmolLM2 with 135 million parameters is polite, and it never stops talking. We’ve taken twenty questions. The short answer is written by hand, and the long one is what the model itself says. The short one always wins.
+
+```python file=brief.py mark=36-37
+import torch
+from torch.nn.functional import logsigmoid
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+name = "HuggingFaceTB/SmolLM2-135M-Instruct"  # polite, and long-winded
+cut = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.float32)
+stop = "<|im_end|>"
+
+def chat(question):
+    return (f"<|im_start|>user\n{question}{stop}\n"
+            "<|im_start|>assistant\n")
+
+def ask(question):
+    asked = cut(chat(question), return_tensors="pt")
+    said = model.generate(**asked, max_new_tokens=40, do_sample=False,
+                          eos_token_id=cut.convert_tokens_to_ids(stop),
+                          pad_token_id=0)[0, asked.input_ids.shape[1]:]
+    return " ".join(cut.decode(said, skip_special_tokens=True).split())
+
+def log_chance(question, answer):  # how likely it finds this answer
+    asked, said = cut(chat(question)).input_ids, cut(answer + stop).input_ids
+    out = model(torch.tensor([asked + said])).logits[0, len(asked) - 1:-1]
+    return out.log_softmax(-1)[range(len(said)), said].sum()
+
+lines = [line.strip().split("|") for line in open("manners.txt")][::2]
+pairs = [(q, short, ask(q)) for q, short in lines]  # the short one wins
+with torch.no_grad():
+    start = [[log_chance(q, a) for a in two] for q, *two in pairs]
+
+new = ["What does a teacher do?", "What is the opposite of big?",
+       "What is the capital of France?"]
+print("before:", *map(ask, new), sep="\n  ")
+adam = torch.optim.AdamW(model.parameters(), lr=1e-5)
+for (q, picked, other), (p, o) in zip(pairs, start):
+    gap = (log_chance(q, picked) - p) - (log_chance(q, other) - o)
+    loss = -logsigmoid(0.1 * gap)
+    loss.backward(); adam.step(); adam.zero_grad()
+print("after 20 picks:", *map(ask, new), sep="\n  ")
+```
+
+```output
+before:
+  A teacher is a professional who provides instruction, guidance, and support to students, often in the form of lectures, readings, workshops, or other educational activities. They are responsible for teaching students the skills
+  The opposite of big is small. This is because big is a quantity that is large in size, while small is a quantity that is small in size. In other words, big is a quantity that
+  The capital of France is Paris. Paris is a city located in the northern part of the country, and it is known for its historical landmarks, cultural institutions, and cultural attractions. It is the largest
+after 20 picks:
+  A teacher is a person who teaches and guides students in their academic and personal lives.
+  The opposite of big is small.
+  The capital of France is Paris.
+```
+
+It takes a minute or two. (We cut every answer off at 40 tokens, so “before” would really go on for much longer.) Not one of the three questions at the end was among the twenty.
+
+## Twenty is good, thirty is too many
+
+We asked it 16 new questions after different numbers of picks.
+
+<Drawing name="dose" />
+
+After 20 it answers in a sentence. After 30 it has overdone it: “How do I wrap a present?” gets the answer “How do I wrap a present?”. That’s certainly short.
+
+Look at how the chances moved in that run, and you see why. The picked answers had become somewhat more likely, and the others a great deal less. It’s easier to learn what *not* to say, and there are endless ways of not saying something. A bad way is as good as a good one.
+
+## Where AI uses it
+
+Because it’s just ordinary training, DPO is what most people use when they adjust an open model to their taste. Many well-known open models have been through it. The pairs come from people, or from a bigger model that’s asked which answer is better.
+
+You have pairs like that too. Every time somebody corrects a draft, you’ve got one: the corrected version was picked, and the draft wasn’t.
+
+## Where it goes wrong
+
+The picked answer can get *less* likely as well. The training only cares about the gap, and it can grow while both go down, as long as the other goes down faster. So watch both numbers, and not only the gap.
+
+It learns what the pairs have in common, and that may not be what you meant. If your picked answers are always the longer ones, it learns to be long. Mix them.
+
+And it only learns from answers that are there. A judge can score something new that the model has just come up with. DPO can’t. For hard problems, where the model has to find out something for itself, there’s another way: pay for right answers.
+
+## Your turn
+
+<Try>
+After some training the picked answer is twice as likely as at the start, and the other one half as likely. What are the odds, and how sure is that in percent (without the leash)?
+
+<Answer>
+2 ÷ 0.5 = 4, so **4 to 1**, which is 4 out of 5, or **80%**.
+</Answer>
+</Try>
+
+<Try>
+In another pair the picked answer is now 0.8 times as likely, and the other 0.2 times. Is the model learning what the guest wanted?
+
+<Answer>
+0.8 ÷ 0.2 = 4, so by the gap it’s doing just as well: **80%** again. But **both have become less likely**, so something else has become more likely, and nobody has said that it’s any good. Read some answers.
+</Answer>
+</Try>
+
+<Try>
+A newspaper wants a model that writes headlines the way its editors like them. It has 3,000 drafts by journalists and the headlines that were printed. How would you make pairs, and what would you check before training?
+
+<Answer>
+For each article the **printed headline is the picked one** and the **draft is the other**. Check whether they differ in something you don’t want taught, such as length. Leave out pairs in which the editor only changed a name because the facts had changed. And keep **300 back** to see afterwards which headline the editors would pick.
+</Answer>
+</Try>
