@@ -2,8 +2,8 @@
 
 For whoever writes the next one, person or AI. The kinds of lesson are in `TEMPLATES`, and every block
 with an example is in `BLOCKS` (both in `lib/lesson-rules.ts`). This is what those can't tell you. Read
-[Tokens](../content/lessons/tokens.mdx) first, with [its drawings](../content/drawings/tokens.json): it's the standard. The lessons
-around it are being rebuilt to it, one part of a course at a time, so don't copy their shape.
+[Tokens](../content/lessons/tokens.mdx) first, with [its drawings](../content/drawings/tokens.json): it's the standard. Only
+the two web lessons are still in the older shape, so don't copy those.
 
 ## Who's reading
 
@@ -113,7 +113,7 @@ lesson, drawings and all, can be written in the Studio or through the MCP server
 - **Two that every lesson has:** `hero` is the big one at the top. `card` is small, 400 across, for the contents lists and for the
   picture people see when they share the lesson.
 
-Lessons that haven't been rebuilt still have one picture each, in code, in `lib/pictures/`. Don't add to those.
+The two web lessons that haven't been rebuilt still have one picture each, in code, in `lib/pictures/`. Don't add to those.
 
 ## The true parts
 
