@@ -1,255 +1,200 @@
 export const meta = {
   slug: "clean-python",
   title: "Clean code",
-  line: "Code where every fact has one clear place, so a change is one edit.",
-  picture: "One drawer holds everything, and finding a spoon means digging. In the four small ones, each thing has its own place.",
-  words: ["clean-code", "magic-number", "class", "code-review", "refactoring", "test", "dead-code"],
-  seo: "How to write model code you can still change next year",
-  description:
-    "Split one messy training script into four small files with a class and three tests, then prove that the score hasn’t moved.",
-  question: "How do you write code you can still change next year?",
+  line: "Code in which every fact stands in one place, so that it can’t contradict itself.",
+  picture: "A rainy Tuesday. One program says 65 loaves and the other one says 132, because each has its own copy of the same list, in a different order.",
+  words: ["magic-number", "dead-code", "refactoring", "test", "code-review", "clean-code"],
+  seo: "Clean Python for machine learning: say it in one place",
+  description: "Two lists in a different order, and on a rainy Tuesday the model says 132 loaves and not 65. No error message. Put each fact in one place and add two tests.",
+  question: "What does clean code mean in a machine learning project?",
   answer:
-    "Write each fact down in one place, so that changing it is one edit. Put things that belong together in a class, give everything a name you could say out loud, delete what nobody uses, and write a test for anything that could go wrong without stopping the program.",
+    "That each fact is written down once, and everything else asks for it. How a day is turned into numbers belongs in one function that both training and predicting use. Give numbers names, delete what nobody runs, and write a few small tests that check things you know for sure.",
   learn: [
-    "turn a script into a class and a few small files",
-    "write a test that catches a mistake Python won’t complain about",
-    "tidy code without changing what it does, and prove it",
+    "spot the same thing written twice",
+    "tidy up without changing the result",
+    "write a test with an answer that you know",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "rose", title: "Clean Python", kicker: "say it in one place" },
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "rose", title: "Say it once", kicker: "clean code" },
 };
 
-Our training script printed its best score ever after we changed a number in three places and missed the fourth. The score was wrong. **Clean code** is code where that’s hard to do: each fact is written down in one place, and a small test complains when something breaks. Here you’ll turn that script into four short files that do exactly what it did.
+**Clean code** is code in which each fact stands in **one** place. It isn’t about looking nice. It’s about a mistake that otherwise can’t be seen.
 
-## One missed edit gave the best score yet
+On a rainy Tuesday the bakery needs about 65 loaves. The program said 132. There wasn’t an error message, or a warning, or a red line anywhere. Nina had tested the model, and it was fine: 5 loaves out on average. It was fine. You’ll see what happened between the model and the shop, and then change the program so that it can’t happen again.
 
-The script is [dino.py](/learn/mlops/git-for-models). It learns from 1,280 dinosaur names, and guesses each letter from the three before it. Say you want it to look back five. That’s four edits, and they’re marked here:
+<Drawing name="hero" />
 
-```python file=dino.py mark=2-4,7 run=no
-for i, n in enumerate(names):
-    t = "..." + n + "."
-    for j in range(3, len(t)):
-        a, b = [L.index(c) for c in t[j-3:j]], L.index(t[j])
-        # … a few lines later
-m = nn.Sequential(nn.Embedding(27, 8), nn.Flatten(),
-                  nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27))
+## Two lists that were the same once
+
+Nina had two programs. One learned from the old sales. The other asked every evening: how many tomorrow? Both have to turn a day into nine numbers, and so she’d **copied** those three lines from the first into the second.
+
+Then she tidied up a bit in the second one and swapped two entries. From then on, the rain stood where the model expects the feast. Rain costs 17 loaves, and a feast brings 50. So a wet Tuesday became a holiday: 82 + 50 = 132.
+
+On dry days everything was right. That’s the worst thing about it. Of the last 90 days it rained on 33, and only then did it go wrong.
+
+## One recipe on the wall
+
+In a bakery, the recipe hangs on the wall **once**. If everybody had their own copy in their pocket, then after a year there’d be five different breads with the same name.
+
+<Drawing name="one" />
+
+So we move the recipe into a file of its own, and both programs ask there.
+
+```python file=model.py mark=6-11
+import numpy as np
+
+DAYS = ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+NAMES = DAYS + ["per degree", "rain", "feast"]
+
+def numbers(day):
+    """one day as nine numbers"""
+    return [float(day["day"] == name) for name in DAYS] + [
+        float(day["temperature"]),
+        float(day["rain"] == "yes"), float(day["feast"] == "yes")]
+
+def fit(days):
+    x = np.array([numbers(day) for day in days])
+    y = np.array([float(day["sold"]) for day in days])
+    return dict(zip(NAMES, np.linalg.lstsq(x, y)[0].round(2).tolist()))
+
+def predict(model, day):
+    return sum(model[name] * x for name, x in zip(NAMES, numbers(day)))
 ```
 
-There are the three dots at the start of each name, the 3 where the loop begins, the 3 in the slice, and a 24. That last one is three letters times eight numbers each, and nothing in the script says so. A bare number like that, with nothing to say where it came from, is called a **magic number**.
+`numbers` is now the only place that knows in what order things come, and `NAMES` stands right above it. If Nina adds “school holidays”, she does it here, and both programs know about it. The rest gets very short:
 
-We made all four changes and ran it. Then we ran it again for each way of forgetting one.
+```python file=train.py after=model.py
+import csv
+import json
 
-<DataTable
-  cols={["What you forgot", "What happened"]}
-  rows={[
-    ["Nothing", "Score 1.83. Looking back further helps a bit"],
-    ["nn.Linear(24, 64)", "Stops with an error about shapes"],
-    ["t[j-3:j]", "Stops with an error about shapes"],
-    ["range(3, len(t))", "Stops with an error about types"],
-    ["the “...” in front", "Score 1.69"],
-  ]}
-  mark={4}
-  caption="Three of the four mistakes stop the program, and those are the good ones."
-/>
+from model import fit, predict
 
-Lower is better, so 1.69 is the best score this network has ever had. It’s also nonsense. Here’s one of the hidden names, letter by letter, both ways:
+CHECK_DAYS = 90  # the newest days are the exam
 
-<Grid
-  label="How surprised the model was by one name, Bannykus"
-  grids={[
-    {
-      top: ["B", "A", "N", "N", "Y", "K", "U", "S", "end"],
-      side: ["right", "wrong"],
-      rows: [
-        [3.3, 0.9, 2.2, 3.9, 3.3, 2.2, 0.5, 0.3, 0],
-        ["", "", 2, 4.3, 2.7, 2, 0.3, 0.2, 0.1],
-      ],
-      as: "heat",
-      digits: 1,
-    },
-  ]}
-  caption="With only three dots in front, the loop starts at the third letter, so nobody asks about the first two. The average falls from 1.84 to 1.66."
-/>
+with open("bakery.csv") as file:
+    days = list(csv.DictReader(file))
+learn, check = days[:-CHECK_DAYS], days[-CHECK_DAYS:]
 
-On average the first letter is the hardest one to guess. The model skipped the worst question in the exam and got a better mark. There was no error and no warning, only a number going down, and anybody would have been pleased.
+model = fit(learn)
+misses = [abs(predict(model, day) - float(day["sold"])) for day in check]
+off = sum(misses) / CHECK_DAYS
 
-## Write each fact down in one place
-
-The cure is to write “how far back” down once and have everything else work it out. First, names into numbers:
-
-```python file=letters.py mark=10,12-13
-import torch
-
-LETTERS = ".abcdefghijklmnopqrstuvwxyz"  # . starts and ends names
-
-
-def examples(names, back):
-    """Every few letters in these names, and what came next."""
-    before, after = [], []
-    for name in names:
-        text = "." * back + name + "."
-        codes = [LETTERS.index(c) for c in text]
-        for i in range(back, len(codes)):
-            before.append(codes[i - back:i])
-            after.append(codes[i])
-    return torch.tensor(before), torch.tensor(after)
-```
-
-The dots, the loop and the slice all use the same `back` now, so they can’t disagree. Then the model:
-
-```python file=model.py mark=9,11,14
-import torch
-import torch.nn.functional as F
-from torch import nn
-
-from letters import examples
-
-
-class NamesModel(nn.Module):
-    def __init__(self, back=3, hidden=64):
-        super().__init__()
-        self.back = back
-        self.layers = nn.Sequential(
-            nn.Embedding(27, 8), nn.Flatten(),
-            nn.Linear(back * 8, hidden), nn.Tanh(),
-            nn.Linear(hidden, 27))
-
-    def forward(self, before):
-        return self.layers(before)
-
-    def score(self, names):
-        """How surprised it is by these names. Lower is better."""
-        before, after = examples(names, self.back)
-        with torch.no_grad():
-            return F.cross_entropy(self(before), after).item()
-```
-
-A **class** keeps some facts together with the things you can do with them. `NamesModel()` makes one model and `NamesModel(back=5)` makes another. Each has its own numbers and remembers its own `back`, because `__init__` wrote them on `self`, and `self` means “this particular one”. When you ask it for a score, it doesn’t need telling how far back it looks. `nn.Module` is PyTorch’s own class for models, and it’s what runs `forward` when `score` says `self(before)`.
-
-The magic 24 is now `back * 8`. If somebody wants 128 numbers in the middle where there were 64, they write `NamesModel(hidden=128)`. Both layers read it, so they always match.
-
-Last, the training, with names that say what they hold:
-
-```python file=train.py
-import torch
-import torch.nn.functional as F
-
-from letters import examples
-from model import NamesModel
-
-
-def train(names, rate=0.003, steps=1200, seed=0, back=3):
-    torch.manual_seed(seed)
-    model = NamesModel(back)
-    before, after = examples(names, back)
-    optimizer = torch.optim.Adam(model.parameters(), lr=rate)
-    for step in range(steps):
-        pick = torch.randint(len(before), (256,))
-        loss = F.cross_entropy(model(before[pick]), after[pick])
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
-    return model
-
-
-if __name__ == "__main__":
-    names = open("dinosaurs.txt").read().split()
-    seen = [n for i, n in enumerate(names) if i % 10 != 9]
-    print(f"score {train(seen).score(names[9::10]):.2f}")
+with open("model.json", "w") as file:
+    json.dump(model, file, indent=1)
+print(f"off by {off:.1f} loaves")
 ```
 
 ```output
-score 1.86
+off by 5.3 loaves
 ```
 
-The bit under `if __name__ == "__main__":` only happens when you run this file yourself, so other files can borrow `train` without setting it off. One of them can now ask for five letters:
+```python file=tomorrow.py after=train.py
+import json
 
-```python file=five.py mark=5
-from train import train
+from model import predict
 
-names = open("dinosaurs.txt").read().split()
-seen = [n for i, n in enumerate(names) if i % 10 != 9]
-model = train(seen, back=5)
-print(f"score {model.score(names[9::10]):.2f}")
+with open("model.json") as file:
+    model = json.load(file)
+day = {"day": "Tue", "temperature": 9, "rain": "yes", "feast": "no"}
+print(f"bake {predict(model, day):.0f} loaves")
 ```
 
 ```output
-score 1.83
+bake 65 loaves
 ```
 
-On most teams somebody else reads your change before it goes in, which is called **code review**. What they ask is nearly always about names, about the same thing said twice, and about what happens if this number’s different. Those are the three things you’ve just fixed.
+By the way, the model is saved together with the **names** of its numbers and not only as a list. You can open the file `model.json` and read it: `"rain": -16.91`. If something’s been swapped, you’ll see it.
 
-## Check that tidying changed nothing
+## What else to look for
 
-Rewriting code without changing what it does is called **refactoring**, and you can prove you’ve done it. The tidy version printed the same 1.86 as the mess, and to four places it’s 1.8644 both times.
+<Drawing name="smells" />
 
-So before you tidy a training script, fix the seed and write its score down to four places. Tidy, run it, compare. If the fourth place moved, you’ve changed something. Say it comes out at 1.8391, which is better. Don’t keep it yet. The same seed, data and sums should give the same score on the same computer, so it’s either an improvement you’ve stumbled on or two letters you’ve stopped asking about, and you need to know which. Keep tidying and improving in separate commits, or you’ll never know which of them moved the score.
+A bare number in the middle of a line, where nobody can tell what it means, is called a <Term id="magic-number">magic number</Term>. Code that’s been switched off with a `#`, “just in case”, is <Term id="dead-code">dead code</Term>. You remember the line with the 200 days: one keystroke, and it was alive again. Delete such things. [Git](/learn/mlops/git-for-models) has them if you ever need them.
 
-## Write tests that go on checking for you
+And give things names that you’d use when talking to somebody. You wouldn’t say: “How many df2 did we sell?”
 
-A **test** is a small function that checks something you’d hate to be wrong about. The tool most people use is pytest. You get it with `pip install pytest`. It finds files whose names start with `test_` and runs every function in them that starts the same way. If what comes after `assert` isn’t true, that test fails.
+## Tidy up without changing anything
 
-```python file=test_model.py mark=13-16
-import math
+Rewriting code so that it does **exactly the same** as before is called <Term id="refactoring">refactoring</Term>. With a model that’s easy to prove. Before: 5.3. After: 5.3. If it’s suddenly 5.1, don’t be pleased. You’ve changed something and don’t know what.
 
-from letters import examples
-from model import NamesModel
+So do one thing at a time. Tidy up, compare, commit. Then improve, compare, commit. If you do both at once, you’ll never find out which one it was.
 
+## A test that you can do in your head
 
-def test_it_never_sees_the_answer():
-    before, after = examples(["rex"], back=2)
-    assert before.tolist() == [[0, 0], [0, 18], [18, 5], [5, 24]]
-    assert after.tolist() == [18, 5, 24, 0]
+How do you test something that learns? Give it a shop in which you know the answer.
 
+```python file=test_model.py after=tomorrow.py run=no
+from model import NAMES, fit, numbers, predict
 
-def test_it_never_skips_a_letter():
-    for back in (1, 3, 5):
-        before, after = examples(["rex"], back)
-        assert len(after) == len("rex.")
+wet = {"day": "Tue", "temperature": 9, "rain": "yes", "feast": "no"}
+dry = {**wet, "rain": "no"}
 
+def test_every_number_has_a_name():
+    assert len(numbers(wet)) == len(NAMES)
 
-def test_a_new_model_is_as_lost_as_a_guess():
-    score = NamesModel().score(["triceratops"])
-    assert abs(score - math.log(27)) < 0.5
+def test_learns_a_rule_that_we_know():
+    # a pretend shop: 100 loaves, 20 fewer in the rain
+    days = [{**day, "day": name, "feast": feast, "temperature": warm,
+             "sold": 80 if day["rain"] == "yes" else 100}
+            for day in (wet, dry) for name in ("Tue", "Wed")
+            for feast in ("yes", "no") for warm in (5, 25)]
+    model = fit(days)
+    assert round(predict(model, wet)) == 80
+    assert round(predict(model, dry)) == 100
 ```
 
 ```console
 $ pytest -q
-...                                                                      [100%]
-3 passed in 3.70s
+..                                                                       [100%]
+2 passed in 0.08s
 ```
 
-The marked test would have caught the 1.69. The first one writes a tiny example out by hand, `rex`, so you can check it with your own eyes: 18 is R, 5 is E, 24 is X. The last uses something from [Loss](/learn/deep-learning/loss): a model that knows nothing should score about 3.3. Nobody has to remember to look for any of these again.
+We invent a bakery that sells 100 loaves when it’s dry and 80 when it’s wet. If the model learns that rule from its days, it’s all right. If it ever comes back with 83, something’s wrong with **the program**, and not with the world.
 
-## Delete the code that nobody uses
+A <Term id="test">test</Term> like that runs in the blink of an eye. `pytest` finds every file that begins with `test_`, and says which one broke. Write one whenever something’s gone wrong, and that mistake can’t come back unnoticed.
 
-`dino.py` has one more trap in it. A line near the top says `# names = names[:200]  # quicker`. Take away one `#` and it quietly works with 200 names where there should be 1,280. Leaving old code in, just in case, feels careful. But code that nobody runs, called **dead code**, stops matching the code round it, and nothing tells you.
+## Somebody else has a look
 
-A trading firm called Knight Capital lost more than $460 million in 45 minutes to a program it had stopped using nine years before.
+In most teams nobody puts anything in without a second person having read it. That’s <Term id="code-review">code review</Term>. They nearly always ask the same three things. What does this name mean? Isn’t that already written somewhere else? And what happens if this number is different?
 
-<Timeline
-  label="How Knight got there"
-  rows={[
-    { when: "2003", what: "Knight stops using a program called Power Peg. It stays on the servers." },
-    { when: "2005", what: "The part that told it when to stop is moved somewhere else. Nobody tests Power Peg again." },
-    { when: "27 July 2012", what: "New code starts going on to eight servers. It should replace Power Peg, and it reuses the old on-off switch. One server gets missed." },
-    { when: "1 August, 8:01", what: "The system starts sending emails that say “Power Peg disabled”. There are 97 of them before the market opens. Nobody acts on them." },
-    { when: "9:30", what: "The market opens. On the eighth server, the switch turns on Power Peg, and it doesn’t know when to stop.", bad: true },
-    { when: "45 minutes later", what: "4 million trades. To help, engineers had removed the new code from the other seven servers, where it was working. That turned Power Peg on there too." },
-  ]}
-  caption="Times are New York’s, from the US regulator’s order against the firm. It names three things that could have prevented this: a second person checking the servers, somebody acting on the emails, and testing the old code again in 2005."
-/>
+If you ask yourself those three before you show it to anybody, you’ll have found most of it.
 
-Delete it. If you ever do need it, [Git](/learn/mlops/git-for-models) has it, with the date. So that line is gone, and so is all of `dino.py`:
+## Where it goes wrong
 
-```console
-$ git rm -q dino.py
-$ git add -A
-$ git commit -q -m "One script becomes four files. Still 1.86"
-```
+Tidied to death. Ten files, a class for every thought, and nobody can find where anything happens any more. If something’s used only once, leave it where it is.
 
-The code is safe to change now, and it still takes whatever list of names it’s given. `dinosaurs.txt` grew by 39 names this year and kept its file name, so a score from January and a score from December came from different data. Nothing in these four files would tell you that.
+A notebook in which the cells were run in the wrong order. It works for you, because the old value is still in memory, and for nobody else. Choose “Restart and run all” before you show it to anybody.
+
+The test tests nothing. `assert model is not None` is always true. A test is good if you break something on purpose, and it **notices**. Try that once with each one.
+
+The program is clean now. What it eats isn’t. The spreadsheet with the sales is changed by three people, and nobody writes down when.
+
+## Your turn
+
+<Try>
+In a program there’s `price * 1.23` in four places. In January the tax goes up to 24%. What could go wrong, and what would you do beforehand?
+
+<Answer>
+You change **three** of the four, and nobody notices for months. Write `TAX = 1.23` once at the top, and use `price * TAX` everywhere. Then it’s one change.
+</Answer>
+</Try>
+
+<Try>
+Somebody has swapped rain and feast in `model.py` itself, in `numbers`, but not in `NAMES`. The model is trained again. What does it say for a rainy Tuesday?
+
+<Answer>
+**65 loaves**, which is right! Both programs use the same (wrong) order, so it fits together again. Only the names in `model.json` are swapped: it would say that rain brings 50 loaves. That’s why it’s worth reading that file now and then.
+</Answer>
+</Try>
+
+<Try>
+Which of these two tests is the better one? (a) “The model is less than 10 loaves out on the last 90 days.” (b) “For a rainy day it says fewer than for a dry one.”
+
+<Answer>
+You need **both**. (a) notices if it’s got worse all round, but (b) tells you at once **what** is broken. With our swapped list, (a) would have failed as well: it was 27 loaves out.
+</Answer>
+</Try>

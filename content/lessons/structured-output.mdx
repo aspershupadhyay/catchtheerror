@@ -1,0 +1,189 @@
+export const meta = {
+  slug: "structured-output",
+  title: "Structured output",
+  line: "Getting a filled-in form from a model, so that a program can read it.",
+  picture: "An angry email on the left and a tidy form on the right: order 1031, about a delivery, upset, yes.",
+  words: ["json", "schema", "structured-output"],
+  seo: "Structured output from an LLM with Pydantic",
+  description: "Ask nicely for JSON, and 5 of 12 forms can be used. Give the model a schema, and it’s 12 of 12. Then see why a perfect form can still say the wrong thing.",
+  question: "How do you get reliable JSON from an LLM?",
+  answer:
+    "Don’t ask for it in words. Describe the form as a schema, with names, types and lists of allowed values, and send that with the question. The service then only lets the model write what fits. The form is always right after that. What’s in it can still be wrong, so check it with code.",
+  learn: [
+    "describe a form as a class",
+    "see what a schema guarantees and what it doesn’t",
+    "check the values with ordinary code",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "sky", title: "Fill in the form", kicker: "structured output" },
+};
+
+**Structured output** is an answer in the shape of a form: fixed names, and fixed kinds of values. A program can go on working with that at once.
+
+Every morning the shop has a pile of emails. A person reads “Third email!!! Where is my lamp???” and knows what to do. A program doesn’t. It needs an order number and a word like *delivery*. The model can turn one into the other. Only, it likes to talk. You’ll see what happens if you ask it nicely for a form, how to **force** it, and why a perfect form is no reason to relax.
+
+<Drawing name="hero" />
+
+## Asking nicely
+
+“Put this email into <Term id="json">JSON</Term> with order, about, upset and summary.” We tried that with twelve emails and the small model.
+
+<Drawing name="nice" />
+
+Here somebody had asked whether a lamp comes with a bulb. There’s no order number, so the model put in the question. And around it there are three little backticks, because it’s seen that a thousand times on the internet.
+
+Of twelve answers, a program could read **five**. You could repair each of these by hand: take out the backticks, tell it “only four digits!”, add three exclamation marks. Then next week comes the thirteenth.
+
+## A form at the office
+
+If somebody at an office wants to know your date of birth, they don’t ask you to write a letter about it. They give you a **form**, with a box for the day, one for the month, one for the year. You can still write in the wrong date. But you can’t write a poem.
+
+For a model, such a form is called a <Term id="schema">schema</Term>. You describe it as a class.
+
+```python file=form.py run=no mark=6-11,18-20
+from typing import Literal
+
+from openai import OpenAI
+from pydantic import BaseModel, Field
+
+class Email(BaseModel):
+    order: str | None = Field(description="four digits, or null")
+    about: Literal["delivery", "return", "broken",
+                   "change", "question", "other"]
+    upset: bool = Field(description="true only if they're angry")
+    summary: str
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+
+def read(text):
+    answer = client.chat.completions.parse(
+        model="qwen3.5:4b", reasoning_effort="none",
+        response_format=Email,
+        messages=[{"role": "system", "content":
+                   "Fill in the form about a customer's email."},
+                  {"role": "user", "content": text}])
+    return answer.choices[0].message.parsed
+
+email = read("Third email!!! Where is my lamp??? order nr 1031")
+print(email.order, email.about, email.upset)
+print(email.summary)
+```
+
+```output
+1031 return True
+Customer demanding inquiry about their missing lamp.
+```
+
+Look at the second word. A lamp hasn’t arrived, and it says *return*. The form is perfect all the same, and we’ll come back to that.
+
+`Literal` is a list of allowed words. `str | None` means: a text, or nothing. That little “or nothing” is important. If a field **has to** be filled in, the model fills it in, even if it has to invent something. And `Field(description=…)` is what’s printed in small letters next to the box.
+
+## Why it can’t make a mistake there
+
+The service doesn’t ask the model any more politely than you do. It holds its hand.
+
+<Drawing name="mask" />
+
+A model [picks every next piece by its chance](/learn/ai/sampling). After `"about": "` only six words fit the form. The service sets the chances of all the others to zero, and the model has to choose from what’s left. So the form is right not “nearly always” but **always**, unless the answer is cut off because it got too long.
+
+## The form is right. And what’s in it?
+
+<Drawing name="result" />
+
+With the form, the small model had 12 of 12 that could be read, and every order number was correct. We were impressed. Then we looked at the piles.
+
+“I washed my new jumper at 60, can I have my money back?” *change*. “Where is my lamp?” *change*. “The lamp has a crack.” *change*. Only **3 of 12** were in the right pile. The form was perfect, and what was in it was nonsense.
+
+The bigger model got 10. The two that it got wrong were odd ones. An email from the press landed in *delivery*, and somebody who couldn’t find a gift card landed in *broken*.
+
+That’s the most important thing about structured output: **it looks right even if it’s wrong.** With free text, you notice when a model’s lost. In a form, nonsense looks as tidy as everything else.
+
+## So check the values
+
+A program can’t understand the email. But it can ask whether what’s in the form is even possible.
+
+```python file=check_form.py mark=8-15
+import csv
+
+with open("shop/orders.csv", encoding="utf8") as file:
+    orders = {row["order"]: row for row in csv.DictReader(file)}
+
+def doubts(form, text):
+    """what a program can check, even if the form is perfect"""
+    if form["order"] and form["order"] not in orders:
+        yield f"there's no order {form['order']}"
+    if form["order"] and form["order"] not in text:
+        yield "that number isn't in the email"
+    if not form["order"] and any(number in text for number in orders):
+        yield "it missed the order number"
+    if form["about"] == "delivery" and form["order"] is None:
+        yield "about a parcel, but which one?"
+
+good = {"order": "1031", "about": "delivery"}
+made_up = {"order": "1077", "about": "broken"}
+print(list(doubts(good, "Where is my lamp??? order nr 1031")))
+print(list(doubts(made_up, "The lamp has a crack in it.")))
+```
+
+```output
+[]
+["there's no order 1077", "that number isn't in the email"]
+```
+
+An order number that isn’t in the email has been made up. One that’s in the email and not in the form has been overlooked. For that you don’t need a model, only [the list of orders](/lessons/shop.zip). Whatever raises a doubt goes to a person, and the rest goes through.
+
+## Tips for good forms
+
+**Few fields.** Each one is another chance to be wrong. If nobody uses the summary, leave it out.
+
+**A way out in every list.** *other* isn’t a weakness. Without it, the press has to be a delivery.
+
+**First think, then decide.** If you put a field `why` **before** `about`, the model writes down its reason first. As with [the quote](/learn/ai-engineering/answers-with-sources), the order counts.
+
+**Names that explain themselves.** `about` is better than `cat2`. The model reads the names, too.
+
+## Where AI uses it
+
+Whenever text turns into data: bills into bookkeeping, CVs into a table, doctors’ letters into a file. And when a model uses [a tool](/learn/ai-engineering/tool-calling), it’s filling in a form like this. Nearly every service can do it by now. They call it *structured outputs*, *JSON schema* or *response format*.
+
+## Where it goes wrong
+
+“JSON mode” is switched on, and nothing else. That only guarantees that it’s **some** JSON, with whatever names it likes. You want the schema.
+
+The answer was cut off. If the maximum length is reached in the middle, half a form comes back. Look at `finish_reason`, and allow a bit more.
+
+Numbers as text. If you want to do sums, ask for `float` and not `str`. Otherwise you’ll get “about 40 euros”.
+
+And a refusal. If the model doesn’t want to answer, it can’t say so in the form. Then the field for the answer is empty, and there’s a reason somewhere else. Your program has to be ready for that.
+
+On our machine the form comes after 12 seconds. For a program that’s fine. For a person who’s waiting it feels like forever.
+
+## Your turn
+
+<Try>
+Write the class for a recipe: a title, how many people, whether it’s vegetarian, and a list of ingredients with an amount for each.
+
+<Answer>
+For example `class Ingredient(BaseModel): name: str; grams: float | None` and `class Recipe(BaseModel): title: str; people: int; vegetarian: bool; ingredients: list[Ingredient]`. `grams` needs the “or nothing”, because “a pinch of salt” doesn’t have a weight.
+</Answer>
+</Try>
+
+<Try>
+A form has the field `age: int` and no way to leave it empty. The email doesn’t say how old the person is. What will be in there?
+
+<Answer>
+**Some number**, such as 30 or 0. The model has to write one. It’s a made-up fact that looks like data, and nobody will notice. Make it `int | None`.
+</Answer>
+</Try>
+
+<Try>
+Of 1,000 emails, the model puts 830 into the right pile. The checks in code stop 90, and of those 60 really were wrong. How many wrong ones still get through?
+
+<Answer>
+170 are wrong, and 60 of them get stopped, so **110** get through. The other 30 that were stopped were fine and only cost a person a minute. If 110 are too many, you need a better model or fewer piles.
+</Answer>
+</Try>
