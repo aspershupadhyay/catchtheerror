@@ -1,0 +1,182 @@
+export const meta = {
+  slug: "naive-bayes",
+  title: "Naive Bayes",
+  line: "Counts how often each word turns up in each kind, and multiplies.",
+  picture: "A new message, and two bags of words. In the spam bag 3 words of 6 are “free”, and in the good bag it’s 1 of 6, so that word triples the odds of spam.",
+  words: ["bag-of-words", "naive-bayes", "add-one-smoothing", "independent", "underflow"],
+  seo: "Naive Bayes explained by hand, with a spam filter",
+  description: "Sort words into two bags, count, and multiply: naive Bayes by hand on ten messages, what add-one is for, why it’s naive, and how it does on 5,171 real ones.",
+  question: "How does a naive Bayes classifier work?",
+  answer:
+    "It counts how often each word turns up in each kind of text. For a new text it starts from how common each kind is, and multiplies the odds by how much more often each of its words turns up in one kind than in the other. It’s called naive because it treats the words as if they had nothing to do with each other.",
+  learn: [
+    "classify a message by hand from two bags of words",
+    "say what add-one is for, and what goes wrong without it",
+    "explain why it often picks the right kind and is too sure of it",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Two bags of words", kicker: "count, then multiply" },
+};
+
+**Naive Bayes** sorts things into kinds by counting. For each word it asks how much more often it turns up in spam than in good messages, and then it multiplies the answers together.
+
+You can train one with a pencil, and on 1,293 real messages it gets nearly as many right as logistic regression. It takes one short cut that isn’t true, and you’ll see what that does to its chances.
+
+## Two bags of words
+
+You’ve met the idea with [the smoke alarm](/learn/maths/bayes-rule): every clue multiplies the odds. Now build the whole filter. Somebody has sorted ten messages by hand, 4 spam and 6 good. (We made them up.) To keep it small we’ll only look at three words: *free*, *call* and *home*.
+
+<Drawing name="ten" />
+
+Cut those words out and throw them into two bags, one for spam and one for good messages. Forget who wrote them and in what order they came. A text treated like that is called a <Term id="bag-of-words">bag of words</Term>.
+
+A new message arrives: “Call now, it’s free!”
+
+<Drawing name="hero" />
+
+In the spam bag, 3 words out of 6 are “free”. In the good bag it’s 1 out of 6. So “free” is three times as common in spam, and it multiplies the odds by 3. It’s the same for “call”. (In Bayes’ rule you counted the messages that had a word. Here you count the words in each bag. Both ways are in use.)
+
+## Multiply
+
+Start from the odds before you’ve read anything. There were 4 spam to 6 good messages, which is 2 to 3. Then multiply once for each word.
+
+<Drawing name="odds" />
+
+18 to 3 is 6 to 1, so the chance of spam is 6 ÷ 7 = 86%. That’s all <Term id="naive-bayes">naive Bayes</Term> does.
+
+<Formula
+  tex="\text{odds} = \class{k1}{\frac{4}{6}} \times \class{k2}{\frac{P(\text{call} \mid \text{spam})}{P(\text{call} \mid \text{good})}} \times \class{k2}{\frac{P(\text{free} \mid \text{spam})}{P(\text{free} \mid \text{good})}}"
+  keys={["How common spam is before you’ve read a word.", "One fraction for each word in the message: its share of the spam bag, over its share of the good bag."]}
+/>
+
+There’s nothing to go downhill on, and no loss. Training is one trip through the messages with a pencil. If ten more arrive tomorrow, add them to the bags.
+
+## A word that never came up
+
+The next one says “Free parking near your home”. It has “free” in it, and it has “home”. No spam has ever said “home”.
+
+<Drawing name="zero" />
+
+The chance is exactly 0, and it stays 0 whatever else is in the message. It could say “free” a hundred times. One word has overruled all the others, and all you know about it is that 4 spam messages didn’t happen to use it.
+
+The cure is <Term id="add-one-smoothing">add-one smoothing</Term>, as with [the snow in the weather diary](/learn/maths/probability). Pretend that every word has been in each bag once more than it has. Each bag gets 3 extra words, so there are 9 in it now.
+
+<Drawing name="addone" />
+
+Now “free” doubles the odds, and “home” divides them by 5. The parking message goes from 2 to 3, to 4 to 3, to 4 to 15. That’s a chance of 21%, so it stays in the inbox, and there’s room to change your mind. The first message has come down a little too, from 86% to 73%, because with ten messages you shouldn’t be so sure.
+
+## Why it’s called naive
+
+You may only multiply like this if the clues are <Term id="independent">independent</Term>. Among spam messages, seeing one word must not make another any likelier, and the same goes for the good ones. Real words aren’t like that. We counted: 14% of the spam in our file says “claim”, but among the spam that says “prize” it’s 58%.
+
+Suppose that in your mailbox “free” and “ringtone” always come together, and that each is three times as common in spam.
+
+<Drawing name="twice" />
+
+The second word told you nothing new, and naive Bayes counted it all the same. So it says 86% when it should say 67%. With a long message full of words that go together, it soon gets to 99.99%.
+
+Why does it work, then? Because to sort a message you only need to know which side of even it’s on. 86% and 67% are both spam. Mostly, counting clues twice pushes the odds further in the direction they were already going. So trust its answer more than its chance. We [checked its chances](/learn/machine-learning/picking-a-threshold) when we picked a threshold: where it said about 60%, on 54 messages, it was spam 41% of the time.
+
+## On the real messages
+
+A long email has hundreds of words. Multiply hundreds of small shares, and a computer soon rounds the result down to 0. That’s called <Term id="underflow">underflow</Term>. So programs add logarithms instead. Here’s what seven words do in our 3,878 training messages. Each bar is as long as the logarithm.
+
+<Drawing name="push" />
+
+Look at that picture again. Every word has a number, plus or minus, and you add up the ones in the message. It’s the same kind of sum as in [logistic regression](/learn/machine-learning/logistic-regression), with a weight for every word. The difference is where the weights come from. Naive Bayes works each one out by itself. Logistic regression sets all of them together, so it can share the credit between “claim” and “prize”.
+
+```python file=bags.py mark=18
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+
+messages = pd.read_csv("messages.csv").fillna("")
+train, test = train_test_split(
+    messages, test_size=0.25, random_state=0,
+    stratify=messages.spam)
+# a word is whatever stands between two spaces
+count = CountVectorizer(token_pattern=r"\S+")
+x = count.fit_transform(train.words)
+new = count.transform(test.words)
+for model in [MultinomialNB(alpha=1),
+              LogisticRegression(max_iter=1000)]:
+    said = model.fit(x, train.spam).predict(new)
+    right = (said == test.spam).mean()
+    print(type(model).__name__, f"{right:.1%}")
+    print(confusion_matrix(test.spam, said))
+```
+
+```output
+MultinomialNB 97.5%
+[[1113   17]
+ [  15  148]]
+LogisticRegression 97.7%
+[[1125    5]
+ [  25  138]]
+```
+
+`CountVectorizer` makes a column for each word and counts it in every message. The `alpha=1` is add-one. By accuracy there’s hardly a difference. But naive Bayes catches more of the spam, 148 against 138, and bins more good messages, 17 against 5. At 4 for a lost message and 1 for a spam let in, that’s a bill of 83 against 45. So by the price we set, logistic regression is well ahead.
+
+Naive Bayes needs fewer examples to get going.
+
+<LineChart
+  label="How many messages do they need?"
+  series={[
+    { name: "naive Bayes", data: [[40, 92], [80, 94.4], [160, 96], [320, 96.7], [640, 97], [1280, 97.2], [2560, 97.4]] },
+    { name: "logistic regression", data: [[40, 88.7], [80, 90.4], [160, 93.3], [320, 95.2], [640, 96.4], [1280, 97.1], [2560, 97.5]] },
+  ]}
+  x="messages to learn from"
+  y="right, %"
+  from={88}
+  to={98}
+  note={{ at: 40, text: "40 messages: 92.0% against 88.7%" }}
+  caption="Right answers on the 1,293 held-back messages, the average of 50 random helpings each time. Always saying “good” gets 87.4%."
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+/>
+
+With 40 messages, logistic regression misses 148 of the 163 spam on average, and naive Bayes 95. (Their bills are about level there, because naive Bayes loses more good messages.) So it’s a fine first try when you have very few examples, or thousands of kinds, or when new ones come in all day.
+
+There are three common versions. `MultinomialNB` counts words, as here. `BernoulliNB` counts messages that have a word, and also uses the words that *aren’t* there. On ours it does best, with a bill of 40. `GaussianNB` is for measurements such as weight, and it draws [a bell curve](/learn/maths/bell-curve) for each kind.
+
+## Where it goes wrong
+
+It has no idea of order. “Is it free?” and “It is free” put the same words in the bag.
+
+Spammers know how it works, too. If every good word divides the odds, they can add some at the end, so you may have seen an advert followed by a few lines from a novel. We tried it on the 148 spam that our filter catches. Five random words out of our 179 got 1 in 10 of them through. The five that are most typical of good messages, such as “he” and “come”, got 7 in 10 through.
+
+And don’t use its chances as they are. Before you put a price on the mistakes and work out a threshold, [put the chances right](/learn/machine-learning/picking-a-threshold), or use a model whose chances you’ve checked.
+
+Counting and adding both draw one straight border. Next comes a method that asks which straight border is the best one, and then finds a way to bend it.
+
+## Your turn
+
+<Try>
+A message only says “Call me”. What’s the chance that it’s spam, by the bags after add-one? What was it before?
+
+<Answer>
+Start at 2 to 3. “Call” doubles the odds after add-one, so 4 to 3, and 4 ÷ 7 = **57%**. Before add-one it tripled them: 6 to 3, and 6 ÷ 9 = **67%**. (The word “me” isn’t one of our three, so it’s ignored.)
+</Answer>
+</Try>
+
+<Try>
+Two other bags hold 17 words each, and there are 3 different words in all. “Win” is in the spam bag 9 times and never in the good one. Add one everywhere. What does “win” do to the odds? If 1 message in 6 is spam, what’s the chance for a message that says “win”?
+
+<Answer>
+Each bag has 20 words now. “Win” is 10 of 20 against 1 of 20, so it multiplies the odds **by 10**. 1 in 6 is odds of 1 to 5, and that becomes 10 to 5, or 2 to 1: **67%**. Without add-one, “win” would have made it certain.
+</Answer>
+</Try>
+
+<Try>
+A spam message says “free” and “call”, and the sender adds “home” at the end, twice, to fool the filter. If it counts every word it sees, what happens to the chance, after add-one?
+
+<Answer>
+2 to 3 becomes 8 to 3 with “free” and “call”, which is 73%. Each “home” divides by 5, so two of them divide by 25: 8 to 75, and 8 ÷ 83 is about **10%**. It gets into the inbox.
+</Answer>
+</Try>

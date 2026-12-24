@@ -1,0 +1,207 @@
+export const meta = {
+  slug: "support-vector-machines",
+  title: "Support vector machines",
+  line: "Parts two groups with the widest street that fits between them.",
+  picture: "Two towns with a wide straight street between them. The gates of four houses are right on the kerb, and they alone decide where the street goes.",
+  words: ["margin", "support-vector-machine", "support-vector", "hinge-loss", "kernel-trick", "overfitting"],
+  seo: "Support vector machines explained: margin and kernels",
+  description: "Find the widest street between two groups of houses by hand, see why only the houses on the kerb matter, soften the kerb, and bend the border with a kernel.",
+  question: "How does a support vector machine work?",
+  answer:
+    "It looks for the border that leaves the widest empty street between two groups. Only the points on the edge of that street, called support vectors, decide where it goes. A setting called C says how much it costs to let a point stand in the street, and a kernel lets the border bend.",
+  learn: [
+    "work out which side of the street a point is on, and how far",
+    "say what C and gamma do, and what goes wrong when they’re too high or too low",
+    "decide when a support vector machine is worth trying",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "clay", title: "The widest street", kicker: "between two groups" },
+};
+
+A **support vector machine** parts two groups by finding the widest empty street that fits between them. The border is the middle of that street, and a new point gets its answer from the side it’s on.
+
+For about fifteen years, before neural networks took over, this was one of the methods to beat. It’s still a good one for small, clean sets of data, and it holds two ideas worth having. Only the hard cases decide where a border goes. And a crooked border can be a straight one, seen from somewhere else.
+
+## Three lines without a mistake
+
+Here’s a map of two towns, the west town in orange and the east town in blue. Each house counts as one spot, its front gate, and that’s the dot. You want a straight border between the towns, so that you can tell where any other house belongs. Each of these three lines gets all ten right.
+
+<Drawing name="many" />
+
+But there’s a house nobody has told you about, 5 blocks to the right and 1 block up. Two of the lines give it to the west town, and the third to the east. And every one of them runs close past somebody’s gate. So ask for more than a line without mistakes: ask for the one with the most room on both sides.
+
+## The widest street
+
+Draw a straight street between the towns, and make it as wide as you can without running over anybody’s gate.
+
+<Drawing name="hero" />
+
+This is the widest there is, 2 blocks from kerb to kerb. That width is called the <Term id="margin">margin</Term>, and a <Term id="support-vector-machine">support vector machine</Term> is whatever finds the street with the biggest one. The border is the middle of the street.
+
+Which side is a house on? Take a road in the direction 0.6, 0.8, which crosses our street at a right angle. [The dot product](/learn/maths/dot-products) says how far along that road a gate is. The middle of the street is 3.4 blocks along, so take that away.
+
+<Drawing name="score" />
+
+A house at 5, 4 gets 0.6 × 5 + 0.8 × 4 − 3.4 = 2.8, so it’s 2.8 blocks past the middle, well inside the east town. The kerbs are at −1 and +1. The house at 5, 1 gets 0.4: the east town too, but out in the street.
+
+<Formula
+  tex="\text{score} = \class{k1}{w \cdot x} + \class{k2}{b} \qquad\quad \text{width} = \frac{2}{\lVert w \rVert}"
+  keys={["The weights times the house’s place on the map, added up. Here w is [0.6, 0.8].", "Where the middle of the street is: −3.4. The scores at the kerbs are always −1 and +1."]}
+/>
+
+With the kerbs always at −1 and +1, a longer w makes the score climb faster and brings the kerbs closer together. So the widest street belongs to the shortest w that keeps every gate behind its kerb: [the best within limits](/learn/maths/best-within-limits). [Regularisation](/learn/machine-learning/regularisation) keeps weights small too, and here you can see what that buys.
+
+## Only the kerb counts
+
+<Drawing name="kerb" />
+
+Tear down the six grey houses, or build fifty more behind them. The street stays where it is. Only the ones on the kerb hold it in place, and they’re the <Term id="support-vector">support vectors</Term>. In [logistic regression](/learn/machine-learning/logistic-regression) every example pulls on the border, even the easy ones far away, though only a little.
+
+```python file=street.py mark=8
+import numpy as np
+from sklearn.svm import SVC
+
+west = [[4, 0], [0, 3], [1, 1], [2, 0], [0, 1]]
+east = [[2, 4], [6, 1], [4, 4], [6, 3], [3, 5]]
+town = [0] * 5 + [1] * 5
+# a high C, explained below: no gate may be in the street
+model = SVC(kernel="linear", C=1000).fit(west + east, town)
+w = model.coef_[0]
+width = 2 / np.linalg.norm(w)
+print("w:", w.round(2), "width:", round(width, 2))
+print("on the kerb:", model.support_vectors_.tolist())
+scores = model.decision_function([[5, 4], [5, 1]])
+print("5, 4 and 5, 1:", scores.round(1))
+```
+
+```output
+w: [0.6 0.8] width: 2.0
+on the kerb: [[4.0, 0.0], [0.0, 3.0], [2.0, 4.0], [6.0, 1.0]]
+5, 4 and 5, 1: [2.8 0.4]
+```
+
+## A soft kerb
+
+The family at 5, 1 tells you that they belong to the west town. Now there’s an orange house right next to a blue one.
+
+<Drawing name="soft" />
+
+You can still squeeze a street through, only 0.6 blocks wide, for the sake of one house. Or you keep the wide street, let that house stand where it shouldn’t, and charge it a fine: how far its gate is past its own kerb. Here that’s 1.4, from −1 to 0.4. A house behind its own kerb pays nothing. One in the street pays, even on the right half of it. This is called the <Term id="hinge-loss">hinge loss</Term>.
+
+The setting C says how heavy the fine is. A high C listens to every house. Too low, and the fines hardly count: at 0.01 the street is 13 blocks wide with nearly everybody standing in it. C works the opposite way to the `alpha` of regularisation, because a high C lets the weights grow. Try several on validation data, each ten times the one before.
+
+## When no straight street will do
+
+Now picture one town in the middle, and the other built all round it. No straight street can part them. But give each house one more number: its distance from the centre, squared.
+
+<Drawing name="lift" />
+
+A house at 1, 0 is lifted to 1, and one at 2, 2 to 2² + 2² = 8. The town in the middle is at 0 or 1, the one round it at 8 or 9, and a flat sheet goes between them. The widest street would have its middle at 4.5. We put the sheet at 4, because back on the map that’s a circle with a radius of exactly 2.
+
+You’ve seen [a bend like this](/learn/maths/matrix-transformations) before. A support vector machine has a short cut for it. All it needs to know about two houses is their dot product, and for some ways of lifting you can get the dot product of the lifted houses without lifting anything. Take a = [1, 2] and b = [3, 1]. Their dot product is 5. Square it, and you have 25.
+
+Now lift them another way, to three numbers: x², y², and x × y × √2. That gives [1, 4, 2√2] and [9, 1, 3√2], and their dot product is 9 + 4 + 12 = 25 as well. The short way never left the map. That’s the <Term id="kernel-trick">kernel trick</Term>, and the short sum is the *kernel*.
+
+The kernel used most, RBF, only looks at how close two houses are: 1 if they’re in the same place, fading to 0 with distance. Every support vector gets a vote that counts for more the closer you are, and a setting called gamma says how fast it fades.
+
+<Drawing name="gamma" />
+
+Too low, and everything counts as near, so the border can’t follow the shape. Too high, and a house only knows itself. That’s <Term id="overfitting">overfitting</Term>, drawn as islands.
+
+## On the real messages
+
+Give three models everything we have about [the messages](/lessons/messages.csv): the 179 words, the letters and the digits.
+
+```python file=three.py mark=15-16
+import pandas as pd
+from sklearn.compose import make_column_transformer
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC, LinearSVC
+
+messages = pd.read_csv("messages.csv").fillna("")
+train, test = train_test_split(
+    messages, test_size=0.25, random_state=0,
+    stratify=messages.spam)
+columns = make_column_transformer(
+    (CountVectorizer(token_pattern=r"\S+"), "words"),
+    (StandardScaler(), ["letters", "digits"]))
+for model in [LogisticRegression(max_iter=2000),
+              LinearSVC(C=0.1), SVC()]:
+    whole = make_pipeline(columns, model).fit(train, train.spam)
+    said = whole.predict(test)
+    lost = ((said == 1) & (test.spam == 0)).sum()
+    let_in = ((said == 0) & (test.spam == 1)).sum()
+    print(f"{lost} lost, {let_in} let in:", type(model).__name__)
+print("support vectors:", model.n_support_.sum())
+```
+
+```output
+2 lost, 14 let in: LogisticRegression
+2 lost, 12 let in: LinearSVC
+1 lost, 16 let in: SVC
+support vectors: 659
+```
+
+[At 4 for a lost message and 1 for a spam let in](/learn/machine-learning/picking-a-threshold), the bills are 22, 20 and 20, so it’s a draw. The same logistic regression had a bill of 71 with only the digits and 45 with only the words. Better columns did more than a cleverer method, as they often do at work. (We picked C = 0.1 on the training messages.) `SVC` has to keep 659 support vectors, about one training message in six.
+
+## Where they stand today
+
+A kernel compares examples with each other, so the work grows faster than the pile does. We copied the messages with small changes to get bigger piles, and timed the training.
+
+<LineChart
+  label="How long training takes"
+  series={[
+    { name: "with a kernel, SVC", data: [[2.5, 0.2], [5, 0.7], [10, 2], [20, 8.7], [40, 55]] },
+    { name: "straight, LinearSVC", data: [[2.5, 0.05], [5, 0.2], [10, 0.3], [20, 0.8], [40, 1.3]] },
+  ]}
+  x="messages to learn from, thousands"
+  y="seconds"
+  from={0}
+  note={{ at: 40, text: "Nearly a minute, against a second" }}
+  caption="Measured once on our computer. Yours will give other times."
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+/>
+
+So try one with a kernel when you have a few hundred or a few thousand clean examples. `LinearSVC` stays fast on big piles and does well on text. For big tables most people now start with trees, which come next, and for pictures and speech with neural networks.
+
+## Where it goes wrong
+
+Put the columns on [one scale](/learn/machine-learning/features) first. A kernel measures distances, so a column with big numbers drowns the others. On the four measurements of [the penguins](/lessons/penguins.csv), with each tenth of the birds hidden once, `SVC()` gets 73% right as they stand and 98% once they’re on one scale. (The birds were measured by Palmer Station LTER and K. Gorman, CC0.)
+
+The score isn’t a chance. It says how many half-streets you are from the middle, and 2.8 doesn’t mean 98% sure. It puts things in order, so a [ROC curve](/learn/machine-learning/roc-curves) works. If you need chances, wrap the model in `CalibratedClassifierCV`.
+
+Everything in this part added up clues and drew a border. The next family doesn’t add at all. It asks one question after another: is the flipper longer than 206 millimetres?
+
+## Your turn
+
+<Try>
+Use 0.6 × right + 0.8 × up − 3.4. Which town does a house at 3, 3 belong to? And one at 2, 1? Is either of them in the street?
+
+<Answer>
+3, 3 gets 1.8 + 2.4 − 3.4 = **0.8**: the **east** town, and it’s in the street, because that’s less than 1. 2, 1 gets 1.2 + 0.8 − 3.4 = **−1.4**: the **west** town, and it’s behind the kerb.
+</Answer>
+</Try>
+
+<Try>
+One orange house is torn down. It’s either the one at 1, 1 or the one at 4, 0. Work out both scores. Which of the two could make the street move?
+
+<Answer>
+1, 1 gets 0.6 + 0.8 − 3.4 = −2, so it’s well behind the kerb at −1, and the street **can’t** move without it. 4, 0 gets 2.4 + 0 − 3.4 = −1, so it’s **on the kerb**, and it could. (It does: we ran it, and a wider street fits then, at another angle.)
+</Answer>
+</Try>
+
+<Try>
+On the training examples your SVM with an RBF kernel gets 100%, and on validation data 71%. Nearly every example is a support vector. What’s wrong, and which way do you turn gamma and C?
+
+<Answer>
+It has learned the examples by heart: an island round each one. That’s **overfitting**. Turn **gamma down**, so that each vote reaches further, and **C down**, so that it stops listening to every odd case. Check that the columns are on one scale, too.
+</Answer>
+</Try>

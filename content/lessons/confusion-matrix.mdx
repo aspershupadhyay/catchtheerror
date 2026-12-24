@@ -1,0 +1,189 @@
+export const meta = {
+  slug: "confusion-matrix",
+  title: "The confusion matrix",
+  line: "A table that shows which mistakes a model makes, and how many of each.",
+  picture: "100 messages sorted into four boxes. 87 good ones were left alone and 9 spam were caught. 1 good one was thrown away and 3 spam got through.",
+  words: ["accuracy", "baseline", "confusion-matrix", "positive-class", "false-positive", "false-negative"],
+  seo: "Confusion matrix explained: false positives and negatives",
+  description: "Sort 100 messages into four boxes and see what an accuracy of 96% hides: which mistakes a model makes, what they’re called, and what to do about them.",
+  question: "What is a confusion matrix?",
+  answer:
+    "A confusion matrix counts a model’s answers by what each thing really was and what the model said it was. For a yes or a no it has four boxes: right about a yes, right about a no, false alarms and misses. It shows the mistakes that a single score hides, such as spam getting through or good messages thrown away.",
+  learn: [
+    "sort answers into the four boxes, and name each one",
+    "say why 88% right can be worth nothing",
+    "find which two kinds a model mixes up, and what it’s missing",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sky", title: "Four boxes", kicker: "what the mistakes are" },
+};
+
+A **confusion matrix** is a table that counts a model’s answers in two ways at once: by what each thing really was, and by what the model said it was.
+
+It’s the first thing to ask for when somebody tells you that a model is 96% right. Two models with that same score can make very different mistakes, and perhaps only one of them is any use to you.
+
+## Right 88 times out of 100
+
+100 messages arrive on your phone, and 12 of them are spam. (We’ve made these numbers up, to keep the sums easy.) Here’s a filter that takes no work to build. It says “good” to everything.
+
+<Drawing name="lazy" />
+
+It gets 88 of the 100 right. The share of right answers is called the <Term id="accuracy">accuracy</Term>, so its accuracy is 88%, and it has never caught anything.
+
+That’s why an accuracy on its own means so little. You have to know what somebody would get without looking at all. That’s a <Term id="baseline">baseline</Term>, and here it’s 88%. By this measure, a filter that gets 85% is worse than no filter.
+
+## Sort them into four boxes
+
+Now take a filter that does look, like [the one that counts digits](/learn/machine-learning/logistic-regression). It puts 10 of the 100 in the junk folder. Go through the messages one at a time and ask two things. What was it? And what did the filter say?
+
+<Drawing name="hero" />
+
+This table is the <Term id="confusion-matrix">confusion matrix</Term>. Two of the boxes are right answers: 87 good messages left alone, and 9 spam caught. That makes 96. The other two are mistakes, and they aren’t the same kind of mistake at all. One good message is in the junk folder, where you may never see it. Three spam are in your inbox, where you’ll delete them.
+
+## What the boxes are called
+
+Doctors, banks and airport scanners all have these four boxes, so the names are the same everywhere. The thing you’re looking for is called the <Term id="positive-class">positive</Term>. It doesn’t mean good news. Here it’s spam.
+
+<Drawing name="names" />
+
+Read the names from the back. The second word is what the filter said, and the first is whether that was true. So a <Term id="false-positive">false positive</Term> is a false alarm: it said spam, and it wasn’t. A <Term id="false-negative">false negative</Term> is a miss: it said there was nothing wrong, and there was. People shorten them to TP, TN, FP and FN.
+
+## Three filters with the same score
+
+Each of these gets 96 messages in 100 right. What each filter said is along the top.
+
+<Drawing name="three" />
+
+The careful one never touches a good message, and lets a third of the spam through. The eager one catches all of it, and four messages from your friends are gone. Which one would you want on your phone? Most people would rather delete some spam than lose a message. If the same boxes were about fires and a smoke alarm, you’d choose the other way.
+
+Accuracy can’t help you here. It counts every mistake as one mistake, whatever it costs you.
+
+## Along a row, down a column
+
+There are two ways to read the table, and they answer different questions.
+
+<Drawing name="read" />
+
+Along a row it’s always the same kind of message. The bottom row is the 12 spam, and 9 of them were caught. Down a column it’s always the same answer. The second column is the junk folder, with 10 messages in it, and 9 of them belong there. Before you quote a number from a table like this, say which of the two you mean.
+
+## On the real messages
+
+Here’s the filter from last time, on the 1,293 [real messages](/lessons/messages.csv) we held back.
+
+```python file=boxes.py mark=12
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix
+from sklearn.model_selection import train_test_split
+
+messages = pd.read_csv("messages.csv")
+train, test = train_test_split(
+    messages, test_size=0.25, random_state=0,
+    stratify=messages.spam)
+model = LogisticRegression().fit(train[["digits"]], train.spam)
+said = model.predict(test[["digits"]])
+print(confusion_matrix(test.spam, said))
+missed = test[(test.spam == 1) & (said == 0)].digits
+print("misses:", len(missed), "with 0 digits:", (missed == 0).sum())
+print("most digits in a miss:", missed.max())
+```
+
+```output
+[[1120   10]
+ [  31  132]]
+misses: 31 with 0 digits: 9
+most digits in a miss: 5
+```
+
+scikit-learn puts what it was down the side and what the model said along the top, with 0 before 1. That’s how our boxes are arranged too.
+
+<Grid
+  label="1,293 messages: what they were, and what the filter said"
+  grids={[
+    { name: "always says good", top: ["good", "spam"], side: ["good", "spam"], rows: [[1130, 0], [163, 0]], as: "numbers", mark: ["1,0"] },
+    { name: "counts the digits", top: ["good", "spam"], side: ["good", "spam"], rows: [[1120, 10], [31, 132]], as: "numbers", mark: ["0,1", "1,0"] },
+  ]}
+  caption="Lit: the mistakes. Always saying good gets 87.4%, and counting the digits gets 96.8%."
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+/>
+
+It catches 132 of 163 spam, about 8 in 10, and throws away 10 good messages out of 1,130. Now open the box of misses and look at what’s in it. They all have 5 digits or fewer, because from 6 on it says spam. And 9 of the 31 have none at all, so no cut on digits will ever catch those. For that it has to [read the words](/learn/machine-learning/naive-bayes).
+
+## More than two kinds
+
+With three kinds there are nine boxes. Let a model tell three species of [penguins](/lessons/penguins.csv) apart by the length of the flipper and the depth of the bill, and test it on 86 birds it hasn’t seen. (The birds were measured by Palmer Station LTER and K. Gorman, CC0.)
+
+<Drawing name="birds" />
+
+Down the side is what each bird was, and along the top is what the model said. With two measurements it gets 71 of the 86 right, which is 83%. Now look at where the other 15 are. It never gets a Gentoo wrong. All its mistakes are between Adélies and chinstraps, and it knows only 7 of the 17 chinstraps.
+
+That tells you what to do next. Don’t try a cleverer model. Look for something that separates those two. Chinstraps have longer bills, 49 millimetres on average against 39. Give the model the length of the bill as well, and 15 mistakes become 1.
+
+```python file=birds.py mark=13
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+birds = pd.read_csv("penguins.csv").dropna(subset=["flipper"])
+train, test = train_test_split(
+    birds, test_size=0.25, random_state=0,
+    stratify=birds.species)
+two = ["flipper", "bill_depth"]
+for columns in [two, two + ["bill_length"]]:
+    model = make_pipeline(StandardScaler(), LogisticRegression())
+    model.fit(train[columns], train.species)
+    said = model.predict(test[columns])
+    print(confusion_matrix(test.species, said))
+```
+
+```output
+[[33  5  0]
+ [10  7  0]
+ [ 0  0 31]]
+[[38  0  0]
+ [ 1 16  0]
+ [ 0  0 31]]
+```
+
+## Where it goes wrong
+
+People don’t agree on the layout. Some books put the thing you’re looking for first, and some swap the rows and the columns. Before you read a table, add up its rows and check them against something you know: here, 88 good and 12 spam. If you hand the two lists to `confusion_matrix` in the wrong order, the table lies on its side and nothing warns you.
+
+Counts can hide a small group. If one species has 1,000 birds and another has 10, ten mistakes look the same in both rows. Ask for shares of each row with `normalize="true"`.
+
+A box with few things in it is also shaky. Our filter missed 3 spam out of 12. With another 100 messages [it could easily have been 1 or 5](/learn/maths/confidence-intervals), so don’t choose between two filters because of a box like that.
+
+It caught 9 of the 12 spam, and 9 of the 10 in the junk folder were spam. The same nine messages give you two different shares. Which of the two should you care about?
+
+## Your turn
+
+<Try>
+200 emails come in, and 20 of them are spam. The filter puts 25 in the junk folder, and 15 of those are spam. Fill in the four boxes. How many did it get right, and how many does saying “good” every time get? Would you want this filter?
+
+<Answer>
+Spam: 15 caught, so 20 − 15 = 5 got through. Good: 25 − 15 = 10 thrown away, so 180 − 10 = 170 left alone. It gets 170 + 15 = **185 of 200** right, or 92.5%, and saying “good” every time gets **180**, or 90%. So by accuracy it’s a little better. But it throws away 10 good messages to catch 15 spam, and many people would rather have no filter.
+</Answer>
+</Try>
+
+<Try>
+A burglar alarm goes off because of a cat. Another night it stays quiet while somebody climbs in. On most nights nobody comes and it stays quiet. What are the names of these three?
+
+<Answer>
+The cat is a **false positive**: it said burglar, and that was false. The quiet break-in is a **false negative**. A quiet night with nobody there is a **true negative**.
+</Answer>
+</Try>
+
+<Try>
+Look at the penguins and the two measurements again. What share of the Adélies does the model recognise? Of the birds it calls chinstrap, what share really are?
+
+<Answer>
+Along the Adélie row there are 33 + 5 = 38 birds, and 33 are right: 33 ÷ 38 = **87%**. Down the chinstrap column there are 5 + 7 = 12 birds, and 7 really are: 7 ÷ 12 = **58%**.
+</Answer>
+</Try>
