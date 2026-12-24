@@ -163,32 +163,33 @@ test("footer: everywhere else to go, and the channels open in a new tab", async 
 });
 
 test("lesson kit: code tabs switch, the dial recalculates", async ({ page, isMobile }) => {
-  await page.goto("/learn/deep-learning/softmax");
+  await page.goto("/learn/deep-learning/tensorflow-1-and-2");
 
   // code tabs, by mouse and by keyboard
   const tabs = page.getByRole("tablist", { name: "Versions of this example" });
-  await tabs.getByRole("tab", { name: /by_hand\.py/ }).click();
-  await expect(page.getByRole("tabpanel").filter({ hasText: "shifted" })).toBeVisible();
-  await expect(page.getByText("[0.641 0.213 0.129 0.016]")).toBeVisible();
+  await expect(page.getByRole("tabpanel").filter({ hasText: "GradientTape" })).toBeHidden();
+  await tabs.getByRole("tab", { name: /new\.py/ }).click();
+  await expect(page.getByRole("tabpanel").filter({ hasText: "GradientTape" })).toBeVisible();
   if (!isMobile) {
     await page.keyboard.press("ArrowLeft");
-    await expect(tabs.getByRole("tab", { name: /softmax\.py/ })).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.getByRole("tab", { name: /old\.py/ })).toHaveAttribute("aria-selected", "true");
   }
 
-  // the temperature dial: the same maths as the table, at any temperature
+  // the temperature dial: the same maths as the text beside it, at any temperature
+  await page.goto("/learn/deep-learning/softmax");
   const dial = page.locator(".calc").filter({ has: page.getByRole("slider", { name: "Temperature" }) }).first();
-  await expect(dial.getByText("64.1%")).toBeVisible();
+  await expect(dial.getByText("66.5%")).toBeVisible();
   await dial.getByRole("slider", { name: "Temperature" }).fill("0.5");
-  await expect(dial.getByText("86.8%")).toBeVisible();
+  await expect(dial.getByText("86.7%")).toBeVisible();
   await expect(dial.getByText(/the favourite pulls ahead/)).toBeVisible();
 });
 
 test("lesson kit: formulas are real maths, charts carry their numbers for screen readers", async ({ page }) => {
-  await page.goto("/learn/deep-learning/softmax");
+  await page.goto("/learn/deep-learning/recurrent-networks");
   await expect(page.locator(".formula math")).toHaveCount(1);
-  await expect(page.locator(".formula annotation")).toContainText("\\frac");
+  await expect(page.locator(".formula annotation")).toContainText("\\tanh");
   const table = page.locator(".fig table");
-  await expect(table.first()).toContainText("64.1");
+  await expect(table.first()).toContainText("71");
   // a marked line and line numbers that aren't part of the copied text
-  await expect(page.locator(".code .line.mark").first()).toContainText("torch.softmax");
+  await expect(page.locator(".code .line.mark").first()).toContainText("note = ");
 });

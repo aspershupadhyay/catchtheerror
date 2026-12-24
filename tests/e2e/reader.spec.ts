@@ -6,6 +6,8 @@ import { courses, lessons } from "../../content/snapshot.json" with { type: "jso
 // and no footer.
 
 const LESSON = "/learn/deep-learning/softmax";
+// one that still has the older kind of picture at the top, until it gets drawings of its own
+const OLDER = "/learn/mlops/running-a-cluster";
 const COURSE = LESSON.split("/")[2] as keyof typeof courses;
 const reader = (page: Page) => page.locator(".rd");
 /** the bar with the settings on it: along the top of the sheet on a wide window, over the title on a small one */
@@ -26,9 +28,9 @@ test("reader: the title, one line, and then the lesson's own first words", async
 
 // A picture opens the same way wherever it is: the lesson's own, a drawing in the text, a chart, or one you can play with.
 for (const [what, path, which] of [
-  ["an older lesson's picture", LESSON, ".rd-fig"],
+  ["an older lesson's picture", OLDER, ".rd-fig"],
   ["a drawing in the text", "/learn/ai/tokens", ".rd-article > .drawing"],
-  ["a chart", "/learn/deep-learning/activation-functions", ".rd-article .fig:not(:has(button:not(.open), input))"],
+  ["a chart", "/learn/deep-learning/recurrent-networks", ".rd-article .fig:not(:has(button:not(.open), input))"],
   ["a chart you can play with", "/learn/maths/derivatives", ".rd-article .fig:has(input)"],
 ] as const)
   test(`reader: ${what} opens large over a blurred page, its words are typed under it, and it goes back`, async ({ page }) => {
@@ -81,7 +83,7 @@ test("reader: a chart you can play with still plays when it's open, and comes ba
 });
 
 test("reader: Escape closes one thing at a time: the picture, and then reading mode", async ({ page, isMobile }) => {
-  await page.goto(LESSON);
+  await page.goto(OLDER);
   const bar = barOf(page, isMobile);
   await bar.getByRole("button", { name: "Settings" }).click();
   await bar.getByRole("button", { name: "Enter reading mode" }).click();
@@ -121,9 +123,9 @@ test("reader: every picture, chart and drawing in a lesson can be opened", async
 
 test("reader: with less motion asked for, a picture is just there, words and all", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(LESSON);
+  await page.goto(OLDER);
   await page.locator(".rd-fig button.open").click();
-  await expect(page.locator(".rd-cap")).toContainText(lessons.softmax.picture.slice(0, 40), { timeout: 300 });
+  await expect(page.locator(".rd-cap")).toContainText(lessons["running-a-cluster"].picture.slice(0, 40), { timeout: 300 });
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog[open]")).toHaveCount(0, { timeout: 300 });
 });
@@ -347,7 +349,7 @@ test("reader: opening a picture is a pop that goes up, and closing it one that g
     };
   });
   const slides = () => page.evaluate(() => (window as unknown as { slides: [number, number][] }).slides.splice(0));
-  await page.goto(LESSON);
+  await page.goto(OLDER);
   const picture = page.locator(".rd-fig button.open");
   await picture.click();
   const up = await slides();
@@ -391,7 +393,7 @@ test("reader: sound off is off, even in a browser that won't let a page save any
     });
   });
   const notes = await countNotes(page);
-  await page.goto("/learn/deep-learning/tensor-puzzles");
+  await page.goto("/learn/nlp/multi-head-attention");
   const bar = barOf(page, isMobile);
   await bar.getByRole("button", { name: "Settings" }).click();
   await bar.getByRole("button", { name: "Mute sounds" }).click();
@@ -411,7 +413,7 @@ test("reader: nothing makes a sound until something is tapped, and never for a s
     }
   });
   expect(await notes()).toBe(0);
-  await page.goto("/learn/deep-learning/tensor-puzzles");
+  await page.goto("/learn/nlp/multi-head-attention");
   const button = page.locator(".rd-article .fig button:not(.open)").first();
   await button.click();
   expect(await notes()).toBeGreaterThan(0);
