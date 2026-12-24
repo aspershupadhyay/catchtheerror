@@ -149,12 +149,14 @@ for step in range(300):
     adam.zero_grad(); loss.backward(); adam.step()
 
 def find(text):
-    words, found = re.findall(r"\w+|[^\w\s]", text), []
+    words, found, last = re.findall(r"\w+|[^\w\s]", text), [], ""
     for word, k in zip(words, layer(read(words)).argmax(1).tolist()):
-        if kinds[k][0] == "B":
-            found.append([kinds[k][2:], word])
-        elif kinds[k][0] == "I" and found:
+        place, kind = kinds[k][0], kinds[k][2:]
+        if place == "I" and kind == last:  # more of the same one
             found[-1][1] += " " + word
+        elif place != "O":
+            found.append([kind, word])
+        last = kind
     return found
 
 for text in ["Dear Ms Okafor, the rent for 14 Mill Lane goes up to £950 "
@@ -165,14 +167,14 @@ for text in ["Dear Ms Okafor, the rent for 14 Mill Lane goes up to £950 "
 ```
 
 ```output
-[['WHO', 'Ms Okafor'], ['WHERE', '14 Mill Lane £'], ['WHEN', '1 May 2027'], ['WHO', 'Tom May'], ['WHEN', 'Friday']]
+[['WHO', 'Ms Okafor'], ['WHERE', '14 Mill Lane'], ['WHEN', '£'], ['WHEN', '1 May 2027'], ['WHO', 'Tom May'], ['WHEN', 'Friday']]
 [['WHO', 'Zanele Dlamini'], ['WHERE', '7 Quarry Close'], ['WHEN', 'Tuesday']]
 [['WHO', 'Tom']]
 ```
 
 It finds Ms Okafor and Zanele Dlamini, though neither name was in our lists. It hasn’t learned names. It has learned what the place of a name looks like in a sentence.
 
-It also takes the £ for part of the address, because our made-up letters never had one. And “Tom May may come in May” is too much for it.
+It also takes the £ for a date, because our made-up letters never had one. And “Tom May may come in May” is too much for it.
 
 ## Whole names or nothing
 
@@ -180,7 +182,7 @@ How good is it? If you marked it word by word, it would look splendid, since mos
 
 <Drawing name="marks" />
 
-It found five things, and four are right, so its <Term id="precision">precision</Term> is 4 out of 5. There were five to find, and it got four of them, so its <Term id="recall">recall</Term> is 4 out of 5 as well. (You know both [from Machine learning](/learn/machine-learning/precision-and-recall).) An address with one sign too many is wrong, because a letter sent there won’t arrive.
+It found six things, and five are right, so its <Term id="precision">precision</Term> is 5 out of 6. There were five to find, and it got all of them, so its <Term id="recall">recall</Term> is 5 out of 5. (You know both [from Machine learning](/learn/machine-learning/precision-and-recall).) If it had found only “Mill Lane”, that would count as wrong, because a letter sent there won’t arrive.
 
 ## Hand over a form
 
