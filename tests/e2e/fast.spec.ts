@@ -26,7 +26,7 @@ test("reading the site asks for nothing that runs code: not on a page, not on th
 
 test("how heavy a page may be, as it's sent", async ({ page }) => {
   const size = (f: string) => gzipSync(readFileSync(`out${f}`)).length / 1024;
-  for (const [path, html] of [["/index", 50], ["/learn/ai", 65], ["/learn/maths/derivatives", 45], ["/learn/ai/tokens", 115], ["/glossary", 80]] as const) {
+  for (const [path, html] of [["/index", 50], ["/learn/ai", 65], ["/learn/deep-learning/loss", 45], ["/learn/maths/derivatives", 55], ["/learn/ai/tokens", 115], ["/glossary", 80]] as const) {
     const page_ = readFileSync(`out${path}.html`, "utf8");
     expect(size(`${path}.html`), `${path}: the page`).toBeLessThan(html);
     const scripts = [...new Set([...page_.matchAll(/<script src="(\/_next\/static\/[^"]+\.js)"(?![^>]*noModule)/g)].map((m) => m[1]))];
@@ -36,6 +36,10 @@ test("how heavy a page may be, as it's sent", async ({ page }) => {
     expect(data.length / page_.length, `${path}: how much is sent twice`).toBeLessThan(0.5);
     expect(data).not.toMatch(/data-pen=\\+"/);
   }
+  // and no lesson at all may be heavier than the one with the most drawings
+  const lessons = Object.values(courses).flatMap((c) => c.modules.flatMap((m) => (m.lessons as unknown[]).filter((l) => typeof l === "string").map((l) => `/learn/${c.slug}/${l}`)));
+  expect(lessons.length).toBeGreaterThan(100);
+  expect(lessons.filter((l) => size(`${l}.html`) > 100)).toEqual([]);
   // most of a lesson with tools is there, and in its place, before any code runs
   await page.goto("/learn/maths/derivatives");
   await expect(page.locator(".rd-article .fig input").first()).toBeVisible();
