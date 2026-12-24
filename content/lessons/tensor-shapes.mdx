@@ -1,59 +1,156 @@
 export const meta = {
   slug: "tensor-shapes",
   title: "Tensor shapes",
-  line: "How many things there are along each side of a block of numbers.",
-  picture: "Four boxes of eggs in a pile. Each box has 2 rows and each row has 6 eggs, so there are 48 in all.",
-  words: ["shape", "batch-size", "flatten", "traceback", "side", "softmax"],
-  seo: "How to read tensor shapes and fix shape errors",
-  description:
-    "Follow a batch through a network by its shapes, decode the error PyTorch gives when two don’t fit, and catch the mistakes it says nothing about.",
-  question: "How do you find what’s wrong with a tensor’s shape?",
+  line: "How many things a tensor counts along each of its sides.",
+  picture: "Three tables of temperatures, one behind the other. 3 cities, 7 days down and 3 times of the day across, so the shape is (3, 7, 3).",
+  words: ["shape", "batch", "traceback", "flatten", "softmax"],
+  seo: "PyTorch tensor shapes and how to fix shape errors",
+  description: "Say what every side of a tensor counts, follow a shape through a layer, read “mat1 and mat2 shapes cannot be multiplied”, and find mistakes with no error.",
+  question: "How do you fix “mat1 and mat2 shapes cannot be multiplied” in PyTorch?",
   answer:
-    "Say what each side of the tensor is counting, then compare the two shapes at the end of the error: the middle numbers have to match. Some mistakes never raise an error, because the shapes fit and the numbers are still wrong, so test with sides of different lengths.",
+    "Read the two sizes at the end of the message. The second number of the first pair is how many numbers you sent for each row, and the first number of the second pair is how many the layer wants. Say what your last side is counting. Often two sides are the wrong way round, or a flatten is missing.",
   learn: [
-    "say what every side of a tensor is counting",
-    "read a shape error and go straight to the line that caused it",
-    "choose test sizes that make silent mistakes loud",
+    "say what each side of a tensor counts",
+    "tell the shape that comes out of an average or a layer",
+    "read a shape error and go to the line that caused it",
   ],
   template: "idea",
-  minutes: 4,
+  minutes: 8,
   level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "network", tone: "sage", title: "(256, 3, 8)", kicker: "what is each side counting?" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sage", title: "(3, 7, 3)", kicker: "what is each side counting?" },
 };
 
-`mat1 and mat2 shapes cannot be multiplied (768x8 and 24x64)` is the error everybody meets in their first week with PyTorch. The **shape** of a tensor is how many numbers it has along each side. Once you can say what each side is counting, that message tells you which line to fix and how.
+The **shape** of a tensor says how many things it counts along each of its sides. A table of 3 cities by 7 days has the shape (3, 7).
 
-## Say what each side of a shape is counting
+If you work with PyTorch, you’ll soon meet `mat1 and mat2 shapes cannot be multiplied (28x3 and 7x1)`. Once you can say what each of those numbers is counting, it tells you what to fix. The same habit finds mistakes that give no error at all.
 
-A shape is a list of counts, and the skill is knowing what’s being counted. Here’s a small network that reads three letters of a name and scores 27 possible next symbols, the letters a to z and an end mark. We built it in [A layer of neurons](/learn/deep-learning/layer-of-neurons). 256 examples go through it at once. Tap each layer and check that you could name every number.
+## What each side counts
 
-<Blocks
-  label="The names network, by its shapes"
-  parts={[
-    { name: "letters (256, 3)", note: "256 examples. For each, the 3 letters that came before, as numbers from 0 to 26." },
-    { name: "embedding (256, 3, 8)", note: "Each letter was swapped for 8 numbers, so a new side has appeared at the end." },
-    { name: "flatten (256, 24)", note: "The 3 letters’ numbers are laid end to end, and 3 × 8 is 24. Nothing was added or lost.", key: true },
-    { name: "neurons (256, 64)", note: "64 neurons, and each has looked at all 24 numbers." },
-    { name: "scores (256, 27)", note: "A score for each of the 27 symbols, for each example." },
-    { name: "loss ()", note: "Everything has been boiled down to one number, so there are no sides left." },
+Here’s all the weather from [Tensors](/learn/deep-learning/what-a-tensor-is): three cities, seven days, and morning, noon and night.
+
+<Drawing name="hero" />
+
+The <Term id="shape">shape</Term> is (3, 7, 3). There’s one number for each side, and the sides are numbered from 0. You can count them from the end as well, so the last side is also side −1, and that’s how you’ll often see it written.
+
+Read a shape from the outside in. Tap each line below, and say the new shape before you look.
+
+<Reshape
+  label="Pick a city, then a day"
+  values={["−6", "−3", "−6", "−5", "−1", "−3", "−3", "0", "−3", "−4", "−2", "−6", "−8", "−4", "−6", "−7", "−3", "−5", "−4", "−1", "−4", "10", "19", "13", "11", "21", "13", "11", "18", "13", "10", "20", "12", "9", "19", "11", "10", "21", "14", "12", "22", "14", "20", "26", "23", "21", "28", "23", "21", "27", "24", "20", "27", "22", "20", "24", "22", "21", "27", "24", "22", "30", "26"]}
+  views={[
+    { code: "weather", shape: [3, 7, 3], says: "Three tables: Oslo, Cairo and Lima. Days go down, and morning, noon and night go across." },
+    { code: "weather[0]", shape: [7, 3], cells: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], says: "Oslo’s table. The 3 for the cities has gone." },
+    { code: "weather[0, 4]", shape: [3], cells: [12, 13, 14], says: "Oslo on Friday, which is day 4 if you count from 0. The 7 has gone as well." },
   ]}
-  caption="The 256 rides along untouched until the very end. If the first side changes halfway through a network, something has gone wrong."
+  caption="Each time you pick something, the first number of the shape disappears."
 />
 
-You don’t have to work these out in your head. This prints them for any stack of layers:
+Pick a time as well, with `weather[0, 4, 1]`, and you’re down to a single temperature, −4. Its shape is (), because there’s nothing left to count.
 
-```python file=walk.py mark=10-11
+PyTorch doesn’t know that these are cities and days. It only knows 3, 7 and 3, so write the meaning down for yourself. Many people put it at the end of the line, as in `weather = load()  # (cities, days, times)`, and it’s the first thing they read when something breaks.
+
+## The side you name goes
+
+You want the average noon in each city. `week` is the table of noons, (3, 7), and `mean` wants to know which side to work along. Is it `dim=0` or `dim=1`?
+
+<Drawing name="squash" />
+
+The `dim` you give is the side that disappears. You want one number for each city, so the days have to go, and the days are side 1. Say `dim=0`, and the cities are averaged away, which leaves one number for each day.
+
+```python file=squash.py mark=8
+import torch
+
+# (cities, days)
+week = torch.tensor([[-3., -1,  0, -2, -4, -3, -1],
+                     [19,  21, 18, 20, 19, 21, 22],
+                     [26,  28, 27, 27, 24, 27, 30]])
+
+print(week.mean(dim=1))
+print(week.mean(dim=0))
+```
+
+```output
+tensor([-2., 20., 27.])
+tensor([14., 16., 15., 15., 13., 15., 17.])
+```
+
+People often read `dim=0` as “for each city” and get it backwards. So before you type the number, ask what should be gone. It’s the same for `sum`. (`max` and `min` hand you *two* tensors, the numbers and where they were. `week.amax(dim=1)` gives you only the numbers.)
+
+## What a layer does to a shape
+
+Suppose a layer looks at seven noons and guesses the next one. That’s `nn.Linear(7, 1)`: 7 numbers in, 1 out. Hand it the whole table, and each city gets its own guess.
+
+<Drawing name="layer" />
+
+A linear layer only looks at the last side. That has to be as long as the layer expects, and it’s swapped for the number of things that come out. It’s [the rule from matrix multiplication](/learn/maths/matrix-multiplication): the two in the middle match, and vanish.
+
+Everything in front is carried along untouched. The same week from four years makes (4, 3, 7), and the answer is (4, 3, 1). A side at the front that only counts examples is the <Term id="batch">batch</Term>, and PyTorch’s layers are made to carry one along.
+
+## Read the error from the end
+
+Now somebody sends you those four years the other way round, with a row for each day and a column for each city. That’s (4, 7, 3).
+
+```python file=broken.py mark=7
 import torch
 from torch import nn
 
-layers = [
+weather = torch.zeros(4, 7, 3)  # (years, days, cities)
+guess = nn.Linear(7, 1)
+try:
+    guess(weather)
+except RuntimeError as error:
+    print(error)
+
+print(guess(weather.transpose(1, 2)).shape)
+```
+
+```output
+addmm: mat1 and mat2 shapes cannot be multiplied (28x3 and 7x1)
+torch.Size([4, 3, 1])
+```
+
+Without the `try`, the program stops, and Python prints the route it took to get there. That’s a <Term id="traceback">traceback</Term>. Look for the last line in it that’s from your own file, because that’s where the two shapes met. Then take the message, and read the numbers at the end.
+
+<Drawing name="error" />
+
+The first pair is what you sent, and the second is the layer. The two in the middle should be the same. You sent rows of 3 and the layer wants 7, so ask what your last side is counting. It’s cities, and it should be days. `transpose(1, 2)` swaps sides 1 and 2, and then it fits.
+
+Many people change the layer to `nn.Linear(3, 1)`, because the message says 3. The error does go away. But now the network guesses something else, one number for each *day* from the three cities, and nothing will tell you.
+
+And the 28, which isn’t anywhere in your code? To multiply, PyTorch folds all the sides but the last into one, and 4 years × 7 days is 28. When a number in an error looks strange, try dividing it by the size of your batch. (`addmm` is what the layer does, a matrix multiplication and then an addition. Sometimes that word is missing.)
+
+## Two sides of the same length
+
+An error stops you, and that’s lucky. Take Monday by itself, 3 cities by 3 times of the day. Say you want each city’s average again, and you type the wrong number.
+
+<Drawing name="square" />
+
+Both answers have three numbers in them, and both look like temperatures. PyTorch checks that shapes fit. It can’t check that they’re what you meant. You’d only notice that something’s wrong if you know Oslo, because an average of 8 degrees there in January is hard to believe.
+
+So when you test your code, give every side a length of its own. Try it with 5 cities, 7 days and 3 times of the day, and a mix-up usually crashes on the spot, or gives you a shape that you can see is wrong.
+
+## Where AI uses it
+
+A batch of photos is (32, 3, 224, 224): 32 photos, 3 colours, 224 rows and 224 columns. Inside a language model, a batch of text might be (8, 512, 768): 8 texts, 512 tokens in each (words, or pieces of them), and 768 numbers for every token.
+
+Some shapes have to change on the way. The small network from [The training loop](/learn/deep-learning/training-loop), which writes names, looks at three letters and turns each into a list of 8 numbers. The layer after that wants everything it knows in a single row.
+
+<Drawing name="flat" />
+
+Laying rows end to end like this is called <Term id="flatten">flattening</Term>. You don’t have to work such shapes out in your head. For a network that’s a row of layers, four lines print them all.
+
+```python file=walk.py mark=8-11
+import torch
+from torch import nn
+
+net = nn.Sequential(
     nn.Embedding(27, 8), nn.Flatten(),
-    nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27),
-]
-x = torch.randint(0, 27, (256, 3))
-for layer in layers:
+    nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27))
+
+x = torch.randint(0, 27, (256, 3))  # 256 examples, 3 letters
+for layer in net:
     x = layer(x)
     print(f"{type(layer).__name__:10}", tuple(x.shape))
 ```
@@ -66,116 +163,38 @@ Tanh       (256, 64)
 Linear     (256, 27)
 ```
 
-Write them down where you’ll need them, too. A lot of people put the shape at the end of the line as a comment: `x = embed(letters)  # (batch, letters, 8)`. It’s the first thing you’ll read when something breaks.
+The 256 goes all the way through. If the first side changes halfway, something’s wrong. Leave out the `Flatten`, and the next layer says `768x8 and 24x64`. Now you know what to do with the 768: divide it by 256, and there are your three letters.
 
-## Read a shape error from the end
+## Where it goes wrong
 
-Take out the `Flatten` and run it again.
+A [softmax](/learn/deep-learning/softmax) along the wrong side is the classic silent mistake. Softmax takes a `dim` too, but there the side stays, and the numbers along it add up to 1. That should be each example’s chances. Along side 0 it makes every column of the batch add up to 1, so examples that have nothing to do with each other compete. The shape is perfect and nothing complains. Add up a row, and you’ll know.
 
-```python file=broken.py mark=6
-import torch
-from torch import nn
+The other mistake is to write the size of the batch into your code. The last batch is often smaller than the others, and a line that insists on 32 breaks when 11 are left. Read it from the tensor, with `x.shape[0]`.
 
-x = nn.Embedding(27, 8)(torch.randint(0, 27, (256, 3)))
-try:
-    nn.Linear(24, 64)(x)
-except RuntimeError as e:
-    print(e)
-```
+So far, two shapes have had to match. But suppose Oslo’s thermometer reads a degree too low, and Cairo’s two degrees too high. That’s a list of 3 corrections for a table of 3 by 7. Can you add those together?
 
-```output
-addmm: mat1 and mat2 shapes cannot be multiplied (768x8 and 24x64)
-```
+## Your turn
 
-First, find the line. Above a message like this, Python prints the route it took to get there, called a **traceback**. The last line in it from your own file is the one to look at, here `nn.Linear(24, 64)(x)`. (We caught the error to keep the page short.) Then read the numbers in the brackets, 768x8 and 24x64. Cut them up.
+<Try>
+`weather` is (3, 7, 3): cities, days, times. What are the shapes of `weather.mean(dim=0)`, `weather.mean(dim=1)` and `weather.mean(dim=2)`? What does the last one tell you?
 
-<Pieces
-  label="What it’s trying to say"
-  rows={[
-    { cut: ["768", "x", "8"], note: "what you sent: 256 × 3 letters, 8 numbers each" },
-    { cut: ["24", "x", "64"], note: "the layer: takes 24 numbers, gives 64" },
-    { cut: ["8", "≠", "24"], note: "the two in the middle have to match" },
-  ]}
-  caption="The layer wanted 24 numbers for each example and it was handed 8. Something should have turned 3 letters of 8 numbers into one row of 24, and that’s Flatten’s job."
-/>
+<Answer>
+Take away the side you name: **(7, 3)**, **(3, 3)** and **(3, 7)**. The last has no times left, so it’s the average of each day in each city.
+</Answer>
+</Try>
 
-The 768 throws people, because it isn’t anywhere in the code. When a tensor has more than two sides, the error squashes all but the last into one. If a number in an error looks strange, try dividing it by your batch size. 768 ÷ 256 is 3, the three letters.
+<Try>
+`x` is (10, 3, 24): 10 days, 3 cities, 24 hours. You want one number for each city on each day. Which linear layer do you need, and what comes out? What would the error say if you wrote `nn.Linear(3, 1)`?
 
-## Catch the mistake that raises no error
+<Answer>
+The layer has to take in the last side, so it’s **nn.Linear(24, 1)**, and **(10, 3, 1)** comes out. With `nn.Linear(3, 1)` the message ends in **(30x24 and 3x1)**, because 10 × 3 = 30.
+</Answer>
+</Try>
 
-An error stops you. This mistake doesn’t, so it can sit in your code for days. `dim` is the side you’re travelling along, counted from 0. In a table of names by symbols, `dim=0` runs down the names and `dim=1` runs along the symbols. Here’s softmax pointed each way, with made-up scores for two names and three symbols:
+<Try>
+A friend tests a program with 7 cities and 7 days, so `x` is (7, 7). They want the average for each city, write `x.mean(dim=0)` and get seven numbers. What did they really get? How could the test have told them?
 
-```python file=quiet.py mark=7
-import torch
-
-scores = torch.tensor([[2.0, 1.0, 0.0],
-                       [0.0, 1.0, 3.0]])
-
-right = scores.softmax(dim=1)
-wrong = scores.softmax(dim=0)
-
-print(right.shape == wrong.shape)
-print(right.sum(1), wrong.sum(1))
-```
-
-```output
-True
-tensor([1.0000, 1.0000]) tensor([1.4282, 1.5718])
-```
-
-<Grid
-  label="The same scores, turned into chances along each side"
-  grids={[
-    { name: "scores", top: ["a", "e", "o"], side: ["name 1", "name 2"], rows: [[2, 1, 0], [0, 1, 3]] },
-    { name: "dim=1", top: ["a", "e", "o"], rows: [[0.67, 0.24, 0.09], [0.04, 0.11, 0.84]], as: "heat", range: [0, 1] },
-    { name: "dim=0", top: ["a", "e", "o"], rows: [[0.88, 0.5, 0.05], [0.12, 0.5, 0.95]], as: "heat", range: [0, 1] },
-  ]}
-  caption="With dim=1 each row adds up to 1: one name’s chances. With dim=0 each column does, so two names that have nothing to do with each other are fighting over an A."
-/>
-
-Both answers have the shape you expected, and every number in the second is wrong. PyTorch checks that shapes fit together. It has no idea what you meant them to be. So a program that runs can still be wrong, and the loss may even go down a bit while you blame the data. The sums are what give it away: each name’s chances should add up to 1.
-
-For a sum or an average, `dim` is also the side that disappears. Say `losses` is (256, 12): 256 names, up to 12 letters each. You want one average for each name, so the letters have to go, and that’s `losses.mean(dim=1)`, which leaves (256). `losses.mean(dim=0)` runs too. It leaves (12), one average for each position in the name. Before you write the number, say what should be left.
-
-## Test with sides of different lengths
-
-Swap two sides that happen to be the same length and they still fit. So when you test a network, give every side a size of its own: five names, three letters, eight numbers. With a batch of 8 and 8 numbers for each letter, a mix-up between the two goes through and you never hear about it. With 5 and 8 it crashes on the spot, which is what you want.
-
-## Once the shapes are right, check the data
-
-Shape errors are loud, so they’re the ones people ask about. When researchers sorted questions and bug reports that people had posted online, shapes took three of the top five places.
-
-<Bars
-  label="In what people posted online"
-  rows={[
-    { label: "tensor’s shape", value: 21 },
-    { label: "input’s shape", value: 16 },
-    { label: "data not prepared", value: 11 },
-    { label: "library used wrongly", value: 10 },
-    { label: "shape passed to a function", value: 6 },
-  ]}
-  digits={0}
-  note="Three of the five are shapes."
-  caption="How many times each kind of fault turned up. We shortened the names."
-  credit="Humbatova and others, 2020"
-/>
-
-Then they interviewed 20 people who build these systems, and got a different list.
-
-<Bars
-  label="In interviews with 20 people"
-  rows={[
-    { label: "data not prepared", value: 22 },
-    { label: "network design", value: 15 },
-    { label: "data prepared badly", value: 15 },
-    { label: "not enough data", value: 14 },
-    { label: "wrong labels", value: 12 },
-  ]}
-  digits={0}
-  note="None of these are."
-  credit="Humbatova and others, 2020"
-/>
-
-A wrong shape stops you at your desk with a message you can paste into a search box. Bad data lets you finish. So when the shapes are right, print a few real examples and read them before you train.
-
-The error says the two middle numbers have to match, and you can fix it now without knowing why. The reason is in what a layer does with the two grids it’s given, and it’s the same sum every time.
+<Answer>
+`dim=0` takes away the cities, so they got **the average of each day**. With 5 cities and 7 days they’d have seen **7 numbers where they wanted 5**.
+</Answer>
+</Try>

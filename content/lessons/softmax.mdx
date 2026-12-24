@@ -2,128 +2,153 @@ export const meta = {
   slug: "softmax",
   title: "Softmax",
   line: "The step that turns any list of scores into shares of 100%.",
-  picture: "Three restaurants scored 3, 2 and 1. As shares of one whole bar, those scores come to 67%, 24% and 9%.",
-  words: ["logit", "temperature", "softmax", "the-number-e", "overflow", "nan"],
-  seo: "How softmax turns scores into probabilities",
-  description:
-    "The step between a model’s raw scores and the chances it picks from. Do it by hand, see what temperature does to it, and avoid the overflow that prints NaN.",
-  question: "How does a model turn a list of raw scores into chances that add up to 100%?",
+  picture: "The scores 0, 2 and 1 for “not yet”, “ripe” and “too ripe” become 1, 7.39 and 2.72, and then shares of 9%, 66.5% and 24.5%.",
+  words: ["softmax", "the-number-e", "logit", "temperature", "overflow", "nan"],
+  seo: "Softmax explained: how scores become probabilities",
+  description: "Turn three scores for a banana into chances by hand. Then why only the gaps between scores count, what temperature does, and how to avoid overflow and NaN.",
+  question: "What does softmax do?",
   answer:
-    "Softmax raises e to the power of each score, then divides each result by the total. The results are all positive and add up to 100%, so a model can treat them as the chance of each next word.",
+    "Softmax turns a list of scores into shares that add up to 100%. It raises e to the power of each score, which makes every one of them positive, and divides each result by the total. The highest score gets the biggest share, nothing ever gets exactly 0, and only the gaps between the scores matter.",
   learn: [
-    "turn a list of scores into chances by hand",
-    "choose a temperature for the job you’re doing",
-    "avoid the overflow that fills a training run with NaN",
+    "turn a list of scores into shares by hand",
+    "say what happens to them when the scores or the temperature change",
+    "stop big scores from turning into NaN",
   ],
   template: "idea",
-  minutes: 4,
+  minutes: 6,
   level: "Starter",
   published: "2026-12-17",
-  updated: "2026-12-23",
-  cover: { art: "shares", tone: "sky", title: "Softmax", kicker: "scores into chances" },
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sky", title: "Softmax", kicker: "scores into shares" },
 };
 
-A model’s raw answer is a list of scores, one for each thing that could come next, and a score can be anything: 3.2, 1.6, minus a half. **Softmax** turns that list into chances. Every result is positive, the highest score still comes first, and together they make exactly 100%.
+**Softmax** turns a list of scores into shares that add up to 100%. The highest score gets the biggest share, and every other one gets something too.
 
-The scores have a name of their own: <Term id="logit">logits</Term>. You’ll meet that word in every library and every paper.
+It’s the last step of nearly every network that has to choose between things, such as a kind of banana, a name for a photo or the next word. Without it you’d know which score won, but not how sure to be.
 
 ## Dividing by the total isn’t enough
 
-Take “The cat sat on the…” and four of the words that could follow. The scores are made up for this page. Mat gets 3.2, floor 2.1, sofa 1.6 and moon minus 0.5.
+[Our three neurons](/learn/deep-learning/layer-of-neurons) looked at one banana and scored it: 0 for “not yet”, 2 for “ripe” and 1 for “too ripe”. Ripe wins. But how far would you trust that? You want three chances that add up to 100%.
 
-The obvious way to share out 100% is to add the scores up and divide each one by the total. They add up to 6.4, so mat gets 50%, floor 33% and sofa 25%. That’s 108% already, and moon gets minus 8%. A chance below zero means nothing. Something has to make every score positive first, and keep them in the same order.
+The first thing you’d think of is to add up the scores and give each its part of the total. That’s 3, so ripe gets two thirds, too ripe a third, and not yet gets nothing at all. That looks reasonable. Now try the green banana, whose scores were 6, −2 and −1.
 
-## Softmax in two steps: stretch, then share
+<Drawing name="divide" />
 
-First, raise the number *e*, which is about 2.718, to the power of each score. Whatever the score was, the result is positive. The gaps stretch as well: a score that’s one point higher ends up about 2.7 times as big. Then do what we tried before: add the results up, and divide each one by the total.
+They add up to 3 as well, and it falls apart. A score can be any number, below 0 too, and a chance can’t.
 
-<DataTable
-  cols={["Next word", "Score", "e to the score", "Chance"]}
-  rows={[
-    ["mat", "3.2", "24.53", "64.1%"],
-    ["floor", "2.1", "8.17", "21.3%"],
-    ["sofa", "1.6", "4.95", "12.9%"],
-    ["moon", "−0.5", "0.61", "1.6%"],
-  ]}
-  bar={3}
-  mark={0}
-  total={["Total", "", "38.26", "100%"]}
-  caption="Mat’s chance is 24.53 ÷ 38.26, which is 64.1%. Moon’s is 0.61 ÷ 38.26."
-/>
+## Make every score positive
 
-Moon keeps 1.6%. Softmax never rules anything out, it only makes it unlikely, so roughly once in 60 tries the cat sits on the moon. As a formula, it’s the sum you just did:
+So first turn each score into something that’s above 0, and keep them in the same order. Powers do that. Let each point of score double what you get: 2⁰ = 1, 2² = 4 and 2¹ = 2. That makes 7 altogether, and *now* give each its part of the total.
+
+<Drawing name="double" />
+
+The green banana works too. Its scores turn into 64, ¼ and ½, so “not yet” gets 98.8%, and the other two share the last 1.2%. However low a score is, it never comes out as 0.
+
+That’s <Term id="softmax">softmax</Term>, but for one detail. Everybody uses <Term id="the-number-e">the number e</Term>, about 2.718, in place of the 2. The idea is the same. A score that’s one point higher than another now gets a share 2.718 times as big, where it used to get twice as much.
+
+<Drawing name="hero" />
 
 <Formula
   tex="p_i = \frac{\class{k1}{e^{z_i}}}{\class{k2}{\sum_j e^{z_j}}}"
-  keys={[
-    "Top: raise e to this word’s score. Every result is positive, and bigger scores grow much faster.",
-    "Bottom: add the same thing up for every word. Dividing by it makes the chances total exactly 1.",
-  ]}
+  keys={["e to the power of this score. For ripe it’s e², which is 7.39.", "The same thing for every score, added up: 1 + 7.39 + 2.72 = 11.11."]}
 />
 
-Here’s one more to do by hand. Three words score 2, 2 and 0. *e*² is about 7.39 and *e*⁰ is 1, so the total is 15.78. The first two get 7.39 ÷ 15.78, or 46.8% each, and the third gets the last 6.3%.
+The z’s are the raw scores, and people call them <Term id="logit">logits</Term>. Why *e*? Any number above 1 would work. But with *e* the slopes that training needs come out as simply as they can: [the chance it gave, minus the truth](/learn/maths/chain-rule).
 
-The name makes people think the biggest score wins. It doesn’t. Softmax hands out shares, and something after it decides what to do with them. A program can take the top word every time, or [draw one by chance](/learn/ai/sampling), which is what most chatbots do.
+You’ve met a small version of this. Leave out “too ripe”, and only 0 and 2 are left. Ripe gets 7.39 ÷ 8.39 = 88%, the same as our [single neuron](/learn/deep-learning/single-neuron) said, because the sigmoid is softmax with only two choices. (Divide the top and the bottom by 7.39, and it’s 1 ÷ (1 + *e*⁻²), the sum from that lesson.)
 
-## Temperature decides how far ahead the favourite is
+## Only the gaps count
 
-Before softmax, many models divide every score by a number called the <Term id="temperature">temperature</Term>. Below 1, the gaps grow and the favourite takes a bigger share, until near 0 it takes everything. Above 1, they shrink and the outsiders catch up.
+Add 100 to all three scores. What happens to the shares?
 
-<TemperatureDial words={["mat", "floor", "sofa", "moon"]} scores={[3.2, 2.1, 1.6, -0.5]} />
+<Drawing name="gaps" />
 
-Try 0.3 and then 3. Mat goes from 97% down to 39%, on the same four scores, and it stays in front the whole way.
+Nothing. *e*¹⁰² is *e*² × *e*¹⁰⁰, so every power gets bigger by the same factor, and it cancels when you divide. So a score means nothing by itself. A 2 is good next to 0 and 1, and hopeless next to a 9. You can’t compare a banana’s score with another banana’s either, only with its own rivals.
 
-<LineChart
-  label="Chance as the temperature changes"
-  series={[
-    { name: "mat (the favourite)", data: [[0.1, 100.0], [0.2, 99.6], [0.3, 97.1], [0.4, 92.4], [0.5, 86.8], [0.6, 81.2], [0.7, 76.1], [0.8, 71.5], [0.9, 67.6], [1, 64.1], [1.1, 61.1], [1.2, 58.5], [1.3, 56.2], [1.4, 54.2], [1.5, 52.4], [1.6, 50.8], [1.7, 49.3], [1.8, 48.0], [1.9, 46.9], [2, 45.8], [2.1, 44.8], [2.2, 43.9], [2.3, 43.1], [2.4, 42.4], [2.5, 41.7], [2.6, 41.0], [2.7, 40.4], [2.8, 39.9], [2.9, 39.4], [3, 38.9]] },
-    { name: "moon (the outsider)", data: [[0.1, 0.0], [0.2, 0.0], [0.3, 0.0], [0.4, 0.0], [0.5, 0.1], [0.6, 0.2], [0.7, 0.4], [0.8, 0.7], [0.9, 1.1], [1, 1.6], [1.1, 2.1], [1.2, 2.7], [1.3, 3.3], [1.4, 3.9], [1.5, 4.4], [1.6, 5.0], [1.7, 5.6], [1.8, 6.1], [1.9, 6.7], [2, 7.2], [2.1, 7.7], [2.2, 8.2], [2.3, 8.6], [2.4, 9.1], [2.5, 9.5], [2.6, 9.9], [2.7, 10.3], [2.8, 10.6], [2.9, 11.0], [3, 11.3]] },
-  ]}
-  x="temperature"
-  y="chance, %"
-  from={0}
-  to={100}
-  note={{ at: 1, text: "T = 1: plain softmax, 64.1%" }}
-  caption="The four scores from the table, worked out at every temperature from 0.1 to 3."
-/>
+## Turn the temperature
 
-If you call a model through an API, temperature is one of the settings you’ll be given. For pulling dates out of invoices, turn it right down, because you want the same answer every time. For twenty ideas for a name, turn it up.
+Before the softmax, you can divide all the scores by one number, the <Term id="temperature">temperature</Term>. Below 1 the gaps grow, so the favourite takes more. Above 1 they shrink, and the others catch up.
 
-## In code, take away the largest score first
+<TemperatureDial words={["not yet", "ripe", "too ripe"]} scores={[0, 2, 1]} label="How sure should it sound?" />
 
-It’s one line in PyTorch, where `dim=0` means share out along the list. The second tab does it by hand, and its lit line is the trick that keeps the sum from breaking.
+At 0.5 ripe gets 86.7%, and at 2 it gets 50.6%. The order never changes. It’s the setting programmers turn to make a language model [more or less daring](/learn/ai/sampling), where the model still lets them.
 
-<CodeTabs>
+## When the numbers get too big
 
-```python file=softmax.py mark=4
-import torch
+*e* grows fast. A 32-bit number, the kind PyTorch normally uses, can’t hold more than about *e*⁸⁸, and even a 64-bit one stops at *e*⁷⁰⁹. A score of 1,000 becomes infinity, which is called <Term id="overflow">overflow</Term>. Infinity divided by infinity has no answer, so the computer writes <Term id="nan">NaN</Term>, “not a number”, and it spreads to everything it touches.
 
-scores = torch.tensor([3.2, 2.1, 1.6, -0.5])
-probs = torch.softmax(scores, dim=0)
-print(probs)
-```
+You already know the cure: only the gaps count. Take the highest score off all of them first. Then the biggest power you ever need is *e*⁰ = 1. (It’s known as the log-sum-exp trick.)
 
-```output
-tensor([0.6412, 0.2134, 0.1295, 0.0159])
-```
-
-```python file=by_hand.py mark=4
+```python file=shares.py mark=8
 import numpy as np
 
-scores = np.array([3.2, 2.1, 1.6, -0.5])
-shifted = scores - scores.max()   # the largest score becomes 0
-probs = np.exp(shifted) / np.exp(shifted).sum()
-print(probs.round(3))
+def softmax(scores):
+    powers = np.exp(scores)
+    return powers / powers.sum()
+
+def log_softmax(scores):
+    shifted = scores - scores.max()   # the highest becomes 0
+    return shifted - np.log(np.exp(shifted).sum())
+
+ours = np.array([0.0, 2.0, 1.0])
+print(softmax(ours).round(3), softmax(ours + 100).round(3))
+print(log_softmax(ours).round(3))
+
+np.seterr(all="ignore")               # hide the warnings
+big = np.array([0.0, 2000.0, 1000.0])
+print(softmax(big), log_softmax(big))
 ```
 
 ```output
-[0.641 0.213 0.129 0.016]
+[0.09  0.665 0.245] [0.09  0.665 0.245]
+[-2.408 -0.408 -1.408]
+[ 0. nan nan] [-2000.     0. -1000.]
 ```
 
-</CodeTabs>
+The second function gives the logarithm of each share. Dividing turns into [taking away](/learn/maths/logarithms), so it’s the score minus the logarithm of the total. That’s what libraries really work with. A share can be so small that the computer stores it as 0, and then its logarithm is lost. Worked out this way, it’s an ordinary number such as −2,000. PyTorch has it as `log_softmax`, and its `cross_entropy`, which you’ll use for training, does the whole thing by itself. So hand it the raw scores.
 
-*e* grows so fast that big scores break the arithmetic. A normal 64-bit number can’t hold anything past about *e*⁷⁰⁹, and the 32-bit ones PyTorch normally uses stop at about *e*⁸⁸. A score of 1,000 becomes infinity, and infinity divided by infinity is “not a number”, which prints as NaN. From there it spreads to everything it touches.
+## Where AI uses it
 
-Only the gaps between scores matter, so you can take the same amount off all of them and the chances stay the same. Take off the largest, and the biggest number you ever raise *e* to is 0. PyTorch’s own softmax copes with big scores by itself. When you write it yourself and your training run fills up with NaN, look here first.
+A program that sorts photos into 1,000 kinds has 1,000 scores and one softmax at the end. A language model does the same with every piece of text it knows, for each one it writes. And inside it there are many more, because [attention](/learn/nlp/attention) uses softmax to decide how much each word should listen to every other.
 
-Softmax will turn any scores into tidy chances, including the scores of a model that knows nothing. If the next word turns out to be “moon”, this one gave it 1.6%, and it ought to lose marks for that. To say how many, you need a way to measure surprise.
+## Where it goes wrong
+
+It has to share out 100%, even when nothing fits. Hand our neurons a lemon, with 8 for yellow and no spots. The scores are 1, 3 and −1.
+
+<Drawing name="lemon" />
+
+There’s no share for “that isn’t a banana”. So a high share means “more like this than like the others”, and no more than that. It isn’t a promise either. Some models that say 90% a hundred times are right only 75 times. So check on examples it hasn’t seen that the shares are [calibrated](/learn/maths/probability).
+
+If more than one answer can be true, softmax is the wrong tool. A photo can have a banana and a cup in it. Give each its own sigmoid, so that they don’t have to share.
+
+And with many bananas in one table, say which way to add up. `torch.softmax(scores, dim=1)` makes each row add up to 100%. With `dim=0` it’s the columns, so the bananas have to share with each other. Nothing warns you, because the table that comes out has the same size.
+
+<Drawing name="ways" />
+
+So the network says 66.5% ripe. You peel the banana, and it’s too ripe. How bad was that guess?
+
+## Your turn
+
+<Try>
+Three scores are 3, 1 and 0. Use powers of 2 and find the shares.
+
+<Answer>
+2³ = 8, 2¹ = 2 and 2⁰ = 1, which is 11 altogether. The shares are 8 ÷ 11 = **73%**, 2 ÷ 11 = **18%** and 1 ÷ 11 = **9%**.
+</Answer>
+</Try>
+
+<Try>
+Another network gives our banana the scores −5, −3 and −4. What are the shares, now with *e*?
+
+<Answer>
+The gaps are the same as in 0, 2 and 1: each score is 5 lower. So the shares are the same: **9.0%, 66.5% and 24.5%**.
+</Answer>
+</Try>
+
+<Try>
+There are only two choices, and one is 3 points ahead of the other. What’s its share? (*e*³ is about 20.1.) How far ahead would it have to be for 99%?
+
+<Answer>
+Call the scores 3 and 0. Then it’s 20.1 ÷ (20.1 + 1) = **95%**. For 99% it needs to be 99 times as big as the other, and ln 99 = 4.6, so about **4.6 points**.
+</Answer>
+</Try>

@@ -1,150 +1,213 @@
 export const meta = {
   slug: "what-a-tensor-is",
   title: "Tensors",
-  line: "A block of numbers, all of one kind, with a label that gives its shape.",
-  picture: "One price, a list of prices, a table of lists and a stack of tables. Each one has the one before it inside.",
-  words: ["tensor", "shape", "dtype", "device", "side", "scalar", "view", "overflow"],
-  seo: "What is a tensor?",
-  description:
-    "How PyTorch holds numbers. Read a tensor’s shape, dtype and device, see when two of them share memory, and work out how big one is before you run it.",
-  question: "What is a tensor, really?",
+  line: "A block of numbers, all of one kind, with a label that says how to read them.",
+  picture: "One temperature, a week of them, a table for three cities, and a stack of tables with morning, noon and night. All four are tensors.",
+  words: ["tensor", "scalar", "side", "dtype", "overflow", "view", "device"],
+  seo: "What is a tensor? Shape, dtype and device in PyTorch",
+  description: "What a PyTorch tensor is, with a week of weather in three cities. Read its shape, dtype and device, and see when two tensors share the same numbers.",
+  question: "What is a tensor in PyTorch?",
   answer:
-    "It’s a strip of numbers in memory, all of one kind, with a label. The label says what shape to read them in, what kind of number they are and which memory they’re in. A list, a table, a photo and a model’s weights are all tensors with different labels.",
+    "It’s a block of numbers, all of one kind, with a label. The numbers stand in memory in one long strip. The label gives the shape to read them in, the kind of number they are (the dtype) and which memory they’re in (the device). A single number, a list, a table and a photo are all tensors.",
   learn: [
-    "read the shape, dtype and device of any tensor",
-    "say when two tensors are secretly the same numbers",
-    "work out how much memory a model needs before you run it",
+    "read the shape, the dtype and the device of a tensor",
+    "say when two tensors share the same numbers",
+    "work out how much memory a tensor needs",
   ],
   template: "idea",
-  minutes: 4,
+  minutes: 8,
   level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "butter", title: "Tensors", kicker: "a strip of numbers and a label" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Tensors", kicker: "numbers with a label" },
 };
 
-Everything PyTorch works on is a **tensor**: a block of numbers, all of one kind, with a label that says how to read them. A photo is one. So is a batch of text, and so are the weights of every model you’ll ever load. The numbers are the bulky part, and the label is the part you’ll spend your time on.
+A **tensor** is a block of numbers, all of the same kind, with a label that says how to read them. One temperature is a tensor. So is a week of them, a photo, and each table of weights inside an AI.
 
-## Make a tensor and read its label
+PyTorch, the free Python library that most people build networks with, does everything with tensors. You’ve already used a few in [the training loop](/learn/deep-learning/training-loop). When code like that breaks, it’s often something on the label that’s wrong, so this lesson takes the label apart.
 
-PyTorch is a free Python library for building neural networks. Its tensors hold nothing but numbers, so a word can’t go in as it is. Swap each letter for its place in the alphabet and it can. *Velociraptor* becomes 12 whole numbers:
+## From one number to a stack of tables
 
-```python file=strip.py mark=7
+You’re keeping an eye on the weather in three cities, for one week in January. On Monday at noon it’s −3 degrees in Oslo. That’s one number. Write down noon for the whole week, and you have a list of seven. Do the same for Cairo and Lima, and you have a table with a row for each city. Then add the mornings and the nights. Now every city needs a table of its own, so you have three tables, one behind the other. (We’ve made the numbers up.)
+
+<Drawing name="hero" />
+
+All four are <Term id="tensor">tensors</Term>. A single number is also called a <Term id="scalar">scalar</Term>. The list is [a vector](/learn/maths/vectors) and the table is [a matrix](/learn/maths/matrices), and from the stack onwards people just say tensor. (Physicists use the word for something stricter. In AI it’s only this.)
+
+In brackets under each is its shape, which says how many things there are each way: (3, 7) is 3 cities by 7 days. A single number has nothing to count, so its brackets are empty.
+
+Count the directions you can move in. In the list you can only go from day to day. In the table you can also go from city to city, and in the stack from one time of day to the next as well. Each of those is a <Term id="side">side</Term> of the tensor. PyTorch calls it a *dimension*, or `dim` for short. That’s unlucky, because in [Vectors](/learn/maths/vectors) a list of seven numbers had seven dimensions. As a tensor it has one, because it has one side.
+
+## The numbers and the label
+
+Here’s the table in PyTorch. (If you don’t have it yet, it’s `pip install torch`.)
+
+```python file=week.py mark=7
 import torch
 
-word = "velociraptor"
-x = torch.tensor([ord(c) - 96 for c in word])  # a is 1, z is 26
+week = torch.tensor([[-3, -1,  0, -2, -4, -3, -1],   # Oslo
+                     [19, 21, 18, 20, 19, 21, 22],   # Cairo
+                     [26, 28, 27, 27, 24, 27, 30]])  # Lima
 
-print(x)
-print(x.shape, x.dtype, x.device)
+print(week.shape, week.dtype, week.device)
 ```
 
 ```output
-tensor([22,  5, 12, 15,  3,  9, 18,  1, 16, 20, 15, 18])
-torch.Size([12]) torch.int64 cpu
+torch.Size([3, 7]) torch.int64 cpu
 ```
 
-The first line it prints is the numbers. The second is the label. Tap each part.
+That line is the label. The shape says 3 rows of 7. The other two say what kind of numbers they are and where they’re kept. Underneath, there’s no table at all.
 
-<Blocks
-  label="All there is to a tensor"
-  parts={[
-    { name: "The numbers", note: "One after another in memory, like beads on a string. PyTorch calls this the storage. There are no rows or columns down here, whatever the shape says.", key: true },
-    [
-      { name: "shape", note: "How to read the strip. Here it’s 12 in a row. It could be 3 rows of 4 without a single number changing." },
-      { name: "dtype", note: "What kind of number, and how much room each one takes. int64 is a whole number in 8 bytes. Write 1.0 instead of 1 and you get float32: a number with a decimal point, in 4 bytes." },
-      { name: "device", note: "Which memory the numbers are in. cpu is the ordinary kind. cuda is the memory on an NVIDIA graphics card, and two tensors have to be in the same place before you can add them." },
-    ],
-  ]}
-  caption="The numbers can take up gigabytes. The label is always tiny."
-/>
+<Drawing name="label" />
 
-When something breaks, print `x.shape, x.dtype, x.device` on the line above the error before you read anything else. Most of the time, one of the three isn’t what you thought.
+The 21 numbers stand in memory in one long strip, as they did in [Transpose](/learn/maths/transposing-tensors), and the label says how to read it: start a new row after every seventh. The strip can be gigabytes long, and the label is always tiny. (In PyTorch’s own words, the strip is the tensor’s *storage*, and what’s on the label is its *metadata*. The strides from Transpose are on it as well.)
 
-Physicists use the same word for something with much stricter rules, which is why it sounds hard. Here, if you can read a table, you can read a tensor.
+## One kind of number at a time
 
-## Read the shape from the outside in
+Now change one thing. Cairo gets a better thermometer, and Wednesday’s 18 becomes 18.5. Decide what will happen to the other six numbers before you look.
 
-Here are those 12 numbers again, with the letters written back in so you can follow them. Give them a new shape and keep your eye on the V.
+```python file=kind.py
+import torch
 
-<Reshape
-  label="One strip, five shapes"
-  values={["V", "E", "L", "O", "C", "I", "R", "A", "P", "T", "O", "R"]}
-  views={[
-    { code: "x", shape: [12], says: "One side, 12 long." },
-    { code: "x.view(3, 4)", shape: [3, 4], says: "Row 0 is VELO." },
-    { code: "x.view(4, 3)", shape: [4, 3], says: "Row 0 is VEL." },
-    { code: "x.view(2, 6)", shape: [2, 6], says: "Two halves." },
-    { code: "x.view(2, 2, 3)", shape: [2, 2, 3], says: "Two slabs, each with two rows of three. Shapes read from the outside in." },
-  ]}
-  caption="Read any of them from left to right, line by line, and it still spells VELOCIRAPTOR."
-/>
+cairo = torch.tensor([19, 21, 18.5, 20, 19, 21, 22])
+print(cairo)
+print(cairo.dtype)
+```
 
-Each side is called a **dimension**, which is unlucky, because a list of 27 numbers is also called 27-dimensional. When somebody says “a three-dimensional tensor”, they mean its shape has three numbers in it. A tensor with no sides at all, a single number such as a loss, is a **scalar**.
+```output
+tensor([19.0000, 21.0000, 18.5000, 20.0000, 19.0000, 21.0000, 22.0000])
+torch.float32
+```
+
+One decimal point, and all seven have become decimals. A tensor holds a single kind of number, called its <Term id="dtype">dtype</Term>. Type whole numbers and you get `int64`. Put a decimal point in just one of them, and you get `float32`.
+
+<Drawing name="kinds" />
+
+These are the ones you’ll meet most. The kind also decides what you’re allowed to do. Try to take the average of the week:
+
+```python file=average.py after=week.py mark=6
+try:
+    print(week.mean())
+except RuntimeError as error:
+    print(error)
+
+print(week.float().mean())
+```
+
+```output
+mean(): could not infer output dtype. Input dtype must be either a floating point or complex dtype. Got: Long
+tensor(15.)
+```
+
+PyTorch won’t average whole numbers, because the answer may not be whole. (Long is another name for `int64`.) `.float()` gives you the same numbers as `float32`, and their average is 15. A layer of a network says something similar: “mat1 and mat2 must have the same dtype, but got Long and Float”. Its weights are `float32`, so that’s what you have to feed it.
+
+## No room for the answer
+
+Suppose the thermometers send `int8`, to save room. It goes from −128 to 127, which is plenty for the weather. A friend wants Monday in Lima in degrees Fahrenheit: times 9, divided by 5, plus 32. By hand that’s 26 × 9 = 234, then 46.8, then 78.8.
+
+```python file=fahrenheit.py after=week.py mark=4
+small = week.to(torch.int8)
+monday = small[2, 0]                # Lima
+
+print(monday * 9 / 5 + 32)
+print(monday.float() * 9 / 5 + 32)
+```
+
+```output
+tensor(27.6000)
+tensor(78.8000)
+```
+
+The first answer, 27.6, is below freezing in Fahrenheit, and it’s summer in Lima. Where does it come from?
+
+<Drawing name="overflow" />
+
+234 is too big for `int8`. The count went past 127, came in again at −128 and stopped at −22. A byte can hold 256 different numbers, so once round the line is 256: 234 − 256 = −22. This is called <Term id="overflow">overflow</Term>, and you get no error and no warning. Every noon in Oslo comes out right, because those numbers are small, and that makes it even harder to notice. Write 1.8 for 9 / 5 and you’re lucky: the decimal turns the sum into `float32` before anything can overflow. It’s safer to do all your sums in `float32`, and change back at the end if you have to save room.
+
+## Two names for the same numbers
+
+Python counts from 0, so Oslo is row 0. Take that row out, correct one number in it, and then look at the table again. What will you see?
+
+```python file=share.py after=week.py mark=1-2
+oslo = week[0]
+oslo[2] = 5
+print(week[0])
+
+mine = week[0].clone()
+mine[2] = 99
+print(week[0])
+```
+
+```output
+tensor([-3, -1,  5, -2, -4, -3, -1])
+tensor([-3, -1,  5, -2, -4, -3, -1])
+```
+
+You wrote in `oslo`, and `week` has changed.
+
+<Drawing name="view" />
+
+`week[0]` doesn’t copy anything. It makes a second label for the first seven numbers of the same strip, and that’s called a <Term id="view">view</Term>. So taking one row from a huge table costs next to nothing. It’s also how people spoil their data without noticing, in a function that “only” changes the row it was given. When you want numbers of your own, ask for a copy with `.clone()`. That’s why the 99 never reached `week`.
+
+Watch how you write a change, too. `oslo += 1` would change `week` as well, because it writes in the same strip. `oslo = oslo + 1` wouldn’t. It makes a new tensor and gives it the old name.
+
+## Where the numbers are kept
+
+The last word on the label is the <Term id="device">device</Term>. `cpu` is the computer’s ordinary memory. `cuda` is the memory of an NVIDIA graphics card, and `mps` is the graphics side of a recent Mac.
+
+<Drawing name="device" />
+
+`week.to("cuda")` hands you a copy and leaves `week` as it was. So write `week = week.to("cuda")`, or you’ll go on using the old one. `.float()` works the same way. And if there’s nothing to change, both give you back the very same tensor, not a copy.
+
+A sum needs both of its tensors in the same place. If they aren’t, you get an error that begins “Expected all tensors to be on the same device”. (That takes a graphics card, so we haven’t run it here. Without one, `.to("cuda")` itself stops with an error about CUDA. Everything in this part runs on the `cpu`, so you can leave that line out.)
+
+## Where AI uses it
 
 <DataTable
-  cols={["What it is", "Its shape", "How many numbers"]}
+  cols={["What it is", "Its shape", "Numbers", "As float32"]}
   rows={[
-    ["A loss", "()", "1"],
-    ["The chances for the next letter", "(27)", "27"],
-    ["Our table of which letter follows which", "(27, 27)", "729"],
-    ["A colour photo, 224 pixels each way", "(3, 224, 224)", "150,528"],
-    ["32 of those photos", "(32, 3, 224, 224)", "4,816,896"],
-    ["GPT-2’s 768 numbers for each of its tokens", "(50257, 768)", "38,597,376"],
+    ["Our week", "(3, 7)", "21", "84 bytes"],
+    ["A colour photo, 224 dots each way", "(3, 224, 224)", "150,528", "0.6 MB"],
+    ["32 of those photos", "(32, 3, 224, 224)", "4,816,896", "19 MB"],
+    ["GPT-2’s 768 numbers for each of its tokens", "(50257, 768)", "38,597,376", "154 MB"],
   ]}
-  caption="Multiply the sides together and you get the count. The 27s are the letters a to z and one mark for the start and end of a name, which is all our own small model ever sees."
+  caption="Multiply the sides together to get the count, and the count by 4 bytes to get the memory."
 />
 
-When a shape puzzles you, say out loud what each side is counting. (32, 3, 224, 224) is 32 photos, 3 colours, 224 rows, 224 columns.
+For a tensor you have, `week.nbytes` does the sum. It says 168, because as `int64` each number takes 8 bytes and not 4.
 
-## Watch for two tensors that share the same numbers
+A colour photo is three tables, for red, green and blue, with a number for every dot, or *pixel*. The last row is a table inside GPT-2, a small language model, with a row for each token: a word, or a piece of one. You can do this sum for a whole model before you rent a graphics card. One with 8 billion weights at 2 bytes each needs 16 GB before it has read a single word.
 
-The shape lives on the label, so one set of numbers can have two labels. Put a second one on, then change a number through it:
+## Where it goes wrong
 
-```python file=share.py after=strip.py mark=1-2
-grid = x.view(3, 4)
-grid[0, 0] = 99
-print(x)
+When something breaks, first print `x.shape, x.dtype, x.device` on the line above the error. Very often, one of the three isn’t what you thought.
 
-safe = x.clone().view(3, 4)
-safe[0, 0] = 1
-print(x[0])
-```
+The mistakes that don’t stop your program are worse, because you have to go looking for them. Photos usually arrive as `uint8`, whole numbers from 0 to 255. Make a bright pixel of 200 brighter by 100, and it comes out at 44, which is nearly black. Turn photos into `float32` before you do sums with them.
 
-```output
-tensor([99,  5, 12, 15,  3,  9, 18,  1, 16, 20, 15, 18])
-tensor(99)
-```
+You typed these 21 numbers in by hand. The small network that writes names has 3,571, and each of them needs a value before training can begin. Where do they all come from?
 
-We wrote in `grid` and `x` changed. PyTorch calls `grid` a **view** of `x`: another way of looking at numbers that are already there. When you want your own copy, ask for one with `.clone()`.
+## Your turn
 
-Views are why reshaping is nearly free. Say a model’s numbers take up 16 GB and you make five views of them, each in a different shape. You’re still using about 16 GB, because each view adds one more tiny label. It also means that changing a value through any of the five changes it in all of them, and in the original.
+<Try>
+What are the shape and the dtype of `torch.tensor([[1, 2.5], [3, 4], [5, 6]])`?
 
-## Choose a dtype that has room for the answer
+<Answer>
+Three rows of two, so the shape is **(3, 2)**. One of the numbers has a decimal point, so they’re all **float32**.
+</Answer>
+</Try>
 
-Photos usually arrive as `uint8`, which holds whole numbers from 0 to 255 and nothing else. Make one brighter:
+<Try>
+You want the temperature in 1,000 cities for every hour of a year, which has 8,760 hours. What shape is that, and how much memory does it need, as `float32` and as `int8`?
 
-```python file=brighter.py
-import torch
+<Answer>
+The shape is **(1000, 8760)**, which is 8,760,000 numbers. At 4 bytes each that’s about **35 MB**. At 1 byte each it’s about **9 MB**.
+</Answer>
+</Try>
 
-pixels = torch.tensor([200, 90], dtype=torch.uint8)
-print(pixels + 100)
-print(pixels.float() + 100)
-```
+<Try>
+On Sunday it’s 30 degrees in Lima. What does the `int8` sum give in Fahrenheit, and what should it be?
 
-```output
-tensor([ 44, 190], dtype=torch.uint8)
-tensor([300., 190.])
-```
-
-That’s **overflow**. There’s no room for 300, so it went past 255 and started again from 0, like a clock going past twelve. The brightest pixel is now the darkest, and there was no warning. Turn photos into floats before you do anything to them.
-
-The other dtype mistake does stop you. Hand a layer whole numbers and it says “mat1 and mat2 must have the same dtype, but got Long and Float”. Long is another name for `int64`, which is what you get when you type numbers without a decimal point. The layer’s weights are `float32`, so call `.float()` on what you’re feeding it.
-
-## Work out the memory before you run it
-
-The memory a tensor needs is how many numbers it holds, times the bytes each one takes. `x.numel() * x.element_size()` does that sum for you. For the 12 letters it’s 12 × 8, or 96 bytes.
-
-Do the same sum before you rent a graphics card. A model with 8 billion parameters, kept as `float16` at 2 bytes each, needs 16 GB before it has read a word. In `float32` it would need 32.
-
-Every number on this page was typed in or read from a word. That runs out quickly: even our small names model has 3,571 parameters, and each of them needs a value before the first step of training. You need ways to fill a whole shape in one line.
+<Answer>
+30 × 9 = 270, which is too big, so it turns into 270 − 256 = 14. Then 14 ÷ 5 = 2.8, and with 32 added it’s **34.8**. It should be 270 ÷ 5 + 32 = **86**.
+</Answer>
+</Try>

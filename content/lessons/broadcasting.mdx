@@ -1,154 +1,195 @@
 export const meta = {
   slug: "broadcasting",
   title: "Broadcasting",
-  line: "A small tensor repeated to fit a bigger one, without writing a loop.",
-  picture: "Delivery costs 2. The same small row of 2s is added to the first row of orders, then to the second, then to the third.",
-  words: ["broadcasting", "shape", "singleton-dimension", "squeeze", "mean-squared-error", "assert", "cross-entropy"],
-  seo: "How broadcasting works in PyTorch",
-  description:
-    "Add one row to a whole table without a loop, tell which shapes fit by reading them from the right, and find the bug that hides here.",
-  question: "How do you add one row to a whole table at once?",
+  line: "A small tensor is repeated to fit a bigger one, without a loop and without copies.",
+  picture: "One correction for each of three cities, added to a whole week. The column of three is used again for every day.",
+  words: ["broadcasting", "singleton-dimension", "mean-squared-error", "squeeze", "assert", "cross-entropy"],
+  seo: "PyTorch broadcasting explained: rules, keepdim and bugs",
+  description: "How PyTorch adds tensors of different shapes, the one rule that says what fits, when you need keepdim, and the silent bug that makes a model guess the average.",
+  question: "How does broadcasting work in PyTorch?",
   answer:
-    "Add them. PyTorch lines the two shapes up from the right, and where one of them is 1 or missing it repeats that one to fit. No loop and no copies. It does the same when you didn’t mean it, and that’s where the trouble starts.",
+    "PyTorch lines the two shapes up from the right and compares them in pairs. A pair fits if the two numbers are the same, if one of them is 1, or if one is missing. Where it’s 1 or missing, that tensor is repeated to match the other. If any pair doesn’t fit, you get an error.",
   learn: [
-    "tell from two shapes if they’ll fit, and what comes out",
-    "add to every row or to every column on purpose",
-    "find the bug that makes a model give everyone the average",
+    "tell from two shapes whether they fit, and what comes out",
+    "use keepdim to take each row’s own average away",
+    "find the bug that makes a model give everybody the average",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "rings", tone: "lilac", title: "table + row", kicker: "one row, every line" },
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "lilac", title: "Broadcasting", kicker: "one row, used again" },
 };
 
-Add a row of 3 numbers to a table of 3 by 3 and PyTorch adds it to every line, with no loop and no copies. That’s **broadcasting**: when two shapes don’t match, it repeats the smaller one to fit, if it can. You’ll lean on it all day. It also works when you didn’t mean it to, and then you can end up with a model that gives everybody the same answer.
+**Broadcasting** is what PyTorch does when you add two tensors of different shapes: it repeats the smaller one until it fits, if it can.
 
-## Add one row to every line of a table
+You met it in [Elementwise product](/learn/maths/hadamard-product), where one row of sliders did for a whole band. It saves you a great many loops. It also runs when you didn’t mean it to, and then a model can train for hours and learn to give everybody the same answer. You’ll see both here.
 
-<Combine
-  label="A table plus one row"
-  a={[[3, 1, 2], [0, 4, 1], [2, 2, 0]]}
-  b={[[10, 20, 30]]}
-  op="plus"
-  names={["table (3, 3)", "row (3)", "table + row"]}
-  caption="PyTorch reads the one row three times over. It never makes the other two copies, so this costs no memory."
-/>
+## One correction for each city
 
-It works for columns as well as rows, and for both at once. Give it a column on the left and a row on the right, and each stretches to fit the other.
+Somebody has checked the three thermometers. Oslo’s reads 1 degree too low, so every noon in that row needs +1. Cairo’s reads 2 too high, so that’s −2. Lima’s is right. That’s three corrections for a table of 21 numbers.
 
-<Combine
-  label="A column plus a row"
-  a={[[1], [2], [3]]}
-  b={[[10, 20, 30]]}
-  op="plus"
-  names={["column (3, 1)", "row (3)", "column + row"]}
-  caption="Three numbers and three numbers, and nine come out, because every one on the left meets every one on the top. Swap the + for a × and you’d have a times table."
-/>
+You could write out each of them seven times and add two tables of the same size. Or you let PyTorch do the repeating.
 
-## Compare the two shapes from the right
+<Drawing name="hero" />
 
-Write one shape above the other and push them both to the right. Then look at each pair. They’re fine if they’re the same, or if one of them is 1, or if one of them is missing.
+The corrections stand up as a column, (3, 1), next to a table of (3, 7). A side that’s only 1 long can be used again as often as it takes, here for each of the 7 days. That’s <Term id="broadcasting">broadcasting</Term>. The grey copies are never made. PyTorch reads the same three numbers seven times, so the repeating takes no extra memory.
 
-<Grid
-  label="Do they fit?"
-  grids={[
-    { name: "a row", rows: [[3, 4], ["", 4], [3, 4]] },
-    { name: "a column", rows: [[3, 4], [3, 1], [3, 4]] },
-    { name: "both stretch", rows: [[3, 1], ["", 4], [3, 4]] },
-    { name: "no", rows: [[3, 4], ["", 3], ["", "✗"]], mark: ["col 1"] },
-  ]}
-  caption="The first line of each is one shape, the second is the other and the third is what comes out. The last one is the trap: 3 rows and 3 numbers look as if they should fit, but the 3 lines up under the 4."
-/>
+A single number works too, and so does a row with one number for each day.
 
-When they can’t be stretched, you get this message: `The size of tensor a (4) must match the size of tensor b (3) at non-singleton dimension 1`. “Non-singleton” means a side that isn’t 1. So it’s telling you that a 4 has met a 3, and neither of them can be repeated.
+<Drawing name="spread" />
 
-You can ask PyTorch what fits without doing the sum, and here are two sums worth knowing underneath:
+## Compare the shapes from the right
 
-```python file=fits.py
+How does PyTorch decide what fits? Write one shape above the other, push both to the right, and look at each pair. It’s fine if the two are the same, if one of them is 1, or if one is missing.
+
+<Drawing name="fit" />
+
+The last one catches everybody sooner or later. 3 cities and 3 corrections look as if they should fit. But a plain list of 3 is lined up from the right, so it ends up under the 7 days. (PyTorch will tell you what comes out before you have any numbers: `torch.broadcast_shapes((3, 1), (7,))` says (3, 7).)
+
+```python file=fix.py mark=13
 import torch
 
-print(torch.broadcast_shapes((3, 4), (4,)))
-print(torch.broadcast_shapes((3, 4), (3, 1)))
-print(torch.broadcast_shapes((256, 3, 8), (8,)))
+week = torch.tensor([[-3, -1,  0, -2, -4, -3, -1],
+                     [19, 21, 18, 20, 19, 21, 22],
+                     [26, 28, 27, 27, 24, 27, 30]])
+fix = torch.tensor([1, -2, 0])
 
-x = torch.tensor([[1.0, 2, 3], [4, 5, 9]])
-print(x - x.mean(0))  # columns average 0
-print(x - x.mean(1, keepdim=True))  # rows average 0
+try:
+    week + fix
+except RuntimeError as error:
+    print(error)
+
+print(week + fix[:, None])
 ```
 
 ```output
-torch.Size([3, 4])
-torch.Size([3, 4])
-torch.Size([256, 3, 8])
-tensor([[-1.5000, -1.5000, -3.0000],
-        [ 1.5000,  1.5000,  3.0000]])
-tensor([[-1.,  0.,  1.],
-        [-2., -1.,  3.]])
+The size of tensor a (7) must match the size of tensor b (3) at non-singleton dimension 1
+tensor([[-2,  0,  1, -1, -3, -2,  0],
+        [17, 19, 16, 18, 17, 19, 20],
+        [26, 28, 27, 27, 24, 27, 30]])
 ```
 
-`x.mean(0)` runs down the rows and leaves (3), which lines up under the 3 columns. To take each row’s own average away, you need the averages standing up as a column. `keepdim=True` does that: it leaves a 1 where the side you averaged used to be. When you need that 1 and it isn’t there, `x[:, None]` puts one in.
+A side of 1 is called a <Term id="singleton-dimension">singleton dimension</Term>. So the message says that a 7 has met a 3, and neither is a 1 that could be repeated. `fix[:, None]` adds a side of 1 at the end. That stands the list up as a column, (3, 1), and now it fits. You’ll also see it written as `fix.unsqueeze(1)`.
 
-## Find the bug that makes a model predict the average
+## A column and a row at once
 
-A layer in PyTorch gives you a column of guesses, `(3, 1)`. The right answers are usually in a plain list, `(3)`. Subtract one from the other to see how far out you were:
+Both can be repeated in the same sum. On Monday the averages were −5, 14 and 23. Say that mornings are usually 3 degrees below the average, noons 3 above, and nights right on it. Put the cities in a column and the times of day in a row. Tap a square to see where it comes from.
 
-```python file=silent.py mark=6
-import torch
+<Combine
+  label="An average for each city, plus a change for each time of day"
+  a={[[-5], [14], [23]]}
+  b={[[-3, 3, 0]]}
+  op="plus"
+  names={["city (3, 1)", "time (3)", "city + time"]}
+  caption="Every city meets every time of day, so 3 and 3 make 9."
+/>
 
-guess = torch.tensor([[60.0], [70.0], [80.0]])  # (3, 1)
-truth = torch.tensor([62.0, 71.0, 79.0])        # (3)
+## Take away each city’s own average
 
-miss = guess - truth
-print(miss.shape, (miss ** 2).mean())
+Which day was unusual? A noon of 24 degrees is a hot day in Oslo and a cold one in Lima. So measure each city against its own average.
 
-miss = guess.squeeze(1) - truth
-print(miss.shape, (miss ** 2).mean())
+<Drawing name="unusual" />
+
+The averages have to stand up as a column again. But `week.mean(dim=1)` leaves you with a plain (3), because [the side you name goes](/learn/deep-learning/tensor-shapes). `keepdim=True` leaves a 1 in its place, and you get (3, 1).
+
+```python file=unusual.py after=fix.py mark=2
+week = week.float()
+usual = week.mean(dim=1, keepdim=True)
+print(usual.shape)
+print(week - usual)
 ```
 
 ```output
-torch.Size([3, 3]) tensor(115.3333)
-torch.Size([3]) tensor(2.)
+torch.Size([3, 1])
+tensor([[-1.,  1.,  2.,  0., -2., -1.,  1.],
+        [-1.,  1., -2.,  0., -1.,  1.,  2.],
+        [-1.,  1.,  0.,  0., -3.,  0.,  3.]])
 ```
 
-The guesses are nearly perfect, and the first loss says they’re terrible. It took every answer away from every guess, so there are nine differences where you wanted three. With a hundred guesses you’d get ten thousand, and no error, because `(100, 1)` and `(100)` broadcast perfectly well. `squeeze(1)` takes the side of 1 away, the shapes match, and the loss drops to 2.
+Forget it here, and you get the same error as before. That’s lucky. Now do it with Monday alone, 3 cities by 3 times of day.
 
-Now train on that. We did, with the eruptions of a geyser called Old Faithful, where a line has to guess how long you’ll wait from how long the last eruption lasted.
+<Drawing name="trap" />
+
+Everything fits, so nobody complains. But the second time, Oslo’s average has been taken from every morning, Cairo’s from every noon and Lima’s from every night. Oslo at night comes out 29 degrees colder than usual. Only the three on the diagonal are right.
+
+## The bug that learns the average
+
+A layer hands you its guesses as a column, (3, 1). The right answers usually come as a plain list, (3). Suppose a model has guessed the next noon in each city, and every guess is 1 degree too high. Take one from the other to see how far out it was.
+
+<Drawing name="nine" />
+
+You wanted three differences, and you got nine.
+
+```python file=silent.py mark=7
+import torch
+
+guess = torch.tensor([[-1.0], [21.0], [28.0]])  # (3, 1)
+truth = torch.tensor([-2.0, 20.0, 27.0])        # (3)
+
+print(((guess - truth) ** 2).mean())
+print(((guess.squeeze(1) - truth) ** 2).mean())
+```
+
+```output
+tensor(306.3333)
+tensor(1.)
+```
+
+The <Term id="mean-squared-error">mean squared error</Term> should be 1, and it’s 306. `squeeze(1)` takes the side of 1 away, so that (3) meets (3). A <Term id="squeeze">squeeze</Term> doesn’t change any of the numbers.
+
+What does a model learn from the wrong one? We took the temperature on every day of two years from [the bike file](/lessons/bikes.csv), and trained a straight line to guess tomorrow’s from today’s.
 
 <Knob
-  label="The same training, with and without one word"
-  knob="squeeze(1)"
-  dots={[[3.6, 79], [2.883, 55], [1.833, 54], [2.167, 52], [1.8, 51], [3.6, 83], [4.3, 73], [2.017, 52], [4.35, 80], [3.317, 83], [4.8, 75], [4.883, 83], [2.233, 59], [4.4, 92], [4.033, 82], [5.067, 76], [4.133, 75], [4.933, 88], [2.2, 60], [4.3, 72], [2.483, 62], [1.867, 47], [4.733, 75], [4.633, 81], [2.617, 53], [3.767, 81], [1.867, 45], [4.383, 82], [4.233, 81], [1.983, 59], [5.033, 77], [4.0, 70], [2.2, 45], [4.583, 76], [1.917, 49], [4.333, 81], [1.883, 55], [4.433, 78], [4.8, 81], [4.233, 81], [2.1, 60], [1.783, 46], [2.383, 71], [4.233, 76], [1.867, 50], [4.117, 79], [4.083, 70], [1.883, 54], [4.15, 75], [3.833, 82], [2.2, 54], [3.817, 80], [4.767, 78], [2.25, 60], [1.817, 46]]}
+  label="Guess tomorrow’s temperature from today’s"
+  knob="squeeze(1) is"
+  dots={[[8.2,9.1], [-0.2,-0.4], [2.5,2.2], [5.4,4.8], [16.5,10.8], [7.7,1.3], [7.3,6.9], [4.5,3.9], [12.6,7.8], [15.8,20.0], [13.2,17.8], [16.1,16.5], [23.1,25.3], [23.9,25.3], [24.7,24.9], [24.7,26.0], [29.3,27.1], [31.0,26.9], [25.4,25.7], [26.0,25.4], [21.9,22.0], [23.0,22.7], [21.5,20.6], [14.8,17.3], [16.0,17.1], [7.5,3.9], [10.8,9.9], [13.0,11.6], [6.1,7.5], [11.9,9.6], [7.3,6.1], [7.9,2.5], [2.2,0.1], [14.1,10.8], [2.5,7.0], [5.7,5.1], [16.8,11.3], [18.4,17.0], [12.0,12.4], [12.8,15.3], [14.4,15.4], [17.3,19.3], [20.2,21.2], [24.0,22.7], [22.7,22.8], [26.9,25.6], [30.9,32.5], [29.3,28.2], [26.3,25.5], [24.5,24.9], [24.7,25.0], [26.1,26.6], [19.3,19.3], [21.1,17.5], [16.2,12.4], [14.9,17.6], [8.1,7.3], [7.1,8.2], [5.7,5.9], [10.1,12.5], [7.4,4.5]]}
   stops={[
-    { at: "missing", data: [[1.5, 70.9], [5.2, 70.9]], says: "It learns to say 70.9 minutes, whatever you ask. That’s the average of every wait on record." },
-    { at: "there", data: [[1.5, 49.6], [5.2, 89.3]], says: "10.7 minutes of waiting for each minute it lasted. The best line there is." },
+    { at: "missing", data: [[0, 15.3], [30, 15.3]], says: "It says 15.3 degrees, whatever today is like. That’s the average of all the days." },
+    { at: "there", data: [[0, 0.8], [30, 29.3]], says: "A warm day is followed by a warm day. It’s out by about 2 degrees on a typical day." },
   ]}
-  x="how long it lasted, minutes"
-  y="wait for the next one, minutes"
-  caption="We ran both on the 272 eruptions in the faithful data set that comes with R, and 55 are drawn. With the bug, each guess is marked against all 272 answers, and the best thing to say then is the average."
+  x="today, degrees"
+  y="tomorrow, degrees"
+  caption="730 pairs of days, and 61 of them are drawn. The same training twice, with one word of difference."
 />
 
-If a model gives everyone the same answer, and that answer is the average, print the shape of the thing you’re squaring. Then put `assert guess.shape == truth.shape` above any loss that subtracts answers from guesses, and the silent bug becomes a loud one. Leave it off cross-entropy, where the shapes are meant to differ: (256, 27) scores and (256) answers.
+Every guess is marked against every day’s answer, and then the best thing to say is the average. It’s out by 7.5 degrees on a typical day, and training never stops with an error. So if a model gives everybody the same answer, and it’s the average, print the shapes of the two things you’re subtracting.
 
-PyTorch’s own `mse_loss` does warn you: “This will likely lead to incorrect results due to broadcasting.” It says so once, near the top of a long log. If somebody hands you a model that won’t learn, search its log for that sentence first.
+## Where AI uses it
 
-## Read what comes out, because the score can miss it
+A layer adds its 64 biases to a whole batch this way: (64) to (256, 64). Before a network sees a batch of photos, (32, 3, 224, 224), you often take away the average of each colour. Those three numbers have to be (3, 1, 1), so that the 3 ends up under the colours.
 
-Our small model writes names one letter at a time. It learns from 1,280 dinosaur names in the Paleobiology Database, by counting which letter follows which in a table of 27 by 27. To turn the counts into chances, you divide each row by its total. Forget `keepdim=True` and the 27 totals lie down as a row, so column A gets divided by A’s total, column B by B’s, and so on. Everything fits. The rows should each add up to 1, and now they add up to anything from 0.2 to 4.2.
+## Where it goes wrong
 
-<DataTable
-  cols={["keepdim", "Loss", "Some of what it writes"]}
-  rows={[
-    ["True", "2.253", "aurorug, chusan, selda, terusavsibepiti"],
-    ["forgotten", "2.253", "wvwffx, peimfxios, dfcelkyotalolwex"],
-  ]}
-  mark={1}
-  caption="Trained on 1,152 names and scored on the 128 hidden ones. The names are gibberish and the loss is the same to three decimal places."
-/>
+Put `assert guess.shape == truth.shape` above any loss that subtracts. <Term id="assert">assert</Term> stops the program if something isn’t true, so a silent mistake becomes a loud one. (Leave it out for <Term id="cross-entropy">cross-entropy</Term>, where the shapes are meant to differ: (256, 27) scores and (256) answers.) PyTorch’s own `mse_loss` does warn you, with “This will likely lead to incorrect results due to broadcasting”. It’s easy to miss at the top of a long log.
 
-We ran it twice, because the matching scores look like a mistake. They’re right. Every name starts and ends with the same mark, so a letter is “the one before” exactly as often as it’s “the one after”, and the wrong divisions cancel out. Reading ten of the names would have shown the problem in a minute.
+Don’t trust the score alone, either. The simplest version of our names model, in [Loss](/learn/deep-learning/loss), only counts which letter follows which, in a table of 27 by 27, and divides each row by its total. We left out the `keepdim=True`. In place of names like “aurorug” it wrote “dfcelkyotalolwex”, and yet its loss was 2.253 both times. That’s no slip of ours. Every name begins and ends with the same mark. So over a whole name the table divides by the same totals either way, only in another order.
 
-A square table hides this bug and an oblong one shows it. Take 256 names with 8 numbers each: `x - x.mean(1)` stops with an error, since 256 won’t fit under 8. With 8 names it would have gone through and been wrong.
+Broadcasting can repeat a side. It can’t turn a table round, or cut one long list into days. What do you do when you have all the right numbers in the wrong shape?
 
-Broadcasting always lines shapes up from the right, and it can only repeat a side. When a whole table is the wrong way round, with a column for each name where you need a row, no amount of stretching will help. You have to turn it.
+## Your turn
+
+<Try>
+Which of these fit, and what comes out? (3, 7) + (7), (3, 7) + (3), and (4, 3, 7) + (3, 1).
+
+<Answer>
+The first fits: **(3, 7)**. The second **doesn’t**, because 7 meets 3. In the third, 7 meets 1, 3 meets 3 and 4 meets nothing, so it’s **(4, 3, 7)**.
+</Answer>
+</Try>
+
+<Try>
+You want to know how far each city was from the average of all three on that day. What do you take away from `week`, and do you need `keepdim`? What do you get for Monday?
+
+<Answer>
+`week.mean(dim=0)`, which is a list of 7. It lines up under the 7 days by itself, so you **don’t need it**. Monday’s average is 14, so that gives **−17, 5 and 12**.
+</Answer>
+</Try>
+
+<Try>
+`guess` is (100, 1) and `truth` is (100). What’s the shape of `guess - truth`, and how many numbers is that? Give two ways to put it right.
+
+<Answer>
+100 meets 1, and nothing meets 100, so both are repeated: **(100, 100)**, which is 10,000 numbers. Either `guess.squeeze(1) - truth`, which gives (100), or `guess - truth[:, None]`, which gives (100, 1).
+</Answer>
+</Try>
