@@ -1,180 +1,239 @@
 export const meta = {
   slug: "keras-models",
   title: "Keras",
-  line: "A library that builds a network out of ready-made layers and trains it.",
-  picture: "Three boards go into a frame, like shelves from a flat pack. After that there’s one button to press.",
-  words: ["keras", "compile", "fit", "epoch", "validation-set", "early-stopping", "callback", "logit"],
-  seo: "Build and train a model in Keras",
-  description:
-    "Rebuild the digit reader in a few lines, open up fit() to see what it does for you, and catch three mistakes it won’t warn you about.",
-  question: "How much of the code can you leave to the library?",
+  line: "A library that builds a network from ready-made layers and trains it for you.",
+  picture: "A penguin’s four measurements go through 16 neurons and then 3. Out come three shares: 36% Adélie, 63% chinstrap and 1% Gentoo.",
+  words: ["keras", "logit", "compile", "fit", "epoch", "early-stopping", "callback"],
+  seo: "Keras tutorial: build, compile and fit a neural network",
+  description: "Name penguins with a few lines of Keras, prove that fit() is the loop you’d write yourself, and catch three mistakes it never warns you about.",
+  question: "What does Keras do for you?",
   answer:
-    "Nearly all of the training. In Keras you say what the network looks like, how to score it and how many laps to do, and fit() runs the loop: batches, loss, gradients, steps, averages. It does exactly what your own loop would. What you can’t hand over is telling it the truth about your data.",
+    "Keras runs the training. You say which layers the network has, how to score it and how many times to go through the data, and fit() does the loop: batches, loss, gradients, steps and averages. It runs on PyTorch, TensorFlow or JAX. What it can’t do is notice that your data or your settings are wrong.",
   learn: [
     "build, train and score a network in Keras",
     "say what fit() does, step by step, and prove it",
-    "stop a run by itself when it stops improving",
+    "spot three mistakes that raise no error",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 6,
   level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "rose", title: "Keras", kicker: "what one line does for you" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "rose", title: "Keras", kicker: "the loop, done for you" },
 };
 
-Training is the same loop every time, whatever the network. **Keras** is a library that runs it for you: describe the network, say how to score it, and call `fit()`. It takes a few lines. It will also train a badly set up model without a word of complaint, so you need to know what it’s doing.
+**Keras** is a Python library that builds a neural network from ready-made layers and trains it for you. You say what the network looks like, how to score it and how long to train, and one call does the rest.
 
-## Describe the network, compile it and fit it
+[The penguin project](/learn/deep-learning/pytorch-workflow) took you several files of PyTorch. Here’s the same network again in two short pieces of code, because the [training loop](/learn/deep-learning/training-loop) is left to the library. But Keras will also train a network that’s set up all wrong, without a word. So you’ll check its sums against your own loop, and then meet three mistakes that never raise an error.
 
-Here’s the [digit reader](/learn/computer-vision/first-image-classifier) again: a picture of a handwritten digit goes in as 784 numbers, and ten scores come out. Keras can run on top of TensorFlow, JAX or PyTorch, and the second line picks the one you’ve got.
+## Naming a penguin
 
-```python file=digits.py mark=15-18,23
+Somebody in Antarctica measures a penguin. Its bill is 43.5 millimetres long and 18.1 deep, its flippers are 202 millimetres, and it weighs 3,400 grams. Is it an Adélie, a chinstrap or a Gentoo?
+
+<Drawing name="hero" />
+
+It’s a chinstrap, and that’s the network’s best guess, though it’s far from sure. The data is [the penguins file](/lessons/penguins.csv) (Palmer Station LTER and K. Gorman, CC0). Install <Term id="keras">Keras</Term> with `pip install keras`. It needs something underneath that does the sums, and the second line says that it’s PyTorch.
+
+```python file=birds.py mark=2
 import os
-os.environ["KERAS_BACKEND"] = "torch"
+os.environ["KERAS_BACKEND"] = "torch"   # before importing keras
 import keras
-from keras import layers
+import pandas as pd
+from sklearn.model_selection import train_test_split
 
-(x, y), (test_x, test_y) = keras.datasets.mnist.load_data()
-x = x.reshape(-1, 784) / 255
-test_x = test_x.reshape(-1, 784) / 255
-cost = keras.losses.SparseCategoricalCrossentropy(
-    from_logits=True)
-
-def build():
-    keras.utils.set_random_seed(0)
-    adam = keras.optimizers.Adam(0.002)
-    net = keras.Sequential([
-        keras.Input((784,)),
-        layers.Dense(128, activation="relu"),
-        layers.Dense(10)])
-    net.compile(optimizer=adam, loss=cost, metrics=["accuracy"])
-    return net
-
-net = build()
-net.fit(x, y, batch_size=128, epochs=3, verbose=0)
-loss, right = net.evaluate(test_x, test_y, verbose=0)
-print(f"{right:.1%} right")
+birds = pd.read_csv("penguins.csv").dropna()
+kinds = ["Adelie", "Chinstrap", "Gentoo"]
+x = birds[["bill_length", "bill_depth", "flipper", "weight"]]
+y = birds["species"].map(kinds.index)      # 0, 1 or 2
+x, test_x, y, test_y = train_test_split(
+    x.to_numpy("float32"), y.to_numpy(), test_size=0.25,
+    random_state=0, stratify=y)
+print(len(x), "to learn from,", len(test_x), "hidden")
 ```
 
 ```output
-97.0% right
+249 to learn from, 84 hidden
 ```
 
-There are three calls to know:
+## Describe, compile, fit
 
-- `Sequential` says what the network looks like. Each `Dense` is an ordinary layer of neurons.
-- `compile` says how to score it and how to improve it. The loss with the long name is [cross-entropy](/learn/deep-learning/loss), for answers given as plain numbers from 0 to 9.
-- `fit` hands over the data and says how many **epochs** to do. An epoch is one lap through all of it.
+```python file=network.py after=birds.py mark=8-13,17
+cost = keras.losses.SparseCategoricalCrossentropy(
+    from_logits=True)
 
-## What fit() does with every batch
+def build(seed=0):
+    keras.utils.set_random_seed(seed)
+    scale = keras.layers.Normalization()
+    scale.adapt(x)
+    net = keras.Sequential([
+        keras.Input((4,)), scale,
+        keras.layers.Dense(16, activation="relu"),
+        keras.layers.Dense(3)])
+    net.compile(optimizer=keras.optimizers.Adam(0.01),
+                loss=cost, metrics=["accuracy"])
+    return net
+
+net = build()
+net.fit(x, y, batch_size=32, epochs=20, verbose=0)
+loss, right = net.evaluate(test_x, test_y, verbose=0)
+print(f"{right:.1%} of the hidden birds right")
+```
+
+```output
+98.8% of the hidden birds right
+```
+
+That’s 83 of the 84. We trained it from five different random starts, and it got 82 or 83 each time. It took four calls.
+
+<Drawing name="calls" />
+
+`Sequential` puts layers in a row. (For a network that branches there’s `keras.Model`.) `Dense` is the [fully connected layer](/learn/deep-learning/layer-of-neurons) that PyTorch calls `Linear`, with its bend included. `Normalization` puts the four columns [on one scale](/learn/machine-learning/features). `adapt` shows it the training birds, so it can note the average and the spread of each column. From then on the scaling is part of the network, and nobody can forget it later.
+
+<Drawing name="count" />
+
+`Dense(3)` has no bend, so it gives raw scores, or <Term id="logit">logits</Term>. <Term id="compile">Compiling</Term> does no sums yet. It records how the network will be scored and improved. The loss with the long name is [cross-entropy](/learn/deep-learning/loss) for answers given as plain numbers, and `from_logits=True` tells it to expect raw scores.
+
+Then <Term id="fit">fit</Term> trains. An <Term id="epoch">epoch</Term> is one lap through all the birds, and we asked for 20.
+
+`net.predict` gives the three raw scores for any new bird, and [a softmax](/learn/deep-learning/softmax) turns them into the shares you saw at the top.
+
+## What fit() does
+
+Taken 32 at a time, 249 birds make seven full batches and one of 25.
+
+<Drawing name="lap" />
+
+For every batch, `fit` does the steps you know. Tap one to see what it stands for.
 
 <Blocks
   label="One call to fit()"
   open={2}
   parts={[
-    { name: "Shuffle", note: "A new order for the digits at the start of every lap, unless you tell it not to." },
-    { name: "Take the next 128", note: "That’s batch_size. The last batch of the lap is smaller: 96 digits here." },
+    { name: "Shuffle", note: "The birds get a new order at the start of every lap, unless you ask it not to." },
+    { name: "Take the next 32", note: "That’s batch_size. The last batch of a lap is whatever’s left, 25 birds here." },
     { name: "Work out the loss", note: "Run the batch through the network and score it with the loss you gave to compile.", key: true },
-    { name: "Work out the gradients", note: "Backpropagation, after throwing away the last batch’s gradients. Forgetting to throw them away is the classic mistake in a loop you write yourself." },
-    { name: "Take a step", note: "Hand the gradients to the optimizer." },
-    { name: "Keep the averages", note: "Loss and accuracy over the lap so far. If you gave it examples to check on, it runs those at the end of the lap." },
+    { name: "Work out the gradients", note: "Backpropagation, after throwing away the gradients of the last batch." },
+    { name: "Take a step", note: "The optimizer changes all 131 numbers a little." },
+    { name: "Keep the averages", note: "Loss and accuracy over the lap so far. If you gave it birds to check on, it scores those at the end of the lap." },
   ]}
-  loop={{ from: 1, to: 5, says: "469 batches a lap" }}
-  caption="Tap a part. Every one is a line or two you’d otherwise write, and could get wrong."
+  loop={{ from: 1, to: 5, says: "8 times a lap" }}
+  caption="Every part is a line or two that you’d otherwise write, and could get wrong."
 />
 
-You can check the drawing. Write the middle by hand, and leave out the shuffling so that both versions see the digits in the same order. Start both from the same weights and compare them after one lap.
+You can check that. Write the loop yourself, start both from the same weights, switch the shuffling off, and compare the loss after one lap.
 
-```python file=by_hand.py after=digits.py mark=9-13
+```python file=by_hand.py after=network.py mark=8-12
 import torch
 
 net = build()
 adam, weights = net.optimizer, net.trainable_weights
-all_x, all_y = torch.tensor(x).float(), torch.tensor(y).long()
 total = 0
-for i in range(0, 60_000, 128):
-    some, labels = all_x[i:i + 128], all_y[i:i + 128]
-    loss = cost(labels, net(some))
+for i in range(0, 249, 32):
+    some, names = torch.tensor(x[i:i+32]), torch.tensor(y[i:i+32])
+    loss = cost(names, net(some))
     net.zero_grad()
     loss.backward()
     with torch.no_grad():
         adam.apply([w.value.grad for w in weights], weights)
     total += loss.item() * len(some)
-print(f"our loop: {total / 60_000:.5f}")
+print(f"our loop: {total / 249:.5f}")
 
-lap = build().fit(x, y, batch_size=128, shuffle=False, verbose=0)
+lap = build().fit(x, y, batch_size=32, shuffle=False, verbose=0)
 print(f"fit():    {lap.history['loss'][0]:.5f}")
 ```
 
 ```output
-our loop: 0.30389
-fit():    0.30389
+our loop: 0.95155
+fit():    0.95155
 ```
 
-The lit lines do the four jobs in the middle: work out the loss, clear the old gradients, get new ones, take a step. The two losses agree to five decimal places. There’s no cleverness hiding in `fit()`. It’s the loop you’d have written, written once by somebody else and tested by a lot of people.
+The marked lines work out the loss, clear the old gradients, get the new ones and take a step. The two agree to five decimal places, so `fit` is the loop you’d have written. Write your own when you need a step it doesn’t have, for instance when two networks train each other.
 
-So use it until you need a step it doesn’t have. If two networks train against each other, or a step depends on what came out of the last one, `fit` doesn’t know how, and you’re back to the loop above.
+## Stop when it stops improving
 
-## Stop when the network stops improving
-
-What the library really saves you is the small jobs around the loop. Here’s one. Give the network only 10,000 digits, let it go round them 40 times, and check it after each lap on 10,000 others.
+Why 20 laps? You could keep some birds back and look at them after every lap. `validation_split=0.2` keeps back a fifth, 50 birds here. This is what happens if you let it run for 400 laps.
 
 <LineChart
   label="Loss after each lap"
   series={[
-    { name: "on digits it isn’t trained on", data: [[1, 0.311], [2, 0.244], [3, 0.212], [4, 0.193], [5, 0.178], [6, 0.171], [7, 0.167], [8, 0.163], [9, 0.158], [10, 0.157], [11, 0.155], [12, 0.154], [13, 0.152], [14, 0.153], [15, 0.153], [16, 0.154], [17, 0.154], [18, 0.156], [19, 0.156], [20, 0.159], [22, 0.161], [24, 0.162], [26, 0.164], [28, 0.168], [30, 0.169], [32, 0.171], [34, 0.174], [36, 0.176], [38, 0.179], [40, 0.18]] },
-    { name: "on the ones it is", data: [[1, 0.578], [2, 0.269], [3, 0.195], [4, 0.155], [5, 0.119], [6, 0.1], [7, 0.082], [8, 0.068], [9, 0.054], [10, 0.043], [11, 0.041], [12, 0.03], [13, 0.027], [14, 0.02], [15, 0.017], [16, 0.015], [17, 0.013], [18, 0.009], [19, 0.008], [20, 0.007], [22, 0.005], [24, 0.004], [26, 0.003], [28, 0.003], [30, 0.002], [32, 0.002], [34, 0.002], [36, 0.001], [38, 0.001], [40, 0.001]] },
+    { name: "on 50 birds kept back", data: [[8, 0.099], [10, 0.066], [12, 0.049], [15, 0.038], [18, 0.031], [21, 0.028], [25, 0.024], [30, 0.022], [35, 0.019], [40, 0.020], [45, 0.017], [50, 0.019], [55, 0.015], [60, 0.017], [65, 0.017], [70, 0.015], [75, 0.020], [80, 0.015], [90, 0.023], [100, 0.016], [110, 0.018], [120, 0.017], [130, 0.013], [140, 0.017], [150, 0.021], [160, 0.025], [170, 0.013], [180, 0.021], [190, 0.022], [200, 0.028], [210, 0.023], [220, 0.023], [230, 0.023], [240, 0.023], [250, 0.025], [260, 0.027], [270, 0.026], [280, 0.026], [290, 0.024], [300, 0.026], [310, 0.027], [320, 0.031], [330, 0.025], [340, 0.028], [350, 0.027], [360, 0.028], [370, 0.024], [380, 0.030], [390, 0.035], [400, 0.033]] },
+    { name: "on the 199 it learns from", data: [[8, 0.082], [10, 0.055], [12, 0.039], [15, 0.028], [18, 0.022], [21, 0.019], [25, 0.015], [30, 0.013], [35, 0.011], [40, 0.010], [45, 0.008], [50, 0.008], [55, 0.007], [60, 0.006], [65, 0.005], [70, 0.005], [75, 0.005], [80, 0.004], [90, 0.004], [100, 0.003], [110, 0.002], [120, 0.002], [130, 0.003], [140, 0.002], [150, 0.001], [160, 0.001], [170, 0.001], [180, 0.001], [190, 0.001], [200, 0.001], [210, 0.001], [220, 0.001], [230, 0.001], [240, 0.001], [250, 0.000], [260, 0.000], [270, 0.000], [280, 0.000], [290, 0.000], [300, 0.000], [310, 0.000], [320, 0.000], [330, 0.000], [340, 0.000], [350, 0.000], [360, 0.000], [370, 0.000], [380, 0.000], [390, 0.000], [400, 0.000]] },
   ]}
   x="lap"
   y="loss"
   from={0}
-  to={0.6}
-  digits={1}
-  note={{ at: 13, text: "Best: lap 13" }}
-  caption="By lap 40 it knows its own 10,000 by heart, and its loss on the others is worse than it was at lap 13."
+  to={0.1}
+  digits={2}
+  note={{ at: 55, text: "Kept: lap 55" }}
+  caption="The first seven laps are off the top. One line goes on falling. The other levels out, and in the end it creeps up."
+  credit="Palmer Station LTER and K. Gorman, CC0"
 />
 
-That’s [overfitting](/learn/machine-learning/overfitting). The examples you check on are called the **validation set**, and quitting when they stop improving is **early stopping**. Keras does it with a **callback**, a piece of code that `fit` runs at set moments, such as the end of each lap:
+Late in training it’s [learning those 199 birds by heart](/learn/machine-learning/overfitting). **<Term id="early-stopping">Early stopping</Term>** ends the run when the birds kept back stop getting better. In Keras that’s a <Term id="callback">callback</Term>, a piece of code that `fit` runs at set moments, such as the end of every lap.
 
-```python file=stop.py after=digits.py mark=1-2
+```python file=stop.py after=network.py mark=1-2
 stop = keras.callbacks.EarlyStopping(
-    patience=5, restore_best_weights=True)
+    patience=20, restore_best_weights=True)
 net = build()
-seen = net.fit(
-    x[:10_000], y[:10_000], batch_size=128, epochs=100,
-    validation_data=(x[50_000:], y[50_000:]),
-    callbacks=[stop], verbose=0)
-print(f"stopped after {len(seen.epoch)} laps out of 100")
-print(f"kept the weights from lap {stop.best_epoch + 1}")
+seen = net.fit(x, y, batch_size=32, epochs=400, verbose=0,
+               validation_split=0.2, callbacks=[stop])
+print("stopped after lap", len(seen.epoch))
+print("kept the weights from lap", stop.best_epoch + 1)
 ```
 
 ```output
-stopped after 18 laps out of 100
-kept the weights from lap 13
+stopped after lap 75
+kept the weights from lap 55
 ```
 
-It put up with five laps without a new best, which is what `patience=5` asks for, and then gave up and went back to the good weights. Leave out `restore_best_weights` and you’d keep lap 18 instead.
+`patience=20` waits 20 laps for a new best, gives up, and goes back to the best weights so far. The lowest point of all was at lap 129, and it never got that far. That’s the bargain. Less patience means less waiting, and sometimes you leave too early.
 
-## Three mistakes Keras won’t warn you about
+## Where people use it
 
-The network’s last layer gives raw scores, not chances. The usual word for raw scores is **logits**, and `from_logits=True` tells the loss that’s what it’s getting. Leave it out, and Keras takes the scores to be chances. Nothing crashes. It trains for three laps and prints a loss every time. Forgetting to divide the pixels by 255 is harder still to spot, because the network does learn, only less.
+<Drawing name="engines" />
 
-<Bars
-  label="Digits right after three laps"
-  rows={[
-    { label: "As above", value: 97.0 },
-    { label: "Pixels 0 to 255", value: 92.5 },
-    { label: "from_logits left out", value: 10.1 },
-  ]}
-  unit="%"
-  to={100}
-  note="10% is what you’d get by guessing."
-  caption="The same network and the same digits, measured on the 10,000 test digits. In the second we forgot to divide the pixels by 255. In the third we left out from_logits. Neither gave an error."
-/>
+Change one word, and `network.py` runs on JAX or on TensorFlow, where it got 82 birds right. Inside TensorFlow, Keras goes by the name of `tf.keras`. Since 2024 that’s this same Keras 3, and programs written for Keras 2 may need small changes. You’ll meet Keras in courses, and in companies that began with TensorFlow. Most new research and most open language models come as PyTorch, so it helps to read both.
 
-The third mistake is `validation_split=0.1`, which looks handy: it keeps a tenth of your examples back for checking. It takes the last tenth, before any shuffling. We put the digits in order, all the 0s first and the 9s at the end, and tried it. The network got 98% on the ones it trained on and 0.8% on the ones it checked. There was nearly nothing in that last tenth but 9s, and it had never been shown one. Real data is often in order, by date or by customer, so shuffle it yourself first.
+## Where it goes wrong
 
-Most software stops when something’s wrong. Training is only sums, and sums on the wrong numbers still give an answer. So keep a number to compare with. Say you’re sorting photos into five kinds. After ten laps the loss has gone from 1.62 to 1.61, and it gets 20% right. One in five is 20%, and ln(5) is 1.61, so that’s exactly what guessing scores, and even a tiny network should have beaten it by now. More layers won’t help. Look at the numbers in one batch, check that the labels match the pictures, and check whether the loss expects scores or chances.
+We made two small mistakes on purpose. Each dot is one training run, from one of five random starts.
 
-When any of these programs ends, the network goes with it. Those 101,770 numbers only ever lived in memory, and tomorrow you’d have to train it again from the top.
+<Drawing name="mistakes" />
+
+Leave out `Normalization`, and the grams drown out the millimetres, as you saw in the project. Leave out `from_logits=True`, and Keras takes the raw scores for shares. Neither gives an error. And look at the run that got 79. It’s broken too, and you’d probably never notice.
+
+The [first loss](/learn/deep-learning/loss) gives the unscaled ones away. With three kinds, a network that knows nothing should start near ln 3 = 1.10. Over the first lap ours averaged between 0.93 and 1.14, and without scaling 142 or more.
+
+The third mistake is `validation_split` itself. It keeps back the *last* fifth, before any shuffling. Our birds were shuffled already. In the file as it was first published, they stand in order.
+
+<Drawing name="order" />
+
+Real files are often in order, by date or by customer, so shuffle before you split. (Unless you’re forecasting. Then the last part really is what you want to check on.)
+
+Keras keeps the machinery out of sight. Open an older program, though, and you may find TensorFlow itself, with lines that don’t give you a number when you ask for one. What are they doing instead?
+
+## Your turn
+
+<Try>
+You swap the 16 neurons for 32. How many numbers does the network learn now?
+
+<Answer>
+4 × 32 + 32 = 160 in the first layer, and 32 × 3 + 3 = 99 in the second. Together that’s **259**.
+</Answer>
+</Try>
+
+<Try>
+Somebody has 1,000 birds, and calls `fit` with `batch_size=64` and `epochs=10`. How many steps does the optimizer take, and how many birds are in the last batch of a lap?
+
+<Answer>
+15 full batches are 960 birds, so a 16th batch has the last **40**. That’s 16 steps a lap, and **160** in ten laps.
+</Answer>
+</Try>
+
+<Try>
+A network sorts photos into five kinds. After ten laps its loss has gone from 1.62 to 1.61, and it gets 20% right. (ln 5 is 1.61.) Will more laps help? What would you look at?
+
+<Answer>
+One in five is 20%, and ln 5 is the loss of somebody who shares evenly between five kinds. So it’s **still guessing**, and more laps are unlikely to help. Look at one batch: are the numbers on a sensible scale, and do the labels fit the photos? Then check whether the loss expects raw scores or shares.
+</Answer>
+</Try>

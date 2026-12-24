@@ -1,0 +1,231 @@
+export const meta = {
+  slug: "variational-autoencoders",
+  title: "Variational autoencoders",
+  line: "An autoencoder that can draw something new from numbers you make up.",
+  picture: "On the left each picture is a dot, and a made-up spot falls in a gap. On the right each picture is a cloud, and the spot falls inside one.",
+  words: ["standard-normal", "reparameterization-trick", "kl-divergence", "latent-space", "posterior-collapse", "variational-autoencoder"],
+  seo: "Variational autoencoders (VAE) explained simply",
+  description: "Why an autoencoder can’t invent anything, how clouds and a price fix that, the loss worked out by hand, and new digits made by a VAE you train in seconds.",
+  question: "What is a variational autoencoder (VAE)?",
+  answer:
+    "A VAE is an autoencoder that turns each picture into a small cloud of places and not a single one. It pays a price, the KL divergence, that pulls all the clouds together round 0. That leaves few gaps, so you can pick a random spot and the decoder draws something new that looks like the pictures it learned from.",
+  learn: [
+    "say why a plain autoencoder draws nonsense from made-up numbers",
+    "work out both parts of a VAE’s loss by hand, and write them in PyTorch",
+    "tell too little pull from too much, and fix it",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "lilac", title: "VAEs", kicker: "every picture is a cloud" },
+};
+
+A **variational autoencoder**, or VAE, is an autoencoder that can make something new. Hand its decoder a few random numbers, and out comes a picture that nobody drew.
+
+It takes two changes to [the autoencoder you know](/learn/deep-learning/autoencoders): add noise on purpose, and charge a price for wandering off. Once you’ve seen them, you can read the settings of the VAE that sits inside many image generators, and you’ll know why its own pictures come out soft.
+
+## Numbers that nobody sent
+
+Your friend on the phone can draw a face from the numbers you say. What if you make the numbers up? We trained an autoencoder with a gap of 32, and its copies are excellent. Then we gave its decoder random numbers, with the same averages and the same spreads as the real ones.
+
+<Photos
+  label="An autoencoder with a gap of 32"
+  items={[
+    { src: "/lessons/variational-autoencoders-copies.webp", alt: "Twelve clear handwritten digits in tiny grey squares: 2, 8, 2, 6, then 6, 7, 1, 9, then 8, 5, 2, 8", w: 470, h: 360, note: "copies of hidden pictures" },
+    { src: "/lessons/variational-autoencoders-holes.webp", alt: "Twelve broken shapes made of tiny grey squares. A few look a little like a 5 or a 9, and none is a clear digit", w: 470, h: 360, note: "drawn from made-up numbers" },
+  ]}
+  caption="The best copier is no good at making things up."
+  credit="Digits: E. Alpaydin and C. Kaynak, UCI Machine Learning Repository, CC BY 4.0"
+/>
+
+The decoder was only ever taught at 1,500 spots, one for each picture. In a space with 32 directions, nearly everything lies between them, and nobody told it what to draw there.
+
+<Drawing name="hero" />
+
+So don’t give each picture a dot. Give it a cloud, and pull the clouds together until hardly any gaps are left. That takes two steps.
+
+## A bad line
+
+Suppose the phone line crackles. You say 1.2, and your friend hears 1.0, or 1.6, a little different each time. After a thousand calls you’d both have changed. Your friend has learned that 1.0 and 1.2 must mean nearly the same face. And you’ve learned to give faces that look alike numbers that are close, because they’ll get mixed up anyway.
+
+A VAE crackles on purpose. For each number in the gap, the encoder gives two: a middle, *m*, and a spread, *s*. Then a random number *e* is drawn from the <Term id="standard-normal">standard normal</Term>, the bell with its middle at 0 and a spread of 1. The decoder gets *z* = *m* + *s* × *e*.
+
+<Drawing name="line" />
+
+Here *m* is 1.2, *s* is 0.5 and *e* came out as −0.4, so the decoder gets 1.0. Next time *e* is something else. Each picture has become a cloud, and the decoder learns to draw it from anywhere inside.
+
+Why not let the computer draw *z* in one go? Because training sends a slope back through every step, and a roll of the dice has no slope. A plus and a times do. With the luck kept apart in *e*, both *m* and *s* can learn. It’s called the <Term id="reparameterization-trick">reparameterization trick</Term>.
+
+## A price for shouting
+
+There’s a way to cheat. If you say 1,000 for one face and 2,000 for the next, a crackle of 0.5 does no harm. The encoder could also make every *s* tiny. Either way the clouds are dots again, with gaps between them.
+
+So every cloud pays a price: the <Term id="kl-divergence">KL divergence</Term> from its own bell to the standard normal. It’s 0 when the two are the same.
+
+<Drawing name="price" />
+
+<Formula
+  tex="\text{price} = \tfrac{1}{2} \left( \class{k1}{m^2} + \class{k2}{s^2 - 1 - \ln s^2} \right)"
+  keys={["Sitting far from 0 costs, and twice as far costs four times as much.", "This is 0 when the spread is 1. Narrower costs, and so does wider."]}
+/>
+
+With a middle of 2 and a spread of 1 that’s ½ × (4 + 1 − 1 − 0) = 2. With a middle of 0 and a spread of ½ it’s ½ × (0 + 0.25 − 1 + 1.39) = 0.32. You pay it for each number in the gap, and add them up.
+
+Now you also know where to pick your made-up numbers: from the standard normal, because that’s where all the clouds were pulled.
+
+## Both in one loss
+
+The loss is the miss of the copy, plus the price times a weight that you choose. (Papers turn its sign round and call it the ELBO, and they call the weight β, or beta.) The two parts want opposite things.
+
+<Drawing name="pulls" />
+
+```python file=cost.py mark=7
+import torch
+from torch import nn
+
+def cost(encoder, decoder, x, weight):
+    m, log_var = encoder(x).chunk(2, dim=1)     # half are m
+    s = (log_var / 2).exp()
+    z = m + s * torch.randn_like(s)
+    miss = ((decoder(z) - x) ** 2).sum(dim=1)
+    price = 0.5 * (m**2 + s**2 - 1 - log_var).sum(dim=1)
+    return (miss + weight * price).mean()
+```
+
+The marked line is the crackle. The network gives ln *s*² and not *s*, because a logarithm can be any number and a spread can’t be below 0. Now train it, with a weight of 0.2.
+
+```python file=vae.py after=cost.py mark=25
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+
+ink = torch.tensor(load_digits().data, dtype=torch.float32) / 16
+seen, hidden = train_test_split(
+    ink, test_size=297, random_state=0)
+
+torch.manual_seed(0)
+encoder = nn.Sequential(           # out come 32 m and 32 ln s²
+    nn.Linear(64, 256), nn.ReLU(), nn.Linear(256, 64))
+decoder = nn.Sequential(
+    nn.Linear(32, 256), nn.ReLU(), nn.Linear(256, 64))
+both = nn.ModuleList([encoder, decoder])
+adam = torch.optim.Adam(both.parameters(), lr=0.002)
+for lap in range(100):
+    for some in torch.randperm(1500).split(100):
+        loss = cost(encoder, decoder, seen[some], weight=0.2)
+        adam.zero_grad()
+        loss.backward()
+        adam.step()
+
+copies = decoder(encoder(hidden)[:, :32])     # only the middles
+off = 16 * ((copies - hidden) ** 2).mean().sqrt().item()
+print(f"copies are off by {off:.1f}")
+new = decoder(torch.randn(5, 32))             # five made-up lists
+print("new pictures:", tuple(new.shape))
+```
+
+```output
+copies are off by 2.3
+new pictures: (5, 64)
+```
+
+The copies got worse. Our plain autoencoder, which is this same program with a weight of 0, was only off by 0.7. In return, the marked line works now. (To look at a new picture, give `new[0].detach().reshape(8, 8)` to matplotlib’s `imshow`.)
+
+<Photos
+  label="Made up by the VAE"
+  items={[
+    { src: "/lessons/variational-autoencoders-new.webp", alt: "Twelve slightly soft digits, nearly all easy to read: 0, 6, 7, 5, then 8, 3, 6, 0, then 2, 1, 9, 7", w: 470, h: 360, note: "new pictures" },
+    { src: "/lessons/variational-autoencoders-closest.webp", alt: "Twelve crisp handwritten digits: 0, 6, 7, 5, then 8, 3, 6, 0, then 3, 1, 9, 7", w: 470, h: 360, note: "the closest real picture to each" },
+  ]}
+  caption="They’re like the real ones without being copies of them."
+/>
+
+We made 1,000 and measured how far each was from the closest of the 1,500 real pictures. Typically it’s 2.4, on the ink scale of 0 to 16. The plain autoencoder’s inventions are 3.7 away. A real digit that the network has never seen is 2.1 away.
+
+It’s thrifty as well. Of its 32 numbers, this VAE uses 6. For the other 26, every picture has a middle near 0 and a spread near 1, which costs nothing and says nothing.
+
+## Walk across the map
+
+Train a VAE with a gap of 2, and you can ask for the picture at every spot in the <Term id="latent-space">latent space</Term>.
+
+<Photos
+  label="A map of what it can draw"
+  items={[
+    { src: "/lessons/variational-autoencoders-map.webp", alt: "Seventy digits in ten columns and seven rows, each a little different from its neighbours. 0s along the top turn into 6s and then 4s on the right, 9s run down the left side, 3s, 2s and 8s lie in the middle, and 7s and 1s along the bottom", w: 1130, h: 800 },
+  ]}
+  caption="Move a step to the side, and the digit changes a little."
+/>
+
+So you can walk from one picture to another. Here’s a 3 turning into a 7, twice.
+
+<Photos
+  label="From a 3 to a 7"
+  items={[
+    { src: "/lessons/variational-autoencoders-walk.webp", alt: "Two rows of eight pictures. In the top row a 3 fades out while a 7 fades in, and the middle ones show both at once. In the bottom row the 3 closes into a 9, and the 9 opens into a 7", w: 910, h: 250 },
+  ]}
+  caption="Top: one photo fades into the other. Bottom: the VAE walks there, by way of a 9."
+/>
+
+Halfway through the fade you see both digits at once. Halfway along the walk there’s a 9, which is a real kind of thing. We tried 887 random pairs of different digits. The halfway picture was typically 3.0 from the closest real one for the fade, and 2.4 for the walk.
+
+## Blurry, and why
+
+Clouds overlap, so one spot may belong to several pictures. The decoder can’t know which was meant, and the squared miss is smallest if it draws their average. An average of sharp pictures is a soft one. How much they overlap is set by the weight.
+
+<Drawing name="trade" />
+
+A low weight gives good copies and bad inventions. At about 0.2 the inventions are at their best here, and a higher weight spoils both.
+
+## Where AI uses it
+
+Few people ask a VAE for a finished picture any more. Its main job is to shrink them. The first Stable Diffusion was trained on pictures of 512 by 512 squares, and it does its work on a version that a VAE made 48 times smaller.
+
+<Drawing name="shrink" />
+
+There the weight is close to 0. Good copies are all that matters, since another network does the inventing. You’ll meet that one two lessons from now.
+
+## Where it goes wrong
+
+Raise the weight to 2, and the price wins. Every picture gets the same cloud, the decoder learns that its numbers mean nothing, and it draws the average digit every time.
+
+<Photos
+  label="Made up with a weight of 2"
+  items={[
+    { src: "/lessons/variational-autoencoders-grey.webp", alt: "Twelve pictures that are all the same grey blur, something between an 8 and a 9", w: 470, h: 360, note: "twelve different lists of random numbers" },
+    { src: "/lessons/variational-autoencoders-new.webp", alt: "Twelve slightly soft digits, nearly all easy to read", w: 470, h: 360, note: "with a weight of 0.2" },
+  ]}
+  caption="On the left, the numbers no longer make any difference."
+/>
+
+It’s called <Term id="posterior-collapse">posterior collapse</Term>, and a price of nearly 0 gives it away. Lower the weight, or start it at 0 and raise it slowly.
+
+People often cause it without touching the weight. Our miss is a *sum* over 64 squares. Take the *mean* by mistake, and the miss is 64 times smaller while the price stays the same, as if the weight were nearly 13.
+
+A <Term id="variational-autoencoder">VAE</Term> is soft because its loss rewards the average. What if you didn’t write a loss for good pictures at all, and trained a second network to tell the real ones from the fakes?
+
+## Your turn
+
+<Try>
+A cloud has a middle of 0.5 and a spread of 2. What does the decoder get if *e* is −1, and if it’s 0.25?
+
+<Answer>
+0.5 + 2 × (−1) = **−1.5**, and 0.5 + 2 × 0.25 = **1**.
+</Answer>
+</Try>
+
+<Try>
+What’s the price for a cloud with a middle of 1 and a spread of 1? With a middle of 3? How far out would you have to go to pay 8?
+
+<Answer>
+With a spread of 1, only ½ × *m*² is left. That’s **0.5** at 1 and **4.5** at 3. For 8 you need *m*² = 16, so a middle of **4** (or −4).
+</Answer>
+</Try>
+
+<Try>
+Your VAE’s copies are sharp and its inventions are rubbish. A colleague’s VAE draws the same grey blob whatever you feed it. What should each of you do with the weight, and which number tells you that you’ve gone too far?
+
+<Answer>
+You should **raise** yours: your clouds are still nearly dots. Your colleague should **lower** theirs. Watch the **price**. If it sinks to almost 0, the clouds no longer say anything about the pictures.
+</Answer>
+</Try>

@@ -1,208 +1,227 @@
 export const meta = {
   slug: "tensorflow-1-and-2",
   title: "TensorFlow 1 and 2",
-  line: "Version 1 plans every step before it runs any, and version 2 runs each line as it comes.",
-  picture: "On the left, the whole recipe is written before the pan goes on. On the right, each line is cooked as it’s read.",
-  words: ["tensorflow", "session", "graph", "eager-execution", "keras", "tracing"],
-  seo: "TensorFlow 1 and 2: what changed, and how to read both",
-  description:
-    "The same small program in both versions, side by side. Tell which one you’re looking at, get an old one running, and know what to use for new work.",
-  question: "What is all that older code online doing, and what replaced it?",
+  line: "Version 1 writes the whole calculation down, then runs it. Version 2 runs each line at once.",
+  picture: "The same four lines in both. TensorFlow 1 only notes each one down, and gives the 2 when you run it. TensorFlow 2 gives a number after every line.",
+  words: ["tensorflow", "session", "graph", "eager-execution", "tracing"],
+  seo: "TensorFlow 1 vs TensorFlow 2: how to read and run old code",
+  description: "The same small program in both versions. Tell which one you’re looking at, get an old one running again, and know what to use for new work today.",
+  question: "What’s the difference between TensorFlow 1 and TensorFlow 2?",
   answer:
-    "TensorFlow 1 made you write down the whole calculation first and run it later, inside a Session. TensorFlow 2 runs each line as you write it, like ordinary Python, and records a calculation only when you ask it to for speed.",
+    "TensorFlow 1 made you write down the whole calculation first, as a graph, and run it later inside a Session. TensorFlow 2 runs each line as you write it, like ordinary Python, and records a graph only when you ask for one with @tf.function, for speed. Old code needs tensorflow.compat.v1 to run today.",
   learn: [
-    "tell TensorFlow 1 from TensorFlow 2 in ten seconds",
+    "tell version 1 from version 2 at a glance",
     "get an old program running again without rewriting it",
-    "say when TensorFlow is a sensible choice today, and when it isn’t",
+    "say what to use for new work, and why",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 6,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "branch", tone: "lilac", title: "TensorFlow 1 → 2", kicker: "why the old code won’t run" },
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "lilac", title: "TensorFlow 1 and 2", kicker: "why the old code won’t run" },
 };
 
-If a program stops with `module 'tensorflow' has no attribute 'Session'`, it was written for **TensorFlow 1** and you’re running **TensorFlow 2**. Version 1 made you write down a whole calculation first and run it later, inside a Session. Version 2 runs each line as you write it, so `Session` was taken out on purpose. The tutorials, books and company code that use it are still out there.
+**TensorFlow** is Google’s library for training neural networks, and its two versions work in opposite ways. Version 1 writes a whole calculation down before it does any of it. Version 2 does each line as it comes, the way ordinary Python does.
 
-## TensorFlow 1 writes everything down, then runs it
+So if a program stops with `module 'tensorflow' has no attribute 'Session'`, it was written for version 1 and you’re running version 2. There’s a lot of code like that in books, tutorials and companies. You’ll learn to tell the two apart, get an old program going again, and choose what to use for something new.
 
-The old way still works if you ask for it by name, so you can watch it happen. This adds 2 and 3, and prints the total twice.
+## One banana, worked out twice
 
-```python file=slip.py mark=2
+Remember [the first neuron](/learn/deep-learning/single-neuron)? A banana got 7 for yellow and 2 for spots, and its score was 2 × 7 + 1 × 2 − 14 = 2. Here’s that sum in four lines, in both versions of <Term id="tensorflow">TensorFlow</Term>.
+
+<Drawing name="hero" />
+
+On the left, a line only gets noted down. On the right, it gets done.
+
+## Version 1 writes it down first
+
+The old way still works if you ask for it by name, so you can watch it happen.
+
+```python file=note.py mark=6,9
 import tensorflow.compat.v1 as tf
 tf.disable_v2_behavior()
 
-total = tf.constant(2) + tf.constant(3)
-print(total)
-print(tf.Session().run(total))
+yellow, spots = tf.constant(7), tf.constant(2)
+score = 2 * yellow + 1 * spots - 14
+print(score)
+
+with tf.Session() as sess:
+    print(sess.run(score))
 ```
 
 ```output
-Tensor("add:0", shape=(), dtype=int32)
-5
+Tensor("sub:0", shape=(), dtype=int32)
+2
 ```
 
-The first print has no 5 in it, because nothing has been added up yet. `total` is a note saying you’d like it to be. The 5 only turns up when a **Session** runs the note.
+The first print has no 2 in it, because nothing has been worked out yet. `score` is a note about how to get it. The 2 only turns up when a <Term id="session">Session</Term> runs the note.
 
-<Flow
-  label="Adding 2 and 3 in TensorFlow 1"
-  lanes={["Your program", "TensorFlow 1"]}
-  steps={[
-    { from: 0, to: 1, says: "There’ll be a 2" },
-    { from: 0, to: 1, says: "There’ll be a 3" },
-    { from: 0, to: 1, says: "Add them" },
-    { from: 1, to: 0, says: "Noted. Your slip: “add:0”" },
-    { from: 0, to: 1, says: "Session, run “add:0”" },
-    { from: 1, to: 0, says: "5" },
-  ]}
-  caption="Like ordering at a counter. You get a slip straight away, and the food only when somebody starts cooking."
-/>
+All those notes together are called a <Term id="graph">graph</Term>. You can leave places in it open, and fill them each time you run it.
 
-The list of steps it builds up is called a **graph**, and there were good reasons for it. With the whole calculation written down, TensorFlow could tidy it up, split it between machines, or send it to a phone that has no Python on it.
+<Drawing name="graph" />
 
-The price was that you couldn’t look at anything along the way. If a sum was wrong in the middle, you found out at `run`, a long way from the line that caused it.
+An open place is a `placeholder`, and `feed_dict` says what goes into it. There were good reasons for working like this. With the whole calculation in hand, TensorFlow could tidy it up, split it between machines, or send it to a phone that has no Python on it. The price was that you couldn’t look at a number on the way. If something came out wrong in the middle, you found out at `run`, far from the line that caused it.
 
-## TensorFlow 2 runs every line as you write it
+## Version 2 does each line at once
 
-In TensorFlow 2, `print(tf.constant(2) + tf.constant(3))` has a 5 in it. Each line runs as you write it, the way PyTorch always has. It’s called **eager execution**.
-
-Here’s one small program in both. It takes six eruptions of the geyser Old Faithful, how long each one lasted and how long people waited for the next, and finds the straight line that fits them best.
+Leave out the first two lines and the Session, import the ordinary `tensorflow`, and `print(score)` has a 2 in it. That’s called <Term id="eager-execution">eager execution</Term>, and PyTorch works the same way. Here’s that neuron learning from its eight bananas, in both.
 
 <CodeTabs>
 
-```python file=old.py mark=4-5,13-14,16
+```python file=old.py mark=4-5,17-18,20
 import tensorflow.compat.v1 as tf
 tf.disable_v2_behavior()
 
-lasted = tf.placeholder(tf.float32)
-wait = tf.placeholder(tf.float32)
-a = tf.Variable(0.0)
+x = tf.placeholder(tf.float32, [None, 2])
+ripe = tf.placeholder(tf.float32, [None])
+w = tf.Variable([0.0, 0.0])
 b = tf.Variable(0.0)
-loss = tf.reduce_mean((a * lasted + b - wait) ** 2)
-step = tf.train.AdamOptimizer(0.5).minimize(loss)
+score = tf.linalg.matvec(x, w) + b
+loss = tf.reduce_mean(tf.nn.sigmoid_cross_entropy_with_logits(
+    labels=ripe, logits=score))
+step = tf.train.GradientDescentOptimizer(0.1).minimize(loss)
 
-data = {lasted: [3.6, 1.8, 3.333, 2.283, 4.533, 2.883],
-        wait: [79, 54, 74, 62, 85, 55]}
+data = {x: [[7, 2], [3, 0], [4, 1], [10, 1],
+            [2, 0], [8, 3], [1, 0], [8, 0]],
+        ripe: [1, 0, 0, 1, 0, 1, 0, 1]}
+
 with tf.Session() as sess:
     sess.run(tf.global_variables_initializer())
     for _ in range(2000):
         sess.run(step, feed_dict=data)
-    print("a %.1f, b %.1f" % tuple(sess.run([a, b])))
+    (w1, w2), bias = sess.run([w, b])
+print(f"weights {w1:.2f} and {w2:.2f}, bias {bias:.2f}")
 ```
 
 ```output
-a 12.0, b 31.2
+weights 1.35 and 0.32, bias -7.37
 ```
 
-```python file=new.py mark=9-10
+```python file=new.py mark=9,11,16
 import tensorflow as tf
 
-lasted = tf.constant([3.6, 1.8, 3.333, 2.283, 4.533, 2.883])
-wait = tf.constant([79., 54., 74., 62., 85., 55.])
-a = tf.Variable(0.0)
+x = tf.constant([[7., 2], [3, 0], [4, 1], [10, 1],
+                 [2, 0], [8, 3], [1, 0], [8, 0]])
+ripe = tf.constant([1., 0, 0, 1, 0, 1, 0, 1])
+w = tf.Variable([0.0, 0.0])
 b = tf.Variable(0.0)
-adam = tf.keras.optimizers.Adam(0.5)
 
 @tf.function
 def step():
     with tf.GradientTape() as tape:
-        loss = tf.reduce_mean((a * lasted + b - wait) ** 2)
-    slopes = tape.gradient(loss, [a, b])
-    adam.apply_gradients(zip(slopes, [a, b]))
+        score = tf.linalg.matvec(x, w) + b
+        loss = tf.reduce_mean(
+            tf.nn.sigmoid_cross_entropy_with_logits(
+                labels=ripe, logits=score))
+    dw, db = tape.gradient(loss, [w, b])
+    w.assign_sub(0.1 * dw)
+    b.assign_sub(0.1 * db)
 
 for _ in range(2000):
     step()
-print("a %.1f, b %.1f" % (a.numpy(), b.numpy()))
+(w1, w2), bias = w.numpy(), b.numpy()
+print(f"weights {w1:.2f} and {w2:.2f}, bias {bias:.2f}")
 ```
 
 ```output
-a 12.0, b 31.2
+weights 1.35 and 0.32, bias -7.37
 ```
 
 </CodeTabs>
 
-Same six eruptions, same answer. In the old one, a `placeholder` is a gap in the graph, and `feed_dict` fills it on each run. In the new one, the numbers are just there, and `GradientTape` notes down the sums so that it can work out the gradients, which is [autograd](/learn/deep-learning/autograd)’s job in PyTorch.
+The answers are the same. (They aren’t the 2, 1 and −14 from the first lesson, but they sort those eight bananas just as well.) In the new one, `GradientTape` notes down the sums while they’re being done, so that it can work out the slopes. That’s the job of [autograd](/learn/deep-learning/autograd) in PyTorch.
 
-A few words are enough to date most programs you’ll come across.
+A few words are enough to tell which version you’re looking at.
 
 <DataTable
-  cols={["If you see", "Then it’s", "These days"]}
+  cols={["If you see", "Then it’s", "Today you’d"]}
   rows={[
-    ["tf.Session", "1", "Call the function"],
-    ["tf.placeholder", "1", "Pass the number in"],
-    ["feed_dict", "1", "Pass the number in"],
-    ["tf.contrib", "1", "Gone for good"],
-    ["tf.GradientTape", "2", "Still right"],
-    ["model.fit", "2, mostly", "Still right"],
+    ["tf.Session", "1", "just call the function"],
+    ["tf.placeholder, feed_dict", "1", "pass the number in"],
+    ["tf.layers", "1", "use Keras layers"],
+    ["tf.contrib", "1", "find another way: it’s gone"],
+    ["tf.GradientTape, @tf.function", "2", "write the same"],
+    ["model.fit", "either", "write the same"],
   ]}
-  caption="Keras existed before TensorFlow 2, so its code can be either. Look for a Session near it."
+  caption="Keras is older than TensorFlow 2, so its code can be either. Look for a Session near it."
 />
 
-## Get an old program running again
+## A graph again, for speed
 
-You’re handed an old program and it stops at `tf.Session`. Change the import to `tensorflow.compat.v1` and add `tf.disable_v2_behavior()`, as at the top of `old.py`. That’s two lines, and it’s often enough to get an answer out of it.
+The new program has `@tf.function` over its step. Take it off, and you get the same answer more slowly.
 
-It’s only one version up, so you’d expect a tool to do the rest. Google does supply one, `tf_upgrade_v2`, that rewrites an old file for you. But for Sessions and placeholders, all it does is put `tf.compat.v1` in front of the names. We ran it on our old program, and the result still stopped with an error until we switched the new behaviour off by hand. What you end up with is TensorFlow 1 in a TensorFlow 2 box, and that may be all you need.
+<Drawing name="times" />
 
-If the program mentions `tf.contrib`, stop. That part no longer exists, and no tool converts it. Don’t try to install the old version either: the last TensorFlow 1 came out in January 2021 and won’t go on any Python newer than 3.7. Look for the same model in a newer library, or rebuild it in Keras.
+(That’s on one busy processor core. The sums here are tiny, so nearly all of the 2.8 is Python asking for them one at a time. A big network gains much less.)
 
-## @tf.function brings the graph back for speed
+`@tf.function` runs your function once, writes down every step, and after that runs what it wrote. Making the recording is called <Term id="tracing">tracing</Term>. What comes out is a graph, as in version 1, only now you say where you want one.
 
-The new program has `@tf.function` over its step. Take it off and the program still works, slowly.
+<Drawing name="record" />
 
-<Bars
-  label="Time for one step of that program"
-  rows={[
-    { label: "TF 2, line by line", value: 37 },
-    { label: "TF 1", value: 1.8 },
-    { label: "TF 2, @tf.function", value: 1.4 },
-  ]}
-  unit=" ms"
-  caption="Our timings on two busy CPU cores. The sums here are tiny, so nearly all of the 37 is Python asking for them one at a time. A big network would gain much less."
-/>
+Keras does this for you inside `fit`, when it runs on TensorFlow. PyTorch’s `torch.compile` has the same idea.
 
-`@tf.function` watches your function run once, writes the steps down, and plays the recording after that. Making the recording is called **tracing**, and what it makes is a graph again, only now you choose when. Keras does it for you inside `fit`, and PyTorch has the same thing in `torch.compile`. It leaves one trap behind:
+## Getting an old program to run
 
-```python file=once.py mark=5
-import tensorflow as tf
+Change the import to `tensorflow.compat.v1` and add `tf.disable_v2_behavior()`, as in the first two lines of `old.py`.
 
-@tf.function
-def double(x):
-    print("reading the recipe")
-    return x * 2
+<Drawing name="old" />
 
-for n in [1.0, 2.0, 3.0]:
-    print(double(tf.constant(n)).numpy())
-```
+Google has a tool, `tf_upgrade_v2`, that puts the new names in for you. We ran it on a version 1 copy of our program. It reported no problems, and the result still stopped with an error, because the tool doesn’t switch the new behaviour off. You have to add that line yourself.
 
-```output
-reading the recipe
-2.0
-4.0
-6.0
-```
+If you then read “`dense` is not available with Keras 3”, the program uses `tf.layers`. Install the package `tf_keras` and set `TF_USE_LEGACY_KERAS=1` before you start it. And if there’s `tf.contrib` in it, build the model again in something newer. The last TensorFlow 1 came out in January 2021, and won’t install on any Python after 3.7.
 
-Three calls, one “reading the recipe”. Plain Python inside the function only runs while it’s being recorded. TensorFlow makes a new recording if the input changes shape or type, and for every new plain Python number, which is why we passed `tf.constant(n)` and not `n`.
-
-It’s harmless when it’s a `print`. When it’s Python’s `random.random()`, the number gets picked once, during the recording, and you get that same number on every call after. Use `tf.random.uniform`, because then the picking itself gets written down.
-
-## Choose between TensorFlow and PyTorch for new work
-
-This is how TensorFlow got to where it is now.
+## What to use now
 
 <Timeline
   label="Eleven years of TensorFlow"
   rows={[
     { when: "9 Nov 2015", what: "Google gives TensorFlow away. Write it down first, run it later." },
-    { when: "30 Sep 2019", what: "TensorFlow 2.0. Lines run as you write them, and Keras is the normal way in." },
-    { when: "30 Jan 2020", what: "OpenAI makes PyTorch its standard. In one kind of work, it says, trying a new idea had gone from weeks to days." },
-    { when: "27 Nov 2023", what: "Keras 3. The same code can run on TensorFlow, PyTorch or JAX, another Google library." },
-    { when: "9 Dec 2026", what: "TensorFlow 2.22. Google repeats that it’s only fixing bugs and keeping up with new versions of Python and the like." },
+    { when: "30 Sep 2019", what: "TensorFlow 2.0. Lines run as they come, and Keras is the normal way in." },
+    { when: "Mar 2024", what: "TensorFlow 2.16 switches to Keras 3, which also runs on PyTorch and JAX." },
+    { when: "9 Dec 2026", what: "TensorFlow 2.22. Google goes on mending serious bugs and security holes, and adds nothing big." },
   ]}
-  caption="On that last date, Google also said where to go for new work in generative AI: Keras 3, JAX, or PyTorch on its own chips."
+  caption="For new work in generative AI, that last announcement points to Keras 3, JAX, and PyTorch on Google’s own chips."
 />
 
-For something new, especially anything with a language model in it, start in PyTorch or Keras 3. TensorFlow is what you’ll find already running: in products built when it was the obvious choice, and on phones, through a part of it that’s now called LiteRT. Google says it’ll stay safe and stable for them, and plenty of jobs still use it, which is why this part of the course does too.
+For something new, start in PyTorch, or in Keras 3 if you like its short programs. TensorFlow is what you’ll find already running, in products built when it was the obvious choice. It’s on many phones too, through a part that’s now a project of its own, LiteRT. Somebody has to look after all that, so it pays to be able to read it.
 
-Neither version chooses the settings for you. In `new.py`, the 0.5 inside `Adam` and the 2,000 steps were ours, and the program would have run without complaint on worse ones. Every network has settings like that, and the only sure way to find out if one is good is to train with it.
+Two things you’ll meet there. `tf.data` is TensorFlow’s own way to load, shuffle and batch examples, the job that [a DataLoader](/learn/deep-learning/feeding-data) does in PyTorch. And on Windows, versions after 2.10 don’t use the graphics card. They run without a word on the processor, unless you install them inside WSL2, the Linux that comes with Windows.
+
+## Where it goes wrong
+
+Plain Python inside a `@tf.function` runs only while it’s being recorded. A `print` appears once, however often you call the function. Python’s `random.random()` is worse. It picks a number during the recording, and you get that same number every time. (TensorFlow now warns you about it.) Use `tf.random.uniform`, and the picking itself is recorded.
+
+The other trap makes a program slower. Hand the function plain numbers, and it makes a new recording for each one it hasn’t seen.
+
+<Drawing name="again" />
+
+So wrap numbers that change in `tf.constant`. A new shape or type needs a new recording as well.
+
+So far, everything a network needed came in at once: both marks for a banana, all four measurements of a penguin. A sentence comes one word at a time. How does a network keep the beginning in mind until it gets to the end?
+
+## Your turn
+
+<Try>
+You open three files. The first has `sess.run(y, feed_dict={x: 3})` in it, the second `tape.gradient(loss, w)`, and the third only `model.fit(x, y)`. Which version is each of them for?
+
+<Answer>
+The first is **version 1**, because of the Session and `feed_dict`. The second is **version 2**, because of the tape. The third **could be either**. Look for a Session or a `placeholder` elsewhere in the file.
+</Answer>
+</Try>
+
+<Try>
+A `@tf.function` has `print("hello")` in it. You call it with `tf.constant(1)`, `tf.constant(2)` and `tf.constant(3)`. How many times do you see “hello”? And if you call it with plain 1, 2, 3 and 2?
+
+<Answer>
+With `tf.constant` **once**, during the one recording. With plain numbers **three times**: 1, 2 and 3 each get a recording, and the second 2 uses the one that’s there.
+</Answer>
+</Try>
+
+<Try>
+`@tf.function` saved our program 2.4 milliseconds a step, 2.8 down to 0.4. How long is that over 2,000 steps? Suppose it saved the same 2.4 milliseconds on a big network that needs 240 milliseconds for the sums of one step. Is it worth it there?
+
+<Answer>
+2,000 × 2.4 = 4,800 milliseconds, so **4.8 seconds** out of 5.6. On the big network it’s 2.4 out of 242.4, about **1%**. The time Python takes to ask stays about the same, and the sums get bigger.
+</Answer>
+</Try>

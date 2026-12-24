@@ -1,0 +1,218 @@
+export const meta = {
+  slug: "autoencoders",
+  title: "Autoencoders",
+  line: "A network that squeezes something into a few numbers and builds it up again.",
+  picture: "You describe a face to a friend in ten words. They draw it, and it comes out much the same, apart from an earring and a mole.",
+  words: ["bottleneck", "latent-space", "autoencoder", "mean-squared-error", "dimensionality-reduction", "anomaly-detection"],
+  seo: "Autoencoders explained: encoder, decoder, latent space",
+  description: "Squeeze a picture of 64 numbers into 8 and build it up again. What gets lost, how it compares with PCA, and how a bad copy gives away something strange.",
+  question: "What is an autoencoder?",
+  answer:
+    "An autoencoder is a neural network in two halves. The encoder squeezes something, such as a picture, into a few numbers, and the decoder builds it up again from those. It’s trained to make the copy match the original, so it needs no labels, and to do well it has to find out what its examples have in common.",
+  learn: [
+    "say what each half of an autoencoder does, and train one",
+    "choose between an autoencoder and PCA, and measure what gets lost",
+    "use a bad copy to spot something that doesn’t belong",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sky", title: "Autoencoders", kicker: "squeeze it, then redraw it" },
+};
+
+An **autoencoder** is a network that squeezes something into a few numbers and then builds it up again from those. It’s marked on how close the copy comes to what went in.
+
+So it needs no labels: the picture is both the question and the answer. Many image generators use an autoencoder to shrink the pictures they work on. Factories use them to notice a part that looks odd. And if you squeeze down to two numbers, you get a map of your whole collection.
+
+## A face over the phone
+
+You have a photo of somebody your friend has never met. You ring your friend, say ten words, and your friend draws the face.
+
+<Drawing name="hero" />
+
+The earring and the mole are gone, because you had no words left for them. But look at what came across without a word: two eyes side by side, a nose between them, a chin. Your friend knows what faces are like, and so do you. You only had to say what makes this one different.
+
+You’d get better at it with practice. Describe, draw, compare the two, and next time you both do it a little differently. After a thousand faces you’d have a code of your own, and nobody would have told you which words to use.
+
+## Why a few numbers can be enough
+
+Do the same with numbers. Here’s a tiny picture, four squares in a row. Each square has a number for its ink, from 0 for white to 16 for black. In our made-up pictures the first two squares always match, and so do the last two. So you send two numbers, the average of each pair, and the other side writes each of them down twice.
+
+<Drawing name="squares" />
+
+The first two strips lose nothing, though only half the numbers were sent. That works because these pictures have a habit. The third strip doesn’t have it. Its 16 and 0 were sent as 8, and they come back as 8 and 8.
+
+Real pictures have habits too. Ink sits next to ink, and corners are mostly empty. It’s hard to write those down as rules, so let a network find them.
+
+## Sixty-four numbers through a gap of eight
+
+scikit-learn comes with 1,797 small pictures of handwritten digits. Each is 8 squares by 8, with ink from 0 to 16. Here’s one of them.
+
+<Grid
+  label="One picture is 64 numbers"
+  grids={[
+    { rows: [[0, 0, 11, 16, 15, 3, 0, 0], [0, 5, 16, 12, 11, 13, 0, 0], [0, 3, 13, 1, 5, 15, 0, 0], [0, 0, 0, 0, 12, 11, 0, 0], [0, 0, 0, 1, 16, 7, 0, 0], [0, 0, 0, 10, 15, 0, 0, 0], [0, 0, 12, 16, 16, 11, 1, 0], [0, 0, 13, 13, 8, 13, 16, 8]], as: "heat", range: [0, 16] },
+  ]}
+  caption="It’s a 2. Look for the curve at the top and the foot at the bottom."
+/>
+
+The network has a narrow place in the middle.
+
+<Drawing name="net" />
+
+The **encoder** is you with the photo: it turns 64 numbers into 8. The **decoder** is your friend: it gets the 8 and draws 64. Each half is [two layers with a bend between them](/learn/deep-learning/layer-of-neurons). The narrow place is the <Term id="bottleneck">bottleneck</Term>. All the short lists that could pass through it make up the <Term id="latent-space">latent space</Term>. (Latent means hidden.) Nobody decides what each of the 8 numbers should stand for, and often you can’t tell.
+
+You train an <Term id="autoencoder">autoencoder</Term> like any other network, except that the right answer is the input itself. The loss is the <Term id="mean-squared-error">mean squared error</Term> between the picture and its copy. For the third strip above, the misses are 8, −8, 0 and 0. Their squares add up to 128, and 128 ÷ 4 = 32.
+
+<Formula
+  tex="\text{loss} = \text{mean of } \left(x - \class{k2}{d}(\class{k1}{e(x)})\right)^2"
+  keys={["The encoder turns the picture x into a few numbers.", "The decoder turns those back into a picture. Take that away from x, square by square."]}
+/>
+
+```python file=squeeze.py mark=20
+import torch
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+from torch import nn
+
+ink = torch.tensor(load_digits().data, dtype=torch.float32) / 16
+seen, hidden = train_test_split(
+    ink, test_size=297, random_state=0)
+
+def train(size, pictures):
+    torch.manual_seed(0)
+    network = nn.Sequential(
+        nn.Linear(64, 128), nn.ReLU(), nn.Linear(128, size),
+        # the gap: above it the encoder, below it the decoder
+        nn.Linear(size, 128), nn.ReLU(), nn.Linear(128, 64))
+    adam = torch.optim.Adam(network.parameters(), lr=0.002)
+    for lap in range(60):
+        for some in torch.randperm(len(pictures)).split(50):
+            x = pictures[some]
+            loss = ((network(x) - x) ** 2).mean()
+            adam.zero_grad()
+            loss.backward()
+            adam.step()
+    return network
+```
+
+In the marked line, x is both what goes in and what should come out. The ink is divided by 16, so it runs from 0 to 1. We train on 1,500 pictures and keep 297 hidden.
+
+## What gets lost
+
+Here are six of the hidden pictures, squeezed into 32, 8 and 2 numbers, and drawn again.
+
+<Photos
+  label="Squeezed, and drawn again"
+  items={[
+    { src: "/lessons/autoencoders-before.webp", alt: "Six handwritten digits in tiny grey squares: 2, 8, 6 in one row and 7, 1, 9 under it", w: 360, h: 250, note: "the pictures" },
+    { src: "/lessons/autoencoders-32.webp", alt: "The same six digits, almost unchanged", w: 360, h: 250, note: "from 32 numbers" },
+    { src: "/lessons/autoencoders-8.webp", alt: "The same six digits, a little softer, all still easy to read", w: 360, h: 250, note: "from 8 numbers" },
+    { src: "/lessons/autoencoders-2.webp", alt: "The 2, the 6 and the 7 can be read. The 8, the 1 and the 9 are grey and smudged", w: 360, h: 250, note: "from 2 numbers" },
+  ]}
+  caption="With 8 numbers, an eighth of what went in, every digit can still be read."
+  credit="Digits: E. Alpaydin and C. Kaynak, UCI Machine Learning Repository, CC BY 4.0"
+/>
+
+With 2 numbers, the 8 is a grey smudge. The loss squares every miss, so when the decoder isn’t sure whether a square is black or white, grey is the cheapest answer. That’s why autoencoders blur.
+
+You know an older kind of <Term id="dimensionality-reduction">dimensionality reduction</Term>: [principal components](/learn/maths/principal-components), or PCA. Let the two compete on the hidden pictures.
+
+```python file=compete.py after=squeeze.py mark=11
+from sklearn.decomposition import PCA
+
+def miss(copy):                          # on the scale of 0 to 16
+    return 16 * ((copy - hidden) ** 2).mean().sqrt().item()
+
+print(f"the average picture: {miss(seen.mean(dim=0)):.1f}")
+for size in [2, 8, 32]:
+    network = train(size, seen)
+    pca = PCA(size).fit(seen)
+    with torch.no_grad():
+        ours = miss(network(hidden))
+    theirs = pca.inverse_transform(pca.transform(hidden))
+    theirs = miss(torch.tensor(theirs))
+    print(f"{size} numbers: ours {ours:.1f}, PCA {theirs:.1f}")
+```
+
+```output
+the average picture: 4.4
+2 numbers: ours 3.0, PCA 3.7
+8 numbers: ours 1.8, PCA 2.5
+32 numbers: ours 0.8, PCA 0.8
+```
+
+This prints a typical miss for one square, on the scale of 0 to 16. (It’s the square root of the average squared miss.) If you drew the same average picture every time, you’d be out by 4.4.
+
+<Drawing name="gap" />
+
+If you take the bends out of an autoencoder, the best it can do is exactly what PCA does. The bends help most when the gap is narrow. With 32 numbers they draw level, and PCA is quicker and gives the same answer every time. So try it first.
+
+## A map of digits
+
+If the gap is two numbers wide, you can use them as a place on a sheet of paper. Here are 86 of the hidden digits, each where the encoder put it.
+
+<Drawing name="map" />
+
+Nobody told the network which digit is which. The 0s, the 6s and the 7s still ended up together, because they look alike. The 1s are in several places, since people write them in several ways. In the crowded middle, 5s, 8s and 9s are mixed up, and that’s where the copies come out grey.
+
+## Something it has never seen
+
+Now describe a bicycle to your friend, who has only ever drawn faces. We took every 2 out of the 1,500 pictures and trained the network again, with a gap of 8. Then we gave it three 2s.
+
+<Photos
+  label="A network that has never seen a 2"
+  items={[
+    { src: "/lessons/autoencoders-twos.webp", alt: "Three handwritten 2s in tiny grey squares", w: 360, h: 140, note: "what it was given" },
+    { src: "/lessons/autoencoders-twos-again.webp", alt: "Three grey, smudged shapes. The first two look like 3s", w: 360, h: 140, note: "what it drew" },
+  ]}
+  caption="It did its best with what it knows, and that’s mostly a 3."
+/>
+
+A bad copy is useful, because you can measure it. Here’s the typical miss of all 28 hidden twos. Next to them are 28 of the 269 familiar digits, evenly spaced from the best copy to the worst.
+
+<Drawing name="alarm" />
+
+Put the line at 2.7, where 1 in 20 of the familiar digits would set off the alarm. It catches 27 of the 28 twos. That’s <Term id="anomaly-detection">anomaly detection</Term>, and nobody had to show it an example of what it was looking for. We did the same for each digit in turn. If you pick one picture of the missing digit and one familiar one, the missing one has the bigger miss 97 times in 100. (That’s the [area under the ROC curve](/learn/machine-learning/roc-curves), 0.97.)
+
+## Where AI uses it
+
+A colour picture of 1,024 squares by 1,024 has three numbers for each square, over three million in all, and that’s slow to work with. So many image generators first train an autoencoder, make their picture in its latent space, and let the decoder draw it at the end. Speech and music are often squeezed in the same way before a model learns to make them.
+
+A **sparse autoencoder** goes the other way: more numbers in the middle than at the ends, but only a few may be on at once. Trained on what goes on inside a language model, it finds numbers that come on for one subject, such as a city.
+
+## Where it goes wrong
+
+If the gap is too wide, the network learns very little. It can pass everything through, so it doesn’t have to find out what digits are like. It’s a worse alarm, too. With 32 numbers in the gap, the 97 in 100 drops to 85, because it copies even a digit it has never met quite well.
+
+A small miss doesn’t mean that nothing important is lost. That mole would be a few squares out of thousands, and leaving it out costs next to nothing. If a small mark is what you’re after, such as a scratch on a lens, the average will hide it. So look at the worst squares as well.
+
+You can turn a picture into two numbers now, and two numbers back into a picture. So what happens if you make up two numbers that never belonged to a picture, and ask the decoder to draw those?
+
+## Your turn
+
+<Try>
+Send the strips 12, 12, 2, 2 and 10, 4, 6, 6 the way we did above. What goes through the gap, what comes back, and what’s the loss of each?
+
+<Answer>
+The first is sent as 12 and 2 and comes back the same, so its loss is **0**. The second is sent as 7 and 6 and comes back as 7, 7, 6, 6. The misses are 3, −3, 0 and 0, so the loss is (9 + 9) ÷ 4 = **4.5**.
+</Answer>
+</Try>
+
+<Try>
+How many weights and biases does the network in the code have with a gap of 8? Which layer has the most?
+
+<Answer>
+The four layers have 64 × 128 + 128 = 8,320, then 128 × 8 + 8 = 1,032, then 8 × 128 + 128 = 1,152, then 128 × 64 + 64 = 8,256. Together that’s **18,760**. The **first** has the most. The narrow place is cheap.
+</Answer>
+</Try>
+
+<Try>
+Somebody wants an alarm for cracked cups. They widen the gap from 8 numbers to 64, as many as each picture has, and the loss on good cups falls to almost nothing. They’re delighted. What do you tell them, and what should they measure?
+
+<Answer>
+With 64 numbers it can **pass every picture straight through**, cracked or not, so a crack may leave no mark on the loss. A low loss was never the goal. They should measure how far apart the misses of **good and cracked cups** are, on cups the network hasn’t seen, and choose the gap that keeps them furthest apart.
+</Answer>
+</Try>

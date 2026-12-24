@@ -1,0 +1,169 @@
+export const meta = {
+  slug: "skip-connections",
+  title: "Skip connections",
+  line: "A path that carries the numbers past a layer, so that the layer only has to add to them.",
+  picture: "A letter goes from desk to desk. When every desk copies it out, more and more words are wrong. When they write in the margin, it stays as it was.",
+  words: ["skip-connection", "vanishing-gradient", "resnet", "transformer-block", "concatenate"],
+  seo: "Skip connections (residual connections) explained",
+  description: "Why adding layers can make a network worse, how one plus sign cures it, measured with up to 60 layers, and where ResNets and transformers use it.",
+  question: "What is a skip connection in a neural network?",
+  answer:
+    "A skip connection adds a layer’s input to its output, so the layer only has to work out a change. If it has nothing to add, the numbers pass through untouched, and on the way back the slopes always have one path that nothing shrinks. That’s what makes networks with dozens of layers trainable.",
+  learn: [
+    "say why a very deep network without skips can get worse",
+    "write a layer that adds its change to what came in",
+    "work out what’s left of a slope with skips and without",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "sky", title: "Skip connections", kicker: "write it in the margin" },
+};
+
+A **skip connection** carries what goes into a layer past that layer, and adds it to what comes out. The layer doesn’t have to pass everything on. It only has to work out what should change.
+
+It’s one plus sign in the code. Without it, the networks with fifty or a hundred layers that recognise photos and write text would hardly learn anything.
+
+<Drawing name="hero" />
+
+## Copying a letter out
+
+A letter of 100 words goes past ten desks in an office, and somebody at each desk is meant to improve it. At first they each copy it out by hand, with their changes. But anybody who copies gets a word in ten wrong. (We made that up, and they aren’t very careful.) After the first desk 90 words are right, after the second 81, and after the tenth 35.
+
+Then somebody has a better idea. Send the letter round itself, and let everybody write their changes in the margin. Now all 100 words arrive as they were written, with ten notes beside them. And whoever has nothing to say writes nothing, and does no harm.
+
+A plain layer copies the letter out. Whatever it passes on, it has worked out anew, so anything it doesn’t manage to pass on is lost for good.
+
+## Deeper and worse
+
+You’d expect a deep network to be at least as good as a shallow one, because the extra layers could simply pass on what they get. Try it on the digits. We trained networks with 2, 10, 30 and 60 layers of 64 neurons, five of each, with [He’s start](/learn/deep-learning/starting-weights). For the deeper ones we tried three learning rates and kept the best.
+
+<Drawing name="deep" />
+
+Look at the red line first. (The green one is what you get with the cure, which comes next.) Two layers get 97 out of 100, ten get 96, thirty 93, and sixty only 74. It isn’t overfitting. Even on the digits that they trained on, the networks with 60 layers got 82, where the small ones got 100. So the extra layers don’t manage the one thing they’d need to, which is to pass on what they’re given.
+
+## Add to what came in
+
+A skip connection makes doing nothing the easy part. The numbers go into the layer, and they also go round it.
+
+<Drawing name="plus" />
+
+What came in was 3, 1, 2. The layer says 0, 1, −1, which is only the change, and 3, 2, 1 goes on. If a layer has nothing to add, it says 0, 0, 0, and what came in goes on untouched.
+
+<Formula
+  tex="y = \class{k1}{x} + \class{k2}{f(x)}"
+  keys={["What came in, carried round the layer.", "What the layer works out: only the change."]}
+/>
+
+That’s a <Term id="skip-connection">skip connection</Term>. Many people say **residual connection**, because the layer only works out the rest, what’s still missing. In PyTorch it’s one line.
+
+```python file=skip.py mark=19
+import torch
+from sklearn.datasets import load_digits
+from torch import nn
+from torch.nn.functional import cross_entropy
+
+torch.set_num_threads(1)
+digits = load_digits()
+x = torch.tensor(digits.data / 16).float()
+y = torch.tensor(digits.target)
+
+class Layer(nn.Module):
+    def __init__(self, skip):
+        super().__init__()
+        self.skip = skip
+        self.norm = nn.RMSNorm(64)
+        self.linear = nn.Linear(64, 64)
+    def forward(self, x):
+        change = torch.relu(self.linear(self.norm(x)))
+        return x + change if self.skip else change
+```
+
+```python file=deep.py after=skip.py
+for skip in [False, True]:
+    torch.manual_seed(0)
+    layers = [Layer(skip) for _ in range(30)]
+    model = nn.Sequential(*layers, nn.RMSNorm(64), nn.Linear(64, 10))
+    adam = torch.optim.AdamW(model.parameters(), lr=0.001)
+    for step in range(500):
+        some = torch.randint(1300, (64,))
+        loss = cross_entropy(model(x[some]), y[some])
+        adam.zero_grad()
+        loss.backward()
+        adam.step()
+    right = (model(x[1300:]).argmax(1) == y[1300:]).float().mean()
+    print(f"30 layers, skips {skip}: {right:.0%} right")
+```
+
+```output
+30 layers, skips False: 10% right
+30 layers, skips True: 92% right
+```
+
+It learns from the first 1,300 digits and is tested on the last 497. (Without skips it does even worse than ours did. It uses PyTorch’s own starting weights, which are [too small for this depth](/learn/deep-learning/starting-weights).)
+
+## The way back
+
+Training sends a correction back through every layer, and [the slopes multiply](/learn/maths/chain-rule). Say that each of three layers has a slope of 0.1. Then a thousandth is left at the front.
+
+<Drawing name="ways" />
+
+With a skip there are two ways through each layer, one with a slope of 0.1 and one with a slope of 1. Two ways through get added, so the layer as a whole has 1.1, and three of them have 1.1 × 1.1 × 1.1 = 1.33. Whatever the layers do, there’s always one way straight through on which nothing shrinks. That’s the cure for the <Term id="vanishing-gradient">vanishing gradient</Term>.
+
+In our own networks the slopes didn’t fade, because we’d given them a level start. They got muddled. We took 128 pictures, changed each a tiny bit, and looked at the slopes that came back to the front. Without skips, at 60 layers, the slopes for a picture and its near twin [pointed the same way](/learn/maths/cosine-similarity) by only 0.61, where 1 is exactly the same. With skips it was 0.98. If two pictures that you can’t tell apart ask for different changes, the first layers have little to go on.
+
+## Where the norm goes
+
+A skip by itself brings a new trouble. If a layer adds something about as loud as what it heard, the total grows at every layer, and [a line that grows](/learn/deep-learning/starting-weights) ends badly. With skips and no norm, the first loss of our 30-layer networks was around 8 million on average, where 2.3 would be right. So [set the volume](/learn/deep-learning/normalization) on what goes into each layer. Then every layer adds about the same amount, however long the line is.
+
+It matters where you do that.
+
+<Drawing name="where" />
+
+In front of the layer, the norm sits on the branch, and the main line runs straight through from the first layer to the last. Behind the plus, it sits on the main line, and everything has to pass through all of them. In the letter’s case, that’s a clerk at every desk who copies the whole thing out again.
+
+<Drawing name="sixty" />
+
+Each of these got the best of three learning rates. At this depth, either of the two by itself makes things worse, and with the norm behind the plus nothing is gained. With both, and the norm in front, 60 layers train as easily as 2. (BERT has the norm behind, with 12 or 24 blocks, and it was trained with a long [warm-up](/learn/deep-learning/learning-rate).)
+
+## Where AI uses it
+
+<Term id="resnet">ResNets</Term> made skips popular for photos, with up to 152 layers, and nearly every deep network since has them. A transformer, the design behind nearly every language model, is a stack of <Term id="transformer-block">blocks</Term>, and [each one adds to its input twice](/learn/nlp/transformer-block). So a word’s numbers are a running total from the first block to the last, and every block writes in the margin.
+
+Some networks don’t add. They put what came in beside what comes out, which is to <Term id="concatenate">concatenate</Term> them. That loses nothing either, but the layers get wider and wider.
+
+## Where it goes wrong
+
+You can only add two lists of the same length. If a layer turns 64 numbers into 128, PyTorch says “The size of tensor a (64) must match the size of tensor b (128) at non-singleton dimension 1”. The usual cure is a plain `nn.Linear(64, 128)` on the skip itself. Use it only where the size changes. Put one on every skip, and you’re back to copying the letter out.
+
+And skips make depth possible, not useful. On our digits, 60 layers with skips got 98, and 2 layers got 97. There isn’t much in an 8 by 8 picture that needs sixty desks.
+
+You have what it takes now to train one deep network well. Train five of them, and they’ll give you five slightly different answers. Which do you believe?
+
+## Your turn
+
+<Try>
+What came in is 4, 0, 2, and the layer says −1, 2, 0. What goes on? And what does the layer have to say if nothing should change?
+
+<Answer>
+4 − 1, 0 + 2 and 2 + 0, so **3, 2, 2**. To change nothing it says **0, 0, 0**.
+</Answer>
+</Try>
+
+<Try>
+A letter goes past five desks, and each copies it out with one word in ten wrong. How many of 100 words are right at the end? And if it goes round with notes in the margin?
+
+<Answer>
+100 × 0.9 × 0.9 × 0.9 × 0.9 × 0.9 = **59**. With notes in the margin it’s **100**, because nobody copies anything.
+</Answer>
+</Try>
+
+<Try>
+Four layers in a row each have a slope of 0.5. What’s left of a correction of 1 after all four, without skips and with a skip round each? What if one of the layers has a slope of 0?
+
+<Answer>
+Without skips it’s 0.5 × 0.5 × 0.5 × 0.5 = **0.0625**. With skips each layer has 1.5, which makes **5.06**. A slope of 0 leaves **nothing** without skips. With them that layer counts as 1, so 1.5 × 1.5 × 1.5 = **3.38** is left.
+</Answer>
+</Try>

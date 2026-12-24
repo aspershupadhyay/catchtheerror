@@ -1,0 +1,196 @@
+export const meta = {
+  slug: "lstms",
+  title: "LSTMs",
+  line: "A recurrent network that decides what to keep, what to write down and what to say.",
+  picture: "The same sentence with rules for the notepad. At “keys” it writes an 8, keeps it through three more words, and reads it out at the end.",
+  words: ["lstm", "sigmoid", "gate", "forget-gate", "cell-state", "hidden-state", "gru"],
+  seo: "LSTM explained simply: gates, cell state and GRU",
+  description: "A notepad with rules: keep, write, read aloud. Work an LSTM out by hand, measure how far back it remembers next to a plain RNN, and meet the GRU.",
+  question: "What does an LSTM do that a plain recurrent network can’t?",
+  answer:
+    "It keeps a second list of numbers, the cell state, that is only changed on purpose. Three gates, each a number between 0 and 1 that the network works out for itself, decide what to keep, what to add and what to pass on. With the keep gate near 1, a value and its gradient can cross many steps without fading.",
+  learn: [
+    "work out an LSTM’s memory by hand from its gates",
+    "say why it remembers for longer than a plain RNN",
+    "choose between an RNN, an LSTM and a GRU",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sage", title: "LSTMs", kicker: "a notepad with rules" },
+};
+
+An **LSTM** is a recurrent network with rules for its notepad. At every step it decides what to keep, what to write down and what to read out. The letters are short for long short-term memory.
+
+[A plain recurrent network](/learn/deep-learning/recurrent-networks) changes its whole note at every word, so whatever it read first soon fades. The LSTM was built to stop that. For years, most programs that recognised speech or translated text ran on it, and nearly every large model still uses the trick in the middle of it.
+
+## A notepad with rules
+
+You’re back at the keyhole, reading “The keys you lost yesterday” one word at a time. At the end you have to say “is” or “are”. “Keys” is worth 8, “key” is worth −8, and the other words 0. Last time you halved your note at every word, whether that made sense or not.
+
+This time you keep a *memory*, and you ask three questions at each word. Do I keep what’s there? Do I write the new number down? Do I read it out now? The answer is 1 for yes and 0 for no.
+
+<Drawing name="hero" />
+
+At “keys” you wipe the page and write 8. At “you”, “lost” and “yesterday” you keep it and write nothing. Now the sentence has reached the gap, so you read it out: 8, above 0, “are”. Three words later it’s still an 8, and it would be after thirty.
+
+```python file=gates.py mark=9
+sentence = "The keys you lost yesterday".split()
+number = {"keys": 8, "key": -8}      # every other word is 0
+keep = [1, 0, 1, 1, 1]
+write = [0, 1, 0, 0, 0]
+read = [0, 0, 0, 0, 1]
+
+memory = 0
+for word, k, w, r in zip(sentence, keep, write, read):
+    memory = k * memory + w * number.get(word, 0)
+    print(f"{word}: memory {memory}, note {r * memory}")
+```
+
+```output
+The: memory 0, note 0
+keys: memory 8, note 0
+you: memory 8, note 0
+lost: memory 8, note 0
+yesterday: memory 8, note 8
+```
+
+The sentence goes on: “… are here. The door”. Now it’s about one door, and the keys don’t matter any more.
+
+<Drawing name="on" />
+
+At “door” you wipe the 8 and write −8. The old way couldn’t do both. Either everything fades, or everything stays for ever.
+
+## Who answers the questions
+
+We answered them for you. In a real <Term id="lstm">LSTM</Term> the network does. Each question is a small layer of neurons that looks at the new word and at the note from the step before, and ends in <Term id="sigmoid">a sigmoid</Term>. So the answer is a number between 0 and 1. That’s a <Term id="gate">gate</Term>, and there’s one for every number in the memory. [You’ve seen one](/learn/maths/hadamard-product): a list of sliders, multiplied number by number.
+
+<Drawing name="inside" />
+
+<Formula
+  tex="c_t = \class{k1}{f_t \odot c_{t-1}} + \class{k2}{i_t \odot \tilde{c}_t}"
+  keys={["What’s kept: the old memory, c, times the keep gate, f. In the hero it’s 1 × 8.", "What’s written: what the new word says, times the write gate, i. For “keys” it’s 1 × 8."]}
+/>
+
+In books, the keep gate is called the <Term id="forget-gate">forget gate</Term>, which is confusing, because at 1 it forgets nothing. The other two are the input gate and the output gate. The memory is the <Term id="cell-state">cell state</Term>. What’s read out is the note, and it’s still called the <Term id="hidden-state">hidden state</Term>: the rest of the network only ever sees that.
+
+## Why it lasts
+
+Look at the thick line again. On its way through a step, the memory meets one multiplication and one addition. There’s no matrix and no bend. So on [the way back](/learn/maths/chain-rule), a correction that travels along that line is only multiplied by the keep gate, step after step.
+
+With a gate of ½, 0.1% is left after ten steps. With 0.9 it’s 35%, with 0.99 it’s 90%, and with 1 it’s all of it. The network can set the gate for each number and each word, so it can hold on to one thing and let go of another. [Skip connections](/learn/deep-learning/skip-connections) have the same idea at heart: let the old value through, and add to it.
+
+## Say the first letter again
+
+How much does that buy you? We made up a game that’s nothing but memory. The network reads a row of random letters, eight different ones, and at the end it has to repeat the first.
+
+<Drawing name="task" />
+
+Guessing gets one in eight, 12.5%. We gave each network up to 1,500 steps of practice, with more and more letters in between.
+
+<LineChart
+  label="How often it repeats the first letter"
+  series={[
+    { name: "LSTM, keep gates start open", data: [[5, 100], [10, 100], [20, 100], [30, 100], [40, 100]] },
+    { name: "plain recurrent network", data: [[5, 100], [10, 81], [20, 63], [30, 57], [40, 61]] },
+    { name: "LSTM as PyTorch makes it", data: [[5, 100], [10, 100], [20, 12], [30, 13], [40, 13]] },
+  ]}
+  x="letters in between"
+  y="% right"
+  from={0}
+  to={100}
+  caption="A note of 64 numbers each, and the average of three random starts."
+/>
+
+Look at the lowest line first. An LSTM straight out of the box does no better than guessing from 20 letters on, worse than the plain network. The one at the top is the same LSTM with one setting changed.
+
+PyTorch starts the keep gate’s bias near 0, so every gate begins half open. After 20 letters a millionth of the first one is left, and hardly any correction finds its way back either. So the network never learns that it should have opened the gate. Start the bias at 3, and the gate begins at 95%. Then the memory lasts from the first step on, and the network only has to learn what to wipe.
+
+```python file=again.py mark=15
+import torch
+from torch import nn
+torch.set_num_threads(1)      # quicker, for sums this small
+
+def rows(many, between):
+    x = torch.randint(8, (many, between + 2))
+    x[:, -1] = 8                      # 8 means "?"
+    return x, x[:, 0]
+
+def right(bias):
+    torch.manual_seed(0)
+    letter, score = nn.Embedding(9, 16), nn.Linear(64, 8)
+    lstm = nn.LSTM(16, 64, batch_first=True)
+    with torch.no_grad():
+        lstm.bias_ih_l0[64:128] = bias          # the keep gate
+    parts = nn.ModuleList([letter, lstm, score])
+    adam = torch.optim.AdamW(parts.parameters(), lr=0.01)
+    for step in range(301):
+        x, first = rows(64 if step < 300 else 1000, between=30)
+        guess = score(lstm(letter(x))[0][:, -1])
+        adam.zero_grad()
+        nn.functional.cross_entropy(guess, first).backward()
+        adam.step()
+    return (guess.argmax(1) == first).float().mean().item()
+
+print(f"gate half open: {right(0):.0%}, wide open: {right(3):.0%}")
+```
+
+```output
+gate half open: 14%, wide open: 100%
+```
+
+That’s with 30 letters in between. (An LSTM’s bias is one long list in four parts, and the keep gate has the second.) At 80 letters, even this one managed it from only one start in three.
+
+## A simpler relative
+
+The <Term id="gru">GRU</Term> does with two gates what the LSTM does with three. It has no separate memory, only the note, and one gate settles two questions. If it keeps 0.9 of the old, it writes 0.1 of the new. (The other gate says how much of the old note to look at when it works out the new one.) So it’s [a moving average](/learn/deep-learning/moving-averages) whose beta the network sets afresh at every word.
+
+In the letter game it was perfect up to 20 letters in between. At 30 it got 71%, and at 40 only 21%.
+
+Every gate is a layer with weights of its own. This is what they cost and what they brought on the dinosaur names, averaged over five random starts.
+
+<Drawing name="kin" />
+
+With gates it goes a little better. But they also have three or four times the weights, and that isn’t a fair race. Give each network about 7,500 weights in all, and it’s 1.76 for the plain one, 1.77 for the GRU and 1.81 for the LSTM. Names are short, so there’s little to remember.
+
+## Where people use them now
+
+For text, transformers have taken over. LSTMs and GRUs are still a sensible choice for small jobs that come in one step at a time: a sensor on a machine, a microphone that waits for one word, sales by the day. Tesseract, a well-known free program that reads the text in scans, has an LSTM inside. If a small one is fast enough and good enough, nobody needs to replace it.
+
+## Where it goes wrong
+
+Check how your library starts the keep gate. Keras sets its bias to 1 by itself, and PyTorch leaves it near 0. If an LSTM seems to forget everything, try that before you make it bigger.
+
+Short texts in a batch get filled up with blanks. If you then take the last column of the output, you get the note *after* all those blanks, and not the one after the last real word. Take the note at the end of each text, or use `pack_padded_sequence`, which skips the blanks.
+
+And `nn.LSTM` gives back two things to carry along, the note and the memory. Hand both of them in again at the next step: `out, (h, c) = lstm(x, (h, c))`.
+
+A memory of 64 numbers is still 64 numbers. It can hold one key or a door. What if it has to hold a whole sentence, because somebody else has to write it out again in another form?
+
+## Your turn
+
+<Try>
+“The dog that chased the cats …” “Dog” is worth −8 and “cats” 8. Write down the keep gate and the write gate for each of the six words, so that the memory ends at −8.
+
+<Answer>
+Keep: **1, 0, 1, 1, 1, 1**. Write: **0, 1, 0, 0, 0, 0**. The memory is 0, −8, −8, −8, −8, −8. At “cats” it keeps the old and writes nothing, so it says **“is”**, which is right. The plain rule got 7.5 here, and said “are”. (The first keep gate can be 0 as well, since there’s nothing to lose yet.)
+</Answer>
+</Try>
+
+<Try>
+A memory holds 100. For three steps, the keep gate is 0.9 and the write gate is 0. What’s in it then? About how much would be left after ten steps?
+
+<Answer>
+100 × 0.9 = 90, then 81, then **72.9**. After ten steps it’s 100 × 0.9¹⁰, about **35**.
+</Answer>
+</Try>
+
+<Try>
+A plain recurrent layer with 10 numbers in and a note of 20 has 620 weights, if you count each bias once. How many has a GRU of that size? And an LSTM?
+
+<Answer>
+A GRU has two gates and the part that works out the new note, so three layers: 3 × 620 = **1,860**. An LSTM has three gates and the part that says what to write, so four: 4 × 620 = **2,480**.
+</Answer>
+</Try>

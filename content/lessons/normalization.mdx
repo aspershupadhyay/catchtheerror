@@ -1,117 +1,162 @@
 export const meta = {
   slug: "normalization",
   title: "Normalization",
-  line: "Putting numbers back to a standard size, so none are too loud or too quiet.",
-  picture: "Three songs were recorded loud, quiet and in between. With the volume evened out they’re all as tall, and each keeps its own shape.",
-  words: ["normalization", "layer", "learning-rate", "rmsnorm", "norm", "batch-norm", "layernorm", "skip-connection"],
-  seo: "How normalization keeps a deep network stable",
-  description:
-    "One small calculation before each layer that puts the numbers back in range. See 20 layers go wrong without it, then write RMSNorm in two lines.",
-  question: "Why do networks train better when their numbers stay in range?",
+  line: "Setting the numbers back to a standard size at every layer of a network.",
+  picture: "A line of people who each say a message twice as loudly as they heard it. After each one, somebody at a dial turns the volume back to where it was.",
+  words: ["normalization", "rmsnorm", "layernorm", "batch-norm", "moving-average"],
+  seo: "Batch norm, layer norm and RMSNorm explained",
+  description: "What normalization does in a network, worked out on four numbers: batch norm, LayerNorm and RMSNorm, which is used where, and the bug to watch for.",
+  question: "What does normalization do in a neural network?",
   answer:
-    "Every layer multiplies, so a small stretch or squeeze repeats until the numbers are huge or almost nothing, and then no step size suits every layer. Normalization sets them back to a standard size before each layer. RMSNorm does it by dividing each row by its typical size.",
+    "It sets the numbers that go into a layer back to a standard size, so that nothing grows or fades on its way through a deep network. RMSNorm divides each example’s numbers by their typical size. LayerNorm takes away their average first. Batch norm does it for one number at a time, across all the examples in a batch.",
   learn: [
-    "see why depth makes numbers blow up or fade away",
-    "write RMSNorm in two lines and check it against PyTorch",
-    "find a bug that only shows up when a model goes live",
+    "work out RMSNorm, LayerNorm and batch norm for four numbers",
+    "say which kind a picture network or a language model uses",
+    "find the bug that makes one answer depend on the others in its batch",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "stack", tone: "lilac", title: "RMSNorm", kicker: "keeping numbers in range" },
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "lilac", title: "Normalization", kicker: "somebody at the volume" },
 };
 
-If each of 20 layers makes a network’s numbers one and a half times bigger, they come out 3,325 times bigger at the end. **Normalization** stops that by putting them back to a standard size before each layer. The network trains more easily, and you no longer have to get its starting weights exactly right.
+**Normalization** sets a list of numbers back to a standard size, however big or small they were. In a deep network it happens at nearly every layer, so that nothing gets too loud or too quiet on its way through.
 
-## What happens to numbers over 20 layers
+Once you know how it works, you can read words like RMSNorm and LayerNorm in the description of a model, and you’ll recognise a bug that only shows up when a model is already in use.
 
-We built 20 [layers](/learn/deep-learning/layer-of-neurons) with random weights, as they are before any training, and sent numbers through. The dial sets how big the weights are. (Each is then divided by 8, the square root of 64, because every neuron adds up 64 of them.) The chart shows how big the numbers are after each layer, as a power of ten: at 2 they’re a hundred times bigger, at −2 a hundred times smaller, and at 0 they haven’t changed.
+<Drawing name="hero" />
 
-<Knob
-  label="Send some numbers through 20 layers"
-  knob="Typical size of the weights"
-  start={4}
-  base={{ name: "with RMSNorm", data: [[0, 0], [20, 0]] }}
-  stops={[
-    { at: "0.7", data: [[0,0],[1,-0.31],[2,-0.65],[3,-0.98],[4,-1.22],[5,-1.52],[6,-1.77],[7,-2.06],[8,-2.37],[9,-2.64],[10,-2.91],[11,-3.31],[12,-3.6],[13,-3.85],[14,-4.21],[15,-4.51],[16,-4.82],[17,-5.18],[18,-5.58],[19,-5.9],[20,-6.34]], says: "Each layer halves them. By the end they’re two million times smaller, and every input looks the same." },
-    { at: "1.0", data: [[0,0],[1,-0.15],[2,-0.34],[3,-0.51],[4,-0.6],[5,-0.75],[6,-0.84],[7,-0.98],[8,-1.13],[9,-1.24],[10,-1.36],[11,-1.61],[12,-1.74],[13,-1.84],[14,-2.05],[15,-2.18],[16,-2.34],[17,-2.54],[18,-2.79],[19,-2.96],[20,-3.24]], says: "Still fading. ReLU throws away the negative half, so a layer has to be a little stronger than this to stand still." },
-    { at: "1.4", data: [[0,0],[1,-0.01],[2,-0.05],[3,-0.07],[4,-0.01],[5,-0.02],[6,0.03],[7,0.04],[8,0.04],[9,0.07],[10,0.1],[11,0],[12,0.01],[13,0.06],[14,0],[15,0.01],[16,-0.01],[17,-0.06],[18,-0.16],[19,-0.18],[20,-0.32]], says: "The sweet spot, the square root of 2. It stays level, more or less, until training starts to move the weights." },
-    { at: "1.8", data: [[0,0],[1,0.1],[2,0.17],[3,0.25],[4,0.42],[5,0.53],[6,0.69],[7,0.81],[8,0.92],[9,1.06],[10,1.19],[11,1.2],[12,1.32],[13,1.48],[14,1.53],[15,1.64],[16,1.74],[17,1.8],[18,1.81],[19,1.89],[20,1.86]], says: "Growing by a quarter at each layer, and about 70 times bigger at the end." },
-    { at: "2.4", data: [[0,0],[1,0.23],[2,0.42],[3,0.63],[4,0.92],[5,1.15],[6,1.44],[7,1.68],[8,1.91],[9,2.18],[10,2.44],[11,2.57],[12,2.82],[13,3.1],[14,3.28],[15,3.52],[16,3.74],[17,3.92],[18,4.06],[19,4.27],[20,4.36]], says: "23,000 times bigger. The first loss would be absurd, and the first step would be worse." },
-  ]}
-  x="layer"
-  y="size of the numbers, as a power of ten"
-  caption="With RMSNorm in front of each layer, the numbers going in stay at 0 on this scale, whatever the weights do. 64 numbers to a layer, with ReLU."
+## Somebody at the volume
+
+[The line of people](/learn/deep-learning/starting-weights) was level at the start, because its weights had just the right size. It doesn’t stay level. In our 20 rows the message first arrived at a loudness of 0.8. After 100 steps of training it arrived at 4.7, because every step changes every weight.
+
+So put somebody between each person and the next, with a hand on a dial. They listen to what’s being said and turn the volume to where it should be. In the drawing everybody still says the message twice as loudly as they heard it. The next person hears an 8 all the same.
+
+That’s <Term id="normalization">normalization</Term>. You’ve done it before, when [the columns of a table](/learn/machine-learning/features) had different units. Here it happens inside the network, between the layers and at every step.
+
+## The typical size of a message
+
+A message in a network is a list of numbers, such as 1, 7, 7, 1. How loud is it? Do what you did with the coins: square them, take the average, and take the root. The squares are 1, 49, 49 and 1, the average is 25, and the root is 5. Now divide every number by 5.
+
+<Drawing name="rms" />
+
+What comes out has a typical size of 1. Say the same message ten times as loudly, and you divide by 50 and get the same four numbers. That’s <Term id="rmsnorm">RMSNorm</Term>, for root mean square.
+
+<Formula
+  tex="\hat{x} = \class{k1}{g} \times \frac{x}{\class{k2}{\sqrt{\text{average of } x^2}}}"
+  keys={["A weight for each number, which starts at 1. If the network does better with some of them louder, it can learn that.", "The typical size of this message. For 1, 7, 7, 1 it’s 5."]}
 />
 
-Training suffers either way. There’s one [learning rate](/learn/deep-learning/learning-rate) for the whole network, but a weight’s slope is [multiplied by the number that went through it](/learn/deep-learning/backpropagation), so small numbers make small steps and big ones make big steps. If the numbers are tiny at one end and huge at the other, a step that suits the last layer is hopeless for the first. You can pick the starting weights very carefully, and people did. Then training moves them, and the balance is gone.
+So how the numbers compare with each other gets through, and how loud they were doesn’t. (Don’t mix it up with [softmax](/learn/deep-learning/softmax). These numbers can be below 0, and they needn’t add up to 1.)
 
-## RMSNorm: put the numbers back to a standard size
+## Taking the middle away first
 
-**RMSNorm** takes one row of numbers and asks how big they typically are. Then it divides by that. To get the typical size, square them all, take the mean, and take the square root of that. It’s the [L2 norm](/learn/maths/vector-norms) again, averaged over the row.
+<Term id="layernorm">LayerNorm</Term> is older and does one thing more. The average of 1, 7, 7, 1 is 4. Take that away first, and you have −3, 3, 3, −3. They’re typically 3 from the middle, which is the [standard deviation](/learn/maths/spread), so divide by 3.
 
-```python file=rms.py mark=5-6
+<Drawing name="middle" />
+
+Now the middle is at 0 as well. RMSNorm leaves that step out. It’s a little less work, and big models have turned out to learn about as well without it.
+
+## Across all the messages
+
+Many messages go through a network at once, in a [batch](/learn/deep-learning/training-loop). Put them in a table, with a row for each. The two you’ve met work along a row. <Term id="batch-norm">Batch norm</Term> came first, and it works down a column.
+
+<Drawing name="who" />
+
+It takes the first number of every message, 1, 1, 7 and 7, and turns them into −1, −1, 1 and 1. Then it does the same for the second number. Here are all three on two messages.
+
+```python file=norms.py mark=5
 import torch
 from torch import nn
 
 def rms_norm(x):
-    size = (x.pow(2).mean(-1, keepdim=True) + 1e-6).sqrt()
-    return x / size
+    return x / x.pow(2).mean(-1, keepdim=True).sqrt()
 
-x = torch.tensor([[3.0, 4.0], [300.0, 400.0]])
+x = torch.tensor([[1.0, 7, 7, 1], [10, 70, 70, 10]])
+print("ours")
 print(rms_norm(x).numpy().round(2))
-print(torch.allclose(rms_norm(x), nn.RMSNorm(2, eps=1e-6)(x)))
+for norm in [nn.RMSNorm(4), nn.LayerNorm(4), nn.BatchNorm1d(4)]:
+    print(norm.__class__.__name__)
+    print(norm(x).detach().numpy().round(2))
 ```
 
 ```output
-[[0.85 1.13]
- [0.85 1.13]]
-True
+ours
+[[0.2 1.4 1.4 0.2]
+ [0.2 1.4 1.4 0.2]]
+RMSNorm
+[[0.2 1.4 1.4 0.2]
+ [0.2 1.4 1.4 0.2]]
+LayerNorm
+[[-1.  1.  1. -1.]
+ [-1.  1.  1. -1.]]
+BatchNorm1d
+[[-1. -1. -1. -1.]
+ [ 1.  1.  1.  1.]]
 ```
 
-The second row went in 100 times bigger than the first, and both come out the same. That’s how one layer going wild is kept from ruining the next. What’s left is the direction. The length has gone, and so has anything the network was saying through sheer size. The 0.000001 is only there so that a row of zeros doesn’t end in a division by zero.
+The −1 in the marked line means “along the row”. Batch norm is the odd one out: it compares the quiet message with the loud one, so it can still tell them apart. (The real ones also add a tiny number before they divide, so that a row of zeros doesn’t end in a division by 0.)
 
-People sometimes expect normalized numbers to add up to 1. That’s [softmax](/learn/deep-learning/softmax). After RMSNorm the numbers can be negative, and they can add up to anything. What’s fixed is their typical size, which is 1.
+## What it buys you
 
-PyTorch’s own version, which matches ours, has one more thing in it: a weight for each number, starting at 1. If the network finds that some of them ought to be bigger, it can learn that, and the size is now something it chose.
+We trained the digits network with 20 layers again, by plain gradient descent, from the same three starts. This time there’s an RMSNorm in front of every layer.
 
-## It forgives a bad start
+<Drawing name="runs" />
 
-We tried it on our small model, which writes names and learns how from a list of 1,280 dinosaur names. We made its network deeper, eight layers of weights instead of three, and started it from weights that were too small, about right, and too big.
+Without it, two of the three starts never got past a third of the digits. With it, you’d hardly know which was which. (The [names network](/learn/deep-learning/loss), made eight layers deep, told the same story. From a level start it scored 1.88 with RMSNorm and without. From one that was too loud, RMSNorm took it from 2.18 to 1.91.) LayerNorm and batch norm did about as well (between 91 and 95 for every start). Do they let you take longer steps, too?
 
-<DataTable
-  cols={["Starting weights", "Without", "With RMSNorm"]}
-  rows={[
-    ["too small", "2.02", "1.87"],
-    ["about right", "1.88", "1.88"],
-    ["too big", "2.18", "1.91"],
-  ]}
-  mark={1}
-  caption="Score on hidden names after 400 steps, the average of three runs. Lower is better."
-  credit="Paleobiology Database, CC BY 4.0"
-/>
+<Drawing name="rates" />
 
-Look at the middle row first. If you get the start right, it makes no difference. What it buys you is that you no longer have to. In the bottom row the first loss without it was 175, for a model that should have started near 3.30.
+With batch norm, yes. It still learned with a learning rate of 1, when a network without help had fallen apart at 0.1. RMSNorm didn’t do that here, and nor did LayerNorm.
 
-## Batch norm, LayerNorm and RMSNorm compared
+Why it helps so much is less settled than you’d think. Level numbers explain some of it. Batch norm also makes [the valley](/learn/maths/curvature) smoother, so that a downhill step is more likely to end up lower.
 
-There are several of these, and the main difference is which numbers get measured together.
+## Which one is used where
 
-<Grid
-  label="Four examples, five numbers each"
-  grids={[
-    { name: "batch norm", rows: [[0.9, 2.1, 0.3, 1.2, 0.4], [1.1, 1.8, 0.2, 0.7, 0.5], [0.4, 2.6, 0.1, 0.9, 0.8], [0.7, 1.9, 0.4, 1.4, 0.3]], as: "numbers", digits: 1, mark: ["col 1"] },
-    { name: "RMSNorm, LayerNorm", rows: [[0.9, 2.1, 0.3, 1.2, 0.4], [1.1, 1.8, 0.2, 0.7, 0.5], [0.4, 2.6, 0.1, 0.9, 0.8], [0.7, 1.9, 0.4, 1.4, 0.3]], as: "numbers", digits: 1, mark: ["row 1"] },
-  ]}
-  caption="Made-up numbers. Batch norm measures one neuron across everybody in the batch. The other two measure one example across all its own numbers."
-/>
+Networks for pictures, such as ResNets, mostly use batch norm. In language, messages have different lengths, and a chatbot often answers one person at a time. So transformers measure each message by itself. BERT and GPT-2 do it with LayerNorm, and most newer language models, such as Llama and Qwen, with RMSNorm. In GPT-2 and nearly every language model since, the dial sits in front of each layer, as it does in our network. In BERT it comes after, and in the lesson after next you’ll see why that matters.
 
-**Batch norm** came first, in 2015, and it mixes the examples in a batch. That works well for pictures. In text the examples have different lengths, and a chatbot often answers one person at a time, so language models moved to measuring each row alone. **LayerNorm** does that and, like batch norm, also shifts the numbers to be centred on zero. RMSNorm leaves the shift out, which makes it quicker, and Llama uses it before every part of every layer.
+You may also meet group norm. It splits up the numbers of one example and measures each group by itself, and many programs that make pictures use it.
 
-Batch norm causes a bug that only shows up when a model goes live. A picture gets one answer when you send it alone and another when you send it with others. While batch norm is in training mode it measures whoever is in the batch, so your answer depends on the company you keep. Call `model.eval()` before you use the model, and it switches to averages that it saved up during training.
+## Where it goes wrong
 
-That normalization works is easy to show. Why it works is less settled. The first explanation was that it stops each layer from having to chase a moving target. Later tests found that this hardly changed. What did change was the shape of the hill: smoother, so that a downhill step is more likely to go downhill. That’s the better-tested story today, and not everybody thinks it’s finished.
+Batch norm has a catch. What becomes of your number depends on who else is in the batch.
 
-It has limits. When we made our network 20 layers deep, it got stuck at 2.83 even with RMSNorm, which is the score for knowing which letters are common and nothing else. Getting past that takes a **skip connection**, which carries the numbers round each layer as well as through it, and you’ll meet it in [the transformer block](/learn/nlp/transformer-block). Normalization also says nothing about what a layer has learned. That’s in its grid of weights, and to read a grid you have to take it apart.
+<Drawing name="company" />
+
+While a network trains, that’s all right, because the company changes at every step. When it’s in use, it’s a bug: the same picture gets one answer today and another tomorrow. So batch norm keeps a <Term id="moving-average">moving average</Term> of the middles and sizes it saw in training, and `model.eval()` tells it to use those. If you forget to call that, the network stays in training mode. We tried it with ten digits networks that had three layers and batch norm. “The same” means 32 pictures of one digit.
+
+<Drawing name="mode" />
+
+With mixed batches of 32 you’d hardly notice. That’s why it slips through a test, and then fails when real pictures come in one or two at a time. (With a single one, PyTorch stops with “Expected more than 1 value per channel when training”.) If your batches have to be tiny in training as well, use a kind that measures each example by itself.
+
+And a norm can’t carry a very deep network alone. When we went from 20 layers to 60, RMSNorm by itself made things worse. It needs [a skip connection](/learn/deep-learning/skip-connections) beside it.
+
+The volume is under control now, and a deep network can learn fast. It can also learn its examples by heart. How do you keep it from leaning on a few neurons that remember everything?
+
+## Your turn
+
+<Try>
+Work out RMSNorm and LayerNorm for the message 7, 1, 1, 7.
+
+<Answer>
+The typical size is √((49 + 1 + 1 + 49) ÷ 4) = 5, so RMSNorm gives **1.4, 0.2, 0.2, 1.4**. The average is 4 and every number is 3 away from it, so LayerNorm gives **1, −1, −1, 1**.
+</Answer>
+</Try>
+
+<Try>
+In the table with four messages, what does batch norm make of the 7 at the start of message 3? And what if the first numbers of the other three messages had been 13, 13 and 7?
+
+<Answer>
+The column is 1, 1, 7, 7, with a middle of 4 and a standard deviation of 3, so it’s (7 − 4) ÷ 3 = **1**. In the column 13, 13, 7, 7 the middle is 10, so it’s (7 − 10) ÷ 3 = **−1**.
+</Answer>
+</Try>
+
+<Try>
+A model for photos got 97% in every test. In an app where people send one photo at a time, it’s terrible, and yesterday it didn’t even give an answer. What do you check first? Would the same thing happen to a model with LayerNorm?
+
+<Answer>
+Check that somebody calls **`model.eval()`**. In training mode, batch norm measures the photo against its batch, and with one photo there’s nothing to compare it with. With LayerNorm it **wouldn’t happen**, because each photo is measured by itself.
+</Answer>
+</Try>

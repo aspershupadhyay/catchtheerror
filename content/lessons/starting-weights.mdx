@@ -1,0 +1,194 @@
+export const meta = {
+  slug: "starting-weights",
+  title: "Starting weights",
+  line: "The random numbers a network begins with, and how big they should be.",
+  picture: "Three lines of people passing on a message. In one it fades, in one it gets louder and louder, and in one it stays as it was.",
+  words: ["initialisation", "xavier-initialisation", "he-initialisation", "vanishing-gradient", "exploding-gradient"],
+  seo: "Weight initialisation explained: Xavier, He and PyTorch",
+  description: "Why a network starts from random weights, how big they should be, what goes wrong in 20 layers when they aren’t, and what PyTorch picks for you.",
+  question: "How should you choose a neural network’s starting weights?",
+  answer:
+    "Draw them at random, so that no two neurons are the same, and small enough that the numbers keep about the same size from layer to layer. With n inputs and ReLU, a typical weight is the square root of 2 ÷ n (He initialisation). With tanh it’s the square root of 1 ÷ n (Xavier). Biases can start at 0.",
+  learn: [
+    "say why the weights in a layer can’t all start the same",
+    "work out how big a layer’s starting weights should be",
+    "tell from the very first loss that something is too loud",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sage", title: "Starting weights", kicker: "pass it on, just as loud" },
+};
+
+**Starting weights** are the numbers a network begins with, before it has learned anything. They’re random, and how big they are decides whether a deep network can learn at all.
+
+Knowing how to choose them explains why some networks sit there for an hour and never improve, and why others break at the very first step. It also gives you a quick check for any new network: what its first loss ought to be.
+
+<Drawing name="hero" />
+
+## A message down the line
+
+People stand in a long line and pass on a message. If everyone says it half as loudly as they heard it, a loudness of 8 becomes 4, then 2, then 1. Twenty people on, a millionth is left. If everyone says it twice as loudly, it ends up a million times as loud. It only arrives if everybody passes it on about as loudly as they heard it.
+
+A deep network is a line like that. Every layer hears the one before it and passes something on, and the size of its weights sets how loudly. (The message is a list of numbers, so “loud” means far from 0.) [Twenty steps in a row](/learn/maths/chain-rule) gave you the same trouble before. Here you can do something about it, because somebody has to fill in the weights before training starts, and that’s called <Term id="initialisation">initialisation</Term>.
+
+## Everybody the same
+
+What if you give every weight the same number? In a network, each place in the line is a whole row of people, and everybody hears everybody in the row in front.
+
+<Drawing name="same" />
+
+On the left, each of the four adds up what they hear, and they all say 8. That’s one message four times over, and one person could have done it. Training won’t change that. If 8 was too much, all four get the same correction and make the same change. (With [every weight at 0](/learn/deep-learning/creating-tensors) nobody says anything, which is even worse.)
+
+On the right, each has tossed a coin for every voice: heads, add it, and tails, take it away. Now there are four different messages, and each person has something of their own to get better at.
+
+We tried it on 1,797 handwritten digits, pictures of 8 by 8 that come with scikit-learn. The network had one layer of 64 neurons, learned from three quarters of them and was tested on the rest. From random weights it got 97 out of 100 right. With every weight at 0.1 it got 19, and at the end the 64 neurons were still exact copies of each other. So the weights have to be random. How big should they be?
+
+## How loud four voices are
+
+Say that four people each say 1, and you add or take away every voice by the toss of a coin. There are 2 × 2 × 2 × 2 = 16 ways for the coins to fall, all equally likely.
+
+<Drawing name="coins" />
+
+Now and then all four pull the same way. More often they partly cancel. To find out how loud the total typically is, square all 16, take the average, and then the square root. You get 2, as you would for a [standard deviation](/learn/maths/spread).
+
+With 64 voices it’s 8, and with n it’s √n. Every row would multiply the message by that much. To keep it level, make the weights smaller by the same amount: ½ for four voices, and ⅛ for 64. That’s <Term id="xavier-initialisation">Xavier initialisation</Term>. (Nobody uses only +⅛ and −⅛. People draw the weights from a [bell curve](/learn/maths/bell-curve) with a standard deviation of ⅛, and it comes to the same.)
+
+## Half of them keep quiet
+
+After every row comes [the bend](/learn/deep-learning/activation-functions), and with ReLU anybody whose total is below 0 says 0.
+
+<Drawing name="bend" />
+
+Half of the squares are gone, so a row is only 1.4 loud where it was 2. Lose that much at every row, and after 20 rows a thousandth is left. To make up for it, take every weight √2 times as big, about 1.4. That’s <Term id="he-initialisation">He initialisation</Term>.
+
+<Formula
+  tex="\text{typical weight} = \sqrt{\frac{\class{k1}{2}}{\class{k2}{n}}}"
+  keys={["This makes up for the half that ReLU silences. Without a bend, or with tanh, it’s 1, and that’s Xavier.", "How many inputs each neuron adds up. The more voices, the smaller each weight."]}
+/>
+
+For 64 inputs that’s √(2 ÷ 64) = 0.177. Now send a message through 20 rows with weights of size 1, 1.4 and 2, each divided by √64 = 8.
+
+```python file=rows.py mark=9
+import torch
+
+torch.manual_seed(3)
+heard = torch.randn(1000, 64)     # 1,000 messages of 64 numbers
+
+for size in [1, 2 ** 0.5, 2]:
+    message = heard
+    for row in range(20):
+        weights = size * torch.randn(64, 64) / 64 ** 0.5
+        message = torch.relu(message @ weights)
+    loud = message.pow(2).mean().sqrt()
+    print(f"{size:.1f}: {loud:.4f}")
+```
+
+```output
+1.0: 0.0009
+1.4: 0.8797
+2.0: 520.3241
+```
+
+They went in with a loudness of 1. Here it is row by row. The scale counts in powers of ten: at −2 the message is a hundred times fainter, and at 2 a hundred times louder.
+
+<Knob
+  label="One message through 20 rows"
+  knob="Size"
+  start={2}
+  base={{ name: "as loud as it went in", data: [[0, 0], [20, 0]] }}
+  stops={[
+    { at: "0.7", data: [[0, -0], [1, -0.31], [2, -0.61], [3, -0.92], [4, -1.23], [5, -1.54], [6, -1.85], [7, -2.17], [8, -2.47], [9, -2.78], [10, -3.08], [11, -3.4], [12, -3.72], [13, -4.02], [14, -4.34], [15, -4.66], [16, -4.98], [17, -5.3], [18, -5.62], [19, -5.95], [20, -6.25]], says: "Every row halves it, and by the end about half a millionth is left." },
+    { at: "1", data: [[0, -0], [1, -0.15], [2, -0.3], [3, -0.46], [4, -0.61], [5, -0.77], [6, -0.92], [7, -1.08], [8, -1.23], [9, -1.39], [10, -1.54], [11, -1.7], [12, -1.86], [13, -2.01], [14, -2.17], [15, -2.34], [16, -2.5], [17, -2.67], [18, -2.83], [19, -3], [20, -3.15]], says: "Xavier’s size, with a ReLU after every row. After 20 rows it’s down to less than a thousandth." },
+    { at: "1.4", data: [[0, -0], [1, -0], [2, 0], [3, -0.01], [4, -0.01], [5, -0.01], [6, -0.02], [7, -0.03], [8, -0.02], [9, -0.03], [10, -0.03], [11, -0.04], [12, -0.05], [13, -0.05], [14, -0.07], [15, -0.08], [16, -0.09], [17, -0.11], [18, -0.12], [19, -0.14], [20, -0.14]], says: "He’s size. It stays close to where it started." },
+    { at: "2", data: [[0, -0], [1, 0.15], [2, 0.3], [3, 0.45], [4, 0.59], [5, 0.74], [6, 0.89], [7, 1.02], [8, 1.18], [9, 1.32], [10, 1.47], [11, 1.61], [12, 1.75], [13, 1.9], [14, 2.04], [15, 2.18], [16, 2.32], [17, 2.45], [18, 2.59], [19, 2.71], [20, 2.87]], says: "Every row makes it 1.4 times as loud, and by the end it’s about 740 times." },
+    { at: "2.4", data: [[0, -0], [1, 0.23], [2, 0.46], [3, 0.68], [4, 0.91], [5, 1.14], [6, 1.36], [7, 1.58], [8, 1.82], [9, 2.03], [10, 2.27], [11, 2.49], [12, 2.7], [13, 2.93], [14, 3.15], [15, 3.37], [16, 3.58], [17, 3.79], [18, 4.01], [19, 4.22], [20, 4.45]], says: "28,000 times as loud. The first loss would be enormous." },
+  ]}
+  x="row"
+  y="loudness, as a power of ten"
+  from={-7}
+  to={5}
+  caption="The middle one of 200 random networks for each size."
+/>
+
+## The way back
+
+Then training sends a correction back up the line, through the same weights. So it fades or grows in the same way. (That’s why Xavier’s n is really halfway between a layer’s inputs and its outputs. Here both are 64.)
+
+<Drawing name="back" />
+
+A weight’s [slope](/learn/deep-learning/backpropagation) is what came in times the correction that came back. In the quiet line that’s 16 for everybody: those near the front hear hardly any correction, and those at the end hear hardly any message. In the level line it’s 64. With 20 rows and a size of 1, the slopes we measured were about a thousand times smaller than with 1.4. That’s a <Term id="vanishing-gradient">vanishing gradient</Term>, and the loud line has an <Term id="exploding-gradient">exploding</Term> one.
+
+We trained the digits network with 20 layers, ten times from each start. Each start got the learning rate that suited it best, and 500 steps.
+
+<Drawing name="runs" />
+
+With plain gradient descent, the level line got 90 right out of 100, and the other two about a third. AdamW gives every weight [a step of about the same size](/learn/deep-learning/optimizers), however small its slope, so it rescues much of a bad start. The good start still came out ahead, and its ten networks were the most alike.
+
+## What PyTorch does by itself
+
+`nn.Linear` fills itself with random numbers, so you may never have thought about this. Look at how big they are.
+
+```python file=layer.py mark=8
+import torch
+from torch import nn
+
+torch.manual_seed(0)
+layer = nn.Linear(64, 64)
+print(f"PyTorch's own: {layer.weight.std():.3f}")
+
+nn.init.kaiming_normal_(layer.weight, nonlinearity="relu")
+nn.init.zeros_(layer.bias)
+print(f"He: {layer.weight.std():.3f}")
+```
+
+```output
+PyTorch's own: 0.072
+He: 0.178
+```
+
+(Kaiming is He’s first name. The biases can start at 0.) PyTorch’s own weights are less than half as big as ReLU needs. Whether you notice depends on how deep you go. This is with AdamW, ten networks for each depth.
+
+<Drawing name="deep" />
+
+## Where AI uses it
+
+Language models start from small random numbers too. GPT-2, Qwen and many others use a bell curve with a standard deviation of 0.02. But with dozens of layers nobody relies on that alone. Two other tricks keep the line level, and they’re the next lesson and [the one on skip connections](/learn/deep-learning/skip-connections).
+
+Often you don’t start from random numbers at all. You take a network that somebody has trained, and [go on from there](/learn/computer-vision/transfer-learning). Then only the parts you add need starting weights.
+
+## Where it goes wrong
+
+Look at the first loss before you wait for anything. A new network has no opinion yet, so with 10 kinds it should give each about 1 in 10, and that costs ln 10 = 2.30. Our ten networks with a size of 1.4 began between 2.35 and 3.45. With a size of 2 they began between 328 and 3,107. If yours is far too high, something is too loud. (A quiet line passes this test, because it says nothing. So 2.30 is a good sign, and no proof.)
+
+And if you make your own weights, don’t forget to divide. `torch.randn(64, 64)` on its own has a size of 8, and after four rows the message is about a thousand times as loud.
+
+A good start gets you through the first step. After that every step changes the weights, and nobody checks that the line is still level. Who could keep an eye on the volume, all the way through training?
+
+## Your turn
+
+<Try>
+A layer has 100 inputs. How big should a typical starting weight be without a bend, and how big with ReLU?
+
+<Answer>
+Without a bend it’s 1 ÷ √100 = **0.1**. With ReLU it’s √(2 ÷ 100), about **0.14**.
+</Answer>
+</Try>
+
+<Try>
+Take the loud line: 8, 16, 32 and 64 on the way out, and a correction of 8 that doubles at every person on the way back. What’s the slope for each of the three people who pass the message on?
+
+<Answer>
+The correction goes 8, 16, 32 on its way back. The first of the three heard 8 and gets a correction of 32, which makes 256. For the next it’s 16 × 16 and for the last 32 × 8. So it’s **256 for everybody**, four times as much as in the level line.
+</Answer>
+</Try>
+
+<Try>
+A network has to choose between 100 kinds of flower. Its first loss is 4.6. A friend’s network for the same job begins at 250. What do you say about each?
+
+<Answer>
+With no opinion it should cost ln 100 = 4.61, so yours is **as it should be**. Your friend’s is **far too loud**: it’s very sure of itself, and wrong. Look at the size of its starting weights first.
+</Answer>
+</Try>
