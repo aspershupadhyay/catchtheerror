@@ -52,7 +52,8 @@ test("a lesson is all there for a reader without scripts: words, drawings and th
 });
 
 test("built files are kept for a year, by name, and one that isn't there never is", () => {
-  const rules = readFileSync("out/_headers", "utf8").split(/\n(?=\/)/).filter((r) => r.startsWith("/_next/"));
+  const rules = readFileSync("out/_headers", "utf8").split(/\n(?=\/)/).filter((r) => /immutable/.test(r));
+  expect(rules.filter((r) => r.startsWith("/fonts/")).length).toBeGreaterThan(2);
   expect(rules.length).toBeGreaterThan(8);
   for (const r of rules) {
     expect(r).toContain("immutable");
