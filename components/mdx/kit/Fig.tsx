@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { swing, type Pt } from "@/lib/draw";
 import type { Room } from "@/lib/mdx/room";
+import { Open } from "./Open";
 
 // The template for everything drawn in a lesson: its name in handwriting, the drawing straight on the page, and what to
 // notice under it. No box. Charts, grids, photos and tools all come through here, so they look like one hand drew them.
@@ -24,6 +25,7 @@ export function Fig({ label, aside, caption, credit, className = "", children, r
       <div className="fig-top">
         <p className="fig-name">{label}</p>
         {aside}
+        <Open says={label} />
       </div>
       {children}
       {caption || credit ? (

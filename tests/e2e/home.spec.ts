@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./site";
 import library from "../../content/library.json" with { type: "json" };
 import site from "../../content/site.json" with { type: "json" };
 import snapshot from "../../content/snapshot.json" with { type: "json" };

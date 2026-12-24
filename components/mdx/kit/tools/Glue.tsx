@@ -1,5 +1,6 @@
 "use client";
 
+import { Open } from "../Open";
 import { useState } from "react";
 import copy from "@/content/words.json";
 import { fill } from "@/lib/words";
@@ -19,6 +20,7 @@ export function Glue({ words }: { words: string[] }) {
   };
   return (
     <figure className="fig glue" aria-label={t.label}>
+      <Open says={t.label} />
       <ul>
         {rows.map((r, i) => (
           <li key={i} aria-label={`${words[i]}: ${r.join(" | ")}`}>

@@ -37,7 +37,6 @@ export default function Words() {
               "@type": "DefinedTerm",
               name: t.term,
               ...(t.also ? { alternateName: t.also } : {}),
-              description: t.def,
               url: absolute(`/glossary#${t.id}`),
               inDefinedTermSet: { "@id": absolute("/glossary#terms") },
             })),

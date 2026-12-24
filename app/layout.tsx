@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { preload } from "react-dom";
 import { departure } from "@/app/fonts";
+import { SPECULATION } from "@/lib/ahead";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SITE } from "@/lib/site";
 import "@/styles/globals.css";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* applies a saved light/dark choice before the first paint; its hash is allowed by the page's CSP */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script type="speculationrules" dangerouslySetInnerHTML={{ __html: SPECULATION }} />
       </head>
       <body>{children}</body>
     </html>

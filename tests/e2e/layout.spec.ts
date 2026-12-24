@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./site";
 
 // Every page starts on the same line: the logo, the words under it and the footer share one gutter.
 const left = (page: Page, selector: string) =>

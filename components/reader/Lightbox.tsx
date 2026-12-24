@@ -15,6 +15,9 @@ const ART = "svg, img, .plot"; // the part of a chart you can play with that ope
 /** what can be opened, in the order it's on the page */
 const pictures = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".drawing, .rd-fig, .rd-article .fig")].filter((f) => !f.closest("dialog") && !f.parentElement?.closest(".fig"));
 
+/** its code has arrived and it answers: until then it's a picture, and is opened like one */
+const running = (f: Element) => Object.keys(f).some((k) => k.startsWith("__react"));
+
 /** the words to type: a drawing's own sentence, or a chart's caption, or as many whole sentences of a long one as fit under the sheet */
 function wordsOf(f: HTMLElement) {
   const all = f.dataset.cap || [...(f.querySelector("figcaption")?.childNodes ?? [])].map((x) => x.textContent).join(" ") || f.querySelector(".fig-name")?.textContent || f.getAttribute("aria-label") || "";
@@ -91,7 +94,7 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
       const [b, s] = [box.current, sheet.current];
       if (!b || !s || b.open) return;
       from.current = f;
-      if (f.querySelector(PRESS)) {
+      if (f.querySelector(PRESS) && running(f)) {
         const hole = document.createElement("div");
         const { marginTop, marginBottom } = getComputedStyle(f);
         hole.style.cssText = `height:${f.offsetHeight}px;margin-block:${marginTop} ${marginBottom}`;
@@ -150,48 +153,31 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
     });
   }, [home, putBack]);
 
+  // one listener for the whole lesson: a chart you can play with may get its code after this has started
   useEffect(() => {
     const r = root.current;
     if (!r) return;
-    const undo = pictures(r).map((f, i) => {
-      const live = !!f.querySelector(PRESS);
-      let b = f.querySelector<HTMLButtonElement>("button.open");
-      const made = !b;
-      if (!b) {
-        b = document.createElement("button");
-        b.type = "button";
-        b.className = live ? "open corner" : "open";
-        b.setAttribute("aria-label", `Open the picture: ${wordsOf(f) || i + 1}`);
-        (live ? (f.querySelector(".fig-top") ?? f) : f).append(b);
-        f.classList.add(live ? "plays" : "opens");
-      }
-      const press = (e: Event) => {
-        e.stopPropagation();
-        open(f, i + 1);
-      };
-      const art = (e: Event) => {
-        const at = e.target as Element;
-        if (at.closest(ART) && !at.closest(PRESS)) open(f, i + 1);
-      };
-      b.addEventListener("click", press);
-      if (live) f.addEventListener("click", art);
-      return () => {
-        b.removeEventListener("click", press);
-        f.removeEventListener("click", art);
-        if (made) b.remove();
-      };
-    });
-    // going back in the browser with a chart on the sheet: it has to be in its place before the page changes under it
+    const press = (e: Event) => {
+      const at = e.target as Element;
+      const button = at.closest("button.open");
+      if (!button && (!at.closest(ART) || at.closest(PRESS))) return;
+      const all = pictures(r);
+      const n = all.findIndex((f) => f.contains(at));
+      if (n < 0 || (!button && !all[n].matches(".fig"))) return;
+      open(all[n], n + 1);
+    };
+    r.addEventListener("click", press);
+    // going back in the browser with a chart on the sheet: it has to be in its place if the page is kept
     const leave = () => {
       if (!box.current?.open) return;
       box.current.close();
       putBack();
     };
-    addEventListener("popstate", leave);
+    addEventListener("pagehide", leave);
     return () => {
-      removeEventListener("popstate", leave);
+      r.removeEventListener("click", press);
+      removeEventListener("pagehide", leave);
       cancelAnimationFrame(typing.current);
-      undo.forEach((u) => u());
     };
   }, [root, lesson, open, putBack]);
 

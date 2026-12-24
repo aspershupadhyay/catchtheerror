@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./site";
 import { courses, lessons } from "../../content/snapshot.json" with { type: "json" };
 
 // The lesson page (components/reader): the title and then the lesson, the three layouts, the bar that stays while you read, the
@@ -27,8 +27,8 @@ test("reader: the title, one line, and then the lesson's own first words", async
 for (const [what, path, which] of [
   ["an older lesson's picture", LESSON, ".rd-fig"],
   ["a drawing in the text", "/learn/ai/tokens", ".rd-article > .drawing"],
-  ["a chart", "/learn/ai/activation-functions", ".rd-article .fig.opens"],
-  ["a chart you can play with", "/learn/ai/derivatives", ".rd-article .fig.plays"],
+  ["a chart", "/learn/ai/activation-functions", ".rd-article .fig:not(:has(button:not(.open), input))"],
+  ["a chart you can play with", "/learn/ai/derivatives", ".rd-article .fig:has(input)"],
 ] as const)
   test(`reader: ${what} opens large over a blurred page, its words are typed under it, and it goes back`, async ({ page }) => {
     await page.goto(path);
@@ -64,7 +64,7 @@ for (const [what, path, which] of [
 
 test("reader: a chart you can play with still plays when it's open, and comes back the way you left it", async ({ page }) => {
   await page.goto("/learn/ai/derivatives");
-  const chart = page.locator(".rd-article .fig.plays").first();
+  const chart = page.locator(".rd-article .fig:has(input)").first();
   await expect(chart).toBeVisible();
   // from the drawing itself, not only from the corner
   await chart.locator(".plot, svg").last().click({ position: { x: 40, y: 40 } });
@@ -96,7 +96,7 @@ test("reader: Escape closes one thing at a time: the picture, and then reading m
 test("reader: a chart you can play with is all on the sheet when it's open", async ({ page, isMobile }) => {
   for (const path of ["/learn/ai/derivatives", "/learn/ai/convolutions", "/learn/ai/learning-rate", "/learn/ai/embeddings"]) {
     await page.goto(path);
-    await page.locator(".rd-article .fig.plays button.open").first().click();
+    await page.locator(".rd-article .fig:has(button:not(.open), input) button.open").first().click();
     await page.waitForTimeout(600);
     const over = await page.locator(".rd-open").evaluate((s) => [s.scrollHeight - s.clientHeight, s.scrollWidth - s.clientWidth]);
     // a long one on a phone may still have to be scrolled, but never sideways
@@ -110,7 +110,7 @@ test("reader: a chart you can play with is all on the sheet when it's open", asy
 test("reader: every picture, chart and drawing in a lesson can be opened", async ({ page }) => {
   for (const path of ["/learn/ai/tokens", "/learn/ai/derivatives", "/learn/ai/convolutions", "/learn/ai/tensor-puzzles", "/learn/ai/attention"]) {
     await page.goto(path);
-    await expect(page.locator(".rd-article .fig:is(.opens, .plays)").first()).toBeAttached({ timeout: 8000 }).catch(() => null);
+    await expect(page.locator(".rd-article .fig").first()).toBeAttached({ timeout: 8000 }).catch(() => null);
     const shut = await page.locator(".drawing, .rd-fig, .rd-article .fig").evaluateAll((all) => all.filter((f) => !f.parentElement!.closest(".fig") && !f.querySelector("button.open")).map((f) => f.className));
     expect(shut, path).toEqual([]);
     // and each says which one it opens

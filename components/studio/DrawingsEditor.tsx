@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Sheet } from "@/components/mdx/kit/Drawing";
 import { ROOM, svg } from "@/lib/drawings";
 import { checkDrawing, KINDS } from "@/lib/drawings/check";
+import { paint, said } from "@/lib/drawings/paint";
 import type { Drawing, Drawings, Item } from "@/lib/drawings/spec";
 import { Button, Field, Input, Notice, TextArea } from "./ui";
 
@@ -165,3 +165,6 @@ function CardView({ spec }: { spec: Drawing }) {
   const { box, inner } = svg(spec.wide, "card", ROOM.card);
   return <svg className="sketch mx-auto max-w-[400px]" viewBox={box} role="img" aria-label={spec.alt || "The card"} dangerouslySetInnerHTML={{ __html: inner }} />;
 }
+
+/** A drawing as the page will have it, drawn again whenever it changes. */
+const Sheet = ({ spec, name }: { spec: Drawing; name: string }) => <div className="drawing" role="img" aria-label={said(spec)} dangerouslySetInnerHTML={{ __html: paint(spec, name) }} />;

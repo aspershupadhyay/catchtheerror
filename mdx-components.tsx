@@ -1,32 +1,17 @@
 import type { MDXComponents } from "mdx/types";
 import Link from "@/components/SmartLink";
 import type { ComponentProps, ReactNode } from "react";
-import { BlastRadius, CompoundingCalc, LeadCheck, TokenCost, UrlAnatomy } from "@/components/mdx/Calculators";
 import { Compare, Figure, Side, Stat, Stats } from "@/components/mdx/Callouts";
 import { CodeTabs, Pre } from "@/components/mdx/Code";
 import { Bars, DataTable, LineChart } from "@/components/mdx/kit/Charts";
-import { Flow, Pieces, Runs } from "@/components/mdx/kit/Motion";
 import { Formula, M } from "@/components/mdx/kit/Formula";
 import { Grid } from "@/components/mdx/kit/Grid";
 import { Photos, Schedule, Timeline } from "@/components/mdx/kit/Still";
-import { Arrows } from "@/components/mdx/kit/tools/Arrows";
-import { Attend } from "@/components/mdx/kit/tools/Attend";
-import { Bits } from "@/components/mdx/kit/tools/Bits";
-import { Blocks } from "@/components/mdx/kit/tools/Blocks";
-import { Combine } from "@/components/mdx/kit/tools/Combine";
-import { Convolve } from "@/components/mdx/kit/tools/Convolve";
-import { Descend } from "@/components/mdx/kit/tools/Descend";
-import { Glue } from "@/components/mdx/kit/tools/Glue";
-import { Knob } from "@/components/mdx/kit/tools/Knob";
-import { Learner } from "@/components/mdx/kit/tools/Learner";
-import { Network } from "@/components/mdx/kit/tools/Network";
-import { Neuron } from "@/components/mdx/kit/tools/Neuron";
-import { Reshape } from "@/components/mdx/kit/tools/Reshape";
-import { Sampler } from "@/components/mdx/kit/tools/Sampler";
-import { Slope } from "@/components/mdx/kit/tools/Slope";
-import { Space } from "@/components/mdx/kit/tools/Space";
-import { Wager } from "@/components/mdx/kit/tools/Wager";
-import { Step, Steps, TemperatureDial } from "@/components/mdx/kit/Interactive";
+import { Step } from "@/components/mdx/kit/Step";
+import {
+  Arrows, Attend, Bits, BlastRadius, Blocks, Combine, CompoundingCalc, Convolve, Descend, Flow, Glue, Knob, LeadCheck, Learner, Network, Neuron,
+  Pieces, Reshape, Runs, Sampler, Slope, Space, Steps, TemperatureDial, TokenCost, UrlAnatomy, Wager,
+} from "@/components/mdx/kit/tools";
 import { Answer, Try } from "@/components/mdx/kit/Try";
 import { Def, Term } from "@/components/mdx/kit/Term";
 import { lessonBlocks } from "@/components/mdx/LessonBlocks";
@@ -55,7 +40,7 @@ function H3({ children }: { children?: ReactNode }) {
   return <h3 id={slug(children)}>{children}</h3>;
 }
 
-// Internal links use the router; external ones open in a new tab without handing over window.opener or a referrer.
+// Internal links are the site's own; external ones open in a new tab without handing over window.opener or a referrer.
 function A({ href = "", children, ...rest }: ComponentProps<"a">) {
   if (href.startsWith("/") || href.startsWith("#")) return <Link href={href} {...rest}>{children}</Link>;
   return (

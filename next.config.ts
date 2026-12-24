@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { NextConfig } from "next";
 
 // The site is fully static: `next build` writes plain files to out/, and Cloudflare serves them from its edge
-// (wrangler.jsonc), with security headers from public/_headers (written by scripts/headers.mjs after the build).
+// (wrangler.jsonc), with security headers from public/_headers and scripts/files.mjs.
 // When we need server code (a newsletter form, an API), drop `output: "export"`, add @opennextjs/cloudflare and point
 // wrangler at its worker: same app, same host, nothing to rewrite (README.md).
 
@@ -23,6 +23,7 @@ const config: NextConfig = {
   trailingSlash: false,
   poweredByHeader: false,
   reactStrictMode: true,
+  experimental: { globalNotFound: true }, // app/global-not-found.tsx says why
   pageExtensions: ["ts", "tsx", "mdx"],
   env: {
     BUILD_COMMIT: commit(),

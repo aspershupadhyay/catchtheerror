@@ -29,6 +29,10 @@ start on the topic; one type scale; nothing hardcoded; verify at every width in 
 - Lessons: the kinds are `TEMPLATES`, the blocks are `BLOCKS`, the ones we've dropped for good are `RETIRED`, all in
   `lib/lesson-rules.ts`; drawn by `components/mdx/`, `styles/kit.css`. A new block needs a plain-text version in `lib/markdown.ts`. How to write one:
   `docs/writing-lessons.md`; `scripts/check-lesson.mjs` and `scripts/run-code.py` check it.
+- Fast, and free to run: Cloudflare serves files for nothing and bills for requests that run the Worker, so a reader never runs it. Links are ordinary
+  (`components/SmartLink.tsx`, never `next/link` or the router on a public page), the browser gets the next page ready (`lib/ahead.ts`), markup is in
+  a page once (`lib/once.ts`), a lesson's tools load on their own (`components/mdx/kit/tools.tsx`), and `scripts/files.mjs` finishes the build.
+  `tests/unit/free.test.ts` and `tests/e2e/fast.spec.ts` hold all of it, with a limit on how heavy a page may be.
 - Being found: `lib/seo.ts`, `app/sitemap.ts`, `app/llms.txt/`, `scripts/text.mjs`, `scripts/indexnow.mjs`.
 - Admin (Studio) and MCP server: `docs/admin.md`, `worker/`, `app/admin/`. A whole lesson can be written through either, with no code.
 - Checks: `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`.

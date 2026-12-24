@@ -35,7 +35,7 @@ function policy(html) {
   for (const [, attrs, body] of html.matchAll(SCRIPT)) {
     if (/\bsrc\s*=/i.test(attrs)) continue; // external file, covered by 'self'
     const type = /\btype\s*=\s*"([^"]*)"/i.exec(attrs)?.[1]?.toLowerCase();
-    if (type && type !== "text/javascript" && type !== "module") continue; // data blocks (JSON-LD) never execute
+    if (type && type !== "text/javascript" && type !== "module" && type !== "speculationrules") continue; // data blocks (JSON-LD) never execute
     hashes.add(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
   }
   const p = { ...BASE, "script-src": ["'self'", ...hashes] };

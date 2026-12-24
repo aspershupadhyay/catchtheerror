@@ -17,7 +17,8 @@ import {
   type Slot,
 } from "@/lib/content-schema";
 import { api, can, useLocation } from "./client";
-import Sketch from "@/components/Sketch";
+import { marks } from "@/lib/marks";
+import { SHEET } from "@/lib/sketches";
 import { ArtPicker, BookPreview, TonePicker } from "./BookPreview";
 import { useProblem } from "./Auth";
 import { PageHead, useStudio } from "./Shell";
@@ -532,7 +533,7 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                       {DRAWINGS}
                     </Select>
                     <span className="block w-[150px]">
-                      <Sketch key={course.sketch} name={course.sketch} className="now" />
+                      <svg key={course.sketch} className="sketch now" viewBox={`0 0 ${SHEET.w} ${SHEET.h}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: marks(course.sketch) }} />
                     </span>
                   </div>
                 )}

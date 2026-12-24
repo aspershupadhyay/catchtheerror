@@ -4,7 +4,7 @@ import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { evaluate } from "@mdx-js/mdx";
 import remarkGfm from "remark-gfm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Pre } from "@/components/mdx/Code";
 import { lessonBlocks } from "@/components/mdx/LessonBlocks";
 import { tex } from "@/components/mdx/kit/Formula";
@@ -17,7 +17,6 @@ import { useMDXComponents } from "@/mdx-components";
 // Every lesson, drawn from its first word to its last: a block with a prop missing, a grid that doesn't fit its shape or
 // a bracket left open fails here, by name, instead of stopping the whole build. LESSON=softmax draws one of them, and
 // LESSON_DIR looks for it somewhere else, for a draft that isn't in the site yet.
-vi.mock("@/components/SmartLink", () => ({ default: (p: object) => createElement("a", p) })); // the real one needs the router
 
 const dir = process.env.LESSON_DIR ?? "content/lessons";
 const only = process.env.LESSON?.split(",");
