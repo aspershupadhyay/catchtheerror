@@ -1,7 +1,9 @@
 "use client";
 
 import { Children, isValidElement, useState, type CSSProperties, type ReactNode } from "react";
+import copy from "@/content/words.json";
 import { num, softmax } from "@/lib/mdx/kit";
+import { fill } from "@/lib/words";
 import { Fig } from "./Fig";
 import { Dial } from "./parts";
 
@@ -10,8 +12,9 @@ import { Dial } from "./parts";
 
 /* ------------------------------------------------------------------------------------------- step-through */
 
+const STEPS = copy.kit.steps;
 /** A process one step at a time. The numbers along the top are the steps, and any of them can be opened. */
-export function Steps({ children, label = "Step by step" }: { children: ReactNode; label?: string }) {
+export function Steps({ children, label = STEPS.label }: { children: ReactNode; label?: string }) {
   const steps = Children.toArray(children).filter(isValidElement) as React.ReactElement<{ title: string; children: ReactNode }>[];
   const [at, setAt] = useState(0);
   const s = steps[at];
@@ -22,7 +25,7 @@ export function Steps({ children, label = "Step by step" }: { children: ReactNod
       <ol className="step-row">
         {steps.map((x, i) => (
           <li key={i}>
-            <button type="button" aria-current={i === at ? "step" : undefined} data-past={i < at || undefined} aria-label={`Step ${i + 1} of ${steps.length}: ${x.props.title}`} onClick={() => setAt(i)}>
+            <button type="button" aria-current={i === at ? "step" : undefined} data-past={i < at || undefined} aria-label={fill(STEPS.which, { n: i + 1, of: steps.length, title: x.props.title })} onClick={() => setAt(i)}>
               {i + 1}
             </button>
           </li>
@@ -33,29 +36,21 @@ export function Steps({ children, label = "Step by step" }: { children: ReactNod
         {s.props.children}
       </div>
       <button type="button" className="again" onClick={() => setAt(last ? 0 : at + 1)}>
-        {last ? "From the start" : "Next step"}
+        {last ? STEPS.again : STEPS.next}
       </button>
     </Fig>
   );
 }
 
 /* ------------------------------------------------------------------------------------------- temperature */
-const tempNote = (t: number) =>
-  t < 0.45
-    ? "Low: the favourite takes almost everything."
-    : t < 0.85
-      ? "Below 1: the favourite pulls ahead."
-      : t <= 1.15
-        ? "Around 1: the chances are the plain softmax of the scores."
-        : t <= 2
-          ? "Above 1: the chances even out."
-          : "High: nearly a coin toss between every option.";
+const HEATS = copy.kit.temperature;
+const tempNote = (t: number) => (t < 0.45 ? HEATS.low : t < 0.85 ? HEATS.below : t <= 1.15 ? HEATS.one : t <= 2 ? HEATS.above : HEATS.high);
 
 /**
  * Temperature, live: the same scores turned into chances at whatever temperature you drag to. The maths is softmax(z / T),
  * from lib/mdx/kit.ts, the same function the tests check.
  */
-export function TemperatureDial({ words, scores, start = 1, label = "Turn the temperature" }: { words: string[]; scores: number[]; start?: number; label?: string }) {
+export function TemperatureDial({ words, scores, start = 1, label = HEATS.label }: { words: string[]; scores: number[]; start?: number; label?: string }) {
   const [t, setT] = useState(start);
   const p = softmax(scores, t);
   const top = Math.max(...p);
@@ -71,7 +66,7 @@ export function TemperatureDial({ words, scores, start = 1, label = "Turn the te
         ))}
       </ul>
       <div className="dials">
-        <Dial label="Temperature" value={t} min={0.1} max={3} step={0.05} say={t.toFixed(2)} onChange={setT} />
+        <Dial label={HEATS.dial} value={t} min={0.1} max={3} step={0.05} say={t.toFixed(2)} onChange={setT} />
       </div>
       <p className="tool-says" aria-live="polite">
         {tempNote(t)}
