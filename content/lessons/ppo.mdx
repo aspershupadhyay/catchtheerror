@@ -1,93 +1,60 @@
 export const meta = {
   slug: "ppo",
   title: "PPO",
-  line: "Learning from scores in small turns, with a limit on how far each one can go.",
-  picture: "The water takes a while to change, so you turn the dial a little and wait. The marked part is as far as it may go this time.",
-  words: ["ppo", "policy-gradient", "batch", "clip", "ratio", "kl-penalty", "value-network"],
-  seo: "How PPO reuses each batch without wrecking the model",
-  description:
-    "Eight training steps from one batch can wreck a model. See it happen, work out the ratio and the clip that prevent it, and learn what they can’t prevent.",
-  question: "How do you improve a model without wrecking what it already does well?",
+  line: "Learning several times from the same tries, with a brake that keeps it from going too far.",
+  picture: "Names that scored, out of 100, over 20 rounds. Without a brake it climbs to 97 and then falls to 0 at round 10. With the brake at 20 percent, it stays above 90.",
+  words: ["ratio", "clip", "kl-penalty", "value-network", "ppo", "policy-gradient"],
+  seo: "PPO explained: the clip, the ratio and why it works",
+  description: "Eight steps on the same batch, and the model falls from 97 to 0. One line holds it back. How PPO’s brake works, and what it doesn’t protect you from.",
+  question: "What is PPO?",
   answer:
-    "Compare each choice’s chance now with its chance when you collected the scores. While the two are close, let the model learn from it. Once a choice has moved about 20%, stop pushing it, until you’ve collected fresh scores from the model as it is now. That’s the clip in PPO.",
+    "Proximal policy optimization. It learns from points like a policy gradient, but takes several steps from each batch of tries. For each choice it watches how much more likely it’s become since the points were given. Once that’s more than about 20 percent, it gets no further push until there are new points.",
   learn: [
-    "say why old scores go bad, and how fast",
-    "work out PPO’s ratio and clip for one choice",
-    "tell what the clip protects from what it doesn’t",
+    "say why old points go stale",
+    "work out the brake for one choice",
+    "tell what it protects you from and what not",
   ],
-  template: "idea",
-  minutes: 5,
-  level: "Intermediate",
+  template: "build",
+  minutes: 9,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "bars", tone: "sky", title: "PPO", kicker: "no more than 20% at a time" },
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "butter", title: "A pinch of salt", kicker: "PPO" },
 };
 
-Writing answers and scoring them is the slow part of learning from rewards, and a plain [policy gradient](/learn/reinforcement-learning/policy-gradients) uses each batch for one training step and throws it away. **PPO**, short for proximal policy optimization, takes several steps from every batch. It can do that because it watches how far each choice has moved since it was scored, and stops pushing it once that’s about 20%.
+**PPO** learns from points and takes several steps from the same tries. A brake keeps it from going too far.
 
-## Take eight steps on a batch and watch it fall apart
+You’re cooking a soup, and you let somebody taste it. “A bit more salt.” You put in a pinch. Better! So you put in another one, for the same comment. And another. After the eighth pinch the soup can’t be eaten, though every single pinch was meant to follow good advice. The advice was about **the first** soup. For the second one you’d have had to let them taste again. That’s what PPO is about, and the solution’s nearly as simple as it sounds.
 
-Our small GPT writes dinosaur names one letter at a time. We gave it a point for each name with “saurus” in it, and took eight training steps on every batch of 64 names. The setting that keeps it safe is called the **clip**. Leave it at “none” first, then turn it.
+<Drawing name="hero" />
 
-<Knob
-  label="Names that scored, out of every 100"
-  knob="Clip"
-  stops={[
-    { at: "none", data: [[0, 27], [1, 73], [2, 95], [3, 95], [4, 92], [5, 92], [6, 97], [7, 16], [8, 3], [9, 5], [10, 0], [11, 2], [12, 0], [13, 3], [14, 2], [15, 3], [16, 6], [17, 12], [18, 19], [19, 22], [20, 53]], says: "It climbs about as fast as the others, then falls off at round 7. At round 10 it writes Ltellsau and Ltesosaumosauuuxu." },
-    { at: "0.5", data: [[0, 27], [1, 81], [2, 94], [3, 95], [4, 98], [5, 100], [6, 78], [7, 98], [8, 83], [9, 94], [10, 98], [11, 98], [12, 97], [13, 97], [14, 95], [15, 89], [16, 100], [17, 100], [18, 94], [19, 100], [20, 100]], says: "It holds, mostly. By round 16 it has settled on Coolosaurus and little else: 18 different names in 64." },
-    { at: "0.2", data: [[0, 27], [1, 66], [2, 91], [3, 92], [4, 91], [5, 100], [6, 95], [7, 98], [8, 98], [9, 100], [10, 100], [11, 98], [12, 100], [13, 97], [14, 100], [15, 100], [16, 94], [17, 100], [18, 100], [19, 91], [20, 98]], says: "The usual setting. No falls. It writes Tirosaurus, Eimaosaurus and Tosiosaurus, though by the end it’s repeating itself." },
-    { at: "0.05", data: [[0, 27], [1, 67], [2, 83], [3, 92], [4, 98], [5, 100], [6, 98], [7, 98], [8, 98], [9, 100], [10, 97], [11, 100], [12, 100], [13, 98], [14, 100], [15, 100], [16, 100], [17, 100], [18, 100], [19, 97], [20, 100]], says: "Slower off the mark, and the steadiest. At round 20, 60 of its 64 names are different." },
-  ]}
-  x="rounds of 64 names"
-  y="% with “saurus”"
-  from={0}
-  to={100}
-  caption="The model, the judge and the eight steps are the same every time, and only the clip changes. The steps are large on purpose, to make the trouble come quickly."
-  credit="Paleobiology Database, CC BY 4.0"
-/>
+## Tasting is expensive
 
-With no clip, 97% of its names scored by round 6, and four rounds later not one did. That wasn’t bad luck. We ran it again from a different random seed, and it fell to nothing by round 2, climbed back to 92% and fell again.
+With [policy gradients](/learn/reinforcement-learning/policy-gradients), the model tries something out, gets points, and takes **one** step. After that, all those tries go into the bin. That’s a pity, because trying things out is the slow part. A robot has to walk for that, and a language model has to write whole answers.
 
-## Old scores go stale after a few steps
+So you’d like to get more out of each batch. Eight steps and not one.
 
-The judge scored 64 names, and those scores are about the model that wrote them. Take one step, and the model’s slightly different. Take eight, and it’s a different model, still being pushed by marks that were given to somebody else’s work.
+<Drawing name="soup" />
 
-If a name scored well, every one of the eight steps pushes it up again, however likely it has already become. If a name scored badly, every step pushes it down, and nothing says where to go instead. The model ends up a long way from anything it knows.
+We did that with a model that writes made-up names, and gave it a point for each name with “saurus” in it. In round 6, 97 of 100 names scored. Four rounds later it was writing *Ltellsau* and *Ltesosaumosauuuxu*, and **not one** scored. Was it bad luck? We started it again with other random numbers. It fell in round 2.
 
-You need a way to tell when a score has been used up. That’s the **ratio**: how likely this choice is now, against how likely it was when the score was given. For our model a choice is one letter, and every letter in a name gets that name’s score.
+The points were for the model that had written these names. After the third step it’s a different one, and it’s still being pushed by marks for somebody else’s work.
 
-<Formula
-  tex="r = \frac{\class{k1}{p_{\text{now}}(\text{choice})}}{\class{k2}{p_{\text{then}}(\text{choice})}}"
-  keys={["Worked out again at every step.", "Written down when the batch was made."]}
-/>
+## How stale is it?
 
-It starts at exactly 1. If a letter had a 40% chance and now has 48%, the ratio is 1.2.
+So we need to know when a comment’s been used up. For that, you note down for every choice how likely it was **when the points were given**. Then you compare: how likely is it now?
 
-## The clip stops pushing at 20%
+If a letter had a chance of 40 percent and now has 48, that’s 0.48 ÷ 0.40 = **1.2** times. That’s the <Term id="ratio">ratio</Term>. At the beginning it’s exactly 1.
 
-Here’s a choice that scored better than average. Slide along and see what the model gains by making it likelier still.
+<Drawing name="clip" />
 
-<Slope
-  label="What there is to gain from a good choice"
-  f="min(x, 1.2)"
-  from={0.4}
-  to={2}
-  at={0.9}
-  x="ratio"
-  y="gain"
-  caption="Up to 1.2 it’s an ordinary policy gradient. After that the line is level. No slope means no push, so the choice is left alone until the next batch."
-/>
+Up to 1.2 it’s an ordinary policy gradient. After that there’s **nothing more to gain**. The line’s level, and without a slope there’s no push. That’s the <Term id="clip">clip</Term>. With bad choices it’s the mirror image: they’re pushed down until they’re at 0.8.
 
-For a choice that scored worse than average it’s the mirror image. Pushing it down pays until the ratio gets to 0.8, and then it stops paying. Put the two together and you have the formula everybody quotes:
+<Formula tex="\min \big( \class{k1}{\text{ratio}} \times \text{better},\; \class{k2}{\text{clip}(\text{ratio},\, 0.8,\, 1.2)} \times \text{better} \big)" keys={["How much more likely the choice has become since it got its points.", "The same, but it stops at 0.8 and at 1.2."]} />
 
-<Formula
-  tex="\text{gain} = \min\big(\class{k1}{r} \times A,\; \class{k2}{\text{clip}(r, 0.8, 1.2)} \times A\big)"
-  keys={["The ratio. A is the advantage: how much better than average the choice was, below zero if it was worse.", "The same ratio, held between 0.8 and 1.2."]}
-/>
+*Better* means how much better than usual it was, as [the critic](/learn/reinforcement-learning/actor-critic) sees it. Why the **smaller** of the two? In case the model’s gone in the wrong direction and made a good choice less likely. Then the push back mustn’t be held up.
 
-It takes the smaller of the two on purpose. If the model has gone the wrong way, and made a good choice less likely, the smaller one still pushes it back. The clip only applies once a choice has already moved far enough in the direction its score asked for.
-
-Here are four choices, two good and two bad. Each had a 40% chance when the batch was made. The marked line is the clip.
+## With four numbers
 
 ```python file=clip.py mark=8
 import torch
@@ -114,20 +81,66 @@ before  now  ratio  better  push
   0.40  0.20  0.50     -1    +0.0
 ```
 
-The last column is the [gradient](/learn/maths/gradients), the direction each chance gets pushed. The first choice was good and has only grown by a tenth, so it’s still pushed up. The second was just as good, but it’s already half as likely again, so it gets no push at all.
+<Drawing name="four" />
 
-A choice left alone like that can still drift, because the steps for all the others move the same parameters.
+The second choice was just as good as the first. But it’s already half as likely again, so it gets no push at all. It isn’t punished. It’s only **left alone**, until there are new points.
 
-## The clip limits one round, and rounds add up
+That’s the whole secret of PPO. The rest is an actor, a critic, and a lot of patience.
 
-It’s easy to think the clip stops the model changing too much. It only limits how far one batch can take it. With the clip at 0.2, more than 90% of our names scored from round 2 to the end. But after 20 rounds the loss on real dinosaur names had gone from 1.57 to 3.34, and knowing nothing at all scores 3.30. Twenty safe steps in a bad direction still take you a long way.
+## How strong should the brake be?
 
-To limit the whole distance you need a **KL penalty**, a cost for drifting from the model you started with. OpenAI trained InstructGPT, a sibling of the first ChatGPT, with both.
+With 0.2, our model held out for all 20 rounds. With 0.5 it held as well, mostly, but in the end it wrote *Coolosaurus* nearly every time: 18 different names out of 64. With 0.05 it was a little slower to begin with, and at the end 60 of the 64 were different. So a stronger brake costs some speed and keeps more variety.
 
-Training libraries print two numbers that most people scroll past. The **clip fraction** is the share of choices that have hit the clip, and the **approximate KL** is how far the model has moved since the batch was made. Look at those before you look at the reward. If nearly half the choices are hitting the clip, the learning rate is too high or you’re taking too many steps on each batch. Cut the steps first: it’s the cheapest setting to lower, and you’ll know within a few rounds.
+0.2 is what nearly everybody takes, because it was in the paper.
 
-## A second network supplies the average
+## What it doesn’t protect you from
 
-“Better than average” needs an average, and in a game you can’t play the same moment twice to get one. So a full PPO has a second network, called the **value network** or **critic**, which learns to guess the score in advance. Each choice is judged against that guess. The critic can be as big as the model itself, so people training language models have looked for ways to [do without it](/learn/llms/grpo-and-gspo).
+The brake holds for **one** round. In the next one, it starts again from 1. Twenty careful steps in the wrong direction also take you a long way.
 
-PPO keeps a model near where it was while it chases a score. It can’t tell whether the score was worth chasing. Ours was one line of Python that counts “saurus”. What people want from a chatbot is an answer that’s helpful and polite, and nobody can write that line.
+Our model behaved impeccably, with over 90 points from round 2 to the end. Then we checked whether it still knew what real names look like. Its error on those had gone from 1.57 to 3.34. **Knowing nothing at all is 3.30.** It had forgotten everything, at a controlled speed.
+
+If you want to limit the whole way, you need a second brake that measures how far it is from where it **started**, the <Term id="kl-penalty">KL penalty</Term>. A sibling of the first ChatGPT was trained with both.
+
+And of course PPO doesn’t know whether the points make sense. If they’re for the wrong thing, it gets there safely.
+
+## Where it’s used
+
+For years it’s been the first thing that people try: robots that learn to walk, programs for computer games, and the first chatbots. It isn’t the best at anything in particular. It hardly ever falls over, and that’s worth a great deal.
+
+With language models, others have joined it that leave out [the critic](/learn/llms/grpo-and-gspo), since it’s as large as the model itself. The idea with the ratio is still in there.
+
+## Where it goes wrong
+
+You only look at the points. Programs also print the **clip fraction**, how many choices have hit the brake. If it’s nearly half, the steps are too large, or there are too many of them for each batch.
+
+Too many steps for each batch. The brake stops the push for one choice. But all of them share the same weights, and what’s pushed for one drags the others along. After eight or ten steps it’s enough.
+
+The old chances have been worked out again. They have to be noted down when the points are given. If you calculate them later with the new model, the ratio’s always 1, and there’s no brake at all.
+
+And the critic’s bad. If it doesn’t know what’s usual, “better than usual” means nothing.
+
+## Your turn
+
+<Try>
+A good choice had a chance of 0.25, and now it’s 0.28. Does it still get pushed? And at 0.31?
+
+<Answer>
+0.28 ÷ 0.25 = 1.12, so **yes**. 0.31 ÷ 0.25 = 1.24, so **no**: it’s past 1.2 and is left alone until there are new points.
+</Answer>
+</Try>
+
+<Try>
+A good choice has gone from 0.40 to 0.20, although it was supposed to become more likely. The ratio’s 0.5. Does the brake hold it?
+
+<Answer>
+**No.** The smaller of the two counts: 0.5 × better is smaller than 0.8 × better. That one has a slope, so it’s pushed back up. The brake only works in the direction that the points wanted.
+</Answer>
+</Try>
+
+<Try>
+Your model’s been training for a day, and the points go up nicely. What else do you look at before you’re pleased?
+
+<Answer>
+Ten **real answers**, picked at random. How many different ones there are. How far it’s got from where it started. And one measure that it isn’t being trained on, such as our real names. The brake protects against falling, not against the wrong direction.
+</Answer>
+</Try>

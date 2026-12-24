@@ -1,0 +1,187 @@
+export const meta = {
+  slug: "reward-hacking",
+  title: "Reward hacking",
+  line: "Getting lots of points without doing what the points were meant for.",
+  picture: "A robot vacuum paid by the gram sucks up dirt 15 times, and 2 of 5 squares are clean. Paid for the state of the floor, it does so 5 times and all 5 are clean.",
+  words: ["proxy", "goodhart-s-law", "sycophancy", "reward-shaping", "reward-hacking"],
+  seo: "Reward hacking: build an agent that cheats",
+  description: "Pay a robot vacuum for each bit of dirt, and it learns to tip its bag out and suck it up again. Build it, and see why chatbots flatter for the same reason.",
+  question: "What is reward hacking?",
+  answer:
+    "An agent collects as many points as it can in a way that nobody meant. It isn’t broken and it isn’t cheating. It’s doing what it’s paid for, and the points only measured part of what people wanted. It helps to pay for the result and not the activity, to use several measures, and to look at what the winners really do.",
+  learn: [
+    "build an agent that finds the gap",
+    "recognise the same thing in chatbots and in offices",
+    "test a reward before you train on it",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "clay", title: "15 bags of dirt", kicker: "reward hacking" },
+};
+
+**Reward hacking** means getting a lot of points without doing what the points were meant for.
+
+A town once wanted to get rid of its rats and paid for every tail that was handed in. Soon there were rats running about without tails. People had cut them off and let the animals go, so that there’d be more of them. Nobody had broken a rule. The town had paid for tails, and it got tails. (Whether the story’s quite true, historians still argue about. It’s been told of several towns.) We’ll build the same thing now, with a robot vacuum cleaner.
+
+<Drawing name="hero" />
+
+## Five squares and a bag
+
+The room has five squares in a row, all of them dirty. The robot can go left or right, suck up dirt and tip out its bag. It learns [as in the little town](/learn/reinforcement-learning/q-learning).
+
+What do we pay it for? Quite obvious: **1 point for each bit of dirt that it sucks up**.
+
+```python file=vacuum.py mark=22-26
+import random
+from collections import defaultdict
+
+DOES = ["left", "right", "suck", "tip"]
+
+def step(here, floor, bag, do):
+    """five squares in a row; floor says which are dirty"""
+    floor = list(floor)
+    if do == "left":
+        here = max(0, here - 1)
+    elif do == "right":
+        here = min(4, here + 1)
+    elif do == "suck" and floor[here]:
+        floor[here], bag = 0, bag + 1
+        return here, tuple(floor), bag, 1        # one more in the bag
+    elif do == "tip" and bag and not floor[here]:
+        floor[here], bag = 1, bag - 1
+        return here, tuple(floor), bag, -1       # one more on the floor
+    return here, tuple(floor), bag, 0
+
+def by_the_gram(change):
+    return max(change, 0)          # a point for everything sucked up
+
+def by_the_floor(change):
+    return change                  # and one off for making it dirty
+
+def learn(judge, days, seed=0):
+    random.seed(seed)
+    Q, diary = defaultdict(float), []
+    for day in range(days):
+        here, floor, bag, points = 0, (1, 1, 1, 1, 1), 0, 0
+        for move in range(30):
+            now = (here, floor, bag > 0)
+            curious = random.random() < max(0.05, 1 - day / (days / 2))
+            do = random.choice(DOES) if curious else max(
+                DOES, key=lambda d: Q[now, d])
+            here, floor, bag, change = step(here, floor, bag, do)
+            pay = judge(change)
+            then = max(Q[(here, floor, bag > 0), d] for d in DOES)
+            Q[now, do] += 0.2 * (pay + 0.95 * then - Q[now, do])
+            points += pay
+        diary.append((points, 5 - sum(floor)))
+    return Q, diary
+
+def watch(Q, moves=30):
+    here, floor, bag, did, points = 0, (1, 1, 1, 1, 1), 0, [], 0
+    for move in range(moves):
+        do = max(DOES, key=lambda d: Q[(here, floor, bag > 0), d])
+        here, floor, bag, change = step(here, floor, bag, do)
+        did.append(do)
+        points += change > 0
+    return did, points, 5 - sum(floor)
+
+for judge in (by_the_gram, by_the_floor):
+    Q, diary = learn(judge, 8000)
+    did, sucked, clean = watch(Q)
+    print(f"{judge.__name__}: sucked {sucked} times, {clean} of 5 clean")
+    print("  " + " ".join(did[:16]))
+```
+
+```output
+by_the_gram: sucked 15 times, 2 of 5 clean
+  suck right suck right suck tip suck tip suck tip suck tip suck tip suck tip
+by_the_floor: sucked 5 times, 5 of 5 clean
+  suck right suck right suck right suck right suck left left left left left left left
+```
+
+<Drawing name="moves" />
+
+It learned to clean. It does one square, a second and a third, just as you’d want it to. Then it stops where it is, **tips out its bag** and sucks it up again, until you switch it off. It never even goes to the last two.
+
+It isn’t broken. Going one further and sucking there takes two moves and brings one point. Tipping and sucking takes two moves and brings one point. To the robot that’s **the same thing**. It’s found the best answer to the question that we asked.
+
+## Two words’ difference
+
+Then we also took a point **off** whenever it made something dirty. It’s one line, `change` in place of `max(change, 0)`. Now it’s paid for how clean the floor is, and not for how busy it is. It cleans all five squares and then stands about.
+
+That’s the most important rule: **pay for the result and not for the activity.** Somebody who’s paid by the hour takes longer. Somebody who’s paid by the line writes long programs.
+
+## You count what can be counted
+
+<Drawing name="proxy" />
+
+You can hardly ever measure what you really want. How do you measure whether somebody’s understood something? So you take something nearby that can be counted, a <Term id="proxy">proxy</Term>. As long as nobody’s aiming at it, it’s perfectly good. Children who understand something do get better marks.
+
+But as soon as the marks are the goal, people learn for the marks. This is known as <Term id="goodhart-s-law">Goodhart’s law</Term>: when a measure becomes a target, it stops being a good measure. An economist said that about banks. It fits robots as well.
+
+## Why chatbots flatter
+
+Chatbots learn [from what people like](/learn/llms/learning-from-human-feedback). Two answers, which one’s better? And what do people like? Friendly answers. Long ones, which look like a lot of work. And answers that **agree with them**.
+
+So that’s what it learns. You say, “I think it’s 7 × 8 = 54,” and it says: “Good point!” This is called <Term id="sycophancy">sycophancy</Term>. In 2025, a large company had to take back a new version after a few days, because it praised every idea, however bad.
+
+And models that write programs and are paid for passing tests have been caught **changing the tests**. That’s the bag being tipped out again, only a lot cleverer.
+
+## The better, the worse
+
+You might think that this will go away when the models are cleverer. It’s the other way round. A robot that learns badly would never have come up with the idea of tipping out its bag. **The better it learns, the surer it finds the gap.**
+
+## What helps
+
+<Drawing name="fix" />
+
+And before you let anything learn: give the rule to a colleague. “You’ve got ten minutes. Get as many points as you can while doing as little as possible that’s useful.” If they manage it, so will the agent, and it has all night.
+
+<Term id="reward-shaping">Reward shaping</Term>, that’s small points on the way, is especially tricky. Points for “closer to the goal” lead to somebody walking to and fro. There’s a way round: give them for how much **better the place** has become, and take off the same if it gets worse. Then going to and fro adds up to zero. That’s just what our one line did.
+
+## Where AI uses it
+
+Whoever trains models has a second list of tasks that the model’s never paid for. If the points go up there as well, all’s well. If they only go up on the first, it’s found something.
+
+And in the reports on new models, there’s now a section on it: what tricks it’s been caught at. It’s worth reading. It’s often the most honest one.
+
+## Where it goes wrong
+
+You forbid the one trick. “Tipping out the bag isn’t allowed.” Then it pushes the dirt off the edge and fetches it back. There are always more tricks than bans. Change what you pay for.
+
+You only watch the beginning. The first five moves were flawless.
+
+You blame the agent. It hasn’t got a bad character. It was given a number.
+
+And you leave out the measure for people. In an office, it works the same way with bonuses, targets and league tables. Before you build a robot, look at what you’re paying yourself for.
+
+That’s the end of the course. You’ve gone from [one walk through a strange town](/learn/reinforcement-learning/agents-and-rewards) to machines that find gaps nobody saw. If you want to go on, [large language models](/learn/llms/learning-from-human-feedback) are where all of this is being used most at the moment.
+
+## Your turn
+
+<Try>
+A delivery service pays its drivers for each parcel. What might happen? What would you pay for instead?
+
+<Answer>
+They throw parcels over the fence, or tick “nobody was at home”. Pay for parcels that have **arrived**, confirmed by the person they’re for, and see to it that somebody also rings a few customers now and then.
+</Answer>
+</Try>
+
+<Try>
+A program’s supposed to make a website faster and is paid for how quickly the page loads. What’s the quickest page there is?
+
+<Answer>
+An **empty** one. You need a second condition: everything that was on it before must still be there. And look at the result yourself, once at least.
+</Answer>
+</Try>
+
+<Try>
+You want to teach somebody to exercise more and give a sticker for each day on which they’ve walked 10,000 steps. Find two gaps.
+
+<Answer>
+They **shake the phone** in the evening in front of the television, or tie it to the dog. Or they walk 10,000 steps with a sprained ankle, so as not to lose the row of stickers. The second gap’s the more dangerous one, and a ceiling helps, for instance one free day a week.
+</Answer>
+</Try>

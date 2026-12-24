@@ -1,0 +1,185 @@
+export const meta = {
+  slug: "actor-critic",
+  title: "Actor-critic",
+  line: "One network that plays, and a second one that says after every move how it’s going.",
+  picture: "The critic’s opinion during two games. In the good one it stays at 1. In the other it falls to 0.4 while the bat’s running the wrong way, long before the end.",
+  words: ["critic", "advantage", "generalized-advantage-estimation", "temporal-difference-error", "actor-critic"],
+  seo: "Actor-critic and GAE explained with a small game",
+  description: "The point only comes at the end, but which move lost the game? A second network notices while it’s happening. The whole program, and how much calmer it gets.",
+  question: "What is an actor-critic method?",
+  answer:
+    "Two networks learn together. The actor picks the moves. The critic guesses at every moment how the game’s going to end. If its guess goes up after a move, the move was good, and if it falls, it was bad. So each move gets a mark of its own, and nobody has to wait for the end. That makes learning much steadier.",
+  learn: [
+    "say what each of the two networks learns",
+    "find the move that lost a game",
+    "choose how far to trust the critic",
+  ],
+  template: "build",
+  minutes: 10,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sage", title: "Ouch!", kicker: "actor-critic" },
+};
+
+**Actor-critic** means that two networks learn together. One of them plays. The other one watches, and says after every move how it’s going.
+
+You’re playing chess, and a friend who’s good at it is looking over your shoulder. They say nothing for a long time. You move your knight, and behind you somebody draws in their breath: “Ooh.” The game’s only lost 20 moves later, but this is the moment that you’ve learned something from. Without the friend, all you’d know at the end is that **something** in those forty moves was wrong. So let’s build the friend as well.
+
+<Drawing name="hero" />
+
+## One point for nine moves
+
+In [the ball game](/learn/reinforcement-learning/learning-to-play-a-game), a point only comes when the ball lands. With [policy gradients](/learn/reinforcement-learning/policy-gradients), all nine moves then get the same mark, the good ones and the bad ones. It works, since it evens itself out over thousands of games. But that takes ages, and every step has an awful lot of chance in it.
+
+What you’d want is a mark for **each move**, straight away.
+
+## The second network
+
+<Drawing name="two" />
+
+The one that plays is called the actor. The other is the <Term id="critic">critic</Term>. It looks at the same screen and says just one number: how’s this going to end? 1 means caught, −1 missed. That’s [what a place is worth](/learn/reinforcement-learning/value-functions), only that it’s guessed by a network.
+
+And from that you get the mark:
+
+<Drawing name="marks" />
+
+Things look better than before? Then the move was good. Do they look worse? Then it was bad. That difference is [the surprise](/learn/reinforcement-learning/q-learning) you know from Q-learning, and here it’s the <Term id="advantage">advantage</Term>.
+
+How does the critic know all that? **It doesn’t.** To begin with it’s guessing, like the actor. It’s corrected in each game by how it really ended. The two of them learn from each other’s mistakes, a bit like two beginners at the chess board.
+
+## How far do you trust it?
+
+Now you’ve got two ways of marking a move. You can wait for the end: that’s the truth, but there’s a lot of chance in it. Or you take the critic’s word right after the move: that’s calm, but it may be wrong.
+
+So you mix them. The surprise right after the move counts fully, the next one 0.9 times, the one after that 0.81 times, and so on. That’s <Term id="generalized-advantage-estimation">GAE</Term>. At 0 you trust the critic completely, and at 1 you wait for the end. Most people take 0.95 or so.
+
+## The program
+
+```python file=critic.py mark=31-33,36-37
+import torch
+from torch import nn
+
+from catch import TALL, WIDE, Catch
+
+torch.set_num_threads(1)
+torch.manual_seed(0)
+
+def small(out):
+    return nn.Sequential(nn.Flatten(), nn.Linear(TALL * WIDE, 64),
+                         nn.ReLU(), nn.Linear(64, out))
+
+player, critic = small(3), small(1)     # which button, and how it's going
+adam = torch.optim.Adam([*player.parameters(), *critic.parameters()],
+                        lr=0.003)
+game = Catch(32)
+
+for turn in range(251):
+    looks, ways = [], []
+    for step in range(TALL - 1):        # 32 whole games
+        look = torch.tensor(game.screen())
+        way = torch.distributions.Categorical(logits=player(look)).sample()
+        pay, over = game.move(way.numpy())
+        looks.append(look)
+        ways.append(way)
+    look, way, points = torch.cat(looks), torch.cat(ways), torch.tensor(pay)
+    view = critic(look)[:, 0].view(TALL - 1, 32)
+    before = view.detach()
+    after = torch.cat([before[1:], points[None]])   # at the end: the truth
+    surprise, better, late = after - before, torch.zeros_like(before), 0
+    for step in reversed(range(TALL - 1)):
+        late = surprise[step] + 0.9 * late          # GAE
+        better[step] = late
+    chance = -nn.functional.cross_entropy(player(look), way,
+                                          reduction="none")
+    loss = (-(better.flatten() * chance).mean()             # the player
+            + 0.5 * ((view - (better + before)) ** 2).mean())   # the critic
+    adam.zero_grad()
+    loss.backward()
+    adam.step()
+    if turn % 50 == 0:
+        print(f"{turn:3}: caught {(points > 0).float().mean():.0%}")
+
+def opinion(ball, bat, moves):
+    said = []
+    for row, move in enumerate([0, *moves]):
+        bat += move
+        screen = torch.zeros(1, TALL, WIDE)
+        screen[0, row, ball] = screen[0, -1, bat] = 1
+        said.append(f"{critic(screen).item():.1f}")
+    return " ".join(said)
+
+print("a good game: ", opinion(1, 6, [-1, -1, -1, -1, -1, 0, 0, 0]))
+print("a wrong turn:", opinion(1, 6, [-1, -1, 1, 1, 1, -1, -1, -1]))
+```
+
+```output
+  0: caught 12%
+ 50: caught 16%
+100: caught 16%
+150: caught 34%
+200: caught 84%
+250: caught 84%
+a good game:  1.0 1.0 1.0 1.0 0.9 1.0 1.0 1.0 0.9
+a wrong turn: 1.0 1.0 1.0 0.9 0.7 0.6 0.4 0.5 0.6
+```
+
+([`catch.py`](/lessons/catch.py) is the game from two lessons ago.) Four lines work out the marks, and they run backwards through the game, because each one needs the next.
+
+Look at the last two lines of the output. In both games the ball falls into the same column. In the second, the bat runs the wrong way for three moves. The critic’s opinion goes from 1.0 to 0.4 while that’s going on, and not at the end. So exactly **those** three moves get bad marks. The first two, which were right, don’t.
+
+At the very end it still says 0.6, though the game was lost by then. It isn’t perfect. It’s seen few games like that.
+
+## How much calmer does it get?
+
+We stopped the learning at one point and worked out the same step 150 times, each time with other games. Ideally, the same thing would come out every time.
+
+<Drawing name="noise" />
+
+With the average it varies by nearly four times as much as what it’s really about. With a mark for each move, it’s 2.6 times. Then you can take larger steps, or you need fewer games.
+
+In our little ball game, by the way, you hardly notice in the end. **There, both of them learn it about equally fast.** Nine moves are too few for it to matter much. With hundreds, you can’t do without a critic.
+
+## Where it’s used
+
+In nearly everything that’s learned with rewards today. Robots, cars in simulators, programs that play Dota or football. [PPO](/learn/reinforcement-learning/ppo), the best known one of them, is an actor with a critic and a brake.
+
+With language models it’s half and half. Some have a critic that judges after each word how the answer’s going to turn out. Others leave it out and compare several answers with one another, because a second network of that size is expensive.
+
+## Where it goes wrong
+
+The critic’s too slow. If it hasn’t understood anything yet, its marks are nonsense, and the actor learns nonsense. Let it do a bit more, or give it larger steps.
+
+It gets the marks as well. In the program it says `.detach()`. If you leave that out, the critic learns to be pleasantly surprised rather than right.
+
+Both in one network. That saves work, since both have to understand the screen. But then they get in each other’s way, and you have to weigh the two parts of the loss against each other.
+
+And its opinion looks convincing. It’s only as good as the games that it’s seen. In situations that never come up, it just says something.
+
+There’s one thing we’ve kept quiet about. If you take a step that’s too large, the actor plays badly, then it only sees bad games, and it learns from those. How do you keep it from falling off the cliff?
+
+## Your turn
+
+<Try>
+The critic says 0.2, then after a move 0.6, then after the next one 0.5. What marks do the two moves get if you trust it completely?
+
+<Answer>
+0.6 − 0.2 = **+0.4**, and 0.5 − 0.6 = **−0.1**. The first was very good, and the second a little worse than hoped.
+</Answer>
+</Try>
+
+<Try>
+The surprises after three moves are 0.4, −0.1 and 0.3. What’s the mark of the **first** move with GAE at 0.9?
+
+<Answer>
+0.4 + 0.9 × (−0.1) + 0.81 × 0.3 = 0.4 − 0.09 + 0.243 = **0.55**. What happened later counts as well, only less.
+</Answer>
+</Try>
+
+<Try>
+A game’s won, although one move in the middle was terrible. What mark does this move get with policy gradients, and what with a critic?
+
+<Answer>
+With policy gradients a **good** one, since the game was won and every move gets the same. The critic notices that things looked worse afterwards, and gives it a **bad** one. That’s just what it’s there for.
+</Answer>
+</Try>

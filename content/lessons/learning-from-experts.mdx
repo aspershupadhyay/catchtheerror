@@ -1,0 +1,196 @@
+export const meta = {
+  slug: "learning-from-experts",
+  title: "Imitation learning",
+  line: "Learning by copying somebody who can already do it.",
+  picture: "A car that’s copied ten perfect drives leaves the road after 22 steps on average. After asking the driver three times about its own mistakes, it’s 277 of 300.",
+  words: ["behavioural-cloning", "distribution-shift", "dagger", "inverse-reinforcement-learning", "imitation-learning"],
+  seo: "Imitation learning: why copying fails, and DAgger",
+  description: "A network copies a perfect driver almost without error, and still leaves the road after 22 steps. Why perfect examples aren’t enough, and what fixes it.",
+  question: "What is imitation learning?",
+  answer:
+    "Learning from examples of somebody who can do it: in this situation, they did that. It needs no rewards. But a copy makes small mistakes, gets into situations that the expert was never in, and has no idea what to do there. The remedy is to let it try, and ask the expert what would have been right in those places.",
+  learn: [
+    "say why a nearly perfect copy still fails",
+    "collect the examples that are missing",
+    "choose between copying and rewards",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "rose", title: "Do as I do", kicker: "imitation learning" },
+};
+
+**Imitation learning** means copying somebody who can do it. In this situation they did that, so do the same.
+
+It’s how you learned to tie a shoe and to hold a fork. For a computer it sounds even simpler: record a good driver for a few hours, and train a network to steer the same way. There are no rewards, no ten thousand crashes, and no thinking about what counts as success. We tried it. Our network copies the driver so exactly that you can hardly measure the difference. And after 22 steps **it’s in the field**.
+
+<Drawing name="hero" />
+
+## A copy that’s nearly perfect
+
+We have a round course with three bends, and a good driver who always stays in the middle. We watch ten of their drives. At 3,000 moments we write down where the car is, where it’s pointing, and what they do with the steering wheel.
+
+From this, a network learns quite normally: [this goes in, and that should come out](/learn/machine-learning/learning-from-examples). It’s called <Term id="behavioural-cloning">behavioural cloning</Term>. The error is 0.006, and that’s as good as nothing.
+
+Then we let it drive by itself.
+
+<Drawing name="road" />
+
+What’s going on there? It can do it, and we’ve measured that!
+
+## The hand’s width
+
+<Drawing name="snowball" />
+
+It steers a tiny bit differently from the driver, and now it’s a hand’s width off the middle. The driver **never was**. In 3,000 examples, there isn’t a single one of how you get back. So it guesses, and it’s two hands’ widths. It’s seen even less of that.
+
+You know the idea from [photos that look different from those in the training](/learn/computer-vision/fine-tuning-images): <Term id="distribution-shift">distribution shift</Term>. Here it’s nastier. **It brings it about itself.** Each of its own mistakes takes it further away from what it knows.
+
+And what’s odd about it is that a better driver makes it worse. The more perfectly they drive, the fewer examples you get of how to save yourself.
+
+## More of the same?
+
+Then let’s record four times as much! We did. 40 drives, 12,000 moments. It managed **30** steps and not 22.
+
+It isn’t that there are too few examples. They’re from the wrong places.
+
+## Ask where you’re stuck
+
+<Drawing name="ask" />
+
+Let the copy drive, badly as it does. Write down where it gets to. Then ask the driver: “What would you have done **here**?” Put these answers with the others, and learn again. That’s called <Term id="dagger">DAgger</Term>.
+
+First the course, the driver and the copying:
+
+```python file=road.py
+import math
+
+import torch
+from torch import nn
+
+torch.set_num_threads(1)
+
+def middle(angle):                 # a round course with three bends
+    return 1 + 0.25 * torch.sin(3 * angle)
+
+def expert(px, py, head):
+    """looks a little way ahead and steers for the middle of the road"""
+    ahead = torch.atan2(py, px) + 0.25
+    tx, ty = middle(ahead) * torch.cos(ahead), middle(ahead) * torch.sin(ahead)
+    want = torch.atan2(ty - py, tx - px) - head
+    want = torch.atan2(torch.sin(want), torch.cos(want))
+    return (3 * want).clamp(-3, 3)
+
+def drive(who, cars, gust, steps=300):
+    """every car goes until it leaves the road, about four laps"""
+    angle = torch.rand(cars) * 2 * math.pi
+    px, py = middle(angle) * torch.cos(angle), middle(angle) * torch.sin(angle)
+    head = angle + math.pi / 2
+    on, looks, right, laps = torch.ones(cars, dtype=torch.bool), [], [], 0
+    for step in range(steps):
+        look = torch.stack([px, py, torch.cos(head), torch.sin(head)], 1)
+        answer = expert(px, py, head)
+        looks.append(look[on])
+        right.append(answer[on])
+        head = head + 0.1 * (answer if who is None else who(look)[:, 0])
+        head = head + gust * torch.randn(cars)
+        px, py = px + 0.1 * torch.cos(head), py + 0.1 * torch.sin(head)
+        off = torch.hypot(px, py) - middle(torch.atan2(py, px))
+        on = on & (off.abs() < 0.15)
+        laps += on.float().mean().item()
+    return on.float().mean().item(), torch.cat(looks), torch.cat(right), laps
+
+def imitate(looks, right, rounds=1500):
+    torch.manual_seed(0)
+    net = nn.Sequential(nn.Linear(4, 64), nn.Tanh(), nn.Linear(64, 64),
+                        nn.Tanh(), nn.Linear(64, 1))
+    adam = torch.optim.Adam(net.parameters(), lr=0.003)
+    for step in range(rounds):
+        some = torch.randint(0, len(looks), (256,))
+        loss = ((net(looks[some])[:, 0] - right[some]) ** 2).mean()
+        adam.zero_grad()
+        loss.backward()
+        adam.step()
+    return net.requires_grad_(False), loss.item()
+```
+
+And then four lessons:
+
+```python file=drive.py after=road.py mark=12-14
+from road import *
+
+torch.manual_seed(0)
+print(f"the driver: {drive(None, 300, 0.03)[0]:.0%} still on the road")
+_, looks, right, _ = drive(None, 10, 0)          # watch ten good drives
+
+for lesson in range(4):
+    net, miss = imitate(looks, right)
+    on, _, _, steps = drive(net, 300, 0.03)
+    print(f"after {len(looks):4} looks: {on:.0%} still on, "
+          f"{steps:.0f} steps on average, error {miss:.3f}")
+    _, more, answers, _ = drive(net, 10, 0.03)   # let it drive, and ask
+    looks = torch.cat([looks, more])
+    right = torch.cat([right, answers])
+```
+
+```output
+the driver: 94% still on the road
+after 3000 looks: 0% still on, 22 steps on average, error 0.006
+after 3157 looks: 8% still on, 121 steps on average, error 0.012
+after 5467 looks: 57% still on, 237 steps on average, error 0.009
+after 8238 looks: 85% still on, 277 steps on average, error 0.010
+```
+
+From 0 to 85 percent, and the driver only manages 94 themselves with these gusts of wind. Look at the second line. There were just **157** more answers, but they were from places where the car had been in trouble. They took it from 22 steps to 121.
+
+And look at the error on the right. It didn’t get any smaller. If you only look at that number, you’d think nothing had happened.
+
+## What do they want?
+
+There’s a cleverer kind of copying. Somebody makes a detour on the way to work. If you copy the steps, you’ll make the detour as well, even when the road they were avoiding is long since open again. You’d do better to ask yourself **why**. Perhaps they don’t like standing in traffic.
+
+To work out from what somebody does what they’re after is <Term id="inverse-reinforcement-learning">inverse reinforcement learning</Term>. Then you look for the best way of getting it yourself. That’s difficult, since nearly every behaviour fits many wishes.
+
+## Where it’s used
+
+Robots that fold laundry or load a dishwasher learn like that today. A person takes them by the hand, or steers them from a distance, a few hundred times. For cars there are millions of hours of recordings.
+
+And every chatbot begins with it. Before it gets points for anything, it [reads good answers that people wrote](/learn/llms/following-instructions) and copies them. Then come the rewards. That’s the usual order: **first copying, so that it can do something at all, and then rewards, so that it gets better than its model.** From copying alone, it can never get better than the one it copied.
+
+## Where it goes wrong
+
+It copies the wrong thing. In one recording, the brake light on the dashboard was in the picture. The network learned: if the light’s on, brake. When it was driving by itself, the light never came on, because nobody was braking.
+
+Two people do it differently. One goes round the tree on the left and the other on the right. The average of the two goes into the tree.
+
+Nobody can say it. Ask a cyclist how they keep their balance, and they’ll tell you something, but it won’t be true. For DAgger you need somebody who can answer for strange situations.
+
+And you test it on recordings. There it’s 99 percent right, since the expert’s driving. Let it drive **itself**, in a place where nothing can happen.
+
+## Your turn
+
+<Try>
+A robot’s learned to put cups on a shelf, from 200 perfect demonstrations. If it misses the shelf by a centimetre, it carries on as if nothing had happened, and lets go. What’s missing, and how do you get it?
+
+<Answer>
+Examples of **what to do when it’s gone wrong**. Let it try, stop it when it goes wrong, and have the person take over from exactly there. Or ask people to make small mistakes on purpose when they show it, and to put them right.
+</Answer>
+</Try>
+
+<Try>
+A copy is right 99 times out of 100 at each step. How likely is it that it manages 100 steps without a mistake? What does that have to do with this lesson?
+
+<Answer>
+0.99 to the power of 100 is about **37 percent**. In most drives there’s at least one mistake. With an ordinary test that wouldn’t matter much. Here the mistake changes everything that comes after it.
+</Answer>
+</Try>
+
+<Try>
+Copying or rewards? (a) Writing polite emails. (b) Playing chess better than anybody alive. (c) Tying a knot with two robot arms.
+
+<Answer>
+(a) **Copying**, there are plenty of good ones. (b) **Rewards**: there’s nobody to copy it from, and who’s won is easy to see. (c) First **copying**, since with random movements it would never get a knot, and then perhaps rewards for speed.
+</Answer>
+</Try>
