@@ -29,12 +29,27 @@ function wordsOf(f: HTMLElement) {
   return some;
 }
 
-/** a chart as big as it can be with all of it showing: one too tall for the sheet is scaled down to it, words and all */
-function fit(sheet: HTMLElement) {
+/** what decides how a chart is laid out on the page: how wide it is there, and the size of its words */
+const sizeOf = (f: HTMLElement) => ({ was: `${f.getBoundingClientRect().width}px`, words: getComputedStyle(f).getPropertyValue("--rd-fs") });
+
+/** A chart, opened, is the one on the page and only bigger. It's laid out at the size it had there and then scaled in one piece, so no
+ *  dot, line or label can change its place. One that would come out too small to read is left as it is, to scroll. */
+function fit(sheet: HTMLElement, size: ReturnType<typeof sizeOf>) {
   const f = sheet.querySelector<HTMLElement>(":scope > .fig");
-  if (!f || sheet.scrollHeight <= sheet.clientHeight + 1) return;
-  const { paddingTop, paddingBottom } = getComputedStyle(sheet);
-  f.style.zoom = String(Math.max(0.6, (sheet.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)) / f.offsetHeight));
+  sheet.toggleAttribute("data-long", false);
+  if (!f) return;
+  f.style.setProperty("--was", size.was);
+  f.style.setProperty("--rd-fs", size.words);
+  const { paddingTop, paddingBottom, paddingLeft, paddingRight } = getComputedStyle(sheet);
+  const wide = (sheet.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) / f.offsetWidth;
+  const tall = (sheet.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)) / f.offsetHeight;
+  if (tall < 0.8 && wide >= 0.98) sheet.toggleAttribute("data-long", true);
+  else f.style.scale = String(Math.min(wide, tall, 2.2));
+}
+
+/** and as it was, for going back to its place */
+function unfit(f: HTMLElement) {
+  for (const p of ["--was", "--rd-fs", "scale"]) f.style.removeProperty(p);
 }
 
 /** moves it, and where the browser can, without starting its animations again */
@@ -94,6 +109,7 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
       const [b, s] = [box.current, sheet.current];
       if (!b || !s || b.open) return;
       from.current = f;
+      const size = sizeOf(f);
       if (f.querySelector(PRESS) && running(f)) {
         const hole = document.createElement("div");
         const { marginTop, marginBottom } = getComputedStyle(f);
@@ -112,7 +128,7 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
         s.replaceChildren(pic);
         b.showModal();
       }
-      fit(s);
+      fit(s, size);
       s.scrollTop = 0;
       const words = wordsOf(f);
       b.setAttribute("aria-label", `Figure ${n}. ${words}`);
@@ -130,7 +146,7 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
     out.current = null;
     move(fig, hole.parentElement!, hole);
     hole.remove();
-    fig.style.zoom = "";
+    unfit(fig);
     fig.querySelector<HTMLElement>("button.open")?.focus({ preventScroll: true });
   }, []);
 
