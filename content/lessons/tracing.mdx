@@ -1,0 +1,153 @@
+export const meta = {
+  slug: "tracing",
+  title: "Tracing",
+  line: "Writing down every step behind an answer, so that you can find out what went wrong.",
+  picture: "One conversation as a row of bars, one below the other. The third is red: the helper looked up order 1013, and the customer had written 1031.",
+  words: ["trace", "trace-span", "observability"],
+  seo: "LLM tracing: see every step behind one bad answer",
+  description: "One customer got the wrong answer. Write a tracer in twenty lines, lay the steps out in time, and find the slip in ten seconds. And decide what not to keep.",
+  question: "What is LLM tracing?",
+  answer:
+    "It’s keeping a record of everything that happened for one answer: each search, each call to the model and each tool, with what went in, what came out, how long it took and how many tokens it used. When somebody complains, you open that one conversation and read it step by step.",
+  learn: [
+    "write a tracer in twenty lines",
+    "find the step that went wrong",
+    "decide what mustn’t be kept",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "clay", title: "What happened?", kicker: "step by step" },
+};
+
+**Tracing** means writing down every step that led to an answer. It’s the first thing to build once real people use your helper, because sooner or later one of them says: “It told me something wrong.”
+
+And then what? The helper searched, asked the model, used a tool, asked the model again. The slip could be in any of them, and all that’s left is the last sentence. You’ll write a tracer in twenty lines, and then find a mistake that you’d otherwise have looked for all afternoon.
+
+## “It gave me a wrong answer”
+
+Emre writes that his lamp is late, order 1031. The helper tells him, very kindly, that it was delivered three weeks ago. Where did that come from?
+
+<Drawing name="guess" />
+
+When a parcel goes missing, the post office doesn’t guess either. It looks at the list: collected on Monday, in Porto on Tuesday, in Istanbul on Friday. A <Term id="trace">trace</Term> is that list for one answer, and each entry in it is a <Term id="trace-span">span</Term>.
+
+## Twenty lines
+
+Each step notes when it started, how long it took and a few facts. Steps can be inside other steps, so it also notes how deep it is.
+
+```python file=trace.py mark=6-19
+import time
+from contextlib import contextmanager
+
+trace, open_now = [], []
+
+@contextmanager
+def step(name, **facts):
+    entry = dict(name=name, depth=len(open_now), start=time.time(), **facts)
+    trace.append(entry)
+    open_now.append(entry)
+    try:
+        yield entry
+    except Exception as problem:
+        entry["problem"] = repr(problem)
+        raise
+    finally:
+        open_now.pop()
+        entry["seconds"] = time.time() - entry["start"]
+
+def show():
+    begin = trace[0]["start"]
+    for e in trace:
+        name = "  " * e["depth"] + e["name"]
+        facts = {k: v for k, v in e.items()
+                 if k not in ("name", "depth", "start", "seconds")}
+        print(f"{e['start'] - begin:4.1f} s {name:18}{e['seconds']:4.1f} s ",
+              *(f"{k}={v}" for k, v in facts.items()))
+
+# a pretend conversation: the sleeps stand for the real work
+with step("answer", question="Where is my lamp? 1031"):
+    with step("search", page="delivery"):
+        time.sleep(0.2)
+    with step("model", sent=1840) as entry:
+        time.sleep(0.9)
+        entry["written"] = 31
+    with step("find_order", order="1013"):
+        time.sleep(0.1)
+    with step("model", sent=1920) as entry:
+        time.sleep(1.4)
+        entry["written"] = 52
+show()
+```
+
+```output
+ 0.0 s answer             2.6 s  question=Where is my lamp? 1031
+ 0.0 s   search           0.2 s  page=delivery
+ 0.2 s   model            0.9 s  sent=1840 written=31
+ 1.1 s   find_order       0.1 s  order=1013
+ 1.2 s   model            1.4 s  sent=1920 written=52
+```
+
+Read it from top to bottom. The search found the right page. The model asked for order **1013**. Emre wrote 1031. There it is, and it took ten seconds.
+
+Now you also know what to do about it. The search isn’t to blame, so don’t touch it. Two digits were swapped, and a check in the tool would catch that: does the order [belong to the customer who’s asking](/learn/ai-engineering/permissions-for-agents)?
+
+## It shows you other things, too
+
+Look at the times. 2.3 of the 2.6 seconds went to the model, in two calls. If it’s too slow, that’s where [to look for the seconds](/learn/ai-engineering/latency), and not in the search.
+
+Look at the tokens. It sent 1,840 and then 1,920. If that number suddenly doubles one day, somebody has put a long page into the rules, and next month’s bill will tell you about it if the trace doesn’t.
+
+And read some traces **without** a complaint. Twenty a week, picked at random. Most customers who get a poor answer don’t write to you. They just leave.
+
+## What not to keep
+
+<Drawing name="keep" />
+
+A trace holds what your customers have told you, and that’s often more than you wanted to know. Black out card numbers and passwords before you save anything. Delete the traces after 30 days or so, and keep only the ones that you’ve turned into [a test](/learn/ai-engineering/a-test-set). In many countries the law asks for this as well.
+
+## Where AI uses it
+
+There are ready-made tools that draw such pictures for you, and they all work like this one. So that they understand each other, they use the same words, from a standard called OpenTelemetry. There a call to a model has `gen_ai.request.model`, `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens`. If you name your facts like that from the start, you can change to another tool in an afternoon.
+
+Seeing from outside what a program is doing is called <Term id="observability">observability</Term>, and job ads ask for it by that name.
+
+## Where it goes wrong
+
+The version is missing. On Tuesday somebody changed the rules, and on Wednesday nobody knows which ones an answer was made with. Write down the **version of your instructions** and the exact name of the model in every trace.
+
+Only the failures are kept. Then you can’t tell what’s different about them. Keep a sample of the good ones.
+
+It slows things down. Saving a trace mustn’t hold up the answer, and if saving fails, the customer still has to get one.
+
+And nobody looks. A thousand traces that nobody reads are a cost and a risk. Give one person half an hour for it every Friday.
+
+You’ve found the slow step and the wrong one. What if a step doesn’t come back at all?
+
+## Your turn
+
+<Try>
+A trace shows: search 0.3 s, model 1.1 s, search 0.3 s, model 1.2 s, search 0.3 s, model 1.0 s. How long did it take, and what looks odd?
+
+<Answer>
+**4.2 seconds**. It searched three times. Look at what it searched for: probably it didn’t find the right page the first time, and tried again with other words. So improve the **search**, and it’ll be right sooner and three times as fast.
+</Answer>
+</Try>
+
+<Try>
+A customer says that the helper promised her a refund. In the trace you see that the last call to the model got the page `returns-2024`. What do you know now, and what do you do?
+
+<Answer>
+The model had an **outdated page** in front of it, so the mistake is in the search, or in what you let it search. Take the page out, or mark it as old, and add this question **to your tests**. And give her the refund.
+</Answer>
+</Try>
+
+<Try>
+Add a step to `trace.py` that goes wrong: `raise ValueError("no such order")` inside `step("find_order")`. What does the program print, and what would you have to change so that `show()` still runs?
+
+<Answer>
+It stops with an error, and nothing is shown, although the tracer has noted `problem`. Put the conversation into `try: … finally: show()`. The traces that matter most are the ones that **ended badly**, so make sure those get saved.
+</Answer>
+</Try>

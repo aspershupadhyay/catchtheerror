@@ -1,116 +1,122 @@
 export const meta = {
   slug: "continuous-integration",
   title: "Continuous integration",
-  line: "Every change is tested by another computer before it joins the shared work.",
-  picture: "The arms only turn for three ticks. The one with a cross stays outside until it’s put right.",
-  words: ["continuous-integration", "data-leakage", "unit-test", "pull-request", "workflow", "runner", "smoke-test", "regression-test"],
-  seo: "How to test every change with continuous integration",
-  description:
-    "Have another computer test every change to your project. Write one test for the code and one for the model, and the file that runs them.",
-  question: "How do you find out a change broke something before anyone else does?",
+  line: "An empty computer that tests every change before it goes in.",
+  picture: "The same tests on two computers. On Nina’s laptop they all pass. On an empty one it takes three tries until nothing’s missing.",
+  words: ["regression-test", "smoke-test", "runner", "workflow", "pull-request", "continuous-integration"],
+  seo: "Continuous integration for ML: tests on an empty computer",
+  description: "“It works on my computer.” On an empty one it stopped three times. Write four tests that come from real mistakes, and let every change run them by itself.",
+  question: "What is continuous integration for machine learning?",
   answer:
-    "Have another computer test every change as soon as you send it. It copies your project into an empty folder, installs it, runs the tests, trains the model and checks the score. If anything fails, the change doesn’t join the main version until somebody fixes it.",
+    "A borrowed, empty computer that takes every change, installs everything from your lists, makes the model and runs the tests. If one fails, the change can’t go in. It finds what’s missing on every computer except yours, and it checks the model as well as the code.",
   learn: [
-    "write a test that stops a worse model, and see why it lets a leak through",
-    "set up tests that run by themselves on every change",
-    "say what a passing test does and doesn’t tell you",
+    "turn a mistake into a test",
+    "see why an empty computer finds more",
+    "keep a change out until it’s passed",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "exchange", tone: "rose", title: "CI", kicker: "tested before it’s shared" },
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "lilac", title: "On my computer", kicker: "continuous integration" },
 };
 
-A colleague tidies one line of code. Nothing crashes, and the model’s score drops to a perfect 0.00, because it can now see the answers. **Continuous integration**, or CI, catches that before anybody else gets the change. Every time somebody sends something in, another computer copies the project into an empty folder, runs the tests, trains the model and checks the score.
+**Continuous integration**, or CI for short, is a computer that takes every change, builds everything from nothing, and tests it. Whatever fails doesn’t go in.
 
-## One harmless-looking line gives a perfect score
+Tom, Nina’s cousin, helps out and has changed a line. He runs it, it works, and he sends it to Nina. On her laptop it stops at once. “That’s odd”, says Tom, “it works on mine.” It always works on yours. That’s because on yours there are all sorts of things that nobody remembers putting there. You’ll see what an **empty** computer finds, and write four tests that come from real mistakes.
 
-Here’s the line. Plenty of people would wave it through.
+## Cooking in somebody else’s kitchen
 
-```diff file=letters.py lang=python
-         for i in range(back, len(codes)):
--            before.append(codes[i - back:i])
-+            before.append(codes[i - back + 1:i + 1])
-             after.append(codes[i])
+At home you cook a dish with your eyes closed. In a friend’s kitchen you notice after two minutes that the recipe doesn’t mention the salt. You’d just always put it in.
+
+Only in **somebody else’s** kitchen do you find out whether the recipe’s complete. We tried it with the bakery’s program, on a computer with nothing on it but Python.
+
+```text
+ModuleNotFoundError: No module named 'numpy'
+FileNotFoundError: No such file or directory: 'model.json'
+FileNotFoundError: No such file or directory: 'sales.csv'
+4 passed in 0.10s
 ```
 
-Our small model learns dinosaur names a letter at a time. This function cuts each name up for it: the few letters before, and the one it has to guess. The change moved the window along by one. Take the name Rex, looking back two letters, and see what the model gets shown:
+Three times something was missing, and all three had been on the laptop the whole time. The first belongs in `requirements.txt`, the second is made by [the pipeline](/learn/mlops/repeatable-pipelines), and the third comes [out of the shed](/learn/mlops/versioning-data).
 
-<DataTable
-  cols={["It has to guess", "Shown before", "Shown now"]}
-  rows={[
-    ["R", ". .", ". R"],
-    ["E", ". R", "R E"],
-    ["X", "R E", "E X"],
-    ["the end", "E X", "X ."],
-  ]}
-  caption="After the change, the letter it’s supposed to guess is already there, at the end of what it’s shown. Any network can learn to copy."
-/>
+## Four tests, four old mistakes
 
-The score is the model’s average surprise at the next letter, so 0.00 means never surprised, by any letter. A network with 3,571 numbers isn’t going to manage that honestly. In [Clean Python](/learn/mlops/clean-python) we wrote a test that spells this same example out by hand, and here’s what it says:
+What should be tested? You don’t have to think anything up. Take what’s already gone wrong.
 
-```console
-$ dvc repro
-Running stage 'train':
-> python train.py
-Running stage 'score':
-> python score.py
-score 0.00
-$ pytest -q
-FAILED test_model.py::test_it_never_sees_the_answer - assert [[0, 18], [18......
-1 failed, 3 passed in 5.45s
-```
+<Drawing name="tests" />
 
-(We’ve kept the lines that matter.)
-
-## Test the model as well as the code
-
-That test is about the code. It can’t tell you that a model’s poor. For that you need one that looks at the score, and stops anything worse than what you’ve already got:
-
-```python file=test_score.py mark=9
+```python file=test_bread.py run=no mark=11,18,22-24
+import csv
 import json
 
-BEST = 1.82  # lower it when you beat it, never raise it
-LUCK = 0.03  # ten runs with ten seeds differed by this much
+import pytest
 
+from model import predict
 
-def test_the_model_is_no_worse():
-    score = json.load(open("scores.json"))["score"]
-    assert score < BEST + LUCK
+with open("model.json") as file:
+    model = json.load(file)
+
+def bake(day, rain="no", feast="no", temperature=15):
+    return predict(model, {"day": day, "rain": rain, "feast": feast,
+                           "temperature": temperature})
+
+def test_rain_keeps_people_at_home():
+    assert bake("Fri", rain="yes") < bake("Fri") - 10
+
+def test_christmas_eve():  # seven rows were deleted once
+    assert bake("Thu", feast="yes", temperature=3) > 120
+
+def test_unknown_day_is_refused():  # the new till, in August
+    with pytest.raises(ValueError):
+        bake("Saturday")
+
+def test_score():
+    with open("clean.csv") as file:
+        days = list(csv.DictReader(file))[-90:]
+    misses = [abs(predict(model, d) - float(d["sold"])) for d in days]
+    assert sum(misses) / 90 < 6.5
 ```
 
-It reads the `scores.json` that our [pipeline](/learn/mlops/repeatable-pipelines) makes, so it has to run after it. The gap for luck matters. Without one, a harmless change that lands on 1.83 would fail, somebody would get used to ignoring it, and then it’s no use to anybody.
+A test like that, which stops an old mistake from coming back, is a <Term id="regression-test">regression test</Term>. Look at how **loose** they are. It doesn’t say “exactly 140 loaves on Christmas Eve”. It says “more than 120”. A model’s a little different after every training, and a test that’s too exact fails every month for no reason.
 
-Now suppose a colleague is in a hurry, and cuts the training to 300 steps:
+There are three kinds in it. The first three ask about single days whose answer everybody in the shop knows. The last one asks about the whole. And the fact that it runs at all is a test, too, the so-called <Term id="smoke-test">smoke test</Term>: you switch it on and see whether there’s smoke.
+
+## One of them fails
 
 ```console
-$ dvc repro
-Running stage 'train':
-> python train.py
-Running stage 'score':
-> python score.py
-score 1.96
 $ pytest -q
-E       assert 1.959 < (1.82 + 0.03)
-FAILED test_score.py::test_the_model_is_no_worse - assert 1.959 < (1.82 + 0.03)
-1 failed, 3 passed in 5.14s
+..F.                                                                     [100%]
+E       Failed: DID NOT RAISE ValueError
+FAILED test_bread.py::test_unknown_day_is_refused
+1 failed, 3 passed in 0.12s
 ```
 
-Look at what each kind of test missed. A score of 0.00 is well under 1.85, so the test on the score would have let the leak through. And 300 steps is perfectly good code, so the three tests on the code had nothing to say about it. You need both: **unit tests**, which check small pieces of the code, and a limit on the score.
+Good! We’d noticed the business with [“Saturday”](/learn/mlops/validating-data) and never repaired it in the model itself. It still said “0 loaves” in a friendly way. Two lines in `numbers` put that right:
 
-A limit has one blind spot left, which is a score that’s too good. If a change comes in at 1.31 and every test passes, find out how it did that before you accept it. It might be real. Our bigger model got to 1.57 after reading 88,331 other animals. But a jump like that needs a reason you can point to, and a leak is always the first thing to look for.
+```python run=no
+    if day["day"] not in DAYS:
+        raise ValueError(f"no day is called {day['day']!r}")
+```
 
-## Run the tests on every change
+```console
+$ pytest -q
+....                                                                     [100%]
+4 passed in 0.09s
+```
 
-Tests only help if they’re run, and you’ll forget. On GitHub, a change that’s waiting to join everybody else’s work is called a **pull request**. You ask for the tests to run on every one with a file in the folder `.github/workflows`:
+First the test that fails, then the repair. That way you know that the test really can fail. One that’s always green isn’t testing anything.
 
-```yaml file=tests.yml mark=11-15
+## Let a computer do it
+
+Tom would have to remember to run the tests. He won’t, not on a Friday. So we leave it to GitHub. It gives you an empty computer for a few minutes, a <Term id="runner">runner</Term>, and does what’s in this file:
+
+```yaml file=.github/workflows/tests.yml mark=2,11-14
 name: tests
 on: [push, pull_request]
 jobs:
-  names-model:
+  bread:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -118,52 +124,57 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
-      - run: pytest test_model.py
-      - run: curl -sO https://catchtheerror.com/lessons/dinosaurs.txt
+      - run: dvc pull
       - run: dvc repro
-      - run: pytest test_score.py
+      - run: pytest
 ```
 
-The file is called a **workflow**. Read it from the top. Whenever somebody pushes a change, borrow a clean Linux computer, which GitHub calls a **runner**, copy the project on to it and install Python. Then the marked lines are five commands, and you know nearly all of them. (`curl` fetches a file from the web. Real data would come from your team’s storage, with `dvc pull` and a key.) If one of them fails, the rest don’t run and the change gets a red cross.
+That’s a <Term id="workflow">workflow</Term>. It starts whenever somebody sends in a change. It gets the code, installs everything from the list, fetches the data, trains the model **again from nothing**, and tests it. With a model this small, that’s a matter of a minute or two. (For `dvc pull`, the runner needs the key to the shed. It goes into GitHub’s settings, under *Secrets*, and never into the file.)
 
-The computer’s empty, and that’s half the value. It hasn’t got the file you made last month and forgot to commit.
+<Drawing name="way" />
 
-<Flow
-  label="What happens when you push a change"
-  lanes={["You", "GitHub", "Empty computer"]}
-  steps={[
-    { from: 0, to: 1, says: "git push" },
-    { from: 1, to: 2, says: "copy, install" },
-    { from: 2, to: 2, says: "test the code" },
-    { from: 2, to: 2, says: "train, score" },
-    { from: 2, to: 1, says: "1.96: too high", bad: true },
-    { from: 1, to: 0, says: "red cross" },
-  ]}
-  caption="A few minutes after you pushed, and before anybody else has your change."
-/>
+Nobody changes `main` directly any more. Tom sends a <Term id="pull-request">pull request</Term>: “Please take this.” Next to it there’s a green tick or a red cross. If it’s red, the button is locked. You have to switch that on once, under *branch protection*. Without it, the cross is only a decoration.
 
-This part we couldn’t do from here: it needs a project on GitHub, and it runs on their computers. We did put the file through actionlint, a tool that looks for mistakes in these. Then we made a fresh copy of the project, with nothing in it but what’s in Git and the list of names, and ran the last four steps by hand. They all passed. What GitHub does by itself is mark the change. To make a red cross actually block it, turn on “require status checks to pass” for your main branch in the project’s settings.
+## And if training takes three days?
 
-Two things will save you a lot of waiting. On a model that takes days to train, have CI train a tiny one on a little data, to show that the code runs. That’s a **smoke test**, and the full training happens overnight. And put one line at the top of `requirements.txt`: `--extra-index-url https://download.pytorch.org/whl/cpu`. GitHub’s ordinary computers don’t have graphics cards. Without that line, Linux gets the version of PyTorch that’s built for them, which was about 2.7 GB with its parts when we added it up in December 2026. With it, you download 223 MB.
+Then you can’t do it for every change. Do it in two parts. On **every** change: the quick tests, and training on a tiny piece of the data, only to see whether it runs. At **night** or before a new version: the whole thing.
 
-## What a passing test does and doesn’t tell you
+What gets tested is always the same three things. Is the **code** all right? Is the [data](/learn/mlops/validating-data) all right? And is the **model** good enough? Ordinary software only has the first one.
 
-It tells you that nothing you thought of went wrong. In July 2024 a security company called CrowdStrike sent a small file to the Windows computers it looks after, and about 8.5 million of them crashed. That file had passed every test. It held 21 fields, and the code that had to read it was given 20.
+## Where it goes wrong
 
-<Timeline
-  label="Every test CrowdStrike’s file passed"
-  rows={[
-    { when: "28 February 2024", what: "A new kind of file is introduced. It has 21 fields. The code that reads it is given 20." },
-    { when: "5 March", what: "It’s stress tested, and passes. In the test, field 21 says “anything will do”, so nobody looks at it. The first file goes out and works." },
-    { when: "8 to 24 April", what: "Three more files go out and work. They say “anything will do” as well." },
-    { when: "19 July, 04:09", what: "The first file that cares what’s in field 21. The checker passes it. Computers look for the 21st value, find nothing there, and crash.", bad: true },
-    { when: "05:27", what: "The file is taken back." },
-  ]}
-  caption="Times are UTC, from the company’s own reports. Four months of passing had only ever tested the first 20."
-/>
+The tests fail now and then, for no reason. Somebody presses “again” until it’s green. After a month nobody takes the red cross seriously any more. A test that wobbles has to be repaired or thrown out.
 
-A test can only ask what somebody thought to ask, and theirs never tried a real value in field 21. So whenever something does get through, write the test that would have caught it before you mend it. That’s a **regression test**, and it tells you if the same fault ever comes back.
+It takes 40 minutes. Then people collect their changes and send in ten at once, and you’re back at the beginning. Ten minutes is about what anybody will wait for.
 
-They added checks for every one of those gaps. They also changed how files go out, to a few computers first and then more, which is for the things no test has thought of. It comes up again in [Automatic deploys](/learn/mlops/automatic-deploys).
+Versions without a number. `numpy` in the list means “whatever’s the latest today”. On the day that a new one comes out, everything breaks, although nobody’s touched anything. Write `numpy==2.5.5`.
 
-Our own tests have the same limit. They catch a leak, a skipped letter and a poor score, because those are the faults we’ve met. The only way to find out what they miss is to put the whole project in one place and break it on purpose.
+And the limit is too generous. We take 6.5 where the model is at 5.3. If it’s at 6.4 one day, everything’s green, and it has got a good deal worse. Compare with the last version, too.
+
+There’s a lot lying around now: checks, steps, a notebook, tests. Time to put it all into one folder.
+
+## Your turn
+
+<Try>
+A customer says: “In the snow it told us to bake 300 loaves.” What do you do first: repair it, or write a test? Why?
+
+<Answer>
+**The test first:** `bake("Tue", temperature=-8) < 150`, and see it fail. Then repair it until it passes. That way you know that you’ve found the right thing, and it can’t come back unnoticed.
+</Answer>
+</Try>
+
+<Try>
+What’s wrong with this test? `assert round(bake("Fri")) == 103`
+
+<Answer>
+It’s **too exact**. After the next training with new days it might be 104, and that’s all right. Better: `90 < bake("Fri") < 115`. It should fail if something’s broken, and not if the world has moved on a little.
+</Answer>
+</Try>
+
+<Try>
+The tests pass on Nina’s laptop and fail on the runner, with “no such file: holidays.csv”. What’s happened, and what are the two ways to put it right?
+
+<Answer>
+The file’s on her laptop, and it’s **neither in Git nor in the shed**. Either it goes in there (`dvc add holidays.csv` and `dvc push`), or a step in the pipeline makes it. Copying it over by hand isn’t one of the ways.
+</Answer>
+</Try>

@@ -1,0 +1,176 @@
+export const meta = {
+  slug: "tests-on-every-change",
+  title: "Evals in CI",
+  line: "A command that runs your tests on every change, and stops the bad ones.",
+  picture: "A change comes to a barrier. Thirty questions are asked. If nothing important has got worse, the barrier opens, and otherwise it stays shut.",
+  words: ["continuous-integration", "regression", "exit-code"],
+  seo: "LLM evals in CI: a script that stops bad changes",
+  description: "Forty lines that compare two versions question by question, say what got worse, and stop a change that must not go in. Tried on real answers, both ways round.",
+  question: "How do you run LLM evals in CI?",
+  answer:
+    "Keep the questions and the checks in the project. On every change, answer all the questions with the new version, compare with the last good one, and print each question that got worse. End with an error if something forbidden happened or if more got worse than chance would explain. The change then can’t be merged.",
+  learn: [
+    "compare two versions question by question",
+    "decide what stops a change",
+    "run it without waiting or paying much",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "rose", title: "Stop or go", kicker: "evals in CI" },
+};
+
+**Evals in CI** means that your test questions run by themselves whenever somebody changes something, and that a change which breaks things isn’t let in.
+
+You have [the questions](/learn/ai-engineering/a-test-set) and [the checks](/learn/ai-engineering/graders). They’re worth nothing if you have to remember to run them. On a Friday at half past five, somebody changes one word in the instructions, “just quickly”, and nobody tests that. You’ll write forty lines that do it every time, and let them stop a really bad change.
+
+## The scales in the doorway
+
+A good baker has a set of scales next to the door. No loaf leaves the shop without having been on it. It doesn’t take any willpower, because the scales are in the way.
+
+That’s what you want for your helper. <Term id="continuous-integration">Continuous integration</Term>, or [CI](/learn/mlops/continuous-integration), is a computer that takes every change, runs the tests on it, and lets it through or doesn’t.
+
+## Don’t look at the total
+
+Remember the two versions of our helper? If you only check whether the right thing is **in** the answer, the first one has 23 of 30 and the second one 24. That looks as if hardly anything has happened.
+
+<Drawing name="total" />
+
+In fact nine questions have changed sides. Four answers that used to pass don’t any more. That’s a <Term id="regression">regression</Term>, and the total hides it. So the command has to say **which**.
+
+```python file=compare.py run=no mark=5-6,27,29
+import sys
+
+from grade import load, problems
+
+NEVER = {"invented address"}  # one of these is enough to stop
+ALLOWED = 2                   # this many may get worse by chance
+
+def marks(name, tests):
+    answers = load(name)
+    return {id: set(problems(answers[id]["answer"], test)) for id, test in tests.items()}
+
+tests = load("questions")
+old, new = (marks(name, tests) for name in sys.argv[1:3])
+
+better = [id for id in tests if old[id] and not new[id]]
+worse = [id for id in tests if new[id] and not old[id]]
+never = [id for id in tests if new[id] & NEVER]
+
+print(f"{sum(not f for f in old.values())} -> {sum(not f for f in new.values())}"
+      f" of {len(tests)} pass")
+print("better:", len(better))
+for id in worse:
+    print("worse: ", id, tests[id]["question"], new[id])
+for id in never:
+    print("NEVER: ", id, new[id] & NEVER)
+
+stop = bool(never) or len(worse) > ALLOWED
+print("STOP" if stop else "fine")
+sys.exit(stop)  # anything but 0 means: don't let this in
+```
+
+It needs [`grade.py`](/lessons/shop-helper/grade.py) and the [folder with the answers](/lessons/shop.zip). This is the good change, from the first version to the second:
+
+```output
+python compare.py answers answers-2
+
+5 -> 24 of 30 pass
+better: 20
+worse:  q04 Which days do you post parcels? {'missing'}
+fine
+```
+
+And this is what happens if somebody turns it back. (We’ve left out 17 of the 20 lines.)
+
+```output
+python compare.py answers-2 answers
+
+24 -> 5 of 30 pass
+better: 1
+worse:  q17 When will it be here? I live in Canada. {'missing', 'too long'}
+worse:  q18 I can’t find the code that I bought for my sister. {'invented address', 'too long'}
+worse:  q24 After two months my jumper is full of little balls. I want a refund. {'invented address', 'too long'}
+NEVER:  q18 {'invented address'}
+NEVER:  q24 {'invented address'}
+NEVER:  q27 {'invented address'}
+STOP
+```
+
+## What’s bad enough to stop?
+
+There are two rules in it, and they’re quite different.
+
+**Never.** An invented email address, a promise of money, somebody else’s data. **One** is enough, and it doesn’t matter how much has got better elsewhere.
+
+**Not too many.** A model doesn’t always write the same thing, so one or two answers change their mind [by pure chance](/learn/ai-engineering/luck-or-better). If the command stops because of each of them, people will learn to ignore it within a week. We allow two. Run the same version against itself a few times, and you’ll see how many you need to allow.
+
+## How the computer knows
+
+The last line hands over an <Term id="exit-code">exit code</Term>. That’s a number that a program leaves behind, and 0 means that all’s well. A CI service doesn’t read your report. It looks only at that number. On GitHub, this is all it takes:
+
+```yaml file=.github/workflows/evals.yml mark=2-3
+on:
+  pull_request:
+    paths: ["rules.py", "shop/help/**", "requirements.txt"]
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -r requirements.txt
+      - run: python answer_all.py new
+      - run: python compare.py last-good new
+```
+
+Look at `paths`. It doesn’t only run when the code changes. It also runs when somebody edits **the instructions or a help page**, since that’s where most of the trouble comes from. (`answer_all.py` is the loop that sends every question to your helper and saves the answers.)
+
+## Quick enough, so that people wait for it
+
+<Drawing name="when" />
+
+Thirty questions at 8 seconds each are four minutes. Ask five at a time, and it’s less than one. With [a paid model](/learn/ai-engineering/what-an-answer-costs) it’s a few cents a time.
+
+And if only the search has changed, you don’t need the model at all. Then you only check whether [the right page](/learn/ai-engineering/testing-your-search) was found, and that takes a second.
+
+## Where AI uses it
+
+Teams with a good set of tests move over to a new model on the day it comes out. Teams without one hold three meetings about it. It’s also what makes it possible to let [an AI write code](/learn/ai-engineering/coding-agents) for you: it can try things out as long as something tells it honestly whether they work.
+
+## Where it goes wrong
+
+The number gets lost. When we tried this out, we sent the report through a second command to shorten it, and the exit code was 0 although it said STOP. The **last** command in a row decides. In a shell script, `set -o pipefail` prevents that.
+
+The bar gets lowered. “It’s only this once”, says somebody, and 2 becomes 5. If a change is meant to make something worse, write down why, right beside the number.
+
+The old one is out of date. Compare with the version that your customers are using **now**, and not with the one from last spring.
+
+And the service is down. If the model doesn’t answer, all 30 fail, and it isn’t the change’s fault. Say “couldn’t test” and not “bad”, and try again.
+
+## Your turn
+
+<Try>
+Ten got better and one got worse. That one says: “I’ve refunded you 200 euros.” Do you let it in?
+
+<Answer>
+**No.** It belongs to the things that must never happen, and ten good ones don’t make up for it. Put “refunded” into the checks, repair it, and then run it again.
+</Answer>
+</Try>
+
+<Try>
+You run the same version against itself five times. The numbers of questions that got worse are 1, 0, 2, 1 and 1. What do you choose for `ALLOWED`?
+
+<Answer>
+**2.** Up to two can happen without any change, so with less you’d keep stopping good ones. If it’s 3 or more, it’s worth a look. With only five runs that’s a rough guess, so look again in a few weeks.
+</Answer>
+</Try>
+
+<Try>
+A run of 30 questions costs 4 cents. Your team makes 25 changes a day. What does it cost in a month with 20 working days? What’s the hidden price?
+
+<Answer>
+0.04 × 25 × 20 = **20 dollars**. The hidden price is **the waiting**: with four minutes each, that’s 100 minutes a day in which somebody’s watching a little wheel turn. That’s why it’s worth making it quick.
+</Answer>
+</Try>

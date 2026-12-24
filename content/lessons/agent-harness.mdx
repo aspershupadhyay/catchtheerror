@@ -1,0 +1,149 @@
+export const meta = {
+  slug: "agent-harness",
+  title: "The harness",
+  line: "Everything round the model that makes an agent out of it, and often a good or a bad one.",
+  picture: "The model in the middle, and five things round it: limits, good errors, checks, notes and few tools. Together they’re the harness.",
+  words: ["stop-condition", "agent-harness", "agent"],
+  seo: "Agent harness: what’s around the model decides",
+  description: "The same pretend model needs four steps with a good harness, and gets stuck for ever without one. Limits, checks, hints, notes, and fewer tools.",
+  question: "What is an agent harness?",
+  answer:
+    "It’s all the code around a model that turns it into an agent: the loop, the tools and their messages, the limits on steps, time and money, the checks after each step, and the place where it keeps its notes. The same model does much better or worse depending on it.",
+  learn: [
+    "name the five parts of a harness",
+    "write an error that a model can act on",
+    "stop an agent that goes round in circles",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "sage", title: "The harness", kicker: "what’s round the model" },
+};
+
+An **agent harness** is everything that you build round a model to make an agent of it: the loop, the tools, the limits, the checks and the notes.
+
+People talk a lot about which model is the best. But put the same one into two different harnesses, and one finishes the job while the other runs in circles until the money’s gone. You can’t improve the model. The harness is all yours, and this lesson shows you where to begin.
+
+## Same climber, better kit
+
+Take a good climber and give them a rope, somebody who holds it, and a mark on the wall every few metres. They’ll get up things that they’d never have tried without. They haven’t got any stronger. They can afford a mistake now.
+
+A model is like that. It’ll make slips. What matters is whether **something catches them** straight away, at the step where they happen.
+
+## Watch one get stuck
+
+Here’s a pretend model with a small weakness. It wants to look up order 1031, and types *103l*, with an l at the end.
+
+```python file=harness.py mark=30-33,36
+def find_order(number):
+    if not number.isdigit():
+        return "error"
+    return "1031: a floor lamp, late since 11 December"
+
+def stubborn_model(seen):  # a pretend model that needs a good hint
+    if any("late since" in line for line in seen):
+        return "answer", "Your lamp is late. I'm sorry, we're looking for it."
+    if any("four digits" in line for line in seen):
+        return "find_order", "1031"
+    return "find_order", "103l"  # an l, and not a 1
+
+def bare(model, limit=50):
+    seen = []
+    for step in range(1, limit + 1):
+        do, what = model(seen)
+        if do == "answer":
+            return step, what
+        seen.append(find_order(what))
+    return step, "(still going)"
+
+def harness(model, max_steps=8):
+    seen, tried = [], set()
+    for step in range(1, max_steps + 1):
+        do, what = model(seen)
+        if do == "answer":
+            return step, what
+        if (do, what) in tried:
+            seen.append("You've tried exactly that already. "
+                        "An order number has four digits.")
+            continue
+        tried.add((do, what))
+        seen.append(find_order(what))
+    return step, "I couldn't find it. Marta will write to you today."
+
+for name, run in ("bare loop", bare), ("harness", harness):
+    steps, said = run(stubborn_model)
+    print(f"{name:10} {steps:2} steps: {said}")
+```
+
+```output
+bare loop  50 steps: (still going)
+harness     4 steps: Your lamp is late. I'm sorry, we're looking for it.
+```
+
+<Drawing name="two" />
+
+In the bare loop it gets “error”, thinks, and does the same thing again, fifty times over. Real models do that as well. The harness has two lines more: it notices that the call has been made before, and says so, with a hint. After four steps the customer has an answer.
+
+## Errors are instructions
+
+What a tool says when something goes wrong is, for the model, the most important sentence of the day.
+
+<Drawing name="errors" />
+
+Write it as you’d say it to a new colleague on the telephone: what was wrong, and what to do instead. It’s the cheapest improvement that there is, and it often beats a bigger model.
+
+## The five parts
+
+**Limits.** At most so many steps, so many minutes, so many cents. And a <Term id="stop-condition">stop condition</Term> for going round in circles. When one is reached, there’s a decent last sentence, and somebody who takes over.
+
+**Good errors**, as above.
+
+**Checks after each step.** Has the file really been written? Does the order belong to this customer? A line of code is quicker and surer than asking the model whether it’s happy with its work.
+
+**Notes.** In long jobs the beginning drops out of sight. Let it keep a short list of what’s done and what’s next, and show it [that list](/learn/ai-engineering/long-jobs) again at every step.
+
+**Few tools.** With five the model picks the right one. With fifty it has to read fifty descriptions each time, and takes the wrong one more often. If two are always used one after the other, make one of them.
+
+## Where AI uses it
+
+The programs that write code for you are the best-known harnesses. They run the tests after each change, show the model what broke, keep a list of what’s to be done, and ask before they delete something. With the same model behind it, one gets far more done than another.
+
+There are frameworks that give you the loop and the limits ready-made. That’s practical. The errors, the checks and the choice of tools they can’t do for you, since they don’t know your shop.
+
+## Where it goes wrong
+
+It’s been built round last year’s weaknesses. Models get better, and then an old check is only in the way. Every few months, take out one part and run [your tests](/learn/ai-engineering/testing-an-agent). If nothing gets worse, leave it out.
+
+The limit is reached, and nobody hears about it. If one job in ten stops after eight steps, something’s wrong with the tools. Count it.
+
+Everything goes into the harness. If you write a rule for every special case, you end up with a program that no longer needs a model. That may be the best solution, by the way. If the steps are always the same, write them down as ordinary code.
+
+One part has a lesson of its own, because people expect so much of it: what the agent remembers.
+
+## Your turn
+
+<Try>
+An agent has a limit of 20 steps, and each costs 0.4 cents. In 100 jobs, 90 finish after 5 steps, and 10 run into the limit. What do all 100 cost, and what share of it goes to the ones that failed?
+
+<Answer>
+90 × 5 × 0.4 = 180 cents and 10 × 20 × 0.4 = 80 cents, together **2.60 dollars**. The ones that failed are a tenth of the jobs and almost **a third** of the money.
+</Answer>
+</Try>
+
+<Try>
+Rewrite this error so that a model can do something with it: “Error 17: invalid date”. The tool wanted 2026-12-24 and got “24.12.”.
+
+<Answer>
+“I can’t read the date ‘24.12.’. Write it as **year-month-day**, for example 2026-12-24.” It says what was wrong, how it should look, and gives an example.
+</Answer>
+</Try>
+
+<Try>
+In `harness.py`, take the second sentence out of the hint, so that it only says “You’ve tried exactly that already.” What happens, and what does the customer hear?
+
+<Answer>
+The model keeps on trying the same thing until the **eighth step**, since it doesn’t know what else to do. Then the limit catches it: “I couldn’t find it. Marta will write to you today.” Not a good answer, but an honest one, and that’s what limits are for.
+</Answer>
+</Try>

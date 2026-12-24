@@ -1,31 +1,32 @@
 export const meta = {
   slug: "adversarial-training",
   title: "Adversarial training",
-  line: "Attacking a network while it trains, until the same tricks stop working.",
-  picture: "On the first day the hardest penalty goes in. After weeks of practising against that shot, the goalkeeper gets there.",
-  words: ["adversarial-training", "adversarial-example", "gradient", "projected-gradient-descent", "clean-accuracy", "robust-accuracy", "obfuscated-gradients"],
-  seo: "Adversarial training: make a network harder to fool",
-  description:
-    "Attack your own digit reader while it learns, so it’s hard to fool. See what that buys, what it costs, and how to spot a defence that isn’t one.",
-  question: "Can a network learn to ignore a picture made to fool it?",
+  line: "Attacking a network while it’s learning, so that it’s harder to fool later on.",
+  picture: "Under attack, the ordinary network reads 14 of 100 digits. The one that practised against attacks reads 88, and without an attack they’re nearly the same.",
+  words: ["projected-gradient-descent", "clean-accuracy", "obfuscated-gradients", "adversarial-training", "robust-accuracy"],
+  seo: "Adversarial training: from 14% to 88% under attack",
+  description: "One more line in the training loop, and a digit reader withstands attacks: 88 of 100, not 14. What that costs, and how to spot a defence that only looks good.",
+  question: "What is adversarial training?",
   answer:
-    "Mostly, for the kind of attack it practised on. You attack every batch while it trains, so it learns from the fooled pictures as well. It pays with some accuracy on ordinary pictures and a longer training run, and a bigger attack than it practised on still gets through.",
+    "While the network’s learning, each batch of pictures is attacked first, with the network as it is at that moment, and it learns the right answers to those. In our test that takes it from 14 to 88 of 100 under attack. It costs twice the time, and it only holds up to the strength it practised on.",
   learn: [
-    "train a digit reader that holds up when somebody attacks it",
-    "measure what being hard to fool costs",
-    "spot a defence that only looks strong because the attack was weak",
+    "add practice against attacks to a training loop",
+    "choose how strong the practice should be",
+    "test whether a defence really holds",
   ],
   template: "build",
-  minutes: 4,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "rings", tone: "clay", title: "Hard to fool", kicker: "practising on the worst case" },
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "clay", title: "Practise being fooled", kicker: "adversarial training" },
 };
 
-To make a network hard to fool, you attack it while it’s learning and teach it the right answers to the attacks. That’s **adversarial training**. It takes our digit reader from 14 right in 100 under attack to 88, and the best scores today still come from networks trained this way.
+**Adversarial training** means that you attack a network while it’s still learning, and tell it the right answers to the attacks.
 
-Here are three handwritten digits after an attack: every pixel has moved by up to a tenth of the way from black to white, in the direction that does the most harm. Each was shown to an ordinary network and to one that had practised.
+Imagine a goalkeeper who’s only ever practised with balls that are thrown to them gently. In the first match somebody shoots into the corner. What do you do? You don’t build a bigger wall. You **shoot at them in training**. With our network that reads digits, it’s [just as easy to fool](/learn/computer-vision/adversarial-examples), and the way out is the same: one extra line.
+
+These digits have been attacked. Each pixel’s moved by up to a tenth of the way from black to white, in the worst possible direction.
 
 <Photos
   label="Attacked, and what each network says"
@@ -39,9 +40,11 @@ Here are three handwritten digits after an attack: every pixel has moved by up t
   credit="MNIST, by LeCun, Cortes and Burges"
 />
 
-## Attack the network while it learns
+You can still read them without any trouble, and so can the network that’s practised.
 
-We’ll take the [digit reader](/learn/computer-vision/first-image-classifier), rebuilt with [small windows](/learn/computer-vision/convolutions), and attack it by [following its slopes](/learn/computer-vision/adversarial-examples). You say how far each pixel may move and how many steps the attacker gets. With several steps it’s called **projected gradient descent**, or PGD: after each one, any pixel that went too far is pulled back to the limit.
+## The attacker
+
+We take the digit reader with [small windows](/learn/computer-vision/convolutions). The attack follows the slopes, as you know it. After each step, whatever’s gone too far is pulled back to the limit. With several steps it’s called <Term id="projected-gradient-descent">projected gradient descent</Term>, or PGD.
 
 ```python file=attack.py mark=17-19
 import torch
@@ -66,9 +69,11 @@ def attack(net, x, y, most, steps):
     return bad.clamp(0, 1)
 ```
 
-The lit lines are one step: get the slope for every pixel, move each one the way that raises the loss, and pull back any that went too far.
+## The one line
 
-Next comes the training loop you know, with one line added. Before the network learns from a batch, the batch gets attacked, using the network as it is at that moment.
+<Drawing name="loop" />
+
+This is the training loop that you’ve seen a dozen times. The marked line is new. Before the network learns from a hundred digits, they’re attacked.
 
 ```python file=train.py after=attack.py mark=12
 def train(most):
@@ -104,60 +109,80 @@ practice 0.1, attack 0: 97%
 practice 0.1, attack 0.1: 88%
 ```
 
-The attack takes the first network from 98% down to 14%. It takes the second one from 97% to 88%.
+What matters is **when**. You could also make a big pile of attacked digits beforehand and mix it in. That helps hardly at all. They’d be aimed at the old network, and the new one has other weak spots. Here the attacker takes aim again every time.
 
-## Choose how strong the practice attack is
+## How hard should you shoot?
 
-You choose the size of the attack it practises on. Turn it up and watch two things: the score at 0, called **clean accuracy**, and the scores under attack, called **robust accuracy**.
+You can choose how strong the attacks are in practice. There are two numbers to watch: how good it is on ordinary pictures, its <Term id="clean-accuracy">clean accuracy</Term>, and how good it is under attack.
 
-<Knob
-  label="What practice buys, and what it costs"
-  knob="Practised on attacks of"
-  start={0}
-  stops={[
-    { at: "nothing", data: [[0, 97.8], [5, 72.1], [10, 14], [15, 1.2], [20, 0], [25, 0], [30, 0]], says: "Fine on ordinary digits, and then it falls off a cliff." },
-    { at: "5%", data: [[0, 98], [5, 94.2], [10, 81.1], [15, 32.9], [20, 2.4], [25, 0], [30, 0]], says: "The cliff moves right, and the ordinary score hasn’t suffered at all." },
-    { at: "10%", data: [[0, 97.1], [5, 93.6], [10, 87.3], [15, 70.4], [20, 17.2], [25, 0.7], [30, 0]], says: "It holds at 10%. Attack it twice as hard and it gets 17 in 100." },
-    { at: "15%", data: [[0, 94.8], [5, 90.7], [10, 83], [15, 65.4], [20, 23.2], [25, 1.4], [30, 0]], says: "Now ordinary digits pay for it, down three points, and it’s worse than the last one at everything up to 15%. Too much practice for a network this small." },
-    { at: "20%", data: [[0, 12.6], [5, 12.6], [10, 12.6], [15, 12.6], [20, 12.6], [25, 12.6], [30, 12.6]], says: "It gave up. It says 1 whatever you show it, and it’s right about the 13 in 100 that are 1s." },
-  ]}
-  x="how far each pixel may move, as a % of black to white"
-  y="digits right, %"
-  from={0}
-  to={100}
-  caption="We ran each on 1,000 new digits, with 20 steps for the attacker. The cliff moves, but it never goes away."
-/>
+<Drawing name="cliff" />
 
-Practice makes a network good at the attack it practised on, and only up to the size it practised on. It pays for that with ordinary pictures. On digits the price is small. A team at MIT did this with small colour photos, and the score on untouched ones went from 95 in 100 to 87.
+Without practice, it falls off a cliff. With practice, the cliff moves back. At twice the strength it practised on, though, it’s **over** again.
 
-It costs time as well. Each batch now goes through the network and back once for the attack and once for learning, so that’s twice the work. Let the attacker take seven steps in training, as the MIT team did, and it’s eight times.
+If you overdo it, it gets worse at everything. At 20 percent our network gave up altogether. Whatever we showed it, it said “1”.
 
-Most teams don’t need this. It’s for models that somebody will attack on purpose. For the rest, that extra training time does more good spent on photos from the real world.
+## What it costs
 
-## Why some defences only look strong
+It gets a little worse on ordinary pictures. With digits you hardly notice. With small colour photos, a team lost eight points: from 95 to 87.
 
-An attack like ours follows slopes. So there’s a cheap way to get a wonderful score, which is to make the slopes useless: round the pixels off, add dice rolls, or squeeze the picture through a second network first. The attack gets lost, and the network behind it is as easy to fool as ever for anybody who finds a way round. This is called **obfuscated gradients**. When three researchers went through nine defences that one big conference had accepted, seven had this weakness, and six of those they broke completely. The two that held had used adversarial training.
+And it costs time. Each batch goes through the network once for the attack and once more for learning. That’s **twice** the work. If the attacker gets seven steps in training, it’s eight times.
 
-You can fool yourself with a weak attack too. Take the network that practised at 10% and attack it at 20%. Give the attacker one step, and then give it twenty.
+So ask yourself who’d want to fool it. For most networks the answer’s “nobody”. Then the time’s better spent on photos from the real world.
 
-<Bars
-  label="Same network, same size of attack"
-  rows={[
-    { label: "one step", value: 64.2 },
-    { label: "twenty steps", value: 17.2 },
-  ]}
-  unit="%"
-  digits={0}
-  to={100}
-  note="Report the first number and you’ve got a breakthrough. The second one is much nearer the truth."
-  caption="We ran this on 1,000 new digits, with every pixel free to move by 20% of black to white. The number is how many it still gets right."
-/>
+## Defences that only look good
 
-So “we attacked it and it held” only means that it held against that attack, and the score can only go down as people come up with better ones. When a colleague or a supplier says their model can’t be fooled, ask for two more tests:
+There’s also a cheap way to get splendid numbers. The attacker needs slopes. So you hide them: you round the pixels, or add a bit of chance. The attacker loses their way, and your number’s wonderful. The network behind it is **just as easy to fool** as before, for anybody who finds a way round. People call this <Term id="obfuscated-gradients">obfuscated gradients</Term>, and it’s common.
 
-1. **More steps.** Twenty steps should do at least as much damage as one. If a model scores 80% against one step and 85% against twenty, the attacker is getting lost, and the score says nothing about how hard the model is to fool.
-2. **No limit.** Let every pixel go anywhere. The score has to fall to zero, because by then the attacker can turn a cat into a dog. If it doesn’t, the attack is broken, and so is every number they got from it.
+Three researchers went through nine defences that a large conference had accepted. Seven had this trouble, and six of those they broke completely. The two that held had used adversarial training.
 
-For the same reason, a public scoreboard called RobustBench runs one strong set of attacks on everybody. In December 2026, the best network on its small-photo test got 94% of ordinary pictures right, and 74% under attack.
+And even without meaning to, you can fool yourself:
 
-Both of those scores count right answers. Neither says what the network was looking at when it got them, and a network can be right about a photo for a reason that has nothing to do with the thing in it.
+<Drawing name="steps" />
+
+It’s the same network and the same strength. The second attacker just has more time. “We attacked it, and it held” only ever means: against **this** attack.
+
+So ask for two more tests. **More steps** have to do more harm. If a network’s better against twenty than against one, the attacker’s got lost. And **without a limit** it has to fall to zero, because then you can turn any 4 into a 9. If it doesn’t, the attack’s broken, and all the numbers along with it.
+
+## Where it’s used
+
+Wherever somebody has something to gain: filters for forbidden pictures, checking ID photos, detecting harmful programs. For language models it’s done much the same. People look for sentences that make the model misbehave, and it learns from them how to answer properly. You can [try to break your own app](/learn/ai-engineering/attacking-your-own-app) in the same spirit.
+
+In December 2026, on a well-known public test with small photos, the best network got 94 of 100 right. Under attack, it was 74. So after more than ten years, the problem **isn’t solved**.
+
+## Where it goes wrong
+
+It always says the same. You’ve practised too hard. Start with weak attacks and make them stronger.
+
+You only practise one kind. It learned that every pixel may move a little. Then somebody sticks a sticker on it. For the network that’s something quite new.
+
+You test with the attack you practised with. That’s like an exam with the same questions as in the lesson.
+
+And you’ve forgotten the ordinary mistakes. Rain, blur, a thumb over the lens. Nobody means any harm by those, and they happen a thousand times a day.
+
+That’s the end of computer vision, from three numbers for a pixel to pictures that lie. Everything it could do here, a network learned from **examples with the right answer**. What if there isn’t one, and all you ever hear is “well done” or “that was no good”? You’ll find that in [reinforcement learning](/learn/reinforcement-learning/agents-and-rewards).
+
+## Your turn
+
+<Try>
+A network practised at strength 10. Without an attack it gets 97, at 10 it gets 87, and at 20 it gets 17. A customer asks whether it’s safe.
+
+<Answer>
+“Against changes up to **this** strength it holds fairly well, and beyond that it doesn’t. And only against changes of **this** kind.” Then ask what somebody could do to the pictures in their case. “Safe” without saying against what doesn’t mean anything.
+</Answer>
+</Try>
+
+<Try>
+Against one step a network gets 80 right, and against twenty steps 85. The maker’s pleased with that.
+
+<Answer>
+**No.** Twenty steps ought to do at least as much harm as one. So the attacker gets lost, probably because the slopes are hidden. The number says something about the attack and nothing about the network.
+</Answer>
+</Try>
+
+<Try>
+Why doesn’t it help much to attack all the training pictures once, before the training, and to mix them in?
+
+<Answer>
+They’re aimed at the network as it was **at the beginning**. After an hour of learning it’s a different one, with different weak spots, and the old attacks hardly touch it. The attacker has to keep up.
+</Answer>
+</Try>

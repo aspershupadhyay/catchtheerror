@@ -1,205 +1,190 @@
 export const meta = {
   slug: "tracking-experiments",
   title: "Experiment tracking",
-  line: "One written line for every training run, so you can see which try was best.",
-  picture: "One line for each cake: the heat, the minutes, how it tasted. 180° for 30 minutes was the good one.",
-  words: ["experiment-tracking", "training-run", "commit", "hyperparameter", "learning-rate", "mlflow", "seed", "test-set"],
-  seo: "How to keep track of your experiments",
-  description:
-    "Record the code, data, settings and score of every training run, first in a plain file and then in MLflow, and pick a winner without being fooled by luck.",
-  question: "How do you remember which training run was the good one?",
+  line: "A notebook in which every try is written down, with its settings and its score.",
+  picture: "Sixty-four tries as dots on a line. They lie in two heaps: those that know about the rain, and those that don’t.",
+  words: ["ablation", "mlflow", "seed", "experiment-tracking", "commit"],
+  seo: "Experiment tracking: 64 tries and one that matters",
+  description: "Try 64 versions of a small model and write each one down in a single line. The winner is luck, and what all the good ones have in common isn’t.",
+  question: "What is experiment tracking and how do you start?",
   answer:
-    "Write a line for every run as it happens: which code, which data, which settings and what it scored. A file of rows is enough for one person. A tool such as MLflow does the same with a page to search and compare, and notes which version of the code you were on.",
+    "Writing down every training run by itself: the settings, the data, the version of the code and the score. A text file with one line for each run is enough to begin with, and tools like MLflow draw pictures from it. Don’t just look for the best run. Look at what all the good ones have in common.",
   learn: [
-    "record a run so that somebody else could repeat it",
-    "compare a dozen runs in MLflow and pick one with a straight face",
-    "tell a setting that’s bad from one that was tried badly",
+    "let the program write down each try",
+    "find what matters in a pile of tries",
+    "tell a winner from a lucky one",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "bars", tone: "butter", title: "Which run?", kicker: "write them all down" },
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "sage", title: "64 tries", kicker: "write them down" },
 };
 
-A comment in our training script said that a learning rate of 0.01 was bad, with no score, no date and no name. **Experiment tracking** replaces notes like that with one line for every training run: the code, the data, the settings and what it scored. A program writes the line, so nobody has to remember to. It’s how we found out that our two best runs out of twelve both used 0.01.
+**Experiment tracking** means that every try is written down by itself, with its settings and what came of it.
 
-## Write one line for every run
+“Last Tuesday it was once at 5.1, what did I do there?” Everybody who’s ever tuned a model has said that. Nina tries out a dozen things in one evening. Does it help to know what was sold last week? Should it learn from two years, or only from the last few months? By eleven she’s got a lot of numbers on a lot of scraps of paper. You’ll do it with 64 tries, without a single scrap, and find something that a single best number would never have told you.
 
-You don’t need a tool to start. You need a file, and a function that adds a row to it. Four things go in the row: the code, the data, the settings (at work, **hyperparameters**) and the score.
+## A cook’s notebook
 
-```python file=record.py mark=9-14
+Somebody who invents recipes writes down each one, even those that went wrong. *Those* above all. “Two more grams of salt: too much.” In a year it’s worth more than any recipe book.
+
+A computer can do that by itself, and it doesn’t forget. It only has to write one line for each try.
+
+<Drawing name="line" />
+
+## 64 tries
+
+There are five things that the model might know or not know: how warm it’ll be, whether it rains, whether there’s a feast, how the shop has grown, and how much was sold on the same day last week. We try all the combinations, and each of them with 150 and with 500 days to learn from. That’s 2 × 2 × 2 × 2 × 2 × 2 = 64.
+
+```python file=tries.py mark=33-36
 import csv
-import hashlib
-import os
-import subprocess
+import json
+from datetime import datetime
+from itertools import product
 
+import numpy as np
 
-def record(score, **settings):
-    """One line in runs.csv: code, data, settings, score."""
-    command = ["git", "rev-parse", "--short", "HEAD"]
-    commit = subprocess.check_output(command, text=True).strip()
-    names = open("dinosaurs.txt", "rb").read()
-    data = hashlib.md5(names).hexdigest()[:8]
-    row = {"commit": commit, "data": data, **settings,
-           "score": round(score, 3)}
-    columns = []
-    if os.path.exists("runs.csv"):
-        with open("runs.csv", newline="") as file:
-            columns = next(csv.reader(file))
-    with open("runs.csv", "a", newline="") as file:
-        writer = csv.DictWriter(file, columns or row)
-        if not columns:
-            writer.writeheader()
-        writer.writerow(row)
+DAYS = ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+with open("bakery.csv") as file:
+    days = list(csv.DictReader(file))
+y = np.array([float(day["sold"]) for day in days])
+
+COLUMNS = {
+    "warm": lambda i, d: float(d["temperature"]),
+    "rain": lambda i, d: float(d["rain"] == "yes"),
+    "feast": lambda i, d: float(d["feast"] == "yes"),
+    "growth": lambda i, d: i / 100,
+    "last week": lambda i, d: y[i - 6]}
+
+def off_by(columns, learn_days):
+    x = np.array([[float(d["day"] == name) for name in DAYS]
+                  + [COLUMNS[c](i, d) for c in columns]
+                  for i, d in enumerate(days)])
+    learn, check = slice(528 - learn_days, 528), slice(528, None)
+    model = np.linalg.lstsq(x[learn], y[learn])[0]
+    return float(np.abs(x[check] @ model - y[check]).mean())
+
+if __name__ == "__main__":
+    with open("tries.jsonl", "a") as book:
+        for use in product([True, False], repeat=len(COLUMNS)):
+            columns = [c for c, yes in zip(COLUMNS, use) if yes]
+            for learn_days in (150, 500):
+                book.write(json.dumps({
+                    "when": datetime.now().isoformat(timespec="seconds"),
+                    "columns": columns, "learn_days": learn_days,
+                    "off_by": round(off_by(columns, learn_days), 2)}) + "\n")
 ```
 
-Nobody types the commit or the data’s [fingerprint](/learn/mlops/versioning-data). The program looks them up, so they’re right even when you’re tired. You call it when a run ends: `record(score, rate=0.003, steps=1200, slow=False)`. Our small model learns from 1,280 dinosaur names and is scored on names it has never seen, where lower is better. After two runs in its folder, the file says:
+The program needs [bakery.csv](/lessons/bakery.csv) and runs in less than a second. The marked lines are the notebook: one line of text for each try, in a file that only ever gets longer. If several people work on it, the [commit](/learn/mlops/git-for-models) belongs in there as well, so that you know which version of the code it was.
 
-```console
-$ cat runs.csv
-commit,data,rate,steps,slow,score
-c191edc,f81e5323,0.003,1200,False,1.864
-c191edc,f81e5323,0.03,1200,False,2.007
+## Who won?
+
+```python file=best.py
+import json
+
+with open("tries.jsonl") as book:
+    tries = [json.loads(line) for line in book]
+tries.sort(key=lambda t: t["off_by"])
+
+print(len(tries), "tries")
+for t in tries[:3] + tries[-1:]:
+    print(f"{t['off_by']:5.2f}  {t['learn_days']} days  "
+          + ", ".join(t["columns"]))
 ```
 
-The columns are fixed by the first run. If you add a setting later, it refuses and tells you which one is new, and that’s when to start a new file.
-
-The commit column earns its place the day two rows disagree. Say they have the same data, the same settings and the same seed, and one scored 1.86 and the other 1.82. With the same seed there’s hardly any luck left, so look at the first column. If the commits are different, something in the code changed that never became a setting. This is why you commit before you train.
-
-For one person and a few dozen runs, you could stop here. It opens in a spreadsheet, and it’ll still open in twenty years.
-
-## Why a good setting looked bad
-
-Here are four runs with the same network and the same names. Turn the dial from one to the next.
-
-<Knob
-  label="Four runs, one after another"
-  knob="The run"
-  start={1}
-  base={{ name: "0.003", data: [[100, 2.204], [200, 2.082], [300, 2.016], [400, 1.975], [500, 1.943], [600, 1.921], [700, 1.899], [800, 1.884], [900, 1.875], [1000, 1.876], [1100, 1.858], [1200, 1.864]] }}
-  stops={[
-    { at: "0.003", data: [[100, 2.204], [200, 2.082], [300, 2.016], [400, 1.975], [500, 1.943], [600, 1.921], [700, 1.899], [800, 1.884], [900, 1.875], [1000, 1.876], [1100, 1.858], [1200, 1.864]], says: "The one we’ve been using. Slow and steady, and it ends on 1.86." },
-    { at: "0.01", data: [[100, 2.059], [200, 1.957], [300, 1.91], [400, 1.887], [500, 1.868], [600, 1.881], [700, 1.874], [800, 1.858], [900, 1.886], [1000, 1.892], [1100, 1.856], [1200, 1.869]], says: "Miles ahead by step 200. Then it can’t settle, and it ends on 1.87. If you only wrote down the end, you’d say it was bad." },
-    { at: "0.03", data: [[100, 2.026], [200, 1.947], [300, 1.959], [400, 1.94], [500, 1.985], [600, 1.973], [700, 1.996], [800, 1.995], [900, 2.033], [1000, 2.042], [1100, 1.99], [1200, 2.007]], says: "Even quicker, and then it goes the wrong way: 2.01." },
-    { at: "0.01, slowing down", data: [[100, 2.059], [200, 1.957], [300, 1.91], [400, 1.887], [500, 1.858], [600, 1.856], [700, 1.835], [800, 1.833], [900, 1.828], [1000, 1.824], [1100, 1.821], [1200, 1.821]], says: "Quick at the start and careful at the end: 1.82, in the same 1,200 steps." },
-  ]}
-  x="training step"
-  y="score on the hidden names"
-  from={1.8}
-  to={2.2}
-  caption="The run at 0.003 stays there to compare with. Lower is better."
-/>
-
-Slowing down means shrinking the learning rate to almost nothing by the last step. It’s the [learning rate schedule](/learn/deep-learning/learning-rate) from [A full PyTorch project](/learn/deep-learning/pytorch-workflow), two more lines in `train.py`:
-
-```diff file=train.py lang=python
-+from torch.optim.lr_scheduler import CosineAnnealingLR
-
--def train(names, rate=0.003, steps=1200, seed=0, back=3):
-+def train(names, rate=0.003, steps=1200, seed=0,
-+          slow=False, back=3):
-
-     optimizer = torch.optim.Adam(model.parameters(), lr=rate)
-+    slower = CosineAnnealingLR(optimizer, steps)
-
-         optimizer.step()
-+        if slow:
-+            slower.step()
+```output
+64 tries
+ 5.18  150 days  warm, rain, feast, growth
+ 5.19  150 days  warm, rain, feast, growth, last week
+ 5.19  150 days  warm, rain, growth, last week
+ 8.84  150 days  feast, growth, last week
 ```
 
-So whoever wrote the comment had seen something real. At 0.01 the run ends slightly worse than at 0.003. What they’d found was a result about one exact set of conditions, and they wrote it down as a fact about 0.01.
+The winner knows about warmth, rain, feasts and growth, learned from 150 days, and it’s 5.18 loaves out. The second one’s at 5.19. So is that the one to take?
 
-That’s why the runs that “didn’t work” go in the file too. If you keep the conditions, somebody can see later that it was the test and not the idea. If you don’t, they’ll either try it all again, or never try it at all because someone said it was bad.
+If you try 64 things, one of them **has to** come first. Between 5.18 and 5.19 there’s nothing but luck. It’s like throwing 64 dice and then praising the one with the six. [You know that already](/learn/ai-engineering/luck-or-better) from tests. So the best line isn’t the most interesting one.
 
-## Compare twelve runs in MLflow
+## Look at all of them
 
-When there are more runs than you can hold in your head, or more people than you, a file gets awkward. **MLflow** is a free tool that keeps the same rows in a small database, and gives you a page to sort and search them. You wrap each run in a `with`, and tell it the settings, which it calls params, and the score, which it calls a metric. (Those params aren’t the model’s own parameters, its weights.)
+It’s much better to ask: what do the good ones have in common?
 
-This tries three learning rates, two lengths of training, and with or without slowing down. It needs the rest of the project round it, so run it in that folder:
+<Drawing name="common" />
 
-```python file=compare.py run=no mark=17-20
-import hashlib
+Take all 32 tries that know about rain. On average they’re 5.3 loaves out. The 32 without it: 8.1. In the first picture you can see the two heaps, and they don’t even touch.
 
+With the other four, it makes no difference at all. **The rain’s what matters, and the rest is noise.** You can only see that if all 64 are in the notebook, the bad ones as well. Taking something away to see whether you miss it is called an <Term id="ablation">ablation</Term>.
+
+So Nina takes a simple one: rain, feasts, 500 days. It’s at 5.33. That’s 0.15 loaves worse than the winner, about one slice of bread, and she understands every number in it.
+
+But didn’t the picture say that the feast makes no difference? **On this exam** it doesn’t, since there’s [no feast in the summer](/learn/mlops/versioning-data). Nina knows that. The notebook doesn’t. It holds the numbers, and the thinking is still your job.
+
+## The same thing with a tool
+
+When there are three of you, or when each try takes an hour, a text file isn’t enough. <Term id="mlflow">MLflow</Term> is free and does the same, with a web page to go with it.
+
+```python file=with_mlflow.py run=no mark=9-11
 import mlflow
 
-from train import train
+from tries import off_by
 
-names = open("dinosaurs.txt").read()
-data = hashlib.md5(names.encode()).hexdigest()[:8]
-seen = open("seen.txt").read().split()
-hidden = open("hidden.txt").read().split()
+mlflow.set_tracking_uri("sqlite:///tries.db")
+mlflow.set_experiment("bread")
 
-mlflow.set_experiment("dinosaur names")
-for rate in (0.003, 0.01, 0.03):
-    for steps in (1200, 2400):
-        for slow in (False, True):
-            settings = dict(rate=rate, steps=steps, slow=slow)
-            with mlflow.start_run():
-                mlflow.log_params({"data": data, **settings})
-                model = train(seen, **settings)
-                mlflow.log_metric("score", model.score(hidden))
-```
+for columns in (["rain"], ["rain", "feast"], ["warm", "rain", "feast"]):
+    with mlflow.start_run(run_name=" + ".join(columns)):
+        mlflow.log_params({"columns": columns, "learn_days": 500})
+        mlflow.log_metric("off_by", off_by(columns, 500))
 
-It adds the commit by itself. Then `mlflow ui` opens the page in your browser, or you can ask in Python:
-
-```python file=best.py run=no
-import mlflow
-
-runs = mlflow.search_runs(experiment_names=["dinosaur names"],
-                          order_by=["metrics.score"])
-runs.columns = [name.split(".")[-1] for name in runs.columns]
-print(runs[["score", "rate", "steps", "slow"]].round(2)
+runs = mlflow.search_runs(order_by=["metrics.off_by"])
+print(runs[["tags.mlflow.runName", "metrics.off_by"]].round(2)
       .to_string(index=False))
 ```
 
 ```output
- score  rate steps  slow
-  1.82  0.01  2400  True
-  1.82  0.01  1200  True
-  1.84 0.003  2400  True
-  1.84 0.003  2400 False
-  1.85  0.03  1200  True
-  1.86 0.003  1200 False
-  1.87  0.01  1200 False
-  1.88  0.01  2400 False
-  1.89  0.03  2400  True
-  1.90 0.003  1200  True
-  2.01  0.03  1200 False
-  2.04  0.03  2400 False
+tags.mlflow.runName  metrics.off_by
+               rain            5.29
+warm + rain + feast            5.32
+       rain + feast            5.33
 ```
 
-The setting somebody threw away came first and second. Now look at the tenth row. In a run of only 1,200 steps, slowing down made 0.003 worse, because it was going slowly already. No single setting in that table is good or bad. They only make sense together, which is why you write down all of them and not only the one you changed.
+If you type `mlflow ui --backend-store-uri sqlite:///tries.db`, you can look at it all in the browser: sort, compare, draw curves. It can keep the finished model with each run, too. Weights & Biases and others work much the same way. Whichever you take, the four facts from the first line have to be in there.
 
-Teams that share a model usually share one MLflow server too, and the question it settles is “has anybody tried…?”, which otherwise costs somebody two days. Give each run a reason while you’re at it. `mlflow.start_run(description="Was 0.01 really bad, or was it never slowed down?")` takes five seconds to type. In three months the settings tell you what you did, and only the reason tells you why you bothered.
+## Where it goes wrong
 
-## Pick one, and allow for luck
+It’s written down by hand. That works for three days. If it isn’t the program that does it, it doesn’t get done.
 
-The top two are 1.817 and 1.821. To find out if that gap means anything, we trained the second one ten times, with ten different seeds, and got anything from 1.80 to 1.83. So the two are level, and we took the one that trains in half the time.
+Only the good ones are kept. Then in March somebody tries the same bad idea again, and it takes two weeks.
 
-There’s a bit more luck in there than that. We tried twelve things on the same 128 names and kept the best, and the best of twelve is partly the luckiest of twelve. That’s why teams keep a second hidden pile, the **test set**, and score only the winner on it. The difference from 1.86 is bigger than the luck. The difference between first and third might not be. [Writing an AI paper](/learn/llms/writing-an-ai-paper) shows how to put a number on that.
+The chance is missing. Many models begin with random numbers, and the same settings give 5.2 today and 5.6 tomorrow. Write down the <Term id="seed">seed</Term>, and with important ones run them three times.
 
-The choice goes in `params.yaml`, and the [pipeline](/learn/mlops/repeatable-pipelines) does the rest:
+And the exam gets worn out. Every look at the 90 days is another chance to be lucky. After a few hundred tries, the best one fits those 90 days and nothing else. Keep some days back that you look at only once, at the very end.
 
-```console
-$ cat params.yaml
-rate: 0.01
-steps: 1200
-seed: 0
-slow: true
-$ dvc repro
-Stage 'prepare' didn't change, skipping
-Running stage 'train':
-> python train.py
+So Nina has her model, she knows why it’s this one, and she can make it again. Now somebody else changes a line in it. Who makes sure that it still works?
 
-Running stage 'score':
-> python score.py
-score 1.82
-$ git add -A
-$ git commit -q -m "A bigger rate that slows down. 1.86 to 1.82"
-```
+## Your turn
 
-(`slow` goes on the list of `params` in `dvc.yaml` as well, or DVC won’t watch it.)
+<Try>
+A colleague says: “I’ve found settings that give 5.18!” Which two questions do you ask?
 
-A record tells you what happened. It might show you that Tuesday’s commit took the score from 1.82 to 1.96, but only after Tuesday’s commit is in, with everybody else’s work already sitting on top of it.
+<Answer>
+**How many did you try?** If it was 64, one of them is bound to be a little better. **And what do the others look like?** If settings that are nearly the same are at 5.2 as well, that’s fine. If they’re at 6, it was a stroke of luck.
+</Answer>
+</Try>
+
+<Try>
+What’s missing in this line? `{"off_by": 4.9, "note": "much better!!"}`
+
+<Answer>
+**Everything that you’d need to do it again:** the settings, which data and which version of the code, and when. “Much better” than what? A number like that can’t be used. (And 4.9 on which days?)
+</Answer>
+</Try>
+
+<Try>
+Add a sixth column, “weekend”, that’s 1 on Saturday and Sunday. How many tries are there then? Will it help?
+
+<Answer>
+Twice as many: **128**. It won’t help. The model already has a number of its own for Saturday and one for Sunday, so “weekend” tells it nothing new. You can see that in the notebook in a second, once it’s been tried.
+</Answer>
+</Try>

@@ -1,130 +1,42 @@
 export const meta = {
   slug: "retrieval",
   title: "RAG",
-  line: "Finding the right page first, then answering from it.",
-  picture: "In an open-book exam, you find the page about the Moon first. Then you write down what it says, 384,400 km.",
-  words: ["rag", "prompt", "embedding", "index", "vector-database", "chunk", "cosine-similarity", "hallucination"],
-  seo: "How RAG lets a model answer from your files",
-  description:
-    "Build a search that finds the right lines by meaning, hand them to a model, and tell a bad search from a bad answer when it goes wrong.",
-  question: "How do you get a model to answer from your files instead of its memory?",
+  line: "Letting an AI look things up in your files before it answers.",
+  picture: "A visitor asks a museum whether their poodle can come in. A search finds the rule about dogs, and the model answers from that.",
+  words: ["hallucination", "rag", "embedding", "chunk", "index", "vector-database"],
+  seo: "What is RAG? An open-book exam for an AI",
+  description: "“Can my poodle come in?” The rules only say “dogs”. Follow one question through a small helper for a museum, and see three ways in which it still goes wrong.",
+  question: "What is RAG (retrieval-augmented generation)?",
   answer:
-    "Look first, then ask. Turn each passage into a list of numbers that stands for its meaning, find the few closest to the question, and paste them into the prompt with an instruction to use only those. The answer can then only be as good as what the search found.",
+    "A way to let an AI answer from your files and not from memory. A program first searches the files for the few lines that fit the question, puts them in front of the model, and asks it to answer from those. The answer can only be as good as what was found.",
   learn: [
-    "build a search by meaning in twenty lines",
-    "hand a model the right page and no more",
-    "tell a bad search from a bad answer, and fix the right one",
+    "follow a question from the search to the answer",
+    "tell the three ways of going wrong apart",
+    "say when you don’t need it at all",
   ],
-  template: "build",
-  minutes: 5,
-  level: "Intermediate",
+  template: "idea",
+  minutes: 6,
+  level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   cover: { art: "network", tone: "butter", title: "Look it up", kicker: "then answer" },
 };
 
-**Retrieval-augmented generation**, or **RAG**, lets a model answer from your files instead of its memory. A program searches the files for the few lines that fit the question, pastes them into the prompt and asks the model to answer from those. It’s how most chatbots that know a company’s own documents work, and a small one fits in two short programs.
+**RAG** is short for “retrieval-augmented generation”. It means that an AI looks things up before it answers, and it’s how nearly every chatbot works that knows a company’s own rules.
 
-## Follow one question through
+On its own, a model only knows what it remembers from its training. It has never heard of the opening hours of your museum, and it’ll [make some up](/learn/ai/why-models-make-things-up) if you ask. <Term id="hallucination">That</Term> gets much rarer if you let it look things up. We’ll take a small made-up museum with ten rules, and one visitor with a poodle.
 
-A visitor writes to a museum’s chatbot and asks if their poodle can come in. The rules never use the word poodle.
+## An open-book exam
 
-<Flow
-  label="What happens to one question"
-  lanes={["Visitor", "Your code", "Files", "Model"]}
-  steps={[
-    { from: 0, to: 1, says: "“My poodle?”" },
-    { from: 1, to: 2, says: "Anything close?" },
-    { from: 2, to: 1, says: "The dog rule" },
-    { from: 1, to: 3, says: "Question and rule" },
-    { from: 3, to: 0, says: "“Yes, your poodle can come in!”" },
-  ]}
-  caption="The model never sees your files. It gets the few lines that the search picked, and it can’t know what was left behind."
-/>
+There are two kinds of exam. In one you have to know everything by heart. In the other the book is on the table, and you only have to find the right page and read it properly.
 
-So everything rests on the third message. If the search hands over the wrong line, the model will answer from the wrong line.
+Without <Term id="rag">RAG</Term>, a model always sits in the first kind. With it, the book is open. But it doesn’t leaf through it itself. **A small program opens the book for it**, at the page that it believes is the right one.
 
-## Build a search that matches by meaning
+## How does it find the right line?
 
-The search runs on [embeddings](/learn/nlp/embeddings). A small model turns a sentence into a list of numbers, and sentences that mean similar things get similar lists. You do that once for every line in your files and keep the lists. When a question comes in, you do it to the question as well, and take the nearest lines.
+The visitor writes “poodle”. The rule says: “Dogs are welcome on a lead. No other pets.” An ordinary search would find nothing, because the word isn’t there.
 
-Here are the files: ten rules from a museum we made up, the Bone Hall, and one page that somebody scanned in from the visitors’ book.
-
-```python file=files.py mark=11
-FILES = """We open at 10:00 and close at 17:00. Closed on Mondays.
-Children under 12 come in free.
-Tickets are paid by card. We do not take cash.
-A ticket lasts one day. You can leave and come back in.
-Photos are fine. No flash and no tripods.
-You may touch the Triceratops leg. Touch nothing else.
-Dogs are welcome on a lead. No other pets.
-Bags bigger than a rucksack go in the lockers, which are free.
-Water is fine in the halls. Food is for the garden only.
-Tickets can be refunded until the day before your visit.
-Visitors' book: eat your sandwich in the T. rex, he won't mind.
-""".strip().split("\n")
-```
-
-And here’s the whole search engine:
-
-```python file=search.py mark=22
-import torch
-from transformers import AutoModel, AutoTokenizer
-from files import FILES
-
-name = "sentence-transformers/all-MiniLM-L6-v2"
-tok = AutoTokenizer.from_pretrained(name)
-model = AutoModel.from_pretrained(name)
-
-def meaning(texts):
-    """384 numbers for each text, scaled to length 1"""
-    inputs = tok(texts, padding=True, return_tensors="pt")
-    with torch.no_grad():
-        words = model(**inputs).last_hidden_state
-    real = inputs["attention_mask"].unsqueeze(2)
-    average = (words * real).sum(1) / real.sum(1)
-    return torch.nn.functional.normalize(average)
-
-index = meaning(FILES)
-
-def find(question, best=2):
-    """the closest lines, each with how close it is, up to 1"""
-    close = index @ meaning([question])[0]
-    top = close.topk(best)
-    return [(s.item(), FILES[i]) for s, i in zip(*top)]
-```
-
-The small model gives a list for every token, so `meaning` averages them into one for the line, leaving out the padding. The saved lists are called the **index**. At work they usually sit in a vector database, and each passage in it is called a **chunk**.
-
-`index @ meaning([question])[0]` takes the dot product of the question with every line at once. Every list has length 1, so that’s their [cosine similarity](/learn/maths/cosine-similarity): 1 means they point the same way, and near 0 means they’ve little in common. Try four questions:
-
-```python file=look.py
-from search import find
-
-for question in [
-        "Can my poodle come in?", "I want my money back.",
-        "Where can I eat my sandwich?", "Is there a car park?"]:
-    print(question)
-    for score, line in find(question):
-        print(f"  {score:.2f} {line}")
-```
-
-```output
-Can my poodle come in?
-  0.40 Dogs are welcome on a lead. No other pets.
-  0.23 Visitors' book: eat your sandwich in the T. rex, he won't mind.
-I want my money back.
-  0.36 Tickets can be refunded until the day before your visit.
-  0.20 Tickets are paid by card. We do not take cash.
-Where can I eat my sandwich?
-  0.52 Visitors' book: eat your sandwich in the T. rex, he won't mind.
-  0.26 Water is fine in the halls. Food is for the garden only.
-Is there a car park?
-  0.21 A ticket lasts one day. You can leave and come back in.
-  0.20 Tickets are paid by card. We do not take cash.
-```
-
-The first two are what you’d hope for. The poodle finds the rule about dogs, and “I want my money back” finds the one about refunds, without a single word in common. The other two are the ways this goes wrong. The visitors’ book beats the real rule about food, by a lot. And nothing in the files is about parking, so the search hands over its best guess with a low score. It has to give you something, because there’s always a nearest line.
+So the program searches by **meaning**. A second, very small model turns each rule into a place on a map, an <Term id="embedding">embedding</Term>. Things that mean something similar lie close together. You do that once for every line, and then for each question as it comes in. Tap on a question and see what’s next to it.
 
 <Space
   label="Eleven lines and four questions, by meaning"
@@ -150,95 +62,72 @@ The first two are what you’d hope for. The poodle finds the rule about dogs, a
   caption="Tap a question to see what it lands next to. The car park is out in the middle, near nothing. We ran this on all-MiniLM-L6-v2. Each point really has 384 numbers, squashed here to two, so trust the neighbours and not the exact places."
 />
 
-## Give the lines it found to a model
+At work the rules aren’t ten lines but thousands of pages. They’re cut into <Term id="chunk">pieces</Term>, and the places of all the pieces are kept in an <Term id="index">index</Term>, often in a <Term id="vector-database">vector database</Term>.
 
-Now paste what it found into the prompt and ask. The answering model is a small open one that runs on a laptop.
+## What it found
 
-```python file=answer.py mark=13-14
-from transformers import AutoModelForCausalLM, AutoTokenizer
-from search import find
+We tried it, with four questions.
 
-name = "Qwen/Qwen2.5-0.5B-Instruct"
-tok = AutoTokenizer.from_pretrained(name)
-model = AutoModelForCausalLM.from_pretrained(name)
-job = ("You answer visitors to the Bone Hall, a museum. "
-       "Answer in one short sentence.")
+<Drawing name="found" />
 
-def answer(question, floor=0):
-    lines = [f"- {text}" for score, text in find(question)
-             if score >= floor]
-    if not lines:
-        return "Sorry, I can't find that in our notes."
-    ask = "\n".join([
-        "Our notes say:", *lines, "", "Using only these notes, "
-        f"answer the visitor: {question}"])
-    chat = tok.apply_chat_template(
-        [{"role": "system", "content": job},
-         {"role": "user", "content": ask}],
-        add_generation_prompt=True, tokenize=False)
-    inputs = tok(chat, return_tensors="pt")
-    out = model.generate(**inputs, do_sample=False,
-                         max_new_tokens=30)
-    return tok.decode(out[0, inputs.input_ids.shape[1]:],
-                      skip_special_tokens=True)
-```
+The poodle leads to the dogs, and “I want my money back” leads to the refunds, without one word in common. That’s lovely.
 
-`floor` is the lowest score a line may have and still be used. If nothing clears it, the program says so itself and the model is never asked. Try three of the questions, then change two things and try them again: take the visitors’ book out of the files, and set the floor to 0.25.
+The other two are less lovely. In the files there was also a page from the visitors’ book, where somebody had written: “Eat your sandwich in the T. rex, he won’t mind.” That one beats the real rule about food. And there’s nothing at all about parking. The search still returns something, since **there’s always a nearest line**.
 
-```python file=try_it.py mark=10-11,14
-import search
-from answer import answer
+## What it answers
 
-questions = ["Can my poodle come in?",
-             "Where can I eat my sandwich?",
-             "Is there a car park?"]
-for q in questions:
-    print(answer(q))
+Now the model gets the line and the question, and the order to use nothing else.
 
-search.FILES.pop()            # take the visitors' book away
-search.index = search.index[:-1]
-print("---")
-for q in questions:
-    print(answer(q, floor=0.25))   # and ignore weak matches
-```
+To the poodle it said: “Yes, your poodle can come in!” To the sandwich it said, quite seriously: “Eat your sandwich in the T. rex!” And to the car park: “No, there is no car park at the Bone Hall museum.” That may even be true. But it doesn’t **know** that. It only found nothing about it.
 
-```output
-Yes, your poodle can come in!
-Eat your sandwich in the T. rex!
-No, there is no car park at the Bone Hall museum.
----
-Yes, your poodle can come in!
-In the garden.
-Sorry, I can't find that in our notes.
-```
+<Drawing name="wrong" />
 
-Look at the sandwich first. The model did what it was told and used the notes, and one of the notes was a joke. Google’s AI answers once told people to put glue on a pizza in much the same way, by finding a page that seems to have been a joke and passing it on. The fix was in the files. We didn’t touch the model.
+It’s worth telling the three apart, because each needs a different repair.
 
-Then the car park. We told it to use only the notes, the notes don’t mention parking, and it said there isn’t any. It may be right, but it doesn’t know. A model with a page in front of it makes less up, and when the page doesn’t have the answer it’s back to [writing what’s likely](/learn/ai/why-models-make-things-up). That’s what the floor is for.
+**There’s nothing there.** Then it should say so. If the closest line isn’t close enough, let the program answer: “Sorry, I can’t find that.” After that change, our museum said exactly this about the car park.
 
-## Measure the search and the answer separately
+**There’s nonsense in the files.** The model can’t tell a joke from a rule, or last year’s prices from this year’s. We took the visitors’ book out, and from then on it said: “In the garden.” Nothing about the AI had changed.
 
-When an answer’s wrong, the right line may never have been found, or it was found and misread. Those need different repairs, so give each its own score. We gave the bot the twenty questions from [Writing your own evals](/learn/ai/writing-evals):
+**It was found, and misread.** Then you need a better model.
 
-<Bars
-  label="Twenty questions, two scores"
-  rows={[
-    { label: "Right line found", value: 20 },
-    { label: "Right answer given", value: 12 },
-  ]}
-  digits={0}
-  to={20}
-  caption="“Found” means in the top two. The search never missed, so working on it would be a wasted week. This tiny model needs swapping for a better one."
-/>
+So if you get a wrong answer, look first at **what was found**. A good helper shows you that anyway, with a link below the answer.
 
-There’s a third case. Your help bot tells a customer they have 60 days to return something, and it’s 30. The top line it found says “2021 policy: returns within 60 days.” The search found a line about exactly the right thing and the model repeated it faithfully. The old policy shouldn’t have been there to find.
+## You may not need it
 
-Print the lines it found under every answer, with a link to where each came from. Readers can check for themselves, and when somebody sends you a wrong answer you’ll see in ten seconds which part to blame.
+If your files fit on a few pages, simply give the model **all of them**. With our ten rules that worked just as well: 14 of 20 questions right, against 12 with the search. (Two more or less can be luck.)
 
-## Choose what goes in, and whether to search at all
+The search is worth it when it’s too much to read, or when it would cost too much to send a thousand pages along with every question. It isn’t cleverer. It’s only smaller.
 
-Most of the work is deciding what goes in the index. Somebody has to say that the 2019 price list comes out, that the forum isn’t a source, and which of three holiday policies is the real one. The search can’t tell, because all three are about the same thing.
+## Try it without any program
 
-And try it without a search first. With all ten rules pasted into the prompt, the same model got 14 of the twenty, against 12 with the search. Two questions either way could be luck, but if your files fit in the prompt, that’s the simpler thing to build. Search is for when they don’t fit, or when you’d be paying to send a thousand pages with every question.
+You can do the same in any chat. Copy the page in, write your question below it, and add: “Answer only from this text, and quote the sentence.”
 
-This runs on your laptop, on the day you wrote it. Next month a rule changes and the index still has the old one, or somebody swaps the model and nobody remembers what the last one scored. Keeping a thing like this right after it’s built is a separate job, and it’s usually the bigger one.
+That’s RAG by hand, and **you’re** the search. For a contract, a manual or a letter from the tax office, it’s nearly always better than just asking.
+
+And how do you know whether your helper is good? Three nice answers don’t prove anything. You need [an exam of your own](/learn/ai/writing-evals). If you’d like to build such a search yourself, it’s [thirty lines](/learn/ai-engineering/vector-search).
+
+## Your turn
+
+<Try>
+The rules say: “Bags bigger than a rucksack go in the lockers, which are free.” A visitor asks: “What does it cost to leave my suitcase?” Will the search find that line, and what should the answer be?
+
+<Answer>
+Probably **yes**, since suitcase and bag mean something similar, and so do “leave” and “lockers”. The answer: “Nothing, the lockers are free.” The word *suitcase* doesn’t have to be in the rule.
+</Answer>
+</Try>
+
+<Try>
+A helper says: “You have 60 days to send it back.” Right now it’s 30. Below the answer there’s a link to “Returns 2021”. Which of the three is it, and what do you do?
+
+<Answer>
+**Nonsense in the files**, or rather something out of date. The search has found the right subject, and the model has read it correctly. Take the old page out. A better model would have said 60, too.
+</Answer>
+</Try>
+
+<Try>
+You want help with a rental contract of 12 pages. RAG, or simply paste it all in?
+
+<Answer>
+**Paste it in.** Twelve pages fit into any modern chat, and nothing gets lost in the search. Ask it to quote the sentence each time, so that you can look it up. With 400 contracts it would be different.
+</Answer>
+</Try>

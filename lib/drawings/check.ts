@@ -163,6 +163,10 @@ export function checkDrawings(all: Drawings, body?: string, how?: { looks?: bool
     if (!all[name]) out.push(`The text uses a drawing called "${name}", and there isn't one`);
     else if (lit && ![...all[name].wide, ...(all[name].narrow ?? [])].some((i) => i.part === lit)) out.push(`The text picks out "${lit}" in "${name}", and nothing in it is part "${lit}"`);
   }
+  // the page shows it under the title: the same picture again within a screen or so is one too many
+  const again = body.search(/<Drawing\s+name="hero"\s*\/>/);
+  const before = again < 0 ? Infinity : body.slice(0, again).replace(/```[\s\S]*?```|<[^>]*>/g, "").split(/\s+/).length;
+  if (before < 250) out.push(`The page shows "hero" under the title already, and here it is again after ${before} words. Take it out, bring it back further down, or light up one part: <Drawing name="hero" lit="..." />`);
   if (Object.keys(all).length) {
     if (!all.hero) out.push('One drawing has to be called "hero": the big one at the top, with the whole idea in it');
     if (!all.card) out.push(`One drawing has to be called "card": a small one, ${ROOM.card} across, for the contents lists and for sharing`);

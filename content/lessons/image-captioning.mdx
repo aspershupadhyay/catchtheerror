@@ -1,33 +1,60 @@
 export const meta = {
   slug: "image-captioning",
   title: "Image captioning",
-  line: "Turning a photo into a sentence that says what’s in it.",
-  picture: "The photo shows a dog running on a beach. The sentence is read aloud to somebody who can’t see it.",
-  words: ["image-captioning", "hallucinated-object", "encoder-and-decoder", "language-prior", "temperature"],
-  seo: "How a model writes a caption for a photo",
-  description:
-    "Run a small free model on real NASA photos, then swap the photo for a grey rectangle to find out which words came from the picture.",
-  question: "How does a model describe a picture it has never seen?",
+  line: "A network that looks at a photo and writes a sentence about it.",
+  picture: "With the photo, the model is 33 percent sure of “dinosaur”, and with a grey sheet 0. But it says “ceiling” half the time without seeing anything.",
+  words: ["patch", "encoder-and-decoder", "hallucinated-object", "language-prior", "image-captioning"],
+  seo: "Image captioning: what it sees and what it makes up",
+  description: "A toy floats in a space station, and the model writes that it’s hanging from the ceiling. Find out which words come from the photo and which only from habit.",
+  question: "How does image captioning work?",
   answer:
-    "It translates. One half turns the photo into a few hundred notes, one for each small square. The other half writes a sentence a word at a time, looking back at the notes. When the notes don’t settle it, it writes what people usually write.",
+    "One half of the network cuts the photo into squares, reads them all together and leaves notes. The other half writes a sentence word by word and looks at those notes each time. It’s learned from millions of pictures with text next to them. Where the picture’s unclear, it writes what people usually write.",
   learn: [
-    "say how a photo becomes a sentence, step by step",
-    "tell which words came from the picture and which from habit",
-    "use a caption as a draft without being caught out by it",
+    "say which half sees and which half writes",
+    "test whether a word comes from the photo or from habit",
+    "use captions without being fooled",
   ],
-  template: "idea",
-  minutes: 4,
+  template: "build",
+  minutes: 9,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "page", tone: "sky", title: "Image captioning", kicker: "from squares to a sentence" },
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "lilac", title: "There is no string", kicker: "image captioning" },
 };
 
-“A man playing guitar inside of a space station.” A small free model wrote that about a photo it had never seen, and it was right. **Image captioning** turns a picture into a sentence a word at a time. Where the picture is clear, you get a description. Where it isn’t, you get what people usually write about pictures like it, in the same confident voice.
+**Image captioning** means that a network looks at a photo and writes a sentence about it.
 
-## See what it gets right and what it makes up
+An astronaut called Karen Nyberg sewed a toy dinosaur for her son up on the space station, out of bits of cloth and food packaging. She took a photo of it. We showed that photo to a small free model, and it wrote: “a stuffed dinosaur hanging from the ceiling of a space station”. A stuffed dinosaur, a space station, all correct. But look closely at the photo.
 
-The model is called BLIP. We gave it five photos from NASA that it had never seen, as far as we know. The words under each one are what it wrote.
+<Photos
+  label="What the model said about the toy"
+  items={[
+    { src: "/lessons/image-captioning-toy.webp", alt: "An olive green stuffed toy dinosaur floating in mid-air inside the International Space Station, with nothing holding it up", w: 760, h: 504, note: "“a stuffed dinosaur hanging from the ceiling of a space station”" },
+  ]}
+  credit="NASA"
+/>
+
+There’s no string. It’s floating. The model **saw** the dinosaur, and it made up the ceiling. The two can be told apart, and it isn’t even difficult.
+
+## On the phone
+
+Somebody describes a photo to you over the phone. You can’t see it, so you believe them. If they say “She’s standing in the kitchen”, you see a kitchen before you. It doesn’t occur to you to ask whether they really saw it, or only assumed it because there was a kettle.
+
+A model like that is always on the phone with you.
+
+## One half reads, one half writes
+
+If you know how [translation](/learn/nlp/machine-translation) works, you already know this. There, one half reads the French sentence and leaves notes, and the other one writes it in English. Here, there’s a photo in place of the French.
+
+<Drawing name="halves" />
+
+The photo’s cut into 24 × 24 squares, and those are its words. Such a square is called a <Term id="patch">patch</Term>. The first half, the encoder, reads them all together. A brown patch means something else if there’s a tail next to it.
+
+The second one, the decoder, writes. (A network like this is called an <Term id="encoder-and-decoder">encoder and decoder</Term>.) For each new word it looks at the notes **and** at what it’s written so far. Remember the “and”. All the trouble comes from there.
+
+It learned that from millions of pictures on the web, with the text that happened to stand next to them.
+
+## When it’s right
 
 <Photos
   label="Two it got right"
@@ -38,7 +65,9 @@ The model is called BLIP. We gave it five photos from NASA that it had never see
   credit="NASA"
 />
 
-The next photo is famous for the frog. Find it before you read the caption.
+Not bad at all. It had never seen these photos, as far as we know.
+
+## When it isn’t
 
 <Photos
   label="Find the frog"
@@ -48,6 +77,8 @@ The next photo is famous for the frog. Find it before you read the caption.
   caption="It’s up in the smoke, on the left. The model got the rocket, left out the frog, and added a space shuttle, the last of which had flown two years before this photo was taken."
   credit="NASA"
 />
+
+The rocket’s right. The frog’s missing. And there’s a space shuttle, though the last one had flown two years earlier. Something that wasn’t in the picture at all is called a <Term id="hallucinated-object">hallucinated object</Term>.
 
 <Photos
   label="Two more it got wrong"
@@ -59,62 +90,27 @@ The next photo is famous for the frog. Find it before you read the caption.
   credit="NASA"
 />
 
-It’s right often enough that you stop checking, and nothing in the wrong ones says “I can’t tell”. Something that was never in the picture, such as that shuttle, is called a **hallucinated object**.
+An alligator and the bones of a dinosaur. “A car body being made out of wood” isn’t even stupid, if you look at it. What’s bad is something else: **it sounds just as sure as before.** Nowhere does it say “I can’t quite make this out.”
 
-## A captioner reads a photo like another language
+## Seen, or only said?
 
-If you’ve seen how [translation](/learn/nlp/machine-translation) works, you’ve seen this. One half reads and leaves notes. The other half writes, one word at a time, looking back at the notes. All that changes is what gets read.
+Now for the trick. You take the photo away.
 
-<Blocks
-  label="Inside the captioner"
-  open={1}
-  parts={[
-    { name: "The photo", note: "Squashed to 384 pixels each way, whatever shape it was." },
-    { name: "Cut into squares", note: "24 across and 24 down: 576 squares, called patches, each 16 pixels wide. They’re its words. A frog that fills half a square is half a word.", key: true },
-    { name: "Encoder", note: "Reads all the squares together and leaves a note for each. A brown patch means something else when there’s a tail next to it." },
-    { name: "Decoder", note: "Looks at what it has written so far, looks back over the notes, and gives every word it knows a chance of coming next." },
-    { name: "One more word", note: "The best one goes on the end of the sentence. Then round again, until the best next thing is to stop." },
-  ]}
-  loop={{ from: 3, to: 4, says: "every word" }}
-  caption="This is BLIP, from 2022: 224 million parameters, trained on pictures from the web with the text that was next to them, and small enough for a laptop."
-/>
+For every word in the sentence, we asked the model how likely it thought that word was. First with the photo, and then with a plain grey sheet in its place. You saw the result at the top.
 
-## Find which words come from the photo, and which from habit
+“Dinosaur” falls from 33 to 0. So it needed the photo for that, and really **saw** it.
 
-An astronaut called Karen Nyberg sewed her son a dinosaur on the space station, out of food packaging and a T-shirt, and photographed it.
+“Ceiling” only falls from 66 to 49. If a sentence says “hanging from the”, the next word’s nearly always “ceiling”. For that you don’t have to look at anything. People call that a <Term id="language-prior">language prior</Term>. Habit is a good word for it, too.
 
-<Photos
-  label="What the model said about the toy"
-  items={[
-    { src: "/lessons/image-captioning-toy.webp", alt: "An olive green stuffed toy dinosaur floating in mid-air inside the International Space Station, with nothing holding it up", w: 760, h: 504, note: "“a stuffed dinosaur hanging from the ceiling of a space station”" },
-  ]}
-  credit="NASA"
-/>
+<Drawing name="words" />
 
-It found the dinosaur, the stuffing and the space station. And there’s no string. Things float up there, but the model learned from ordinary photos, where a toy in mid-air is nearly always hanging from something.
+And “hanging”? It did see that something was up in the air. On all the photos it’s ever learned from, something like that was hanging on a string. So that’s what it says.
 
-A habit like that is called a **language prior**, and you can measure it. We asked the model how likely each word of that sentence was, first with the photo, and then with a plain grey rectangle in its place.
+The right word did occur to it, by the way:
 
-<DataTable
-  cols={["The next word", "With the photo", "With grey"]}
-  rows={[
-    ["stuffed", "45%", "0%"],
-    ["dinosaur", "33%", "0%"],
-    ["hanging", "28%", "0%"],
-    ["from", "50%", "30%"],
-    ["the", "66%", "31%"],
-    ["ceiling", "66%", "49%"],
-    ["of a space", "55%", "0%"],
-    ["station", "81%", "25%"],
-  ]}
-  bar={1}
-  mark={5}
-  caption="“Dinosaur” needs the picture. “Hanging” needs the picture and the habit: it saw a toy in mid-air, and wrote what that usually means. “Ceiling” hardly needs the picture: once it has written “hanging from the”, a blank page would make it say “ceiling” half the time."
-/>
+<Drawing name="next" />
 
-You can do the same with any caption you doubt. Say one reads “a desk with a laptop and a plant”, and there’s no laptop. The half that reads may have mistaken something flat and dark for one. Or the half that writes was finishing a familiar sentence, because desks usually come with laptops. Give it a blank picture and the start of the caption. If it still says laptop, it was habit.
-
-The model did consider “floating”. These are the model’s real scores for what comes after “a stuffed dinosaur”, with the photo in front of it. Pick fifty, and see how often it’s right.
+You can draw yourself. This is what it thought after “a stuffed dinosaur”:
 
 <Sampler
   label="A stuffed dinosaur…"
@@ -124,9 +120,7 @@ The model did consider “floating”. These are the model’s real scores for w
   caption="“Floating” gets about one chance in 500. It could see the answer and thought it unlikely. Turn the temperature up and it’ll come out in the end, along with plenty of nonsense."
 />
 
-## Run a captioning model yourself
-
-There’s no good small captioner to download for TensorFlow today, so this one runs on PyTorch. The first run downloads about a gigabyte.
+## Try it with your own photo
 
 ```python file=caption.py mark=10-13,17-18
 import requests
@@ -154,14 +148,50 @@ a stuffed animal hanging from the ceiling of a space station
 a black and white photo of a woman with a black hair
 ```
 
-`reader` cuts the photo into squares, `generate` writes the words, and `decode` turns them back into text. This is a smaller copy of the same photo, and the model is no longer sure enough to say dinosaur. The last line is about the grey rectangle, which has no woman in it.
+(It downloads about a gigabyte the first time.) This is a smaller copy of the same photo, and right away it’s no longer sure enough to say dinosaur. The second line’s about the grey sheet. There’s no woman in it. **It always says something.**
 
-## Use the caption as a first draft
+## Where it’s used
 
-Shops, museums and news sites need a line of text for every picture, for people who can’t see it. Many now have a model write the first draft and a person fix it. That works if the person looks at the picture before reading the draft. Read the caption first and you’ll see the string too.
+Millions of photos on the web have no description, and people who can’t see them only hear “image”. A model can write a first version. A person should look over it, and it matters how: **first look at the photo, and then read the sentence.** The other way round, you’ll see the string as well.
 
-Then ask why the picture is on the page. “A man in a green hoodie eating a slice of pizza” was right about another of NASA’s photos, and left out that he was in orbit.
+When Facebook began to describe photos for blind people, its engineers decided against whole sentences. They took about a hundred words that they could rely on, and put “Image may contain” in front. That isn’t as elegant, and nobody’s misled.
 
-If nobody is going to check, promise less. When Facebook first described photos for blind people, its engineers decided against whole sentences. They picked about 100 words they could trust, and put “Image may contain” in front.
+The newest chat models do it in the same way, only much better. You can ask them questions about a photo, and they rarely invent whole space shuttles. But they invent, and it’s best to know from what.
 
-A caption is about one moment, and everything it describes is already in the picture. Ask what happens next and the photo can’t help you. For that you need the same thing measured again and again, and a model that has learned how it usually goes on.
+## Where it goes wrong
+
+It leaves out what matters. “A man in a green hoodie eating a slice of pizza” was correct. That he was in orbit wasn’t in it. Ask yourself what the photo’s there for.
+
+Small things disappear. A frog that fills half a square is half a word.
+
+It guesses about people. From clothes and posture it makes a profession, an age, a feeling. Don’t print that under a photo of somebody.
+
+And you’re testing it on famous pictures. It may have seen those, together with the right text. Take photos from your own phone.
+
+One photo is one moment, and what happens next isn’t in it. For that you need a film, and a network that can remember what came before.
+
+## Your turn
+
+<Try>
+A caption says “a desk with a laptop and a plant”. There’s no laptop in the photo. How do you find out where it came from?
+
+<Answer>
+Give the model a **grey sheet** and the beginning “a desk with a”. If it still says “laptop”, that was habit. If it doesn’t, it saw something in the photo that looked like one, a dark folder perhaps.
+</Answer>
+</Try>
+
+<Try>
+With the photo, the word “dog” gets 60 percent, and with a grey sheet 2. “Park” gets 41 and 38. Which one do you trust?
+
+<Answer>
+**“Dog”.** It jumps up because of the photo. “Park” the model would have said anyway, since that’s where dogs are in photos. It may still be right, only the photo isn’t the reason.
+</Answer>
+</Try>
+
+<Try>
+You want to have the photos in an online shop described automatically. What do you do about the mistakes?
+
+<Answer>
+Let it write only what’s easy to **check**: the kind of thing and its colour, from a fixed list. Get size and material from your own data, not from the picture. And have somebody look at a sample every week, the photo first and the text second.
+</Answer>
+</Try>

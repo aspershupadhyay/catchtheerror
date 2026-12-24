@@ -1,12 +1,7 @@
 import { pad, type Mark, type Pad } from "@/lib/pad";
-import { BASICS } from "./basics";
-import { FIRST } from "./first";
-import { LANGUAGE } from "./language";
-import { PRODUCTION } from "./production";
-import { TENSORS_AND_IMAGES } from "./tensors-and-images";
-import { TUNING_AND_AGENTS } from "./tuning-and-agents";
 import { inner } from "./svg";
 import { things, type Things } from "./things";
+import { WEB } from "./web";
 
 // The pictures of lessons that haven't got drawings of their own yet (content/drawings/): one each, drawn in code. The lesson page
 // shows it under the title and opens it large, the contents lists show it on a card, and it's on the share image. Don't add to
@@ -15,7 +10,7 @@ import { things, type Things } from "./things";
 export const PAPER = { w: 400, h: 220 } as const;
 export type Draw = (p: Pad, t: Things) => void;
 
-const DRAW: Record<string, Draw> = { ...FIRST, ...BASICS, ...TENSORS_AND_IMAGES, ...LANGUAGE, ...TUNING_AND_AGENTS, ...PRODUCTION };
+const DRAW: Record<string, Draw> = { ...WEB };
 export const PICTURES = Object.keys(DRAW);
 /** more pictures, for looking at some before they're in the list above */
 export const add = (more: Record<string, Draw>) => {

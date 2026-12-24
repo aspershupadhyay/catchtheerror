@@ -1,144 +1,150 @@
 export const meta = {
   slug: "kubernetes",
   title: "Kubernetes",
-  line: "Keeps as many copies of a program running as you asked for, day and night.",
-  picture: "The sign says three. One waiter goes home ill, another comes through the door, and there are three again.",
-  words: ["kubernetes", "desired-state", "control-loop", "pod", "deployment", "container", "readiness-probe", "service"],
-  seo: "What Kubernetes does, and when you need it",
-  description:
-    "Ask for three copies of a model in one file, kill one, and time what happens next. Then decide whether you need Kubernetes at all.",
-  question: "Who restarts your model at three in the morning?",
+  line: "A program that keeps your programs running, just as you’ve asked for them.",
+  picture: "Three copies of the bread model. One of them has just died, and somebody’s already putting a new one in its place.",
+  words: ["desired-state", "control-loop", "pod", "deployment", "readiness-probe", "service", "kubernetes"],
+  seo: "Kubernetes for beginners: we killed a copy and counted",
+  description: "We killed a running copy of a model. With one copy 28 of 240 questions got lost, with two only 4. See how Kubernetes does it, and when you don’t need it.",
+  question: "What does Kubernetes do?",
   answer:
-    "A program that never sleeps. You tell Kubernetes what you want, such as three copies of your model, and it keeps comparing that with what’s running. When a copy dies it starts another, and it doesn’t send that one any questions until it says it’s ready.",
+    "You write down how things should be, for instance three copies of this program, and Kubernetes keeps comparing that with how they are. If a copy dies, it starts a new one, and it sends questions only to those that are ready. It works across many machines, and it’s worth it as soon as one isn’t enough.",
   learn: [
-    "read the file that tells Kubernetes what to run",
-    "say what happens in the seconds after a crash",
-    "decide if you need it at all",
+    "say what you want, and let it see to the rest",
+    "read a deployment file",
+    "decide whether you need it at all",
   ],
   template: "idea",
-  minutes: 4,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "network", tone: "rose", title: "Kubernetes", kicker: "always three, even at 3 a.m." },
+  updated: "2026-12-24",
+  cover: { art: "network", tone: "sky", title: "Always three", kicker: "Kubernetes" },
 };
 
-We killed a running copy of our model without warning, and seven seconds later it was answering again, with nobody touching anything. **Kubernetes** had noticed and started another one. It’s a program that runs your programs, on as many machines as you give it, and its whole job is to keep things the way you asked for them.
+**Kubernetes** is a program that looks after other programs. You tell it how things should be, and it sees to it that they stay like that.
 
-## You say what you want, and it keeps checking
+The forty bakeries now all ask one computer in a data centre how much they should bake. One night at three, the bread model on it crashes. Nobody notices until four, when the first baker’s standing there. Somebody ought to sit there and watch, all night, every night. You’ll see how Kubernetes does that. We killed a running copy, on purpose, and counted how many questions got lost.
 
-You never tell Kubernetes to start something. You tell it how things should be, which it calls the **desired state**, and it keeps checking if they are. That endless checking is a **control loop**.
+## Say what you want, not what to do
 
-<Blocks
-  label="The only thing it ever does"
-  parts={[
-    { name: "What you asked for: 3 copies", note: "A text file you gave it once. It stays true until you change it." },
-    { name: "What’s there: 2 copies", note: "Every machine keeps reporting what’s running on it, and how it’s doing." },
-    { name: "The difference: 1 missing", note: "It doesn’t care why. A crash, a machine that lost power and somebody deleting the wrong thing all look the same from here.", key: true },
-    { name: "Close the gap", note: "Start one. If there were four, it would stop one. Then look again." },
-  ]}
-  loop={{ from: 1, to: 3, says: "for ever" }}
-  open={2}
-  caption="Kubernetes’ own guide compares it to a thermostat. You set the temperature, and it turns the heating on and off for you."
-/>
+You don’t tell your heating: “Now on. Now off. Now on again.” You turn it to 20 degrees. It measures, compares, and does the rest by itself.
 
-It follows that you can’t kill a copy for good by killing it. Another one turns up. To have fewer, you ask for fewer.
+Kubernetes works like that. You never say “start another copy”. You say: “There should be **three**.” That’s the <Term id="desired-state">desired state</Term>. Then it compares, again and again, in a <Term id="control-loop">control loop</Term> that never stops.
 
-## Describe what you want in one file
+<Drawing name="loop" />
 
-Each running copy is called a **pod**. The file that asks for them is a **Deployment**:
+It has an odd consequence. You can’t get rid of a copy by switching it off. A moment later there’s a new one. If you want fewer, you have to **want** fewer.
 
-```yaml file=names.yaml mark=6,18-20
+## The wish on paper
+
+```yaml file=bakery.yaml mark=6,17-19
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: names
+  name: bakery
 spec:
   replicas: 3
   selector:
-    matchLabels: {app: names}
+    matchLabels: {app: bakery}
   template:
     metadata:
-      labels: {app: names}
+      labels: {app: bakery}
     spec:
       containers:
         - name: api
-          image: names-api:1
+          image: bakery-api:1
           ports: [{containerPort: 8000}]
-          # no questions until this answers
-          readinessProbe:
+          readinessProbe:  # no questions until this answers
             httpGet: {path: /health, port: 8000}
             periodSeconds: 2
           resources:
-            requests: {cpu: 100m, memory: 64Mi}
-            limits: {memory: 128Mi}
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {memory: 192Mi}
 ```
 
-It says: run three copies of `names-api:1`, an [image](/learn/mlops/docker-containers) that holds a small model for writing names and the API in front of it. Each one is promised a tenth of a processor core (`100m`) and 64 MB of memory, and is killed if it goes over 128 MB.
+It looks like a lot, but you can read it. Three copies (`replicas: 3`) of the [box](/learn/mlops/docker-containers) `bakery-api:1`. Such a copy’s called a <Term id="pod">pod</Term>, and the whole wish a <Term id="deployment">deployment</Term>. Each one is promised a bit of processor and memory, and may use 192 megabytes at most.
 
-The marked lines at the end are the ones people leave out. A program that’s started isn’t always ready, and a model that takes a minute to load would spend that minute failing everyone. So Kubernetes asks `/health` every two seconds and sends it nobody until it answers. That’s a **readiness probe**. (The questions are shared out by a second, shorter object, a **Service**. There’s one in [the last project](/learn/mlops/project-ship-it).)
+People like to forget the lines with `readinessProbe`. A program that’s been started isn’t **ready** yet. Kubernetes asks [the `/health` address](/learn/mlops/model-behind-an-api) every two seconds, and only when there’s an answer to this <Term id="readiness-probe">readiness probe</Term> does it send customers.
 
 ```console
-$ kubectl apply -f names.yaml
-deployment.apps/names created
+$ kubectl apply -f bakery.yaml
+deployment.apps/bakery created
 $ kubectl get pods
-NAME                     READY   STATUS    RESTARTS   AGE
-names-66ffb789bb-dl9ln   1/1     Running   0          3m36s
-names-66ffb789bb-tcxs7   1/1     Running   0          3m36s
-names-66ffb789bb-tnwlr   1/1     Running   0          3m36s
+NAME                      READY   STATUS    RESTARTS   AGE
+bakery-5854585d46-bzh9z   1/1     Running   0          34s
+bakery-5854585d46-n9vh8   1/1     Running   0          34s
+bakery-5854585d46-rng2m   1/1     Running   0          34s
 ```
 
-That’s from a real cluster running version 1.37. Its machines are containers on one computer, which is a good way to learn this without paying anybody.
+So that nobody has to know which of the three they’re talking to, there’s a <Term id="service">service</Term> in front, one address that shares out the questions.
 
-## What happens when a copy dies
+## We kill one
 
-With one copy, everybody waits. Of the seven seconds that took, Kubernetes used about two to notice the crash and start the program again. The other five were our own program waking up. With three copies, two of them carry on:
+We asked ten times a second how many loaves to bake, and after five seconds we killed a copy, without any warning.
 
-<Schedule
-  label="One of three dies"
-  unit="s"
-  to={30}
-  rows={[
-    { name: "Copy 1", spans: [{ from: 0, to: 30, says: "answering" }] },
-    { name: "Copy 2", spans: [{ from: 0, to: 6.1 }, { from: 6.1, to: 11.1, is: "bad", says: "dead" }, { from: 11.1, to: 19.7, is: "wait", says: "waking up" }, { from: 19.7, to: 30, is: "key", says: "answering" }] },
-    { name: "Copy 3", spans: [{ from: 0, to: 30, says: "answering" }] },
-  ]}
-  caption="Measured on our cluster, on a busy machine. It’s a different run from the one with a single copy, and it took 14 seconds where that took 7. The kill is at 6 seconds. Copies 1 and 3 take all the questions until copy 2 is back."
-/>
+<Drawing name="lost" />
 
-What people see depends on how many copies there were to begin with. We asked ten questions a second and ran it three times.
+With **one** copy it was silent for three and a half seconds, and 28 questions got lost. Kubernetes noticed the crash at once and started it again. Most of the time went on the model waking up.
 
-<Knob
-  label="How many questions got an answer"
-  knob="Copies"
-  stops={[
-    { at: "1", data: [[0, 100], [1, 100], [2, 100], [3, 100], [4, 100], [5, 56], [6, 0], [7, 0], [8, 0], [9, 0], [10, 0], [11, 0], [12, 10], [13, 90], [14, 100], [15, 100], [16, 100], [18, 100], [20, 100]], says: "Everyone waits seven seconds. 70 of 281 questions never got an answer." },
-    { at: "2", data: [[0, 100], [1, 100], [2, 100], [3, 100], [4, 100], [5, 100], [6, 100], [7, 56], [8, 89], [9, 100], [10, 100], [12, 100], [14, 100], [16, 100], [18, 100], [20, 100]], says: "5 of 295 went unanswered, in the second before the network noticed." },
-    { at: "3", data: [[0, 100], [1, 100], [2, 100], [3, 100], [4, 100], [5, 100], [6, 60], [7, 56], [8, 90], [9, 100], [10, 100], [12, 100], [14, 100], [16, 100], [18, 100], [20, 100]], says: "9 of 279. No better than two for a single crash. The third copy is for when one’s already down." },
-  ]}
-  x="seconds"
-  y="% answered in that second"
-  from={0}
-  to={105}
-  caption="One copy recovers and two copies carry on. Going from one to two is what helps most."
-/>
+With **two** it was 4. The other one simply carried on, and it only took a moment until nobody was being sent to the dead one any more. With three it was 1.
 
-## It can restart a program and it can’t fix one
+So the big step is from one to two. And a model that takes a minute to load makes a gap of a minute, if it’s alone.
 
-If yours crashes because of a bug, the new copy has the same bug. We killed the same pod twice within a minute. The first time it was restarted after about 2 seconds, and the second time after 13. It leaves longer each time, up to five minutes, and calls that `CrashLoopBackOff`. If you see that word, stop looking at Kubernetes and look at your program.
+## What it can’t do
 
-For a model, the usual reason is memory. A copy that keeps dying with exit code 137 and no error message has nearly always run out. It loads, it goes over the `memory` limit in the file, and the system kills it before it can say anything. We gave a container 128 MB and loaded an 800 MB model. It printed “loading the model”, and that was all. `kubectl describe pod` will say `OOMKilled`, which is out of memory. And `kubectl logs --previous` shows you what the copy that died was saying. Without `--previous` you get the new one’s log, and the new one is fine.
+**It can’t repair a mistake.** If your program crashes at every tenth question, the new copy does as well. It starts it again, and waits a bit longer each time. If it says `CrashLoopBackOff` there, stop looking at Kubernetes and look at your program.
 
-It can’t judge your model either. Suppose a new version answers `/health` happily, and every name it writes is “aaaaaaa”. Kubernetes does nothing at all. You asked for three copies that answer `/health`, and it has them.
+**It doesn’t know what’s good.** If the model says 7 loaves for every day and answers `/health` with a friendly “ok”, Kubernetes is perfectly happy. You asked for three copies that answer, and there are three. Whether what they say makes any sense is [another lesson](/learn/mlops/monitoring-a-model).
 
-## When you don’t need Kubernetes
+## Do you need it?
 
-Kubernetes was made for many programs on many machines. It’s a lot to learn and to keep up to date, and people who do this for a living argue about when it’s worth it. If you have one model on one server, Docker will restart it too:
+<Drawing name="need" />
+
+Be honest. Kubernetes is made for many programs on many machines, and somebody has to look after **it**, too. For one bread model on one computer, a single word is enough:
 
 ```console
-$ docker run -d --restart unless-stopped names-api:1
+$ docker run -d --restart unless-stopped bakery-api:1
 ```
 
-What that doesn’t give you is a second machine. When the whole server goes, there’s nobody left to restart anything, and that’s the point where Kubernetes starts to pay.
+Docker then starts it again after a crash as well. What’s missing is the second computer. If the first one burns down, there’s nobody left to start anything.
 
-A lost machine is a harder case than anything on this page. A crash gets noticed in seconds, because the machine under it is still there to report it. A machine that’s lost power reports nothing. And one of the machines that could go is the one Kubernetes itself runs on.
+People ask for it in job ads all the same, because nearly every big company runs on it. You don’t have to be able to build one. But you should be able to read such a file and know where to look when something’s stuck.
+
+## Where it goes wrong
+
+Memory. The copy dies again and again, with the number 137 and without a word. Then it wanted more than its limit, and was switched off. `kubectl describe pod` says `OOMKilled` then. Big models are nearly always the reason.
+
+You’re looking at the wrong copy. `kubectl logs` shows the new one, and it’s fine. What the dead one last said is under `kubectl logs --previous`.
+
+All three are on the same computer. Then three copies are no better than one, if that one goes. You can tell Kubernetes to spread them out.
+
+And somebody helps by hand. They change something with a quick command, it works, and at the next `apply` it’s gone. What counts is what’s in the file, and the file belongs in Git.
+
+A crash is the easy case. The computer’s still there and can report it. But what if the whole machine goes, with everything on it?
+
+## Your turn
+
+<Try>
+You have `replicas: 3`. Somebody deletes two pods by hand, and at the same moment you change the file to 2 and apply it. How many are running a minute later?
+
+<Answer>
+**Two.** It doesn’t matter what happened in between. It looks at what’s wanted, two, and at what’s there, one, and starts one.
+</Answer>
+</Try>
+
+<Try>
+A model takes 90 seconds to load. Somebody’s left out the `readinessProbe`. What do customers notice when a new version comes out?
+
+<Answer>
+The new copies count as finished as soon as they’ve started, and get questions **straight away**. For 90 seconds they can’t answer any. The old ones are already gone by then. With the probe, nobody would notice anything.
+</Answer>
+</Try>
+
+<Try>
+A friend has a small web page with a model for a hundred visitors a day and asks which Kubernetes they should rent.
+
+<Answer>
+**None.** A small server and Docker with `--restart` are enough. If the page’s gone for three seconds once a month, nobody will notice. If it ever earns money or somebody depends on it, a second server comes first.
+</Answer>
+</Try>

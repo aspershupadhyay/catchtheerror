@@ -1,0 +1,156 @@
+export const meta = {
+  slug: "first-call",
+  title: "Your first call",
+  line: "Asking a language model a question from a program of your own.",
+  picture: "Your program sends a question to a model and gets an answer back, with a small bill: 27 tokens in and 14 out.",
+  words: ["open-model", "api", "json", "token", "api-key"],
+  seo: "Your first LLM API call in Python, free on your laptop",
+  description: "Install a model on your own computer, ask it a question in ten lines of Python, and see what goes over the wire. No account, no key, no bill.",
+  question: "How do you call an LLM from Python?",
+  answer:
+    "Install Ollama and a small open model, and the `openai` library. Ten lines send it a question and print the answer. The same ten lines work with nearly every paid service: you change the address, the key and the name of the model. The answer comes with a count of the tokens, which is what you’d pay for.",
+  learn: [
+    "run a model on your own computer",
+    "read what goes over the wire",
+    "keep a key where nobody can find it",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sky", title: "Ten lines", kicker: "your first call" },
+};
+
+**Your first call** to a model is ten lines long. A program of yours sends a text, and another program sends one back.
+
+In this course you’ll build a helper for a small shop that sells lamps and wool, from this first question to the day on which customers use it. You need Python and a bit of patience for one download, and nothing else: no account, no credit card. The model runs **on your own computer**. In a quarter of an hour you’ll have asked it something, and it’ll have given you a wrong answer that we’ll be very glad of.
+
+## Get a model
+
+[Ollama](https://ollama.com) is a free program that runs <Term id="open-model">open models</Term> on ordinary laptops. Install it, and then fetch a model.
+
+```console
+$ ollama pull qwen3.5:4b
+$ pip install openai
+```
+
+That’s about 3 GB. If your computer has less than 8 GB of memory, take the little sister, `qwen3.5:0.8b`. It’s quicker, and it’s wrong more often.
+
+`openai` is just the name of a library. Most services understand the same language by now, and Ollama does as well.
+
+## Ten lines
+
+```python file=call.py run=no mark=3,6
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+
+answer = client.chat.completions.create(
+    model="qwen3.5:4b", reasoning_effort="none",
+    messages=[{"role": "user", "content":
+               "Which bulb does the table lamp Pebble take? "
+               "Answer in one sentence."}])
+
+print(answer.choices[0].message.content)
+print(answer.usage.prompt_tokens, "tokens in,",
+      answer.usage.completion_tokens, "out")
+```
+
+```output
+The table lamp Pebble takes has a **white** bulb.
+27 tokens in, 14 out
+```
+
+There it is, your first answer. It’s wrong. (The two stars mean “bold”. Models like to write in Markdown.)
+
+## Like ordering by phone
+
+You ring up a restaurant and say what you want. Somebody you can’t see makes something, and sends it. You don’t need to know how the kitchen works. You only have to know what you can say on the phone.
+
+That kind of agreement between two programs is called an <Term id="api">API</Term>. What’s said on the phone here are two texts in the form of <Term id="json">JSON</Term>.
+
+<Drawing name="wire" />
+
+You can send that text with any program that can open a web address. The library only saves you the typing.
+
+Three things in the reply are worth knowing. `content` is the answer. `finish_reason` says why it stopped: `stop` means that it was finished, and `length` that it was cut off. And `usage` counts the <Term id="token">tokens</Term>, the pieces of text that you’d pay for.
+
+With made-up round prices of 3 dollars for a million tokens in and 15 out, this question would cost **0.03 cents**. That sounds like nothing, and with a thousand customers a day [it’s worth a second look](/learn/ai-engineering/what-an-answer-costs).
+
+## Why was it wrong?
+
+Our lamp *Pebble* only exists in our shop. The model has never heard of it. But it doesn’t say so. It writes [what’s likely](/learn/ai/why-models-make-things-up), and lamps often do have white bulbs.
+
+So we tell it. We put one sentence in front of the question: “The table lamp Pebble takes an E27 bulb, up to 11 watts.”
+
+<Drawing name="fact" />
+
+It’s the same model, one sentence later. That’s the most important idea in this whole course: **you don’t have to make the model cleverer. You have to give it the right text at the right moment.** Which text that is, where it comes from, and how you check the answer is what nearly all the other lessons are about.
+
+## Move to a paid service
+
+The bigger models don’t fit on a laptop. They run at companies that rent them out by the token. For your program that makes hardly any difference.
+
+<Drawing name="swap" />
+
+The one new thing is the <Term id="api-key">key</Term>. It’s a long secret word that says who’s paying. Whoever has it can spend your money.
+
+So it **never** goes into the program. It goes into an environment variable, which is a note that only your computer sees.
+
+```console
+$ export SHOP_KEY="sk-…"
+```
+
+```python run=no
+import os
+from openai import OpenAI
+
+client = OpenAI(api_key=os.environ["SHOP_KEY"])
+```
+
+There are programs that do nothing all day but search public code for keys. If yours lands [in Git](/learn/mlops/git-for-models) by mistake, somebody will find it within minutes. Then don’t delete the line. Make the key **invalid** on the service’s page. And set a limit there of how much may be spent in a month, before you need it.
+
+## Where AI uses it
+
+Every app with “AI” on it does what you’ve just done: it puts a text together, sends it off, and does something with what comes back. The chat window you know is a program like that, too. What makes one better than another is hardly ever the call. It’s what’s around it.
+
+## Where it goes wrong
+
+`Connection refused`. Ollama isn’t running. Start the program, or `ollama serve` in a second window.
+
+`model not found`. The name has to be exact, with the part after the colon. `ollama list` shows what you have.
+
+The first answer takes forever. The model has to be loaded into memory first, and that can take half a minute. The second question is quick.
+
+It thinks for a long time and then says little. Many models write themselves a long note before they answer. `reasoning_effort="none"` turns that off here. For difficult questions you can leave it on.
+
+And the key is in a web page. Everything that’s in a page can be read by any visitor. The call always has to come from [your own server](/learn/ai-engineering/app-around-a-model).
+
+You’ve asked one question. What happens if you ask a second one: “And for the small one?”
+
+## Your turn
+
+<Try>
+Run `call.py` twice. Do you get the same answer? Add `temperature=0` to the call and try it again.
+
+<Answer>
+Without it, you’ll probably get two **different** ones, because the model [picks its words by chance](/learn/ai/sampling). With `temperature=0` it always takes the likeliest piece, and the answer stays the same, or very nearly.
+</Answer>
+</Try>
+
+<Try>
+A reply has `finish_reason: "length"`, and the last sentence is “You can send it back within”. What happened, and what do you do?
+
+<Answer>
+It reached the maximum length and was **cut off**. Allow more with `max_tokens`, or ask for a shorter answer. Never show such an answer to a customer.
+</Answer>
+</Try>
+
+<Try>
+A friend sends you their program and asks for help. In line 3 it says `api_key="sk-proj-8f2…"`. What do you tell them, before anything else?
+
+<Answer>
+That they should make this key **invalid at once** and get a new one, because now you have it, and so does every server that the message has passed through. After that you can look at the program together.
+</Answer>
+</Try>

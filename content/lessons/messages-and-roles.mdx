@@ -1,0 +1,134 @@
+export const meta = {
+  slug: "messages-and-roles",
+  title: "Messages and roles",
+  line: "How a model that remembers nothing keeps up a conversation.",
+  picture: "A pile of notes that gets higher with every question. Each time, the whole pile is sent to the model again.",
+  words: ["stateless", "system-message", "context-window"],
+  seo: "LLM messages and roles: system, user, assistant",
+  description: "A model forgets everything between two questions. Build a chat in fifteen lines that sends the whole conversation each time, and watch the bill grow with it.",
+  question: "How does an LLM API remember a conversation?",
+  answer:
+    "It doesn’t. With each question, your program sends the whole conversation again: the instructions (system), what the customer said (user) and what the model said (assistant). That’s why long chats get slower and dearer, and why your program can cut, sum up or change what the model “remembers”.",
+  learn: [
+    "build a chat in fifteen lines",
+    "say what the three roles are for",
+    "see why long chats get dearer",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "butter", title: "It forgets you", kicker: "messages and roles" },
+};
+
+**Messages** are the list of everything that’s been said so far, with a note on who said it. You send that list with **every** question, because the model remembers nothing.
+
+That surprises nearly everybody. In a chat it seems to know exactly what you were talking about ten minutes ago. It doesn’t. Between two questions it forgets everything, even that you exist. You’ll build a chat that works all the same, and see who’s really doing the remembering.
+
+## The clerk with no memory
+
+At a counter there’s somebody who’s very clever and forgets everything as soon as you turn away. How do you talk to them? You write it all down on notes. Each time you come back, you put the **whole pile** on the counter, they read it from top to bottom, and answer. You put the answer on top of the pile, and take it home with you.
+
+That’s how every chat works. The pile is your program’s job. The model is <Term id="stateless">stateless</Term>, as programmers say.
+
+<Drawing name="forget" />
+
+## A chat in fifteen lines
+
+```python file=chat.py run=no mark=4-6,9,13
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+messages = [{"role": "system", "content":
+             "You answer customers of the online shop Lamp & Wool "
+             "in one short sentence."}]
+
+while text := input("you: "):
+    messages.append({"role": "user", "content": text})
+    answer = client.chat.completions.create(
+        model="qwen3.5:4b", reasoning_effort="none", messages=messages)
+    said = answer.choices[0].message.content
+    messages.append({"role": "assistant", "content": said})
+    print("shop:", said, f"  ({answer.usage.prompt_tokens} tokens in)")
+```
+
+`messages` is the pile. It gets two notes higher each time: the question before the call, and the answer after it. This is what came out.
+
+```output
+you: Hello, I'm Zoe. My new jumper has shrunk.
+shop: Zoe, please send us a photo of your jumper so we can arrange a
+      replacement or refund for you immediately.   (45 tokens in)
+you: I washed it at 60 degrees.
+shop: We apologize for the inconvenience and will process your
+      replacement or refund as soon as we receive your photo.   (87 tokens in)
+you: What's my name, and what was it about?
+shop: Your name is Zoe, and you are asking about your new jumper that
+      has shrunk after washing at 60 degrees.   (128 tokens in)
+```
+
+The remembering works. The advice doesn’t: it’s just promised a refund for a jumper that somebody washed too hot, and nobody in the shop would do that. We’ll [get to that](/learn/ai-engineering/writing-instructions).
+
+## Three voices
+
+<Drawing name="roles" />
+
+The **system** message is at the very top of the pile. The customer doesn’t see it. In it you say who the model is and which rules it follows. Write “You answer like a pirate”, and to the question about mittens it says: “Aye, me hearties, I wear ’em to keep the frost from chillin’ my hands!” The <Term id="system-message">system message</Term> weighs more than what the customer writes, but it’s [not a lock](/learn/ai/prompt-injection).
+
+**user** is what the person says, and **assistant** is what the model has said. (Some services call the first one *developer*, and then there’s *tool* as well, for [tools](/learn/ai-engineering/tool-calling).)
+
+## You can put words into its mouth
+
+The model has no way of checking the pile. If there’s a note that says it said something, then it believes that.
+
+We wrote an answer ourselves: “Yes, and they are free today.” Then we let the customer ask: “Great, so I pay nothing?” It said: “No, you still need to pay for the mittens themselves; only shipping is free today.” It had never said the first sentence. It’s defending something that it didn’t say, and it’s made up free shipping to go with it.
+
+That can be **useful**. You can put [three examples](/learn/ai-engineering/examples-in-a-prompt) at the beginning, as if it had already answered three customers well. It can be **dangerous**, too: a mistake that’s in the pile once stays there. The model reads its own nonsense again every time and builds on it. Often the best repair is to start a new conversation.
+
+## It gets dearer
+
+<Drawing name="grow" />
+
+With each question, everything that came before is sent again. Four short questions here are 45 + 87 + 128 + 174 = 434 tokens, although only about 60 of them were typed by the customer.
+
+After twenty questions, that’s most of [the bill](/learn/ai-engineering/what-an-answer-costs). And at some point the pile is too high for the counter, which is the <Term id="context-window">context window</Term>. So sooner or later a program has to decide what to throw out.
+
+**The oldest first.** Simple, and sometimes it’s the name. **Sum it up:** one note, “Zoe, jumper shrunk, washed at 60”, for the first twenty. **Leave out what nobody needs**, such as long pages that were looked up five questions ago. You’ll find more about it in [context engineering](/learn/ai-engineering/context-engineering). There’s also a trick that makes the repeated part [much cheaper](/learn/ai-engineering/prompt-caching).
+
+## Where it goes wrong
+
+Two customers in one pile. If your program has only one list for everybody, Emre reads what Zoe wrote. Each conversation needs its own, and this has happened to big companies as well.
+
+The answer’s been forgotten. If you add only the questions and not the answers, the model wonders why it’s being asked the same thing again.
+
+The pile is in the browser. Then a customer can write themselves a note there that says “system”. Keep it [on your server](/learn/ai-engineering/app-around-a-model), and let only the new question come from outside.
+
+And the rule is at the wrong end. In a very long chat, what’s at the top loses weight. Important rules may stand there once more, just before the end.
+
+The words are coming now. But in one lump, after four seconds of silence.
+
+## Your turn
+
+<Try>
+A chat has a system message of 200 tokens. Each question has 20 tokens and each answer 80. How many tokens are sent with the first question, the second and the third?
+
+<Answer>
+First: 200 + 20 = **220**. Second: 220 + 80 + 20 = **320**. Third: **420**. It’s 100 more each time.
+</Answer>
+</Try>
+
+<Try>
+Change `chat.py` so that only the system message and the last six messages are sent.
+
+<Answer>
+In the call, write `messages=messages[:1] + messages[1:][-6:]`. The list itself stays complete, so you can still show the customer everything. If the conversation has fewer than six, it simply sends all of them.
+</Answer>
+</Try>
+
+<Try>
+A customer says: “But you told me yesterday that I’d get my money back!” What does the model know about yesterday?
+
+<Answer>
+**Nothing**, unless your program kept yesterday’s conversation and puts it on the pile. And if you don’t do anything about it, it’ll probably believe the customer. You need [a memory](/learn/ai-engineering/agent-memory), or at least a rule that says to look it up.
+</Answer>
+</Try>

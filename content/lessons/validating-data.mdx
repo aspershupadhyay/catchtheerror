@@ -1,90 +1,73 @@
 export const meta = {
   slug: "validating-data",
   title: "Data validation",
-  line: "A check that stops bad data before a model gets to see it.",
-  picture: "Every bag has to pass the same gate. Two are fine and carry on, and the red one is stopped before it goes any further.",
-  words: ["data-validation", "training-data", "schema", "duplicate", "exit-code", "missing-value"],
-  seo: "How to catch bad data before a model learns it",
-  description:
-    "Write the checks that stop a training run before it starts, and see why a model’s own score can’t tell you that half its data is missing.",
-  question: "How do you catch bad data before the model learns it?",
+  line: "A short program that looks at new data before a model gets to see it.",
+  picture: "New sales come in at a door. Whatever fits the rules goes in, and whatever doesn’t is held back with a note.",
+  words: ["schema", "missing-value", "exit-code", "data-validation"],
+  seo: "Data validation in Python: thirty lines before training",
+  description: "A new till writes “Saturday” and not “Sat”, and the model says zero loaves. Write down what’s always true of your data, and stop the run if it isn’t.",
+  question: "What is data validation in machine learning?",
   answer:
-    "Write down what’s always true of your data, such as how many rows there are, what’s allowed in them and what must never repeat. Check it every time, before training. If something isn’t true, stop and say what, because a model trained on bad data hardly ever complains.",
+    "A check that runs before every training and every prediction, and compares new data with rules that you’ve written down: which values are allowed, in what range, how many rows, in what order. If something doesn’t fit, it stops, says which row it is, and nothing is trained.",
   learn: [
-    "explain how a model can score well on data that’s broken",
-    "write checks that stop a training run and say why",
-    "choose what to check on a dataset you’ve just been handed",
+    "write down what’s always true of your data",
+    "stop, and name the row",
+    "choose what to check first",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "shares", tone: "clay", title: "Bad data", kicker: "it doesn’t crash" },
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sky", title: "“Saturday”", kicker: "data checks" },
 };
 
-Send a model half of its data by mistake and it will train without an error and print a good score. **Data validation** is what stops that: a short program that runs before training, checks the things that are always true of your data, and ends the run with a message if one of them isn’t.
+**Data validation** is a short program that looks at new data before the model does. If something’s wrong with it, nothing goes any further.
 
-## A model can score well on half its data
+In August the bakery got a new till. It’s faster, it’s prettier, and it doesn’t write “Sat” any more but “Saturday”. Nobody told Nina. The model knows six days, and “Saturday” isn’t one of them. So it added up: no weekday, no rain, no feast. **Zero loaves.** That was the phone call on the beach.
 
-We tried it on our small model, which learns from an alphabetical list of 1,280 dinosaur names. With the whole list, keeping every tenth name hidden for the test, it scores 1.86. Lower is better.
+It’s an easy mistake to repair. It would have been even easier to catch, with thirty lines that run before everything else.
 
-Then we sent it only the first 640 names, A to L, and trained in the same way. It scored 1.88. With three quarters of the list it scored 1.83, better than the real thing.
+## The bouncer at the door
 
-The hidden names came out of the same half, so they all begin with A to L as well, and the model is never asked about the letters it missed. To see the damage you have to test on names from the whole list. Here’s how surprised each model is by names from different places in the alphabet. Turn the dial to change how much of the file arrives.
+A good bouncer doesn’t need to know everybody. They’ve got a short list: over 18, shoes on, no bottles. Whoever doesn’t fit stays outside, and is told **why**.
 
-<Knob
-  label="How well it knows each part of the alphabet"
-  knob="How much of the file arrived"
-  start={1}
-  base={{ name: "the whole list", data: [[80, 1.99], [240, 1.9], [400, 1.81], [560, 1.91], [720, 1.65], [880, 1.81], [1040, 1.79], [1200, 1.96]] }}
-  stops={[
-    { at: "a quarter", data: [[80, 2.04], [240, 1.93], [400, 2.47], [560, 2.92], [720, 2.45], [880, 2.67], [1040, 2.7], [1200, 2.99]], says: "The script prints 1.97. The truth is 2.52: it has never met a name after D." },
-    { at: "half", data: [[80, 1.96], [240, 1.82], [400, 1.71], [560, 1.97], [720, 2.13], [880, 2.31], [1040, 2.37], [1200, 2.52]], says: "The script prints 1.88. The truth is 2.11: fine as far as L, and then it’s lost." },
-    { at: "three quarters", data: [[80, 1.97], [240, 1.85], [400, 1.8], [560, 1.91], [720, 1.68], [880, 1.8], [1040, 2.17], [1200, 2.41]], says: "The script prints 1.83, its best yet. The truth is 1.95." },
-    { at: "all of it", data: [[80, 1.99], [240, 1.9], [400, 1.81], [560, 1.91], [720, 1.65], [880, 1.81], [1040, 1.79], [1200, 1.96]], says: "The script prints 1.86, and that’s the truth." },
-  ]}
-  x="place in the list, 1 to 1,280"
-  y="surprise"
-  from={1.5}
-  to={3}
-  caption="Each point is 16 hidden names, averaged over three runs, with the whole list there to compare with. The script’s own score never sees the part that goes wrong."
-/>
+You know more about your table than you’ve ever told the program. There are six days on which the shop’s open. It’s never 71 degrees in Porto. Nobody has ever sold 0 loaves on a day when the shop was open. Written down, this is called a <Term id="schema">schema</Term>.
 
-It gets worse. Paste the list into the file twice, with a stray line in between, and the script prints 1.75, which looks like a breakthrough. The stray line pushes the second copy along by one, so every hidden name now has a twin in the training pile, and the model has seen the answers. Tested properly, it’s 1.85.
+## Thirty lines
 
-It’s natural to think that bad data would show up as a bad score. That only happens if the test comes from somewhere else. Usually it’s cut from the same file, so whatever’s wrong with one is wrong with the other, and they agree. The frozen [hidden.txt](/learn/mlops/versioning-data) would have caught the half list, but only after training, and without a word about why.
-
-## Write down what’s always true of your data
-
-You know more about your data than you’ve told the program. A dinosaur’s name is all letters. No name is on the list twice. The list only ever gets longer. Written down, rules like these are called a **schema**. Here’s ours, in code, with [dinosaurs.txt](/lessons/dinosaurs.txt) beside it:
-
-```python file=check.py mark=9-10
+```python file=check.py mark=17-18
+import csv
 import sys
-from collections import Counter
-from string import ascii_lowercase as LETTERS
+from datetime import date
 
+from model import DAYS
 
-def problems(names, at_least=1280):
-    """What's wrong with this list, a line for each thing."""
-    found = []
-    if len(names) < at_least:
-        found.append(f"{len(names)} names, expected {at_least}+")
-    for name, times in Counter(names).items():
-        if not name or set(name) - set(LETTERS):
-            found.append(f"{name!r} isn't all small letters")
-        if times > 1:
-            found.append(f"{name!r} is in there {times} times")
-    gone = sorted(set(LETTERS) - {name[:1] for name in names})
-    if gone:
-        found.append("nothing starts with " + " ".join(gone))
-    return found
-
+def problems(days, at_least=600):
+    """everything that's wrong, one line for each"""
+    if len(days) < at_least:
+        yield f"only {len(days)} days, expected {at_least} or more"
+    before = date(2000, 1, 1)
+    for row, day in enumerate(days, start=2):  # row 1 is the headings
+        today = date.fromisoformat(day["date"])
+        if today <= before:
+            yield f"row {row}: {today} comes after {before}"
+        before = today
+        if day["day"] not in DAYS:
+            yield f"row {row}: no day is called {day['day']!r}"
+        if not -25 <= float(day["temperature"]) <= 42:
+            yield f"row {row}: {day['temperature']} degrees"
+        if not 20 <= float(day["sold"]) <= 400:
+            yield f"row {row}: {day['sold']} loaves sold"
+        for name in ("rain", "feast"):
+            if day[name] not in ("yes", "no"):
+                yield f"row {row}: {name} is {day[name]!r}"
 
 if __name__ == "__main__":
-    found = problems(open("dinosaurs.txt").read().splitlines())
+    with open("bakery.csv") as file:
+        found = list(problems(list(csv.DictReader(file))))
     if found:
-        sys.exit("\n".join(found))
+        sys.exit("\n".join(found[:8] + [f"{len(found)} problems"]))
     print("fine")
 ```
 
@@ -92,82 +75,102 @@ if __name__ == "__main__":
 fine
 ```
 
-Now hand it the half list, and then something nastier, made up to break every rule:
+(It needs [`model.py`](/lessons/bakery/model.py) from the lesson before and [bakery.csv](/lessons/bakery.csv).) Now four things that really happen, all in the last few rows:
 
-```python file=bad_files.py
+```python file=bad_days.py after=check.py
+import csv
+
 from check import problems
 
-names = open("dinosaurs.txt").read().splitlines()
-print("\n".join(problems(names[:640])))
-print()
-sent = names[:1000] + ["Triceratops", "t-rex", "", "zuul", "zuul"]
-print("\n".join(problems(sent)))
+with open("bakery.csv") as file:
+    days = list(csv.DictReader(file))
+
+days[614]["day"] = "Sunday"         # the new till
+days[615]["temperature"] = "71"     # somebody's phone, in Fahrenheit
+days[616]["sold"] = "0"             # the till was off
+days.append(days[617])              # sent twice
+print("\n".join(problems(days)))
 ```
 
 ```output
-640 names, expected 1280+
-nothing starts with m n o p q r s t u v w x y z
-
-1005 names, expected 1280+
-'Triceratops' isn't all small letters
-'t-rex' isn't all small letters
-'' isn't all small letters
-'zuul' is in there 2 times
-nothing starts with u v w x y
+row 616: no day is called 'Sunday'
+row 617: 71 degrees
+row 618: 0 loaves sold
+row 620: 2026-08-30 comes after 2026-08-30
 ```
 
-It lists everything it finds. If it stopped at the first, you’d fix the capital T, run it again, and meet the next one.
+It doesn’t stop at the first one. If it did, you’d repair the Sunday, start again, see the 71, and so on. And it says **which row**. “Data invalid” would be true as well, and nobody would know what to do.
 
-## Stop the run and say why
+## Stop, loudly
 
-The line that matters most is `sys.exit`. When Python leaves that way it prints the message and hands back a 1, where a program that went well hands back 0. That number is the **exit code**, and whatever runs next can see it and refuse to go on.
+The most important line is `sys.exit`. It leaves the program with an [exit code](/learn/ai-engineering/tests-on-every-change) that isn’t 0, and whatever comes next can see that.
 
 ```console
 $ python check.py && python train.py
-640 names, expected 1280+
-nothing starts with m n o p q r s t u v w x y z
 ```
 
-`&&` means “only if that worked”, so training never started.
+`&&` means: only if that went well. So nothing’s trained with bad data. The old model stays, and tomorrow there’s bread.
 
-<Compare>
-<Side title="Quietly helpful">
-It meets a row it doesn’t like, skips it, and carries on.
+It’s tempting to be helpful instead. “If the day’s unknown, I’ll take Tuesday.” Then the program runs, nobody hears about it, and in October somebody wonders. A <Term id="missing-value">missing value</Term> that you’ve quietly filled in can’t be found any more. **Stopping is the friendly thing to do.** A person takes a look, and *then* the rule goes into the program: “Saturday” is “Sat”.
 
-**You find out** weeks later, from a customer.
+## Won’t the score show it?
 
-**By then** there’s a model in use that learned from the rest.
-</Side>
-<Side title="Loud">
-It meets a row it doesn’t like, prints the row, and stops.
+Sometimes. We tried it out, with four kinds of bad data.
 
-**You find out** in a second, from the program.
+<Drawing name="kinds" />
 
-**By then** nothing has happened yet.
-</Side>
-</Compare>
+If 100 days say zero, the score goes from 5.3 to 22.9. You’d notice that.
 
-Some of your own code may be the quiet kind. Our training script used `.split()` to read the names, and that throws away blank lines without mentioning it. `check.py` uses `.splitlines()`, so it can see them.
+Look at the second one. Somebody added the sales of a second shop to the first, and nearly everything’s doubled. The program says it’s 19 loaves out. In truth, for this shop, it’s **77** out. It doesn’t see that, because its [exam](/learn/mlops/git-for-models) is cut from the same table, and there everything’s doubled as well.
 
-Stopping can feel like too much for a small fault. Say 3 rows out of 50,000 have an age of minus 1. You could delete them, or turn them into zeros, and nobody would notice. Stop anyway, and show somebody the rows. Minus 1 often means “we didn’t know”, written by another program. Once a person has found that out, the decision can go in the code, where everybody can see it. And three rows today might be three thousand next week, which you’d want to hear about.
+And with the temperatures in Fahrenheit, the score even gets a little better. So don’t rely on it. Bad data and bad exams come from the same till.
 
-## Four checks that suit any dataset
+## Which checks come first?
 
-On a dataset you’ve just been handed, start with these.
+<Drawing name="four" />
 
-<DataTable
-  cols={["Ask", "Our names", "A table of payments"]}
-  rows={[
-    ["Is it all here?", "1,280 or more", "Within a tenth of last Tuesday’s"],
-    ["Is each one possible?", "Letters only", "Above zero, and not dated tomorrow"],
-    ["Is anything here twice?", "No repeats", "One row for each receipt number"],
-    ["Does it look like last time?", "Every letter starts a name", "The same countries, in about the same shares"],
-  ]}
-  caption="The last one catches what the others can’t. Every row can be perfectly possible and still come from the wrong half."
-/>
+The number of rows is the best check there is. If it’s suddenly half as many, or exactly 65,536, then something in between has cut it off: that’s as many rows as fit into an old Excel sheet. In England in 2020, 15,841 positive Covid tests went missing like that. The file was full, and nobody was told.
 
-Do the row count first, and be suspicious of particular numbers. If yours is exactly 65,536, or 1,048,576, or a round 10,000, something on the way probably had a limit and cut the rest off. The first two are the most rows an old and a new Excel sheet can hold. England’s health agency lost track of 15,841 positive Covid tests that way: the results went through the old kind of spreadsheet, and when one was full the rest were left off without a message.
+When you’ve got ten checks or more, a ready-made tool such as Pandera or Great Expectations is worth it. They make reports, and a colleague can read the rules without understanding the program.
 
-Checks like these often run at night, when the new data comes in, and somebody’s first job in the morning is to see what they stopped. Libraries such as Pandera and Great Expectations give you ready-made ones for tables. They’re worth it once you’ve got more than a handful.
+## The same check in the evening
 
-All of this only works if `check.py` really does run first, every time. So far that’s up to you. Check, prepare, train, score: the order is written down nowhere except in your head, and on a busy day somebody will start in the middle.
+Nina checked only before training. But the “Saturday” came in the evening, when the shop asked how many loaves to bake.
+
+So put the same rules at **both doors**: in front of the training and in front of every question. It costs a thousandth of a second. And if somebody asks for a day that the model doesn’t know, the right answer isn’t “0”. It’s “I don’t know that day”.
+
+## Where it goes wrong
+
+Too strict. In the summer it was 42 degrees for the first time, and everything stopped. The limit should be at “impossible”, and not at “unusual”.
+
+Everybody gets used to it. If the check complains every morning, somebody will switch it off. Repair the cause, or throw the rule out.
+
+It only looks at each row alone. Every single row can be right, and still the whole thing is wrong, for instance if all the Saturdays are missing. Count a few things over the whole table, too: every weekday has to come up about equally often.
+
+Check, train, compare, use. By now that’s four commands in a certain order, and the order is written down nowhere except in Nina’s head.
+
+## Your turn
+
+<Try>
+Which rules would you write for a table with *age*, *postcode* and *date of the first order*?
+
+<Answer>
+For example: age between 0 and 120, and a whole number. The postcode has the right number of digits, and it’s **text**, so that a zero at the front doesn’t get lost. The date isn’t in the future, and not before the shop opened.
+</Answer>
+</Try>
+
+<Try>
+In 3 of 50,000 rows the age is −1. A colleague suggests deleting the three. What do you say?
+
+<Answer>
+First ask **where they come from**. −1 often means “not known”, written by another program. If you delete them without a word, you’ll never hear about it if there are 3,000 next week. If everybody agrees, it goes into the program as a rule, with a count.
+</Answer>
+</Try>
+
+<Try>
+Extend the check: every weekday has to come up at least 80 times. In which place in `problems` would you put it, and why not in the loop?
+
+<Answer>
+**Before or after the loop**, like the number of rows, because it’s about the whole table: `for name in DAYS: if sum(d["day"] == name for d in days) < 80: yield …`. In the loop, it’d be counted again for each of the 618 rows, and you’d get the same message 618 times.
+</Answer>
+</Try>

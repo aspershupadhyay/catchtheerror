@@ -1,49 +1,38 @@
 export const meta = {
   slug: "automatic-deploys",
-  title: "Deploys",
-  line: "A new version goes to a few people first, then to everybody, with a way back.",
-  picture: "One train in ten tries the new track. The other nine stay on the old one until the new one has proved safe.",
-  words: ["deploy", "continuous-deployment", "image", "registry", "rolling-update", "canary-release", "error-rate", "rollback"],
-  seo: "How to deploy a new model automatically and safely",
-  description:
-    "Write the file that takes a change from a push to the servers, swap versions with no request lost, and catch a bad one after 11 errors and not 102.",
-  question: "How does a change go live without anyone copying files?",
+  title: "Automatic deploys",
+  line: "Getting a new version to the people who use it, without anybody copying a file.",
+  picture: "Forty shops. Two of them get the new version first. One of the two reports a mistake, and the other 38 never notice that there was one.",
+  words: ["continuous-deployment", "rolling-update", "canary-release", "error-rate", "deploy", "rollback"],
+  seo: "Automatic deploys and canary releases, step by step",
+  description: "A new version passes every test and fails in 12 of 40 shops. Send it to 5 in 100 first, and let a program turn back by itself. Tried out in thirty lines.",
+  question: "What is a canary release?",
   answer:
-    "You push the change, and a machine runs the tests, builds an image, and tells the servers to use it. New copies take over from old ones a few at a time, and only once they answer. The careful version sends a small share of people first and turns back by itself if they get more errors.",
+    "A new version that only a few people get at first, while everybody else stays with the old one. A program compares the two. If the new one makes more mistakes, everybody goes back at once, and only a handful have noticed. If it does well, its share gets bigger until it’s everybody.",
   learn: [
-    "write the file that takes a change from a push to the servers",
-    "swap versions with nobody’s request getting lost",
-    "catch a bad version after 11 errors where it could have been 102",
+    "follow a change from the laptop to the shop",
+    "swap versions without losing a question",
+    "let a few go first and turn back in time",
   ],
   template: "build",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "route", tone: "sage", title: "Deploys", kicker: "from a push to real people" },
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sage", title: "A few go first", kicker: "automatic deploys" },
 };
 
-Push a change to your project, and soon real people are using it, without anybody copying a file. That’s an automatic **deploy**. A machine runs the tests, builds an image, and swaps the new version in while the old one is still answering. A careful one shows it to a few visitors first, and turns back by itself if they get errors.
+**A deploy** is what happens when a new version gets to the people who use it. Automatic means that nobody has to copy a file or type a command.
 
-## What happens after you push a change
+Nina’s bakery has become forty bakeries. (Bread that’s never sold out gets talked about.) On Sunday evenings she used to put the new version on one computer by hand. With forty she’d be at it all night. So she lets a machine do it. The first time, a mistake that no test had seen reached twelve shops at once. You’ll build it so that next time it’s only one or two, and the machine turns back by itself.
 
-<Flow
-  label="What happens after you press push"
-  lanes={["You", "GitHub", "Image store", "Servers"]}
-  steps={[
-    { from: 0, to: 1, says: "Here’s my change" },
-    { from: 1, to: 1, says: "Run the tests" },
-    { from: 1, to: 2, says: "Image 4f2a…" },
-    { from: 1, to: 3, says: "Use 4f2a…" },
-    { from: 3, to: 2, says: "Send me 4f2a…" },
-    { from: 3, to: 3, says: "Is it OK?" },
-  ]}
-  caption="If the tests fail, it stops at the second step and nothing reaches a server."
-/>
+## Four steps, no hands
 
-You do the first step. The tests part is called [continuous integration](/learn/mlops/continuous-integration), the CI. The CD is everything after it: **continuous deployment**. Both live in one text file next to your code, and this is all of it:
+<Drawing name="way" />
 
-```yaml file=.github/workflows/deploy.yml mark=9,22-23
+You know the first two: [test](/learn/mlops/continuous-integration) on an empty computer, and [pack it in a box](/learn/mlops/docker-containers). Everything that comes after is <Term id="continuous-deployment">continuous deployment</Term>. All of it’s in one file next to the code.
+
+```yaml file=.github/workflows/deploy.yml mark=10,16-17
 name: deploy
 on:
   push:
@@ -52,146 +41,134 @@ permissions: {contents: read, packages: write}
 jobs:
   ship:
     runs-on: ubuntu-latest
-    env: {IMAGE: "ghcr.io/you/names-api:${{ github.sha }}"}
+    env:
+      IMAGE: ghcr.io/nina/bakery:${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
-      - run: pip install -r requirements.txt pytest && pytest
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
-        with: {push: true, tags: "${{ env.IMAGE }}"}
-      - run: |
-          echo "${{ secrets.CLUSTER }}" > cluster.yaml
-          kubectl --kubeconfig cluster.yaml \
-            set image deploy/names api=$IMAGE
+      - run: pip install -r requirements.txt && dvc pull && dvc repro && pytest
+      - run: docker login ghcr.io -u nina -p ${{ secrets.GITHUB_TOKEN }}
+      - run: docker build -t $IMAGE . && docker push $IMAGE
+      - run: kubectl set image deployment/bakery api=$IMAGE
+      - run: kubectl rollout status deployment/bakery --timeout=2m
 ```
 
-Line 9 names the [image](/learn/mlops/docker-containers) after the exact change it was built from. It goes to a **registry**, a store for images (`ghcr.io` is GitHub’s). The last two lines point the servers at it, with `kubectl`, the command for [Kubernetes](/learn/mlops/kubernetes), which is the program that keeps the copies running. We checked this file with a linter, but we couldn’t run it here, because it needs a GitHub account and a server with a public address. We ran the last step by hand, on a small cluster of our own.
+(This is how it looks with GitHub and [Kubernetes](/learn/mlops/kubernetes). Since you need an account and a cluster of your own for it, we couldn’t run it here.)
 
-Line 9 matters more than it looks. Call every image `names-api:latest` and one day you’ll fix a bug, deploy it, and see no change at all. The servers were told to run `latest`, they already are, and they do nothing. Ours just said `unchanged`. Never use a name twice, and you can also tell at a glance what’s running.
+Look at line 10. Each box is named after **exactly** the change that it came from. If they were all called `bakery:latest`, the shops would say on the second day: “We’ve got *latest* already”, and do nothing. Never use a name twice.
 
-It’s natural to feel that fewer deploys are safer, because each one is a risk. But six weeks of changes go out as one big lump. When it breaks, the cause could be any of a hundred things, and turning back throws away the other ninety-nine.
+## The baton
 
-## Swap versions without losing a request
+In a relay race, the first runner doesn’t stop and wait until somebody comes to take the baton. The second one’s already running before the first one lets go.
 
-Here are three old copies of a model making way for three new ones.
+<Drawing name="roll" />
 
-<Schedule
-  label="Version 2 takes over from version 1"
-  unit="s"
-  to={60}
-  rows={[
-    { name: "Old copy 1", spans: [{ from: 0, to: 9.4, says: "v1" }, { from: 9.4, to: 20, is: "wait" }] },
-    { name: "Old copy 2", spans: [{ from: 0, to: 24.4, says: "v1" }, { from: 24.4, to: 41, is: "wait" }] },
-    { name: "Old copy 3", spans: [{ from: 0, to: 44.7, says: "v1" }, { from: 44.7, to: 55, is: "wait" }] },
-    { name: "New copy 1", spans: [{ from: 0.7, to: 9.4, is: "wait" }, { from: 9.4, to: 60, is: "key", says: "v2" }] },
-    { name: "New copy 2", spans: [{ from: 10.1, to: 23.6, is: "wait", says: "starting" }, { from: 23.6, to: 60, is: "key", says: "v2" }] },
-    { name: "New copy 3", spans: [{ from: 24.4, to: 44.7, is: "wait", says: "starting" }, { from: 44.7, to: 60, is: "key", says: "v2" }] },
-  ]}
-  caption="Measured, on a busy machine that made starting slow. A copy that’s waiting isn’t taking new questions: it’s either warming up or finishing off."
-/>
+It’s the same with a <Term id="rolling-update">rolling update</Term>. The new copy starts, warms up, and has to say on `/health` that it’s ready. Only then does an old one go. Then comes the next.
 
-This is a **rolling update**: an old copy isn’t told to go until a new one has answered `/health`. While that was happening we asked the server something ten times a second. All 946 questions got an answer, some from version 1 and some from version 2.
+We’ve tried it with a small model in three copies, and asked it something ten times a second while they were being swapped. The first time, **8 of 578** questions got lost. The old ones had left a moment before everybody knew that they were going. With five seconds’ wait before closing, it was none at all of 946.
 
-The first time we tried, eight out of 578 didn’t. The old copies were leaving the moment they were told to, a little before the network had stopped sending them questions. So we had them wait five seconds before closing. That’s one line of settings, `preStop`, and you’ll see it in [the last project](/learn/mlops/project-ship-it).
+## All the tests were green
 
-## A fault that passes every test
+Now for what happened to Nina. In the new version she’d tidied up a bit: “feast” now **has to** be in the question. In the tests it always is. All green.
 
-Our small model writes names. It learned from 1,280 dinosaur names by counting which letter follows each pair. Somebody ships a version that looks back three letters, because its names look more real. But start it with letters it has never seen together and it has nothing to go on, so it crashes. The old one can do that as well, only far less often.
+But twelve of the forty shops still have the old till, and that one doesn’t send it. On Monday evening, twelve shops had no number.
 
-To run this you need [dinosaurs.txt](/lessons/dinosaurs.txt) and [animals.txt](/lessons/animals.txt) beside it.
+You can’t think of everything. Real life always has an old till somewhere. So don’t let it loose on everybody at once. Miners used to take a canary underground with them, because it noticed bad air before they did. That’s where the name comes from: a <Term id="canary-release">canary release</Term>.
 
-```python file=versions.py
+```python file=canary.py mark=20,27-29
 import random
 
-names = open("dinosaurs.txt").read().split()
+random.seed(4)
+OLD_TILL = {"day": "Fri", "temperature": 9, "rain": "no"}
+NEW_TILL = {**OLD_TILL, "feast": "no"}
+# 40 shops, and 12 of them still have the old till
+shops = [OLD_TILL] * 12 + [NEW_TILL] * 28
 
-def learn(back):
-    seen = set()
-    for name in names:
-        text = "." * back + name + "."
-        seen |= {text[i - back:i] for i in range(back, len(text))}
-    return lambda start: ("." * back + start)[-back:] in seen
+def version_1(question):
+    return question.get("feast", "no") in ("yes", "no")
 
-old, new = learn(2), learn(3)       # True if it can answer
-starts = [a[:4] for a in open("animals.txt").read().split()]
-random.seed(0)
-random.shuffle(starts)
-```
+def version_2(question):  # tidier: "feast" has to be there
+    return question.get("feast") in ("yes", "no")
 
-```python file=test.py
-from versions import names, new, old, starts
+print("our tests:", version_1(NEW_TILL), version_2(NEW_TILL))
 
-def wrong(version, asked):
-    share = sum(not version(s) for s in asked) / len(asked)
-    return f"{share:.1%}"
-
-ours = [n[:4] for n in names]
-for label, asked in [("our test", ours), ("visitors", starts)]:
-    print(label, "old", wrong(old, asked), "new", wrong(new, asked))
-```
-
-```output
-our test old 0.0% new 0.0%
-visitors old 1.7% new 19.2%
-```
-
-The test was fair. It tried the first four letters of all 1,280 dinosaurs, and both versions got every one. But people don’t only type dinosaurs. Our visitors are made up, and what they type isn’t: the first four letters of 90,331 other animals from the Paleobiology Database. One in five breaks the new version.
-
-Now that you know, you can write a better test. For the things you haven’t thought of you need real visitors, and as few of them as possible.
-
-## Canary release: let a few people in first
-
-This is a **canary release**, after the birds miners took underground because gas got to them first. A few visitors meet the new version. Everyone else stays on the old one, and you compare the two. We stop if the new one’s error rate is more than three times the old one’s, and at least five people have had an error, so that one or two unlucky visitors can’t stop a release.
-
-```python file=canary.py mark=7,14-16
-import random
-from versions import new, old, starts
-
-random.seed(1)
-asked, failed = {old: 0, new: 0}, {old: 0, new: 0}
-for visitor, start in enumerate(starts, 1):
-    version = new if random.random() < 0.05 else old
+asked, failed = {1: 0, 2: 0}, {1: 0, 2: 0}
+for number in range(1, 2001):
+    question = random.choice(shops)
+    version = 2 if random.random() < 0.05 else 1  # 5 in 100 go to it
+    works = version_1 if version == 1 else version_2
     asked[version] += 1
-    failed[version] += not version(start)
-    if visitor % 500 == 0:
-        o, n = failed[old] / asked[old], failed[new] / asked[new]
-        print(f"{visitor} visitors: old {o:.1%}, new {n:.1%}",
-              f"({failed[new]} of {asked[new]})")
-        if failed[new] >= 5 and n > 3 * o:
-            print("stop: everyone back on the old one")
+    failed[version] += not works(question)
+
+    if number % 100 == 0:
+        print(f"{number} questions, version 2 failed "
+              f"{failed[2]} of {asked[2]}")
+        if failed[2] >= 5 and failed[2] / asked[2] > 0.02:
+            print("stop: everybody back to version 1")
             break
 ```
 
 ```output
-500 visitors: old 2.1%, new 12.5% (4 of 32)
-1000 visitors: old 2.1%, new 20.4% (11 of 54)
-stop: everyone back on the old one
+our tests: True True
+100 questions, version 2 failed 1 of 4
+200 questions, version 2 failed 2 of 7
+300 questions, version 2 failed 3 of 13
+400 questions, version 2 failed 4 of 16
+500 questions, version 2 failed 7 of 22
+stop: everybody back to version 1
 ```
 
-It took 1,000 visitors to be sure, and only 54 of them had met the new version. Eleven got an error. With everybody on it from the start, 102 people would have had one before the first check. Turn the share up and down to see what you trade.
+Five in a hundred questions go to the new version. After 500 of them the program has seen enough: 7 mistakes in 22 questions. It sends everybody back. **Seven** notes were wrong. If everybody had had the new version straight away, it would have been about 150.
 
-<Knob
-  label="How many people should go first?"
-  knob="Share of visitors sent to the new version"
-  start={4}
-  stops={[
-    { at: "1%", data: [[0, 0], [250, 2], [500, 2], [750, 3], [1000, 3], [1250, 4], [1500, 4], [1750, 6], [2000, 7], [2500, 7]], says: "Only 26 people meet the new version, and it takes 2,000 visitors to be sure. 7 errors. Safe, and slow." },
-    { at: "5%", data: [[0, 0], [250, 3], [500, 4], [750, 9], [1000, 11], [2500, 11]], says: "Stopped at 1,000 visitors. 54 people met the new version and 11 of them got an error." },
-    { at: "20%", data: [[0, 0], [250, 9], [500, 18], [2500, 18]], says: "Stopped at the first check, after 500 visitors. 18 errors." },
-    { at: "50%", data: [[0, 0], [250, 23], [500, 46], [2500, 46]], says: "Stopped at the first check. 46 errors." },
-    { at: "everyone", data: [[0, 0], [250, 44], [500, 102], [2500, 102]], says: "102 people have had an error by the first check. Nobody’s left on the old version to compare them with, so you’d have to remember what normal was." },
-  ]}
-  x="visitors since the release"
-  y="people who got an error from the new version"
-  from={0}
-  to={110}
-  caption="The same visitors each time, with a check every 500. A small share hurts fewer people and takes longer to tell you anything. That’s the whole trade."
-/>
+The rule has two parts, on purpose. More than 2 in 100 have to be wrong, **and** at least five. Otherwise a single bad moment would stop every release.
 
-Always look at the two versions apart. Send 5% of visitors to a version that fails one time in five, with the rest carrying on at 1.7%, and the error rate for everybody together goes from 1.7% to about 2.6%. Somebody will say that’s the normal wobble. Split by version, it’s 1.7% against 19%, and nobody argues with that.
+## Look at the two apart
 
-All of this relies on something at the other end that starts new copies, waits until they answer, and stops the old ones. That same something has to be there on a night with no deploy at all, when a copy dies at three in the morning and nobody’s awake to push anything.
+In a big picture for all forty shops together, the mistakes would have gone from 0 to about 1.5 percent. “That’ll be the weather”, somebody says.
+
+Apart from each other, it’s 0 percent and 32. Nobody argues with that. So always look at the <Term id="error-rate">error rate</Term> **for each version by itself**.
+
+And with a model there’s something else. It can answer with a neat 200 and be talking nonsense. So don’t only count what breaks. Compare what comes out, too: if the new version suddenly says 20 loaves fewer everywhere, somebody should have a look.
+
+## Often and small
+
+It feels safer to bring out a new version only seldom. It’s the other way round. If six weeks of changes go out together and something breaks, it could have been any one of a hundred. If it’s one change, you know what it was.
+
+Good teams do it several times a day, and nobody holds their breath. They can, because [going back](/learn/mlops/storing-models) takes a minute.
+
+## Where it goes wrong
+
+Going back doesn’t work. The new version has changed something in the database, and the old one can’t read it any more. Make such changes in two steps: first something that both can live with.
+
+On Friday at five. The machine doesn’t mind. But if something does go wrong that nobody’s thought of, everybody’s gone.
+
+The key lies open. Whoever can deploy can put anything into the shops. That key belongs in the *Secrets*, and it should be able to do this one thing and nothing else.
+
+And it’s only turned back, not understood. At eight everybody’s on the old version, and everybody’s happy. The old till has to go into the **tests** all the same.
+
+The machine that starts new copies and stops old ones has only been a word so far. It’s also there at night, when nobody’s deploying anything and a computer simply dies.
+
+## Your turn
+
+<Try>
+You send 1 in 100 to the new version. It fails in one out of ten cases. After roughly how many questions has it made five mistakes?
+
+<Answer>
+For five mistakes it needs about 50 questions of its own, and it only gets every hundredth. So that’s about **5,000** in all. With 5 in 100 it would have been 1,000. Fewer people hurt means a longer wait.
+</Answer>
+</Try>
+
+<Try>
+What would the test have to look like that would have caught Nina’s mistake?
+
+<Answer>
+A question **without** `feast`, just as the old till sends it: `shop.post("/loaves", json={"day": "Fri", "temperature": 9, "rain": "no"})`, and a 200 has to come back. It’s best to keep a real question from every kind of till that’s out there.
+</Answer>
+</Try>
+
+<Try>
+In the canary, version 1 makes mistakes in 3 of 100 cases and version 2 in 4 of 100, after 100 questions each. Do you stop?
+
+<Answer>
+**No, not yet.** Three and four can’t be told apart, that’s [luck](/learn/ai-engineering/luck-or-better). Leave the share where it is and wait for more questions. Make it bigger only when you’re sure that it isn’t worse.
+</Answer>
+</Try>

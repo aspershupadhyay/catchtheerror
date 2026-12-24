@@ -1,0 +1,171 @@
+export const meta = {
+  slug: "edges-and-filters",
+  title: "Edges and filters",
+  line: "Finding the outlines in a photo with a small window of nine numbers.",
+  picture: "A window of three by three squares slides over a table of numbers. Where dark meets light it says 240, and everywhere else 0.",
+  words: ["edge", "kernel", "padding", "stride"],
+  seo: "Edge detection from scratch: nine numbers and a photo",
+  description: "Slide nine numbers over a photo of a cup, and its outline appears. Change the nine, and it’s blurred or sharpened. Worked out by hand, then in a dozen lines.",
+  question: "How does edge detection work?",
+  answer:
+    "An edge is where neighbouring pixels differ a lot. A window of three by three numbers slides over the picture. At each place, the pixels underneath are multiplied by the nine numbers and added up. With −1 on the left and 1 on the right, the sum is 0 on an even area and large where dark turns into light.",
+  learn: [
+    "work out a filter by hand",
+    "blur, sharpen and outline with nine numbers",
+    "say why the picture gets a little smaller",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "plain", tone: "clay", title: "Nine numbers", kicker: "edges and filters" },
+};
+
+**An edge** is a place where neighbouring pixels differ a lot. To find one, all you need is a small window of nine numbers that slides over the picture.
+
+If you draw a cup, you draw its outline: a line for the rim, one for the saucer, a few strokes for the spoon. Nobody’s ever seen those lines. There’s only white next to red, and red next to wood. Your eye makes a line of it. Can a computer do that, too? It can, and it doesn’t need to know what a cup is. You’ll work it out by hand once, and then do it to a whole photo.
+
+## What does your finger feel?
+
+Run your finger over a table with your eyes shut. As long as it’s smooth, you feel nothing. At the edge you feel it straight away. Your finger doesn’t measure how **high** the table is. It notices when something **changes**.
+
+The window does the same. It has a −1 on the left, a 0 in the middle and a 1 on the right. So it works out: what’s on my right, **minus** what’s on my left.
+
+Put it on an even area, 10 on the left and 10 on the right: 10 − 10 = 0. Nothing here. Put it where dark turns into light: 90 − 10 = 80, in three rows, so 240. **There’s an <Term id="edge">edge</Term> here.**
+
+Such a window is called a <Term id="kernel">kernel</Term>, or simply a filter. And sliding it along, multiplying and adding is called a *convolution*.
+
+## On the cup
+
+Now the same thing with [the photo](/lessons/cup.webp), and the numbers from [the edge of the cup](/learn/computer-vision/pixels).
+
+```python file=edges.py mark=7-15
+import numpy as np
+from PIL import Image
+
+photo = Image.open("cup.webp").convert("L")  # L: only light and dark
+cup = np.array(photo).astype(float)
+
+def slide(picture, window):
+    """put the window on every place, multiply, and add up"""
+    size = len(window)
+    rows, columns = picture.shape
+    out = np.zeros((rows - size + 1, columns - size + 1))
+    for r in range(size):
+        for c in range(size):
+            out += window[r][c] * picture[r:rows - size + 1 + r,
+                                          c:columns - size + 1 + c]
+    return out
+
+LEFT_RIGHT = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]]
+UP_DOWN = [[-1, -1, -1], [0, 0, 0], [1, 1, 1]]
+BLUR = np.ones((9, 9)) / 81
+SHARPEN = [[0, -1, 0], [-1, 5, -1], [0, -1, 0]]
+
+patch = cup[109:112, 168:176]
+print(patch.astype(int))
+print(slide(patch, LEFT_RIGHT).astype(int))
+
+across, down = slide(cup, LEFT_RIGHT), slide(cup, UP_DOWN)
+outline = np.hypot(across, down)
+print(cup.shape, "->", outline.shape)
+```
+
+```output
+[[ 82  82  81  82  84 193 221 227]
+ [ 82  82  81  82  84 193 221 227]
+ [ 81  82  81  82  84 194 220 227]]
+[[ -2   0   9 334 410 101]]
+(400, 600) -> (398, 598)
+```
+
+On the saucer it says −2, 0 and 9: next to nothing. At the white rim it’s 334 and 410. That’s a jump you can’t miss.
+
+`slide` is the whole trick. It looks odd because it doesn’t go from place to place. It does the sum for **all** the places at once, for one number of the window after the other. It comes to the same thing, and it’s a hundred times quicker.
+
+<Photos
+  label="Two windows, and both together"
+  items={[
+    { src: "/lessons/edges-and-filters-across.webp", alt: "Dark lines on white: the left and right sides of the cup and saucer are drawn, top and bottom are missing", w: 600, h: 400, note: "Left against right" },
+    { src: "/lessons/edges-and-filters-down.webp", alt: "Dark lines on white: the top and bottom of the rim and the saucer are drawn, the sides are missing", w: 600, h: 400, note: "Above against below" },
+    { src: "/lessons/edges-and-filters-outline.webp", alt: "A complete line drawing of cup, saucer and spoon", w: 600, h: 400, note: "Both together" },
+  ]}
+  caption="We’ve drawn a large number dark, so that it looks like a pencil."
+  credit="Photo: Rachel Michetti, CC0"
+/>
+
+The first window only finds edges that stand **upright**. Look at the rim: it’s missing at the top and the bottom. If you turn the window on its side, it finds the ones that are lying down. Take both together, and there’s the cup.
+
+## Other numbers, other windows
+
+<Drawing name="kinds" />
+
+**Nine ones**, divided by nine: each pixel becomes the average of its neighbours. That’s a blur. Your phone uses it for the soft background behind a face.
+
+**Five in the middle and −1 all around**: “more of me, and less of my neighbours”. That exaggerates every little difference, and the picture looks sharper. It doesn’t get any more detail from it. It only looks like it.
+
+<Photos
+  label="The cup with two other windows"
+  items={[
+    { src: "/lessons/edges-and-filters-gray.webp", alt: "The cup in grey", w: 600, h: 400, note: "As it was" },
+    { src: "/lessons/edges-and-filters-blur.webp", alt: "The same cup, out of focus", w: 600, h: 400, note: "Blurred, with a window of 9 by 9" },
+    { src: "/lessons/edges-and-filters-sharp.webp", alt: "The same cup with the grain of the wood standing out", w: 600, h: 400, note: "Sharpened" },
+  ]}
+  caption="Look at the wood on the right, and at the handle."
+  credit="Photo: Rachel Michetti, CC0"
+/>
+
+Nothing in the program has changed except the nine numbers. Try some of your own.
+
+## The border
+
+<Drawing name="border" />
+
+At the very edge of the picture the window hangs over the side. So it leaves out the outermost row, and the result is a bit smaller. 400 × 600 turns into 398 × 598.
+
+If you don’t want that, put a frame of zeros around the picture first, which is called <Term id="padding">padding</Term>. And if you’d like it to be smaller, let the window take **two** steps at a time. That’s the <Term id="stride">stride</Term>, and it halves both sides.
+
+## Where it’s used
+
+Scanners find the edge of a sheet of paper like this, and put it straight. In a factory, a camera looks for scratches: where there’s an edge, although there shouldn’t be one. The lane assistant in a car looks for the white lines.
+
+With all of these, a person has thought about which nine numbers are right. For a scratch or a white line, that works. For “a cat” it doesn’t. Nobody can write down a window for a cat.
+
+So people turned it round. The program gets thousands of pictures of cats, and has to find **the numbers itself**. That’s what [the next networks](/learn/computer-vision/convolutions) do. And when you look at what they’ve found, in the first layer there are little windows for edges, just like yours.
+
+## Where it goes wrong
+
+It finds too much. The grain of the wood is full of edges, too. So people blur a little first and look for edges afterwards. Then the small stuff’s gone, and the cup stays.
+
+It depends on the light. In the evening the jump is 90 and not 240. A fixed limit such as “everything above 200 is an edge” finds nothing any more. Measure it against what’s usual in this picture.
+
+Negative numbers get lost. From light to dark the result is −240. If you save that straight into a picture, it becomes 0 or, worse, [starts again at the other end](/learn/computer-vision/pixels). Take the size without the sign first.
+
+And an edge isn’t an object. The shadow of the cup has a very clear edge, and there’s nothing there.
+
+## Your turn
+
+<Try>
+A row has the numbers 50, 50, 50, 20, 20. Slide a window of only one row over it: −1, 0, 1. What comes out?
+
+<Answer>
+50 − 50 = 0, then 20 − 50 = **−30**, and 20 − 50 = **−30**. The minus says that it gets darker from left to right. The place is the same, and only the direction’s different.
+</Answer>
+</Try>
+
+<Try>
+What does a window do that has a 1 in the middle and zeros everywhere else? And one with a 1 on the far left in the middle row?
+
+<Answer>
+The first does **nothing**: every pixel stays as it is. The second takes the left neighbour each time, so the whole picture moves **one pixel to the right**.
+</Answer>
+</Try>
+
+<Try>
+A picture is 224 pixels wide. How wide is the result with a window of 5 and no padding? And with padding of 2 on each side?
+
+<Answer>
+Without: 224 − 5 + 1 = **220**. With: the picture’s 228 wide first, and 228 − 5 + 1 = **224**, the same as before. That’s why people like to take half the window as padding.
+</Answer>
+</Try>

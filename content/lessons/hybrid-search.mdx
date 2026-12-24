@@ -1,0 +1,142 @@
+export const meta = {
+  slug: "hybrid-search",
+  title: "Hybrid search",
+  line: "Searching by words and by meaning at once, and making one list out of two.",
+  picture: "For order numbers, search by words gets all 40 and search by meaning only 24. For products and help pages, meaning does better.",
+  words: ["reciprocal-rank-fusion", "stop-word", "reranking"],
+  seo: "Hybrid search and reranking, measured on 82 questions",
+  description: "Search by meaning mixes up orders 1024 and 1034. Search by words misses “it went tiny”. Merge them in ten lines, and see when a reranker makes things worse.",
+  question: "What is hybrid search, and is it better?",
+  answer:
+    "It searches by words and by meaning, and merges the two lists by place: whatever is high up in both comes first. Words are good at numbers, codes and names, and meaning is good at everything that customers say in their own way. Use it if your customers do both, and measure a reranker before you add it.",
+  learn: [
+    "say which search is good at what",
+    "merge two lists by hand",
+    "decide whether you need a reranker",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "lilac", title: "Two lists into one", kicker: "hybrid search" },
+};
+
+**Hybrid search** looks for the same question in two ways, by words and by meaning, and makes one list out of the two results.
+
+You’ve seen that [search by meaning](/learn/ai-engineering/vector-search) understands “My sweater shrank”, and that [search by words](/learn/ai-engineering/keyword-search) doesn’t. So why keep the old one at all? Because a customer sooner or later types “order 1024”, and then the clever one makes a fool of itself. You’ll see how badly, merge the two lists with a pencil, and find out whether the third step that everybody recommends is worth it.
+
+## Two people at the desk
+
+Two people work at a library desk. One knows every title and number by heart and takes you quite literally. The other one has read everything, forgets numbers, and says: “Ah, you mean something like this.”
+
+You ask both. If they pull out the same book, you take that one.
+
+## What meaning is bad at
+
+The shop has 40 orders. We asked 40 times “Where is order …?”, once with each number.
+
+<Drawing name="near" />
+
+Only **24 of 40** times was the right order in first place. For the other sixteen customers, the helper would have looked at somebody else’s parcel. To such a model, 1024 and 1034 are two order numbers from the same shop, and so they mean nearly the same.
+
+By words it was 40 out of 40. Either the number’s there or it isn’t.
+
+It’s the same with error codes, names of streets and medicines that differ in one letter. And of course you should ask the table directly if you [know that it’s an order number](/learn/ai-engineering/tool-calling). But customers don’t always tell you what they’re giving you.
+
+## Merge them by place
+
+The scores don’t fit together. Search by words says 7.3, and search by meaning says 0.47. You can’t add those. But a **place** is the same thing in both lists.
+
+So each list gives points: 1 ÷ (60 + place). First place is 1/61, third place is 1/63. Then you add them up. That’s <Term id="reciprocal-rank-fusion">reciprocal rank fusion</Term>, a big name for a tiny sum.
+
+Say somebody wants “the Heron, for reading in bed”, and the two searches return these lamps.
+
+<Drawing name="merge" />
+
+The Heron gets 1/61 + 1/63 = 0.0323. The Wren, at the top of the other list, only gets 1/61 = 0.0164.
+
+```python file=fuse.py mark=6-8
+from collections import Counter
+
+def fuse(*lists, k=60):
+    """each list: names, best first"""
+    points = Counter()
+    for names in lists:
+        for place, name in enumerate(names, start=1):
+            points[name] += 1 / (k + place)
+    return points.most_common()
+
+by_words = ["Heron", "Fern"]
+by_meaning = ["Wren", "Pebble", "Heron", "Moth"]
+for name, score in fuse(by_words, by_meaning):
+    print(name, round(score, 4))
+```
+
+```output
+Heron 0.0323
+Wren 0.0164
+Fern 0.0161
+Pebble 0.0161
+Moth 0.0156
+```
+
+Why 60? So that first place isn’t worth much more than second. Being in **both** lists should count more than winning one of them. Hardly anybody ever changes that number.
+
+## Is it worth it?
+
+Look at the first picture again. For orders and products, the two together are as good as the better one, or better. For the help pages it’s 20, and by meaning alone it was 21. So the merging has cost us one there.
+
+All in all it’s 73 of 82, against 57 by meaning and 67 by words. If your customers never type a number, you can leave it out. Ours do.
+
+One thing did help a lot: leaving out “the”, “do” and “for” when you search by words. As long as these <Term id="stop-word">stop words</Term> were in, *“something to keep moths away”* brought up a lamp, because of the word “to”.
+
+## The third step that everybody recommends
+
+Now take the best ten and let a slower model read each one **together with the question**. That’s <Term id="reranking">reranking</Term>. It makes sense, since it sees both at the same time. We tried a small, popular one that was trained on questions that people typed into a search engine.
+
+<Drawing name="rerank" />
+
+For the help pages it’s one better. For the products it’s three **worse**. For “my fingers get cold” it threw out the mittens and suggested a cardigan. It learned on whole paragraphs from the web, and “Mittens Gale, small thing, 32 euros” isn’t one.
+
+A bigger one might do better. With long documents they often help a lot. But if we’d just followed the advice, we’d have made our search slower and worse, and nobody would have noticed. That’s what [your own test questions](/learn/ai-engineering/testing-your-search) are for.
+
+## Where AI uses it
+
+Most databases for search can do both by now and merge them for you, and it’s often one setting. Shops need it because people type “E27” and “something cosy” into the same box. In programs it finds the exact name of a function as well as “the place where we check passwords”.
+
+## Where it goes wrong
+
+One of them finds nothing. Then the list by meaning wins by itself, which is fine as long as you know that it always returns [something](/learn/ai-engineering/vector-search).
+
+The bad one is given too loud a voice. If the search by words is poor, it pulls the good one down, as it did with our help pages. You can count its points only half.
+
+And everything’s built at once. Begin with one search, look at what it misses, and add the second when you see misses that it would have found.
+
+The right page is on the table. Now the model has to answer from it and nothing else.
+
+## Your turn
+
+<Try>
+By words: A, B, C. By meaning: C, D, A. Work out the points for A and C with 1 ÷ (60 + place). Who wins?
+
+<Answer>
+A: 1/61 + 1/63. C: 1/63 + 1/61. It’s **a draw**, at 0.0323 each. Both are first in one list and third in the other. B and D are far behind with 0.0161.
+</Answer>
+</Try>
+
+<Try>
+Which of the two would find it: (a) “the lamp in the photo with the wooden foot”, (b) “RMA-20931”, (c) “Dr Nowak”, (d) “it makes a funny noise”?
+
+<Answer>
+(b) and (c) **by words**. (a) and (d) **by meaning**, if there’s a page or a product text that says something like it. If you search for “Dr Nowak” by meaning, you’ll get all sorts of doctors.
+</Answer>
+</Try>
+
+<Try>
+A reranker needs 277 milliseconds for a question and lifts the right page to first place in 21 instead of 20 of 26 cases. You give the model the first three pages anyway. Do you put it in?
+
+<Answer>
+**No.** One in 26 [could be luck](/learn/ai-engineering/luck-or-better), and with three pages it hardly matters whether the right one is first or second. It would only be worth it if it often brought up a page that wasn’t among the first three before.
+</Answer>
+</Try>

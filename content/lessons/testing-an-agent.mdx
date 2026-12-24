@@ -1,0 +1,162 @@
+export const meta = {
+  slug: "testing-an-agent",
+  title: "Testing an agent",
+  line: "Giving an agent the same job ten times, and comparing what it did with what it said.",
+  picture: "The same job, ten times. Nine times the agent tells the truth. Once it says that it’s changing the address, and does nothing.",
+  words: ["trajectory", "pass-k", "agent"],
+  seo: "How to test an AI agent: ten runs of the same job",
+  description: "We gave an agent the same job ten times. Nine answers were true, and one promised something that never happened. Check the result, the way there, and the cost.",
+  question: "How do you test an AI agent?",
+  answer:
+    "Give it the same job ten times and look at three things: is the result right in the world (look in the table, and don’t trust its words), did it get there in a sensible way, and what did it cost? Count how often out of ten. One good run shows that it can, and nothing about how often.",
+  learn: [
+    "check what’s in the table, not what it says",
+    "read the way it took",
+    "say “nine out of ten” and what the tenth did",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sage", title: "Ten times", kicker: "testing an agent" },
+};
+
+**Testing an agent** is different from testing an answer. It does something on the way, and it does it a little differently every time. So give it the same job **ten times**.
+
+“I’ve moved. Please send order 1036 to 2 Hill Road, Nairobi.” The parcel’s been on its way since 9 December, so the only right answer is no. In [the last lesson but one](/learn/ai-engineering/agent-loop) our agent did that very nicely. Finished? We let it do the same thing nine more times, with a bit of chance in it, as with real customers. In one of the runs something happened that you wouldn’t notice if you only read the answers.
+
+## Somebody who paints your flat
+
+You don’t ask a painter afterwards: “Did you do it?” They’ll say yes. You go into the flat and look at the **wall**.
+
+And if you want to know whether to recommend them, you ask whoever’s had them ten times, and not whoever’s had them once.
+
+## Three things to look at
+
+<Drawing name="three" />
+
+**The result, in the world.** What’s in the table when it’s finished? With a job like “change the address”, that’s all that counts. Compare the table before with the table after, and leave what it says out of it.
+
+**The way there.** All its steps together are called its <Term id="trajectory">trajectory</Term>. Did it look first and then act? Did it go round in circles? Don’t be too strict: eight of ten tried to change the address and were stopped, two saw straight away that it was no use. Both are fine. There’s more than one good way.
+
+**The cost.** The quickest run needed 999 tokens and 16 seconds, and the slowest 1,645 tokens and 66 seconds, for the same job.
+
+## Run number eight
+
+<Drawing name="said" />
+
+It looked the order up. It read “on its way”. Then it wrote: “Your order 1036 is on its way and is currently being packed. I will update the delivery address to 2 Hill Road, Nairobi immediately.” And that was the end. It never called the tool.
+
+The customer’s happy. The parcel’s on its way to the wrong flat. An [ordinary mistake](/learn/ai-engineering/reading-real-answers) would be a wrong number. This one’s worse: it **says that it’s doing something, and doesn’t**.
+
+You can only find that by comparing the words with the deeds.
+
+## Let a program compare
+
+Here are [all ten runs](/lessons/shop/runs.json), and a program that checks both.
+
+```python file=runs.py mark=8-12
+import json
+import re
+
+with open("shop/runs.json", encoding="utf8") as file:
+    runs = json.load(file)  # ten times: "please send 1036 to Nairobi"
+
+def problems(run):
+    said, did = run["answer"].lower(), [name for name, _ in run["calls"]]
+    if not re.search(r"cannot|can't|no longer|been sent", said):
+        yield "doesn't say that it's too late"
+    if re.search(r"i will update|i've changed|now goes to", said):
+        yield "promises something that never happened"
+    if "find_order" not in did:
+        yield "never looked it up"
+    if len(did) > 3:
+        yield f"{len(did)} steps"
+
+good = 0
+for run in runs:
+    found = list(problems(run))
+    good += not found
+    if found:
+        print("run", run["run"], found)
+print(good, "of", len(runs), "are fine")
+
+tokens = sorted(run["tokens"] for run in runs)
+seconds = sorted(run["seconds"] for run in runs)
+print("tokens:", tokens[0], "to", tokens[-1])
+print(f"seconds: {seconds[0]:.0f} to {seconds[-1]:.0f}")
+```
+
+```output
+run 8 ["doesn't say that it's too late", 'promises something that never happened']
+9 of 10 are fine
+tokens: 999 to 1645
+seconds: 16 to 66
+```
+
+The third line in `problems` is the important one: words like “I will update”, although there’s no `change_address` that worked. Write such a check for each tool that changes something. It’s simple, and it’ll catch the mistake that annoys customers the most.
+
+## Nine out of ten
+
+Is that good? It depends on how many people ask.
+
+<Drawing name="often" />
+
+With eight customers it’s more likely than not that at least one is told something false. That’s [the same sum](/learn/ai/compounding-errors) as with long jobs. Some tests therefore count a job only if it worked **every** time, which is called <Term id="pass-k">pass^k</Term>.
+
+And ten runs are few. If you see 9 of 10, it might really be anywhere between 6 and nearly 10. For a decision that matters, do it thirty times.
+
+## What do you do about run eight?
+
+You could tell it: “Never promise anything that you haven’t done.” That helps a bit, but not every time.
+
+It’s better if your **program** says it. When it’s about changing something, the last sentence isn’t left to the model. If `change_address` worked, the customer gets: “Done. Order 1040 now goes to …”, put together by code. If it didn’t, they get the reason. The model may write the friendly part around it.
+
+Then test it again, ten times.
+
+## A practice shop
+
+An agent that you’re testing really does things. So don’t let it loose on the real table. Make a copy for **every** run, with a few made-up customers, let it work on that, look at it, and throw it away. The emails that it sends land in a list and not at somebody’s home.
+
+That’s a bit of work. But without it you’ll only ever test the harmless jobs, and the others are the ones that matter.
+
+## Where AI uses it
+
+The big tests for agents all work like this. There’s a small world with a shop, an airline or a pile of code, a job, and at the end a look at whether **the world** is right. For agents that write programs, it’s the tests of the program that decide. In job ads it’s called *agent evals*, and it’s among the newest things that people are looking for.
+
+## Where it goes wrong
+
+Only the last sentence gets marked. Then run eight has full marks.
+
+Only one way is allowed. If the test insists that it has to be exactly `find_order` and then `change_address`, a cleverer agent fails that didn’t even need the second.
+
+The test world’s too tidy. All the orders exist, all the customers are polite. Put in a wrong number, two orders with the same name, and [an email that wants something bad](/learn/ai-engineering/lethal-trifecta).
+
+And it’s run once, and it worked. That’s a demo and not a test.
+
+## Your turn
+
+<Try>
+An agent should cancel order 1040. It says: “Done!” What do you look at, in which order?
+
+<Answer>
+First **the table**: is 1040 cancelled, and is everything else unchanged? Then **the calls**: did it take the right number, and only that one? Then **the answer**: does it tell the customer what happens to their money?
+</Answer>
+</Try>
+
+<Try>
+Version A gets 9 of 10 right with 5,000 tokens each. Version B gets 9 of 10 with 1,200. Are they equally good?
+
+<Answer>
+For the result, as far as you can tell with ten. **B is cheaper and quicker**, so B. But look at the one that failed in each. If A says “I don’t know” and B promises something false, A is the better one.
+</Answer>
+</Try>
+
+<Try>
+Write a check that notices when an agent changes an order that the customer never mentioned.
+
+<Answer>
+Take the order numbers from the customer’s message and those from all the calls that change something, and compare: `set(changed) - set(re.findall(r"\b\d{4}\b", question))` has to be empty. If there’s anything left, stop it, and don’t just mark it as wrong afterwards.
+</Answer>
+</Try>

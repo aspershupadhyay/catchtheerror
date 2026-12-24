@@ -1,0 +1,173 @@
+export const meta = {
+  slug: "a-model-as-the-judge",
+  title: "LLM as a judge",
+  line: "Letting one model mark another one’s answers, and marking the judge first.",
+  picture: "Thirty answers and two judges. The small one overlooks five bad answers. The bigger one overlooks only one, and fails ten good ones.",
+  words: ["rubric", "false-alarm", "llm-judge"],
+  seo: "LLM as a judge: we checked two judges against 30 marks",
+  description: "A small judge misses five of twelve bad answers. A bigger one misses one and fails ten good ones. Learn to write the question, and to check the judge first.",
+  question: "Can you trust an LLM to judge another LLM’s answers?",
+  answer:
+    "Only after you’ve checked it. Mark thirty answers yourself, let the judge mark the same ones, and count two things: how many bad ones it finds, and how many good ones it fails. Ask it one yes-or-no question at a time, give it the page, and have it write its reason before the mark.",
+  learn: [
+    "ask a judge a question that it can answer",
+    "check the judge against your own marks",
+    "read its reasons and not only its marks",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "rose", title: "Who checks the judge?", kicker: "LLM as a judge" },
+};
+
+**An LLM as a judge** is a model that marks another model’s answers. It’s good for things that code can’t check, and it needs checking itself.
+
+[Code](/learn/ai-engineering/graders) let six wrong answers through, because all the right words were in them, just the wrong way round. A model understands sentences. So let it do the marking! Everybody does that nowadays, and hardly anybody asks whether the judge is any good. We asked. We had two of them mark the same thirty answers that we’d marked by hand, and neither did what we’d hoped.
+
+## A judge who’s never judged
+
+If a school takes on a new teacher, they mark a few tests that an old hand has marked before. Where they differ, the two sit down together. Only then do they get a class of their own.
+
+Do the same with a model. You have thirty answers with your own marks from [reading them](/learn/ai-engineering/reading-real-answers). That’s all you need.
+
+## Ask it something it can answer
+
+<Drawing name="ask" />
+
+“How good is it, from 1 to 10?” What’s the difference between a 6 and a 7? You don’t know, and neither does the judge.
+
+Ask **one** thing, with **yes or no**, and give it what it needs to decide. For us that’s the page. What counts as good and what doesn’t is written above it, and that’s called a <Term id="rubric">rubric</Term>.
+
+```python file=judge.py run=no mark=4-6,8-11
+from openai import OpenAI
+from pydantic import BaseModel
+
+class Mark(BaseModel):
+    why: str       # first the reason, then the mark
+    correct: bool
+
+RULES = """You check answers that a shop's helper gave.
+Compare the answer with the page. correct is true only if everything
+in the answer agrees with the page and it answers the question.
+First say why in one short sentence."""
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+
+def judge(page, question, answer):
+    said = client.chat.completions.parse(
+        model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+        response_format=Mark,
+        messages=[{"role": "system", "content": RULES},
+                  {"role": "user", "content":
+                   f"Page:\n{page}\n\nQuestion: {question}"
+                   f"\n\nAnswer: {answer}"}])
+    return said.choices[0].message.parsed
+```
+
+The reason stands **before** the mark, on purpose. As with [the quote](/learn/ai-engineering/answers-with-sources), it has to look first and judge afterwards. And you can read later what it was thinking.
+
+## Mark the judge
+
+```python file=agree.py mark=8,11-14
+import csv
+from collections import Counter
+
+with open("shop/marks.csv", encoding="utf8") as file:
+    marks = list(csv.DictReader(file))
+
+for judge in ("small_judge", "bigger_judge"):
+    pairs = Counter((m["by_hand"], m[judge]) for m in marks)
+    same = pairs["good", "good"] + pairs["bad", "bad"]
+    print(judge, "agrees on", same, "of", len(marks))
+    print("  found", pairs["bad", "bad"], "of",
+          sum(m["by_hand"] == "bad" for m in marks), "bad ones")
+    print("  false alarm on", pairs["good", "bad"], "of",
+          sum(m["by_hand"] == "good" for m in marks), "good ones")
+```
+
+```output
+small_judge agrees on 22 of 30
+  found 7 of 12 bad ones
+  false alarm on 3 of 18 good ones
+bigger_judge agrees on 19 of 30
+  found 11 of 12 bad ones
+  false alarm on 10 of 18 good ones
+```
+
+It uses [our marks](/lessons/shop/marks.csv), which are in there with every reason that the two judges gave.
+
+“Agrees on 22 of 30” sounds quite good. But a judge who waves **everything** through would already agree on 18. So you need the two lines below it.
+
+**How many bad ones does it find?** The small one 7 of 12. Five wrong answers would have gone to customers.
+
+**How many good ones does it fail?** The bigger one 10 of 18. It finds nearly everything, but every second good answer gets a red mark as well. That’s a <Term id="false-alarm">false alarm</Term>, and after a week nobody will look any more.
+
+## Read what it says
+
+Here it gets interesting. We went through all the places where a judge and we didn’t agree.
+
+<Drawing name="said" />
+
+Some of it was hair-splitting. Some of it was made up: the small one defended a wrong answer with a sentence that **isn’t on the page at all**. It writes [what’s likely](/learn/ai/why-models-make-things-up), as a judge too.
+
+And in three of the ten false alarms the bigger one was **right**. An answer had slipped in a rule from 2024. We’d read “30 days”, thought “fine”, and gone on. Somebody who’s read thirty answers gets tired, and a judge doesn’t.
+
+So a disagreement doesn’t always mean that the judge is wrong. It means that somebody should look again.
+
+## Make it better
+
+Now you do with the judge what you did with the helper. Read what goes wrong, change one line, count again.
+
+It splits hairs? Then say so in the rubric: “Other words for the same thing are fine. Leaving something out is fine, as long as nobody would be misled.” It invents sentences? Have it copy out the sentence from the page, and check with code whether it’s there. Give it two or three [examples](/learn/ai-engineering/examples-in-a-prompt) of your own marks, one of each kind.
+
+Then use it for what it’s good at. The bigger one missed only **one** bad answer. So everything that it lets through is nearly certain to be fine, and a person only looks at the rest. That’s half the work, and nothing slips by.
+
+## Three habits of judges
+
+They like **long** answers, even if there’s nothing in them. They like answers that sound like **themselves**, so don’t let a model mark its own work. And if you show them two answers and ask which is better, they lean towards the **first**. Ask twice, the other way round the second time.
+
+<Drawing name="who" />
+
+## Where AI uses it
+
+Whenever thousands of answers have to be marked, it’s done like this: in the tests of the big companies, in [the training of new models](/learn/llms/learning-from-choices), and in shops that want to look at every single conversation from yesterday. In job ads it’s called *LLM-as-a-judge* or *auto-grading*. The people who can do it properly are those who’ve got their thirty marks by hand.
+
+## Where it goes wrong
+
+The judge is changed without a word. A new version of the model comes out, and suddenly everything’s 10 percent worse. Keep the judge the same while you’re comparing two helpers, and write its version next to the numbers.
+
+It’s cheaper than what it’s judging. If the helper’s a big model and the judge a small one, the pupil’s marking the teacher.
+
+A single number at the end. “87 percent good.” For whom? Keep the reasons, and read ten of them every week.
+
+And nobody’s checked it at all. Then you have two models that may be wrong, and you believe the second one.
+
+You’ve got code, a judge and yourself. Now see to it that all of this runs **by itself** whenever somebody changes something.
+
+## Your turn
+
+<Try>
+A judge agrees with you on 90 of 100 answers. 92 of the 100 are good. What do you still have to know?
+
+<Answer>
+How many of the **8 bad ones** it finds. A judge who always says “good” would agree on 92, which is more than yours. If it finds 6 of 8, it’s useful. If it finds 0, it isn’t.
+</Answer>
+</Try>
+
+<Try>
+Turn “Is the answer friendly?” into two or three questions that can be answered with yes or no.
+
+<Answer>
+For example: “Does it answer the question in the first sentence?” “If something went wrong for the customer, does it say sorry?” “Is there any reproach in it, such as ‘as stated on our page’?” Each of them by itself, and each one checked against your own marks.
+</Answer>
+</Try>
+
+<Try>
+The small judge finds 7 of 12 bad answers, and code finds 6. Together they find 9. Why not 13? And is it worth using both?
+
+<Answer>
+Because they find **some of the same ones**. Of the 13, four were found twice. It’s still worth it: 9 is more than 7, and code costs nothing. Let the code go first, and only give the judge what’s got past it.
+</Answer>
+</Try>

@@ -1,205 +1,166 @@
 export const meta = {
   slug: "storing-models",
   title: "Model registry",
-  line: "The place that keeps every version of a model and says which one is in use.",
-  picture: "Three versions stand on the shelf. The tag says v2 is live, even though v3 is newer.",
-  words: ["model-registry", "version", "hash", "live", "rollback", "alias"],
-  seo: "How to store models and know which one is live",
-  description:
-    "Save every version of a model under a name that proves what’s in it, choose which one is live, and go back to the last good one in a second.",
-  question: "Where do you keep the model everyone is using right now?",
+  line: "A shelf on which every version of a model stays, and a note saying which one is live.",
+  picture: "A shelf with three jars, each with its own label. A small note with the word “live” is stuck to one of them.",
+  words: ["hash", "rollback", "alias", "model-registry"],
+  seo: "Model registry explained: a shelf, labels and one note",
+  description: "Four files called model.json, and nobody knows which one the shop’s using. Give each version its own name, stick a note on one, and go back in a millisecond.",
+  question: "What is a model registry?",
   answer:
-    "In a store where a saved version never changes, with a small note beside it called “live” that says which version to use. Releasing a model means changing the note. Going back means changing it again, because the old version is still there.",
+    "A place where every version of a model is kept with its label: when it was made, from which data, with which score, by whom. Nothing on it is ever changed or overwritten. A note called “live” points to the version that’s in use. Going back to an older one only means moving the note.",
   learn: [
-    "name a model file so you’d notice if it changed",
-    "put a version live, and take it back, without copying anything",
-    "protect yourself when a model you depend on disappears",
+    "name a model by what’s in it",
+    "go back without copying anything",
+    "tell “newest” and “live” apart",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "branch", tone: "butter", title: "Which one?", kicker: "versions, and the live one" },
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "clay", title: "Which one’s live?", kicker: "model registry" },
 };
 
-A file called `model.json` doesn’t tell you which version of your model is in it, or whether somebody changed it last night. A **model registry** does. It keeps every version you’ve ever saved, never changes one, and has a small note called “live” that says which version people are using right now.
+**A model registry** is a shelf for finished models. Each version stays there with its label, and a note says which one is in use at the moment.
 
-## A name can point to a different file tomorrow
+In December somebody calls from the bakery: “It says 89 for Christmas Eve. Didn’t it say 140 in September?” Nina looks at her laptop. There’s `model.json`, `model_old.json`, `model_final2.json` and one called `model_USE_THIS.json`. Which of them is the one in the shop? She’s got no idea. You’ll build a shelf on which that question takes a second to answer, in 25 lines, and go back to the old model with it.
 
-Stable Diffusion 1.5 makes pictures from words, and a lot of other people’s software was built on it. That software fetched it by name, from a page on Hugging Face that belonged to a company called Runway. Here’s what the same name got you over the years.
+## Jam in the cellar
 
-<Timeline
-  label="Asking for runwayml/stable-diffusion-v1-5"
-  rows={[
-    { when: "2022", what: "You get Runway’s files." },
-    { when: "August 2024", what: "You get nothing. The page is gone.", bad: true },
-    { when: "July 2025", what: "Still nothing. Somebody on the forum asks to be let in, and hears that it’s been deleted." },
-    { when: "December 2026", what: "Your program is quietly sent to a copy, put up by people who say they have no connection to Runway." },
-  ]}
-  caption="The last line is what we got when we asked, on 22 December 2026. The page itself still says 404 in a browser."
-/>
+Whoever makes jam sticks a label on every jar: strawberry, June 2026, a little less sugar. And nobody would think of pouring the new jam into the old jar.
 
-Nothing in that software had changed. It asked for the name it always had, and one day it stopped working. The name works again now, but what comes back is a stranger’s file. Before you use it, you’d want to know whether it’s the file you had before.
+With files, everybody does that all the time. “Save.” “Overwrite?” “Yes.”
 
-## Name a file by what’s in it
+<Drawing name="over" />
 
-A **hash** boils a file down to a short code. Change one letter anywhere in the file and you get a completely different code, so it works as a fingerprint. Hugging Face keeps the fingerprint of every big file, and you can ask for it without downloading anything:
+It works until the day on which the new one’s worse. Then the old one doesn’t exist any more, and training it again takes a morning, if it can be done at all.
 
-```python file=same.py
-from huggingface_hub import HfApi
+## A name that can’t lie
 
-file = "v1-5-pruned-emaonly.safetensors"
-for home in ["stable-diffusion-v1-5/stable-diffusion-v1-5",
-             "Comfy-Org/stable-diffusion-1.5"]:
-    found = HfApi().get_paths_info(home, file)[0]
-    print(found.lfs.sha256[:16], f"{found.size/1e9:.2f} GB", home)
-```
+What do you call a version? “final2” doesn’t say anything. Numbers are better, but two people can both make a number 7.
 
-```output
-6ce0161689b3853a 4.27 GB stable-diffusion-v1-5/stable-diffusion-v1-5
-6ce0161689b3853a 4.27 GB Comfy-Org/stable-diffusion-1.5
-```
+The best thing is to take the name **from the content**. You know the [fingerprint](/learn/mlops/versioning-data) from the data. If a single digit in the model is different, the name’s a completely different one. And if somebody secretly changes something in the file, the name no longer fits. That’s a <Term id="hash">hash</Term>.
 
-Two groups kept a copy and the fingerprints match, down to the last of 4.27 billion bytes. That’s a file you can trust more than its name.
-
-You can use the fingerprint *as* the name. Here are three versions of a small model that learns from [1,280 dinosaur names](/lessons/dinosaurs.txt), by counting which letter follows the last one, two or three:
-
-```python file=train.py
+```python file=shelf.py mark=13,21-23
+import hashlib
 import json
-from collections import Counter, defaultdict
-from math import log
-
-names = open("dinosaurs.txt").read().split()
-seen = [n for i, n in enumerate(names) if i % 10 != 9]
-
-def pairs(words, back):
-    for text in ("." * back + w + "." for w in words):
-        for i in range(back, len(text)):
-            yield text[i - back:i], text[i]
-
-def train(back):
-    after = defaultdict(Counter)
-    for before, letter in pairs(seen, back):
-        after[before][letter] += 1
-    file = json.dumps(after).encode()
-    costs = [-log((after[b][c] + 1) / (after[b].total() + 27))
-             for b, c in pairs(names[9::10], back)]
-    return file, round(sum(costs) / len(costs), 3)
-```
-
-And here’s somewhere to keep them, which is only a folder with some rules. Each file is named after the start of its own SHA-256 hash, so you can work the hash out again whenever you like and see if the file has changed.
-
-```python file=store.py mark=15-17
-import hashlib, json, os
 from pathlib import Path
 
-STORE = Path("store")
-STORE.mkdir(exist_ok=True)
+SHELF = Path("shelf")
+SHELF.mkdir(exist_ok=True)
 
-def keep(file, **notes):
-    name = hashlib.sha256(file).hexdigest()[:8]
-    (STORE / name).write_bytes(file)
-    (STORE / f"{name}.json").write_text(json.dumps(notes))
+def keep(model, **label):
+    """put a model on the shelf, under a name made from its content"""
+    content = json.dumps(model, sort_keys=True)
+    name = hashlib.sha256(content.encode()).hexdigest()[:8]
+    place = SHELF / f"{name}.json"
+    if not place.exists():        # what's on the shelf stays as it is
+        place.write_text(json.dumps({"label": label, "model": model},
+                                    indent=1))
     return name
 
-# write the note to one side, then swap it in whole, so
-# nobody can ever read half of it
-def set_live(name):
-    (STORE / "live.new").write_text(name)
-    os.replace(STORE / "live.new", STORE / "live")
+def put_live(name):
+    if not (SHELF / f"{name}.json").exists():
+        raise FileNotFoundError(f"no {name} on the shelf")
+    note = SHELF / "live.new"
+    note.write_text(name)
+    note.replace(SHELF / "live")  # in one go: nobody reads half a note
 
 def live():
-    name = (STORE / "live").read_text()
-    notes = json.loads((STORE / f"{name}.json").read_text())
-    return name, notes
+    name = (SHELF / "live").read_text()
+    return name, json.loads((SHELF / f"{name}.json").read_text())
 ```
 
-Every version stays. The tempting shortcut is to save the new model over the old one, so that the app picks it up. It works right up to the day the new one turns out worse, and then there’s nothing to go back to. Keeping the old one for a week isn’t safe either, because some faults take longer than that to show. Files are cheap.
+`keep` puts a model on the shelf. `put_live` moves the note. And `live` is what the shop calls: “Give me the one with the note.” It never knows a version, and it doesn’t need to.
 
-## Point “live” at one version
+## An autumn in the bakery
 
-The app never mentions a version. It asks for whichever one is live.
+In September Nina trains. In October Tom does, with the table from which [the seven feasts](/learn/mlops/versioning-data) had been deleted. His goes live. Then the call comes, and they go back.
 
-<Blocks
-  label="How the app finds its model"
-  parts={[
-    { name: "The app", note: "It only ever asks for “live”. It never has a version written into it, so you can change models without touching the app." },
-    { name: "live", note: "A file with eight characters in it: fccf7da5. This is the only thing that changes when you release a model, or take one back.", key: true },
-    [
-      { name: "Version 1", note: "File 8695e636. Looks back one letter, score 2.253. The first one, and still here." },
-      { name: "Version 2", note: "File fccf7da5. Looks back two, score 2.020, the best of the three. The note says this one.", key: true },
-      { name: "Version 3", note: "File b89aa390. Looks back three. The newest and the biggest, and worse: 2.131." },
-    ],
-  ]}
-  open={1}
-  caption="The version files are never edited and never deleted. Lower scores are better."
-/>
+```python file=autumn.py after=shelf.py
+import csv
 
-Now a week at work. We release version two. Somebody trains one that looks back three letters, which sounds better, and puts it live. It’s worse. So we go back.
+from model import fit, predict
+from shelf import keep, live, put_live
 
-<CodeTabs>
+with open("bakery.csv") as file:
+    days = list(csv.DictReader(file))
+no_feasts = [day for day in days if day["feast"] == "no"]
+eve = {"day": "Thu", "temperature": 3, "rain": "no", "feast": "yes"}
 
-```python title="With a folder" file=week.py
-from store import keep, live, set_live
-from train import train
+september = keep(fit(days[:500]), made="2026-09-01", by="Nina")
+october = keep(fit(no_feasts), made="2026-10-01", by="Tom")
 
-made = []
-for back in [1, 2, 3]:
-    file, score = train(back)
-    made.append(keep(file, back=back, score=score))
-
-for name in [made[1], made[2], made[1]]:
-    set_live(name)
-    print("live:", *live())
+for name in (september, october, september):
+    put_live(name)
+    name, box = live()
+    print(name, box["label"]["made"], box["label"]["by"],
+          "- Christmas Eve:", round(predict(box["model"], eve)), "loaves")
 ```
 
 ```output
-live: fccf7da5 {'back': 2, 'score': 2.02}
-live: b89aa390 {'back': 3, 'score': 2.131}
-live: fccf7da5 {'back': 2, 'score': 2.02}
+9103d281 2026-09-01 Nina - Christmas Eve: 140 loaves
+7be1d66d 2026-10-01 Tom - Christmas Eve: 89 loaves
+9103d281 2026-09-01 Nina - Christmas Eve: 140 loaves
 ```
 
-```python title="With MLflow" file=registry.py
-import mlflow
-from store import STORE, keep
-from train import train
+(You need [`model.py`](/lessons/bakery/model.py) and [bakery.csv](/lessons/bakery.csv).) Going back like that is called a <Term id="rollback">rollback</Term>. It takes less than a **thousandth of a second**, because nothing’s being trained, copied or fetched from a backup. The good jar was on the shelf the whole time.
 
-mlflow.set_tracking_uri("sqlite:///mlflow.db")
-shelf = mlflow.MlflowClient()
-shelf.create_registered_model("names")
-for back in [1, 2, 3]:
-    file, score = train(back)
-    path = (STORE / keep(file, score=score)).resolve()
-    tags = {"score": str(score), "sha256": path.name}
-    shelf.create_model_version("names", source=str(path), tags=tags)
+That also makes you braver. If you can get back in a moment, trying out something new isn’t such a big thing any more.
 
-for number in [2, 3, 2]:
-    shelf.set_registered_model_alias("names", "live", number)
-    now = shelf.get_model_version_by_alias("names", "live")
-    print("live:", now.version, now.tags["sha256"], now.tags["score"])
-```
+## The newest isn’t the best
 
-```output
-live: 2 fccf7da5 2.02
-live: 3 b89aa390 2.131
-live: 2 fccf7da5 2.02
-```
+Look at the first picture. The newest version is on the right, and the note isn’t on it. That’s how it should be.
 
-</CodeTabs>
+Many programs simply take the newest one if you don’t say anything. It sounds sensible. But then the shop changes whenever somebody **saves** something, even at half past eleven at night, just to try it. Everybody may put as many jars on the shelf as they like. Moving the note is a **decision**, and somebody makes it, after [the tests](/learn/mlops/continuous-integration).
 
-Going back, which people call a **rollback**, took about a tenth of a millisecond, because nothing was copied, retrained or restored from a backup. The good version had been sitting there all along. The second tab does the same with the model registry in MLflow, which calls the note an **alias**. You get a web page, a history of who changed what, and somewhere the whole team can see. The idea is the one you’ve just written in 20 lines.
+## What’s on the label
 
-Notice that the newest version isn’t the live one. Most tools will give you the latest if you leave the version out, and it feels safe, because newer usually is better. But then your app changes whenever anybody saves anything, tested or not, and nobody decided it should. Let people save as often as they like, and make “live” a decision.
+<Drawing name="label" />
 
-## When the note says one thing and the app does another
+The first four lines can be written by the program. The last one can only come from a person, and it’s the one that would have helped the bakery most.
 
-You put version 3 live, it misbehaves, and you change the note back to version 2. An hour later people are still getting version 3’s answers. The likeliest reason is that the app read the note when it started, and still has version 3 in memory. Apps load a model once, because it’s slow, and then they stop looking. Either restart them, or have them check the note every minute.
+## The same thing for bigger shops
 
-You only find that out if the answers say who gave them. Put the version’s name in every answer your API gives, and in the log line beside it. It’s eight characters. When somebody forwards you a strange answer from last Thursday, and two versions have been live since, you load that exact file, ask the same question, and know in a minute.
+If several teams put things on the shelf, take a finished one. [MLflow](/learn/mlops/tracking-experiments) has a *model registry* with a web page. The note’s called an <Term id="alias">alias</Term> there. Hugging Face is a huge shelf for the whole world, and every big cloud has its own.
 
-## When the model belongs to somebody else
+You also use it for models that belong to **others**. If your program fetches a model by its name from the internet, write the exact version next to it, the *revision*. In August 2024 a very well-known picture model disappeared overnight, because the company had taken down its page. Thousands of programs had only known its name.
 
-Do the same two things. Ask for an exact version, which on Hugging Face means adding `revision=` and a commit’s code when you load it. Then keep a copy in your own store. The first stops the model changing under you, and only the second would have helped when Runway’s page went.
+## Where it goes wrong
 
-Changing the note is quick, and it moves everybody at once. If the new version has a fault that only shows up with real people, all of them meet it together. And somebody still has to run the tests, build the image and copy it to the servers by hand.
+The model’s on the shelf and what goes with it isn’t. If `numbers` in `model.py` changes, the old model no longer fits the new program. Keep both together, or write on the label which code belongs to it. (The [container](/learn/mlops/docker-containers) does that by itself.)
+
+The note’s been moved, and the server hasn’t noticed. It read the model when it started, yesterday. Let it look now and then, or start it again.
+
+A file that can bite. Some models are saved as `pickle`, and such a file can run a program when it’s opened. Only open those that you trust. *safetensors* and plain JSON can’t do that.
+
+And nobody ever clears up. Three hundred jars of 5 gigabytes cost real money. Throw away what was never live, and keep the others.
+
+Nina now moves the note by hand, usually on a Sunday evening, when nobody’s there. What if it’s the wrong one again?
+
+## Your turn
+
+<Try>
+Two people train with the same data, the same code and the same settings. What are the names of their two models? And if one of them has a day more in the table?
+
+<Answer>
+**The same name**, since the content’s the same. (With models that begin with random numbers, only if the seed’s the same too.) With one more day the numbers are a little different, and so the name is a completely different one.
+</Answer>
+</Try>
+
+<Try>
+Why does `put_live` first write into `live.new` and then rename it, and not straight into `live`?
+
+<Answer>
+Because somebody might be reading **at that very moment**. While it’s being written, half a name could be in there. Renaming happens in one go: either the old note’s there or the new one, and never half of one.
+</Answer>
+</Try>
+
+<Try>
+The shop asks for the live model at six every evening. At five to six you go back to the September one. Which one does it use? And if the server only loads the model when it starts?
+
+<Answer>
+If it asks anew every evening: **the September one**. If it loaded the model on Monday, it’s still using **the October one**, although the note’s on another jar. That’s why the server should send the version along with every answer.
+</Answer>
+</Try>

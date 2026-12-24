@@ -18,7 +18,7 @@ start on the topic; one type scale; nothing hardcoded; verify at every width in 
 
 - Design system and rules: `docs/design-system.md`, `styles/globals.css` (`@theme` tokens), `tests/unit/design-rules.test.ts`.
 - Drawings: a lesson's are content, `content/drawings/<slug>.json`, drawn and checked by `lib/drawings/` (the language is `KINDS` in
-  `check.ts`); never draw one in code. `lib/draw.ts` and `lib/pad.ts` (the pen), `lib/pictures/` (old pictures, going), `lib/sketches.ts` (a course's and
+  `check.ts`); never draw one in code. `lib/draw.ts` and `lib/pad.ts` (the pen), `lib/pictures/` (two old pictures, going), `lib/sketches.ts` (a course's and
   a part's), `components/site/Peek.tsx` (the cards in the contents lists), `components/mdx/kit/` (charts and tools, all
   on `Fig.tsx` and `Plot.tsx`), `styles/draw.css`. Pages: `components/site/`, `styles/site.css`. The site's words:
   `content/words.json`, `content/site.json`.

@@ -1,29 +1,28 @@
 export const meta = {
   slug: "adversarial-examples",
   title: "Adversarial examples",
-  line: "A picture changed a little, on purpose, so that a model gets it wrong.",
-  picture: "A stop sign with two small stickers on it. You still read “stop”, and the car reads “speed 45”.",
-  words: ["adversarial-example", "pixel", "loss", "gradient", "fast-gradient-sign-method", "targeted-attack", "transfer-attack"],
-  seo: "Adversarial examples: tiny changes that fool an AI",
-  description:
-    "Change every pixel of a picture by less than you can see, and pick what a well-known network calls it. How it’s done, in a few lines of PyTorch.",
-  question: "How can a change you can’t see make a network get a picture wrong?",
+  line: "Pictures changed too little for you to notice, and enough for a network to see something else.",
+  picture: "Out of 300 photos the network gets 64 of 100 right. Changed at random by one step in 255 it’s 63. With the same change, but aimed, 6.",
+  words: ["pixel", "gradient", "fast-gradient-sign-method", "targeted-attack", "transfer-attack", "adversarial-example"],
+  seo: "Adversarial examples: fool a network in 15 lines",
+  description: "The wolf looks the same as before, and now the network’s 99.99% sure it’s a pug. Work out why tiny aimed changes add up, and do it yourself in 15 lines.",
+  question: "What is an adversarial example?",
   answer:
-    "A picture is hundreds of thousands of numbers, and a network adds them all up. Nudge every one by an amount too small to see, each in the direction that helps the wrong answer, and the nudges add up to a different result. Random nudges of the same size cancel out.",
+    "A picture that somebody has changed a tiny bit on purpose, so that a network gets it wrong. Each pixel moves by one or two steps out of 255, but every one in the direction that helps the wrong answer. A hundred thousand such nudges add up. The same amount of change at random does almost nothing.",
   learn: [
-    "fool a well-known image network with a few lines of PyTorch",
-    "explain why random speckle does nothing and an aimed nudge does everything",
-    "say when this is a real danger and when it isn’t",
+    "say why aimed changes add up and random ones don’t",
+    "fool a network yourself in 15 lines",
+    "judge when that’s a real danger",
   ],
-  template: "idea",
-  minutes: 5,
+  template: "build",
+  minutes: 9,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "shares", tone: "rose", title: "It’s a pug", kicker: "a change you can’t see" },
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "clay", title: "A wolf, or a pug?", kicker: "adversarial examples" },
 };
 
-An **adversarial example** is a picture that has been changed too little for you to notice and enough to make a network say something absurd. The first and last pictures below look the same. A well-known network calls one of them a timber wolf, which is right, and says it’s more than 99.99% certain that the other is a pug.
+**An adversarial example** is a picture that somebody’s changed on purpose, so little that you don’t notice, and just so that a network gets it wrong.
 
 <Photos
   label="The picture, the change, and the picture again"
@@ -36,11 +35,15 @@ An **adversarial example** is a picture that has been changed too little for you
   credit="Neal Herbert, US National Park Service, public domain"
 />
 
-The network is ResNet-18, which knows 1,000 kinds of thing. There’s nothing special about pugs, and the answer doesn’t have to be a dog. We tried toaster and banana, and both worked just as well. These are the real files, so you can save the [first](/lessons/adversarial-examples-wolf.webp) and the [last](/lessons/adversarial-examples-wolf-pug.webp) and check them both with the code further down.
+The first and the last picture look the same to you. To the network, one of them’s a wolf, and that’s right. The other one, it says, is a **pug**, and it’s more than 99.99 percent sure. We could have had a toaster or a banana just as well. It’s one of the oddest things about these networks. And it isn’t a mistake in the program. You can work out why it happens with four numbers.
 
-## Why tiny pushes add up when they’re aimed
+## A car and a thousand fingers
 
-Inside, a network is mostly multiplying inputs by weights and [adding up](/learn/maths/dot-products). Here’s one tiny sum with four inputs, and we move each input by 1. In the first column we choose the direction by looking at the weight: up if it’s positive, down if it’s negative. In the second we toss a coin.
+A car’s standing in the road. A thousand people push it, each with a single finger. If each of them pushes in any old direction, nothing happens. If they agree on one, it rolls.
+
+<Drawing name="push" />
+
+A network adds up a tremendous lot of small things. Here’s a sum with four inputs. We may move each input by 1. In the first column we look at the weight first: up if it’s positive, and down if it’s negative. In the second we toss a coin.
 
 <Combine
   label="Four nudges, aimed and not aimed"
@@ -51,36 +54,21 @@ Inside, a network is mostly multiplying inputs by weights and [adding up](/learn
   caption="Made-up weights. Tap the 10, then the −2. Aimed, every piece of the sum is positive. At random, they mostly cancel."
 />
 
-With four inputs, that’s 10 against −2. The picture has 139,968 of them: a red, a green and a blue number for each of its 46,656 pixels. So we worked out the same two things for the real network.
+With aim, everything adds up: 3 + 2 + 4 + 1 = **10**. At random, most of it cancels out: 3 − 2 − 4 + 1 = −2.
 
-<DataTable
-  cols={["Move every number by up to 2 steps", "Change in the pug score"]}
-  rows={[
-    ["The one that matters most, on its own", "0.005"],
-    ["All of them, at random", "about 0.1"],
-    ["All of them, each the way that helps", "30.1"],
-  ]}
-  mark={2}
-  caption="ResNet-18 on the first picture, worked out from the slope at each pixel. “Timber wolf” was ahead of “pug” by 17.6."
-/>
+That was with four. The photo has 139,968 numbers, one for each colour of each <Term id="pixel">pixel</Term>.
 
-No single number matters, and a lead of 17.6 looks safe. But 139,968 of them pulling the same way are more than enough.
+<Drawing name="score" />
 
-## Find the direction from the slopes of the pixels
+The wolf was 17.6 points ahead of the pug. That looks safe. But 139,968 fingers all pushing the same way are worth 30.
 
-You already have the tool for this. [Backpropagation](/learn/deep-learning/backpropagation) works out which way to move each weight to make the loss smaller. Ask it about the pixels instead, and leave the weights alone.
+## Which way is it?
 
-<Formula
-  tex="\text{change} = \class{k1}{\varepsilon} \times \text{sign}(\class{k2}{\text{slope}})"
-  keys={[
-    "Epsilon: how far each number may move. For our pug it was 2 steps of 255.",
-    "The gradient: the slope of the loss for each number in the picture. Only its sign gets used: up or down.",
-  ]}
-/>
+You’ve had the tool for that for a long time. Backpropagation works out [in which direction](/learn/deep-learning/backpropagation) each weight has to move so that the error gets smaller. Ask it for the **pixels** instead, and leave the weights alone. You then know for each pixel whether “a bit lighter” or “a bit darker” helps the pug. That’s its <Term id="gradient">slope</Term>.
 
-That’s the **fast gradient sign method**: one step that pushes the loss for the right answer up, so that some wrong answer wins. To choose which wrong answer comes out, you make a **targeted attack**. Bring the loss for “pug” down instead, by subtracting where the formula adds.
+If you take one step like that for all of them at once, it’s called the <Term id="fast-gradient-sign-method">fast gradient sign method</Term>. If you also choose what’s to come out in the end, it’s a <Term id="targeted-attack">targeted attack</Term>.
 
-The slopes change as you move, so one big push gets you less than the table promises. It adds 15.9 to the pug score instead of 30.1, and that isn’t enough: another breed, the Norwegian elkhound, goes up as well and comes out on top. The code takes twenty small steps and works out the slopes again each time.
+One large step isn’t quite enough here. On the way the slopes change, and suddenly another dog’s in front. So we take twenty small ones, and look again each time.
 
 ```python file=look.py
 import torch
@@ -127,35 +115,64 @@ print(says(x + change))
 pug, 100.0%
 ```
 
-The two lit lines are the attack. The first gets the slope of the loss for every pixel, and the second moves each pixel a little way against it. The line after them pulls back any pixel that has gone more than 2 steps from where it started. The 100.0% is rounded up from a little over 99.99%, and it stays there when the picture is rounded to whole steps and saved as a file, the way you see it at the top.
+The two marked lines are all there is to it. The one below them pulls back every pixel that’s moved more than 2 steps away. ([Here’s the wolf](/lessons/adversarial-examples-wolf.webp), and [here’s the pug](/lessons/adversarial-examples-wolf-pug.webp), as a file that you can check for yourself.)
 
-## One step in 255 is enough for most photos
+## Was it just that one wolf?
 
-One wolf might be an easy target. So we took 300 other photos and changed each of them with a single step of the method, by more and more. Then we did the same with random directions.
+No. We took 300 other photos and changed each number by **one** step.
 
-<LineChart
-  label="Photos ResNet-18 still gets right, out of 100"
-  series={[
-    { name: "aimed", data: [[0, 64.3], [1, 6], [2, 2.3], [4, 2]] },
-    { name: "random", data: [[0, 64.3], [1, 63.3], [2, 63], [4, 62.7]] },
-  ]}
-  x="how far each number may move, out of 255"
-  y="right"
-  digits={0}
-  from={0}
-  to={100}
-  note={{ at: 1, text: "One step: 64 becomes 6" }}
-  caption="We ran this on 300 photos from Imagenette, 160 pixels across, with all 1,000 answers to choose from. A change of one step in 255 is the smallest a normal picture file can hold, and it was enough for nine photos out of ten that the network used to get right."
-/>
+<Drawing name="line" />
 
-It’s common to say that networks get confused by noise. They cope with noise very well: the same amount of change in random directions hardly touched the score, because random nudges cancel out. What fools them is a change that somebody worked out, using the network’s own slopes. So if you add speckle to 1,000 photos and your model’s score holds up, you know that it copes with speckle. You know nothing about attacks until you attack it.
+From 64 to 6. And next to that, in blue, the same amount of change at random. It hardly bothers the network at all.
 
-## When it’s a real danger, and when it isn’t
+People often say that networks are confused by noise. They aren’t. They cope with it splendidly, since it cancels out. What they can’t cope with is a change that somebody has **worked out** for them. So if you put speckle on a thousand photos and everything’s still fine, you know that it copes with speckle. About attacks, you know nothing.
 
-To aim, you need the slopes, so you need the network. Keeping your model secret helps, though not completely. A picture made to fool one network often fools another, which is called a **transfer attack**. It doesn’t always work. We showed our pug to a different network, GoogLeNet, and it still said timber wolf.
+## Do you have to worry?
 
-The change doesn’t have to be invisible either. Researchers put a few black and white stickers on a real stop sign, made to pass for graffiti, and filmed it from a moving car. In most of the frames, a network read it as “speed limit 45”.
+To aim, you need the slopes, and for those you need the network. So it helps to keep it secret, though not completely: what fools one often fools another, too. That’s a <Term id="transfer-attack">transfer attack</Term>. It doesn’t always work. We showed our pug to another network, and it said wolf.
 
-It matters when somebody gains by fooling your model: filters for banned pictures, checks on ID photos, anything that decides about money. If that’s you, run the attack above on your own model before they do. If nobody gains, spend your week on blurry photos and bad light, which will cost you more.
+And it doesn’t have to be invisible. Researchers stuck a few black and white stickers on a real stop sign. In most of the pictures taken from a moving car, a network read “speed limit 45”.
 
-Don’t relax if something harmless seems to stop it. We saved our pug as an ordinary JPEG, at quality 75, and the pug was gone. It wasn’t a wolf again either: the network said Norwegian elkhound. At quality 95 it was still a pug, and an attacker who knows you use JPEGs will plan for them. Everything on this page takes a finished network and finds its weak spots, and nothing on it makes one stronger. For that you have to go back to when it was learning.
+**Ask who’d gain from it.** With filters for forbidden pictures, with ID photos, with anything to do with money, somebody would. Then attack your own network before they do. With an app for mushrooms, nobody gains anything. Spend the week on blurred photos and bad light instead. You’ll meet those every day.
+
+## Where AI uses it
+
+Language models have the same weakness. There are strange strings of letters that make them say things they’re not supposed to, and people find them with slopes, just like here. [Hidden orders](/learn/ai/prompt-injection) in a text are a different thing. You don’t need any slopes for those, only good English.
+
+And researchers use such pictures to find out what a network goes by. It’s obviously something other than what we go by.
+
+## Where it goes wrong
+
+“Then I’ll just save it as a JPEG.” We tried it. At quality 75 the pug was gone, but the wolf didn’t come back: Norwegian elkhound. At 95 it was still a pug. And whoever knows that you do it will allow for it.
+
+It works in the program and not in the file. In between, everything’s rounded to whole steps. Save it, load it again, and only then check.
+
+You’ve attacked the wrong thing. If the network’s in `train()` and not in `eval()`, it behaves differently. Then you’re fooling something nobody uses.
+
+Here we’ve only looked for the weak spots of a finished network. How do you build one that hasn’t got them?
+
+## Your turn
+
+<Try>
+The weights are 2, −5, 1 and −1. You may move each input by 1. Which way do you push each, and how much do you gain? What’s the most if you may only move **one**?
+
+<Answer>
+Up, down, up, down: 2 + 5 + 1 + 1 = **9**. With only one, take the −5 and push it down: **5**. With four inputs, one of them’s already worth a lot. With 139,968, not a single one is.
+</Answer>
+</Try>
+
+<Try>
+Somebody says: “Our network’s safe. We put noise on 5,000 photos, and it still got them right.” What do you say?
+
+<Answer>
+That it copes with **noise**. Random changes cancel out. An attack is aimed. So let them run the fifteen lines from above on their own network, and then talk again.
+</Answer>
+</Try>
+
+<Try>
+Why’s a large photo easier to fool than a small one, if each pixel may change by the same tiny amount?
+
+<Answer>
+There are **more fingers**. Ten times as many numbers mean ten times as much aimed push. At random it would only be about three times as much, since nearly everything cancels out.
+</Answer>
+</Try>

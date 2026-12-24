@@ -37,8 +37,16 @@ def lesson(slug, write):
     room = pathlib.Path(tempfile.mkdtemp(prefix=f"lesson-{slug}-"))
     # what a reader would have downloaded: the names, and this lesson's pictures
     for f in (ROOT / "public/lessons").iterdir():
-        if f.suffix == ".txt" or f.name.startswith(slug) or f'"{f.name}"' in text:
+        if f.is_file() and (f.suffix == ".txt" or f.name.startswith(slug) or f'"{f.name}"' in text or f"/lessons/{f.name}" in text):
             shutil.copy(f, room)
+    # AI engineering builds one program over many lessons: the made-up shop it's for, and the files from the lessons before
+    if "/lessons/shop.zip" in text or '"shop/' in text or "/lessons/shop-helper" in text:
+        shutil.copytree(ROOT / "public/lessons/shop", room / "shop")
+        for f in (ROOT / "public/lessons/shop-helper").glob("*.py"):
+            shutil.copy(f, room)
+    # and MLOps one small bakery: a program from an earlier lesson, linked as /lessons/bakery/<file>
+    for name in set(re.findall(r"/lessons/bakery/([a-z_]+\.(?:py|json))", text)):
+        shutil.copy(ROOT / "public/lessons/bakery" / name, room / name)
     files, before, bad, edits, ran = {}, {}, 0, [], 0
     for i, (m, lang, meta, src) in enumerate(blocks):
         if lang not in ("python", "py"):

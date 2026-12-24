@@ -1,0 +1,171 @@
+export const meta = {
+  slug: "app-around-a-model",
+  title: "The app around it",
+  line: "A small server between your visitors and the model, with the key kept inside.",
+  picture: "A counter in a café. The guest is in front of it, the kitchen behind it, and the key to the till hangs on the kitchen side.",
+  words: ["web-server", "api-key", "endpoint", "rate-limit"],
+  seo: "Put your LLM app online with FastAPI, and keep the key safe",
+  description: "A page to type in, a small server and a model behind it, in forty lines. See why the key must never be in the page, and stop people who ask too much.",
+  question: "How do you build a web app around an LLM?",
+  answer:
+    "Put a small server of your own between the visitor and the model. The page sends the question to your server. The server checks it, asks the model with a key that never leaves it, and sends back only the answer. It also limits how much and how often each visitor may ask.",
+  learn: [
+    "keep the key where nobody sees it",
+    "write a server with a page in forty lines",
+    "refuse what’s too long or too much",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "butter", title: "The counter", kicker: "and the kitchen behind it" },
+};
+
+**The app around it** is everything between somebody with a question and the model: a page to type in, a small server, and a few rules. Without it, your helper is a program that only you can run.
+
+It’s less work than you’d think, forty lines in all. But there’s one mistake that people make here on their first evening and pay for the next morning, and it’s about where the key is. So let’s begin with that.
+
+## Guests don’t walk into the kitchen
+
+In a café you order at the counter. The guests don’t go into the kitchen, and they don’t get the key to the till. What’s behind the counter is none of their business, because all they want is a coffee.
+
+You need a counter too. It’s a program that’s always running and waits for questions, a <Term id="web-server">web server</Term>. It takes the question, looks at it, asks the model and passes on the answer.
+
+## Why not ask the model from the page?
+
+You could leave out the counter. The page could call the model directly, and that would save you a program. But for that the page needs your <Term id="api-key">key</Term>, and **everything in a page can be read by whoever looks at it**.
+
+<Drawing name="bad" />
+
+Whoever has the key asks the model questions on your bill. Programs search the web for such keys day and night, and it takes them minutes. If it ever happens to you, don’t just delete the line. **Cancel the key** at your provider and make a new one.
+
+So it belongs in the server, and there not in the program either, but in a setting of the computer it runs on: `os.environ["MODEL_KEY"]`. Then you can show your program to anybody.
+
+## Forty lines
+
+```python file=app.py mark=13-14,19-25,29-31
+import time
+from collections import defaultdict, deque
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+app = FastAPI()
+seen = defaultdict(deque)  # when each visitor asked
+
+class Question(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+def helper(text):  # in your own app: from helper import answer
+    return "We post on Mondays, Wednesdays and Fridays."
+
+def too_many(visitor, limit=5, within=60):
+    now, times = time.time(), seen[visitor]
+    while times and times[0] < now - within:
+        times.popleft()
+    times.append(now)
+    return len(times) > limit
+
+@app.post("/ask")
+def ask(question: Question, request: Request):
+    if too_many(request.client.host):
+        raise HTTPException(429, "That's a lot of questions. Wait a minute.")
+    return {"answer": helper(question.text)}
+
+@app.get("/", response_class=HTMLResponse)
+def page():
+    return """<h1>Lamp & Wool</h1>
+<form id=f><input id=q maxlength=500><button>Ask</button></form><p id=a>
+<script>
+f.onsubmit = async e => {
+  e.preventDefault(); a.textContent = "One moment …"
+  const r = await fetch("/ask", {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({text: q.value})})
+  const said = await r.json()
+  a.textContent = said.answer ?? "That didn't work. Please try again."
+}
+</script>"""
+```
+
+There are two addresses. `/` sends the page. `/ask` takes a question and sends back an answer. An address like that is called an <Term id="endpoint">endpoint</Term>.
+
+Save it, install `fastapi` and `uvicorn` with `pip`, type `uvicorn app:app`, and open `http://localhost:8000` in your browser.
+
+## Three cheap questions first
+
+A call to the model costs money and takes seconds. So the server first asks itself three questions that cost nothing.
+
+<Drawing name="doors" />
+
+You can try it out without a browser.
+
+```python file=try_app.py after=app.py
+from fastapi.testclient import TestClient
+from app import app
+
+visitor = TestClient(app)
+for text in ["When do you post parcels?", "", "word " * 200]:
+    said = visitor.post("/ask", json={"text": text})
+    print(said.status_code, said.json().get("answer", "refused"))
+for again in range(5):
+    said = visitor.post("/ask", json={"text": "Hello?"})
+print(said.status_code, said.json()["detail"])
+```
+
+```output
+200 We post on Mondays, Wednesdays and Fridays.
+422 refused
+422 refused
+429 That's a lot of questions. Wait a minute.
+```
+
+The empty question and the endless one never got to the model. And after the fifth in a minute this visitor has to wait. That’s a <Term id="rate-limit">rate limit</Term>. It protects you from somebody who has their homework done by your lamp shop, and from a program that gets stuck and asks ten times a second.
+
+Each refusal comes with [a number](/learn/web/http-basics) that says why. 422 means “I can’t do anything with that”, and 429 “too much, wait”.
+
+## Where AI uses it
+
+Nearly every page with an AI on it is built like this, from the little box in the corner of a shop to the big chatbots. The big ones have a hundred such servers next to each other and a queue in front, but it’s the same counter.
+
+Yours can move in with a provider for a few dollars a month. How to put it into [a box that runs everywhere](/learn/mlops/docker-containers) and let it be replaced by itself when you change something, is a course of its own.
+
+## Where it goes wrong
+
+The page shows nothing for eight seconds, and people click five times. Say “One moment …” at once, or let the answer [appear word by word](/learn/ai-engineering/streaming).
+
+It shows the answer as HTML. If there’s `<script>` in it, the browser runs that. In our page the answer goes into `textContent`, which only ever shows letters. That small word is important.
+
+Limits by address alone. In a school, 300 people share one, and somebody with bad intentions has a thousand. For anything that matters, let people log in.
+
+And an error that says too much. If something breaks, the visitor gets one friendly sentence, and the details go into [the trace](/learn/ai-engineering/tracing), where you can see them and they can’t.
+
+It’s online now. How will you find out what it said to the 400th visitor?
+
+## Your turn
+
+<Try>
+Somebody writes a program that asks your server 2 questions every second for a whole night, 8 hours. How many questions is that? How many get through to the model with a limit of 5 in a minute?
+
+<Answer>
+2 × 3,600 × 8 = **57,600** questions. With the limit at most 5 × 60 × 8 = **2,400** get through. At a cent each that’s 24 dollars and not 576.
+</Answer>
+</Try>
+
+<Try>
+A friend shows you their app. In the page there’s `const key = "…"`, but “nobody knows the address yet”. What do you say?
+
+<Answer>
+The key is **public** as soon as the page is, and addresses get found. Move the call into a small server, put the key into a setting there, and **cancel the old one**, since it has been in the page.
+</Answer>
+</Try>
+
+<Try>
+In `too_many`, the refused questions are written down as well. What does that mean for somebody who keeps on clicking? Would you change it?
+
+<Answer>
+As long as they click more than five times a minute, they **never get through again**. That’s right for a runaway program and hard on an impatient person. If you’d rather be kind, only write down the time when the question is let through.
+</Answer>
+</Try>

@@ -1,31 +1,30 @@
 export const meta = {
   slug: "deep-dream",
   title: "Deep Dream",
-  line: "A photo changed step by step to show more of what a network finds in it.",
-  picture: "Somebody sees a rabbit in a cloud and draws it in, a bit more each time, until everybody can see it.",
-  words: ["deep-dream", "layer", "activation", "gradient-ascent", "hook", "octaves", "jitter", "imagenet"],
-  seo: "How Deep Dream makes a network exaggerate",
-  description:
-    "The loop that makes a network exaggerate what it sees, in under forty lines of PyTorch, and what the result tells you about its training.",
-  question: "What happens when you ask a network to exaggerate?",
+  line: "Changing a photo step by step until a network sees even more of what it thinks it sees.",
+  picture: "Round and round: what do you see, give me more of it, and look again. After fourteen rounds, the layer’s about twice as loud as before.",
+  words: ["gradient-ascent", "octaves", "jitter", "imagenet", "deep-dream"],
+  seo: "Deep Dream in PyTorch: how it works, in 40 lines",
+  description: "Ask a network what it sees in a photo and give it more of that, over and over. A branch becomes two dogs. How the loop works, and why it’s always dogs.",
+  question: "How does Deep Dream work?",
   answer:
-    "You get a picture of its habits. You show it a photo, find out which parts of a layer light up, and change the photo to make them light up more, over and over. Faint likenesses turn into animals, because about 400 of the 1,000 kinds of thing it learned are animals.",
+    "You show a trained network a photo, look at how strongly one layer responds, and change the pixels a little so that it responds more. Repeat that some fifty times, from a small picture to larger ones. Faint likenesses become clear shapes. What turns up depends on the layer and on what the network once learned from.",
   learn: [
-    "write the loop behind Deep Dream in PyTorch",
-    "choose between swirls and creatures by choosing a layer",
-    "use an exaggeration to find out what a network was raised on",
+    "build the loop yourself",
+    "say why the picture starts small",
+    "explain why dogs keep turning up",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "globe", tone: "rose", title: "Deep Dream", kicker: "more of whatever you see" },
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "lilac", title: "Dogs in a branch", kicker: "Deep Dream" },
 };
 
-**Deep Dream** shows you what a network thinks it sees in a photo, by asking for more of it. Pick a layer, find out what lights up, change the pixels a little so that it lights up more, and go round again. After a few dozen rounds, faint likenesses have turned into animals.
+**Deep Dream** is a loop: ask a network what it sees in a photo, change the photo a little so that it sees **more** of it, and ask again.
 
-We gave it a photo of a wolf and told it nothing else.
+You know it from lying in the grass. A cloud looks a bit like a sheep. You look closer, and now it’s got a head. After a minute you can’t **not** see the sheep any more. Your brain does that by itself, and the cloud stays as it is. A network can change the cloud. We gave it a photo of a wolf and told it nothing at all.
 
 <Photos
   label="What went in, and what came out"
@@ -37,11 +36,13 @@ We gave it a photo of a wolf and told it nothing else.
   credit="Neal Herbert, US National Park Service, public domain"
 />
 
-There was never a dog in that branch. The dogs came from the network, and by the end you’ll see why it had so many.
+There was never a dog in that branch. It came out of the network. By the end you’ll know why it had so many of them.
 
-## The loop behind Deep Dream
+## Look, listen, change
 
-For an [adversarial example](/learn/computer-vision/adversarial-examples) you change the pixels to raise the score of one answer. Here you change them to make a whole layer louder, whatever it’s saying. Going uphill like that is called **gradient ascent**.
+You’ve already got the tool for it. With [a hook](/learn/computer-vision/what-a-network-sees) you can hear how loud a layer gets. And you know how a network learns: work out [in which direction](/learn/maths/gradients) the error falls, and take a little step.
+
+Here we do it the other way round, twice over. We don’t change the network but **the picture**, and we go uphill, which is called <Term id="gradient-ascent">gradient ascent</Term>.
 
 ```python file=dream.py mark=14-16
 import torch
@@ -63,11 +64,15 @@ def more(picture):
     return (picture + push).clamp(0, 1), loud.item()
 ```
 
-The hook at the top keeps what the layer gave out. The lit lines measure how loud that was, ask for the slope of the loudness at every pixel, and scale it to a fixed size. With 0.022, a number moves by about 6 steps in 255 each round, on average.
+What’s loud already gets more of the push than what’s quiet. (That’s what the square’s for, in the marked lines.) So it doesn’t get a bit of everything. It gets more and more of its **first impression**, which is quite human, really.
 
-The square matters. It means a part that’s already loud gets more of the push than one that’s quiet. So the network doesn’t get a bit of everything. It gets more of its first impression, and each round makes that impression stronger.
+## Two tricks
 
-Do that on its own and you get fine speckle, because tiny changes are the quickest way to please a network. Two tricks turn speckle into creatures. Start with a small picture and work up through bigger sizes, called **octaves**, so that the big shapes come first. And before each step, slide the picture a few pixels in a random direction, called **jitter**, so that nothing survives if it only works in one exact place.
+If you only do that, all you get is fine noise. A network’s easily pleased, with tiny changes that no one can make sense of. To get animals out of it, you need two tricks.
+
+**Start small.** In a picture that’s 150 pixels wide, there’s only room for large shapes. Then make it bigger and go on, so that details come on top. These sizes are called <Term id="octaves">octaves</Term>, as in music.
+
+**Wobble.** Before each step, slide the picture a few pixels to one side, a different one each time. What only works in one exact spot is wiped out, and what’s left is something solid. The word for it is <Term id="jitter">jitter</Term>.
 
 ```python file=sleep.py after=dream.py mark=8-9,13-14
 photo = Image.open("deep-dream-wolf.webp").convert("RGB")
@@ -101,11 +106,13 @@ F.to_pil_image((small + extra)[0]).save("dream.png")
 420 pixels, step 14: 1.5
 ```
 
-That’s under half a minute on a laptop, and at every size the layer ends up about twice as loud as it started, or more. [The wolf](/lessons/deep-dream-wolf.webp) is there to practise on, and any photo of yours will do.
+It takes less than half a minute on a laptop. ([Here’s the wolf](/lessons/deep-dream-wolf.webp) to practise with. Any photo of your own works, and clouds are especially nice.)
 
-## The layer you pick decides what appears
+<Drawing name="sizes" />
 
-Early layers know lines and texture, and later ones know [parts of things](/learn/computer-vision/what-a-network-sees). So the layer you choose decides what the dream is made of. Put `inception3b` where the code says `inception4c`, and you get ripples and round eyes. The network you choose matters just as much.
+## What appears is up to you
+
+Early layers know lines, and later ones know [parts of things](/learn/computer-vision/what-a-network-sees). If you write `inception3b` in place of `inception4c`, you get waves and round eyes. And with another network, something else entirely:
 
 <Photos
   label="The same picture, two more ways"
@@ -117,14 +124,58 @@ Early layers know lines and texture, and later ones know [parts of things](/lear
   credit="Photo: Neal Herbert, US National Park Service, public domain. Second network: MIT Places project, Bolei Zhou and others, CC BY"
 />
 
-Now you can work out where the dogs came from. The first network learned from ImageNet, which has 1,000 kinds of thing in it, and 118 of them are breeds of dog. To tell a beagle from a basset it had to get very good at ears, noses and fur, so that’s what it finds. The network from MIT was never asked to name a dog. Bridges, arches, palaces and pagodas are all on its list.
+The second one never learned any animals. It learned to tell 365 kinds of **places** apart, and so it sees palaces.
 
-People often call this creative. The network can only offer what it has already learned to look for. Give it a bent branch and it hands you the nearest thing it knows, and with the same settings it hands you the same one every time. Train one on nothing but birds, show it clouds, and you should expect feathers and beaks. It takes so little to set it off because it has no way of saying “that’s only a branch”.
+And that explains the dogs. The first network learned from <Term id="imagenet">ImageNet</Term>, with a thousand kinds of thing in it.
 
-## Use the loop to catch a bad habit
+<Drawing name="dogs" />
 
-You won’t find dreams in many products, but the loop is a working tool. People who study models use it to find out what one part of a network responds to, and it’s how the drawings of scales and fur in [what a network sees](/learn/computer-vision/what-a-network-sees) were made.
+To tell a beagle from a basset, it had to get terribly good at ears, noses and fur. So when it’s given a branch, that’s what it finds.
 
-It’s also a cheap way to find a clue your model shouldn’t be using. Run the loop towards one answer and look at what comes out. The team at Google who came up with Deep Dream tried it with “dumbbell”. They got dumbbells, and every one had an arm attached, so to that network the arm was part of the thing. If your “faulty part” comes with a thumb in the corner, you’ve learned something about your photos, and it cost you half a minute.
+People like to call that creative. But it can only give back what it’s learned to look for. With the same settings, you get the same dream every time. Train one only on birds and show it clouds, and you’d get feathers.
 
-You can choose the layer and the network, and after that the picture goes where it likes. There’s no way here to say “like that painting”. For that you’d need to measure how close two pictures are in the way they’re painted, whatever they happen to show.
+## What’s it good for?
+
+You’ll hardly find dreams like these in a product. But the loop itself is a tool that people use to look inside networks.
+
+The people who came up with it asked a network for a **dumbbell**. They got dumbbells, and on every single one there was an arm. In all the photos somebody had been holding it. To the network, the arm was part of the dumbbell.
+
+That’s a cheap way to find a [short cut](/learn/computer-vision/what-a-network-sees). If your “faulty part” comes out with a thumb in the corner, you’ve learned something about your photos.
+
+## Where it goes wrong
+
+Only noise. The steps are too big, or it has no jitter. Or you’ve started with the large picture straight away.
+
+It turns grey or garish. The pixels have run out of their range. Cut them off after every step, or you’ll get numbers no screen can show.
+
+The hook’s still there. If you call the program twice in a notebook, the layer gets two hooks. Remove the old one first.
+
+And you read too much into it. A dream shows what a network **can** see, not what it sees in ordinary photos.
+
+You can choose the layer and the network, and then the picture goes wherever it likes. What you can’t say here is: “like that painting there”. For that you’d have to be able to measure how much two pictures are alike in the way they’re painted.
+
+## Your turn
+
+<Try>
+What would you expect if you let a network dream that’s only ever learned handwritten digits, and you gave it the photo of the wolf?
+
+<Answer>
+**Strokes and loops**, perhaps little 3s and 8s in the fur. It doesn’t know anything else. It couldn’t come up with an animal in a hundred years.
+</Answer>
+</Try>
+
+<Try>
+What’s the difference between training a network and dreaming, if you only look at what’s changed and in which direction?
+
+<Answer>
+In training, the **weights** are changed, and the error goes **down**. In dreaming, the weights stay as they are. The **pixels** change, and a layer gets **louder**. The calculation in between is the same.
+</Answer>
+</Try>
+
+<Try>
+You run it for 14 steps at 420 pixels straight away and leave out the small sizes. What’s missing in the picture?
+
+<Answer>
+The **large shapes**. The windows of the network always see a patch of the same number of pixels. In the large picture that’s only a small bit of the wolf, so you get lots of tiny eyes and noses, and no second head.
+</Answer>
+</Try>

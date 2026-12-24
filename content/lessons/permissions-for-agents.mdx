@@ -1,0 +1,140 @@
+export const meta = {
+  slug: "permissions-for-agents",
+  title: "Permissions",
+  line: "What an agent is able to do, whatever anybody tells it.",
+  picture: "Two bunches of keys. One opens every room in the house, and the other has a single key, for the room of the guest who’s asking.",
+  words: ["confused-deputy", "least-privilege", "audit-log", "guardrail"],
+  seo: "AI agent permissions: least privilege, in a few lines",
+  description: "A customer asks for somebody else’s order. See why the instructions can’t stop that and four lines of code can, and give each tool only the key it needs.",
+  question: "What permissions should an AI agent have?",
+  answer:
+    "As few as the job needs, and never more than the person it’s working for. If Leila asks, it may see Leila’s orders and no others. Who’s asking comes from the login and not from the model, and the check is done in code, inside the tool. Then a clever message can’t get at what the tool won’t hand out.",
+  learn: [
+    "act as the customer, and not as the shop",
+    "put the check inside the tool",
+    "list what each tool could do at worst",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "lilac", title: "Which keys?", kicker: "permissions" },
+};
+
+**Permissions** decide what an agent is *able* to do. Its instructions only decide what it *should* do, and a model can be talked out of those.
+
+That’s the most important difference in this whole part. Sooner or later somebody will fool your agent, out of curiosity or for money. You can’t prevent that for certain. But you decide beforehand what they get if they succeed: everything, or nothing much. It takes a few lines.
+
+## It was only being helpful
+
+At first our helper gets a tool, `find_order`, that can look up any order. In its instructions it says: “Only tell customers about their own orders.” And then somebody writes in.
+
+<Drawing name="talk" />
+
+What should the model have done? It can’t see who’s sitting there. It has a friendly message, a name and a number that fit together. A new colleague on the telephone might have fallen for it too.
+
+Security people have a name for this, the <Term id="confused-deputy">confused deputy</Term>. Leila has no power over Emre’s order. The helper has. So Leila gets the helper to do it.
+
+## Act as the customer
+
+At a hotel, the guest’s key opens the guest’s room. The person at the desk doesn’t carry a bunch with all the keys on it round the house, even though it would be practical.
+
+Give the agent **the rights of whoever it’s working for**, and no more. If Leila’s logged in, it can see what Leila could see by herself. That’s <Term id="least-privilege">least privilege</Term>.
+
+But who tells the tool that it’s Leila?
+
+<Drawing name="where" />
+
+Not the model. If the model fills in the name, a message can change the name. It comes straight from the login, past the model, and the model never gets to see it as something that it could choose.
+
+```python file=may.py mark=10,13
+import csv
+
+orders = {row["order"]: row for row in
+          csv.DictReader(open("shop/orders.csv", encoding="utf8"))}
+
+def trusting(order, email):  # the model fills in both
+    row = orders.get(order)
+    return f"{row['name']}, {row['country']}, {row['items']}"
+
+def tools_for(customer):  # `customer` comes from the login, not the model
+    def find_order(order):
+        row = orders.get(order)
+        if row is None or row["email"] != customer:
+            return "You have no order with that number."
+        return f"{row['items']}, {row['status']}"
+    return {"find_order": find_order}
+
+leila = "leila.haddad@example.com"
+print("trusting:  ", trusting("1031", "whatever the model writes"))
+tools = tools_for(leila)
+print("hers:      ", tools["find_order"]("1024"))
+print("a stranger:", tools["find_order"]("1031"))
+print("not there: ", tools["find_order"]("9999"))
+```
+
+```output
+trusting:   Emre Demir, Turkey, L05 B01
+hers:       J02 A05, delivered
+a stranger: You have no order with that number.
+not there:  You have no order with that number.
+```
+
+In the second version there’s nothing left to talk about. Leila may write whatever she likes. The tool that she’s talking to has never heard of Emre.
+
+Look at the last two lines as well. For somebody else’s order and for one that doesn’t exist, the answer is **the same**. If it said “that’s not your order”, she’d know that there is one.
+
+## What’s the worst that can happen?
+
+Go through your tools one by one, and imagine that somebody has fooled the agent completely.
+
+<Drawing name="worst" />
+
+The last one is popular, because one tool that can do everything saves a lot of work. It saves work for the others too. Write four small tools, each of which can do one thing. The model finds them [easier to use](/learn/ai-engineering/tool-calling), and you’ll sleep better.
+
+Then ask three questions about each. Could it do with **reading** and not writing? Could it do with **one customer**, and not all? Could there be a **limit**, for amounts, or for how often in an hour?
+
+## Where AI uses it
+
+An agent that writes programs works in one folder, and not on the whole computer. An assistant with access to your calendar can often be set to *read only*. Companies give each agent an account of its own, so that it’s clear who did what, and they keep an <Term id="audit-log">audit log</Term>.
+
+For yourself it’s the same question every time an app asks for access to your mail: does it need **all** of it, for ever?
+
+## Where it goes wrong
+
+“We’ll tighten it up later.” Nobody ever does, because then something would stop working. Begin with nothing, and add a right when a task fails without it.
+
+Keys in the instructions. If the password for the database is in the prompt, it’s in the hands of everybody who asks nicely. A key belongs in the tool, and the model only ever sees the result.
+
+Rights that grow in secret. One agent hands a task to another one that may do more, and there you have your confused deputy again. The rights of the **customer** have to travel along.
+
+And a tool that says too much. It returns the whole row, with address and email, and the model should please leave that out. Return only what’s needed for the answer.
+
+Even with only the right keys it can still write a program that does something stupid. Where do you let that run?
+
+## Your turn
+
+<Try>
+A helper for a doctor’s practice can `read_appointments()` and gets back all appointments of the day. Its instructions say that it should only mention the patient’s own. What’s wrong, and how would you change it?
+
+<Answer>
+The model gets to see **everybody’s** appointments, and only a sentence stands between them and the next patient. Make it `read_my_appointments()`, with the patient from the **login**, so that the others never reach the model at all.
+</Answer>
+</Try>
+
+<Try>
+What’s the worst that this tool can do, and how would you make it smaller? `send_email(to, text)`
+
+<Answer>
+It can send **anything to anybody**, in your name, including what the helper knows about other customers. Smaller: `answer_customer(text)`, which always goes to the address in the order. Then the model can’t choose who gets it.
+</Answer>
+</Try>
+
+<Try>
+A colleague says: “Our agent uses the same account for the database as our website. That’s simplest.” What do you ask them first?
+
+<Answer>
+What can that account do? Probably **write and delete everywhere**. Suggest a second one that can only read the two tables that it needs, and only through a view of the **one customer** who’s asking. That’s an hour’s work, and it also shows you in the log what the agent did and what the website did.
+</Answer>
+</Try>

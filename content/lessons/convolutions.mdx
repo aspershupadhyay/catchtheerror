@@ -1,33 +1,42 @@
 export const meta = {
   slug: "convolutions",
   title: "Convolutions",
-  line: "A small window that slides over a picture and marks where it finds one pattern.",
-  picture: "A small window slides across a photo of a house. On the right are the upright edges it found, and nothing else.",
-  words: ["convolution", "feature-map", "filter", "dot-product", "edge", "max-pooling", "epoch"],
-  seo: "How convolutions find patterns in a picture",
-  description:
-    "One small window of weights, slid over a whole picture. Try four of them on a real digit, then move the digit and see which network still reads it.",
-  question: "How can a network find the same thing anywhere in a picture?",
+  line: "Small windows that a network slides over a picture, and whose numbers it learns by itself.",
+  picture: "The same digits moved down. A flat network drops from 95 to 13 of 100. One made of sliding windows stays at 97.",
+  words: ["feature-map", "filter", "receptive-field", "max-pooling", "epoch", "convolution"],
+  seo: "Convolutional neural networks (CNNs) explained",
+  description: "A flat network that’s lost when a digit moves four pixels, against one made of sliding windows with a quarter of the weights: 13 against 97 of 100.",
+  question: "What is a convolution in a neural network?",
   answer:
-    "You don’t learn each pixel on its own. You learn a small window of weights that looks for one thing, such as an edge, and slide it over the whole picture. The next layer looks for patterns in what the first one found, and so on, until the pattern is a cat, wherever it’s sitting.",
+    "A small window of weights slides over the picture and says at each place how well the patch underneath matches. The same few weights are used everywhere, so a pattern is found wherever it is. The network learns what to look for, and layer upon layer builds bigger patterns out of small ones.",
   learn: [
-    "work out what a window of weights is looking for",
-    "say why a convolution needs so few weights",
-    "explain what happens when the thing in the picture moves",
+    "say what a filter learns and why it’s used everywhere",
+    "count how many weights that saves",
+    "see what a neuron deep down can see",
   ],
-  template: "idea",
-  minutes: 4,
-  level: "Starter",
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "rings", tone: "sage", title: "Convolutions", kicker: "one small window, everywhere" },
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "sky", title: "Wherever it is", kicker: "convolutions" },
 };
 
-Slide a small square of weights over a picture and, at each stop, write down how well the patch under it matches. That’s a **convolution**, and it finds the same little pattern wherever it happens to be. A network built from them still knows a 7 when the 7 has moved, and it gets by on far fewer weights.
+**A convolution** is a small window that slides over a picture and says at each place how well what’s underneath fits. In a network, the numbers in the window are **learned**.
 
-## Slide one small window over the whole picture
+You’ve built [such a window by hand](/learn/computer-vision/edges-and-filters), with −1, 0 and 1, and it drew the outline of a cup. And you’ve seen [a network](/learn/computer-vision/first-image-classifier) that’s lost if a digit is four pixels too low, because it learned something separately for every place. Put the two together, and you get what computer vision has been built on for more than ten years.
 
-Take nine weights in a square. Lay them on one corner of the picture, multiply each weight by the pixel under it, and add it all up. That’s one number. Move along by one pixel and do it again. The answers make a picture of their own, called a **feature map**, which shows where the pattern was found.
+## One stencil for the whole page
+
+If you want to find every *a* on a page, you don’t need a different stencil for every spot on the paper. You take one, and slide it along the lines.
+
+The flat network didn’t know that. It had its own weights for every place. The new one has a few small windows and uses **the same** ones everywhere. So if it’s learned once what a loop looks like, it finds it at the top, at the bottom and at the side.
+
+<Drawing name="share" />
+
+It has a quarter of the weights, and it’s better. That isn’t a contradiction. It doesn’t have to learn the same thing again 500 times.
+
+## Slide it
 
 <Convolve
   label="A real 7, and four things to look for"
@@ -41,9 +50,9 @@ Take nine weights in a square. Lay them on one corner of the picture, multiply e
   caption="We wrote the first two by hand. The last two are from the network further down, which started with random weights. Nobody told it to look for edges. No. 2 wants ink on its right, and no. 15 wants ink above and bare paper below. The 7 is from MNIST, by LeCun, Cortes and Burges."
 />
 
-The square of weights is called a **filter**, or a **kernel**. Each answer is a [dot product](/learn/maths/dot-products) between the filter and one patch of the picture: the more the patch looks like what the filter wants, the higher it comes out.
+Each window makes a new picture that says where it found something, a <Term id="feature-map">feature map</Term>. The window itself is called a <Term id="filter">filter</Term>. The number at each place is [a dot product](/learn/maths/dot-products): the better the patch fits, the greater it is.
 
-It’s short enough to write yourself. The picture here is a thick upright stroke, and the filter looks for ink on the right and none on the left.
+Nobody wrote the last two. They began as pure chance, and the training made them into something. One wants ink on the right and the other ink above and paper below. When people first looked into networks like these, they found edges. Nobody had told them about edges.
 
 ```python file=slide.py mark=11-12
 import torch
@@ -73,31 +82,25 @@ print("the same as PyTorch’s:", torch.equal(found, same))
 the same as PyTorch’s: True
 ```
 
-It reaches 3 where the ink starts, falls to −3 where the ink stops, and gives 0 where nothing changes. The two lit lines do all of it: cut out a patch, multiply, add.
+That’s a thick upright stroke. Where the ink begins there’s a 3, and where it stops a −3. PyTorch’s `conv2d` does exactly the same, only much quicker.
 
-Slide the same filter over a photo of a plain white wall and you get zeros everywhere. Bright on the left counts against, bright on the right counts for, and the two cancel. A black wall gives the same zeros. A filter like this only answers to change, and a change from dark to light is what an edge is.
+## Layer upon layer
 
-## Stack layers to find bigger patterns
+An edge isn’t a 7 yet. But the feature maps are pictures, too. So the next layer slides **its** windows over those.
 
-One edge isn’t a cat. But a feature map is a picture too, so a second layer can slide its own windows over the first layer’s maps. Each of its filters looks at the same spot on all 16 maps at once, so it can ask for an upright edge on one and a flat edge on another, and that’s a corner. A third layer finds shapes made of corners.
+<Drawing name="field" />
 
-<Blocks
-  label="The network we’ll train"
-  open={1}
-  parts={[
-    { name: "The digit, 28 × 28", note: "One number for each pixel, with a margin of blank paper added round the edge, called padding, so the windows can hang over it." },
-    { name: "16 filters, each sees 5 × 5 pixels", note: "Edges and bits of stroke. 416 weights, used at every stop. They move two pixels at a time, a stride of 2, to save work.", key: true },
-    { name: "32 filters, each sees 9 × 9", note: "Their windows are 3 × 3, but each place in the map below already stands for a patch of the picture. They can find a corner, or a stroke that bends." },
-    { name: "64 filters, each sees 17 × 17", note: "Nearly a whole digit. These can look for a loop, or a bar with a leg under it." },
-    { name: "Keep each filter’s best score", note: "Not where it was, only how strong. This is the step that lets a digit move about. It’s called max pooling." },
-    { name: "Ten scores", note: "An ordinary layer: 64 numbers in, a score for each digit out." },
-  ]}
-  caption="Tap a part. Each layer’s window covers more of the original picture than the one before. A network for photos goes on like this for dozens of layers, until its windows cover the whole picture."
-/>
+The first layer sees 5 × 5 pixels at a time and finds bits of strokes. A window in the second layer looks at a few places in the maps before it, and behind each of those there’s a patch of the picture. So it sees 9 × 9: two strokes that meet, a corner. In the third it’s 17 × 17, nearly a whole digit.
 
-## Test it on digits that have moved
+How much of the picture a neuron can see is called its <Term id="receptive-field">receptive field</Term>. Big networks for photos do this dozens of times, until the last ones see everything.
 
-[Our first classifier](/learn/computer-vision/first-image-classifier) was lost when a digit slid a few pixels, because each of its weights belonged to one place. Here is that network beside one made of windows. Both get one **epoch**, a single lap through 60,000 digits, and then we push the test digits down.
+## Forget where it was
+
+At the end there are 64 maps. Each says where something was found. But for the question “Is it a 7?”, it doesn’t matter where it is. So of every map we keep only the **greatest** number and throw away the place. That’s <Term id="max-pooling">max pooling</Term>. “Is there a loop anywhere?” is all that it still knows, and how clear it was.
+
+That’s the step that lets the digits move.
+
+## The race
 
 ```python file=nets.py mark=18-22
 import torch
@@ -149,38 +152,58 @@ flat: 101,770 weights, 95% right, 13% when moved down 4 pixels
 windows: 24,202 weights, 97% right, 97% when moved down 4 pixels
 ```
 
-<LineChart
-  label="Digits right, as they slide down the page"
-  series={[
-    { name: "windows", data: [[0, 97.1], [1, 96.5], [2, 95.4], [3, 95.9], [4, 96.6]] },
-    { name: "flat", data: [[0, 95.3], [1, 90.9], [2, 68.3], [3, 34.8], [4, 12.6]] },
-  ]}
-  x="pixels moved down"
-  y="% right"
-  digits={0}
-  from={0}
-  to={100}
-  caption="Neither network ever trained on a digit that was out of place. We ran both on all 10,000 test digits."
-/>
+After a single <Term id="epoch">round</Term> through the 60,000 digits, the one with the windows is ahead. And with the digits moved by four pixels, it’s **97 against 13**. It never saw a digit in the wrong place, not once.
 
-The one made of windows has a quarter of the weights and holds up. It learned to look for a stroke once, with a few weights, and used those same weights at every stop. So it found the same strokes in the new place, and the last step, **max pooling**, kept each filter’s best score and threw the place away.
+(Don’t take it for more than it is. We trained it again from other random beginnings, and with moved digits it got between 89 and 97. Its windows take steps of two, so it isn’t quite the same for every place. Even with big networks, one pixel can sometimes change the answer.)
 
-It would be easy to conclude that a network like this doesn’t care where things are. It cares less. We trained ours again from other random starts, and the score on moved digits came out anywhere from 89% to 97%. Its first two layers move their windows two pixels at a time to save work, so a digit that slides by one lands under them differently. Big photo networks have the same trouble, and moving a photo by a single pixel can change the answer.
+## What it doesn’t help with
 
-## Score it on awkward copies of your test pictures
+<Drawing name="awkward" />
 
-Sliding a window copes with things that move. It does nothing for things that turn, dim or swap colours. So before a model meets real cameras, make some awkward copies of your test pictures and score each lot. Here’s ours on three:
+The window slides. It doesn’t turn. A 7 lying on its side is something new to it. And if light and dark are swapped, it’s only guessing.
 
-<DataTable
-  cols={["The same test digits", "Right"]}
-  rows={[
-    ["Half as dark", "97%"],
-    ["Turned by 45 degrees", "36%"],
-    ["Pale ink on dark paper", "10%"],
-  ]}
-  caption="We ran this on the network above. 10% is what guessing gets."
-/>
+So before your network meets the real world, make such awkward copies of your test pictures and see what it does. If a number’s bad, put pictures like that into the **training**. That’s called *augmentation*, and you’ll use it [on photos of leaves](/learn/computer-vision/fine-tuning-images).
 
-Each bad number tells you which pictures to add to the training set. It’s better to hear it from your own test than from whoever is using the model.
+## Where it’s used
 
-There’s one more thing this network shares with the last one: the training loop. Batch, loss, gradients, step. You’ve now written the same dozen lines for two very different networks, and each time was another chance to leave one out.
+Everywhere that something needs to be found in a picture: in your phone’s camera, in cars, in the doctor’s X-rays. The same trick also works on sound, where the window slides along time.
+
+For the biggest models, [another kind](/learn/computer-vision/vision-transformers) has taken over by now. On small devices and with few pictures, windows are still the best you can get.
+
+## Where it goes wrong
+
+“Expected 4 dimensions.” `conv2d` always wants a pile of pictures, with the colours at the front: how many, colours, height, width. For one grey picture, that’s 1 × 1 × 28 × 28.
+
+The sizes don’t fit. With each layer the maps get smaller, and at the end the number for the last layer isn’t right. Print the `shape` after every step, once.
+
+The place **does** matter. For “Is there a cat?”, throwing it away is right. For “Is the cat to the left of the dog?” it’s wrong.
+
+And you take a network that’s too big. 24,000 weights are enough for digits. With 24 million it’ll learn the 60,000 pictures by heart.
+
+Digits are small, grey and tidy. What happens with real things in colour?
+
+## Your turn
+
+<Try>
+A layer has 16 windows of 5 × 5 and looks at a grey picture. How many weights does it have? (One more for each window, the bias.) How many would it be if the picture was twice as wide?
+
+<Answer>
+5 × 5 × 16 + 16 = **416**. With a wider picture: **the same**. The window doesn’t get any bigger, it only slides further.
+</Answer>
+</Try>
+
+<Try>
+A flat layer goes from a colour photo of 224 × 224 to 1,000 neurons. How many weights is that, roughly? And 64 windows of 3 × 3 on the same photo?
+
+<Answer>
+224 × 224 × 3 = 150,528 numbers, times 1,000: **150 million**. The windows: 3 × 3 × 3 × 64 + 64 = **1,792**. That’s why nobody makes flat networks for photos.
+</Answer>
+</Try>
+
+<Try>
+Your camera hangs above a conveyor belt and looks for scratches. Sometimes the parts lie crosswise, and then it misses them.
+
+<Answer>
+Turn the training pictures at random as well, so that it sees scratches **in all directions**. Sliding by itself doesn’t help with turning. Or see to it that the parts always lie the same way. A bit of metal on the belt is often cheaper than a better network.
+</Answer>
+</Try>

@@ -1,356 +1,150 @@
 export const meta = {
   slug: "project-ship-it",
-  title: "Project: ship a model",
-  line: "A model leaves your laptop and starts answering real people.",
-  picture: "The ship leaves with one crate on board. On the far side, people are waiting for what’s in it.",
-  words: ["shipping", "api", "monitoring", "image", "kubernetes", "service", "canary-release", "rollback"],
-  seo: "Project: put a model online and keep it running",
-  description:
-    "Take a small model from a folder on a laptop to a running service: tested, packed, released in steps, swapped for a better one, and taken back.",
-  question: "Can you put a model online and keep it there?",
+  title: "Project: ship it",
+  line: "Bringing the bread model to forty shops, changing it while they use it, and taking it back.",
+  picture: "Four hundred questions in 40 seconds. At first version 1 answers all of them, then both, and in the end only version 2. Not one question is lost.",
+  words: ["canary-release", "rollback", "rolling-update", "health-check"],
+  seo: "MLOps project: ship a model and swap it live",
+  description: "Pack the bread model, start three copies, and swap in a new version while questions keep coming. 400 asked, 400 answered. Then take it back in ten seconds.",
+  question: "How do you put a machine learning model into production, end to end?",
   answer:
-    "Yes, in six steps: give every model the same shape, put it behind an API with a few tests, pack it in an image, run three copies, let the next version in beside them for a few people, then move everyone over. Before any of it matters, check that you can go back.",
+    "Pack the model and its API into an image with its own name. Start several copies that say when they’re ready. Swap new copies in one at a time, so that nobody notices. Keep the old version, so that going back takes seconds. And from the first day, write down what it said and what really happened.",
   learn: [
-    "put a model online with a way forward and a way back",
-    "replace it with a better one while people are using it",
-    "do the same with a model and a list of your own",
+    "put all the pieces together once",
+    "swap a model while people are using it",
+    "go through the list before you say “it’s live”",
   ],
   template: "build",
-  minutes: 6,
-  level: "Intermediate",
+  minutes: 10,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "page", tone: "butter", title: "Ship it", kicker: "off the laptop, for good" },
+  updated: "2026-12-24",
+  cover: { art: "globe", tone: "butter", title: "It’s live", kicker: "project: ship it" },
 };
 
-**Shipping** a model means putting it where other people can use it, and being able to change it afterwards without them noticing. By the end of this page a small model that writes names will be answering questions from three copies on a cluster. You’ll have swapped it for a better one while people were asking, and you’ll have taken it back.
+**Shipping** a model means that other people rely on it from now on, and that you can still change it without their noticing.
 
-## The whole path, from file to service
+It’s the last time that we visit the bakery. There’s [a folder](/learn/mlops/project-pipeline) from which anybody can make the model, and there’s [an address](/learn/mlops/model-behind-an-api) at which it answers. Now it goes to all forty shops. And while they’re busy asking, we change the model, because the one from December knows more than the one from September. Nobody’s supposed to notice. You’ll go the whole way once from beginning to end, with everything that you’ve got.
 
-<Blocks
-  label="From a file to a service"
-  parts={[
-    { name: "Two model files", note: "Version 1 counts and version 2 learned. They come in the same shape, so nothing further down can tell them apart." },
-    { name: "One app, three tests", note: "It checks the question, asks the model, and says which version answered." },
-    { name: "Two images", note: "The same app with a different model inside. The model travels with the code, so going back takes both back." },
-    { name: "Three copies of version 1", note: "Kubernetes keeps it at three." },
-    { name: "One copy of version 2", note: "It runs beside the other three and gets one question in four, until you’ve seen enough.", key: true },
-    { name: "Everyone on version 2", note: "One copy at a time, and nobody’s request is lost." },
-    { name: "Counters and a bell", note: "What people type is counted, so you’ll hear when it stops looking like dinosaurs. That’s what brings you back to the top." },
-  ]}
-  loop={{ from: 0, to: 6, says: "the next model" }}
-  open={4}
-  caption="Tap a step to see what it’s for. Each one has a lesson of its own earlier in this part of the course."
-/>
+## The way there
 
-There are two models here, and both learned from the same 1,280 dinosaur names. One counts letters and scores 2.02. The other is a small neural network and scores 1.82, and lower is better. Put the worse one online first. The first release will have problems, and you want them to be about servers. When you then swap in the better model, you’ve also tested the swap.
+<Drawing name="path" />
 
-## Give both models the same shape
+You’ve built every single station. What’s new is that they come one after the other, and that the last one leads back to the first. A model is never finished. It’s only ever **the one at the moment**.
 
-Version 1 is the one that counts, looking back two letters. It needs [dinosaurs.txt](/lessons/dinosaurs.txt) beside it:
+## Pack it
 
-```python file=make.py
-import numpy as np
+The API goes into a box, just like [the little program](/learn/mlops/docker-containers) before it. On your own computer you installed FastAPI by hand. In the box there’s only what’s in the list, so it has to go in there, too:
 
-LETTERS = ".abcdefghijklmnopqrstuvwxyz"
-names = open("dinosaurs.txt").read().split()
-counts = np.ones((27, 27, 27))
-for name in [n for i, n in enumerate(names) if i % 10 != 9]:
-    a = b = 0
-    for letter in name + ".":
-        c = LETTERS.index(letter)
-        counts[a, b, c] += 1
-        a, b = b, c
-
-np.savez("v1.npz", table=counts / counts.sum(-1, keepdims=True))
+```text file=requirements.txt
+numpy==2.5.5
+fastapi[standard]==0.168.4
 ```
 
-Version 2 is the network from the [pipeline project](/learn/mlops/project-pipeline), which left you a file called `model.pt`. Opening that takes PyTorch, and we don’t want a gigabyte of PyTorch on the server for 3,571 numbers. So take the numbers out:
-
-```python file=export.py run=no
-import numpy as np
-import torch
-
-was = torch.load("model.pt")
-now = ["letters", "w1", "b1", "w2", "b2"]
-np.savez("v2.npz", **{n: t.numpy() for n, t in zip(now, was.values())})
-```
-
-Then one class that can use either:
-
-```python file=model.py mark=11-12
-import numpy as np
-
-LETTERS = ".abcdefghijklmnopqrstuvwxyz"
-
-class Names:
-    def __init__(self, path):
-        self.w = dict(np.load(path))
-
-    def chances(self, before):
-        w, x = self.w, [LETTERS.index(c) for c in before]
-        if "table" in w:                      # version 1 counted
-            return w["table"][x[1], x[2]]
-        bent = np.tanh(w["w1"] @ w["letters"][x].ravel() + w["b1"])
-        scores = w["w2"] @ bent + w["b2"]     # version 2 learned
-        e = np.exp(scores - scores.max())
-        return e / e.sum()
-
-    def write(self, start, seed):
-        dice, text = np.random.default_rng(seed), "..." + start
-        while len(text) < 21:
-            pick = dice.choice(27, p=self.chances(text[-3:]))
-            if pick == 0:
-                break
-            text += LETTERS[pick]
-        return text[3:]
-```
-
-Moving numbers from one format to another is a fine way to get them in the wrong order. So score the files you’re about to ship, not the ones you trained:
-
-```python file=score.py loose
-from glob import glob
-import numpy as np
-from model import LETTERS, Names
-
-hidden = open("dinosaurs.txt").read().split()[9::10]
-for path in sorted(glob("v*.npz")):
-    ai, costs = Names(path), []
-    for text in ["..." + name + "." for name in hidden]:
-        for i in range(3, len(text)):
-            chances = ai.chances(text[i - 3:i])
-            costs.append(-np.log(chances[LETTERS.index(text[i])]))
-    some = [ai.write("", seed) for seed in range(3)]
-    print(path, f"{np.mean(costs):.3f}", *some)
-```
-
-```output
-v1.npz 2.020 oka lxcyhkvkn detanodbgqodongoyr
-v2.npz 1.821 omaator luaurus deratopelta
-```
-
-1.821 is what the pipeline gave it, so nothing got lost on the way. The better model is also a tenth of the size, 15 KB against 158.
-
-## Write one app and three tests
-
-This is the whole server. It reads which model to use from a setting called `MODEL`, so one file serves both versions.
-
-```python file=app.py
-import os
-from fastapi import FastAPI
-from prometheus_client import Counter, make_asgi_app
-from pydantic import BaseModel, Field
-from model import Names
-
-version = os.environ.get("MODEL", "v1")
-ai = Names(f"{version}.npz")
-typed = Counter("typed", "Letters people typed", ["letter"])
-
-class Ask(BaseModel):
-    start: str = Field("", max_length=12, pattern="^[a-z]*$")
-    seed: int = Field(0, ge=0)
-
-app = FastAPI()
-app.mount("/metrics", make_asgi_app())
-
-@app.post("/name")
-def name(ask: Ask):
-    for letter in ask.start:
-        typed.labels(letter).inc()
-    return {"name": ai.write(ask.start, ask.seed), "version": version}
-
-@app.get("/health")
-def health():
-    return {"ok": True, "version": version}
-```
-
-The tests check a normal question, a strange one and a bad one, and you run them once for each model.
-
-```python file=test_app.py
-from fastapi.testclient import TestClient
-from app import app, version
-
-ask = TestClient(app).post
-
-def test_it_finishes_a_name():
-    reply = ask("/name", json={"start": "tyr"})
-    assert reply.json()["name"].startswith("tyr")
-    assert reply.json()["version"] == version
-
-def test_letters_nobody_has_seen_together():
-    assert ask("/name", json={"start": "xqzj"}).status_code == 200
-
-def test_it_refuses_what_it_cannot_read():
-    assert ask("/name", json={"start": "T-Rex"}).status_code == 422
-```
-
-```console
-$ MODEL=v1 pytest -q
-3 passed in 1.74s
-$ MODEL=v2 pytest -q
-3 passed in 2.29s
-```
-
-`typed` counts the letters people send, and `/metrics` is where Prometheus reads the counts, as in [Monitoring](/learn/mlops/monitoring-a-model). Follow that lesson to get an alarm when they change. The second test is there because an earlier version of ours fell over on it. Every bug you meet from now on should leave a test like that behind.
-
-## Pack it and put version 1 online
-
-The three marked lines put one model in each image. `requirements.txt` holds numpy, fastapi, uvicorn and prometheus-client, each with its exact version.
-
-```dockerfile file=Dockerfile mark=5-7
+```dockerfile file=Dockerfile
 FROM python:3.14-slim
-WORKDIR /app
+WORKDIR /bakery
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-ARG MODEL
-ENV MODEL=$MODEL
-COPY app.py model.py $MODEL.npz ./
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0"]
+RUN pip install -r requirements.txt
+COPY app.py model.py model.json ./
+USER 1000
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-```yaml file=names.yaml mark=5
-apiVersion: apps/v1
-kind: Deployment
-metadata: {name: names}
-spec:
-  replicas: 3
-  selector: {matchLabels: {app: names, track: main}}
-  template:
-    metadata: {labels: {app: names, track: main}}
-    spec:
-      containers:
-        - name: api
-          image: names:v1
-          resources: {limits: {memory: 128Mi}}
-          lifecycle: {preStop: {sleep: {seconds: 5}}}
-          readinessProbe:
-            httpGet: {path: /health, port: 8000}
-            periodSeconds: 2
----
-apiVersion: v1
-kind: Service
-metadata: {name: names}
-spec:
-  type: NodePort
-  selector: {app: names}
-  ports: [{port: 80, targetPort: 8000, nodePort: 30080}]
-```
+There are two differences. `USER 1000` means that the program isn’t the boss in its own box. If somebody breaks in, they can do less. And the last line starts a server that stays.
 
 ```console
-$ docker build --build-arg MODEL=v1 -t names:v1 .
-$ docker build --build-arg MODEL=v2 -t names:v2 .
-$ kubectl apply -f names.yaml
-deployment.apps/names created
-service/names created
-$ curl -s http://$SERVER:30080/name --json '{"start": "tyr"}'
-{"name":"tyrnhaatsnshvu","version":"v1"}
+$ docker build -t bakery-api:1 .
 ```
 
-It’s online. That’s version 1 answering, and you can tell. `$SERVER` is the address of any machine in your [cluster](/learn/mlops/running-a-cluster). Ours was four containers on one computer, so we copied the images straight in. On rented machines you’d `docker push` them to a registry first.
+## Three copies
 
-## Let version 2 in beside it
+The wish for Kubernetes is [the file that you know](/learn/mlops/kubernetes), with two more lines. ([Here’s all of it](/lessons/bakery/bakery.yaml).)
 
-This is a [canary release](/learn/mlops/automatic-deploys). Copy `names.yaml` to `next.yaml`, leave off the part after the `---`, and change five lines:
-
-```diff file=next.yaml
--metadata: {name: names}
-+metadata: {name: names-next}
- spec:
--  replicas: 3
--  selector: {matchLabels: {app: names, track: main}}
-+  replicas: 1
-+  selector: {matchLabels: {app: names, track: next}}
-   template:
--    metadata: {labels: {app: names, track: main}}
-+    metadata: {labels: {app: names, track: next}}
-     spec:
-       containers:
-         - name: api
--          image: names:v1
-+          image: names:v2
+```yaml
+          lifecycle:  # five more seconds, for the last questions
+            preStop: {sleep: {seconds: 5}}
 ```
 
-Both kinds still carry the label `app: names`, and that’s all the **Service** looks at. (It’s the part of `names.yaml` after the `---`: one address that shares questions out among the copies.) So with three old copies and one new one, about a quarter of the questions should land on version 2. This sends 400 and counts. What it types comes from [animals.txt](/lessons/animals.txt), the names of 90,331 other animals from the Paleobiology Database.
-
-```python file=compare.py run=no
-import random, sys, time
-from collections import defaultdict
-import httpx
-
-address = sys.argv[1]
-starts = [a[:4] for a in open("animals.txt").read().split()]
-random.seed(0)
-took, failed = defaultdict(list), 0
-for start in random.sample(starts, 400):
-    began = time.perf_counter()
-    reply = httpx.post(address + "/name", json={"start": start})
-    if reply.status_code != 200:
-        failed += 1
-        continue
-    version = reply.json()["version"]
-    took[version].append(time.perf_counter() - began)
-for version, times in sorted(took.items()):
-    middle = sorted(times)[len(times) // 2] * 1000
-    print(f"{version}: {len(times)} answers, {middle:.0f} ms")
-print("failed:", failed)
-```
+An old copy that’s told to go stays for five more seconds and finishes what’s still coming in. Without them, a handful of questions fall into the gap between “I’m going” and “I know that you’re going”.
 
 ```console
-$ kubectl apply -f next.yaml
-deployment.apps/names-next created
-$ python compare.py http://$SERVER:30080
-v1: 298 answers, 98 ms
-v2: 102 answers, 105 ms
-failed: 0
+$ kubectl apply -f bakery.yaml
+$ kubectl rollout status deployment/bakery
+deployment "bakery" successfully rolled out
 ```
 
-A hundred answers, no failures, and hardly any slower. (Most of that tenth of a second was our computer being busy.) If one in five had failed, as in [the deploys lesson](/learn/mlops/automatic-deploys), you’d take `next.yaml` away again here, and about one visitor in twenty would have seen an error.
+## Change it in the middle of the day
 
-## Move everyone over, and back again
+Now for the real thing. We asked ten times a second how many loaves to bake, and after four seconds we put `bakery-api:2` into the file and applied it.
 
-Three commands: put everybody on version 2, take the trial copy away, and go back.
+A [rolling update](/learn/mlops/automatic-deploys) brings a new copy, waits until it says that it’s ready, and only then sends an old one away. After 8 seconds the first answer came from version 2. After 14 the last one came from version 1. In between, some shops got the one and some the other.
+
+**400 questions, 400 answers.** Because the [date of the model](/learn/mlops/model-behind-an-api) is in every answer, we could count that afterwards.
+
+(With forty real shops we wouldn’t have swapped them all at once. First [two of the forty](/learn/mlops/automatic-deploys), then a day of waiting.)
+
+## Take it back
 
 ```console
-$ kubectl set image deploy/names api=names:v2
-deployment.apps/names image updated
-$ kubectl delete -f next.yaml
-deployment.apps "names-next" deleted from default namespace
-$ kubectl rollout undo deploy/names
-deployment.apps/names rolled back
+$ kubectl rollout undo deployment/bakery
+deployment.apps/bakery rolled back
 ```
 
-The last line is the rollback, and it’s the one to try before you need it. We did the lot in one go, with a program asking five questions a second all the way through:
+It took less than **10 seconds**, until all three copies were version 1 again. Kubernetes had kept the old wish.
 
-<LineChart
-  label="There and back again"
-  data={[[5, 33], [15, 25], [25, 45], [35, 40], [45, 61], [55, 83], [65, 88], [75, 100], [85, 100], [95, 88], [105, 63], [115, 71], [125, 35], [135, 33], [145, 0], [155, 0], [165, 0]]}
-  x="seconds"
-  y="% answered by version 2"
-  from={0}
-  to={110}
-  digits={0}
-  note={{ at: 75, text: "We tell it to go back" }}
-  caption="970 questions, and every one was answered. Going forward took 58 seconds and going back took 68, on a very busy computer."
-/>
+Practise that before you need it. A button that nobody’s ever pressed usually doesn’t work. And put the file in Git back as well, or else the next `apply` will bring version 2 again, without anybody wanting it.
 
-Practise that on a quiet day. Somebody says “version 2 is broken, go”, and the newest person on the team takes it back while the others keep their hands in their pockets. The first time, it often turns out that they haven’t got permission, or the instructions are for last year’s setup. Write down how long it took, because that’s how long your next bad release will last.
+## What happens when …?
 
-Then you’ll know what to do when it’s real. Say version 2 has been live for a week, and someone reports that it sometimes writes a rude word. You could retrain it without whatever taught it that, or add a list of banned words. Both are good ideas, and both are new changes, made in a hurry, on top of something you know is wrong. Go back to version 1 first, which takes about a minute, and then take your time.
+<Drawing name="ready" />
 
-## Check that it’s really shipped
+That’s the page that you should have before you say “it’s live”. Not “nothing can happen”, but: this can happen, that’s how bad it is, and this is who does what. We didn’t work out these numbers. We **tried them**, on a quiet afternoon.
 
-1. The files you’re shipping have been scored, and the score is the one you expected.
-2. A bad question gets a 422, and the next question is fine.
-3. Every answer says which version gave it.
-4. You killed a copy and it came back.
-5. You released a new version with somebody asking questions, and none were lost.
-6. You went back, and you know how long it takes.
-7. Somebody gets a message when the input stops looking normal.
+## The list
 
-The last one is what makes it stay shipped. From now on people will use it in ways you didn’t think of, the libraries inside it will get old, and what they type will drift away from what it learned.
+Print it out, and go through it.
 
-## Do it again with a list of your own
+**Can I say which version is live**, and make it again from the folder? **Does it refuse questions** that it can’t answer? **Is somebody told** if it leans to one side for a week, and does that person know what to do? **Have I taken it back** once? **Does it still work** without me, if I’m on holiday? **And do they need it at all?** If in the end the sister trusts her own nose more, a good project was a good lesson.
 
-Swap `dinosaurs.txt` for another list with one word on each line, in small letters from a to z: towns, medicines, names for boats. In the pipeline project, run `freeze.py` again to hide some of the new words, and tell the checks what a good list and a good score look like now. Run it, and then take these steps again. Nothing else in this folder needs to change.
+## Make it yours
 
-What you have running is a small model at an address, with three copies answering. You can make it again from nothing with one command. You can put a better one in its place while people are using it, and be back on the old one in about a minute.
+You don’t need forty shops and no cluster. Take the project that you’ve made out of the bakery’s folder. Put it in a box, and start it on a small server for a few euros a month, or on an old laptop at home, with `docker run -d --restart unless-stopped`. Give the address to **one** person who really needs it.
+
+After a week, ask them what annoyed them. You’ll learn more from that than from three more tools. And when somebody asks in an interview whether you’ve ever had a model in production, you say yes, and tell them about the evening when it went wrong.
+
+## Where it goes wrong
+
+Everything’s new at once: a new model, a new server, a new cluster. If it doesn’t work, you don’t know why. Put the **old, simple** model on the new machine first, even if it’s worse. Then change the model.
+
+It’s live, and nobody’s watching. The first week’s the most important one. Put it in your calendar, ten minutes every morning.
+
+And it’s only you who can do it. Write down how, on one page, and let Tom do the next one while you watch and say nothing.
+
+Nina’s on the beach. The phone doesn’t ring.
+
+## Your turn
+
+<Try>
+During the swap, for six seconds both versions answer. Can that be a problem for the bakeries?
+
+<Answer>
+Hardly. Each shop asks **once** in the evening. It would be bad if somebody asked twice and got two different numbers, or if both versions wrote into the same table in different ways. Then they have to get along with each other for that long.
+</Answer>
+</Try>
+
+<Try>
+Version 2 is live and good. After three days you notice that it’s wrong on Sundays. Do you go back, or repair it?
+
+<Answer>
+**Go back first**, since that takes ten seconds. After that you’ve got time to look for the mistake in peace, write a test for Sundays, and bring out version 3. Whoever repairs it live is doing so under pressure, and usually makes a second mistake.
+</Answer>
+</Try>
+
+<Try>
+Draw the five steps for something of your own. What’s “watch” there: what could you compare in the evening with what your model said in the morning?
+
+<Answer>
+For the bus: when it **really** came. For the electricity: what the meter says. If you can’t find anything that you could compare, that’s an important result. Then you’ll never know whether the model’s any good, and you should think twice about shipping it.
+</Answer>
+</Try>

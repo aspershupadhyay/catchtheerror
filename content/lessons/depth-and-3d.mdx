@@ -1,0 +1,171 @@
+export const meta = {
+  slug: "depth-and-3d",
+  title: "Depth",
+  line: "How far away each thing in a picture is, and how a computer can work that out.",
+  picture: "A rock on Mars moves by 110 pixels between the left and the right photo, so it’s 2.9 metres away. The hill doesn’t move at all.",
+  words: ["disparity", "stereo-vision", "monocular-depth", "lidar"],
+  seo: "Depth from two photos: measure rocks on Mars",
+  description: "A rover on Mars takes a left and a right photo. Find the same rock in both, and 25 lines tell you how far away it is. Then see what a model makes of one.",
+  question: "How can a computer see depth in pictures?",
+  answer:
+    "With two cameras side by side, a near thing jumps a long way between the two photos and a distant one hardly moves. Distance is a fixed number divided by that jump. From a single photo a trained network can guess what’s nearer, because it’s seen millions of scenes. It’s good at the order, and bad at metres.",
+  learn: [
+    "work out a distance from two photos",
+    "say why far things are hard to measure",
+    "tell a measurement from a good guess",
+  ],
+  template: "build",
+  minutes: 10,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "globe", tone: "rose", title: "A rock on Mars", kicker: "depth" },
+};
+
+**Depth** is how far away each thing in a picture is. A photo doesn’t show it, since a photo’s flat.
+
+On Mars there’s a rover the size of a car, called Curiosity. Nobody can walk ahead of it and see whether that rock’s two metres away or six. A radio message takes several minutes. So it has to know by itself, and it does it in the same way as you: with two eyes, side by side. We fetched two of its photos, and with them we’ll measure a few rocks on another planet, in 25 lines.
+
+<Photos label="Mars, seen with the left and the right eye" items={[{ src: "/lessons/mars-left.webp", alt: "A plain on Mars, full of sharp stones that the wind has ground. In front they’re large and dark, and at the back there’s a long flat hill", w: 640, h: 640, note: "left" }, { src: "/lessons/mars-right.webp", alt: "Nearly the same picture. The stones in front are further to the left, and the hill’s in the same place", w: 640, h: 640, note: "right" }]} credit="NASA/JPL-Caltech, public domain" />
+
+## Your thumb
+
+Hold up a thumb and look past it at the wall. Close one eye, then the other. The thumb jumps to and fro. Now stretch out your arm: it jumps less.
+
+<Drawing name="eyes" />
+
+The wall doesn’t jump. A thumb right in front of your nose jumps like mad. So **how far something jumps tells you how near it is**. That jump is called <Term id="disparity">disparity</Term>, and measuring with two pictures is <Term id="stereo-vision">stereo vision</Term>. Your head’s been doing it all your life, and you’ve never noticed.
+
+## From pixels to metres
+
+Look for the pointed dark rock at the lower right of the two photos. On the left one it’s at 550, and on the right one at 440. So it’s jumped **110 pixels**.
+
+For metres, we need two more numbers. The rover’s eyes are 42.4 centimetres apart. And something that’s one metre wide and one metre away takes up 762 pixels in our photo. That’s to do with the lens.
+
+If the rock were **one** metre away, it would jump by 762 × 0.424 = 323 pixels. At two metres it would be half of that, and at three a third. So we turn it round:
+
+distance = 323 ÷ jump = 323 ÷ 110 = **2.9 metres**.
+
+That’s all, a single division.
+
+<Drawing name="hero" />
+
+## Finding the same rock again
+
+What’s left is to find the rock on the right photo. You know how: cut out a small patch, slide it along the same row, and see where it [fits best](/learn/computer-vision/edges-and-filters).
+
+```python file=rocks.py mark=20-21,27
+import numpy as np
+from PIL import Image
+
+left, right = [np.array(Image.open(f"mars-{side}.webp").convert("L"), float)
+               for side in ("left", "right")]
+FOCAL = 762       # how strongly the lens enlarges, in pixels
+APART = 0.424     # metres between the two cameras
+
+def patch(photo, x, y, half=10):
+    p = photo[y - half:y + half + 1, x - half:x + half + 1]
+    p = p - p.mean()
+    return p / np.sqrt((p * p).sum())
+
+def shift(x, y):
+    """how far left in the right photo is this spot?"""
+    here = patch(left, x, y)
+    match = [(here * patch(right, x - s, y)).sum() for s in range(x - 10)]
+    return int(np.argmax(match))
+
+for name, x, y in [("standing rock", 550, 494), ("hollow rock", 403, 391),
+                   ("small dark one", 255, 294), ("hill", 62, 78)]:
+    s = shift(x, y)
+    far = f"{FOCAL * APART / s:.1f} m" if s else "too far to say"
+    print(f"{name:15} moved {s:3} pixels: {far}")
+```
+
+```output
+standing rock   moved 110 pixels: 2.9 m
+hollow rock     moved  83 pixels: 3.9 m
+small dark one  moved  51 pixels: 6.3 m
+hill            moved   0 pixels: too far to say
+```
+
+(You’ll need [the left](/lessons/mars-left.webp) and [the right photo](/lessons/mars-right.webp).) Now do that not for four spots, but for all 400,000 of them, and give each distance a colour:
+
+<Photos label="Red is two metres away, yellow about ten, dark blue more than sixty" items={[{ src: "/lessons/mars-depth.webp", alt: "The same plain in colours. At the front it’s red, then orange, yellow, green and finally dark blue at the foot of the hill. Every stone can be made out. The left edge and the sky are grey", w: 640, h: 640 }]} />
+
+Where it’s grey, there was nothing to find. On the left edge, only the left eye can see that bit. And the sky’s the same everywhere, so any patch fits anywhere.
+
+## Why far away is hard
+
+<Drawing name="error" />
+
+If you’re wrong by one pixel at the front, that’s three centimetres. At the back it’s suddenly 162 metres or 323. That’s why the program doesn’t say anything about the hill.
+
+It helps to have the eyes further apart. For mountains, people take two photos from an aeroplane, a few hundred metres apart, and do the same division.
+
+## With one eye?
+
+Close one eye and look around. The world doesn’t go flat. You know how big a cup is, you see what’s in front of what, and that lines run together in the distance.
+
+A network can learn that, too, from millions of photos for which somebody knew the depth. It’s called <Term id="monocular-depth">monocular depth</Term>. We gave a small one the photo of the cup:
+
+<Photos label="Guessed from a single photo. Red is near" items={[{ src: "/lessons/cup.webp", alt: "An espresso cup on a red saucer with a spoon", w: 600, h: 400 }, { src: "/lessons/cup-depth.webp", alt: "The same cup in colours. The rim and the front of the cup are red, the inside is yellow and gets greener towards the bottom, and the saucer goes from yellow to blue", w: 600, h: 400 }]} credit="Photo by Rachel Michetti, public domain" />
+
+It sees that the cup’s hollow. From **one** photo! It’s hard not to be impressed.
+
+But how good is it really? We gave it the left photo from Mars, chose pairs of spots and asked which of the two was nearer. We could check that, because we’d measured it with two eyes.
+
+<Drawing name="guess" />
+
+99.8 out of 100. Wonderful. Then we tried the silliest rule we could think of: “Whatever’s further down in the picture is nearer.” That gets **99.5**. On a plain, it’s simply always true.
+
+So we only took pairs at the same height, where the rule’s no help. There it still got 96. It really can see something. But you only know that once you’ve tried [the simplest thing](/learn/machine-learning/rare-cases) for comparison.
+
+And it can’t say metres. A doll’s house and a real one look the same to it. It guesses the **order**, and two eyes **measure**.
+
+## Other ways
+
+<Term id="lidar">Lidar</Term> sends out flashes of light and times how long they take to come back. That’s exact even at a hundred metres, and works in the dark. Many self-driving cars have it on their roofs, and some phones on their backs.
+
+And if you’ve got a hundred photos of a room, all taken from different places, you can do the thing with the thumb for every pair of them. That gives you a cloud of millions of points, which you can walk around in. Newer ways turn each point into a little coloured blob and move them about until all the photos come out right.
+
+## Where it’s used
+
+In cars and robots, in vacuum cleaners that don’t bump into anything, in phones that blur the background of a portrait. In films, to put a dragon behind a tree. For maps, when a mountain gets its height. And on Mars, every day before the rover moves off.
+
+## Where it goes wrong
+
+Everything looks the same. A white wall, a sky, a lake: there’s no patch that you’d recognise.
+
+It repeats. On a fence, every slat fits every other one. Then it’s out by a whole slat, and very sure.
+
+Glass and mirrors. In a mirror you measure how far away the thing **in the mirror** is, and drive into it.
+
+And the cameras aren’t quite straight. If one’s looking a hair too high, the same rock isn’t in the same row any more. For the coloured picture we had to straighten out up to five pixels first.
+
+So far we’ve asked networks **what** they see. What would it look like if we could see it ourselves?
+
+## Your turn
+
+<Try>
+A stone jumps by 65 pixels. How far away is it? And what about one that jumps twice as far?
+
+<Answer>
+323 ÷ 65 = **5.0 metres**. Twice the jump is half the distance: **2.5 metres**.
+</Answer>
+</Try>
+
+<Try>
+A second rover has its eyes 21.2 centimetres apart, so half as far. What happens to the jumps, and to the mistake at a great distance?
+
+<Answer>
+All jumps are **half** as big. So at the same distance one pixel weighs twice as much, and it measures less exactly. In return, it can see things that are very close with both eyes at once. There, wide-set eyes go cross-eyed.
+</Answer>
+</Try>
+
+<Try>
+Somebody holds a printed photo of a street in front of the camera. What does the network with one eye say, and what do two cameras say?
+
+<Answer>
+The network sees a **street**, with houses that get further and further away. It knows what streets look like. Two cameras see that all the spots jump **equally** far, so it’s a flat thing. That’s how a phone can tell a face from a photo of a face.
+</Answer>
+</Try>

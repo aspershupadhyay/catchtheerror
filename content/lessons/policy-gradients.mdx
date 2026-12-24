@@ -1,35 +1,34 @@
 export const meta = {
   slug: "policy-gradients",
   title: "Policy gradients",
-  line: "Making each choice that beat the average a bit likelier, and the others less likely.",
-  picture: "Five shots at a hoop from five spots. The two that went in get the thick arrows, so take more shots from there.",
-  words: ["policy-gradient", "reward", "local-optimum", "reward-baseline", "advantage", "reinforce", "kl-penalty"],
-  seo: "How policy gradients turn rewards into learning",
-  description:
-    "Reward a small model for one habit with 20 lines of Python, see why each line is there, and watch the score climb while the model gets worse.",
-  question: "How do you nudge a model towards whatever got rewarded?",
+  line: "Making whatever went better than usual more likely, and the rest less so.",
+  picture: "The model gets a point for each “saurus” in a name. In the beginning it writes “megus”, and sixty rounds later nothing but “saurusaurusaurusau”.",
+  words: ["reward-baseline", "advantage", "reinforce", "local-optimum", "kl-penalty", "policy-gradient", "reward"],
+  seo: "Policy gradients and REINFORCE, with a tiny model",
+  description: "One point for each “saurus” in a made-up name, and after two seconds the model writes nothing else. How points become a training step, and what goes wrong.",
+  question: "What is a policy gradient?",
   answer:
-    "Let it write a batch of answers and score them. For each answer that beat the average, do an ordinary training step that makes it likelier. For each one below the average, do the opposite. Repeat, and it drifts towards whatever the scores like, including things you didn’t mean.",
+    "A way of learning from points. The model tries something out, and you score it. If it did better than average, an ordinary training step makes exactly that attempt more likely. If it did worse, the same step’s taken backwards. It works for anything that makes choices with chances, language models included.",
   learn: [
-    "write REINFORCE, the simplest policy gradient, yourself",
-    "say why the average gets taken off every score",
-    "notice when a rising reward means a worse model",
+    "turn a score into a training step",
+    "say why the average’s taken off",
+    "notice when a model’s only getting better at the points",
   ],
   template: "build",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 10,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "decay", tone: "butter", title: "Policy gradients", kicker: "do more of what worked" },
+  updated: "2026-12-24",
+  cover: { art: "bars", tone: "lilac", title: "More of that", kicker: "policy gradients" },
 };
 
-A **policy gradient** turns a score into a training step. The model tries something and you score it. If the score beat the average, you do an ordinary training step that makes that attempt likelier, and if it fell short, you do the same step backwards. It works on anything that makes choices with chances, which includes a language model.
+**A policy gradient** turns points into a training step: whatever went better than usual gets more likely, and whatever went worse gets less so.
 
-Here’s what it can do. Our small model writes dinosaur names one letter at a time. We gave it one point each time the letters “saurus” turned up in a name, and let it practise for two seconds. By then it wrote nothing but *saurusaurusaurusau*.
+Somebody’s playing the guitar in the street with a hat in front of them. In the evening they count the money. Nobody’s told them **which** song was good. But if there was more in it than usual, they’ll play much the same tomorrow, and if there was less, something else. After a year they’ve got a wonderful programme. Our small model does it like that with made-up names. It gets one point for every “saurus” in a name. It took two seconds to learn that, and it got a bit carried away.
 
-## Start with a model that writes names
+## Something that writes names
 
-It’s the small network from [The training loop](/learn/deep-learning/training-loop), which looks back three letters and has 3,571 parameters. It trains on [a list of dinosaur names](/lessons/dinosaurs.txt) in a few seconds.
+We’ll take the small network from [the training loop](/learn/deep-learning/training-loop), which looks at three letters and guesses the next one. In a few seconds it learns from [a list of real dinosaur names](/lessons/dinosaurs.txt) what such names sound like.
 
 ```python file=names.py
 import torch
@@ -58,7 +57,7 @@ for step in range(1500):
     opt.zero_grad(); loss.backward(); opt.step()
 ```
 
-To reward a name we need the chance the network gave it. That’s the chance of its first letter, times the chance of its second, and so on. In logarithms you add them up instead, so the marked line keeps a running total while it writes:
+To reward a name, we need to know how likely it was. That’s the chance of the first letter times the chance of the second one, and so on. With [logarithms](/learn/maths/logarithms) you can add them up instead, and that’s what the marked line does.
 
 ```python file=write.py mark=10
 from names import *
@@ -78,9 +77,9 @@ def write(n):
     return made, chance
 ```
 
-## Reward it for every “saurus”
+## Points become a step
 
-Write a hundred names, score them, nudge, repeat. The two marked lines are the whole method: take the average off each score, then multiply what’s left by the log of the chance.
+Write a hundred names, give them points, push, and start again.
 
 ```python file=treats.py mark=12-13
 from write import *
@@ -109,84 +108,86 @@ for go in range(61):
 60 2.00 saurusaurusaurusau saurusaurusaurusau saurusaurusaurusau
 ```
 
-The judge pays by the saurus and a name can be 18 letters long, so the model packs them in. It wrote a double one by accident, got paid, and did it again. It isn’t even the best cheat there is. Python’s `count` skips overlaps, so *saurusaurusaurusau* scores 2, and *saurussaurussaurus* would get 3. We left it running for over a hundred rounds more and it never found that one. It was stuck on the best thing it had tried, which is called a **local optimum**.
+The two marked lines are the whole method. You take the average off the points, and you multiply what’s left by the logarithm of the chance.
 
-## What each reward does to the model
+<Drawing name="push" />
 
-<Formula
-  tex="\text{loss} = -(\class{k1}{\text{points} - \text{average}}) \times \class{k2}{\ln p(\text{name})}"
-  keys={["How much better than the rest of the batch this name did. It can be negative.", "The log of the chance the network gave to the name it wrote."]}
-/>
+<Formula tex="\class{k1}{(\text{points} - \text{average})} \times \log \class{k2}{p(\text{name})}" keys={["How much better than usual it was.", "How likely it was that the model would write just this name."]} />
 
-Cover up the first part and that’s the [loss](/learn/deep-learning/loss) of ordinary training: make this name likelier. All that’s new is a number in front. A name that beat the average gets a normal training step, as if it had been in the list of real names. A name that fell short gets the same step backwards.
+Cover up the front part, and the rest is quite ordinary training: make this name more likely. The only new thing is the number in front. If it’s positive, that’s an ordinary step. If it’s negative, it’s the same step **backwards**.
 
-<DataTable
-  cols={["Three names it wrote", "Points", "Less the average", "So it gets"]}
-  rows={[
-    ["Megus", "0", "−0.31", "a small push down"],
-    ["Xingoceropelecerat", "0", "−0.31", "a small push down"],
-    ["Pronyosaurus", "1", "+0.69", "a bigger push up"],
-  ]}
-  mark={2}
-  caption="From round 0. Every letter of Pronyosaurus is rewarded, the P as much as the SAURUS. Over many names the P’s luck evens out."
-/>
+The average’s called the <Term id="reward-baseline">baseline</Term>, and what’s left is the <Term id="advantage">advantage</Term>. The recipe’s from 1992 and is called <Term id="reinforce">REINFORCE</Term>.
 
-That last point is the odd part. The score is for the whole name, so every choice in it gets the same push, the bad ones too. It’s like playing a hundred games and winning twelve. Every move in the twelve gets a bit likelier, and every move in the other 88 gets less likely, even the brilliant ones. A good move turns up in a bigger share of the wins than of the losses, so in the end it comes out ahead.
+## Why take the average off?
 
-The average is called the **baseline**, and what’s left once you’ve taken it off is the **advantage**. If every name in a batch scores exactly 1, every advantage is zero and the batch teaches nothing. Leaving the average on is worse. Suppose the judge also gives every name ten points for turning up:
+Suppose the judge is in a good mood and gives everybody ten points on top.
 
-<LineChart
-  label="The same judge, plus ten points for everybody"
-  series={[
-    { name: "average taken off", data: [[0, 0.31], [10, 0.85], [20, 0.95], [30, 1.6], [40, 1.88], [50, 1.98], [60, 2]] },
-    { name: "average left on", data: [[0, 0.31], [10, 0.25], [20, 0.26], [30, 0.15], [40, 0.24], [50, 0.27], [60, 0.33]] },
-  ]}
-  x="rounds"
-  y="saurus in each name"
-  digits={1}
-  from={0}
-  to={2.2}
-  caption="When everything scores between ten and twelve, everything gets pushed up nearly as hard, and the push goes nowhere. We left it for 120 rounds and it had got to 0.62."
-/>
+<Drawing name="baseline" />
 
-This recipe is called **REINFORCE**. Ronald Williams published it in 1992, average and all.
+If you leave the average on, every name gets pushed up, the good ones by 11 and the bad ones by 10. The model runs in all directions at once, and gets nowhere. What it needs to know isn’t whether it was good. It’s whether it was **better than usual**.
 
-## The reward can climb while the model gets worse
+## All of it, even the bad bits
 
-Then we gave the same judge to our small GPT, a transformer that had read 88,331 animal names and been fine-tuned on dinosaurs. It knows a great deal more about names, so it takes longer to go wrong.
+In *pronyosaurus* the P gets a reward as well, though it had nothing to do with it. That’s the odd thing about it: there’s one number for the whole name, and every letter gets it, whether it deserves it or not. The guitarist doesn’t know which of the twenty songs it was, either.
 
-<LineChart
-  label="Points per name, as the small GPT practises"
-  data={[[0, 0.266], [5, 0.719], [10, 0.719], [15, 0.812], [20, 0.906], [25, 0.922], [30, 0.984], [35, 0.984], [40, 1.094], [45, 1.578], [50, 1.797], [55, 1.891], [60, 1.922], [65, 1.938], [70, 1.891], [75, 2], [80, 2]]}
-  x="rounds of 64 names"
-  y="saurus in each name"
-  digits={1}
-  from={0}
-  to={2.6}
-  note={{ at: 40, text: "Here it finds out two will fit" }}
-  caption="From round 20 to round 40 nearly every name has one “saurus” in it, and the score hardly moves. Then a lucky one gets paid twice."
-  credit="Paleobiology Database, CC BY 4.0"
-/>
+It evens itself out, but only over **a great many** tries. A good move turns up more often in games that were won than in those that were lost. That’s enough, and it’s slow. How to do it better is what [the next lesson](/learn/reinforcement-learning/actor-critic) is about.
 
-<DataTable
-  cols={["Round", "What it wrote"]}
-  rows={[
-    ["0", "Yanhua, Coelosaurus, Ksitgiceratops"],
-    ["10", "Corythosaurus, Kimatosaurus, Dalesaurus"],
-    ["20", "Shanasaurus, Linguisaurus, Dysidosaurus"],
-    ["30", "Falsisaurusaurus, Magnasaurus, Sanosaurusaurus"],
-    ["45", "Megasaurussaurus, Stenosaurussaurus"],
-    ["80", "Saurussaurussaus, Rasosaurussaurus"],
-  ]}
-  caption="Around round 20 you’d have said it was going well. Falsisaurusaurus still scores 1, because its two share an S. Megasaurussaurus scores 2."
-/>
+## Two points, and stuck
 
-The score went up from start to finish. Meanwhile, on real dinosaur names it had never seen, its loss went from 1.57 to 3.00, and knowing nothing at all is 3.30.
+*saurusaurusaurusau* has two of them. *saurussaurussaurus* would have three, and would also have fitted. It never found that one, although we left it running for a hundred rounds more. It was sitting on the best thing that it had ever tried, and from there every small change was worse. That’s a <Term id="local-optimum">local optimum</Term>.
 
-A rising reward means the model’s getting better at the reward. For the first twenty rounds that looks like the same thing as getting better, which is what makes this easy to miss. We ran it again and checked as it went, and by round 20 the loss on real names had already gone from 1.57 to 1.70. The reward can’t tell you when the two part company, because it’s the thing being fooled. You need a second measure that nobody’s training on.
+## The points climb, and the model gets worse
 
-So whoever runs one of these keeps three things on the screen: the reward, the number of different answers in a batch, and ten actual answers picked at random. In this run the 64 names were all different until round 45. By round 80 only 39 were. When the variety falls while the reward climbs, stop and read.
+Then we did the same with a larger model, one that knew over 88,000 names of animals.
 
-There are two standard ways to hold it back. One is to stop the model moving too far in a single round, which is what [PPO](/learn/reinforcement-learning/ppo) does. The other is a cost for drifting from the model it started as, called a **KL penalty**, and [learning from human feedback](/learn/llms/learning-from-human-feedback) depends on it.
+After 20 rounds it wrote *Shanasaurus*, *Linguisaurus* and *Dysidosaurus*. Lovely! You’d have been pleased, and stopped looking. After 45 rounds it was *Megasaurussaurus*.
 
-A policy gradient has to wait for the end. It can’t say anything about the P until the whole name is written and scored, and then it can only spread one score over every letter. In a game of hundreds of moves, that’s very little to go on for each one.
+<Drawing name="fooled" />
+
+The points went up the whole time. Meanwhile it had forgotten what real names look like. **If the reward goes up, the model’s getting better at the reward.** Whether it’s getting better at what you want is a different question, and the reward can’t answer it.
+
+So look at three things while it’s running: the points, **how many different** answers there are, and ten real ones picked at random. If the points go up and the variety goes down, stop, and read.
+
+And it helps to hold it back a bit. You can stop it from moving too far in a single round, which is what [PPO](/learn/reinforcement-learning/ppo) does. Or you make it cost something to move away from what it was at the beginning. That’s a <Term id="kl-penalty">KL penalty</Term>.
+
+## Where it’s used
+
+In all the big language models. After reading, they get points for good answers: from people, from [a model that’s learned what people like](/learn/llms/learning-from-human-feedback), or for a sum that comes out right. Each time it’s this step: better than average, a bit more of that.
+
+And with robots. An angle can be anything between 0 and 360 degrees, and for that you can’t keep [a number for each step](/learn/reinforcement-learning/q-learning). But you can shift a chance.
+
+## Where it goes wrong
+
+Nothing happens. All the names in the batch have the same number of points, and the advantage is 0 everywhere. If nobody ever gets a point, there’s nothing to learn from.
+
+It falls apart. One step that’s too large, and the model only writes nonsense. For nonsense there are no points, and it never finds its way back. Take smaller steps than in ordinary training.
+
+The sign. In the program it says `-(better * chance)`, because the optimizer makes things **smaller**. If you forget the minus, it learns with great diligence to be as bad as possible.
+
+And you’ve only looked at the curve. We’ve said it before, but it’s the most important one.
+
+## Your turn
+
+<Try>
+Four answers have 2, 5, 3 and 6 points. What are the advantages? Which ones become more likely?
+
+<Answer>
+The average’s 4, so **−2, +1, −1, +2**. The second and the fourth become more likely, the fourth twice as strongly. The first is pushed down the most.
+</Answer>
+</Try>
+
+<Try>
+All four get 7 points. What does the model learn from that?
+
+<Answer>
+**Nothing.** All the advantages are 0. It doesn’t matter whether 7’s a lot or a little. You need tasks in which some attempts work out and others don’t.
+</Answer>
+</Try>
+
+<Try>
+You give a chatbot points for long answers, because people rated short ones badly. What will happen after a while, and how do you notice in time?
+
+<Answer>
+It’ll write **endlessly**, with everything said three times. The points go up. You notice it if you read ten answers every day and have a second measure that it isn’t being trained on, for example whether the question was answered in the first sentence.
+</Answer>
+</Try>

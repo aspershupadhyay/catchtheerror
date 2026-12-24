@@ -1,0 +1,138 @@
+export const meta = {
+  slug: "luck-or-better",
+  title: "Comparing two versions",
+  line: "Finding out whether the new version is better, or whether it only had a good day.",
+  picture: "Two versions of a program with 79 and 82 right answers out of 100. Beside them, a hundred small squares show which answers changed.",
+  words: ["margin-of-error", "paired-comparison", "regression"],
+  seo: "Comparing two LLM prompts: is 82 better than 79?",
+  description: "Two equally good versions differ by three points or more 65 times in 100. See why, then compare question by question: what was fixed, and what broke?",
+  question: "How do you know if a new prompt or model is really better?",
+  answer:
+    "Don’t compare the two totals, because luck alone moves them by several points. Run both on the same questions and look only at those where they differ. Count how many the new one fixed and how many it broke. 9 fixed and 2 broken is a good sign. 5 and 2 could easily be luck.",
+  learn: [
+    "say how much luck there is in a score",
+    "compare two versions question by question",
+    "decide with a small table of fixed and broken",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  short: "Luck or better?",
+  cover: { art: "bars", tone: "sage", title: "82 or 79?", kicker: "it may be luck" },
+};
+
+**Comparing two versions** sounds like the easy part. You change the instructions, run your 100 questions again, and it’s 82 right where it was 79. So the new one is better, everybody says.
+
+You can’t tell yet, and teams get this wrong every week. They keep a change that does nothing, or throw out one that helps. You’ll see how much luck there is in such a number, and learn a way of comparing that needs no maths beyond counting.
+
+## Two versions that are exactly the same
+
+A coin that you throw ten times doesn’t come up heads exactly five times. Nobody finds that strange. A helper that’s right 80 times out of 100 *on average* doesn’t get exactly 80 either. Sometimes it’s 76 and sometimes 85, depending on which questions happen to be in [your test](/learn/ai-engineering/a-test-set).
+
+So let’s take two versions that are equally good, and see how far apart they land.
+
+```python file=luck.py
+import random
+
+random.seed(1)
+old = [random.random() < 0.8 for _ in range(100)]  # both are right
+new = [random.random() < 0.8 for _ in range(100)]  # 80 times in 100
+print("old:", sum(old), " new:", sum(new))
+
+gaps = []
+for _ in range(10_000):
+    a = sum(random.random() < 0.8 for _ in range(100))
+    b = sum(random.random() < 0.8 for _ in range(100))
+    gaps.append(abs(a - b))
+for size in 3, 5, 10, 12:
+    share = sum(gap >= size for gap in gaps) / len(gaps)
+    print(f"a gap of {size} or more: {share:.0%} of the time")
+```
+
+```output
+old: 80  new: 84
+a gap of 3 or more: 65% of the time
+a gap of 5 or more: 42% of the time
+a gap of 10 or more: 9% of the time
+a gap of 12 or more: 4% of the time
+```
+
+The first two numbers look like progress, and there isn’t any. We made both the same.
+
+<Drawing name="gaps" />
+
+A gap of three points or more turns up **65 times out of 100** between two versions that don’t differ at all. Only from about twelve points on is luck a poor explanation. That’s the <Term id="margin-of-error">margin of error</Term> of a comparison with 100 questions. With 30 questions it’s about 20 points.
+
+## Same questions, side by side
+
+Do you need thousands of questions, then? No. You only have to look at them differently.
+
+Give both versions **the same** questions, and put the answers next to each other. Most will be right both times, or wrong both times. They say nothing about which version is better, so forget them. Look at the ones that changed.
+
+<Drawing name="pairs" />
+
+The new version **fixed** nine and **broke** two. This is called a <Term id="paired-comparison">paired comparison</Term>.
+
+## Would a coin do that?
+
+If the change did nothing, every question that flips would be like the throw of a coin: as likely to be fixed as to be broken. So ask how often a coin would come out this well.
+
+<Drawing name="table" />
+
+Eleven throws with nine or more heads happens 3 times in 100. You can believe in that change. *5 fixed, 2 broken* happens nearly one time in four, just like that. And look at the last line. 12 fixed sounds like a lot, until you see the 9 that broke.
+
+A rule for every day: **if at least eight answers changed, and it fixed four times as many as it broke, keep it**. Otherwise you need more questions, or a bigger improvement.
+
+## Read the ones it broke
+
+Then comes the most useful quarter of an hour of all. Open every question that got worse, a <Term id="regression">regression</Term>, and read both answers.
+
+Perhaps the new one is only shorter, and your check was too strict. Or it’s now promising refunds. Two broken answers about refunds are worse than nine that were fixed about opening hours, and no total will tell you that.
+
+## Models throw dice too
+
+There’s a second kind of luck. Ask a model the same thing twice, and you may get two different answers, even with `temperature=0` on many services. So run each version **three times** on every question, and count a question as right if it’s right at least twice. If the same version gets 78, 83 and 80, you know how much of your gap is just noise.
+
+## Where AI uses it
+
+“Our model gets 88.4 and theirs 87.9”: read such lines with what you know now. Good reports give a margin, or the number of wins and losses.
+
+At work this is how you decide whether to switch to a cheaper model, accept a colleague’s new instructions, or go back. And people who’ve learned to say “it fixed nine and broke two” sound different in a meeting from those who say “it feels better”.
+
+## Where it goes wrong
+
+Trying until it works. If you test twenty small changes, one of them will look good by luck alone. Keep some questions locked away, and check the winner on those.
+
+Adding up apples and pears. If 60 of your 100 questions are easy ones about delivery, an improvement there hides that it’s got worse at complaints. Compare for each kind of question too.
+
+And stopping at the number. Better by the test and worse for your customers does happen, because a test only knows what you’ve put into it.
+
+You’ve done this by hand once. Nobody does it by hand every time.
+
+## Your turn
+
+<Try>
+The old version has 70 of 100 right and the new one 73. The new one fixed 4 and broke 1. Do you keep it?
+
+<Answer>
+Not on this evidence. 5 throws with 4 or more heads happens 6 times in 32, about **19 in 100**. It’s also only five that changed. Add questions, above all of the kind that you wanted to improve.
+</Answer>
+</Try>
+
+<Try>
+Two versions both get exactly 80 of 100. Does that mean that they’re the same?
+
+<Answer>
+**No.** One may have fixed 10 and broken 10 others. Look at which: if it now gets the difficult complaints right and slips on a few opening hours, you may prefer it, and repair the rest.
+</Answer>
+</Try>
+
+<Try>
+A colleague changes three things at once, the instructions, the model and the search, and it goes from 74 to 85. Everybody is happy. What’s missing, and what would you do?
+
+<Answer>
+Eleven points is probably real. But nobody knows **which of the three** did it, and one may even have done harm. Take them back one at a time and compare. Perhaps you can keep the old, cheaper model and still get 85.
+</Answer>
+</Try>

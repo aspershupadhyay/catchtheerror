@@ -1,0 +1,190 @@
+export const meta = {
+  slug: "coding-agents",
+  title: "Coding agents",
+  line: "A model that writes code, runs it, reads the error and tries again.",
+  picture: "Ten tries at the same small function. Asked in one sentence, none of them works. Told properly, 6 do. If the model gets to see its errors, 9.",
+  words: ["test", "coding-agent", "agent"],
+  seo: "Coding agents: how to get code you can trust",
+  description: "The same model writes 0 or 9 out of 10 working functions, depending on what you tell it and whether it sees its errors. What to write, run and read.",
+  question: "How do you work well with a coding agent?",
+  answer:
+    "Say what the data looks like, what the rule is with its awkward cases, and give a few examples that have to hold. Let the agent run them itself, so that it sees its own errors. Then read the change before you take it over, above all where money, access and deletion are involved. Small jobs, one at a time.",
+  learn: [
+    "write a job so that it can be done right",
+    "build the loop yourself in fifty lines",
+    "decide what you have to read before you believe it",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sage", title: "Try, look, repair", kicker: "coding agents" },
+};
+
+**A coding agent** is a model that doesn’t only suggest code. It changes the files, runs the programs, reads the errors and goes on until it works.
+
+Lots of people work with one every day by now, and what they say about it couldn’t be more different. “It does everything by itself” and “It only makes rubbish” are both true, sometimes of the same model on the same day. We wanted to know what it depends on. So we had one small model write the same function twenty times over, for the shop: may a customer still send something back?
+
+## One sentence
+
+> Write a Python function may_return(order, today) that says whether a customer can still send an order back. We give 30 days.
+
+Sounds clear enough. **0 out of 10** worked. Let’s look at one of them:
+
+```python run=no
+def may_return(order, today):
+    return (today - order['date']) <= 30
+```
+
+There’s no `date` in our table. How should it know that? It’s called `delivered`, it’s a text and not a date, and sometimes it’s empty. And do the 30 days count from ordering, from sending or from the day the parcel arrived?
+
+Imagine a new colleague on their first day, who’s very good and knows nothing at all about your shop. And who’s too polite to ask. They’ll guess. The model may well be able to do it, only **nobody told it how things are here.**
+
+## Eleven lines more
+
+<Drawing name="tell" />
+
+So we told it: what a row in the table looks like, that everything’s text, what the rule is, what’s to happen if nothing’s arrived yet, and three examples that have to hold. **6 of 10.**
+
+The examples matter most. “The 30th day still counts” can be misread. `may_return({"delivered": "2026-11-14"}, date(2026, 12, 14)) is True` can’t. An example like that, which a machine can check, is called a <Term id="test">test</Term>, and it’s best to write it **before** the code exists. Then you’re still thinking about the shop and not about the code.
+
+## Let it see its errors
+
+What was wrong with the other four? Little things: an `import` forgotten, a number added to a date. Whoever runs the program sees that at once. The model didn’t get to run it, so let it.
+
+<Drawing name="loop" />
+
+That’s [the loop](/learn/ai-engineering/agent-loop) you know from agents, only that the tool is “run the tests”. It fits into fifty lines:
+
+```python file=coder.py run=no mark=39-41,45-47
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from openai import OpenAI
+
+TASK = """Write a Python function may_return(order, today) that says
+whether a customer can still send an order back.
+
+order is a row from our table, and every value is text, for example
+{"order": "1024", "sent": "2026-11-23", "delivered": "2026-11-30"}
+delivered is "" until the parcel has arrived. today is a datetime.date.
+
+The customer has 30 days from delivery, and the 30th day still counts.
+If nothing has arrived, the answer is False.
+Answer with the code only. It has to pass this:
+"""
+TESTS = """
+from datetime import date
+late = date(2026, 12, 14)
+assert may_return({"delivered": "2026-11-14"}, late) is True
+assert may_return({"delivered": "2026-11-13"}, late) is False
+assert may_return({"delivered": ""}, late) is False
+"""
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+messages = [{"role": "user", "content": TASK + TESTS}]
+seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+
+for attempt in range(1, 5):
+    said = client.chat.completions.create(
+        model="qwen3.5:4b", reasoning_effort="none", temperature=0.8,
+        seed=seed, max_tokens=500, messages=messages,
+    ).choices[0].message.content
+    code = re.sub(r"```(python)?", "", said)
+    Path("try_it.py").write_text(code + TESTS)
+    run = subprocess.run([sys.executable, "-I", "try_it.py"],
+                         capture_output=True, text=True, timeout=10)
+    if run.returncode == 0:
+        print(f"attempt {attempt}: passed")
+        break
+    print(f"attempt {attempt}: {run.stderr.strip().splitlines()[-1]}")
+    messages += [{"role": "assistant", "content": said},
+                 {"role": "user", "content": "I ran it:\n" + run.stderr
+                  + "\nPlease repair it. Answer with the code only."}]
+```
+
+```output
+attempt 1: SyntaxError: invalid syntax
+attempt 2: passed
+```
+
+With that, **9 of 10** worked. Three of the four were repaired at the first go. No bigger model, no cleverer question. It just saw what happened.
+
+This is why everybody who does it seriously says: **the better your tests, the better your agent.** Without tests it only has your word for it.
+
+(The program runs code that nobody’s read. Do that only in [a locked box](/learn/ai-engineering/sandboxes), and never where your passwords are lying around.)
+
+## The tenth
+
+The one that was left is the most interesting. It was shown twice that the 14th of December comes out wrong, and it wrote this both times:
+
+```python run=no
+# Day 1: delivery date
+# Day 30: delivery date + 29 days
+deadline = delivered_date + timedelta(days=29)
+```
+
+It counts differently from us. That isn’t even wrong. Some shops do it like that. But our example says otherwise, and it would rather explain its way of counting than change it. If you’d only read the comment, you’d have nodded. **The code looks good, and there’s a reason next to it.** Only the test noticed.
+
+And without that one test, a customer in December would have been told “no” on the last day.
+
+## What you have to read
+
+An agent writes faster than you can read. So where do you look closely?
+
+<Drawing name="read" />
+
+Always look at the **change** and not at the whole file: what’s gone, and what’s new? Three things should make you suspicious. It’s changed a **test**, so that it passes. It’s caught an error and does nothing with it, so that it’s quiet. And it’s done far more than you asked for.
+
+If you don’t understand a line, ask. It’s good at explaining. If you still don’t understand it, it doesn’t go in. In the end your name’s on it.
+
+## How to work with one
+
+**One small thing at a time.** “Add the returns rule” and not “Build the shop”. If it goes wrong, you throw away ten minutes.
+
+**First the plan.** Let it say what it’s going to change before it changes anything. A wrong idea is cheaper to correct than three hundred lines.
+
+**Save often.** After every step that works, a [commit](/learn/mlops/git-for-models). Then “go back” is always possible.
+
+**Write down what it keeps getting wrong.** Most agents read a file in the project before they begin, `AGENTS.md` or something similar. “All dates are text. The tests are run like this. Never touch the folder `old`.” That’s where your eleven lines belong, so you don’t have to say them again every time.
+
+**Give up in time.** If it’s tried the same thing three times, it’s going round in circles. Start afresh, with what you’ve learned from it in the job.
+
+## Where it goes wrong
+
+It invents. A function that a library doesn’t have, or a package that doesn’t exist. Sometimes somebody’s put up a harmful package under just such an invented name. So look at what you’re installing.
+
+It’s always done. If it says “All the tests pass!”, run them yourself.
+
+You’re no longer learning. If you let it write everything, after a year you’ll know less than before, and you’ll no longer notice when it’s wrong. Write the parts yourself that you want to understand.
+
+And it reads things that strangers wrote: a web page, an error report. There may be [orders for it](/learn/ai/prompt-injection) in there. What it’s allowed to do decides how bad that gets.
+
+## Your turn
+
+<Try>
+“Write a function that works out the postage.” Which questions would a new colleague have to ask you?
+
+<Answer>
+For instance: which countries, and what does each cost? Is there an amount from which it’s free, and does it count **with** or **without** the discount? What about gift cards, which nobody posts? In which form do the prices come, as a number or as text? Write the answers into the job, and three examples with them.
+</Answer>
+</Try>
+
+<Try>
+The agent says it’s repaired the error, and now all twelve tests pass. In the change you see that one line in the tests is new. What do you do?
+
+<Answer>
+Look at exactly that line **first**. Perhaps the test really was wrong. Perhaps it now expects the wrong answer, so that it passes. If you didn’t ask for the tests to be changed, put it back and let it look for the error in the code.
+</Answer>
+</Try>
+
+<Try>
+Write a fourth example for `may_return` that would catch a mistake the other three don’t.
+
+<Answer>
+For instance `{"delivered": "2026-12-20"}` with today being the 14th of December: a date that’s **in the future**. What do you want to happen then? Or a row in which `delivered` is missing altogether. There isn’t one right answer. What matters is that you’ve decided, and not the model.
+</Answer>
+</Try>

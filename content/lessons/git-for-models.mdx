@@ -1,182 +1,184 @@
 export const meta = {
   slug: "git-for-models",
   title: "Git",
-  line: "A record of every version you save of your files, with a way back to each one.",
-  picture: "Every flag is a save. The path splits so you can try a new idea, the safe way stays open, and then the two join.",
-  words: ["git", "version-control", "repository", "gitignore-file", "commit", "hash", "branch", "merge"],
-  seo: "How to use Git for machine learning projects",
-  description:
-    "Save every version of a project, undo a change that made the model worse, and keep out the files that would fill it up. Real commands, with what they print.",
-  question: "What do you save when the code is small and the data isn’t?",
+  line: "A program that remembers every version of your files, and why you changed them.",
+  picture: "Four versions of a program in a row, each with a sentence. The third one says that it got better, and that’s where the mistake came in.",
+  words: ["commit", "repository", "gitignore-file", "hash", "branch", "version-control", "git"],
+  seo: "Git for machine learning: find the change that broke it",
+  description: "A model suddenly bakes the wrong amount, and nobody has touched anything. Find the change with three commands, take it back, and see what must never go in.",
+  question: "How do you use Git for a machine learning project?",
   answer:
-    "Save what people wrote: the code, the settings and the versions of the libraries. Leave out the data, the trained models and anything secret, because Git keeps every copy of everything for ever. Then write down which data you used, so you can find it again.",
+    "Put the code, the settings and small text files into Git, and save a version before every training run, with the score in the message. Leave out the data, the trained models and all passwords. Then each score belongs to a version, and you can find and take back the change that made it worse.",
   learn: [
-    "save a project and undo a change that made it worse",
-    "write a .gitignore for a machine learning project",
-    "say why deleting a big file or a password from Git doesn’t get rid of it",
+    "save a version with a reason",
+    "find the change that broke it and take it back",
+    "keep data, models and keys out",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 9,
   level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "branch", tone: "sage", title: "Git", kicker: "code in, models out" },
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "sage", title: "Who changed that?", kicker: "Git" },
 };
 
-Change one number in a training script and its score goes from 1.86 to 2.01, which is worse. **Git** is the program that shows you which number it was, and puts it back with one command. It keeps every version of a project that you ask it to save, which is called **version control**. Part of a machine learning project belongs in it, and part of it should never go in.
+**Git** is a program that remembers every version of your files, who changed them and why. It’s the first thing that nearly every team sets up.
 
-## A script on its own has no memory
+Nina’s program tells her sister how many loaves to bake. For a few days it’s been worse, and nobody has touched anything. (“Nobody has touched anything” is what people always say.) Without Git she’d now have to compare `bread.py` with `bread_old.py` and `bread_final2.py`. With Git it takes her three commands and two minutes. You’ll do it with her, and find a change that looked like good news.
 
-Here’s the whole of our small model. It reads a list of 1,280 dinosaur names, learns to guess each letter from the three before it, and gets a score on 128 names it never trained on. Lower is better. It’s written the way these things usually are, in one go, by somebody who wanted to see if it worked. It needs [dinosaurs.txt](/lessons/dinosaurs.txt) beside it.
+## The program
 
-```python file=dino.py mark=6,17
-import torch, torch.nn as nn, torch.nn.functional as F
+This is all of it. It needs [bakery.csv](/lessons/bakery.csv), two years of sales, and it’s written the way such things are on a Sunday afternoon.
 
-torch.manual_seed(0)
-L = ".abcdefghijklmnopqrstuvwxyz"
-names = open("dinosaurs.txt").read().split()
-# names = names[:200]  # quicker
-X, Y, X2, Y2 = [], [], [], []
-for i, n in enumerate(names):
-    t = "..." + n + "."
-    for j in range(3, len(t)):
-        a, b = [L.index(c) for c in t[j-3:j]], L.index(t[j])
-        if i % 10 == 9: X2.append(a); Y2.append(b)
-        else: X.append(a); Y.append(b)
-X, Y = torch.tensor(X), torch.tensor(Y)
-m = nn.Sequential(nn.Embedding(27, 8), nn.Flatten(),
-                  nn.Linear(24, 64), nn.Tanh(), nn.Linear(64, 27))
-rate = 0.003  # 0.01 was bad??
-opt = torch.optim.Adam(m.parameters(), lr=rate)
-for step in range(1200):
-    k = torch.randint(len(X), (256,))
-    loss = F.cross_entropy(m(X[k]), Y[k])
-    opt.zero_grad(); loss.backward(); opt.step()
-loss = F.cross_entropy(m(torch.tensor(X2)), torch.tensor(Y2))
-print(f"score {loss.item():.2f}")
-torch.save(m, "model_final2.pt")
+```python file=bread.py mark=5
+import csv, json
+import numpy as np
+
+days = list(csv.DictReader(open("bakery.csv")))
+# days = days[:200]  # quicker???
+D = ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+X, y = [], []
+for d in days:
+    X.append([float(d["day"] == n) for n in D] + [
+        float(d["temperature"]), float(d["rain"] == "yes"),
+        float(d["feast"] == "yes")])
+    y.append(float(d["sold"]))
+X, y = np.array(X), np.array(y)
+w = np.linalg.lstsq(X[:-90], y[:-90])[0]
+off = abs(X[-90:] @ w - y[-90:]).mean()
+print(f"off by {off:.1f} loaves")
+json.dump(w.tolist(), open("model_final2.json", "w"))
 ```
 
 ```output
-score 1.86
+off by 5.3 loaves
 ```
 
-The two marked lines are the only history it’s got. Somebody once cut the list to 200 names to save time, and somebody once thought a learning rate of 0.01 was bad. The file can’t tell you who, or when, or how bad.
+There’s a line that’s been switched off, with “quicker???” behind it. Who did that, when, and why? The file can’t tell you.
 
-## Save a version, with a reason
+## Climbing with hooks
 
-These go in a terminal. Leave out the `$`, which only marks a line you type. `git init` starts a history in the folder you’re in, and that makes it a **repository**, or repo. Then `git status` lists what Git can see and isn’t keeping yet.
+A climber puts a hook in the wall every few metres. It costs a minute, and they don’t get any higher by it. But if they fall, they fall two metres and not forty.
+
+A <Term id="commit">commit</Term> is a hook like that: all the files as they are now, and one sentence that says why.
 
 ```console
 $ git init
 $ git status --short
-?? dino.py
-?? dinosaurs.txt
-?? model_final2.pt
+?? bakery.csv
+?? bread.py
+?? model_final2.json
 ```
 
-Two of those shouldn’t go in. A file called `.gitignore` says what to look past, one pattern on each line:
+`git init` turns the folder into a <Term id="repository">repository</Term>, or *repo*. `git status` shows what’s lying around that Git doesn’t know yet. Two of the three shouldn’t go in, and that’s what a small file with the name <Term id="gitignore-file">.gitignore</Term> is for.
+
+<Drawing name="in" />
 
 ```console
 $ cat .gitignore
-*.pt
-dinosaurs.txt
+bakery.csv
+*.json
 __pycache__/
 .env
-$ git status --short
-?? .gitignore
-?? dino.py
-$ git add dino.py .gitignore
-$ git commit -m "The names model, as one script. Scores 1.86"
-[main (root-commit) 809e1af] The names model, as one script. Scores 1.86
- 2 files changed, 29 insertions(+)
- create mode 100644 .gitignore
- create mode 100644 dino.py
+$ git add bread.py .gitignore
+$ git commit -m "The bread model. Off by 5.3 loaves"
+[main (root-commit) 85a9e82] The bread model. Off by 5.3 loaves
+ 2 files changed, 21 insertions(+)
 ```
 
-That’s a **commit**: the files as they were at that moment, a sentence saying why (the **commit message**), and a name, called its **hash**. Here it’s 809e1af. Git works it out from what’s in the commit and when you made it, so yours will be different. Put the score in the sentence, because in a month it’s what you’ll be looking for. The first time, Git may stop and ask who you are, and it prints the two lines to type.
+`85a9e82` is the name of this version, its <Term id="hash">hash</Term>. Yours will be a different one. **Put the score into the sentence.** In half a year that’s what you’ll be looking for. And save *before* you train, so that every score belongs to a version.
 
-<Flow
-  label="Where a change goes"
-  lanes={["Your folder", "Chosen", "History"]}
-  steps={[
-    { from: 0, to: 0, says: "you edit it" },
-    { from: 0, to: 1, says: "git add dino.py" },
-    { from: 1, to: 2, says: "git commit" },
-    { from: 0, to: 0, says: "you break it", bad: true },
-    { from: 2, to: 0, says: "git restore dino.py" },
-  ]}
-  caption="The stop in the middle is called the staging area, and it’s there so you can choose. If you’ve changed five files and only two belong together, add those two."
-/>
+## Find out who it was
 
-Make a habit of committing before you train. Then every score you get belongs to a commit, and you never have to ask which version of the code it came from.
-
-## Undo a change that made it worse
-
-Learning ten times faster sounds good. Change 0.003 to 0.03, ask Git what’s different, and train again:
+A few days later. The bread’s wrong, and Nina looks at the history.
 
 ```console
-$ git diff
--rate = 0.003  # 0.01 was bad??
-+rate = 0.03  # 0.01 was bad??
-$ python dino.py
-score 2.01
-$ git restore dino.py
-$ python dino.py
-score 1.86
-```
-
-2.01 was a bad idea, and one command took it back. (We’ve cut the lines `git diff` prints round a change to show where it is.) Nobody needed `dino_old.py` or `dino_final2.py`. When a change does work, commit it, and you can always see the list:
-
-```console
-$ echo "torch==2.16.0" > requirements.txt
-$ git add requirements.txt
-$ git commit -q -m "The library it was trained with"
 $ git log --oneline
-41dcf56 The library it was trained with
-809e1af The names model, as one script. Scores 1.86
+0ac1bad Call the file model.json
+f1e5b81 Quicker, and even better: off by 4.6
+f308564 Say how many days it used
+85a9e82 The bread model. Off by 5.3 loaves
+$ git show f1e5b81
+-# days = days[:200]  # quicker???
++days = days[:200]  # quicker???
 ```
 
-That small file matters more than it looks. It says which version of PyTorch the 1.86 came from. And the hashes are how you go back: `git restore -s 809e1af dino.py` gives you the script as it was in that commit, however many you’ve made since.
+(We’ve left out a few lines.) There it is. Somebody took away the `#`, and since then the model has only been learning from the first 200 days. They were in a hurry, and it **looked better**: 4.6 loaves and not 5.3.
 
-## Keep models, data and passwords out
+Why did it look better, if it was worse?
 
-The rule is short: give Git what people wrote, keep out what a computer made from it, and write down how to make it again. Here’s what happens if you don’t. We made two histories of 30 commits. In one, the only thing that changed was a line of the script. In the other there was a model beside it.
+<Drawing name="exam" />
 
-<LineChart
-  label="How big the history gets"
-  series={[
-    { name: "with the model", data: [[1, 1.31], [5, 6.42], [10, 12.82], [15, 19.21], [20, 25.6], [25, 32], [30, 38.39]] },
-    { name: "code only", data: [[1, 0.03], [5, 0.03], [10, 0.04], [15, 0.04], [20, 0.04], [25, 0.05], [30, 0.05]] },
-  ]}
-  x="commits"
-  y="MB"
-  digits={0}
-  from={0}
-  to={40}
-  caption="The code on its own came to 48 kilobytes after 30 commits. The model is our 342,651-number GPT, one training step later each time, and everybody who copies the project downloads all of it. We measured both after git gc."
-/>
+The program always tests itself on the last 90 days that it has. If you give it only the first 200, those are **other days**, from January to April, and they were easier to guess. The pupil hasn’t got any better. They’ve been given a different exam. On the real last 90 days, this version is out by 5.8.
 
-Git saves room by sharing whatever stays the same between two versions, and in text most lines do. One training step moves every number in a model a little, so there’s nothing to share. The file is 1.4 MB, and 30 versions of it take up nearly as much as 30 separate copies. GitHub, where a lot of people keep their history, turns away any single file over 100 MB, and plenty of models are bigger than that.
+This happens all the time, and not only in bakeries. So if a score gets better, ask first: **was it the same exam?**
 
-<DataTable
-  cols={["", "In Git?", "Because"]}
-  rows={[
-    ["Code and settings", "Yes", "People wrote them, and they’re small"],
-    ["Library versions", "Yes", "The same code can score differently on another version"],
-    ["Trained models", "No", "They’re big, and the code can make them again"],
-    ["Data", "No", "It’s big, and it changes. Keep a note of which data instead"],
-    ["Keys and passwords", "Never", "Everybody with a copy can read them, for ever"],
-  ]}
-  caption="dinosaurs.txt is only 16 KB, so Git could carry it. Real data sets are too big for that, so we treat this one the same way."
-/>
+## Take it back
 
-The same rule settles the harder cases. Say `prepare.py` turns raw recordings into `features.csv`, a 2 GB file the model trains on. Keep the script, because somebody wrote it and it can make the file again as often as you like. Leave the file out. Then write down which recordings it read, because the same code on different recordings gives you a different file.
+```console
+$ git revert f1e5b81
+[main d02565c] Revert "Quicker, and even better: off by 4.6"
+$ python bread.py
+off by 5.3 loaves, 618 days
+```
 
-## Deleting a file doesn’t take it out of the history
+`git revert` adds a new version that does the opposite of the old one. Nothing gets deleted. The mistake stays in the history, with the way back from it, and you’ll be glad of that when somebody has the same idea again next year.
 
-Sooner or later somebody commits a big file by mistake and plans to take it out in the next commit. We tried that. We deleted the model, committed, and measured again: still 38 MB. The new commit says the file has gone, and the 30 old ones still hold it, because holding on to old things is what Git is for.
+If you’ve only just changed something and haven’t saved it yet, `git diff` shows you what’s different, and `git restore bread.py` throws it away.
 
-It works the same way for a password, and there it’s serious. Anybody with a copy of the project can read every version of it. If it happens to you, change the password first. Rewriting the history can wait, and it won’t reach the copies people already have.
+## Try things out next door
 
-Git can bring back any version of this script. It can’t make the script safe to change. How far back it looks is written in four different places, and if you change three of them it can run without an error and print a score that’s wrong.
+Nina has an idea: perhaps it’s only the really hot days that matter. To try that out without disturbing the shop, she opens a <Term id="branch">branch</Term>, a second line of the history.
+
+```console
+$ git switch -c warm-days
+$ python bread.py
+off by 5.3 loaves, 618 days
+$ git switch main
+```
+
+It hasn’t helped. She goes back to `main`, and it’s as if nothing had happened. If it had helped, she’d have saved it and brought it over with `git merge`. In a team, somebody else looks at it first, in what’s called a *pull request*.
+
+## What never goes in
+
+**Passwords and keys.** This is the most expensive mistake there is with Git. If you save a key once and delete it in the next version, it’s still in the history, for everybody who gets a copy. If it’s happened, make a new key at once, and don’t bother with deleting the old line.
+
+**Data.** It gets big, and Git keeps every version of it for ever. There are also people’s names in it who’ve never been asked. There’s [another tool](/learn/mlops/versioning-data) for that.
+
+**Trained models.** You can make them again, as long as you’ve got the code, the settings and the data.
+
+## Where it goes wrong
+
+The messages say “update”, “fix” and “fix 2”. In three weeks nobody will know what that was. Write what’s different now, as if you were telling a colleague.
+
+Ten changes in one. Then you can’t take back one of them without the other nine. Better ten small hooks.
+
+Notebooks. They save pictures and numbers in the same file, and then `git diff` shows you 400 lines of rubbish. Clear the output before you save, or move the important part into a `.py` file.
+
+Nina now knows **that** somebody changed the number. If it had been called `LEARN_FROM`, and not stood there between two brackets, it might never have happened.
+
+## Your turn
+
+<Try>
+Which of these go into Git? (a) `README.md`, (b) `photos/` with 4 GB, (c) `requirements.txt`, (d) `key.txt`, (e) `test_bread.py`
+
+<Answer>
+(a), (c) and (e) **yes**: small text files that people have written. (b) **no**, it’s too big. (d) **never**, and if it’s in there already, get a new key.
+</Answer>
+</Try>
+
+<Try>
+You’ve been changing things for an hour and haven’t saved anything. Now nothing works any more. What can Git do for you, and what can’t it?
+
+<Answer>
+It can take you back to your **last commit**, with `git restore .`, and you’ll lose the whole hour. It can’t bring back anything in between, because it only knows what you’ve saved. (That happens to everybody once.)
+</Answer>
+</Try>
+
+<Try>
+A colleague writes: “New record, off by only 2.1!” In `git show` you see that they changed `-90` to `-5`. What do you think?
+
+<Answer>
+The exam now consists of only **five days** and not ninety. With so few, 2.1 can be pure luck. Ask for the score on the same 90 days as before. Only then can you compare.
+</Answer>
+</Try>

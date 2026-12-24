@@ -98,6 +98,9 @@ describe("a drawing that's wrong", () => {
     expect(checkDrawings(d, '<Drawing name="hero" lit="nothing" />').join()).toMatch(/nothing in it is part/);
     expect(checkDrawings({ ...d, extra: all.tokens.letters }, "").join()).toMatch(/isn't used/);
     expect(checkDrawings({ card: d.card }, "").join()).toMatch(/"hero"/);
+    // the page shows it at the top: not again right away, but it may come back further down
+    expect(checkDrawings(d, 'First words.\n\n<Drawing name="hero" />\n').join()).toMatch(/under the title already/);
+    expect(checkDrawings(d, `${"word ".repeat(300)}\n\n<Drawing name="hero" />\n`)).toEqual([]);
   });
 });
 

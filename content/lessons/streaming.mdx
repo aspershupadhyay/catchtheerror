@@ -1,0 +1,129 @@
+export const meta = {
+  slug: "streaming",
+  title: "Streaming",
+  line: "Showing an answer word by word, while it’s still being written.",
+  picture: "Two customers wait for the same answer. One sees nothing for 21 seconds. The other one starts to read after less than one.",
+  words: ["time-to-first-token", "token", "buffer", "streaming"],
+  seo: "LLM streaming in Python: the first word after 0.7 seconds",
+  description: "The same answer in the same 21 seconds, but the first word is there after 0.7. Stream one in ten lines, stop it early, and know when not to stream.",
+  question: "What is streaming in an LLM API?",
+  answer:
+    "The service sends each piece of the answer as soon as it’s written and doesn’t wait for the end. The whole answer takes just as long, but the reader sees the first words after about a second. You turn it on with one setting and then read the pieces in a loop.",
+  learn: [
+    "stream an answer in ten lines",
+    "stop it when nobody’s listening",
+    "decide what has to be checked before it’s shown",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "sage", title: "Word by word", kicker: "streaming" },
+};
+
+**Streaming** means that you show an answer while it’s still being written. The first words are there after about a second, and the rest follows as you read.
+
+You know this from every chatbot, the words that come running in from the left. It looks like a gimmick, as if somebody were typing. It’s the exact opposite: it’s the only honest way to show what’s going on. We asked our model how to wash a wool jumper. The answer took 21 seconds. The first word was there after 0.7.
+
+## The soup and the main course
+
+If you order three courses in a restaurant and they bring everything together after 40 minutes, you’ll be angry after 20. If the soup’s there after five, you’re happy. The kitchen has worked just as long.
+
+People don’t mind waiting so much. What they mind is **not knowing** whether anything’s happening. So there’s a special number for it, the time to the first word. It’s called <Term id="time-to-first-token">time to first token</Term>, and customers feel it far more than the total.
+
+## It writes like that anyway
+
+A model produces [one piece after another](/learn/ai/next-token-prediction). It can’t do otherwise. If you don’t stream, the service collects all the <Term id="token">tokens</Term> and only sends them when the last one is there.
+
+<Drawing name="pieces" />
+
+So you don’t make anything faster. You just stop holding it back. All you have to change is one setting and the way you read the answer.
+
+```python file=stream.py run=no mark=9,12-15
+import time
+
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+start, first, said = time.time(), None, ""
+
+for piece in client.chat.completions.create(
+        model="qwen3.5:4b", stream=True, reasoning_effort="none",
+        messages=[{"role": "user", "content":
+                   "How do I wash a wool jumper by hand? About 100 words."}]):
+    text = piece.choices[0].delta.content or ""
+    first = first or time.time() - start
+    said += text
+    print(text, end="", flush=True)
+
+print(f"\nfirst piece after {first:.1f} s, all after {time.time() - start:.1f}")
+```
+
+`stream=True` turns the answer into a loop. Each `piece` holds a few letters. `flush=True` is important: without it, Python collects the letters in a <Term id="buffer">buffer</Term> and shows them all at the end after all, and you’ll wonder why it isn’t working.
+
+```output
+To wash a wool jumper by hand, first fill a basin with lukewarm
+water and add a small amount of mild detergent …
+first piece after 0.7 s, all after 20.7
+```
+
+(On our little test machine. With a paid service everything’s quicker, and the first word still comes long before the last.)
+
+## Stop when nobody’s listening
+
+The customer has closed the page after three sentences. The model goes on writing, and you go on paying.
+
+With streaming, you can **leave the loop**. If you close the connection, most services stop writing at once. That’s another reason for it: an answer that goes on and on doesn’t have to be paid for to the end. A “Stop” button is one line of code.
+
+## What you can only do at the end
+
+Here’s the catch. Before we send an answer, we wanted to [check that the quote is really on the page](/learn/ai-engineering/answers-with-sources). But if the customer’s already reading while it’s being written, it’s too late for that.
+
+<Drawing name="which" />
+
+So decide it for each kind of answer. An explanation of how to wash wool can be streamed. If a price is in it, you’d rather wait.
+
+There’s something in between. Show what’s going on: “I’m looking in the help pages … I’ve found something in *Washing wool* …” That way something’s moving, and nothing has been promised. Or you check **sentence by sentence**, and let each one through as soon as it’s all right.
+
+## Where AI uses it
+
+Everywhere that people read along. In the browser, the pieces usually arrive as *server-sent events*, a simple way for a web page to be told something new again and again. With spoken assistants it’s even more important: the first sentence is already being read aloud while the third one is still being written.
+
+If a machine reads the answer, streaming is no use. It wants all of it.
+
+## Where it goes wrong
+
+It works at home and not online. Somewhere in between there’s a server that collects small pieces and passes them on in one go. If all the text suddenly comes at once, look there first.
+
+It breaks off in the middle. The connection’s gone, and “You can send it back within” is on the screen. Show clearly that something’s missing, and offer to try again.
+
+And the total gets forgotten. With streaming, 20 seconds feel bearable, so nobody makes them shorter. But whoever only wants to know “yes or no?” still has to wait for the end. [Short answers](/learn/ai-engineering/latency) are better than nicely streamed long ones.
+
+For our helper, we now have words that come quickly. Which model should be writing them?
+
+## Your turn
+
+<Try>
+An answer has 200 pieces, and the model writes 50 a second. The first one comes after 0.6 seconds. When is it finished? When does the customer start reading, with and without streaming?
+
+<Answer>
+200 ÷ 50 = 4 seconds of writing, so it’s finished after about **4.6 seconds**. With streaming they start after **0.6**, and without after **4.6**.
+</Answer>
+</Try>
+
+<Try>
+Would you stream these? (a) A summary of a long report. (b) “Is this email spam?” (c) A program that’s run straight away.
+
+<Answer>
+(a) **Yes**, somebody’s reading along. (b) **No**, it’s one word. (c) **No.** Half a program must never be run. If somebody’s watching it being written, you can show it, but run it only when it’s complete.
+</Answer>
+</Try>
+
+<Try>
+A customer reads “Yes, we’ll refund you the full” and at that moment your check stops the answer. What’s the damage, and how could you have prevented it?
+
+<Answer>
+They’ve read **a promise**, and they’ll quote it. Answers about money shouldn’t be streamed at all. Or let each sentence through only when it’s complete and has been checked.
+</Answer>
+</Try>

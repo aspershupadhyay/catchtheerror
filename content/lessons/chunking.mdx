@@ -1,0 +1,128 @@
+export const meta = {
+  slug: "chunking",
+  title: "Chunking",
+  line: "Cutting long documents into pieces that a search can find and a model can read.",
+  picture: "A long page cut along its paragraphs. Each piece has a small label with the title of the page on it.",
+  words: ["embedding", "chunk-overlap", "chunk"],
+  seo: "RAG chunking strategies, measured on 26 real questions",
+  description: "Whole pages, paragraphs or sentences? Measured on 26 questions: sentences are worst, and one small thing, the page’s title on every piece, beats all the rest.",
+  question: "How should you chunk documents for RAG?",
+  answer:
+    "Cut where the author did, at headings and paragraphs, and not after a fixed number of letters. Put the title of the document and section on every piece, so that it makes sense by itself. In our test that found the right page first 24 times out of 26, against 21 for whole pages and 18 for sentences.",
+  learn: [
+    "cut where the author already has",
+    "give every piece its title",
+    "measure two ways of cutting",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Where to cut", kicker: "chunking" },
+};
+
+**Chunking** means cutting documents into pieces before you search them. It sounds like the most boring step of all, and it’s often the one that decides whether your helper finds anything.
+
+The shop’s help pages are short. But sooner or later somebody hands you a manual with 200 pages, and a search that answers “it’s somewhere in the manual” is no use. So how big should a piece be? People argue about this a lot. We tried four ways on the same 26 questions, and the winner wasn’t a matter of size.
+
+## Too long, too short
+
+If you search for whole documents, each one gets [a single place on the map](/learn/ai-engineering/vector-search), its <Term id="embedding">embedding</Term>. A page about delivery, prices, tracking and lost parcels ends up somewhere in the middle, a bit close to everything and really close to nothing.
+
+So you cut it small. Then you get this.
+
+<Drawing name="sizes" />
+
+On our page about wool there’s the sentence “It stops after a few weeks.” On the page that’s clear. Alone, it could be about a cough. A sentence leans on the ones before it, and if you cut them off, it falls over.
+
+## Cut where the author did
+
+Whoever wrote the page has already done the work. Each paragraph is one thought, and each heading says what comes next. So **cut there**, and not after 500 letters, right through the middle of a word or a table.
+
+And now comes the small thing. Before you store a piece, write the title in front of it. (The pages come from [`search.py`](/lessons/shop-helper/search.py).)
+
+```python file=chunks.py mark=4-7
+from search import pages
+
+def cut(name, text):
+    title, *parts = [part.strip() for part in text.split("\n\n")]
+    title = title.lstrip("# ")
+    return [dict(page=name, text=f"{title}: {part}")
+            for part in parts if not part.startswith("Last changed")]
+
+pieces = [piece for name, text in pages.items()
+          for piece in cut(name, text)]
+
+if __name__ == "__main__":
+    longest = max(len(piece["text"].split()) for piece in pieces)
+    print(len(pages), "pages,", len(pieces), "pieces,",
+          "the longest has", longest, "words")
+    for piece in pieces:
+        if piece["page"] == "gift-cards":
+            print("-", piece["text"])
+```
+
+```output
+13 pages, 30 pieces, the longest has 41 words
+- Gift cards: We send a gift card by email within an hour. It never runs out, and you can use it bit by bit.
+- Gift cards: It can’t be swapped for money or sent back. If you’ve lost the email, tell us your order number and we’ll send it again.
+```
+
+Read the second piece without its title: “It can’t be swapped for money or sent back.” What can’t? With “Gift cards” in front, it makes sense by itself. That’s the test for every piece: **would somebody understand it if it blew in through the window?**
+
+## Four ways, 26 questions
+
+<Drawing name="result" />
+
+Sentences are the worst. Paragraphs do no better than whole pages, which surprised us. With the title in front of them, the same paragraphs win.
+
+No clever method, no bigger model, just two words in front of each piece. If your documents have chapters and sections, put those in as well: *Manual Heron, Repairs, Changing the bulb*.
+
+## Small to find, big to read
+
+The best size for finding isn’t the best size for answering. If the search has found a paragraph, you may still give the model **the whole section** around it. That way it’s found precisely, and the model has the sentence before and the one after.
+
+People often let neighbouring pieces share a sentence or two, which is called <Term id="chunk-overlap">overlap</Term>. That helps if you’ve cut by length. If you cut between paragraphs, you hardly need it.
+
+## Where AI uses it
+
+Every chatbot that you can give a PDF to does this in the background, and when it can’t find something that’s clearly in there, this is often why. Law firms cut by paragraph of the law, hospitals by section of the report, and programs are cut by function. The kind of document decides, and not a number.
+
+## Where it goes wrong
+
+Tables. If a table with prices is cut in the middle, the lower half has no headings any more, and “49” is just a number. Keep a table in one piece, or write each row as a sentence: “Reading lamp Fern costs 49 euros.”
+
+PDFs. What looks like a paragraph is often a heap of lines in a strange order, with page numbers in between. **Look at your pieces** before you search them. Take twenty at random and read them. It’s the quickest way to find out why something doesn’t work.
+
+Exceptions get separated from the rule. “You can return anything” is in one piece, and “except gift cards” in the next. Then the helper promises something that isn’t so. Giving it the whole section protects you from that.
+
+And our numbers are from thirteen short pages. With yours it may be different, so measure it yourself. How that’s done comes [a little later](/learn/ai-engineering/testing-your-search).
+
+Now you have two kinds of search, by words and by meaning, and each finds things that the other one misses. Why not use both?
+
+## Your turn
+
+<Try>
+A manual has 200 pages with 400 words each. You cut it into pieces of about 80 words. How many pieces are there? If the search returns the best five, how many words does the model have to read?
+
+<Answer>
+80,000 words ÷ 80 = **1,000 pieces**. Five of them are **400 words**, as much as one page, and not 200.
+</Answer>
+</Try>
+
+<Try>
+What’s missing in this piece? “This doesn’t apply if it has been opened. In that case we’ll charge 5 euros.”
+
+<Answer>
+**What** doesn’t apply, and **what** has been opened? The piece needs its title (“Returning socks”) and probably the sentence before it. If you search for “socks opened”, it might not be found at all, since the word *socks* isn’t in it.
+</Answer>
+</Try>
+
+<Try>
+A colleague cuts a cookbook after every 300 letters. What goes wrong, and where would you cut?
+
+<Answer>
+The ingredients end up in one piece and the steps in another, and half of the next recipe hangs on at the end. Cut **by recipe**, with its name on top. Long ones you could divide into *ingredients* and *steps*, with the name in front of **both**.
+</Answer>
+</Try>

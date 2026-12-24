@@ -7,7 +7,7 @@ import { courses, lessons } from "../../content/snapshot.json" with { type: "jso
 
 const LESSON = "/learn/deep-learning/softmax";
 // one that still has the older kind of picture at the top, until it gets drawings of its own
-const OLDER = "/learn/mlops/running-a-cluster";
+const OLDER = "/learn/web/url-to-page";
 const COURSE = LESSON.split("/")[2] as keyof typeof courses;
 const reader = (page: Page) => page.locator(".rd");
 /** the bar with the settings on it: along the top of the sheet on a wide window, over the title on a small one */
@@ -125,7 +125,7 @@ test("reader: with less motion asked for, a picture is just there, words and all
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(OLDER);
   await page.locator(".rd-fig button.open").click();
-  await expect(page.locator(".rd-cap")).toContainText(lessons["running-a-cluster"].picture.slice(0, 40), { timeout: 300 });
+  await expect(page.locator(".rd-cap")).toContainText(lessons["url-to-page"].picture.slice(0, 40), { timeout: 300 });
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog[open]")).toHaveCount(0, { timeout: 300 });
 });

@@ -1,198 +1,176 @@
 export const meta = {
   slug: "model-behind-an-api",
-  title: "APIs",
-  line: "The agreed way for one program to ask another for something.",
-  picture: "Your order goes in and the dish comes out. You never see the kitchen, and you don’t need to.",
-  words: ["api", "server", "json", "http", "status-code", "endpoint", "blocking", "health-check"],
-  seo: "How to put a model behind an API",
-  description:
-    "Give a small model a web address that any app can call, with rules for what may be asked, and keep one bad or slow question from stopping the rest.",
-  question: "How does an app ask your model a question?",
+  title: "A model behind an API",
+  line: "Giving a model a web address, so that any other program can ask it.",
+  picture: "The till, a tablet and a phone all send a day to one address, and each gets a number of loaves back.",
+  words: ["api", "server", "endpoint", "status-code", "blocking", "health-check"],
+  seo: "Serve a model with FastAPI: 25 lines and a door",
+  description: "The till, the tablet and Tom’s phone all want to ask how many loaves to bake. Put the model behind one web address, and let nothing in that it can’t answer.",
+  question: "How do you serve a machine learning model as an API?",
   answer:
-    "It sends an HTTP request with the question written as JSON, and gets JSON back. The server in between checks that the question makes sense, hands it to the model, and answers with a code: 200 if it worked, 422 if the question was wrong, 500 if the server was.",
+    "Load the model once when the program starts, and give it an address that takes a question as JSON and sends the answer back. Describe exactly what a question may look like, and refuse everything else with a clear message. With FastAPI that’s about 25 lines, and it answers in a thousandth of a second.",
   learn: [
-    "put a model on a web address in 20 lines of Python",
-    "refuse a bad question before it reaches the model",
-    "keep one slow question from blocking all the others",
+    "put a model behind an address",
+    "refuse a bad question politely",
+    "say what the numbers 200, 422 and 500 mean",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "exchange", tone: "lilac", title: "The API", kicker: "how apps ask your model" },
+  updated: "2026-12-24",
+  cover: { art: "network", tone: "sky", title: "One address", kicker: "a model behind an API" },
 };
 
-An app on somebody’s phone can’t open your model file. It sends a question over the web and waits for an answer, and the rules for what it may ask and what comes back are called an **API**, short for application programming interface. Here you’ll put a small model behind one in 20 lines of Python, and make sure that one bad question can’t spoil it for everybody else.
+**An API** is a door in front of your model. Any other program can come and ask something there, no matter which language it’s written in or where it’s running.
 
-## Follow two questions to the model and back
+In [the box](/learn/mlops/docker-containers), the bread model answers whoever types a line. But the till would like to ask by itself every evening at six. So would the tablet in the bakehouse, and Tom from his sofa. None of them should have the model on it. You’ll give it **one address** that all three can use, in 25 lines, and see to it that nobody gets a stupid answer to a stupid question.
 
-The model finishes names. It knows the small letters a to z and nothing else. An app sends it two questions, a good one and a bad one:
+## The counter at the bakery
 
-<Flow
-  label="One good question, one bad one"
-  lanes={["An app", "The server", "The model"]}
-  steps={[
-    { from: 0, to: 1, says: "start: tyr, count: 2" },
-    { from: 1, to: 1, says: "Fits the rules" },
-    { from: 1, to: 2, says: "Finish “tyr”, twice" },
-    { from: 2, to: 1, says: "tyra, tyroniasaurus" },
-    { from: 1, to: 0, says: "200, and two names" },
-    { from: 0, to: 1, says: "start: T-Rex, count: 2", bad: true },
-    { from: 1, to: 0, says: "422: a to z only" },
-  ]}
-  caption="The second question never gets as far as the model. The app is told what’s wrong with it, and the next caller doesn’t notice a thing."
-/>
+Customers don’t go into the bakehouse. There’s a counter. They say what they want, somebody goes into the back, and something comes out. At the counter there’s a clear list: rolls, bread, cake. If you ask for a haircut, you’re told so right there, and nobody has to stop kneading.
 
-The number at the front of each answer is an HTTP status code. 200 means it worked. One in the 400s means the question was wrong, and one in the 500s means the server was.
+An <Term id="api">API</Term> is that counter. The program behind it, which is always there and waits, is a <Term id="server">server</Term>.
 
-## Write down what a question may look like
+## Twenty-five lines
 
-First the model, wrapped in one function. This one learned from 1,280 dinosaur names ([dinosaurs.txt](/lessons/dinosaurs.txt)) by counting which letter follows each pair, and it could be any model at all. Nothing below will know the difference.
+```python file=app.py mark=10-11,13-17
+import json
+from typing import Literal
 
-```python file=model.py
-import random
-from collections import Counter, defaultdict
-
-after = defaultdict(Counter)
-for name in open("dinosaurs.txt").read().split():
-    text = ".." + name + "."
-    for i in range(2, len(text)):
-        after[text[i - 2:i]][text[i]] += 1
-
-def write(start, seed):
-    dice, text = random.Random(seed), ".." + start
-    while len(text) < 20:
-        letters, counts = zip(*after[text[-2:]].items())
-        letter = dice.choices(letters, counts)[0]
-        if letter == ".":
-            break
-        text += letter
-    return text[2:]
-```
-
-Then the server, with FastAPI. The two marked lines are the rules: a start of up to 12 letters, a to z only, and a count from 1 (`ge`, at least) to 20 (`le`, at most). Each address it answers at, `/names` and `/health`, is called an **endpoint**.
-
-```python file=app.py mark=6-7
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
-from model import write
 
-class Ask(BaseModel):
-    start: str = Field("", max_length=12, pattern="^[a-z]*$")
-    count: int = Field(3, ge=1, le=20)
+from model import predict
 
-app = FastAPI()
+with open("model.json") as file:
+    model = json.load(file)  # once, when the shop opens
 
-@app.post("/names")
-def names(ask: Ask):
-    found = [write(ask.start, seed) for seed in range(ask.count)]
-    return {"names": found}
+class Day(BaseModel):
+    day: Literal["Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    temperature: float = Field(ge=-25, le=42)
+    rain: Literal["yes", "no"]
+    feast: Literal["yes", "no"] = "no"
+
+app = FastAPI(title="How many loaves?")
+
+@app.post("/loaves")
+def loaves(day: Day):
+    return {"loaves": round(predict(model, day.model_dump())),
+            "model": "2026-12-01"}
 
 @app.get("/health")
 def health():
     return {"ok": True}
 ```
 
-Start it with `uvicorn app:app`, and your laptop is listening at port 8000. It speaks [HTTP](/learn/web/http-basics), so whoever’s asking doesn’t need Python, or to know there’s a model in there:
+It needs [`model.py`](/lessons/bakery/model.py) and [`model.json`](/lessons/bakery/model.json) from our project, and `pip install "fastapi[standard]"`.
 
-<CodeTabs>
+Two places matter. The model’s loaded **once**, at the top, and not again for every question. And the class `Day` is the list at the counter: six days, a temperature that’s possible, yes or no. It’s [the same check](/learn/mlops/validating-data) as before the training, only at the other door.
 
-```console title="A terminal"
-$ curl -s localhost:8000/names --json '{"start": "tyr", "count": 2}'
-{"names":["tyra","tyroniasaurus"]}
+`@app.post("/loaves")` says: whoever comes to `/loaves` gets this function. Such an address is called an <Term id="endpoint">endpoint</Term>.
+
+```console
+$ uvicorn app:app
+$ curl localhost:8000/loaves --json '{"day":"Sat","temperature":12,"rain":"yes"}'
+{"loaves":110,"model":"2026-12-01"}
 ```
 
-```js title="JavaScript"
-const reply = await fetch("http://localhost:8000/names", {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({ start: "tyr", count: 2 }),
-});
-console.log(reply.status, (await reply.json()).names);
-```
+Open `localhost:8000/docs` in the browser. There’s a page there on which you can try it all out. FastAPI has made it from the class, and you didn’t have to write anything.
 
-```output
-200 [ 'tyra', 'tyroniasaurus' ]
-```
+## Four questions, one good one
 
-```python title="Another Python program" run=no
-import httpx
-
-question = {"start": "tyr", "count": 2}
-r = httpx.post("http://localhost:8000/names", json=question)
-print(r.status_code, r.json()["names"])
-```
-
-```output
-200 ['tyra', 'tyroniasaurus']
-```
-
-</CodeTabs>
-
-Open `localhost:8000/docs` in a browser and there’s a page for trying it by hand. FastAPI wrote it from those two marked lines. (To call the API from a web page of your own, add FastAPI’s `CORSMiddleware` first. Without it, the browser blocks the request.)
-
-## Refuse a bad question before it reaches the model
-
-You don’t need to start a server to test one. FastAPI’s test client puts questions straight to it. Here are five, and only two of them get any names back.
-
-```python file=ask.py
+```python file=ask.py after=app.py
 from fastapi.testclient import TestClient
+
 from app import app
 
-client = TestClient(app, raise_server_exceptions=False)
-for question in [
-    {"start": "tyr", "count": 2},
-    {"start": "T-Rex", "count": 2},
-    {"start": "tyr", "count": 1000000},
-    {"start": "xq", "count": 2},
-    {"start": "tyr", "count": 2},
-]:
-    reply = client.post("/names", json=question)
-    said = reply.json() if reply.status_code < 500 else {}
-    why = [d["msg"] for d in said.get("detail", [])]
-    print(reply.status_code, question["start"], *said.get("names", why))
+shop = TestClient(app)
+for day in ({"day": "Sat", "temperature": 12, "rain": "yes"},
+            {"day": "Saturday", "temperature": 12, "rain": "yes"},
+            {"day": "Fri", "temperature": 71, "rain": "no"},
+            {"day": "Fri", "rain": "no"}):
+    said = shop.post("/loaves", json=day)
+    if said.status_code == 200:
+        print(200, said.json())
+    else:
+        wrong = said.json()["detail"][0]
+        print(said.status_code, wrong["loc"][-1], "-", wrong["msg"][:42])
 ```
 
 ```output
-200 tyr tyra tyroniasaurus
-422 T-Rex String should match pattern '^[a-z]*$'
-422 tyr Input should be less than or equal to 20
-500 xq
-200 tyr tyra tyroniasaurus
+200 {'loaves': 110, 'model': '2026-12-01'}
+422 day - Input should be 'Tue', 'Wed', 'Thu', 'Fri'
+422 temperature - Input should be less than or equal to 42
+422 temperature - Field required
 ```
 
-You could let the model do its best with T-Rex. When we let ours try, it answered “T-Rexiuparcomimend”, with a 200. The app had no way to know it was rubbish.
+The second one is the new till with its “Saturday”. In August it got a friendly “0 loaves”. Now it gets a clear answer, with the word that’s wrong and the words that would be right. **The model wasn’t even asked.**
 
-The million would have worked, and it would have kept your computer busy while everybody else waited. Limits on size are there for the people behind. The same goes for anything big. If your model shrinks every photo to 224 by 224, a 400 MB photo still has to be received and opened first, and a few of those at once would fill the memory. Turn it away at the door with a 413, “Content Too Large”.
+The number in front is the <Term id="status-code">status code</Term>.
 
-The 500 is ours to fix. “xq” is made of small letters, so it got past the rules, but no dinosaur has an x followed by a q. The model had nothing to pick from and fell over. We could make it start again from a fresh letter when that happens. What matters more is the last line: the next question was fine.
+<Drawing name="codes" />
 
-It’s tempting to say that bad input is the sender’s problem. But their mistake is running on your computer now, ahead of everyone else in the queue. And sometimes there’s no mistake. In August 2023 the computer that reads flight plans for the UK’s airspace was sent a correct plan of a kind it had never met. All it knew how to do was switch itself off, and over 700,000 people had their flights cancelled or delayed. Refuse the one you can’t handle, say why, and carry on.
+The difference between the last two is worth gold when the phone rings at six in the evening. With a 422 you talk to the people who built the till. With a 500 you look for the mistake yourself.
 
-Once it’s live, read the failures in the logs. The 500s are your own bugs. The 422s are a list of what people wish your API did. If half of them are names with a capital letter, don’t write a better error message. Make the capital small and answer.
+## Why always on?
 
-## Keep one slow question from blocking the rest
+You could also start `tomorrow.py` anew for every question. We measured both.
 
-There’s a quieter way to stop everybody. A lot of examples online start the function with `async def`, which tells the server “I’ll pause politely when I’m waiting”. A model doesn’t pause. It computes, and the server can’t do anything else until it’s done. That’s called **blocking the event loop**, the one loop that looks after every request.
+<Drawing name="time" />
 
-We put in a pretend model that takes two seconds, asked it three things, and then asked `/health` if the server was all right.
+Out of 204 milliseconds, about 203 are spent on starting Python and loading `numpy`. With the bread model that’s a pity. With a language model that takes 30 seconds to load, there’d be no other way.
 
-<Schedule
-  label="With async def, everyone waits in line"
-  unit="s"
-  to={6.6}
-  rows={[
-    { name: "Question 1", spans: [{ from: 0, to: 2.4, says: "model" }] },
-    { name: "Question 2", spans: [{ from: 0.1, to: 2.4, is: "wait" }, { from: 2.4, to: 4.4, says: "model" }] },
-    { name: "Question 3", spans: [{ from: 0.2, to: 4.4, is: "wait" }, { from: 4.4, to: 6.4, says: "model" }] },
-    { name: "“You OK?”", spans: [{ from: 0.3, to: 6.4, is: "bad", says: "no answer for 6 seconds" }] },
-  ]}
-  caption="Measured on our machine. With plain def, all three finished by 2.4 seconds and /health answered in 0.1, because FastAPI runs each call in a thread. Our pretend model only sleeps. Three real ones would share the processor, so each would take longer."
-/>
+## One thing at a time?
 
-Whatever watches your server asks that last question every few seconds. It’s called a **health check**. If it hears nothing, it may decide the server’s dead and restart it, with three people’s answers half done.
+While the server’s working something out, somebody else may be knocking. If your function is a slow one, everybody has to wait behind it, which is called <Term id="blocking">blocking</Term>.
 
-One more thing slows every question down, and it’s easy to miss with a small model. Load the model once, at the top of the file. Put it inside the function and each question waits for the whole thing to be read from disk again, which can take a minute for a big one.
+FastAPI helps with that if you write plain `def` and not `async def`: then each question gets a helper of its own. If you write `async def` and then do something slow in it, the whole shop stands still. It’s the most common mistake with it, and you notice it only when it’s busy.
 
-This server treats every question as a separate job. For a model that answers in a moment, that’s fine. A language model can spend many seconds on one reply, writing it a piece at a time, and if a hundred people ask at once then a hundred separate jobs fight over the same processor.
+## “Are you still there?”
+
+The second address, `/health`, does nothing but say yes. Nobody in the bakery ever calls it. But [the machine that looks after everything](/learn/mlops/kubernetes) asks there every few seconds. If this <Term id="health-check">health check</Term> gets no answer, it starts a new server.
+
+In our answer there’s also the date of the **model**. It costs nothing, and when somebody says in January that the number was odd, you know which model it came from.
+
+## Where AI uses it
+
+It’s how you’ve talked to [every language model](/learn/ai-engineering/first-call) so far: an address, a question in JSON, an answer. The companies behind them have done the same as you just did, only with more computers.
+
+If the model’s big, put a finished server in between, one that answers many people at once. That’s [the next lesson](/learn/mlops/serving-a-language-model).
+
+## Where it goes wrong
+
+It’s open to everybody. Anybody who knows the address can ask, a million times if they like. As soon as it’s on the internet, it needs a key and [a limit for each visitor](/learn/ai-engineering/app-around-a-model).
+
+The question changes. In May you want to know about school holidays as well, and the old till doesn’t send that. Give new fields a default, as `feast` has one. Then old questions still work.
+
+Something goes wrong inside, and out comes `{"loaves": null}` with a 200. Then the till prints an empty note, and everybody thinks it’s right. If it didn’t work, say so with the number, too.
+
+And it says too much. An error message with half your program in it is a present to anybody who’d like to break in. Outside: “That didn’t work.” Inside, in the log: everything.
+
+## Your turn
+
+<Try>
+What code comes back? (a) The temperature is “warm”. (b) `model.json` is damaged, and there’s no “rain” in it. (c) It’s Tuesday, 8 degrees, no rain.
+
+<Answer>
+(a) **422**: “warm” isn’t a number. (b) **500**: the question was fine, and the server’s broken. (It’s better if it doesn’t start at all, as you’d notice at once.) (c) **200**.
+</Answer>
+</Try>
+
+<Try>
+The bakery wants a second question: “How many loaves would it be if it didn’t rain?” Do you need a new endpoint?
+
+<Answer>
+**No.** Whoever’s asking can simply ask twice, once with `rain: "yes"` and once with `"no"`. Keep the counter small. A new address is worth it if something quite different comes out.
+</Answer>
+</Try>
+
+<Try>
+Why does the class allow temperatures from −25 to 42, and not simply any number?
+
+<Answer>
+So that **impossible** things are noticed, such as 71 degrees from a phone that measures in Fahrenheit. The model would work it out without a murmur. It would only be answering a question that nobody meant to ask.
+</Answer>
+</Try>

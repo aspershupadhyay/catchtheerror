@@ -1,456 +1,186 @@
 export const meta = {
   slug: "project-pipeline",
-  title: "Project: a training pipeline",
-  line: "One command that takes raw data all the way to a model that has passed its tests.",
-  picture: "Press the button, and the heap of papers goes through the sieve and becomes a model, with a tick at the end.",
-  words: ["training-pipeline", "raw-data", "dvc", "validation-set", "unit-test", "reproducible", "seed"],
-  seo: "Project: build a pipeline from raw data to tested model",
-  short: "Project: pipeline",
-  description:
-    "Put data, training and tests into one folder that anybody can rerun, prove it in an empty one, then break it nine ways and see what gets through.",
-  question: "Can you take one model from raw data to tested, end to end?",
+  title: "Project: the bakery",
+  line: "One folder from which anybody can make the model again, with three commands.",
+  picture: "A folder with a dozen small files. The model is one of them, and the others are what makes it reliable.",
+  words: ["repository", "reproducible", "pipeline"],
+  seo: "MLOps project: a repository anybody can run",
+  description: "Twelve small files, three commands: put the data, checks, pipeline and tests into one folder, hand it to somebody else, and see whether they can bake with it.",
+  question: "What should a machine learning project repository contain?",
   answer:
-    "Yes, in about a dozen small files. Git keeps the code, DVC keeps the data and runs the steps in order, checks stop bad data before training, and tests stop bad code and bad models after it. You’ve finished when a copy in an empty folder gives the same score.",
+    "The code in small files, the settings in one file, a list of the libraries with their versions, the order of the steps, checks on the data, tests that come from real mistakes, and a README with three commands. Somebody who’s never seen it should have the same score in ten minutes.",
   learn: [
-    "build a project that anybody can rerun from nothing",
-    "prove it, by doing it in an empty folder",
-    "find out what your checks catch, and what they don’t",
+    "put a project together so that others can run it",
+    "write a README that’s of use",
+    "test it on somebody who doesn’t know it",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 9,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "network", tone: "sky", title: "Project", kicker: "from names to a tested model" },
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "butter", title: "One folder", kicker: "project: the bakery" },
 };
 
-You’re going to build a complete **training pipeline** from an empty folder: a dozen small files, and one command that goes from a raw list of names to a tested model. Then you’ll run it again in a folder it has never seen, to prove that it doesn’t depend on your computer, and break it on purpose to find out what its checks miss.
+**A project** is finished when somebody else can use it without asking you. Everything from the last eight lessons goes into one folder now, and then you hand it to somebody.
 
-## What you’re building
+Nina’s going on holiday again. This time she isn’t taking her laptop with her. She gives Tom a link and says: “Everything’s in there.” If that’s true, she’ll have a quiet week. If it isn’t, the phone will ring on the first evening. You’ll put the same folder together, and find out in ten minutes whether it’s true.
 
-The model is small on purpose. It learns from a list of 1,280 dinosaur names, a letter at a time, and writes new ones. Everything round it is what you’d build for a big one.
+## What’s in the folder
 
-<Blocks
-  label="From names to a model you can trust"
-  parts={[
-    [
-      { name: "Git", note: "Keeps everything people wrote: the code, the settings, the 128 hidden names, and the notes that DVC leaves." },
-      { name: "DVC", note: "Keeps the names and the model, filed by fingerprint. Also runs the three stages in order and skips what hasn’t changed." },
-    ],
-    { name: "dinosaurs.txt", note: "The raw data: 1,280 names, one on each line." },
-    { name: "prepare", note: "Alarm one. Checks the names and stops if anything’s wrong with them. Then takes out the hidden ones.", key: true },
-    { name: "train", note: "Learns from the other 1,152. The settings come from params.yaml." },
-    { name: "score", note: "Tests the model on the hidden names and writes the number down." },
-    [
-      { name: "test_model.py", note: "Alarm two. Is the code right? Checks what the model’s shown, letter by letter.", key: true },
-      { name: "test_score.py", note: "Alarm three. Is the model good enough? Stops anything worse than 1.85.", key: true },
-    ],
-    { name: "write.py", note: "Uses the finished model: ask for a name that begins with “tri”, and get one." },
-  ]}
-  open={2}
-  caption="There are three alarms: prepare, test_model.py and test_score.py. If one goes off, don’t believe anything below it."
-/>
+You can [download it](/lessons/bakery.zip), or better, put it together yourself from the lessons before. It’s twelve small files and one table.
 
-If you’ve followed the last few lessons, you’ve met every file already except `write.py`. Here they all are, as they ended up. Make a new folder called `dinosaur-names` and put them in it, with [dinosaurs.txt](/lessons/dinosaurs.txt). They need each other, so save them all before you run anything.
-
-<CodeTabs>
-
-```python file=letters.py
-import torch
-
-LETTERS = ".abcdefghijklmnopqrstuvwxyz"  # . starts and ends names
-
-
-def examples(names, back):
-    """Every few letters in these names, and what came next."""
-    before, after = [], []
-    for name in names:
-        text = "." * back + name + "."
-        codes = [LETTERS.index(c) for c in text]
-        for i in range(back, len(codes)):
-            before.append(codes[i - back:i])
-            after.append(codes[i])
-    return torch.tensor(before), torch.tensor(after)
+```text
+bakery/
+  README.md               what it is, and three commands
+  requirements.txt        which libraries, in which version
+  params.yaml             the settings
+  dvc.yaml                the steps, in order
+  sales.csv               two years of sales
+  check.py  prepare.py    look at the data, then tidy it
+  model.py                the model
+  train.py  score.py      learn, then compare
+  tomorrow.py             what the shop types in the evening
+  test_bread.py           four old mistakes
+  .github/workflows/tests.yml
+  .gitignore
 ```
 
-```python file=model.py
-import torch
-import torch.nn.functional as F
-from torch import nn
+None of the files is longer than 32 lines. That isn’t an art in itself. It’s because each one does **one** thing.
 
-from letters import examples
-
-
-class NamesModel(nn.Module):
-    def __init__(self, back=3, hidden=64):
-        super().__init__()
-        self.back = back
-        self.layers = nn.Sequential(
-            nn.Embedding(27, 8), nn.Flatten(),
-            nn.Linear(back * 8, hidden), nn.Tanh(),
-            nn.Linear(hidden, 27))
-
-    def forward(self, before):
-        return self.layers(before)
-
-    def score(self, names):
-        """How surprised it is by these names. Lower is better."""
-        before, after = examples(names, self.back)
-        with torch.no_grad():
-            return F.cross_entropy(self(before), after).item()
-```
-
-```python file=train.py run=no
-import torch
-import torch.nn.functional as F
-import yaml
-from torch.optim.lr_scheduler import CosineAnnealingLR
-
-from letters import examples
-from model import NamesModel
-
-
-def train(names, rate=0.003, steps=1200, seed=0,
-          slow=False, back=3):
-    torch.manual_seed(seed)
-    model = NamesModel(back)
-    before, after = examples(names, back)
-    optimizer = torch.optim.Adam(model.parameters(), lr=rate)
-    slower = CosineAnnealingLR(optimizer, steps)
-    for step in range(steps):
-        pick = torch.randint(len(before), (256,))
-        loss = F.cross_entropy(model(before[pick]), after[pick])
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
-        if slow:
-            slower.step()
-    return model
-
-
-if __name__ == "__main__":
-    settings = yaml.safe_load(open("params.yaml"))
-    model = train(open("seen.txt").read().split(), **settings)
-    torch.save(model.state_dict(), "model.pt")
-```
-
-```python file=check.py
-import sys
-from collections import Counter
-from string import ascii_lowercase as LETTERS
-
-
-def problems(names, at_least=1280):
-    """What's wrong with this list, a line for each thing."""
-    found = []
-    if len(names) < at_least:
-        found.append(f"{len(names)} names, expected {at_least}+")
-    for name, times in Counter(names).items():
-        if not name or set(name) - set(LETTERS):
-            found.append(f"{name!r} isn't all small letters")
-        if times > 1:
-            found.append(f"{name!r} is in there {times} times")
-    gone = sorted(set(LETTERS) - {name[:1] for name in names})
-    if gone:
-        found.append("nothing starts with " + " ".join(gone))
-    return found
-
-
-if __name__ == "__main__":
-    found = problems(open("dinosaurs.txt").read().splitlines())
-    if found:
-        sys.exit("\n".join(found))
-    print("fine")
-```
-
-```output
-fine
-```
-
-```python file=prepare.py run=no
-import sys
-
-from check import problems
-
-names = open("dinosaurs.txt").read().splitlines()
-hidden = open("hidden.txt").read().split()
-
-found = problems(names)
-if found:
-    sys.exit("\n".join(found[:5]))
-
-seen = [name for name in names if name not in hidden]
-open("seen.txt", "w").write("\n".join(seen) + "\n")
-print(f"{len(seen)} names to learn from, {len(hidden)} hidden")
-```
-
-```python file=score.py run=no
-import json
-
-import torch
-
-from model import NamesModel
-
-model = NamesModel()
-model.load_state_dict(torch.load("model.pt"))
-score = model.score(open("hidden.txt").read().split())
-json.dump({"score": round(score, 3)}, open("scores.json", "w"))
-print(f"score {score:.2f}")
-```
-
-```python file=write.py run=no
-import sys
-
-import torch
-
-from letters import LETTERS, examples
-from model import NamesModel
-
-
-def write(model, start=""):
-    """A new name that begins with these letters."""
-    name = start
-    while len(name) < 20:
-        before, after = examples([name], model.back)
-        chances = model(before[-1:]).softmax(1)
-        letter = LETTERS[torch.multinomial(chances, 1)]
-        if letter == ".":
-            break
-        name += letter
-    return name
-
-
-if __name__ == "__main__":
-    model = NamesModel()
-    model.load_state_dict(torch.load("model.pt"))
-    for _ in range(5):
-        print(write(model, *sys.argv[1:]))
-```
-
-</CodeTabs>
-
-<CodeTabs>
-
-```yaml file=dvc.yaml
-stages:
-  prepare:
-    cmd: python prepare.py
-    deps: [prepare.py, check.py, dinosaurs.txt, hidden.txt]
-    outs: [seen.txt]
-  train:
-    cmd: python train.py
-    deps: [train.py, model.py, letters.py, seen.txt]
-    params: [rate, steps, seed, slow]
-    outs: [model.pt]
-  score:
-    cmd: python score.py
-    deps: [score.py, model.py, letters.py, hidden.txt, model.pt]
-    metrics:
-      - scores.json:
-          cache: false
-```
-
-```yaml file=params.yaml
-rate: 0.01
-steps: 1200
-seed: 0
-slow: true
-```
-
-```python file=test_model.py
-import math
-
-from letters import examples
-from model import NamesModel
-
-
-def test_it_never_sees_the_answer():
-    before, after = examples(["rex"], back=2)
-    assert before.tolist() == [[0, 0], [0, 18], [18, 5], [5, 24]]
-    assert after.tolist() == [18, 5, 24, 0]
-
-
-def test_it_never_skips_a_letter():
-    for back in (1, 3, 5):
-        before, after = examples(["rex"], back)
-        assert len(after) == len("rex.")
-
-
-def test_a_new_model_is_as_lost_as_a_guess():
-    score = NamesModel().score(["triceratops"])
-    assert abs(score - math.log(27)) < 0.5
-```
-
-```python file=test_score.py
-import json
-
-BEST = 1.82  # lower it when you beat it, never raise it
-LUCK = 0.03  # ten runs with ten seeds differed by this much
-
-
-def test_the_model_is_no_worse():
-    score = json.load(open("scores.json"))["score"]
-    assert score < BEST + LUCK
-```
-
-```text file=requirements.txt
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.16.0
-pyyaml==6.0.5
-dvc==3.67.1
-mlflow==3.19.0
-pytest==9.2.0
-```
-
-```text file=.gitignore
-*.pt
-dinosaurs.txt
-__pycache__/
-.env
-mlflow.db
-mlruns/
-```
-
-</CodeTabs>
-
-The first set is the program. The second is everything round it: the order, the settings, the tests, the versions, and what Git should look past. If you keep the project on GitHub, add `tests.yml` from [Continuous integration](/learn/mlops/continuous-integration), and all three alarms will run on every change.
-
-## Start the history and save the data
-
-Install what it needs, choose the hidden names once and for all, and save the lot.
-
-```python file=freeze.py
-names = open("dinosaurs.txt").read().split()
-open("hidden.txt", "w").write("\n".join(names[9::10]) + "\n")
-```
+## Three commands
 
 ```console
 $ pip install -r requirements.txt
-$ python freeze.py
-$ git init -q
-$ dvc init -q
-$ dvc add -q dinosaurs.txt
-$ dvc remote add -d shelf ../names-shelf
-Setting 'shelf' as a default remote.
-$ git add -A
-$ git commit -q -m "Everything it takes to make the model"
-```
-
-`../names-shelf` is a folder next to your project, standing in for the shared storage a team would have.
-
-## Run the pipeline
-
-```console
+$ git init && dvc init
 $ dvc repro
-Running stage 'prepare':
-> python prepare.py
-1152 names to learn from, 128 hidden
-
-Running stage 'train':
-> python train.py
-
-Running stage 'score':
-> python score.py
-score 1.82
+618 days are fine
+learned from 528 days
+off by 5.3 loaves
 $ pytest -q
-....                                                                     [100%]
-4 passed in 4.47s
+4 passed in 0.09s
+$ python tomorrow.py Sat 12 yes no
+bake 110 loaves
+$ python tomorrow.py Thu 3 no yes
+bake 140 loaves
+$ python tomorrow.py Saturday 12 yes no
+ValueError: no day is called 'Saturday'
 ```
 
-(As before, we’ve left out DVC’s asides.) Then ask it for something:
+A rainy Saturday, Christmas Eve, and the new till. All three have been in trouble before, and all three are now either right or honest.
 
-```console
-$ python write.py tri
-triophus
-trispelta
-triocilong
-trilisaurus
-tristiphallmosaura
+What’s new is only the file that the shop uses. It’s the shortest of them all.
+
+```python file=tomorrow.py run=no
+import json
+import sys
+
+from model import predict
+
+# python tomorrow.py Sat 12 yes no
+day, temperature, rain, feast = sys.argv[1:]
+with open("model.json") as file:
+    model = json.load(file)
+loaves = predict(model, {"day": day, "temperature": temperature,
+                         "rain": rain, "feast": feast})
+print(f"bake {loaves:.0f} loaves")
 ```
 
-Yours will be different, because it rolls dice. It isn’t a great writer, and it doesn’t have to be. Save it, and send the data and the model to the shelf:
+## The page on the front
 
-```console
-$ git add -A
-$ git commit -q -m "First model, 1.82"
-$ dvc push
-3 files pushed
+Of all twelve files, people open the README first, and usually only that. It should say four things: what it’s for, how good it is, how to start it, and **what it can’t do**.
+
+```text file=README.md
+# How many loaves tomorrow?
+
+A small model for a bakery that's made up. It learns from two years of sales
+and says how many loaves to bake. On the last 90 days it's 5.3 loaves out
+on average. "The same as last week" would be 9.8.
+
+    pip install -r requirements.txt
+    git init && dvc init
+    dvc repro                          # check, train, score
+    pytest                             # four old mistakes
+    python tomorrow.py Sat 12 yes no   # day, degrees, rain, feast?
+
+## What it doesn't know
+
+- It has seen only seven days before a feast. Look at those yourself.
+- It doesn't know about school holidays, or about the baker across the road.
+- It refuses a day that it doesn't know. The till has to send "Sat".
+
+## Changing something
+
+Settings are in `params.yaml`. Work on a branch, and send a pull request.
+Whoever is on duty is in the calendar in the back room.
 ```
 
-## Do it again in an empty folder
+Look at the second part. “It has seen only seven days before a feast.” Whoever reads that on 23 December will have another look at the number before the oven’s switched on. You know such things about your own model. Nobody else does, unless you write them down.
 
-This is the test that counts. Your computer has the library you installed in March, the file you never committed, and the folder with exactly the right name, so the project was always going to work there. Copy it from its history into a new folder, fetch the data, and force every stage to run from scratch.
+## Now give it to somebody
 
-```console
-$ cd ..
-$ git clone -q dinosaur-names fresh
-$ cd fresh
-$ dvc pull
-A       dinosaurs.txt
-A       model.pt
-A       seen.txt
-3 files fetched and 3 files added
-$ dvc repro --force
-Running stage 'prepare':
-> python prepare.py
-1152 names to learn from, 128 hidden
-Running stage 'train':
-> python train.py
-Running stage 'score':
-> python score.py
-score 1.82
-$ git status --short
-```
+This is the real exam, and you can’t set it yourself. Give the link to a friend, say nothing else, and watch them quietly.
 
-That last command printed nothing, and it’s the best line on the page. Git compares the new `dvc.lock` with the old one, fingerprints and all. They’re the same, so the model that came out is the same model, down to every one of its 3,571 numbers. (On a different kind of processor the last decimals can differ, and then so will the fingerprint. The score should still be 1.82.)
+<Drawing name="handover" />
 
-If yours failed here, good. Whatever it couldn’t find is something that only existed on your computer.
+It’s hard to say nothing. But every time you want to help, something’s missing in the folder. Write that down, put it in, and try it on the next person.
 
-Now say a friend does the same and gets 1.87, with no errors, and `dvc status` says her data matches yours. Same code, same data and same settings leaves what she ran it on: the versions of her libraries, or her processor. A new seed moves our score by about 0.03 and this is 0.05, so it’s worth finding out. The score test agrees, because 1.87 is over the limit.
+If there’s nobody around, take the empty folder on another computer, or ask [the runner](/learn/mlops/continuous-integration). It’s the pickiest friend you’ll ever have.
 
-## Break it on purpose and see which alarms ring
+## Is it finished?
 
-An alarm you’ve never heard ring might not be plugged in. We made nine copies, broke each in one way, and listened.
+Go through this list. Each of them has cost somebody an evening before.
 
-<Grid
-  label="Which alarm rang?"
-  grids={[
-    {
-      top: ["data", "code", "score"],
-      side: ["half the list", "one capital T", "pasted in twice", "sees the answer", "skips a letter", "300 steps", "rate of 0.03", "a misspelling", "other animals"],
-      rows: [
-        ["rings", "", "rings"],
-        ["rings", "", ""],
-        ["rings", "", ""],
-        ["", "rings", ""],
-        ["", "rings", ""],
-        ["", "", "rings"],
-        ["", "", "rings"],
-        ["", "", ""],
-        ["", "", ""],
-      ],
-      mark: ["0,0", "0,2", "1,0", "2,0", "3,1", "4,1", "5,2", "6,2"],
-    },
-  ]}
-  caption="Each row is one broken copy, really run. With the capital T, training would have stopped with an error if the check hadn’t stopped it first."
-/>
+**Make it again.** Delete `clean.csv`, `model.json` and `score.json`, then `dvc repro`. It has to be 5.3 again.
 
-Seven out of nine. Every alarm caught something the other two slept through, so none of them is spare. The score alarm was perfectly happy with the two worst bugs, seeing the answer and skipping a letter: they scored 0.00 and 1.73.
+**Break it.** Change “Sat” to “Saturday” in the last row of the table. (The step `prepare` knows that one by now.) Then try “Satruday”. Does it stop, and does it name the row?
 
-And nothing rang for the last two. One was *Tyrannosaurus* with an N missing. In the other we swapped 128 of the training names for other animals, and it scored 1.81, slightly better than the real thing. Every one was all letters, there were enough of them, and there were no repeats. You could add a check against a second list, and then something else would be the thing nobody checks. It helps to know where the edge is.
+**Go back.** Change a setting, save it, and get the old state back with Git.
 
-## Check that it’s finished
+**Explain it.** Would Tom find the number in `model.json` that says how much the rain costs?
 
-A project is finished when somebody else can run it from nothing and get your answer, and when you’ve seen for yourself what happens if it’s wrong. That means all of these are true:
+**Search for secrets.** No password, no key, no customer’s name in any of the files.
 
-1. A copy in an empty folder gives the same score, with one command.
-2. A second `dvc repro` runs nothing.
-3. `git status` is empty, and there’s no raw data, model or password in the history. The 128 hidden names are meant to be there.
-4. You’ve broken the data, the code and the settings once each, and an alarm rang for every one.
-5. Somebody who isn’t you has done number one.
+## Make it yours
 
-For the last one, put the way there at the top of your README: the commands, in order, and the number you should see at the end. Then watch a new colleague follow it. How long it takes them to get from an empty laptop to the current score says a lot about a project, and they’ll find holes that you can’t see any more.
+The bakery’s made up. It gets interesting with something of your own, and the frame stays the same. You only change the table, the checks and `model.py`.
 
-After that, change something real and take it all the way through. You could add a check that catches one of the mistakes ours missed. Or make the model look back four letters: that’s one new line in `params.yaml`, `back: 4`, and then `dvc.yaml`, `score.py` and `write.py` will all need telling too. We left those in on purpose. They’re what “write each fact down once” looks like when somebody hasn’t.
+**Your electricity meter**, read once a day: how much will you use tomorrow? The weather’s in it again, and the weekend. **The bus** that’s always late: by how much, on which days? **Your running times**, or how long you slept. You know what’s possible there and what isn’t, and that makes the checks easy.
 
-You have a tested model now, and it’s a file in a folder on one computer. To get a single name out of it, somebody has to install Python and the right version of PyTorch first, and type a command. An app or a web page can’t use it at all.
+Put it on GitHub with a green tick next to it. In an application, that says more than a certificate. It shows somebody who builds things that others can use.
+
+## Where it goes wrong
+
+It gets too big at once. A web page, a database, three models. Begin with the table and the one number that you want to know, and make **that** complete.
+
+The README promises more than it does. If it says “one command” and it takes four, nobody believes the rest. Copy the commands out of the terminal, after they’ve worked.
+
+And it still only runs on a computer with Python. In the bakery there’s a tablet with flour on it. Nobody’s going to type `pip install` there.
+
+That’s the second half of this course. We’ll put the whole thing in a box that runs anywhere, and give it a door.
+
+## Your turn
+
+<Try>
+Work out what share of the lines is the model itself. Then count it for a project of your own, or for one that you like on GitHub.
+
+<Answer>
+20 of 206, so about **10%**. In bigger projects it’s often less still. If it’s far more in yours, ask yourself which of the nine jobs is missing.
+</Answer>
+</Try>
+
+<Try>
+The bakery now closes on Sundays as well. What has to be changed, and where?
+
+<Answer>
+In `DAYS` in `model.py`, and nowhere else, since `check.py` gets the days from there. After that the old Sundays in the table are “unknown days”, and the check will complain. So `prepare.py` needs a line that leaves them out. Then `dvc repro` and `pytest`.
+</Answer>
+</Try>
+
+<Try>
+Write a test for something that you know about the bakery and that isn’t tested yet.
+
+<Answer>
+For example `assert bake("Sat") > bake("Tue")`, since more people come on Saturdays. Or that a hot day and a mild one hardly differ: `abs(bake("Wed", temperature=30) - bake("Wed", temperature=15)) < 10`. Break the model on purpose, and see whether your test notices.
+</Answer>
+</Try>

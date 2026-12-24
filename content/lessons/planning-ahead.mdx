@@ -1,0 +1,192 @@
+export const meta = {
+  slug: "planning-ahead",
+  title: "Planning",
+  line: "Trying out moves in your head before you make one.",
+  picture: "Games lost against a perfect player, out of 100. Without thinking: 85. After 10 games in its head: 79, after 100: 28 and after 1,000: 3.",
+  words: ["game-tree", "rollout", "monte-carlo-tree-search", "world-model", "upper-confidence-bound", "planning"],
+  seo: "Planning and Monte Carlo tree search, explained",
+  description: "A player that knows only the rules tries 1,000 games in its head before each move, and hardly ever loses. Tree search, and what AlphaZero adds.",
+  question: "What is Monte Carlo tree search?",
+  answer:
+    "A way of planning. From the present position you try out lots of games in your head, to the end if need be. You keep count of how often each move went well, and look more often at those that look promising. After a thousand such games, you make the move that you looked at most. All you need for it is the rules.",
+  learn: [
+    "tell planning from learning",
+    "follow the four steps of a tree search",
+    "say what AlphaZero adds to it",
+  ],
+  template: "build",
+  minutes: 10,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "sky", title: "What if …?", kicker: "planning" },
+};
+
+**Planning** means trying things out in your head before you do them.
+
+You’re standing at a crossroads, and in your mind you’re already walking down the left street. There’s the building site. So, the right one. You haven’t taken a single step, and you’ve still found out something. So far, our agents had to **go everywhere** to learn anything: into the tar, against the wall, ten thousand times. If you know the rules, you can do without that. We’ll build a player that’s never played a game of noughts and crosses, and has it think before each move.
+
+## Learning and planning
+
+Somebody who’s played chess for years looks at the board and simply knows what’s good. That’s **learned**. Somebody else only knows how the pieces move, but thinks for an hour: if I go there, and they go there … That’s **planned**.
+
+The one who’s learned has done the work beforehand. The one who plans does it now. Most people do both, and so do the best programs.
+
+## All the ways it could go
+
+From each position a branch goes off for every move, and from each of those, one for every answer. All of it together is the <Term id="game-tree">game tree</Term>.
+
+With noughts and crosses you can go through the whole thing. There are 255,168 games and only 5,478 different positions. A computer does that in the blink of an eye, and plays perfectly. If both do, it’s always a draw.
+
+With chess, after four moves by each side there are already billions. With Go, there are more positions than atoms in the universe. So you can’t look at everything. **Where do you look, then?**
+
+## A thousand games in your head
+
+You play games to the end, quickly and at random. That’s silly play, of course. But if a move ends badly in 70 of 100 silly games, there’s something wrong with it. Such a quick game’s called a <Term id="rollout">rollout</Term>.
+
+And you don’t look at every move equally often, but do it as [with the cafés](/learn/reinforcement-learning/exploration): mostly the ones that have gone well, and now and then one that you hardly know.
+
+<Drawing name="four" />
+
+That’s <Term id="monte-carlo-tree-search">Monte Carlo tree search</Term>. Monte Carlo’s the place with the casino, because of all the rolling of dice.
+
+```python file=plan.py mark=29-34,37-38
+import math
+import random
+
+LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7),
+         (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+def winner(board):
+    for a, b, c in LINES:
+        if board[a] != "." and board[a] == board[b] == board[c]:
+            return board[a]
+    return "draw" if "." not in board else None
+
+def moves(board):
+    return [i for i in range(9) if board[i] == "."]
+
+def play(board, move):
+    who = "X" if board.count(".") % 2 else "O"      # X always begins
+    return board[:move] + who + board[move + 1:]
+
+def playout(board):
+    """both sides at random, to the end"""
+    while not winner(board):
+        board = play(board, random.choice(moves(board)))
+    return winner(board)
+
+def think(board, games):
+    """try moves in your head, the promising ones more often"""
+    me = "X" if board.count(".") % 2 else "O"
+    seen, good = {}, {}
+    for _ in range(games):
+        path, now = [board], board
+        while not winner(now):
+            nexts = [play(now, m) for m in moves(now)]
+            new = [n for n in nexts if n not in seen]
+            if new:                                  # somewhere new
+                now = random.choice(new)
+                path.append(now)
+                break
+            total = math.log(sum(seen[n] for n in nexts))
+            now = max(nexts, key=lambda n: good[n] / seen[n]
+                      + 1.4 * math.sqrt(total / seen[n]))
+            path.append(now)
+        won = playout(now)
+        for place in path[1:]:                       # who moved to get here?
+            mover = "O" if place.count(".") % 2 else "X"
+            seen[place] = seen.get(place, 0) + 1
+            good[place] = good.get(place, 0) + (
+                0.5 if won == "draw" else won == mover)
+    return {m: seen.get(play(board, m), 0) for m in moves(board)}
+
+def best(board, games):
+    counts = think(board, games)
+    return max(counts, key=counts.get)
+```
+
+At the end it doesn’t take the move with the best score. It takes the one that it’s looked at **most often**. That’s steadier: a move that’s been tried only once and won would have a perfect score.
+
+## What’s it thinking about?
+
+O’s next to move, and X is threatening to complete the diagonal.
+
+```python file=think.py after=plan.py
+from plan import *
+
+board = "X.O.X...."            # it's O's turn, and X threatens the corner
+random.seed(1)
+for games in (10, 100, 1000):
+    counts = think(board, games)
+    print(f"{games:4} games in its head:",
+          " ".join(f"{m + 1}:{n}" for m, n in counts.items()))
+```
+
+```output
+  10 games in its head: 2:2 4:2 6:2 7:2 8:1 9:1
+ 100 games in its head: 2:10 4:13 6:22 7:11 8:9 9:35
+1000 games in its head: 2:49 4:57 6:104 7:47 8:50 9:693
+```
+
+<Drawing name="board" />
+
+After ten games it hasn’t got a clue. After a hundred it has a hunch. After a thousand, there’s no doubt. If it goes anywhere else, X wins in its head, again and again, and so it looks there less and less.
+
+Nobody ever taught it the rule “If they’ve got two in a row, block”. **It comes out of the counting.**
+
+## If you don’t know the rules
+
+For planning, you have to know what happens if. In a game, that’s in the rules, and in life it isn’t. But you can learn it. You watch what follows what, and build yourself a <Term id="world-model">world model</Term>: “If I turn the wheel like that, the picture will look like this.” Then you can practise in there. Some programs have learned to drive or to play computer games almost entirely in such a dream. It’s cheap, and nobody gets hurt. It’s only as good as the dream, though.
+
+## AlphaZero
+
+Random games are a poor adviser. In chess, nearly every one of them’s nonsense. So in 2017 somebody replaced the dice with [a player and a critic](/learn/reinforcement-learning/actor-critic).
+
+<Drawing name="alphazero" />
+
+The network says which moves are worth looking at, and how it’s going to end. So the search doesn’t have to look at everything, nor play to the end. With both together, it plays **better** than the network alone. And because of that, the network can learn from it. Then the search is better again, and so it goes on.
+
+It only knew the rules, and played against itself. In a single day it became better than the best chess program there was at the time.
+
+## Where it’s used
+
+In games, in planning routes and timetables, in chemistry, to find a way of making a substance step by step. Robots plan the next second of their movements and then plan afresh, fifty times a second.
+
+And language models that “think” before they answer do something related. They try out ways to a solution, notice that one doesn’t work, and [turn back](/learn/llms/training-models-to-reason).
+
+## Where it goes wrong
+
+It thinks for the wrong side. After each move, it’s the other one’s turn, and what’s good for them is bad for you. If you get that mixed up, your program helps its opponent.
+
+It’s got too little time. With ten games in its head, it plays no better than one that doesn’t think. The usual way out isn’t thinking longer but better advisers.
+
+It sees something rare too late. If only one single answer in thirty is dangerous, it may be missed by random games. In chess that’s called a trap.
+
+And the world model’s wrong. Then it finds with great care the best way through a world that doesn’t exist, and it’s especially fond of the spots where the model has mistakes.
+
+## Your turn
+
+<Try>
+A move has been looked at 20 times and brought 12 points, another one 5 times and 4 points. Which has the better average? Which one will it look at next, probably?
+
+<Answer>
+12 ÷ 20 = 0.6, and 4 ÷ 5 = **0.8**. The second one’s better, and it’s known less well, so it gets a larger bonus on top. It’ll look at **that one**.
+</Answer>
+</Try>
+
+<Try>
+You’ve got one second for each move and can play 200 games in your head. Then you write a better adviser, but with it you only manage 50.
+
+<Answer>
+**Often, yes.** Fifty games in which both sides play sensibly say more than two hundred random ones. Let the two versions play against each other a hundred times. That’s the only way to find out.
+</Answer>
+</Try>
+
+<Try>
+Can you plan which present to give a friend? What’s the world model there?
+
+<Answer>
+Yes: you imagine their **face** when they unwrap it. The world model is what you know about them. With an old friend it’s good, and with your new neighbour it’s poor. Then it’s better to ask.
+</Answer>
+</Try>

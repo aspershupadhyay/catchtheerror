@@ -1,232 +1,149 @@
 export const meta = {
   slug: "versioning-data",
   title: "Data versioning",
-  line: "A fingerprint for each state of your data, kept next to the code that used it.",
-  picture: "Both files are called names.txt, and the fingerprints show they’re different. April’s isn’t the file you had in March.",
-  words: ["data-versioning", "dataset", "hash", "dvc", "remote", "data-leakage"],
-  seo: "How to version your data with DVC",
-  description:
-    "Fingerprint a dataset in a few lines of Python, then use DVC to keep every version of it and bring last year’s back when you need it.",
-  question: "How do you go back to last month’s dataset?",
+  line: "Keeping every version of your data, and knowing which one a model learned from.",
+  picture: "Two versions of the same sales table. In the second one seven days are missing, and the model wants to bake 90 loaves for Christmas Eve and not 140.",
+  words: ["hash", "remote-storage", "data-versioning"],
+  seo: "Data versioning with DVC: seven deleted rows",
+  description: "Somebody takes seven odd days out of a table. The score hardly moves, and on Christmas Eve the bread runs out. Find it, and get the old table back.",
+  question: "Why should you version data, and how does DVC do it?",
   answer:
-    "Give every version of the data a fingerprint, worked out from what’s in it. Keep the fingerprint in Git with the code, and keep the data in a store that files it by fingerprint. Going back to a commit then tells you exactly which data to fetch. DVC does both halves for you.",
+    "Because the same program makes a different model from different data, and often no score shows it. DVC puts a fingerprint of the data into Git and keeps the data itself in a store. With one command you get back exactly the table that a certain model learned from.",
   learn: [
-    "tell in a second whether two copies of a dataset are the same",
-    "bring back an old version of your data, matched to the code that used it",
-    "stop hidden examples slipping into training when the data grows",
+    "notice that data has changed",
+    "keep the fingerprint in Git and the data outside",
+    "go back to the table that a model learned from",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "decay", tone: "lilac", title: "Data versions", kicker: "same name, different file" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sky", title: "Seven rows fewer", kicker: "data versions" },
 };
 
-Download the same list in January and again in December, and you can end up with two different files that share a name. **Data versioning** gives each state of a dataset a fingerprint, worked out from what’s in it, and keeps that fingerprint next to the code that used it. Going back to last year’s data then takes two short commands.
+**Data versioning** means that you can get back any earlier state of your data, and that you know which one a model learned from.
 
-## The same file name can hold different data
+In September, Nina’s sister tidied up the sales table. There were seven days in it with far more loaves than usual, one of them with 191, so they had to be mistakes. She deleted them. Nina trained the model again and looked at the score: 5.4 loaves out and not 5.3. Hardly any difference. On Christmas Eve there was no more bread by nine o’clock.
 
-Our small model learns from a list of dinosaur names. The list comes from the Paleobiology Database, which scientists keep adding to. Of the 1,280 names on it, 39 were added in 2026, about one every nine days.
+The seven days weren’t mistakes. They were the days **before a feast**. Nobody had touched the program, so [Git](/learn/mlops/git-for-models) had nothing to report. You’ll see how to notice something like that, and how to get back a table that somebody has overwritten.
 
-<LineChart
-  label="The list, at the end of each year"
-  data={[[2003, 268], [2004, 326], [2005, 495], [2006, 544], [2007, 576], [2008, 604], [2009, 658], [2010, 704], [2011, 747], [2012, 791], [2013, 833], [2014, 860], [2015, 885], [2016, 909], [2017, 925], [2018, 987], [2019, 1031], [2020, 1069], [2021, 1116], [2022, 1143], [2023, 1181], [2024, 1215], [2025, 1241], [2026, 1280]]}
-  x="year"
-  y="names"
-  digits={0}
-  from={0}
-  to={1400}
-  note={{ at: 2026, text: "1,280" }}
-  caption="Counted by the day each name was entered, up to 22 December 2026. A year ago it was 1,241. Real data nearly always looks like this: it grows while you’re using it."
-  credit="Paleobiology Database, CC BY 4.0"
-/>
+## Why the score didn’t notice
 
-Putting the date in the file name is the obvious fix, and it doesn’t work. Nothing stops somebody opening `names_2026-01.csv`, correcting one row and saving it, and the name won’t change. A name tells you what a file is about. You need something that tells you what’s in it.
+Nina tests on the last 90 days. That’s June to August, and there’s no feast in the summer.
 
-## Give each version of the data a fingerprint
+<Drawing name="blind" />
 
-There’s a kind of function that takes in a file of any size and gives back a short string of letters and digits. The same file always gives the same string. Change anything at all and you get a completely different one. The result is called a **hash**, and Python has several built in.
+So the model had forgotten what Christmas is, and the exam didn’t ask. A score only tells you about what’s in the exam. If the data changes, you have to notice it from **the data**, and not from the score.
 
-```python file=fingerprint.py mark=4
-import hashlib
+## A ticket for your coat
 
-def fingerprint(text):
-    return hashlib.md5(text.encode()).hexdigest()
+You could put the table into Git. With 17 kilobytes, that’s even all right. With photos or two years of till receipts it isn’t, since Git keeps every version for ever.
 
-names = open("dinosaurs.txt").read()
-without = names.replace("nyana\n", "")
-print(fingerprint(names))
-print(fingerprint(without))
-```
+It’s better to do it as they do at the theatre. You hand in your heavy coat and get a small ticket with a number. You put the **ticket** in your pocket.
 
-```output
-f81e532391867cf6f5b6e155dd936a64
-00214ce3e5c74ffd50ff862492d5d0d0
-```
+<Drawing name="split" />
 
-One name out of 1,280 went missing, and 30 of the 32 characters changed. So if you and a colleague both get `f81e5323…`, you have the same data, down to the last letter. You don’t need to send each other the file to find out. (MD5 is fine for catching accidents. It can be fooled on purpose, so where that matters people use SHA-256.)
-
-That’s enough to settle an argument. It isn’t enough to go back, because a fingerprint can’t be turned into the file again. For that, somebody has to keep every version.
-
-## Git keeps the note, DVC keeps the data
-
-[Git](/learn/mlops/git-for-models) is the wrong place for big files. **DVC**, which stands for Data Version Control, is a free program that sits beside it. It keeps the data in a store of its own, called the **cache**, filed by fingerprint. For Git, it leaves you a tiny note called a **.dvc file**.
-
-To see it go back, we need two versions. Here are the 39 names that were added this year, and the list as it was before them. It needs [dinosaurs.txt](/lessons/dinosaurs.txt) beside it.
-
-```python file=last_year.py
-added = """
-ahvaytum bicharracosaurus brontotholus cariocecus ceratocaudia
-changzhousaurus dasosaurus doolysaurus dzharacursor
-eopinacosaurus ferenceratops foskeia gongshuilong haolong
-huadanosaurus invictibellatrix jian jinchuanloong kank
-kayrasaurus kryptohadros mesetasaurus mexidracon nagatitan
-nipponopelta nyana paulodon phosphatotitan plesiolophus
-ptychotherates pulaosaurus rinconraptor taleta uragasaurus
-wudingloong xenovenator xiangyunloong yeneen yuanmouraptor
-""".split()
-
-names = open("dinosaurs.txt").read().split()
-older = [name for name in names if name not in added]
-open("last_year.txt", "w").write("\n".join(older) + "\n")
-print(len(names), len(older))
-```
-
-```output
-1280 1241
-```
-
-Put today’s list to one side, and save last year’s first:
+The ticket is a <Term id="hash">hash</Term>, a fingerprint. It’s worked out from the content of the file, and if a single letter changes, it’s a completely different one. The best-known program for this is called DVC, and it works together with Git.
 
 ```console
-$ mv dinosaurs.txt today.txt
-$ mv last_year.txt dinosaurs.txt
-$ dvc init -q
-$ dvc add -q dinosaurs.txt
-$ cat dinosaurs.txt.dvc
+$ pip install dvc
+$ dvc init
+$ dvc add sales.csv
+$ cat sales.csv.dvc
 outs:
-- md5: 7b480536af528b7f7c56fdce13acba0e
-  size: 15592
+- md5: 84ae014809b38c1a2193a36cdafccde4
+  size: 17559
   hash: md5
-  path: dinosaurs.txt
-$ git add dinosaurs.txt.dvc .dvc .dvcignore
-$ git commit -q -m "Names up to the end of 2025"
+  path: sales.csv
+$ git add sales.csv.dvc .gitignore
+$ git commit -m "Sales up to August. Off by 5.3"
 ```
 
-That’s the note, all 94 bytes of it (`md5` is the name of the recipe for the fingerprint). Whether the data is 16 KB or 16 TB, it stays about that size. Now this year’s list arrives:
+(If you want to follow along, rename [bakery.csv](/lessons/bakery.csv) to `sales.csv`.) DVC has put the table itself on the list of what Git is to ignore. What’s in Git is only the little file with the fingerprint.
+
+## Somebody has been here
+
+Now somebody opens the table, deletes seven rows and saves it.
 
 ```console
-$ mv today.txt dinosaurs.txt
-$ dvc add -q dinosaurs.txt
-$ git diff
--- md5: 7b480536af528b7f7c56fdce13acba0e
--  size: 15592
-+- md5: f81e532391867cf6f5b6e155dd936a64
-+  size: 16053
-$ git add dinosaurs.txt.dvc
-$ git commit -q -m "39 more dinosaurs"
+$ dvc status
+sales.csv.dvc:
+	changed outs:
+		modified:           sales.csv
 ```
 
-There’s our `f81e5323…` again, the same one we worked out by hand.
+That’s all you need. **The table isn’t the one that the last model learned from.** Perhaps that’s on purpose, as it is every month when new sales come in. Then you say `dvc add` again and write into the commit what’s new. Or it isn’t, and you ask in the shop.
 
-<Blocks
-  label="From a commit to the names"
-  parts={[
-    [
-      { name: "Last year’s commit", note: "“Names up to the end of 2025”. It holds the code as it was then, and a note. It holds no names." },
-      { name: "Today’s commit", note: "“39 more dinosaurs”. The same code, and a different note." },
-    ],
-    [
-      { name: "note: 7b48…", note: "94 bytes, in Git. This is dinosaurs.txt.dvc as it was in the first commit.", key: true },
-      { name: "note: f81e…", note: "94 bytes, in Git. The same file one commit later.", key: true },
-    ],
-    [
-      { name: "1,241 names", note: "In DVC’s store, in a file that’s called 7b480536… because that’s its fingerprint. Two versions can never overwrite each other." },
-      { name: "1,280 names", note: "In DVC’s store as f81e5323…. If another project used exactly this list, they could share it." },
-    ],
-    { name: "dinosaurs.txt", note: "The one in your folder. DVC puts whichever version the note asks for here." },
-  ]}
-  open={2}
-  caption="Follow either commit down. Its note points at one file in the store, and dinosaurs.txt is a copy of whichever one you asked for."
-/>
+It’s best to have the computer look before every training. `dvc status` takes less than a second.
 
-## Go back to last year’s data
-
-Ask Git for the old note, then ask DVC to match it:
+## Back to the old one
 
 ```console
-$ git checkout -q HEAD~1 dinosaurs.txt.dvc
+$ git log --oneline
+fa5c399 Take out seven odd days. Off by 5.4
+193b752 Sales up to August. Off by 5.3
+$ git checkout HEAD~1 -- sales.csv.dvc
 $ dvc checkout
-M       dinosaurs.txt
-$ wc -l dinosaurs.txt
-1241 dinosaurs.txt
-$ git checkout -q HEAD dinosaurs.txt.dvc
-$ dvc checkout
-M       dinosaurs.txt
-$ wc -l dinosaurs.txt
-1280 dinosaurs.txt
+M       sales.csv
+$ python train.py
+off by 5.3 loaves
 ```
 
-`HEAD~1` means one commit ago. There and back again, and nothing was downloaded, copied by hand or renamed.
+First you take back the old **ticket** from Git (`HEAD~1` means “one version earlier”), and then DVC brings the **coat** that goes with it. All 618 days are there again, and for Christmas Eve it says 140 loaves.
 
-The note is also the first place to look when a score moves for no reason. Say the code, the settings and the seed are all the same, and a model that scored 1.86 last month scores 1.84 today. Compare the `md5` line now with the one in last month’s commit. If they differ, the data changed and there’s your suspect. If they match, cross the data off completely and look at something else, such as the version of PyTorch.
+So with a commit you no longer have only the program in your hand. You have the program **and** the table with which it was trained.
 
-A store on your own laptop doesn’t help anybody else, so teams point DVC at shared storage, a **remote**, with `dvc remote add`. You send versions there with `dvc push`, and your colleagues fetch them with `dvc pull`. A push sends only the version you’re on, so do it every time you commit new data. We pushed once, at the end, and last year’s list wasn’t there. And if somebody asks for their data to be deleted, remember that the old versions have it too.
+## Where’s the shed?
 
-## Keep the hidden examples fixed as the data grows
+Until now the table is only in a hidden folder on Nina’s laptop. So that others can get at it, and so that it survives a cup of coffee, it needs <Term id="remote-storage">a store</Term> somewhere else.
 
-There’s a trap here, and it isn’t DVC’s fault. We keep every tenth name out of training, 128 of them, and score the model on those. But the list is in alphabetical order, so when Ahvaytum goes in near the top, everything after it moves down by one.
-
-<DataTable
-  cols={["Place", "Last year", "Today"]}
-  rows={[
-    ["39", "Alaskacephale", "Alamosaurus"],
-    ["40, hidden", "Albalophosaurus", "Alaskacephale"],
-    ["41", "Albertaceratops", "Albalophosaurus"],
-  ]}
-  mark={1}
-  caption="Alaskacephale was in the training pile last year. This year it’s one of the hidden names. Albalophosaurus went the other way."
-/>
-
-With 39 new names, that happened nearly everywhere:
-
-```python file=trap.py after=last_year.py
-def split(names):
-    seen = [n for i, n in enumerate(names) if i % 10 != 9]
-    return seen, names[9::10]
-
-seen_last_year, hidden_last_year = split(older)
-seen_today, hidden_today = split(names)
-leaked = set(seen_last_year) & set(hidden_today)
-print(len(leaked), "of", len(hidden_today))
+```console
+$ dvc remote add -d shed /mnt/shed
+$ dvc push
+1 file pushed
 ```
 
-```output
-117 of 128
-```
+That can be a disk in the office or rented storage such as S3. A colleague gets the project with `git clone` and the data with `dvc pull`. If they don’t have the key to the shed, they get the program and not the data. For anything with customers’ names in it, that’s just how it should be.
 
-Of the 128 names that are hidden today, 117 were in last year’s training pile. When test examples get into training, it’s called **data leakage**. Score last year’s model on today’s hidden names and it has read most of the answers:
+## Do you need DVC for this?
 
-<Bars
-  label="Scored on today’s 128 hidden names"
-  rows={[
-    { label: "Today’s model", value: 1.86 },
-    { label: "Last year’s model", value: 1.71 },
-  ]}
-  digits={2}
-  best="low"
-  from={1.5}
-  to={2}
-  note="Lower is better, so last year’s looks like the winner. It had read 117 of the 128 before."
-  caption="The same network, trained the same way on each list. The scale starts at 1.5."
-/>
+Not always. For a table that grows by one row a day, a simple habit goes a long way: **never overwrite**. `sales-2026-08.csv`, `sales-2026-09.csv`, and in the settings it says which one was used.
 
-The cure is to choose the hidden names once, write them down, and never choose again. They’re small, so they can live in Git. New dinosaurs all go into training.
+If your data is in a database, you save the date and the question that you asked it. Many modern data stores can show you the state of last Tuesday by themselves. Tools change, but the question stays the same. **From which data was this model made?** If you can’t answer that in a minute, you’re missing something.
 
-```python file=freeze.py
-names = open("dinosaurs.txt").read().split()
-open("hidden.txt", "w").write("\n".join(names[9::10]) + "\n")
-```
+## Where it goes wrong
 
-DVC will bring back any version you’ve saved, the bad ones included. If half the list goes missing on its way to you, the fingerprint changes, and it changes in just the same way when 39 good names arrive. It can’t tell you which of the two has happened.
+The data is versioned, and what was done to it isn’t. If somebody cleans it by hand in a spreadsheet, nobody knows the rule afterwards. Write every change as a [step in the program](/learn/mlops/repeatable-pipelines), and leave the raw table alone.
+
+`dvc push` is forgotten. The ticket is in Git, the coat is only on your laptop, and your colleague gets an error. Let the [tests](/learn/mlops/continuous-integration) check that it’s arrived.
+
+And somebody asks to be deleted. If a customer wants their data gone, it has to go from the old versions as well. So keep names out of it from the beginning.
+
+If somebody had looked at those seven rows before they were thrown out, it would have been quicker still. What does a good table look like, and could a program check that every morning?
+
+## Your turn
+
+<Try>
+Two files with 17,559 letters each have the same fingerprint. What do you know? And if they have different ones?
+
+<Answer>
+The same: **they’re the same file**, for all practical purposes. Different: at least one letter isn’t the same. The fingerprint doesn’t tell you which one, or whether it matters.
+</Answer>
+</Try>
+
+<Try>
+What would you have to change about Nina’s exam, so that it would have noticed the missing feasts?
+
+<Answer>
+There have to be **days before a feast** in it. For example, she could take one day out of every seven from the whole two years, or test on December separately. The best thing is to look at the score for ordinary days and for feasts **one by one**.
+</Answer>
+</Try>
+
+<Try>
+A model from March has turned down somebody’s loan. In November a court wants to know why. What do you need, and which of it is in Git?
+
+<Answer>
+The **program**, the **settings**, the **data** from March and the **model**. In Git there are the first two, and the fingerprint of the data. Data and model come from the shed. If one of the four is missing, you can only guess.
+</Answer>
+</Try>

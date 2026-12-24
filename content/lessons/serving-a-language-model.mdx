@@ -1,80 +1,52 @@
 export const meta = {
   slug: "serving-a-language-model",
-  title: "Model serving",
-  line: "Running a model so that many people can use it at the same time.",
-  picture: "The machine fills four cups in one go, so four people get their coffee together and the queue keeps moving.",
-  words: ["model-serving", "inference", "token", "kv-cache", "prompt-caching", "batching", "throughput", "latency"],
-  seo: "Serving: how one language model answers thousands of people",
-  description:
-    "Follow one prompt from the request to the last word of the reply, then see how the KV cache and batching let a single card answer dozens of people.",
-  question: "What happens between an API call and the reply?",
+  title: "Serving a language model",
+  line: "Letting one graphics card talk to dozens of people at the same time.",
+  picture: "A bus with 32 people in it. One alone would get 19 tokens a second, and all of them together get 228 out of the same machine.",
+  words: ["inference", "time-to-first-token", "kv-cache", "batching", "throughput", "latency", "model-serving"],
+  seo: "LLM serving explained: KV cache and batching, measured",
+  description: "Why does a chatbot pause, then type? How can one machine talk to 32 people at once? Two tricks, both measured: notes, and a bus.",
+  question: "How is a large language model served to many users?",
   answer:
-    "Your prompt waits its turn, the model reads all of it at once, and then it writes the reply one token at a time, sending each as it goes. It keeps notes on everything it has read so it never starts again, and it writes for many people in the same step.",
+    "First it reads the whole prompt in one go, and then it writes token by token. It keeps notes on what it’s read, the KV cache, so that it doesn’t start from the top each time. And it writes for many people in the same step, which is batching. With 32 people at once our machine got 12 times as much done.",
   learn: [
-    "say what the pause before the first word is made of",
-    "explain what a KV cache keeps, and what it costs",
-    "order a prompt so that the slow part is only done once",
+    "say what the pause is made of",
+    "see why notes make it 30 times quicker",
+    "work out why twice the people don’t need twice the cards",
   ],
   template: "idea",
-  minutes: 5,
-  level: "Intermediate",
+  minutes: 8,
+  level: "Advanced",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "exchange", tone: "sky", title: "One at a time?", kicker: "how a reply gets made" },
+  updated: "2026-12-24",
+  cover: { art: "network", tone: "lilac", title: "All aboard", kicker: "serving a language model" },
 };
 
-When you send a chatbot a message there’s a pause, and then the words arrive one after another. Making that happen for thousands of people at once, on as few graphics cards as possible, is called **serving** the model. Follow one question through it and you’ll see what the pause is made of, and how one card can talk to dozens of people in the same moment.
+**Serving** a language model means keeping it ready and letting many people talk to it at once, on as few machines as possible.
 
-## First the model reads, then it writes
+You ask a chatbot something. There’s a short pause, and then the words come running. At the same moment, thousands of others are doing the same, and there certainly isn’t a graphics card for each of them. How does that work? There are two tricks behind it. We measured both on an ordinary computer, with a tiny model, and they’re exactly the same in the big data centres.
 
-Here’s one question, from the moment it leaves your app.
+## First it reads, then it writes
 
-<Flow
-  label="One call, from the outside"
-  lanes={["Your app", "Server", "Model"]}
-  steps={[
-    { from: 0, to: 1, says: "The prompt" },
-    { from: 1, to: 1, says: "Waits for a place" },
-    { from: 1, to: 2, says: "Now you" },
-    { from: 2, to: 2, says: "Reads all of it, in one go" },
-    { from: 2, to: 0, says: "First token" },
-    { from: 2, to: 0, says: "And the next" },
-    { from: 2, to: 0, says: "And the next" },
-  ]}
-  caption="The pause you feel is the first four steps. After that, each token is sent the moment it’s made, which is why chatbots seem to type."
-/>
+Using a finished model is called <Term id="inference">inference</Term>, and it has two parts.
 
-Running a trained model to get an answer is called **inference**, and it has two halves: reading, called **prefill**, and writing, called **decode**. The whole prompt is there from the start, so the model can work on every token of it side by side. The reply can only be made one token at a time, because each one depends on the one before.
+<Drawing name="two" />
 
-On one core of our own processor, a small model called SmolLM2 took 0.37 seconds to read 400 tokens. Writing took about 0.05 seconds for each token after that. So a chat service has two speeds: the time to first token, or **TTFT**, and the tokens per second after that. People feel the first, and the second decides how long a page takes. When you compare services, ask for both, because one hides the other.
+The question’s there from the beginning, so the model can **read** all of it in one go. That’s the pause. It ends with the <Term id="time-to-first-token">first token</Term>. After that it **writes**, and it can only do that one piece at a time, because each one depends on the one before.
 
-There’s something odd in those numbers. To write token 401, the model needs all 400 before it. Reading them took 0.37 seconds the first time, and now it takes 0.05.
+On our computer it took 0.37 seconds to read 400 tokens. After that it needed only 0.05 for each new one. That’s odd, isn’t it? To write token 401 it has to know all 400 before it. Why doesn’t that take 0.37 seconds again?
 
-## The KV cache saves rereading everything
+## Trick one: take notes
 
-Say somebody sends 200 tokens and the model writes 200 back. If it started from the top for every one, it would read 200 to write the first, 201 to write the second, and 399 to write the last. That comes to 59,900 tokens read, for a reply of 200.
+Somebody’s translating a long letter. Before every new sentence they could read the whole letter again from the top. Nobody does that. You write a few words in the margin and look there.
 
-It doesn’t have to. When a model reads a token, [attention](/learn/nlp/attention) works out two short lists of numbers for it: a **key**, which says what it’s about, and a **value**, which is what it has to say. Later tokens look back at those. A token never looks forward, so once its key and value are worked out, nothing that comes afterwards can change them.
+When the model reads a token, it works out [two short lists of numbers for it](/learn/nlp/attention). Nothing that comes later can change them, so it keeps them. Those are its notes, the <Term id="kv-cache">KV cache</Term>.
 
-So keep them. That’s the **KV cache**: the keys and values of everything read so far.
+<Drawing name="notes" />
 
-<LineChart
-  label="Time to write one more token"
-  series={[
-    { name: "keeping notes", data: [[50, 0.047], [100, 0.048], [200, 0.049], [400, 0.065], [800, 0.054], [1600, 0.062]] },
-    { name: "starting from the top", data: [[50, 0.102], [100, 0.118], [200, 0.192], [400, 0.374], [800, 0.888], [1600, 1.967]] },
-  ]}
-  x="tokens so far"
-  y="seconds of processor time"
-  from={0}
-  to={2}
-  note={{ at: 1600, text: "0.06 s, against 1.97 s" }}
-  caption="With notes, the thousandth token costs about the same as the fiftieth. Without them, every token is slower than the last. We ran this on SmolLM2-135M-Instruct, on one processor core."
-/>
+With notes, the 1,600th piece is just as quick as the 50th. Without them it takes 32 times as long, and it gets worse with every word. You can switch them off and watch:
 
-Most libraries do this without being asked. You can switch it off to see what you’ve been getting for free:
-
-```python file=notes.py loose mark=14
+```python file=notes.py loose mark=14-15
 import time
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -82,7 +54,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 name = "HuggingFaceTB/SmolLM2-135M-Instruct"
 tok = AutoTokenizer.from_pretrained(name)
 model = AutoModelForCausalLM.from_pretrained(name)
-prompt = tok("The dinosaur walked on. " * 60, return_tensors="pt")
+prompt = tok("The bread was warm. " * 60, return_tensors="pt")
 print(prompt.input_ids.shape[1], "tokens to read")
 
 for keep in [False, True]:
@@ -99,64 +71,68 @@ notes off: 4.6 seconds
 notes on : 1.2 seconds
 ```
 
-Your times will be different from ours. You’ll see the gap all the same, and it grows with the length of the chat.
+The notes take up **room**, though. With a big model, those on one long conversation can come to several gigabytes. How many people fit on a card is usually decided by the notes, and not by the sums.
 
-The cache isn’t free either. This tiny model keeps 23,040 bytes for every token: a key and a value of 192 numbers each, in each of 30 layers, at 2 bytes a number. For a model a hundred times the size, Llama 13B, the notes on one long chat can take 1.7 gigabytes. Forty of those would fill most of a big graphics card, so memory is what decides how many people it can talk to at once.
+## Trick two: the bus
 
-That makes wasted memory expensive. A server can’t know how long a reply will be, and the simple answer is to set aside room for the longest one possible, though most replies are short. **vLLM**, a free serving program, hands out memory in small blocks as it’s needed. Its makers measured the waste falling from more than half to under 4%.
+A graphics card spends most of its time fetching the numbers of the model from its memory. Once they’re there, using them for one person takes nearly as long as for thirty. A bus drives its route whether one person’s in it or forty.
 
-## Put the part that never changes first
+So everybody writes **in the same step**, which is called <Term id="batching">batching</Term>.
 
-The cache can do more. If two prompts begin the same way, the notes on that beginning can be used again. It’s called **prompt caching**, and the big providers charge less for the part they reuse.
+<Drawing name="bus" />
 
-It only counts from the very first token, so the order of your prompt decides whether you get it. Put what never changes at the top, such as your instructions and your examples, and put the customer’s question last. Say your instructions are 3,000 tokens long, and somebody adds the exact time to the first line so that the bot always knows it. Every prompt now starts differently, the saved notes never match, and all 3,000 get read again each time. Replies start more slowly and the bill goes up. Move the time to the end and it’s fixed.
+With 32 people the machine gets twelve times as much done as with one. It isn’t free: each person now waits 0.14 seconds for a piece and not 0.05. In the words of the trade, the <Term id="throughput">throughput</Term> goes up and so does the <Term id="latency">latency</Term>.
 
-## Batching: write for many people in one step
+And what if one of them has a long answer and the others are finished? Would they have to wait until the bus is empty? No. At every step, whoever’s finished gets off, and the next one gets on. That’s *continuous batching*, and without it hardly any chatbot could be paid for.
 
-A graphics card spends much of its time fetching the model’s numbers. Once they’re there, using them for one chat or for thirty takes nearly as long. So let people share. Here are four people, first in a line:
+It also explains something that surprises many people. **Twice as many visitors don’t need twice as many cards.** Until the bus is full, one more costs next to nothing.
 
-<Schedule
-  label="One at a time"
-  unit="beats"
-  to={15}
-  rows={[
-    { name: "Ada", spans: [{ from: 0, to: 6, says: "writing" }] },
-    { name: "Bo", spans: [{ from: 0, to: 6, is: "wait", says: "waits" }, { from: 6, to: 9, says: "writing" }] },
-    { name: "Cy", spans: [{ from: 0, to: 9, is: "wait", says: "waits" }, { from: 9, to: 13, says: "writing" }] },
-    { name: "Di", spans: [{ from: 0, to: 13, is: "wait", says: "waits" }, { from: 13, to: 15, says: "" }] },
-  ]}
-  caption="Di only wanted a two-token answer, and waited for everybody else’s."
-/>
+## What you do with it
 
-And here they are writing together, with three more behind them:
+You’ll hardly ever build this yourself. There are free programs that do it all, such as *vLLM* and *SGLang*, and [Ollama](/learn/ai-engineering/first-call) for your own laptop. You start them, and they give you [an address](/learn/mlops/model-behind-an-api).
 
-<Schedule
-  label="All at once, and a free seat goes to the next in line"
-  unit="beats"
-  to={15}
-  rows={[
-    { name: "Seat 1", spans: [{ from: 0, to: 6, says: "Ada" }] },
-    { name: "Seat 2", spans: [{ from: 0, to: 3, says: "Bo" }, { from: 3, to: 8, says: "Eve", is: "key" }] },
-    { name: "Seat 3", spans: [{ from: 0, to: 4, says: "Cy" }, { from: 4, to: 7, says: "Flo", is: "key" }] },
-    { name: "Seat 4", spans: [{ from: 0, to: 2, says: "Di" }, { from: 2, to: 9, says: "Gus", is: "key" }] },
-  ]}
-  caption="The same four are finished by beat 6, and three more are done by beat 9. The lengths are made up to show the idea."
-/>
+But you should know what they’re doing, because three things follow from it.
 
-If nobody new could start until the slowest had finished, Di’s seat would sit empty for four beats. Letting somebody new on at every step is called **continuous batching**. We measured what sharing does on one core:
+**What’s always the same goes at the front.** If two questions begin with the same words, the notes on them can be used again. If you put the time of day in the first line, that’s all lost, and it [costs real money](/learn/ai-engineering/prompt-caching).
 
-<LineChart
-  label="Tokens a second, by how many chats share a step"
-  data={[[1, 19], [2, 22], [4, 46], [8, 100], [16, 164], [32, 228]]}
-  x="chats at once"
-  y="tokens per second, all chats together"
-  digits={0}
-  from={0}
-  to={250}
-  note={{ at: 32, text: "12 times as many as one alone" }}
-  caption="We ran this on SmolLM2-135M-Instruct, on one processor core. With 32 chats at once, each person waits nearly three times as long for each token, 0.14 seconds where it was 0.05, and the machine gets twelve times as much done."
-/>
+**Long questions make for a long pause, and long answers for a long wait.** If you want to be quicker, you have to know which of the two is bothering you.
 
-Each person waits longer for each token, which is worse **latency**, and the machine gets far more done, which is better **throughput**. It also means that twice the users don’t need twice the cards. A model works like a bus: until it’s full, one more passenger adds very little. When a card really is full, the first thing to look at is what its memory is doing.
+**Measure it full.** With one person at the keyboard, everything’s quick. Try it with thirty at once.
 
-Everything here makes better use of the room that’s left on the card once the model is on it. Some models don’t leave any. At 16 bits a number, one with 27 billion numbers takes up 54 GB before the first person has said a word.
+## Where it goes wrong
+
+The memory’s full, and the program breaks off. Then too many notes are lying around: fewer people at once, or shorter conversations.
+
+Somebody measures only “tokens a second”. For all together, or for one? One provider means one thing and the next the other. Ask for both, and for the time to the first token.
+
+And a model that doesn’t even fit on the card. At 16 bits for each number, one with 27 billion numbers needs 54 gigabytes, before anybody’s said a word. Then it has to be [made smaller](/learn/llms/quantization) first.
+
+Nina’s bakery doesn’t need any of this, by the way. Her nine numbers answer in a thousandth of a second. It’s nice to know when you can leave something out.
+
+She has another worry. There are now four files called `model.json`, one of them is in the shop, and nobody can say which.
+
+## Your turn
+
+<Try>
+Reading takes 0.6 seconds, and each token after that 0.02. The answer has 150 tokens. When does the first word appear, and when is it finished?
+
+<Answer>
+The first after about **0.6 seconds**. After that 150 × 0.02 = 3 seconds, so it’s finished after **3.6**.
+</Answer>
+</Try>
+
+<Try>
+One person alone gets 40 tokens a second. With 20 people together it’s 400. How many does each one get, and how much more does the machine do?
+
+<Answer>
+Each gets 400 ÷ 20 = **20**, half as many as alone. The machine does **ten times** as much. People read about five words a second, so nobody will notice the half.
+</Answer>
+</Try>
+
+<Try>
+You notice that the pause is long and the writing is quick. What do you change: the length of the question, the length of the answer, or the number of people?
+
+<Answer>
+**The question.** The pause is the reading. Send three pages and not thirty, and put what’s always the same at the front, so that the notes on it can be reused. A shorter answer wouldn’t change the pause.
+</Answer>
+</Try>

@@ -1,29 +1,30 @@
 export const meta = {
   slug: "style-transfer",
   title: "Style transfer",
-  line: "One picture repainted in the manner of another.",
-  picture: "A photo of a house, and a painting full of swirls. On the right is the same house, painted in swirls.",
-  words: ["style-transfer", "feature-map", "gram-matrix", "content-loss", "style-loss", "optimizer", "style-weight", "perceptual-loss"],
-  seo: "Style transfer: repaint a photo like a Van Gogh",
-  description:
-    "Repaint a picture as The Starry Night by changing its pixels, using a network that was only ever taught to name things. It runs on an ordinary computer.",
-  question: "How do you repaint a photo like a Van Gogh?",
+  line: "Painting a photo in the manner of another picture, with a network that can’t paint.",
+  picture: "Two columns of squares in a different order, with the same table below both: curves and yellow go together. Where they were is gone, and that’s the style.",
+  words: ["feature-map", "gram-matrix", "content-loss", "style-loss", "style-weight", "perceptual-loss", "style-transfer"],
+  seo: "Neural style transfer: Gram matrices explained",
+  description: "A photo of a wolf, painted like The Starry Night. How a network tells what’s in a picture from how it’s painted, with a sum you can do by hand.",
+  question: "How does neural style transfer work?",
   answer:
-    "Show both pictures to a network that recognises things. From the photo, keep what it notices and where. From the painting, keep which things it notices together, and throw away where. Then start from the photo and adjust its pixels until it matches both.",
+    "A trained network notices things in both pictures. Its maps from the photo say what is where. From the painting we only keep which things turn up together, no matter where, in a Gram matrix. Then the pixels of the photo are changed bit by bit until both fit. The network itself learns nothing.",
   learn: [
-    "separate what a picture shows from how it’s painted",
-    "work out a Gram matrix, and say what it throws away",
-    "repaint a picture of your own on an ordinary computer",
+    "tell what’s in a picture from how it’s painted",
+    "work out a Gram matrix by hand",
+    "paint a photo of your own",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 9,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "shares", tone: "butter", title: "After Van Gogh", kicker: "keep what, throw away where" },
+  updated: "2026-12-24",
+  cover: { art: "exchange", tone: "sky", title: "What and how", kicker: "style transfer" },
 };
 
-Give a network a photo and a painting, and **style transfer** repaints the first in the manner of the second. The network was never taught to paint. It was trained to say what’s in photos, and that lets you ask it two separate things about any picture: what’s in it, and how it’s painted.
+**Style transfer** paints a photo in the manner of another picture.
+
+The network that does it has never painted. It was trained to say what’s in photos: a teapot, a beagle, a bridge. But that means you can ask it two different things about any picture. **What’s where?** And **how is it made?** If you take the answer to the first question from a photo, and the answer to the second one from a painting, you only need to find a picture that fits both.
 
 <Photos
   label="What went in"
@@ -42,15 +43,19 @@ Give a network a photo and a painting, and **style transfer** repaints the first
   caption="The wolf, the tree and the dead branch are where they were. The colours and the surface come from the painting."
 />
 
-## Separate what’s in a picture from how it’s painted
+The wolf, the tree and the dead branch are where they were. Everything else is Van Gogh’s.
 
-[Each layer of a network](/learn/computer-vision/what-a-network-sees) makes a stack of **feature maps**. One lights up where there’s a curve, another where there’s yellow, and so on. We need two things out of them.
+## How do you say “how”?
 
-**What to paint** is easy. Take the maps from a layer fairly deep in, as they are. They say what’s where, without fussing over single pixels.
+*What* is easy. A network [notices things](/learn/computer-vision/what-a-network-sees) at every place in a picture: a curve here, yellow there. These notes are its <Term id="feature-map">maps</Term>. As they are, they say what’s where.
 
-**How to paint it** needs the opposite: keep what the network noticed and throw away where. The colours and the strokes are the style. What makes it one particular village is the arrangement, with a church here and a moon up there.
+*How* is more difficult. Think of a friend’s handwriting. You recognise it on any piece of paper, whatever it says. So it can’t have anything to do with which letter’s in which place. It’s that their loops always lean a little, and that the dots on the i’s are small circles. It’s about **what goes together**.
 
-To lose the places, multiply every map by every other map, place by place, and add up. If curves and yellow keep turning up in the same places, you get a big number. If they never do, you get zero.
+So we need something that keeps what goes together and throws away where.
+
+Let’s work it out. At place A, there’s a curve with a strength of 3, and yellow with 2. At C it’s 2 and 3. Multiply place by place, and add up: 3 × 2 + 2 × 3 = **12**. Curves and yellow go together. Curves and straight lines never meet, so that’s 0.
+
+Now mix up the four places, as on the right. You’re adding up the same numbers in a different order. The table stays the same, down to the last digit.
 
 <Combine
   label="Three things noticed, in four places"
@@ -61,7 +66,9 @@ To lose the places, multiply every map by every other map, place by place, and a
   caption="Made-up numbers. The rows on the left are curves, yellow and straight lines. Tap the 12: curves and yellow go together. Tap a 0: curves and straight lines never meet."
 />
 
-That grid is called a **Gram matrix**. We gave it four places, and there’s no trace of them in the answer. It can tell you that curves go with yellow, and nothing about where the yellow curves were. Check it on the real painting:
+That’s a <Term id="gram-matrix">Gram matrix</Term>. It’s nothing but [dot products](/learn/maths/dot-products), of each map with each other one.
+
+## A test with the real painting
 
 ```python file=look.py mark=23-24
 import torch
@@ -112,13 +119,15 @@ same maps after a shuffle? False
 same style after a shuffle? True
 ```
 
-That layer sees *The Starry Night* as 320 places, and we shuffled them like cards. The village is gone, and the style is exactly the same.
+At this layer, the network sees *The Starry Night* at 320 places. We mixed them up like a pack of cards. The village is gone, the moon is gone, and the style is **exactly the same**.
 
-Cut up the painting itself and shuffle the pieces, and the cuts get in as well. We tried squares an eighth as tall as the painting, and straight lines turned up all over the result.
+That isn’t quite what an art historian means by style. But it’s enough for a wolf.
 
-## Paint by changing the pixels
+## Now paint
 
-The network’s weights stay as they are. What gets trained is the picture: its pixels are the only numbers allowed to change. Start from the photo, and push it until two gaps are small. The **content loss** is how far its deep maps are from the photo’s. The **style loss** is how far its Gram matrices are from the painting’s, measured at five layers so that fine strokes and big swirls both count.
+<Drawing name="two" />
+
+The weights stay as they are. The only thing that’s allowed to change is [the pixels](/learn/computer-vision/deep-dream). We start with the photo and measure two gaps. The <Term id="content-loss">content loss</Term> says how far what’s where has moved away from the photo. The <Term id="style-loss">style loss</Term> says how far the table still is from the painting’s. That’s measured at five layers, so that small strokes count as well as large swirls.
 
 ```python file=paint.py after=look.py mark=13-19 loose
 photo = load("deep-dream-wolf.webp", 128)
@@ -153,15 +162,15 @@ before: 275
 after: 37
 ```
 
-`LBFGS` is an optimizer that suits a job with one picture and no batches. The lit lines measure both gaps and add them up.
+<Drawing name="gap" />
 
-That’s a small painting, 128 pixels across, in about half a minute once you’ve downloaded VGG-19 (548 MB, and yours may land on slightly different numbers). For the big one we did it three times over, at 128, 224 and then 400 pixels, starting each from the last. Download [the wolf](/lessons/deep-dream-wolf.webp) and [the painting](/lessons/style-transfer-starry-night.webp), or use your own. Make the painting about the same size as your photo first. If it’s too large, one brushstroke covers a face.
+(You’ll need [the wolf](/lessons/deep-dream-wolf.webp) and [the painting](/lessons/style-transfer-starry-night.webp), or two of your own. The network’s a download of 548 megabytes.) This one’s small, 128 pixels wide. For the big one we did it three times, each time starting from the smaller one, as with [the dreams](/learn/computer-vision/deep-dream).
 
-It’s tempting to say that the network has learned to paint like Van Gogh. It learned nothing here. Its weights are exactly what they were when it could only name dogs and teapots. It measures, and the pixels move until the gaps stop shrinking. So every new picture has to be painted from scratch. When people need it fast, they train a second network to do the whole job in one go, which is about 1,000 times quicker.
+So did it learn to paint like Van Gogh? **It didn’t learn anything.** It measured, and the pixels moved until it fitted. For the next photo it has to start from the beginning.
 
-## Choose how strong the style is
+## How much Van Gogh?
 
-The 50 in that code is the **style weight**. Turn it down and the photo wins. Turn it up and the painting does.
+The 50 in the program is the <Term id="style-weight">style weight</Term>. Turn it down, and the photo wins. Turn it up, and the painting does.
 
 <Photos
   label="The same picture with three settings"
@@ -174,7 +183,9 @@ The 50 in that code is the **style weight**. Turn it down and the photo wins. Tu
   credit="Photo: Neal Herbert, US National Park Service, public domain"
 />
 
-Change the painting, and you get a different hand:
+In the last one, the wolf’s lost its face, and there’s a star by its hind legs. The network knows that yellow spots go with dark swirls. It has no idea that they belong **in the sky**. We threw that away ourselves, remember?
+
+Another picture, another hand:
 
 <Photos
   label="The same picture, after Hokusai"
@@ -186,10 +197,44 @@ Change the painting, and you get a different hand:
   credit="The Great Wave: The Metropolitan Museum of Art, public domain. Wolf: Neal Herbert, US National Park Service, public domain"
 />
 
-If you want to restyle pictures for a client, check that you’re allowed to use the painting. Van Gogh died in 1890, so his pictures are free to use. If the painter is alive, or died in the last 70 years, in many countries they aren’t.
+## Where it’s used
 
-## Compare pictures by what a network notices
+In apps that turn a photo into a drawing. There, a second network has been trained to do it all in one go, about a thousand times faster. And the newest models [paint from a description](/learn/deep-learning/diffusion), so nobody has to do any measuring for that now.
 
-The painting is fun. What people kept for work is the way of comparing. Ask whether two photos match pixel by pixel, and a picture that has moved over by one pixel looks badly wrong. Ask whether a network notices the same things in both, and you get an answer much closer to what a person would say. This is called **perceptual loss**, and it’s used to train models that sharpen, enlarge and compress pictures.
+What’s stayed is the **way of comparing**. If a photo’s moved by one pixel to the side, then pixel by pixel nearly everything’s wrong, and yet you don’t see a difference. If you ask a network instead whether it notices the same things in both, the answer’s much closer to yours. That’s <Term id="perceptual-loss">perceptual loss</Term>. With that, people train networks that sharpen old photos and make small ones larger.
 
-Everything so far has worked on one picture at a time. A film is hundreds of them, and what matters may be which came first. A network that reads stills has nowhere to put that.
+## Where it goes wrong
+
+The painting’s too large. Then one brushstroke covers the whole face. Make both roughly the same size.
+
+Style and content are tangled up. With a portrait, half of the style is the face. Then eyes turn up in the grass.
+
+The numbers explode. The Gram tables of the different layers have very different sizes. If you don’t divide by something, a single layer decides everything.
+
+And the painter’s alive. Van Gogh died in 1890, so his pictures belong to everybody. In many countries that’s only the case 70 years after somebody’s death. “In the style of” a living artist, for a customer: ask first, best of all the artist.
+
+## Your turn
+
+<Try>
+At three places a network notices curves with 1, 0 and 2, and yellow with 4, 5 and 0. What’s in the table for curves and yellow?
+
+<Answer>
+1 × 4 + 0 × 5 + 2 × 0 = **4**. They only meet at the first place. Though there’s a lot of yellow, it doesn’t go together with curves here.
+</Answer>
+</Try>
+
+<Try>
+You turn a painting upside down and work out its table. What changes: what’s where, or what goes together?
+
+<Answer>
+**What’s where** changes completely. The table changes a little, too: the places are only mixed up, but the things themselves are now the wrong way round. An arch that opens upwards isn’t the same thing to a network as one that opens downwards.
+</Answer>
+</Try>
+
+<Try>
+You’d like to have your photo keep its own colours and only take the brushstrokes from the painting. Have you got an idea?
+
+<Answer>
+Give the painting the **colours of the photo** first, or turn both grey, do the painting and put the photo’s colours back on at the end. If the table only knows grey, yellow can’t go together with anything.
+</Answer>
+</Try>

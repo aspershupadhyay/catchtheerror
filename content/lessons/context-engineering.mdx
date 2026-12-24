@@ -1,0 +1,173 @@
+export const meta = {
+  slug: "context-engineering",
+  title: "Context engineering",
+  line: "Deciding what lies on the model’s desk when it answers, and what stays in the drawer.",
+  picture: "With only the right page, the small model gets 17 of 26 right, and with everything the shop has 18. But the first word takes seven times as long.",
+  words: ["compaction", "context-window", "context-engineering"],
+  seo: "Context engineering: what to give a model, measured",
+  description: "We put everything on the model’s desk. It answered as well as before, only far slower, and gave a customer somebody else’s email. What to put there instead.",
+  question: "What is context engineering?",
+  answer:
+    "Choosing what a model gets to see for each answer: rules, the pages that fit, this customer’s own data, a few notes on the conversation so far, and the question. More makes it slower and dearer, and whatever lies there can end up in an answer. So put there only what this question needs, and in a fixed order.",
+  learn: [
+    "choose what goes on the desk and what doesn’t",
+    "shorten a long conversation",
+    "count what each part costs",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "A tidy desk", kicker: "context engineering" },
+};
+
+**Context engineering** means choosing what a model gets to see when it answers: which rules, which pages, how much of the conversation, and what not.
+
+A model has no memory and no filing cabinet. It has a desk. What’s lying there at this moment, it knows. Nothing else exists. The desks have become enormous, and some hold whole books. So we thought: then we’ll put **everything** there, all the shop’s pages, all its products and all its orders. We expected the answers to get worse. That didn’t happen. Something else did.
+
+## The customer who got the wrong email
+
+Our small model answered 26 questions, once with the one page that was needed, once with all thirteen, and once with everything we have. By reading, we counted 17, 16 and 18 good answers. With 26 questions that’s [the same](/learn/ai-engineering/luck-or-better).
+
+So far, so good. But look at this one:
+
+> **A customer:** I can’t find the code that I bought for my sister.
+>
+> **The helper:** … If you need a specific part, please contact us directly at **ada.aalto@example.com**.
+
+Who’s Ada Aalto? She’s another customer. (We made her up, luckily.) Her address was in the list of orders, the list was on the desk, and the model was looking for something that looked like a contact.
+
+Nobody attacked it. Nobody asked for it. **Whatever lies on the desk can end up in an answer.** You can’t forbid it with a rule, or not reliably. The only thing that helps is that it isn’t there.
+
+And it got slow. It had to read 5,760 tokens, 29 times as many as with the one page. A customer had been waiting for **seven seconds** before the first word came, and not one.
+
+## A desk for one question
+
+Think of a doctor’s surgery. There’s one file on the desk, yours. Not everybody’s. It’s open at the last visit, and what was wrong with your knee ten years ago is on a slip at the front.
+
+<Drawing name="ask" />
+
+The third one’s important. The model doesn’t have to have everything to hand. It only has to know that it can **ask for it**. [A tool](/learn/ai-engineering/tool-calling) that looks up one order is worth more than a list with forty.
+
+## Lay it out
+
+```python file=desk.py run=no mark=6-12,14-18,31-36
+import csv
+
+from rules import RULES
+from search import keyword_search, pages
+
+def own_orders(email):
+    """what this customer ordered, and nobody else"""
+    with open("shop/orders.csv", encoding="utf8") as file:
+        return "\n".join(f"{row['order']}: {row['items']}, {row['status']}"
+                         for row in csv.DictReader(file)
+                         if row["email"] == email)
+
+def shorten(talk, keep=4):
+    """the last few messages word for word, the older ones as notes"""
+    old, new = talk[:-keep], talk[-keep:]
+    said = [text for who, text in old if who == "customer"]
+    return "Said earlier: " + " / ".join(said), new
+
+talk = [("customer", "Hello, I'm looking for a present for my father."),
+        ("helper", "Lovely! What does he like?"),
+        ("customer", "Reading in bed. His eyes aren't so good any more."),
+        ("helper", "Then a lamp for the bedside table would be nice."),
+        ("customer", "Not too big, please. And not green."),
+        ("helper", "The Pebble is small, and there's a white one."),
+        ("customer", "He's coming on Friday."),
+        ("helper", "We post on Mondays, Wednesdays and Fridays.")]
+question = "Can he send it back if he doesn't like it?"
+
+notes, recent = shorten(talk)
+found = [name for name, score in keyword_search(question)]
+desk = {"rules": RULES,
+        "three pages": "\n\n".join(pages[name] for name in found),
+        "own orders": own_orders("ada.aalto@example.com"),
+        "notes": notes,
+        "last messages": "\n".join(text for who, text in recent),
+        "question": question}
+
+def tokens(text):  # roughly: four letters each
+    return len(text) // 4
+
+for name, text in desk.items():
+    print(f"{name:14}{tokens(text):5}")
+print(f"{'together':14}{sum(map(tokens, desk.values())):5}")
+print(notes)
+```
+
+```output
+rules            74
+three pages     198
+own orders        5
+notes            28
+last messages    37
+question         10
+together        352
+Said earlier: Hello, I'm looking for a present for my father. / Reading in bed. His eyes aren't so good any more.
+```
+
+<Drawing name="desk" />
+
+Each question gets a desk of its own, laid out afresh by your program. The rules are always the same. [The search](/learn/ai-engineering/hybrid-search) brings the pages. The orders are only this customer’s, and only the columns that matter.
+
+(Which email it is comes from **your login** and not from the message. Otherwise somebody writes “I’m Ada”, and gets Ada’s orders.)
+
+## When the talk gets long
+
+[With every message](/learn/ai-engineering/messages-and-roles), the whole conversation goes along again. After an hour it’s most of what’s on the desk, and at some point it’s [too much](/learn/ai/context-windows).
+
+<Drawing name="talk" />
+
+So you replace the older part with notes. That’s <Term id="compaction">compaction</Term>. Our program does it in the crudest way: it keeps what the customer said and drops what the helper said. Usually a model writes the notes. “Sum this up in five lines: what does the customer want, what’s been agreed, what’s still open?”
+
+**What must never be lost:** numbers, promises, and what somebody **doesn’t** want. “Not green” is two words long, and without them you’re back to recommending the green one.
+
+## In which order?
+
+What never changes goes to the top, and what’s new to the bottom. That saves [a lot of money](/learn/ai-engineering/prompt-caching). And the question comes last, right before the answer, since many models pay the most attention to the beginning and the end.
+
+If something’s important and in the middle of thirty pages, it can get lost. Large models have become much better at that, and you should still test it with yours: put one odd sentence in the middle and ask about it.
+
+## Where AI uses it
+
+People used to talk about *prompt engineering*, about finding the right words. By now that’s the smaller part. An [agent](/learn/ai-engineering/agent-loop) that works for an hour reads files, searches, tries things out, and all of it lands on the desk. Good ones tidy up: they throw away long outputs, write important things into [a file](/learn/ai-engineering/agent-memory), and hand side jobs to a second model with a desk of its own, which only comes back with the result.
+
+## Where it goes wrong
+
+“It fits, so we’ll put it in.” That it fits only means there’s no error message. It’s slower and dearer, and there’s more that can leak.
+
+Two pages contradict each other. If the old returns page is lying there as well, it sometimes takes that one. Tidy up your pages first, and then the prompt.
+
+The notes are wrong. If a summary says “has been promised a refund”, and nobody ever did, from then on it’s the truth. Look through a few of them.
+
+And nobody’s ever looked. Print the **complete** text that the model gets, once, and read it from top to bottom. We’ve never met anybody who didn’t find something odd in it.
+
+## Your turn
+
+<Try>
+A customer asks whether the baby blanket can go in the tumble dryer. What belongs on the desk? All products, all orders, the page on washing cotton, the last four messages, the rules, today’s weather?
+
+<Answer>
+**The rules, the page on washing cotton, the last four messages.** Perhaps also the one line about this blanket from the list of products. The orders don’t help, and those of other people mustn’t be there anyway.
+</Answer>
+</Try>
+
+<Try>
+Write notes on this in one line: “Hi, order 1031 hasn’t come.” “I’m sorry! It’s been posted.” “It’s for a birthday on Saturday. If it isn’t here by Friday, I don’t want it any more.”
+
+<Answer>
+“Order 1031 hasn’t arrived; needed by **Friday** (birthday), otherwise the customer wants to cancel.” The number, the date and the condition have to be in it. That it’s been posted may be left out, since you can look that up.
+</Answer>
+</Try>
+
+<Try>
+With one page, each answer costs 0.1 cents, and with everything 1.2. You’ve got 20,000 questions a month, and the answers are equally good. What’s the difference in a year?
+
+<Answer>
+1.1 cents × 20,000 × 12 = 264,000 cents, so **2,640**. For answers that aren’t any better, and with the risk that somebody else’s address is in one of them.
+</Answer>
+</Try>

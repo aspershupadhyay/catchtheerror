@@ -1,0 +1,168 @@
+export const meta = {
+  slug: "timeouts-and-fallbacks",
+  title: "Timeouts and fallbacks",
+  line: "What your program does when the model is slow, full or gone.",
+  picture: "A phone call to a busy restaurant. Nobody answers, so you hang up, wait a little, try again, and after the third time you call another one.",
+  words: ["backoff", "retry-jitter", "fallback", "timeout"],
+  seo: "LLM timeouts, retries and fallbacks, in twenty lines",
+  description: "Decide how long to wait, when to try again and what the customer sees. Write it in twenty lines, and see why a thousand programs mustn’t all retry at once.",
+  question: "How should an app handle a failing AI model?",
+  answer:
+    "Set a time limit, because the default may be ten minutes. If the model is busy or too slow, try again two or three times, waiting longer each time and by a random amount. Don’t retry mistakes of your own. After that, use something else: another model, a simpler answer, or an honest sentence.",
+  learn: [
+    "choose a time limit and set it",
+    "tell what’s worth another try from what isn’t",
+    "write the sentence for when nothing works",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "clay", title: "Nobody’s answering", kicker: "what now?" },
+};
+
+A **timeout** is how long your program waits for an answer before it gives up. A **fallback** is what it does then. Together they decide whether a bad hour at your model’s provider is also a bad hour for your shop.
+
+It will happen. Models are slow at noon, full on the day of a big launch, and every few weeks one is simply gone for a while. A customer who’s waiting for their lamp doesn’t want to know why. You’ll write twenty lines that deal with it, and most of the work is deciding, not programming.
+
+## You wait ten minutes
+
+You call a restaurant and nobody picks up. After eight or ten rings you hang up. Nobody has to tell you that.
+
+A program doesn’t know this by itself. The `openai` library for Python waits up to **ten minutes** for an answer unless you say something else, and by then your customer has gone to another shop. So say it:
+
+```python run=no
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none",
+                timeout=20, max_retries=0)
+```
+
+How long is right? Look at how long your answers normally take. If 95 out of 100 are there within 8 seconds, wait 20. If you wait only 9, you’ll throw away answers that were nearly finished, and pay for them.
+
+With `max_retries=0` it doesn’t try again by itself. The library would do it twice without telling you, and here we want to see what’s going on.
+
+## What’s worth another try?
+
+<Drawing name="codes" />
+
+If the service has trouble, the same question may work in a moment. If your question is broken, it’ll be just as broken the second time, and you’re only wasting time and money. Every error comes with [a number](/learn/web/http-basics), and it tells you which of the two it is.
+
+## Wait a little longer each time
+
+If somebody doesn’t answer, you don’t press redial twenty times in a minute. You wait one second, then two, then four. That’s called <Term id="backoff">backoff</Term>, and it gives a service in trouble time to get back on its feet.
+
+Now imagine a thousand programs that all failed at the same moment, and all wait for exactly one second.
+
+<Drawing name="herd" />
+
+They come back together, knock it over again, wait two seconds, and come back together. In our test the service could take a hundred a second. After seven tries, 200 of the thousand had given up. Then we let each wait for a **random** time, anything between nothing and the full wait. All thousand got through, half of them within 5 seconds. That bit of chance is called <Term id="retry-jitter">jitter</Term>.
+
+## Twenty lines
+
+```python file=steady.py mark=8-18
+import random
+import time
+
+class Busy(Exception): pass      # try again: 429, 500, 503, too slow
+class Wrong(Exception): pass     # don't: 400, 401, 404, a mistake of ours
+
+def steady(ask, backup, tries=3):
+    for attempt in range(tries):
+        if attempt:
+            wait = random.uniform(0, 2 ** attempt)
+            print(f"  trying again in {wait:.1f} seconds")
+            time.sleep(wait / 10)  # ten times as fast, for this test
+        try:
+            return ask()
+        except Busy as problem:
+            print(f"  {problem}")
+    return backup()
+
+def model_that(*happens):  # a pretend model with bad days
+    script = iter(happens)
+    def ask():
+        now = next(script)
+        if isinstance(now, Exception):
+            raise now
+        return now
+    return ask
+
+def sorry():
+    return ("I can't look that up just now. I've passed your question on, "
+            "and you'll have an answer by email today.")
+
+random.seed(4)
+slow, full = Busy("no answer after 20 seconds"), Busy("503, too busy")
+print("a bad moment:")
+print("  ", steady(model_that(slow, "Your lamp is on its way."), sorry))
+print("a bad day:")
+print("  ", steady(model_that(full, slow, full), sorry))
+```
+
+```output
+a bad moment:
+  no answer after 20 seconds
+  trying again in 0.5 seconds
+   Your lamp is on its way.
+a bad day:
+  503, too busy
+  trying again in 0.2 seconds
+  no answer after 20 seconds
+  trying again in 1.6 seconds
+  503, too busy
+   I can't look that up just now. I've passed your question on, and you'll have an answer by email today.
+```
+
+The pretend model is there so that you can test a bad day whenever you like. In the helper, `ask` is your call to the model. When it raises `APITimeoutError`, `RateLimitError` or `InternalServerError`, turn that into `Busy`. Let everything else through, so that you hear about it.
+
+## What do you do when nothing works?
+
+That’s the <Term id="fallback">fallback</Term>, and you decide on it on a quiet day.
+
+<Drawing name="ladder" />
+
+The best is the same model from another provider, if it’s one that several offer. A smaller one will do for most questions. If no model is there, your search still works, so show the customer the help page. And if nothing’s left, say so.
+
+That last sentence deserves some care. “An error occurred (503)” is no help to anybody. Ours says what doesn’t work, what happens now, and when they’ll hear from you. Then make sure that it’s true: somebody has to see the question and answer it today.
+
+## Where AI uses it
+
+Every serious program that depends on others has this, whether the other one is a model, a bank or a weather service. There are ready-made tools for it, and gateways that switch between providers for you. You still have to choose the times and write the sentence.
+
+## Where it goes wrong
+
+Trying again what has already happened. If the question was “refund order 1024” and only the *answer* got lost, the second try pays twice. Anything that changes something has to be [safe to run twice](/learn/ai-engineering/long-jobs).
+
+Tries inside tries. If the library, your function and the web server each try three times, one click becomes 27 calls. Do it in **one** place.
+
+A fallback that nobody ever tested. The smaller model may not understand your form, so run [your tests](/learn/ai-engineering/tests-on-every-change) on it too, and switch over on purpose once a month.
+
+And falling back in silence. If the good model has been away for three days and nobody noticed, the customers did. Count how often it happens.
+
+Most days, though, nothing is broken, and it’s still too slow. Where do the seconds go?
+
+## Your turn
+
+<Try>
+A program waits 1, 2 and 4 seconds between its tries, and each try may take up to 10 seconds. It tries four times. How long does a customer wait at worst before the fallback comes?
+
+<Answer>
+4 × 10 seconds for the tries and 1 + 2 + 4 = 7 in between: **47 seconds**. That’s far too long for somebody who’s watching. Two tries of 10 seconds are plenty.
+</Answer>
+</Try>
+
+<Try>
+A model fails 5 times in 100, by chance and independently each time. How often do three tries in a row all fail? Why is it more often in real life?
+
+<Answer>
+0.05 × 0.05 × 0.05 = 0.000125, about **1 time in 8,000**. In reality the failures aren’t independent. If it’s down now, it’s probably still down in two seconds.
+</Answer>
+</Try>
+
+<Try>
+Write the sentence that your customers get when nothing works. Then read it as somebody whose parcel is a week late.
+
+<Answer>
+Check three things: does it say **what** doesn’t work, **what happens next**, and **when**? For example: “I can’t reach our system at the moment. Your message is with Marta, and she’ll write to you before five today.” No numbers, no “unfortunately”, and nothing that you can’t keep.
+</Answer>
+</Try>
