@@ -1,0 +1,178 @@
+export const meta = {
+  slug: "k-means",
+  title: "K-means",
+  line: "Sorting things into groups that nobody has named.",
+  picture: "A cloud of grey dots and three flags put down anywhere. Then the flags have moved to the middle of three groups, and every bird has the colour of its flag.",
+  words: ["clustering", "k-means", "centroid", "z-score", "local-optimum", "hyperparameter", "vector-database"],
+  seo: "K-means clustering explained by hand and in scikit-learn",
+  description: "Sort six penguins into two groups by hand, then 333 real ones in scikit-learn. How to choose k, why to scale first, and when the groups aren’t real.",
+  question: "How does k-means clustering work?",
+  answer:
+    "You choose how many groups you want and put down that many centres. Every item goes to its nearest centre, and every centre moves to the average of its items. Repeat until nothing changes. It doesn’t always stop at the best answer, so run it from several starts and keep the smallest total.",
+  learn: [
+    "sort a handful of things into groups by hand",
+    "run k-means on real data, and say why the columns need one scale",
+    "judge how many groups to ask for, and whether to believe them",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sage", title: "K-means", kicker: "groups nobody named" },
+};
+
+**K-means** sorts things into groups when nobody has said what the groups are. You choose how many you want, and it puts each thing with the ones that are most like it.
+
+It’s the usual first try when you have a table and no answers, such as customers nobody has labelled. It finds groups in anything, though, even where there aren’t any, so you also need to know when to believe it.
+
+<Drawing name="hero" />
+
+## Birds without names
+
+For [your first model](/learn/machine-learning/learning-from-examples), a friend named some penguins, and the program learned from the names. This time nobody can help. All you have is the length and the depth of six birds’ bills. (We made these six up, to keep the sums easy.)
+
+<Drawing name="bill" />
+
+Finding groups among things that have no labels is called <Term id="clustering">clustering</Term>. You’d like two groups here.
+
+## Two flags
+
+Make a dot for every bird, with the length across and the depth up. Put down two flags, one for each group. (A flag stands where the foot of its pole is.) Anywhere will do. Say that they start on the first two birds in the table.
+
+Now do two things in turn. Send every bird to the flag that’s nearest. Then move each flag to the middle of its birds: their mean length and their mean depth.
+
+<Drawing name="rounds" />
+
+In the first round, blue keeps only the bird it stands on, and the other five are nearer to orange. Their lengths add up to 225 and their depths to 80, so orange moves to 45 and 16.
+
+In the second round, two birds change sides. Take the one at 39 and 17. Orange is now 6 away across and 1 up, and 6² + 1² is 37. For blue it’s 3² + 1², which is 10. (You can compare [the squares](/learn/maths/vector-norms) and save yourself the root.) Now each flag has three birds, and both move again. In round 3 no bird changes sides, so you’re finished.
+
+That’s all there is to <Term id="k-means">k-means</Term>. The k is the number of flags, and they stand at the means. (It isn’t the k of nearest neighbours.) Your colleagues will call a flag a <Term id="centroid">centroid</Term>, or just a centre. You’ve [moved drinks stalls along a beach](/learn/maths/one-valley-or-many) in much the same way.
+
+## Why it stops
+
+To say how good a sorting is, square the distance from every bird to its flag, and add them all up. Here’s that total from the end of round 1 on.
+
+<Drawing name="total" />
+
+It only ever goes down. A bird that moves to a nearer flag adds less than before. And [the mean is where the squares are smallest](/learn/machine-learning/squared-error), so moving a flag there helps too. There are only so many ways to share out six birds, and you never go back to a worse one, so it has to stop.
+
+<Formula
+  tex="\text{total} = \sum_{j=1}^{k} \class{k1}{\sum_{x \in G_j}} \class{k2}{\lVert x - m_j \rVert^2}"
+  keys={["Take the k groups one at a time, and go through the birds x that belong to each. G is a group.", "How far that bird is from the middle m of its group, squared. All the columns count."]}
+/>
+
+## The real birds
+
+[The real file](/lessons/penguins.csv) has 333 penguins with nothing missing, and four measurements for each. It also says what kind they are. K-means won’t see that, and you’ll use it to check afterwards.
+
+```python file=groups.py mark=9,11
+import pandas as pd
+from sklearn.cluster import KMeans
+from sklearn.metrics import adjusted_rand_score
+from sklearn.preprocessing import StandardScaler
+
+birds = pd.read_csv("penguins.csv").dropna()
+kind = birds["species"]
+size = birds[["bill_length", "bill_depth", "flipper", "weight"]]
+scaled = StandardScaler().fit_transform(size)
+model = KMeans(n_clusters=3, n_init=10, random_state=0)
+group = model.fit_predict(scaled)
+
+print(pd.crosstab(kind, group, colnames=["group"]))
+print("total:", round(model.inertia_))
+print(f"match: {adjusted_rand_score(kind, group):.2f}")
+raw = model.fit_predict(size)
+print(f"as measured: {adjusted_rand_score(kind, raw):.2f}")
+```
+
+```output
+group       0    1    2
+species                
+Adelie     22    0  124
+Chinstrap  63    0    5
+Gentoo      0  119    0
+total: 371
+match: 0.80
+as measured: 0.33
+```
+
+One group has all 119 Gentoos and nobody else. Another is nearly all Adélies, and the third has most of the chinstraps, with 22 Adélies among them. The numbers 0, 1 and 2 mean nothing, and the match is a score that ignores them. It’s 1 when the groups are exactly the kinds, and about 0 when they’re no better than dealing the birds out at random. (Its name is the adjusted Rand index.)
+
+The first marked line does a lot of work. It turns every column into <Term id="z-score">z-scores</Term>, so that they’re all on one scale. Leave it out, and the match falls from 0.80 to 0.33.
+
+<Drawing name="scale" />
+
+A bird can weigh 1,000 grams more than the average, while its bill is only 5 millimetres longer. Square those, and the bill has hardly any say. K-means simply cut the birds at about 4 and 5 kilos. Any method that measures distances has this trouble, as you saw with [nearest neighbours](/learn/machine-learning/nearest-neighbours). (We draw one bird in eight, so that you can tell them apart.)
+
+## Start more than once
+
+The total always goes down, but it needn’t end at the lowest one there is. Where you stop is a <Term id="local-optimum">local minimum</Term>, and which one depends on where the flags began.
+
+<Drawing name="stuck" />
+
+On the left, two flags have shared out the Gentoos, and the third has everybody else. We ran it 1,000 times from three birds picked at random. 473 runs reached the lowest total, 251 stopped just above it, at 372, and 276 got badly stuck, nearly always like this. So start several times and keep the lowest total, which is what `n_init=10` does. It’s cheap, because a round only compares each bird with a few flags. By default, scikit-learn has started only once since version 1.4. It spreads its first flags out, a trick called k-means++, and still 155 of 1,000 runs got badly stuck.
+
+## How many groups
+
+You have to choose k yourself, which makes it a <Term id="hyperparameter">hyperparameter</Term>. The total can’t choose it for you, because more flags always bring it lower. With 333 flags it would be 0. Look for the elbow, the place where another flag stops helping much.
+
+<LineChart
+  label="The total for one group up to eight"
+  series={[
+    { name: "the penguins", data: [[1, 1332], [2, 553], [3, 371], [4, 294], [5, 229], [6, 200], [7, 183], [8, 167]] },
+    { name: "333 dots with no groups", data: [[1, 1332], [2, 1072], [3, 902], [4, 769], [5, 661], [6, 583], [7, 523], [8, 480]] },
+  ]}
+  x="number of groups"
+  y="total of the squares"
+  from={0}
+  credit="Palmer Station LTER and K. Gorman, CC0"
+  caption="The dashed line is for random numbers. There, every extra group helps a little, and there’s no elbow."
+/>
+
+The sharpest bend is at 2, with a softer one at 3. With two flags, k-means puts every Gentoo on one side and all the other birds on the other, without a mistake. So from this curve alone you’d say that there are two groups. We asked for three because we knew there were three kinds.
+
+At work nobody can tell you that, and often there’s no true number. Ask what the groups are for. If you’re writing four kinds of letter to your customers, try four. Then look at a few members of each group, and see if you can say what they share.
+
+## Where AI uses it
+
+A <Term id="vector-database">vector database</Term> can hold millions of [embeddings](/learn/nlp/embeddings), and comparing a question with every one of them is slow. So one common trick is to run k-means first, with thousands of flags. A question then goes to its few nearest flags, and only what’s around those is searched. It’s much faster, and now and then the best match is just over a border and gets missed.
+
+## Where it goes wrong
+
+Every bird goes to its nearest flag, so the border between two flags is always straight, and halfway between them. That suits round groups of about the same size. For others it can go badly.
+
+<Drawing name="shapes" />
+
+For long groups, or a big one beside a small one, use the method in the next lesson. For rings and snakes there’s DBSCAN, which goes from each dot to its close neighbours and never asks for a middle.
+
+You also get k groups whether they’re there or not. So find the flags on one half of your data, and again on the other half. Let each set of flags sort everything, and see if the two sortings agree. We did that 20 times. For the penguins the match was 0.88 on average, and for the random dots 0.15.
+
+And k-means never says that it isn’t sure. The 22 Adélies among the chinstraps are all males, nearly all of them heavy for an Adélie, and half of them were close to the border. It put them wholly on one side. What if a bird could be 70% one thing and 30% another?
+
+## Your turn
+
+<Try>
+A seventh bird has a bill 44 long and 15 deep. The flags stand where you left them, at 38 and 17 and at 49 and 15. Which group does it go to?
+
+<Answer>
+To blue it’s 6² + 2² = 40. To orange it’s 5² + 0² = 25. That’s less, so it goes to **orange**. (`predict` does this for new birds. The flags stay where they are.)
+</Answer>
+</Try>
+
+<Try>
+Five birds weigh 30, 32, 34, 50 and 56, in hundreds of grams. Two flags start on the birds of 30 and 32. Where do they end up, and after how many rounds?
+
+<Answer>
+In round 1 the bird of 30 is alone, and the other four have a mean of 172 ÷ 4 = 43. In round 2, 32 is 2 from the first flag and 11 from the second, and 34 is 4 from one and 9 from the other. Both change sides. The flags move to **32 and 53**, and in round 3 nothing changes. So it’s settled after **two rounds**.
+</Answer>
+</Try>
+
+<Try>
+A shop has the age of each customer (18 to 80) and what they spent in a year (0 to 20,000). It runs k-means on the two columns. What will the groups look like, and what should it have done first? Done properly, the totals for 1 to 5 groups are 900, 420, 180, 165 and 155. How many would you ask for?
+
+<Answer>
+The numbers for spending are far bigger, so the groups will only be **bands of spending**. It should have **put both columns on one scale**. The total falls steeply up to 3 groups and hardly at all after that, so start with **3**, and look at who is in them.
+</Answer>
+</Try>

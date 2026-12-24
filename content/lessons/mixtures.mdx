@@ -1,0 +1,187 @@
+export const meta = {
+  slug: "mixtures",
+  title: "Mixture models",
+  line: "Groups that overlap, with a share in each of them for everything you sort.",
+  picture: "Two bell curves over a ruler of flipper lengths, and six penguins below. The two in between are partly blue and partly orange.",
+  words: ["normal-distribution", "mixture-model", "bayes-rule", "expectation-maximisation", "local-optimum", "covariance", "bayesian-information-criterion"],
+  seo: "Gaussian mixture models and the EM algorithm explained",
+  description: "Give every penguin a share in each group. Work out one round of EM by hand, watch it settle on 333 real birds, and see when it beats k-means.",
+  question: "What is a Gaussian mixture model?",
+  answer:
+    "It treats your data as a few bell curves added together, each with its own middle, width and size. Everything gets a share in every bell, such as 80% one and 20% the other. The EM method finds the bells: guess them, work out the shares, work out the bells from the shares, and repeat until nothing changes.",
+  learn: [
+    "work out one round of EM by hand",
+    "fit a mixture in scikit-learn, and find the cases it isn’t sure about",
+    "say when a mixture is worth the trouble, and when k-means will do",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sky", title: "Mixtures", kicker: "a bit of both" },
+};
+
+A **mixture model** sorts things into groups that overlap. It sees your data as a few bell curves added together, and it gives everything a share in each of them, such as 80% one and 20% the other.
+
+That helps when groups run into each other and you want to know which cases are doubtful, so that a person can look at those. And because each bell has its own width and its own lean, a mixture can find groups that k-means cuts in two.
+
+<Drawing name="hero" />
+
+## A bird in between
+
+Six penguins have flippers of 177, 182, 197, 207, 222 and 227 millimetres. (They’re made up.) You think there are two kinds.
+
+With two flags, [k-means](/learn/machine-learning/k-means) puts the first three in one group and the last three in the other. The bird at 197 is about 12 millimetres from its own flag and 22 from the other one, and it’s counted as wholly blue, just like the bird at 182. You’d say that it’s probably blue.
+
+So say what you believe about each group in full. The flippers of one kind of bird make a <Term id="normal-distribution">bell curve</Term>, near enough, with [a middle and a spread](/learn/maths/bell-curve). Two kinds make two bells, poured into one heap. That’s a <Term id="mixture-model">mixture model</Term>, or a Gaussian mixture, since Gaussian is another name for the bell curve.
+
+## From bells to shares
+
+If you knew the bells, you could work out the shares. You don’t, so guess. Stand one on the bird at 182 and one on the bird at 222, each with a spread of 12. How high is each bell at 197?
+
+<Drawing name="heights" />
+
+197 is 15 from blue’s middle, which is 15 ÷ 12 = 1.25 spreads, and *e* to the power of −1.25² ÷ 2 is 0.458. For orange it’s 25 ÷ 12 = 2.08 spreads, and 0.114. Blue is 4 times as high, so the bird is 4 parts blue to 1 part orange, or 80% to 20%. You’ve seen this sum before as <Term id="bayes-rule">Bayes’ rule</Term>, with a length as the clue.
+
+<Drawing name="shares" />
+
+Here both bells are equally wide and have the same number of birds. A narrower bell is also taller, and one with more birds counts for more, so in general you have to allow for both.
+
+<Formula
+  tex="\text{share}_k(x) = \frac{\class{k1}{w_k}\, \class{k2}{N(x; \mu_k, \sigma_k^2)}}{\sum_j w_j\, N(x; \mu_j, \sigma_j^2)}"
+  keys={["How big bell k is: the part of all the birds that belongs to it.", "The height of bell k at x. It has its middle at μ and a spread of σ. Below the line is the same sum for every bell, added up."]}
+/>
+
+## From shares to bells
+
+Now go the other way, and work out the bells from the shares. Take the middle of the blue one. The birds at 177 and 182 count as one bird each, the one at 197 as 0.8 of a bird, and the one at 207 as 0.2.
+
+<Drawing name="move" />
+
+It’s [a weighted average](/learn/maths/averages), and it moves blue to 186. In the same way, orange moves to 218. Each bell now has 3 of the 6 birds, so each is still half of the heap.
+
+For blue’s spread, average the squared distances from 186 with the same weights: 81 + 16 + 0.8 × 121 + 0.2 × 441 = 282. Divided by 3 that’s 94, and the root is 9.7. Both bells have become narrower.
+
+With the new bells, the bird at 197 is 85% blue. So work out the bells again, and the shares again. After a few more rounds nothing changes any more: the middles are at 186 and 218, and that bird is 86% blue. This going back and forth is called <Term id="expectation-maximisation">expectation-maximisation</Term>, or **EM**. The E is the shares, and the M is the bells.
+
+Here it is on the flippers of 333 [real penguins](/lessons/penguins.csv), from a poor guess. Turn it to see the later rounds.
+
+<Knob
+  label="Two bells, looking for their places"
+  knob="Rounds"
+  stops={[
+    { at: "the guess", data: [[170, 0.45], [172, 0.71], [174, 1.05], [176, 1.47], [178, 1.96], [180, 2.48], [182, 2.99], [184, 3.44], [186, 3.8], [188, 4.02], [190, 4.1], [192, 4.02], [194, 3.8], [196, 3.44], [198, 2.99], [200, 2.48], [202, 1.96], [204, 1.47], [206, 1.05], [208, 0.71], [210, 0.45], [212, 0.27], [214, 0.15], [216, 0.08], [218, 0.04], [220, 0.02], [222, 0.01], [224, 0.0], [226, 0.0], [228, 0.0], [230, 0.0], [232, 0.0], [234, 0.0]], says: "Middles at 185 mm and 195 mm, with 50% and 50% of the birds." },
+    { at: "1", data: [[170, 0.1], [172, 0.18], [174, 0.3], [176, 0.48], [178, 0.73], [180, 1.05], [182, 1.42], [184, 1.8], [186, 2.15], [188, 2.43], [190, 2.62], [192, 2.7], [194, 2.69], [196, 2.63], [198, 2.54], [200, 2.46], [202, 2.39], [204, 2.33], [206, 2.26], [208, 2.18], [210, 2.08], [212, 1.95], [214, 1.79], [216, 1.6], [218, 1.41], [220, 1.21], [222, 1.01], [224, 0.83], [226, 0.66], [228, 0.52], [230, 0.4], [232, 0.3], [234, 0.22]], says: "Middles at 189 mm and 206 mm, with 29% and 71% of the birds." },
+    { at: "5", data: [[170, 0.03], [172, 0.05], [174, 0.1], [176, 0.21], [178, 0.41], [180, 0.77], [182, 1.32], [184, 2.02], [186, 2.76], [188, 3.32], [190, 3.56], [192, 3.42], [194, 3.03], [196, 2.57], [198, 2.2], [200, 1.98], [202, 1.9], [204, 1.9], [206, 1.92], [208, 1.93], [210, 1.9], [212, 1.83], [214, 1.72], [216, 1.58], [218, 1.42], [220, 1.24], [222, 1.06], [224, 0.89], [226, 0.73], [228, 0.58], [230, 0.45], [232, 0.34], [234, 0.25]], says: "Middles at 189 mm and 208 mm, with 37% and 63% of the birds." },
+    { at: "10", data: [[170, 0.02], [172, 0.04], [174, 0.09], [176, 0.2], [178, 0.42], [180, 0.81], [182, 1.38], [184, 2.09], [186, 2.81], [188, 3.36], [190, 3.58], [192, 3.44], [194, 3.04], [196, 2.55], [198, 2.14], [200, 1.89], [202, 1.79], [204, 1.79], [206, 1.84], [208, 1.88], [210, 1.88], [212, 1.85], [214, 1.76], [216, 1.64], [218, 1.48], [220, 1.3], [222, 1.11], [224, 0.93], [226, 0.75], [228, 0.59], [230, 0.45], [232, 0.34], [234, 0.25]], says: "Middles at 189 mm and 210 mm, with 43% and 57% of the birds." },
+    { at: "15", data: [[170, 0.01], [172, 0.03], [174, 0.09], [176, 0.22], [178, 0.45], [180, 0.85], [182, 1.43], [184, 2.13], [186, 2.83], [188, 3.37], [190, 3.58], [192, 3.45], [194, 3.04], [196, 2.52], [198, 2.06], [200, 1.76], [202, 1.63], [204, 1.64], [206, 1.73], [208, 1.82], [210, 1.89], [212, 1.91], [214, 1.86], [216, 1.76], [218, 1.6], [220, 1.41], [222, 1.2], [224, 0.98], [226, 0.78], [228, 0.6], [230, 0.44], [232, 0.32], [234, 0.22]], says: "Middles at 190 mm and 212 mm, with 49% and 51% of the birds." },
+    { at: "20", data: [[170, 0.01], [172, 0.04], [174, 0.1], [176, 0.22], [178, 0.46], [180, 0.86], [182, 1.43], [184, 2.13], [186, 2.84], [188, 3.4], [190, 3.66], [192, 3.56], [194, 3.14], [196, 2.57], [198, 2.01], [200, 1.61], [202, 1.41], [204, 1.4], [206, 1.52], [208, 1.69], [210, 1.85], [212, 1.95], [214, 1.98], [216, 1.92], [218, 1.77], [220, 1.57], [222, 1.32], [224, 1.06], [226, 0.81], [228, 0.6], [230, 0.42], [232, 0.28], [234, 0.18]], says: "Middles at 190 mm and 214 mm, with 54% and 46% of the birds." },
+    { at: "30", data: [[170, 0.02], [172, 0.05], [174, 0.11], [176, 0.24], [178, 0.48], [180, 0.86], [182, 1.4], [184, 2.07], [186, 2.77], [188, 3.35], [190, 3.69], [192, 3.68], [194, 3.34], [196, 2.78], [198, 2.15], [200, 1.6], [202, 1.24], [204, 1.11], [206, 1.18], [208, 1.38], [210, 1.65], [212, 1.9], [214, 2.07], [216, 2.12], [218, 2.02], [220, 1.81], [222, 1.51], [224, 1.17], [226, 0.85], [228, 0.58], [230, 0.37], [232, 0.22], [234, 0.12]], says: "Middles at 191 mm and 216 mm, with 59% and 41% of the birds." },
+    { at: "50", data: [[170, 0.02], [172, 0.05], [174, 0.11], [176, 0.25], [178, 0.48], [180, 0.86], [182, 1.4], [184, 2.05], [186, 2.74], [188, 3.33], [190, 3.67], [192, 3.68], [194, 3.37], [196, 2.82], [198, 2.19], [200, 1.63], [202, 1.25], [204, 1.09], [206, 1.13], [208, 1.33], [210, 1.6], [212, 1.88], [214, 2.07], [216, 2.14], [218, 2.06], [220, 1.84], [222, 1.53], [224, 1.19], [226, 0.86], [228, 0.57], [230, 0.36], [232, 0.21], [234, 0.11]], says: "Middles at 191 mm and 216 mm, with 60% and 40% of the birds." },
+  ]}
+  base={{ name: "the birds", data: [[169.5, 0.0], [173.5, 0.15], [177.5, 0.38], [181.5, 1.2], [185.5, 2.85], [189.5, 3.53], [193.5, 3.23], [197.5, 2.55], [201.5, 1.43], [205.5, 0.45], [209.5, 2.18], [213.5, 2.25], [217.5, 1.58], [221.5, 1.58], [225.5, 0.6], [229.5, 1.05], [233.5, 0.0]] }}
+  x="flipper, mm"
+  y="% of birds in each mm"
+  from={0}
+  credit="Palmer Station LTER and K. Gorman, CC0"
+  caption="The dashed line is the birds. The one that moves is the two bells added up."
+/>
+
+Each round makes the birds you have at least [as likely](/learn/maths/maximum-likelihood) as the round before, so it can’t go round in circles. But, like k-means, it can end at a <Term id="local-optimum">local optimum</Term>, so start it several times.
+
+## Bells that lean
+
+With two columns, a bell is a hill, and from above it’s an oval. In these penguins, birds with long bills tend to have long flippers, so the oval leans. How much two columns move together is their <Term id="covariance">covariance</Term>, and each bell can have its own.
+
+<Drawing name="kinds" />
+
+K-means is what’s left if you make all the bells round, equally wide and equally big, and give every bird wholly to the nearest one. The freedom has a price, because there are more numbers to find. A full bell in four columns takes 14 of them: four middles, four spreads, and a lean for each of the six pairs of columns.
+
+## The real birds
+
+```python file=bells.py mark=7
+import pandas as pd
+from sklearn.metrics import adjusted_rand_score
+from sklearn.mixture import GaussianMixture
+
+birds = pd.read_csv("penguins.csv").dropna()
+size = birds[["bill_length", "bill_depth", "flipper", "weight"]]
+model = GaussianMixture(3, n_init=5, random_state=0).fit(size)
+group = model.predict(size)
+match = adjusted_rand_score(birds["species"], group)
+print(f"match with the kinds: {match:.2f}")
+
+share = model.predict_proba(size)
+doubtful = share.max(axis=1) < 0.9
+print("doubtful birds:", doubtful.sum())
+
+for k in range(1, 5):
+    bells = GaussianMixture(k, n_init=5, random_state=0).fit(size)
+    print(k, "bells, BIC", round(bells.bic(size)))
+```
+
+```output
+match with the kinds: 0.96
+doubtful birds: 6
+1 bells, BIC 10834
+2 bells, BIC 10317
+3 bells, BIC 10289
+4 bells, BIC 10361
+```
+
+K-means matched the kinds by 0.80. This gets to 0.96, and it never saw a name either. You don’t need to put the columns on one scale first, because every bell has its own spread in every column.
+
+<Drawing name="ovals" />
+
+Name each group after the kind it has most of. Then k-means had 27 birds in the wrong one, and the mixture has 5. (We draw one bird in eight.) Now ask it which birds are doubtful. For six of them, the biggest share is under 90%.
+
+<Drawing name="unsure" />
+
+It has three of those six in the wrong group, and only two of the other 327. So if you check six birds by hand, you’ve found most of its mistakes. With k-means you could list the birds nearest a border, but the nearest six hold only 3 of its 27 mistakes.
+
+The last lines of the code try one bell up to four. More of them always fit a little better, so the <Term id="bayesian-information-criterion">BIC</Term> charges for every number that a model uses. Lower is better, and here it’s lowest at three. The elbow of k-means pointed at two.
+
+## Where AI uses it
+
+For decades, programs that turned speech into text described each sound with a mixture of bells. Neural networks do that job now, and some networks end in a mixture themselves. Say a network has to predict a number, and two quite different answers could be right. [Squared error gives you their average](/learn/machine-learning/squared-error), which may be neither. So let the network predict a few bells instead, with their middles, spreads and sizes. Some that imitate handwriting work like that.
+
+## Where it goes wrong
+
+A mixture looks for bells, so it finds bells. Here are 1,000 waiting times from one single pile with a long tail. (A computer made them up.)
+
+<Drawing name="tail" />
+
+The BIC asks for three bells, and there’s only one group. So three bells don’t prove that there are three kinds of thing. When a pile has a long tail, try [its logarithm](/learn/machine-learning/features) first.
+
+With many columns, there’s too much to find. One full bell in 100 columns needs 5,150 numbers. Use `covariance_type="diag"`, or squash the columns [to a few components](/learn/maths/principal-components) first. A bell can also shrink onto a single bird, and grow taller without end. scikit-learn keeps every spread a little above 0 to stop that, but look out for a group with only a few members.
+
+So use k-means when you only want things divided, above all if there are millions of them. A mixture is worth the trouble when groups overlap or have different shapes, and when you need to know how sure it is.
+
+And what about a bird that’s far out in every one of the bells? It doesn’t belong anywhere, and it may be the one you most want to hear about.
+
+## Your turn
+
+<Try>
+At some length the blue bell has a height of 0.6 and the orange one 0.2. They’re equally wide, with the same number of birds. What are the shares? And if orange has three times as many birds as blue?
+
+<Answer>
+3 to 1, so **75% blue and 25% orange**. Then multiply each height by the size of its bell: 0.6 × 1 against 0.2 × 3. That’s 0.6 on both sides, so it’s **50% each**.
+</Answer>
+</Try>
+
+<Try>
+Four birds have flippers of 180, 190, 200 and 220. Their shares in the blue bell are 100%, 100%, 50% and 0%. Where are the new middles of the two bells, and how many birds does each one have?
+
+<Answer>
+Blue has 1 + 1 + 0.5 = **2.5 birds**: (180 + 190 + 100) ÷ 2.5 = 470 ÷ 2.5 = **188**. Orange has 0.5 + 1 = **1.5 birds**: (100 + 220) ÷ 1.5 = 320 ÷ 1.5 = **213.3**.
+</Answer>
+</Try>
+
+<Try>
+A delivery firm wants to divide 2 million addresses into 20 areas, and build a depot in the middle of each. A hospital sorts 400 blood samples into 3 types that overlap, and a doctor has time to check 30 by hand. Which method would you give to each?
+
+<Answer>
+The firm: **k-means**. It’s fast, every address goes to one depot, and the flags show where to build. The hospital: **a mixture**. The types overlap, and the shares say which 30 samples the doctor should look at: **the ones whose biggest share is lowest**.
+</Answer>
+</Try>

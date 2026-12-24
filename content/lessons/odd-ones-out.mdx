@@ -1,0 +1,165 @@
+export const meta = {
+  slug: "odd-ones-out",
+  title: "Anomaly detection",
+  line: "Finding the cases that don’t look like the rest, when nobody has marked any.",
+  picture: "Sixteen days of bike hires in autumn 2012 as a row of bars. Most are over 5,000, and on 29 October there’s almost no bar at all, with 22 hires.",
+  words: ["anomaly-detection", "median-absolute-deviation", "z-score", "outlier", "isolation-forest", "base-rate", "precision"],
+  seo: "Anomaly detection and isolation forests explained",
+  description: "Find the strangest days in two years of bike hires without being told what to look for: far from the middle, odd for its time, or easy to cut off.",
+  question: "How does anomaly detection work without labels?",
+  answer:
+    "You decide what ordinary looks like, and sort everything by how far it is from that: from the middle, from its nearest neighbours, or by how few random cuts leave it on its own, as an isolation forest does. You get an order and not an answer, so a person has to check the top of the list.",
+  learn: [
+    "say how odd a value is without the odd one spoiling the ruler",
+    "find odd rows in a real table with an isolation forest",
+    "work out how many of its alarms will be false",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "clay", title: "Odd ones out", kicker: "what doesn’t fit" },
+};
+
+**Anomaly detection** finds the cases that don’t look like the rest: one payment among millions, a machine that sounds different today, a day with hardly any bike hires. Nobody has marked any examples, and nobody says what to look for.
+
+You need it when the thing you’re afraid of is too rare to have examples of, or when you can’t describe it beforehand. You get a list with the strangest cases at the top, for somebody to look at.
+
+<Drawing name="hero" />
+
+## Far from the middle
+
+Seven days at a small bike stand: 37, 42, 39, 5, 43, 38 and 41 bikes. (They’re made up.) How would a program see which day is odd?
+
+The usual rule is to flag anything more than three [standard deviations](/learn/maths/spread) from the mean. The mean here is 35 and the standard deviation (dividing by 7) is 12.4. So the day with 5 bikes is 30 ÷ 12.4 = 2.4 of them away, and the rule lets it through. With seven days, no day can ever be more than √6 = 2.45 away, whatever happened on it. The odd day pulls the mean towards itself and stretches the ruler it’s measured with.
+
+<Drawing name="week" />
+
+So take the [median](/learn/maths/averages), 39. Then take every day’s distance from it, 0, 1, 2, 2, 3, 4 and 34, and the median of those is 2. That typical distance is the <Term id="median-absolute-deviation">median absolute deviation</Term>, or **MAD**. The odd day is 17 of them away, and no other day is more than 2. On a bell curve, one standard deviation is about 1.5 typical distances, so a limit of three becomes about 4.5.
+
+## Odd for its time
+
+Now [two years of a real bike scheme](/lessons/bikes.csv), 731 days (H. Fanaee-T, UCI, CC BY 4.0). On 29 October 2012 there were 22 hires. As a plain number, that’s 2.3 standard deviations below the mean, its <Term id="z-score">z-score</Term>. Several days in January 2011 were nearly as low, when the scheme was new and it was winter.
+
+So compare each day with its own time. Take the week before it and the week after, and call the median of those 15 days the usual number. Then see what share of it the day got.
+
+<Drawing name="usual" />
+
+```python file=usual.py mark=5-7
+import pandas as pd
+
+days = pd.read_csv("bikes.csv")
+z = (days.hires - days.hires.mean()) / days.hires.std()
+around = days.hires.rolling(15, center=True, min_periods=1)
+days["share"] = days.hires / around.median()
+far = (days.share - 1).abs()
+days["far"] = far / far.median()
+print("lowest z-score:", round(z.min(), 1))
+print("typical distance:", round(far.median(), 2))
+top = days.nlargest(4, "far").round(1)
+print(top[["date", "hires", "share", "far"]])
+```
+
+```output
+lowest z-score: -2.3
+typical distance: 0.09
+           date  hires  share   far
+667  2012-10-29     22    0.0  11.0
+301  2011-10-29    627    0.2   9.3
+477  2012-04-22   1027    0.2   9.2
+371  2012-01-07   4521    1.8   9.0
+```
+
+A typical day is 9% away from its usual number. 29 October is 11 of those distances away, and it tops the list. Much of the work is this: saying what you’d have expected, for this day, this customer or this machine.
+
+## Odd together
+
+Some things are only odd in combination. On 27 August 2011 there were 1,115 hires at 24 degrees. Eight other Saturdays that year had fewer hires, and eleven were at least as warm.
+
+<Drawing name="together" />
+
+No single column can tell you that this day is an <Term id="outlier">outlier</Term>. You can measure how far each day is from its nearest neighbours, with all the columns [on one scale](/learn/machine-learning/k-means), and this one is a long way from anybody. If the ordinary days form a few heaps, a [mixture](/learn/machine-learning/mixtures) can say how unlikely a day is in all of them.
+
+## Easy to cut off
+
+There’s a cheaper way that needs no distances. Go back to the seven days, and cut the row at a random place between the lowest and the highest. Keep cutting the piece that your day is in, until it’s alone.
+
+<Drawing name="cuts" />
+
+The row runs from 5 to 43, and there’s nobody between 5 and 37. That’s 32 of the 38 places, so 84% of first cuts leave the odd day alone at once. On average it takes 1.2 cuts, and each of the others takes three or four.
+
+An <Term id="isolation-forest">isolation forest</Term> does this with a whole table. Every tree gets some of the rows, and for each cut it picks a random column and a random place in it. [A decision tree](/learn/machine-learning/decision-trees) picks its cuts by looking at the answers. Here there are none. The rows that are alone soonest, over a few hundred trees, are the odd ones. Here it gets the weather, and each day’s share of the usual number.
+
+```python file=forest.py after=usual.py mark=6
+from sklearn.ensemble import IsolationForest
+
+table = days[["temp", "humidity", "wind", "share"]]
+trees = IsolationForest(n_estimators=300, random_state=0)
+trees.fit(table)
+days["odd"] = -trees.score_samples(table)      # more is odder
+top = days.nlargest(6, "odd")
+print(top[["date", "temp", "humidity", "wind", "hires"]])
+```
+
+```output
+           date  temp  humidity  wind  hires
+407  2012-02-12  -2.0        46  27.4   1529
+68   2011-03-10  10.3         0  17.5    623
+49   2011-02-19  10.8        19  34.0   1635
+238  2011-08-27  24.0        85  25.2   1115
+667  2012-10-29  12.7        88  24.0     22
+301  2011-10-29   3.9        88  23.5    627
+```
+
+## Somebody has to look
+
+Three of its four columns are weather, so days with strange weather come first. It says how odd a day is, and not why. On 10 March 2011 the humidity was 0, on a day marked as wet. That can’t be: the meter failed, or somebody wrote 0 for a gap. 19 February 2011 was the windiest day of the two years, 12 February 2012 was one of the coldest, and 29 October 2011 was wet and 4 degrees. Those are rare and real.
+
+And 29 October 2012? A huge storm, Sandy, was coming ashore. The city had shut down, and the scheme itself closed at one in the morning. So the 22 is true, and it still doesn’t say how many people wanted a bike. (On 27 August 2011 it was much the same. A hurricane was on its way, and the scheme closed at six in the evening.) You’d correct the first kind, keep the second, and leave the third out if you’re studying demand. Only a person who asks around can tell them apart.
+
+There’s no answer key either, so nobody can say how many odd days the forest missed. And many finds will be nothing. Say that a scheme has 1,000 bikes, and 2 of them are broken today. (We made this up.) An alarm notices both, and it’s wrong about only 1% of the bikes that are fine, which makes 10.
+
+<Drawing name="alarm" />
+
+So it picks 12, and 2 of those are broken. It’s the <Term id="base-rate">base rate</Term> at work, as it was with [the smoke alarm](/learn/maths/bayes-rule). With the same alarm, the rarer the thing you’re looking for, the lower the <Term id="precision">precision</Term>: the share of what it picks that’s real.
+
+So don’t ask of each case whether it’s odd. Ask how many you can look at. If the workshop can check five bikes a day, send the five oddest. (scikit-learn can put the cut in for you, with a setting called `contamination`. That’s the share you expect to be odd. If you don’t say, it uses a fixed cut-off that knows nothing about your workshop.)
+
+## Where AI uses it
+
+When a model is in daily use, people [watch what goes into it](/learn/mlops/monitoring-a-model) in this way. An alarm goes off when today’s data stops looking like the data it learned from. For pictures and sounds, people train a network to squeeze ordinary examples into a few numbers and draw them again. If it draws something badly, that’s a hint that [this autoencoder](/learn/deep-learning/autoencoders) has never met anything like it.
+
+## Where it goes wrong
+
+Give it too many columns, and everything is odd somewhere. Suppose 1 row in 100 is strange in each column. With 100 columns that have nothing to do with each other, 63% of the rows are strange in at least one. So choose columns that mean something to you.
+
+What’s ordinary also changes. In January 2011, 7,500 hires would have been astonishing, and in September 2012 it was a normal day. So keep the usual number up to date, but slowly, or a fault that grows a little every day will become the usual. And our 15 days reach a week into the future. An alarm that runs today only has the days before.
+
+You’ve been looking for what’s unlike everything else. Now turn that round. If you know what one person likes, can you find others who are like them, and use that to say what this person would enjoy next?
+
+## Your turn
+
+<Try>
+Five days bring 20, 22, 23, 25 and 60 bikes. The mean is 30 and the standard deviation about 15.1 (dividing by 5). How many standard deviations away is the 60? How many typical distances (MAD) from the median is it?
+
+<Answer>
+30 ÷ 15.1 is about **2**, so the three-deviations rule says nothing. The median is 23, and the distances from it are 3, 1, 0, 2 and 37. In order that’s 0, 1, 2, 3, 37, so the typical distance is 2. The 60 is 37 ÷ 2 = **18.5** of them away.
+</Answer>
+</Try>
+
+<Try>
+Cut the same five days at a random place between 20 and 60. How likely is it that the first cut leaves the 60 alone, and how likely is it for the 20?
+
+<Answer>
+There are 40 places. The gap below 60 goes from 25 to 60, which is 35 of them: **87.5%**. The gap above 20 is only 2 wide: **5%**. The odd one is the easy one to cut off.
+</Answer>
+</Try>
+
+<Try>
+Of 1,000 bikes, 5 are broken today. The alarm finds 4 of them, and also flags 2% of the bikes that are fine. How many does it flag, and how many of those are broken? You can check six bikes a day. What do you do?
+
+<Answer>
+2% of 995 is about 20, so it flags **24**, and **4** of those are broken, 1 in 6. Sort them by how odd they are, and **check the top six**. Write down what you find each time. Those are labels, and with enough of them you can train an ordinary classifier.
+</Answer>
+</Try>
