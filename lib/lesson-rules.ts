@@ -39,8 +39,8 @@ export const BLOCKS = [
   {
     name: "Drawing",
     tag: "Drawing",
-    use: "One of the lesson's own drawings, by name. It says everything in the drawing, so it has no title and no caption. lit picks one part of it out and turns the rest grey.",
-    snippet: '<Drawing name="hero" />\n\n',
+    use: "One of the lesson's own drawings, by name. It says everything in the drawing, so it has no title and no caption. lit picks one part of it out and turns the rest grey. The page shows hero under the title by itself, so it only comes back with a part lit, or much further down.",
+    snippet: '<Drawing name="hero" lit="pieces" />\n\n',
   },
   {
     name: "Glue the letters",

@@ -34,6 +34,7 @@ it, and every section fixes what the last one couldn't do.
    type into a search engine goes in `seo`, which only search results show.
 2. **The line under it:** one plain sentence saying what it is.
 3. **The hero drawing:** the whole idea in one picture, everything in it named. Somebody who only looks at this should get it.
+   The page puts it under the title by itself, so don't put it in the text again on the first screen or two.
 4. **Two short paragraphs.** What the thing is. Then what knowing it explains, so they know why they're here.
 5. **The simplest thing that could work,** and how it breaks. Then the next thing, and how that breaks. The real thing is what's
    left, and by now they'd have invented it themselves.
