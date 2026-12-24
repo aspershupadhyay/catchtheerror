@@ -63,7 +63,7 @@ export default async function LessonPage({ params }: Props) {
   const { plan, part, at } = placeOf(l);
   const next = c.lessons[l.index + 1];
   const prev = c.lessons[l.index - 1];
-  const rail = railOf(plan, part.id);
+  const rail = railOf(plan);
   // the lesson's own glossary; a word another lesson teaches leads there
   const words = l.words.map((id) => {
     const t = TERMS.find((x) => x.id === id);

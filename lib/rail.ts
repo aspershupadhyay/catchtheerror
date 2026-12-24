@@ -1,25 +1,21 @@
 import { lessonBySlug } from "@/lib/courses";
 import type { Plan } from "@/lib/plan";
 
-// The course as the list beside a lesson shows it: its parts, and the lessons in each.
+// The course as the list beside a lesson shows it: every part, and every lesson in it. It's on every lesson's page, so it says
+// only what the list needs: `name` is there when the card's name isn't the short one, and there's no `href`: it's the course and
+// the slug, and a lesson without a slug isn't written yet.
 
-export type RailLesson = { slug: string; short: string; title: string; href?: string; minutes?: number };
-export type Rail = {
-  course: { slug: string; title: string; href: string };
-  parts: { n: number; title: string; href: string; lessons?: RailLesson[] }[];
-};
+export type RailLesson = { short: string; slug?: string; name?: string; minutes?: number };
+export type Rail = { href: string; parts: { n: number; title: string; lessons: RailLesson[] }[] };
 
-/** with every lesson, or only those of the part a lesson is in (`only`) */
-export function railOf(plan: Plan, only?: string): Rail {
-  return {
-    course: { slug: plan.slug, title: plan.title, href: plan.href },
-    parts: plan.parts.map((p) => ({
-      n: p.n,
-      title: p.title,
-      href: `${plan.href}#${p.id}`,
-      ...(only && p.id !== only
-        ? {}
-        : { lessons: p.lessons.map((x) => ({ slug: x.slug ?? x.title, short: (x.slug && lessonBySlug(x.slug)?.short) || x.title, title: x.title, href: x.href, minutes: x.minutes })) }),
-    })),
-  };
-}
+export const railOf = (plan: Plan): Rail => ({
+  href: plan.href,
+  parts: plan.parts.map((p) => ({
+    n: p.n,
+    title: p.title,
+    lessons: p.lessons.map(({ slug, title, minutes }) => {
+      const short = (slug && lessonBySlug(slug)?.short) || title;
+      return slug ? { short, slug, minutes, ...(title === short ? {} : { name: title }) } : { short };
+    }),
+  })),
+});

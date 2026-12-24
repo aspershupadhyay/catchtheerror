@@ -8,7 +8,7 @@ import { SITE } from "@/lib/site";
 import type { ReaderData } from "./types";
 
 // The lesson's two bars. Top runs along the top of the sheet: the lessons before and after, where you are, and the settings behind
-// the gear (reading mode, sound, text size, light or dark). On a wide window it's always there. On a smaller one it comes when
+// the gear (reading mode, sound, text size, light or dark, search). On a wide window it's always there. On a smaller one it comes when
 // the title has scrolled away, and until then Bar, over the title, has the contents and the settings.
 
 const Svg = ({ children }: { children: ReactNode }) => (
@@ -95,6 +95,12 @@ function Gear(p: Pick<Controls, "tools" | "read" | "big" | "mute" | "onGear" | "
           Ab
         </button>
         <ThemeSwitch />
+        <button type="button" className="rd-btn rd-search" aria-label="Search the library" data-tip="Search" onClick={() => dispatchEvent(new Event("cte:search"))}>
+          <Svg>
+            <circle cx="8" cy="8" r="5" />
+            <path d="m12 12 3.5 3.5" />
+          </Svg>
+        </button>
       </span>
       <button type="button" className="rd-btn rd-gear" aria-expanded={p.tools} aria-label={gearTip} data-tip={gearTip} onClick={p.onGear}>
         <Svg>
@@ -137,12 +143,6 @@ export function Top(p: Controls & { shown: boolean }) {
         </p>
         <span className="rd-top-r">
           <Gear {...p} />
-          <button type="button" className="rd-btn rd-search" aria-label="Search the library" data-tip="Search" onClick={() => dispatchEvent(new Event("cte:search"))}>
-            <Svg>
-              <circle cx="8" cy="8" r="5" />
-              <path d="m12 12 3.5 3.5" />
-            </Svg>
-          </button>
         </span>
       </div>
     </div>

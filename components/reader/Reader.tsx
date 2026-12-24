@@ -20,6 +20,7 @@ import { DEFAULT_SIZE, LARGE_SIZE, type ReaderData } from "./types";
 /** what answers a tap with a note: the controls inside a drawing */
 const TAPS = ".rd-article .fig button:not(.open)";
 const HEAD = 60; // the reading bar's height (--rd-bar)
+const OVER = 81; // the room over the bar before you scroll, on a wide window (--rd-over)
 
 type Props = { data: ReaderData; /** the lesson's title, over its text */ head: ReactNode; sidebar: ReactNode; children: ReactNode };
 
@@ -33,6 +34,7 @@ export default function Reader({ data, head, sidebar, children }: Props) {
   const [mute, setMute] = useState(false);
   const [big, setBig] = useState(false);
   const [tools, setTools] = useState(false);
+  const [stuck, setStuck] = useState(false); // the bar has left its place over the sheet and is holding on to the top of the window
   const [inside, setInside] = useState(false); // reading: the title has scrolled away
   const [wide, setWide] = useState(false); // room for the course and the sections on either side: the bar is always there
   const [sec, setSec] = useState({ at: -1, total: 0 });
@@ -131,6 +133,7 @@ export default function Reader({ data, head, sidebar, children }: Props) {
       const a = article();
       if (!a) return;
       const title = root.current?.querySelector(".rd-head h1");
+      setStuck(scrollY > OVER);
       const on = !!title && title.getBoundingClientRect().bottom < HEAD;
       setInside(on);
       const hs = [...a.querySelectorAll<HTMLElement>("h2")];
@@ -197,8 +200,8 @@ export default function Reader({ data, head, sidebar, children }: Props) {
   }, []);
   useEffect(() => {
     pickMute(isMuted());
-    // "big" is the key the reader used before the sizes had numbers
-    const saved = store.get("size") ?? (store.get("big") === "1" ? String(LARGE_SIZE) : null);
+    // not the older keys, "size" and "big": the page was drawn a fifth bigger every time one of those was still switched on
+    const saved = store.get("text");
     if (saved && Number(saved) > DEFAULT_SIZE) resize(true);
   }, [resize, pickMute]);
 
@@ -238,11 +241,11 @@ export default function Reader({ data, head, sidebar, children }: Props) {
     },
     onSize: () => {
       resize(!big);
-      store.set("size", String(big ? DEFAULT_SIZE : LARGE_SIZE));
+      store.set("text", String(big ? DEFAULT_SIZE : LARGE_SIZE));
     },
   };
 
-  const cls = ["rd", menu && "menu", secs && "secs", read && "read", mute && "mute", inside && "in"].filter(Boolean).join(" ");
+  const cls = ["rd", menu && "menu", secs && "secs", read && "read", mute && "mute", inside && "in", stuck && "stuck"].filter(Boolean).join(" ");
 
   return (
     <div ref={root} className={cls} data-size={big ? LARGE_SIZE : DEFAULT_SIZE}>
