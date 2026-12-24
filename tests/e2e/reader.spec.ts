@@ -194,6 +194,7 @@ for (const [name, path, links] of [
     expect(first).toBeGreaterThanOrEqual(930);
     expect(first).toBeLessThan(1900);
     await expect(card.locator("svg path").first()).toBeAttached();
+    await expect(card.locator("p")).toHaveCSS("text-transform", "none"); // it's in the list, and doesn't look like a part of it
     // and nothing it's inside of cuts it off: these would, though the card says it's visible
     const cut = await card.evaluate((el) => {
       const out: string[] = [];
@@ -415,33 +416,50 @@ test("reader: nothing makes a sound until something is tapped, and never for a s
   expect(await notes()).toBeGreaterThan(0);
 });
 
-test("reader: the course rail marks the lesson you're on, and leads to the others", async ({ page, isMobile }) => {
+test("reader: the course beside a lesson is every part and every lesson, with the one you're on in red, and nothing else", async ({ page, isMobile }) => {
   await page.goto(LESSON);
   if (isMobile) await page.locator(".rd-bar .rd-menu").click();
   const rail = page.getByRole("navigation", { name: "Course" });
   await expect(rail).toBeVisible();
-  await expect(rail.locator(".up")).toHaveAttribute("href", "/learn/ai");
+  const parts = courses.ai.modules;
+  await expect(rail.locator("p")).toHaveText(parts.map((m, i) => `${i + 1}. ${m.title}`));
+  await expect(rail.locator("li")).toHaveCount(parts.reduce((n, m) => n + m.lessons.length, 0));
   await expect(rail.locator('[aria-current="page"]')).toHaveText(lessons.softmax.title);
   if (!isMobile) await expect(page.locator(".rail-logo")).toHaveAttribute("href", "/");
-  // every part by its name, and only the one you're in open: a list of a hundred lessons isn't a map
-  const parts = courses.ai.modules;
-  const at = parts.findIndex((m) => (m.lessons as unknown[]).includes("softmax"));
-  await expect(rail.locator("summary b")).toHaveText(parts.map((m) => m.title));
-  await expect(rail.locator("details[open] summary b")).toHaveText(parts[at].title);
-  await expect(rail.locator("details[open] li")).toHaveCount(parts[at].lessons.length);
+  // what's in the list is the names, and that's all: no ticks, counts, minutes or arrows
+  expect(await rail.locator("svg, button, summary, em, small, i").count()).toBe(0);
+  expect(await rail.evaluate((e) => (e as HTMLElement).innerText)).not.toMatch(/\bmin\b|\d+ of \d+|done/i);
+  const [ink, red] = await rail.evaluate((e) => ["li a:not([aria-current])", "li a[aria-current]"].map((s) => getComputedStyle(e.querySelector(s)!).color));
+  expect(red).not.toBe(ink);
   // and it reads as a list: every name has room to be a line or two of words
-  for (const box of await rail.locator("details[open] li").evaluateAll((all) => all.map((e) => ({ name: e.textContent, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })))) {
+  for (const box of await rail.locator("li").evaluateAll((all) => all.map((e) => ({ name: e.textContent, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })))) {
     expect(box.w, `room for "${box.name}"`).toBeGreaterThan(110);
     expect(box.h, `"${box.name}" on a line or two`).toBeLessThan(80);
   }
-  // another part opens where it is, with its own lessons
-  const other = rail.locator("details").nth(at + 1);
-  await other.locator("summary").click();
-  await expect(other.locator("li")).toHaveCount(parts[at + 1].lessons.length);
-  await expect(other.locator("li a").first()).toHaveAttribute("href", `/learn/ai/${parts[at + 1].lessons[0]}`);
   await rail.getByRole("link", { name: "Loss", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/ai\/loss$/);
   await expect(reader(page)).not.toHaveClass(/\bmenu\b/);
+});
+
+test("reader: a lesson near the end of a course opens with its own part of the list in view", async ({ page, isMobile }) => {
+  await page.goto("/learn/ai/kubernetes");
+  if (isMobile) await page.locator(".rd-bar .rd-menu").click();
+  const here = page.locator('.rail [aria-current="page"]');
+  // clear of where the list fades out, at the bottom and at the top
+  const room = async () => page.viewportSize()!.height - (await here.boundingBox())!.y - (await here.boundingBox())!.height;
+  await expect.poll(room).toBeGreaterThan(110);
+  expect((await here.boundingBox())!.y).toBeGreaterThan(110);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("reader: everybody starts at the size the page was drawn for, whatever they chose when it was drawn bigger", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("reader-size", "2");
+    localStorage.setItem("reader-big", "1");
+  });
+  await page.goto(LESSON);
+  await page.waitForTimeout(400);
+  await expect(reader(page)).toHaveAttribute("data-size", "1");
 });
 
 test("reader: the lesson's own bar stays at the top: always on a wide window, and once the title has gone on a small one", async ({ page, isMobile }) => {

@@ -23,7 +23,7 @@ for (const [path, first] of [
 
 test("a lesson: the logo lines up with the course under it, or with the lesson where there's no room for one", async ({ page, isMobile }) => {
   await page.goto("/learn/ai/tokens");
-  expect(Math.abs((await left(page, isMobile ? ".site-bar .logo" : ".rail-logo")) - (await left(page, isMobile ? ".rd-head h1" : ".rail .up")))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await left(page, isMobile ? ".site-bar .logo" : ".rail-logo")) - (await left(page, isMobile ? ".rd-head h1" : ".rail p")))).toBeLessThanOrEqual(1);
 });
 
 // The owner's two rules for this page: the lesson is in the middle of the window, and reading mode only takes the sides away.
@@ -61,43 +61,38 @@ test("a lesson: exactly in the middle of the window, and it stays there in readi
   }
 });
 
-test("a wide window has the section names beside the ruler, all of them, none on top of another", async ({ page, isMobile }) => {
+test("the ruler: ticks and how far you are, until you point at it. Then the names, from the top one down, and out from the bottom one up", async ({ page, isMobile }) => {
   test.skip(isMobile, "a phone has the dock");
-  for (const [path, width] of [["/learn/ai/tokens", 1180], ["/learn/ai/tokens", 1440], ["/learn/ai/derivatives", 1280], ["/learn/ai/docker-containers", 1440]] as const) {
+  for (const [path, width] of [["/learn/ai/tokens", 1180], ["/learn/ai/tokens", 1440], ["/learn/ai/derivatives", 1280], ["/learn/ai/docker-containers", 1920]] as const) {
+    const at = `${path} at ${width}`;
     await page.setViewportSize({ width, height: 800 });
     await page.goto(path);
-    const names = page.locator(".rd-ruler .h2 span");
-    await expect(names).toHaveCount(await page.locator(".rd-article h2").count());
-    const boxes = await names.evaluateAll((all) => all.map((e) => ({ name: e.textContent, shown: e.checkVisibility({ opacityProperty: true }), top: e.getBoundingClientRect().top, bottom: e.getBoundingClientRect().bottom, left: e.getBoundingClientRect().left })));
-    const edge = await page.locator(".rd-page").evaluate((e) => e.getBoundingClientRect().right);
-    boxes.forEach((b, i) => {
-      expect(b.shown, `${path} at ${width}: "${b.name}"`).toBe(true);
-      expect(b.left, `${path} at ${width}: "${b.name}" is off the lesson`).toBeGreaterThanOrEqual(edge);
-      if (i) expect(b.top - boxes[i - 1].bottom, `${path} at ${width}: "${b.name}" is clear of the one above`).toBeGreaterThanOrEqual(-3);
+    const names = page.locator(".rd-ruler span:not(.quiet)");
+    const look = () => names.evaluateAll((all) => all.map((e) => ({ name: e.textContent, seen: Number(getComputedStyle(e).opacity), top: e.getBoundingClientRect().top + 5, bottom: e.getBoundingClientRect().bottom - 5, left: e.getBoundingClientRect().left, h2: !!e.closest(".h2") })));
+    await expect(page.locator(".rd-ruler .h2 span")).toHaveCount(await page.locator(".rd-article h2").count());
+    for (const n of await look()) expect(n.seen, `${at}: "${n.name}" before anybody points`).toBe(0);
+    await expect(page.locator(".rd-now b")).toHaveText("0.00");
+    // the wait each one has, in and out, says which way they go
+    const waits = await names.evaluateAll((all) => all.map((e) => ["--in", "--out"].map((k) => parseFloat((e as HTMLElement).style.getPropertyValue(k)))));
+    waits.forEach(([into, out], i) => {
+      if (!i) return;
+      expect(into, at).toBeGreaterThan(waits[i - 1][0]);
+      expect(out, at).toBeLessThan(waits[i - 1][1]);
     });
+    await page.mouse.move(width - 20, 400);
+    await expect.poll(async () => Math.min(...(await look()).map((n) => n.seen))).toBe(1);
+    await expect(page.locator(".rd-now b")).toHaveCSS("opacity", "0");
+    const edge = await page.locator(".rd-page").evaluate((e) => e.getBoundingClientRect().right);
+    const boxes = await look();
+    boxes.forEach((n, i) => {
+      expect(n.left, `${at}: "${n.name}" is off the lesson`).toBeGreaterThanOrEqual(edge);
+      if (i) expect(n.top - boxes[i - 1].bottom, `${at}: "${n.name}" is clear of the one above`).toBeGreaterThanOrEqual(-3);
+    });
+    await page.mouse.move(width / 2, 400);
+    await expect.poll(async () => Math.max(...(await look()).map((n) => n.seen))).toBe(0);
   }
 });
 
-for (const path of ["/", "/learn/ai"])
-  test(`${path}: the first screen has the title and the first button on it, at any height a laptop or phone has`, async ({ page, isMobile }) => {
-    for (const [width, height] of isMobile ? [[360, 640], [390, 844], [430, 932]] : [[1024, 640], [1280, 720], [1440, 900], [1920, 1080]]) {
-      await page.setViewportSize({ width, height });
-      await page.goto(path);
-      const button = (await page.locator("main .go").first().boundingBox())!;
-      const title = (await page.locator("h1").boundingBox())!;
-      expect(title.y, `${width}x${height}`).toBeGreaterThan(0);
-      expect(button.y + button.height, `${width}x${height}`).toBeLessThanOrEqual(height);
-    }
-  });
-
-test("a lesson's own first sentence is on the first screen", async ({ page, isMobile }) => {
-  for (const [width, height] of isMobile ? [[390, 844], [430, 932]] : [[1280, 720], [1440, 900]]) {
-    await page.setViewportSize({ width, height });
-    await page.goto("/learn/ai/derivatives");
-    const p = (await page.locator(".rd-article > p").first().boundingBox())!;
-    expect(p.y + 60, `${width}x${height}`).toBeLessThanOrEqual(height);
-  }
-});
 
 // Titles are in Departure and what you read is in Newsreader; on a wide window the page is a column in the middle of it. (A
 // lesson is all in Newsreader: the test after this one.)

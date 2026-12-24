@@ -89,7 +89,8 @@ screen, and everything else is so many times that. The proportions are measured 
 | Section head, semibold | 1.5 (1.4 on a phone) | 23px |
 | Head inside a section | 1.2 | 18px |
 | The line under the title | 1.1 | 17px |
-| The lists on either side | 0.96, and 13px for the ones in Departure | 14px |
+| The lessons in the list on the left | 0.9 | 13.5px |
+| Departure on either side and in the bar (`--rd-mono`), in capitals | its own steps: 12, 13 and 14px | 12px |
 | Labels, the words at the end | 0.9 | 14px |
 | A line (`--rd-line`) | 1.7 | 26px |
 | The column (`--rd-col`) | 38, which is 80 letters or so (34 on a tablet) | 570px |
@@ -121,7 +122,8 @@ drawings in Excalifont.
 3. **Weights:** 400 to read, 500 inside lesson tools, 600 (`font-head`) for Newsreader's heads, buttons and names.
    Departure has one weight; never let a browser fake another.
 4. **50 to 80 characters a line.**
-5. **No small capitals, no labels over headings.** A heading is a sentence that says something.
+5. **No labels over headings, and capitals in one place only:** the names in Departure round a lesson (its parts, the bar, the ruler). A
+   heading is a sentence that says something.
 
 **Why these numbers**
 
@@ -167,19 +169,23 @@ drawings in Excalifont.
 
 ## The lesson page
 
-`components/reader/`. Three things share a wide window (from 1180px), and the lesson is exactly in the middle of it:
+`components/reader/`. Three things share a wide window (from 1180px), and the lesson is exactly in the middle of it. The proportions
+are measured from the article our lessons are modelled on, in a window 1440px wide at 100% zoom:
 
 | Left edge | Middle | Right edge |
 | --- | --- | --- |
-| the site's name, the course, the way to the rest of the site | a white sheet with the lesson, and a slim bar along its top | the ruler, with the name of every section beside it |
+| the site's name, and every part of the course with its lessons | a white sheet with the lesson, and a slim bar over it | the ruler |
 
-The page behind the sheet (`--color-table`) is a hair darker than it. Under 1180px there's no room for sides: the course is a drawer, the
-section names come up when you point at the ruler, and on a phone they're in a dock where a thumb is.
+The page behind the sheet (`--color-table`) is a hair darker than it. The bar starts 81px down, over the sheet, and holds on to the top of
+the window once the sheet goes under it. Under 1180px there's no room for sides: the course is a drawer, the section names come up when
+you point at the ruler, and on a phone they're in a dock where a thumb is.
 
-- **The course** (`components/learn/Curriculum.tsx`, `lib/rail.ts`): every part by its name, and only the one you're in open. A tick is a
-  lesson you've read; the red one is where you are. No bars, counts, minutes or dotted lines. A lesson's page only carries its own
-  part; the first other part somebody opens fetches the rest (`/learn/<course>/contents.json`).
-- **The bar**: the lessons before and after, where you are, and the settings.
+- **The course** (`components/learn/Curriculum.tsx`, `lib/rail.ts`): a number and a name in capitals for each part, its lessons under it with a
+  dot, and the one you're on in red. **Nothing else goes there:** no course title, ticks, counts, minutes, lines, arrows or links to the
+  rest of the site. It fades out at the bottom, and it opens where you are.
+- **The bar**: the lessons before and after, where you are, and one button for the settings.
+- **The ruler** (`components/reader/Ruler.tsx`): ticks, a red mark, and how far you are as a number. Point at it and the section names come in
+  beside their ticks, one after another from the top down; leave, and they go from the bottom up. `--in` and `--out` are each one's wait.
 - **Reading mode** takes both sides away and moves nothing. The same button, or Escape, brings them back.
 - **Every picture opens** (`components/reader/Lightbox.tsx`): a drawing, a photo, a chart. It grows out of its place onto a sheet five sixths
   of the window wide, the rest of the page blurs, and `fig. 3 - ` and its sentence are typed under it. A drawing's sentence is its
@@ -189,7 +195,9 @@ section names come up when you point at the ruler, and on a phone they're in a d
   one, `GRACE` how long you can take between two lessons before it waits again. For a mouse only.
 - **A lesson's drawings** have two layouts, 720 and 360 across, and the page shows the one that fits. They reach a little past the text
   where there's room.
-- **The settings** (the gear): reading mode, sound, text size, light or dark. Remembered in the browser.
+- **The settings** (the gear): reading mode, sound, text size, light or dark, search. Remembered in the browser. The text size is under the
+  key `text`. **If the scale of the page changes, change the key:** somebody who once chose larger text would otherwise get the new page
+  a fifth too big, and think that's how it looks. That's happened.
 - **Sound** (`components/reader/sound.ts`): a felt mallet on wood, very quiet, only when something in a drawing is tapped, a menu
   opens or a setting changes. Taps walk round a five-note scale, so any two sound right together. A picture pops upwards (330 to 880 Hz)
   as it opens and downwards, lower (520 to 175 Hz), as it closes. A test fails if a scroll ever makes a sound.
