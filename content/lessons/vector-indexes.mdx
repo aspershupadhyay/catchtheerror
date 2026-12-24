@@ -1,0 +1,157 @@
+export const meta = {
+  slug: "vector-indexes",
+  title: "Vector indexes",
+  line: "How a search finds the closest of millions while looking at a few thousand.",
+  picture: "Texts as dots on a map that’s been divided into cells. The search looks only in the cell the question falls into, and the one beside it.",
+  words: ["centroid", "ivf", "approximate-nearest-neighbour", "recall-at-k", "hnsw", "vector-index"],
+  seo: "Vector indexes explained: IVF and HNSW, with real numbers",
+  description: "Comparing a question with 100,000 texts takes 18 ms, and with 100 million it takes 18 seconds. Build an index in Python, and see what IVF and HNSW miss.",
+  question: "How do vector indexes make search faster?",
+  answer:
+    "A vector index sorts the vectors in advance so that a search can skip most of them. IVF groups them into cells and looks only in the cells nearest to the question. HNSW links each vector to its neighbours and walks from one to the next. Both can miss a few results, and you choose how many by setting how hard they look.",
+  learn: [
+    "say why comparing with everything stops working",
+    "build an index of cells in Python",
+    "choose how much to miss, and measure it",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "network", tone: "sky", title: "Skip the rest", kicker: "vector search" },
+};
+
+A **vector index** lets a search skip nearly everything. It puts the lists of numbers into an order beforehand, so that a question only has to be compared with the few that have a chance.
+
+In [vector search](/learn/ai-engineering/vector-search) we compared each question with every page of the shop, and with 13 pages that’s the right thing to do. This lesson is for the day it no longer is. You’ll build the simplest index in twenty lines and see what it misses, and then meet the one that most databases use.
+
+## Comparing with everything
+
+A small shop has too few pages for this, so we’ve taken the first lines of 100,000 articles from the [Simple English Wikipedia](https://simple.wikipedia.org), and a small model has turned each of them into 384 numbers. “A bird that can’t fly” finds *Flightless birds*, and “food made from fermented milk” finds *Yogurt*. It works, and one question takes 18 milliseconds.
+
+<Drawing name="grow" />
+
+Twice as many texts, twice as long. With 100 million the customer waits for 18 seconds, and the computer can’t do anything else in the meantime.
+
+Now think of how you look for milk. You don’t walk along every shelf. You go to where the milk is.
+
+## Sort them into cells
+
+So we divide the map. We pick a few hundred spots, and every text belongs to the spot that it’s closest to. If you then move each spot to the average of its texts, and do that a few times, the spots end up where the texts are. That’s [k-means](/learn/machine-learning/k-means), and a spot is called a <Term id="centroid">centroid</Term>.
+
+A search has two steps now. First compare the question with the spots, which are few. Then look only at the texts in the nearest cells. An index like that is called <Term id="ivf">IVF</Term>.
+
+Here it is with 20,000 of our articles. The file with their numbers is [encyclopedia.npz](/lessons/encyclopedia.npz), about 7 MB.
+
+```python file=index.py mark=14-23,27-29
+import time
+import numpy as np
+
+file = np.load("encyclopedia.npz")
+pages, tests = (file[name] / np.float32(400)
+                for name in ("vectors", "test_vectors"))
+
+def closest(question, rows, k=10):
+    score = pages[rows] @ question
+    return rows[np.argsort(-score)[:k]]
+
+# choose 256 middles, then move each to the average of its pages
+CELLS = 256
+rng = np.random.default_rng(0)
+middles = pages[rng.choice(len(pages), CELLS, replace=False)]
+for _ in range(8):
+    cell = (pages @ middles.T).argmax(axis=1)
+    for c in range(CELLS):
+        if (cell == c).any():
+            mean = pages[cell == c].mean(axis=0)
+            middles[c] = mean / np.linalg.norm(mean)
+cell = (pages @ middles.T).argmax(axis=1)
+members = [np.flatnonzero(cell == c) for c in range(CELLS)]
+
+# look only in the cells whose middles are closest to the question
+def search(question, look):
+    near = np.argsort(-(middles @ question))[:look]
+    return closest(question, np.concatenate([members[c] for c in near]))
+
+everything = np.arange(len(pages))
+truth = [closest(q, everything) for q in tests]
+for look in (1, 4, 16, 64):
+    found = [search(q, look) for q in tests]
+    same = np.mean([len(set(a) & set(b)) for a, b in zip(found, truth)])
+    read = np.mean([sum(len(members[c]) for c in
+                    np.argsort(-(middles @ q))[:look]) for q in tests])
+    print(f"{look:2} cells: {read:5,.0f} pages compared,",
+          f"{same:.1f} of the true ten found")
+```
+
+```output
+ 1 cells:    90 pages compared, 4.0 of the true ten found
+ 4 cells:   344 pages compared, 6.8 of the true ten found
+16 cells: 1,358 pages compared, 8.8 of the true ten found
+64 cells: 5,263 pages compared, 9.8 of the true ten found
+```
+
+## What it misses
+
+Look at the picture at the top once more. The question lies close to a border, and the best answer might be on the other side of it. If you only look in one cell, you’ll never know.
+
+<Drawing name="look" />
+
+With one cell, only four of the ten best are found. With 64 cells it’s nearly all of them, and still only a quarter of the pages are compared. So there’s a dial, and you set it: **how much are you willing to miss, and what’s it worth to you?** People call such a search an <Term id="approximate-nearest-neighbour">approximate nearest neighbour</Term> search, and the share that it finds <Term id="recall-at-k">recall</Term>.
+
+A missed article isn’t always a wrong answer. The search may have found the second-best, which says the same thing. But nothing tells you that something’s missing. You have to measure it, as in the code: ask 500 questions both ways and count.
+
+## Follow the neighbours
+
+There’s another way without any cells. Link each text to 16 or so of its closest neighbours, once. Then begin anywhere, look at the neighbours, and go to the one that’s closest to the question. Repeat until none of them is closer.
+
+<Drawing name="walk" />
+
+You find a house in a strange town like that, by asking at every corner. To avoid a hundred corners, there are several layers: at the top a few texts with long links, the motorways, and further down more and more with short ones. This is <Term id="hnsw">HNSW</Term>. The search doesn’t follow a single path either, but keeps the best 40 or 100 it’s seen so far, in case the first one ends in a dead end. That number is its dial, and it’s often called `ef`.
+
+## Cells or links
+
+<Drawing name="both" />
+
+We tried both on all 100,000 articles. The links are quicker for the same share: 94 of 100 after 0.44 milliseconds, where the cells need about 1.6. Compared with looking at everything, that’s **40 times as fast**, and the price is six in a hundred.
+
+They have a price of their own, though. All the links and vectors want to be in memory, and each new text has to be linked. Cells are easier to store and quick to fill. So links are what most databases give you, and cells are for collections that are too big for that.
+
+<Term id="vector-index">Vector indexes</Term> aren’t only for text. The same two ideas work for photos, songs, faces and products, for anything that a model can turn into a list of numbers.
+
+## Where it goes wrong
+
+You’ve built one too early. Under 100,000 texts, compare with everything. It’s quick enough, it never misses, and there’s nothing to maintain.
+
+The cells have gone stale. They were made from last year’s texts, and since then the shop has begun to sell bicycles. All of those crowd into two or three cells that were never meant for them. Make the cells again when the texts have changed.
+
+And someone reads out the wrong number. “99% recall” says that the index finds the same as a full search would. It doesn’t say that a full search finds the right page. For that you need [real questions with known answers](/learn/ai-engineering/testing-your-search).
+
+The index saves time. But 100 million lists of 384 numbers still have to be kept somewhere, and that’s 154 gigabytes. How do you make them smaller?
+
+## Your turn
+
+<Try>
+One question against 100,000 texts takes 18 milliseconds. How long does it take against 2 million, if you compare with all of them? Would you need an index for that?
+
+<Answer>
+20 times as long: **360 milliseconds**. If one person asks now and then, that’s fine without an index. If ten people ask in the same second, it isn’t, because the computer would need 3.6 seconds of work for each second.
+</Answer>
+</Try>
+
+<Try>
+An index has 1,000 cells with 500 texts each. A search looks in the 8 nearest cells. How many comparisons is that, counting the ones with the middles? What share of the 500,000 texts is it?
+
+<Answer>
+1,000 with the middles and 8 × 500 = 4,000 with texts, so **5,000**. The 4,000 texts are **0.8%** of all of them.
+</Answer>
+</Try>
+
+<Try>
+Change `CELLS` to 64 in the program, and look at the line for 4 cells. Before you start it: will it find more or fewer of the true ten than with 256 cells? And what does that cost?
+
+<Answer>
+**More**, because the cells are four times as big, and 4 of 64 is as much of the map as 16 of 256. So it also compares about **four times as many** pages. What counts is how much of the whole you look at, and not the number of cells alone.
+</Answer>
+</Try>

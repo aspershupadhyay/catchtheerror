@@ -1,0 +1,169 @@
+export const meta = {
+  slug: "paged-attention",
+  title: "Paged attention",
+  line: "A model’s memory handed out in small rooms, so that hardly any of it stands empty.",
+  picture: "Eight small rooms in a row. Emre has three of them, and they aren’t next to each other. A list says which ones are his, and in which order.",
+  words: ["fragmentation", "block-table", "preemption", "paged-attention"],
+  seo: "Paged attention: how vLLM fits four times as many users",
+  description: "Nobody knows how long an answer will get, so memory used to be booked for the longest. Hand it out in rooms of 16 tokens, and 68 people fit where it was 18.",
+  question: "What is paged attention?",
+  answer:
+    "Paged attention stores a model’s notes, the KV cache, in small blocks of a fixed number of tokens, often 16. A conversation gets a new block only when its last one is full, and a table remembers where its blocks are. So almost no memory stands empty, and conversations with the same beginning can share blocks.",
+  learn: [
+    "say why booking for the longest answer wastes memory",
+    "follow a table of blocks",
+    "share a beginning between conversations",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "sage", title: "Small rooms", kicker: "fast models" },
+};
+
+**Paged attention** hands out a model’s memory in small rooms. A conversation gets one more whenever it needs it, and the rooms needn’t be next to each other.
+
+That one idea lets the same graphics card serve several times as many people, and today nearly every program that runs [language models for many users](/learn/ai-engineering/the-ai-stack) works like this. It isn’t new, either. Your computer has shared out its memory in this way for decades, among all the programs that are open.
+
+## Booking a whole floor
+
+When a model writes, it keeps [notes on every token](/learn/ai-engineering/kv-cache-size), and they take up room. But how much? Nobody knows how long an answer’s going to be until it’s finished.
+
+Think of a hotel where families keep growing during their stay. The careful receptionist gives everyone a whole floor, because it **might** be 32 people in the end.
+
+<Drawing name="floor" />
+
+Emre needs 11 beds, Yuki 5 and Ana 7. The hotel’s full, and most of the beds are empty. The first model servers were just like that. For each conversation they booked memory for the longest text that was allowed, in one piece.
+
+You could book only as much as somebody needs at the moment. But when Emre’s family grows, Yuki’s in the room next door. And if she leaves, there’s a gap with 5 beds that’s no use to a family of 7. Gaps like that are called <Term id="fragmentation">fragmentation</Term>.
+
+## Rooms, and a list
+
+So the hotel has only small rooms, all of the same size. Whoever needs more gets one more room, wherever one’s free. At the reception there’s a list: *Emre: 0, 1, 4.*
+
+That’s the picture at the top. The list is called a <Term id="block-table">block table</Term>, and a room is a *block* or a *page*, often with space for 16 tokens. When the model writes Emre’s next word, it goes down his list and reads the rooms in that order. It doesn’t mind that room 4 is somewhere else.
+
+What’s wasted now? Only the empty beds in somebody’s **last** room. That’s 15 at the most, out of several hundred.
+
+## Four times as many people
+
+We’ve let 2,000 made-up guests come to a hotel with 38,400 beds, which is about what a card with 24 GB has. Half of them need 425 or fewer, and the longest needs 2,048.
+
+<Drawing name="comp" />
+
+With whole floors, 18 people fit, and only a quarter of the booked memory is ever used. With rooms of 16 it’s **68**. Not one number inside the model has changed. (Our guests know from the start how many beds they’ll need. Real ones don’t, so in practice you win a little less.)
+
+## Build the hotel
+
+Here it is with 8 rooms of 4 tokens each, so that you can follow every step.
+
+```python file=hotel.py mark=12-16,20-25
+ROOM = 4  # tokens. Real engines often take 16
+
+class Notes:
+    def __init__(self, rooms):
+        self.free = list(range(rooms))
+        self.rooms = {}   # guest: the numbers of their rooms, in order
+        self.length = {}  # guest: how many tokens they have
+        self.users = [0] * rooms
+
+    def write(self, guest, tokens=1):
+        for _ in range(tokens):
+            if self.length.get(guest, 0) % ROOM == 0:  # all are full
+                if not self.free:
+                    raise MemoryError("no room free: somebody has to wait")
+                room = self.free.pop(0)
+                self.rooms.setdefault(guest, []).append(room)
+                self.users[room] = 1
+            self.length[guest] = self.length.get(guest, 0) + 1
+
+    def same_beginning(self, new, old, tokens):  # only full rooms
+        shared = self.rooms[old][:tokens // ROOM]
+        for room in shared:
+            self.users[room] += 1
+        self.rooms[new], self.length[new] = list(shared), len(shared) * ROOM
+
+    def leave(self, guest):
+        for room in self.rooms.pop(guest):
+            self.users[room] -= 1
+            if self.users[room] == 0:
+                self.free.append(room)
+        del self.length[guest]
+
+notes = Notes(rooms=8)
+notes.write("Emre", 6)
+notes.write("Yuki", 5)
+notes.write("Emre", 5)  # his answer's getting longer
+print("while both write:", notes.rooms, "free:", notes.free)
+
+notes.leave("Yuki")
+notes.same_beginning("Ana", "Emre", tokens=8)
+notes.write("Ana", 3)
+print("Ana shares two:  ", notes.rooms, "free:", notes.free)
+
+notes.leave("Emre")
+print("Emre has gone:   ", notes.rooms, "free:", notes.free)
+```
+
+```output
+while both write: {'Emre': [0, 1, 4], 'Yuki': [2, 3]} free: [5, 6, 7]
+Ana shares two:   {'Emre': [0, 1, 4], 'Ana': [0, 1, 5]} free: [6, 7, 2, 3]
+Emre has gone:    {'Ana': [0, 1, 5]} free: [6, 7, 2, 3, 4]
+```
+
+Go through the first line of the output. Emre has 6 tokens, so he needs two rooms, 0 and 1. Yuki has 5 and gets 2 and 3. Then Emre writes 5 more. Two still fit into room 1, and for the rest there’s number 4.
+
+## Sharing a beginning
+
+In the second line, Ana has rooms 0 and 1 as well, the same as Emre. How can that be?
+
+<Drawing name="share" />
+
+Both conversations begin with the shop’s rules, word for word. The notes on them are the same, so they’re only there once, and two lists point to them. For each room the hotel counts how many people are using it. When Emre leaves, room 4 becomes free. The rooms 0 and 1 don’t, because Ana’s still in them.
+
+With 1,500 tokens of rules and a hundred customers that saves an enormous amount, and nobody has to read the rules a second time. That’s how [prompt caching](/learn/ai-engineering/prompt-caching) works inside. It also explains its strictest rule: only a beginning that’s **exactly** the same can be shared, and only in full rooms.
+
+## When all the rooms are taken
+
+If Emre needs one more and none is free, somebody has to go. Most engines take the one who came last. Their notes are thrown away, and later on they’re worked out again from the text. You know that already as <Term id="preemption">preemption</Term>.
+
+## Where AI uses it
+
+The program that made <Term id="paged-attention">paged attention</Term> known is called vLLM, and it’s from 2023. Others have taken it up since. If you start such a server, you’ll find it in the settings: how much of the card’s memory it may use for rooms, whether beginnings are shared, and how many conversations it lets in at once.
+
+## Where it goes wrong
+
+The size of a room is taken too lightly. Big rooms waste more, because the last one is half empty. Tiny ones make the lists long and the reading slow. Leave it as it is unless you’ve measured something better.
+
+Somebody thinks it makes the answers quicker. For one person alone it brings nothing at all, and the detour over the list even costs a little. It lets **more people** in at the same time.
+
+And it’s shared too generously. If customers from two companies share a beginning, one can notice from the speed that somebody else has already sent the same text. Where that matters, share only within a company.
+
+The rooms are full of notes now, and the model reads them for each new word. It has to do that cleverly too, or the reading itself needs more memory than all the notes together.
+
+## Your turn
+
+<Try>
+The rooms have space for 16 tokens. How many does a conversation with 100 tokens need? How many places stay empty?
+
+<Answer>
+100 ÷ 16 is a bit more than 6, so it needs **7 rooms**. They hold 112, so **12 places** are empty.
+</Answer>
+</Try>
+
+<Try>
+In the program there are 8 rooms of 4. After “while both write” the rooms 5, 6 and 7 are free. Now Yuki, who has 5 tokens, writes 8 more. Which rooms does she have then?
+
+<Answer>
+She has 13 tokens, so she needs 4 rooms. Room 3 still has three free places. After that she gets 5 and 6: **2, 3, 5, 6**.
+</Answer>
+</Try>
+
+<Try>
+Fifty customers have a conversation of 2,000 tokens each, and 1,600 of them are the same rules. How many rooms of 16 do they need without sharing, and how many with it?
+
+<Answer>
+Without: 2,000 ÷ 16 = 125 rooms each, so **6,250**. With sharing, the rules take 100 rooms, once, and everyone needs 400 ÷ 16 = 25 of their own: 100 + 50 × 25 = **1,350**.
+</Answer>
+</Try>

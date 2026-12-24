@@ -1,0 +1,174 @@
+export const meta = {
+  slug: "flash-attention",
+  title: "FlashAttention",
+  line: "Attention worked out in small tiles, without ever writing the big table down.",
+  picture: "The table of who looks at whom, cut into tiles. One tile is being worked on. The finished ones are already gone, and only two totals are kept.",
+  words: ["attention", "high-bandwidth-memory", "running-total", "flashattention"],
+  seo: "FlashAttention explained, with the tiles in Python",
+  description: "For 8,000 words, attention needs a table of 64 million scores for each head. FlashAttention never writes it down: 11 MB, not 2,120, and the same result.",
+  question: "How does FlashAttention work?",
+  answer:
+    "FlashAttention computes attention in small tiles that fit into the fast memory next to the processor. From each tile it keeps only two running totals for each word, the weighted sum and the sum of the weights, and throws the scores away. The result is exact, and the huge table of scores never goes to the slow memory.",
+  learn: [
+    "say where the time in attention really goes",
+    "work out a weighted average piece by piece",
+    "switch it on, and see when it’s off",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "Tile by tile", kicker: "fast models" },
+};
+
+**FlashAttention** works out attention in small tiles and never writes the big table down. The answer is the same as before. It needs a fraction of the memory, and it’s several times as fast.
+
+You use it every day without knowing, because it’s behind nearly every language model, both when it’s trained and when it answers. The idea fits on a page, and it’s useful far beyond this one case: often it isn’t the calculating that takes the time, but the carrying.
+
+## The table nobody needs
+
+In <Term id="attention">attention</Term>, [every word compares](/learn/nlp/attention) its question with the badge of every other word. That makes a score for each pair, and the scores become weights. With 8,000 words there are 64 million pairs. With four heads and 4 bytes a number, that’s a table of one gigabyte.
+
+But what comes out at the end is small. Each word gets **one** list of numbers, a weighted average of what the others have to say. The table is only needed on the way there. So why do we write it down?
+
+## The desk and the cellar
+
+A graphics card has two kinds of memory. There’s the big one, the <Term id="high-bandwidth-memory">high-bandwidth memory</Term>, with room for the whole model. And right next to the parts that calculate, there’s a tiny one.
+
+<Drawing name="desk" />
+
+Think of a desk and a cellar full of files. Doing the sums at the desk is quick. Going down to the cellar takes ages. If you write a gigabyte of scores, you carry them down, fetch them again for the next step, carry the result down, and fetch it once more. The chip spends most of its time waiting on the stairs.
+
+So the plan is: take just as much work to the desk as fits on it, finish it, and carry down only the result.
+
+## An average in pieces
+
+Can you do that with a weighted average? Say a word looks at four others. They have the values 10, 20, 30 and 40, and the weights 1, 2, 1 and 4. All at once that’s (10 × 1 + 20 × 2 + 30 × 1 + 40 × 4) ÷ (1 + 2 + 1 + 4) = 240 ÷ 8 = **30**.
+
+Now with two at a time:
+
+<Drawing name="parts" />
+
+From each tile you keep two numbers, the sum and the weight. They’re <Term id="running-total">running totals</Term>. The scores themselves can go in the bin, and at the very end you divide once.
+
+There’s one catch. The weights come from [softmax](/learn/deep-learning/softmax), and it subtracts the largest score first, so that the numbers don’t get too big. But you don’t know the largest until you’ve seen them all. So you take the largest **so far**. If a later tile has a larger one, you scale the old totals down to match, with a single multiplication.
+
+## The same thing in Python
+
+The marked lines are all there is to it: scale the old totals, and add the new tile.
+
+```python file=tiles.py mark=26-31
+import tracemalloc
+import numpy as np
+
+rng = np.random.default_rng(0)
+WORDS, SIZE, TILE = 4000, 64, 250
+questions, badges, contents = (
+    rng.normal(size=(WORDS, SIZE)).astype(np.float32) for _ in range(3))
+
+def whole_table():
+    scores = questions @ badges.T / SIZE ** 0.5  # 4,000 x 4,000
+    scores -= scores.max(axis=1, keepdims=True)
+    weights = np.exp(scores)
+    return weights @ contents / weights.sum(axis=1, keepdims=True)
+
+def in_tiles():
+    result = np.empty((WORDS, SIZE), np.float32)
+    for r in range(0, WORDS, TILE):  # 250 questions at a time
+        total = np.zeros((TILE, SIZE), np.float32)
+        weight = np.zeros((TILE, 1), np.float32)
+        top = np.full((TILE, 1), -np.inf, np.float32)
+        for c in range(0, WORDS, TILE):  # against 250 words
+            scores = (questions[r:r + TILE] @ badges[c:c + TILE].T
+                      / SIZE ** 0.5)
+            new = np.maximum(top, scores.max(axis=1, keepdims=True))
+            old = np.exp(top - new)  # bring the old totals into line
+            weights = np.exp(scores - new)
+            total = total * old + weights @ contents[c:c + TILE]
+            weight = weight * old + weights.sum(axis=1, keepdims=True)
+            top = new
+        result[r:r + TILE] = total / weight
+    return result
+
+def memory(work):
+    tracemalloc.start()
+    result = work()
+    peak = tracemalloc.get_traced_memory()[1] / 1e6
+    tracemalloc.stop()
+    return result, peak
+
+table, much = memory(whole_table)
+tiles, little = memory(in_tiles)
+print(f"the whole table: {much:5.0f} MB")
+print(f"in tiles:        {little:5.1f} MB")
+print("largest difference:", f"{np.abs(table - tiles).max():.6f}")
+```
+
+```output
+the whole table:   130 MB
+in tiles:          2.1 MB
+largest difference: 0.000000
+```
+
+64 megabytes for the scores, and just as much for the weights: that’s the first line. In tiles it’s 2.1, and the results agree to six decimal places.
+
+## What it brings
+
+PyTorch has it built in, for ordinary processors too. You call it with one line, and don’t have to know anything about tiles:
+
+```python run=no
+from torch.nn.functional import scaled_dot_product_attention
+
+result = scaled_dot_product_attention(q, k, v, is_causal=True)
+```
+
+We gave it more and more words, and did the same by hand with the whole table.
+
+<Drawing name="mem" />
+
+With 8,000 words it took 0.23 seconds and 11 megabytes. The version with the table took 1.8 seconds and 2,120 megabytes. That’s **8 times as fast**, with a 190th of the memory.
+
+What it can’t change is the amount of calculating. Every word still looks at every other one, so twice the words are four times the work. For that you’d have to [look at less](/learn/llms/cheaper-attention).
+
+## Where AI uses it
+
+Before 2022, 2,000 tokens was a normal length for a language model, and the table was one of the reasons. <Term id="flashattention">FlashAttention</Term> made long texts affordable. For each new generation of graphics cards somebody has written it again, because the desk gets larger, or the ways to it change. The fourth version came out in 2026.
+
+All the well-known libraries use it by themselves. If you train or serve a model, you’ll see it in the settings as `flash_attention_2` or `sdpa`.
+
+## Where it goes wrong
+
+It’s off, and nobody knows. An unusual mask or an old card, and the library quietly goes back to the slow way. If the memory suddenly grows with the square of the text, look there first.
+
+You want to see the weights. Pictures of who looks at whom need the very table that no longer exists. Libraries have a setting for that, often called `eager`. Use it for one short text, and not for everything.
+
+And somebody expects a faster chat. While it’s reading a long question, it helps a lot. While it’s writing, there’s only one new word at a time, its row of the table is short, and other things decide.
+
+That makes five or six ways to speed up a model. Which one do you need?
+
+## Your turn
+
+<Try>
+How many scores are there for 3,000 words and one head? How many megabytes is that at 4 bytes each, and how many with 6,000 words?
+
+<Answer>
+3,000 × 3,000 = **9 million**, so **36 MB**. With twice the words it’s four times as much: **144 MB**.
+</Answer>
+</Try>
+
+<Try>
+Work out the average in tiles. First tile: the values 4 and 8, with the weights 1 and 1. Second tile: the values 2 and 10, with the weights 2 and 4.
+
+<Answer>
+First tile: 4 + 8 = 12, weight 2. Second: 4 + 40 = 44, weight 6. Together it’s 56, weight 8, and 56 ÷ 8 = **7**.
+</Answer>
+</Try>
+
+<Try>
+After the first tile the totals are: sum 50, weight 3. The second tile has a larger top score, and because of that all the old weights should have been only half as big. What do you do with the totals?
+
+<Answer>
+Halve **both**: sum 25, weight 1.5. Each weight was a factor in both totals, so one multiplication for each is enough, and you don’t need the old scores for it. That’s the line with `old` in the program.
+</Answer>
+</Try>

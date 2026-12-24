@@ -1,0 +1,195 @@
+export const meta = {
+  slug: "inside-a-vector-database",
+  title: "Inside a vector database",
+  line: "What happens between saving a page and finding it, and why a power cut loses nothing.",
+  picture: "A new page goes into a diary first, then into the fresh part. When that’s full, it’s sealed. A question goes to all the parts.",
+  words: ["write-ahead-log", "segment", "tombstone", "metadata-filter", "sharding", "replica"],
+  seo: "Inside a vector database: logs, segments, filters, deletes",
+  description: "Write a tiny vector database, pull the plug while it’s saving, and see nothing go missing. Then find out why a filter can turn ten results into one.",
+  question: "How does a vector database work inside?",
+  answer:
+    "A vector database writes each change to a log on the disk first, so that nothing is lost in a crash. New vectors go into a small fresh part, and full parts are sealed and get an index. A search asks every part and merges the results. Deleted entries are only marked, and removed later when parts are rewritten.",
+  learn: [
+    "follow a page from saving to finding",
+    "explain why a crash loses nothing",
+    "spot a filter that swallows results",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "sage", title: "Pull the plug", kicker: "vector search" },
+};
+
+**A vector database** keeps lists of numbers and finds the closest ones. Finding is the famous half. The other half is keeping them: saving while people are searching, forgetting what’s been deleted, and coming back unharmed after a power cut.
+
+We’ll write one, in 65 lines of Python. It’s tiny and slow, but it has the same parts as the big ones, and we’ll pull its plug while it’s working.
+
+## The diary comes first
+
+A waiter who keeps ten orders in their head is quick, until somebody bumps into them. So they write each order down before doing anything about it.
+
+A database does just that. Every change goes to the end of a file, before anything else happens. It’s called a <Term id="write-ahead-log">write-ahead log</Term>.
+
+```python run=no mark=2-4
+    def write(self, entry):
+        self.diary.write(json.dumps(entry) + "\n")
+        self.diary.flush()
+        os.fsync(self.diary.fileno())  # wait until it's on the disk
+        self.apply(entry)
+
+    def apply(self, entry):
+        if entry["do"] == "add":
+            self.fresh.append((entry["id"], entry["words"], entry["v"]))
+        else:
+            self.gone.add(entry["id"])
+```
+
+The third line is the important one. When a program writes to a file, the operating system says “done” and keeps the text in memory for a while, because that’s faster. `fsync` waits until it’s really on the disk. If you leave it out, everything works beautifully until the first power cut.
+
+## Fresh pages and sealed parts
+
+An [index of links or cells](/learn/ai-engineering/vector-indexes) takes time to build, and nobody wants to build them again for each new page. So new pages go onto a small pile, which is simply searched from end to end. When there are a thousand of them, the pile is sealed.
+
+```python run=no mark=1,5-6
+    def seal(self):  # a full part is written once and never changed
+        ids, words, v = map(np.array, zip(*self.fresh))
+        part = dict(ids=ids, words=words, v=v.astype(np.float32))
+        np.savez(self.folder / f"part-{len(self.sealed):04}.npz", **part)
+        self.sealed.append(part)
+        self.fresh = []
+```
+
+A sealed part is a <Term id="segment">segment</Term>. It’s written once, and never changed. That sounds clumsy, and it makes everything simpler: you can build an index for it in peace, copy it, and read it while something else is being written, because nobody will ever touch it.
+
+A question goes to all the parts, and to the pile. Each returns its best three, and the best three of those are the answer.
+
+## Pull the plug
+
+The whole program is [tiny_db.py](/lessons/tiny_db.py). Here a second program fills it with [articles from an encyclopedia](/learn/ai-engineering/vector-indexes), and after page 2,500 the first one kills it.
+
+```python file=try_db.py mark=25-28,33
+import shutil
+import subprocess
+import sys
+import time
+
+import numpy as np
+from tiny_db import TinyDB
+
+file = np.load("encyclopedia.npz")
+titles, words = file["titles"], file["words"]
+pages = file["vectors"] / np.float32(400)
+question = file["question_vectors"][0] / np.float32(400)
+
+if "fill" in sys.argv:  # this part runs as a program of its own
+    db = TinyDB("shelf")
+    for i in range(20_000):
+        db.add(i, int(words[i]), pages[i].round(4).tolist())
+        print(i, flush=True)
+
+shutil.rmtree("shelf", ignore_errors=True)
+filling = subprocess.Popen([sys.executable, __file__, "fill"],
+                           stdout=subprocess.PIPE, text=True)
+for line in filling.stdout:
+    if int(line) == 2500:
+        filling.kill()  # as if somebody had pulled the plug
+        break
+print("the plug was pulled after page", line.strip())
+
+db = TinyDB("shelf")
+print("back again:", len(db.sealed), "parts and", len(db.fresh), "fresh pages")
+
+def show(name, **rules):
+    names = [str(titles[id]) for _, id in db.search(question, **rules)]
+    print(f"{name}:", ", ".join(names))
+
+print(file["questions"][0])
+show("  all pages")
+show("  only long ones", longer_than=1000)
+best = db.search(question)[0][1]
+db.delete(best)
+show("  one deleted")
+print("after a restart, it's still gone:", best in TinyDB("shelf").gone)
+```
+
+```output
+the plug was pulled after page 2500
+back again: 2 parts and 501 fresh pages
+a bird that can't fly
+  all pages: Wing, Ostrich, Condor
+  only long ones: Ostrich, Insect, Turtle
+  one deleted: Ostrich, Condor, Emu
+after a restart, it's still gone: True
+```
+
+<Drawing name="crash" />
+
+What was in the memory is gone. But two parts were on the disk, and the diary had the other 501 pages. When it starts again, it reads the diary and does all of that once more.
+
+## Deleting is only a mark
+
+Look at the last lines of the output. Our database thinks that *Wing* is the best match for a bird that can’t fly, and so we deleted it. But the sealed part with *Wing* in it mustn’t be changed. So what did we delete?
+
+Nothing. We’ve put up a sign saying “this one’s gone”, a <Term id="tombstone">tombstone</Term>, and the search leaves out everything that has one. Later on, when there are too many signs, a database writes the part again without the dead ones.
+
+That matters if somebody asks you to delete their data. It’s gone from the results at once, and from the disk perhaps only tonight. Ask how long it takes with the one you use.
+
+## A filter can swallow your results
+
+“Only long articles.” “Only pages that this customer may see.” That’s a <Term id="metadata-filter">metadata filter</Term>, and nearly every real search has one. Together with an index it has a trap in it.
+
+The index hands over the 40 closest pages. **Then** the filter throws out what doesn’t fit.
+
+<Drawing name="filter" />
+
+We tried it with 100,000 articles, of which 3 in 100 are longer than 1,000 words. We asked for ten, and got 0.9 on average. There’s no error and no warning. It simply looks as if there weren’t anything.
+
+<Drawing name="three" />
+
+The cure is to go on looking until there are ten that fit. Most databases can do that today, and some check the filter at every step of the way. `pgvector`, which we used, has done it by default since version 1.0 in December 2026, and before that you had to switch it on. So test your rarest filter, and count the results.
+
+And our own little database? It filters first and compares afterwards, so it never has this problem. It can afford that, because it looks at everything anyway.
+
+## When one computer isn’t enough
+
+<Drawing name="big" />
+
+If the collection doesn’t fit, it’s divided: <Term id="sharding">sharding</Term>. If one computer mustn’t be able to stop everything, there’s a second one with the same data, a <Term id="replica">replica</Term>. With both, each question goes to all the pieces, and the slowest of them decides how long you wait.
+
+## Where it goes wrong
+
+Two truths. The page is changed in the shop’s database, and its vector stays as it was. From then on the search finds something that’s no longer there. Change both in one step, or keep both in one database.
+
+Everything’s in the backup but the model. Vectors only mean something to the model that made them. Write its exact name next to them.
+
+And a search is asked right after saving. In many systems it takes a second until a new page can be found. A test that saves and searches at once fails now and then, and nobody knows why.
+
+You know now what they all have inside. Which one do you take?
+
+## Your turn
+
+<Try>
+A database seals a part after every 1,000 pages. You’ve saved 7,350 pages when the power goes. How many parts are there, and how many pages does it read from the diary when it starts again?
+
+<Answer>
+**7 parts**, with 7,000 pages, and **350** from the diary.
+</Answer>
+</Try>
+
+<Try>
+2 in 100 pages are in French. The index hands over the 50 closest to a question, and then the filter keeps the French ones. How many results do you get on average? What could you do?
+
+<Answer>
+2% of 50 is **1** result. (If the question’s in French, it may be more, since French pages are probably closer to it.) Let the search **go on until it has enough**, or keep the French pages in a part of their own.
+</Answer>
+</Try>
+
+<Try>
+Look at `seal` in the whole program. It first writes the part to the disk, and then empties the diary. What happens if the plug is pulled exactly between the two?
+
+<Answer>
+The part is there, and the diary still has the same 1,000 pages. When it starts again it does them once more, so **each of them is there twice**. That’s annoying, but nothing’s lost. The other way round, the pages would be gone. A real database gives every change a number, and skips the ones that it already has.
+</Answer>
+</Try>

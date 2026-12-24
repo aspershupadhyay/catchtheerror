@@ -1,0 +1,150 @@
+export const meta = {
+  slug: "vector-compression",
+  title: "Vector compression",
+  line: "The same search in a thirty-second of the memory, and what you do about the mistakes.",
+  picture: "100,000 pages kept as single bits. The bits choose 200 of them, and the full numbers put those in order and pick ten.",
+  words: ["embedding", "binary-quantization", "quantization", "reranking", "matryoshka-embedding"],
+  seo: "Vector compression: int8, binary and Matryoshka, measured",
+  description: "100 million vectors need 154 GB. With one byte a number it’s 38 GB, and with one bit 4.8 GB. We measured what each of them loses, and how to get it back.",
+  question: "How do you compress vectors without losing search quality?",
+  answer:
+    "Store each number in fewer bits. One byte instead of four loses almost nothing. A single bit is 32 times smaller, and alone it finds only about half of the true results. So let the bits choose a few hundred candidates, and compare those with the full numbers. In our test that found 9.6 of the true ten.",
+  learn: [
+    "work out how much memory your vectors need",
+    "shrink them to a byte or a bit",
+    "win back what the shrinking lost",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "One bit each", kicker: "vector search" },
+};
+
+**Vector compression** stores an <Term id="embedding">embedding</Term> in fewer bytes. The search then needs less memory and gets faster, and it makes a few mistakes. This lesson is about how many, and about how to get rid of them again.
+
+It pays off from a few million texts on. A list of 384 numbers, 4 bytes each, is 1,536 bytes. For 100 million texts that’s 154 gigabytes, and an [index](/learn/ai-engineering/vector-indexes) wants to have it all in memory. That isn’t an ordinary computer any more.
+
+## Do we need all those digits?
+
+A photo for the web doesn’t have the quality of the original, and nobody notices. Can we do that to a vector? Here’s how the page about volcanoes begins:
+
+<Drawing name="hand" />
+
+In the first row each number has 4 bytes, and that’s room for about seven digits. The second row is a ruler with 127 steps on each side of zero. Our biggest number is 0.292, so a step is 0.292 ÷ 127, or 0.0023, and −0.042 is 18 steps to the left. Each fits into **1 byte**.
+
+The third row only says whether a number is above zero. That’s **1 bit**, and it’s called <Term id="binary-quantization">binary quantization</Term>. You already know the word <Term id="quantization">quantization</Term> from [making models smaller](/learn/llms/quantization), and it’s the same trick.
+
+## What gets lost
+
+We took 100,000 articles and 500 questions, searched with the full numbers, and then once more with the small ones. How many of the true ten closest are still there?
+
+<Drawing name="size" />
+
+With one byte it’s 9.9 of 10. So that’s a free lunch, nearly, and most databases can do it with one setting.
+
+With a single bit it’s five. Half of the results are wrong ones, which sounds useless. But think of what the search has to work with: a volcano has become a row of 384 yeses and noes, and it **still** finds half. The right pages haven’t gone far. They’re just not in the first ten places.
+
+## Look twice
+
+So let the bits do the rough work. They don’t choose ten pages but 200. Then you fetch the full numbers for these 200, compare them properly, and take the best ten. It’s how you’d hire somebody: a quick look at all the letters, and a conversation with a few.
+
+<Term id="reranking">Reranking</Term> 200 candidates like that brings 9.6 of the true ten, and with 400 it’s 9.8. The memory holds only the bits. The full numbers can stay on the disk, because for each question you need just 200 of them.
+
+```python file=small.py mark=18-19,21-22,24-26
+import numpy as np
+
+file = np.load("encyclopedia.npz")
+pages, tests = (file[name] / np.float32(400)
+                for name in ("vectors", "test_vectors"))
+
+def top(scores, k=10):
+    return np.argsort(-scores)[:k]
+
+truth = [set(top(pages @ q)) for q in tests]
+
+def report(name, search):
+    hits = np.mean([len(set(search(q)) & t) for q, t in zip(tests, truth)])
+    print(f"{name:26}{hits:.1f} of the true ten")
+
+# one bit for each number: is it above zero?
+bits = np.packbits(pages > 0, axis=1)
+print("a page has shrunk from", pages[0].nbytes, "bytes to", bits[0].nbytes)
+
+def alike(q):  # how many of the 384 bits are the same
+    return 384 - np.bitwise_count(bits ^ np.packbits(q > 0)).sum(axis=1)
+
+def checked(q, many):  # the bits choose, the full numbers decide
+    few = top(alike(q).astype(int), many)
+    return few[top(pages[few] @ q)]
+
+report("bits alone:", lambda q: top(alike(q).astype(int)))
+report("bits, then 50 checked:", lambda q: checked(q, 50))
+report("bits, then 200 checked:", lambda q: checked(q, 200))
+```
+
+```output
+a page has shrunk from 1536 bytes to 48
+bits alone:               4.8 of the true ten
+bits, then 50 checked:    8.2 of the true ten
+bits, then 200 checked:   9.7 of the true ten
+```
+
+It runs on the 20,000 articles in [encyclopedia.npz](/lessons/encyclopedia.npz), and so its numbers are a little different from the ones above.
+
+It’s faster as well. To compare two pages you only count how many bits are the same, and a processor does that for 64 of them at once. With all 100,000 articles, a question took 16 milliseconds with the full numbers, and 1.2 with the bits and a second look.
+
+## Cut off the end
+
+There’s another way to make a list shorter: keep the first 256 numbers and throw away the others. With most models that’s like tearing the last pages out of a book.
+
+But some are trained so that the most important things come first. That’s called a <Term id="matryoshka-embedding">Matryoshka embedding</Term>, after the Russian dolls.
+
+<Drawing name="doll" />
+
+It’s no magic, as you can see. With a third of the numbers, 6.4 of ten stay the same. A model that hasn’t been trained for it kept 5.3 in the same test. Both ways can be combined, and here too, a second look with the full numbers brings most of it back.
+
+Read the model’s description before you cut anything. If it doesn’t say that you may, you may not.
+
+## What to use when
+
+Under a million texts, leave it. The full numbers fit into memory. From there on, one byte is a safe choice. One bit with a second look is for the tens of millions, and it works better the longer the lists are: with 1,024 bits, two different pages rarely look alike by accident.
+
+## Where it goes wrong
+
+You forgot the second look. Bits alone look fine in a demo, since the first result is often right. The other nine are where it hurts.
+
+The full numbers are gone. Somebody threw them away to save space on the disk, and now nothing can be checked, and nothing can be compressed in another way either. Disk is cheap. Keep them.
+
+The numbers were measured on somebody else’s texts. How much gets lost depends on the model and on how alike your texts are. 200 questions of your own and [ten lines of code](/learn/ai-engineering/testing-your-search) tell you.
+
+And cutting a list changes its length, so the dot product isn’t the [cosine](/learn/maths/cosine-similarity) any more. Bring it back to length 1 first.
+
+Each number got the same treatment here, one by one. But numbers in a vector go together. What if you replaced eight at a time?
+
+## Your turn
+
+<Try>
+You’ve got 10 million texts and a model that gives 1,024 numbers. How much memory do they take in 4 bytes, in 1 byte, and in 1 bit?
+
+<Answer>
+10 million × 1,024 is about 10.2 billion numbers. In 4 bytes: **41 GB**. In 1 byte: **10.2 GB**. In 1 bit it’s an eighth of that: **1.3 GB**.
+</Answer>
+</Try>
+
+<Try>
+Two pages as bits: 1 0 1 1 0 0 1 0 and 1 0 0 1 0 1 1 0. How many are the same? The question is 1 0 1 1 0 1 1 0. Which of the two is closer to it?
+
+<Answer>
+**6 of 8** are the same, and only the third and the sixth differ. To the question, the first page differs in one place (the sixth), and the second one also in one (the third). So it’s **a draw**. With bits that happens all the time, and it’s one more reason for a second look.
+</Answer>
+</Try>
+
+<Try>
+With 200 candidates the search finds 9.6 of ten, and with 1,000 nearly all. What does it cost to always take 1,000?
+
+<Answer>
+For each question, **five times as many** full vectors have to be fetched from the disk and compared. That’s 1,000 × 1,536 bytes, about 1.5 MB. For one person it’s nothing. For a hundred questions in a second it’s 150 MB from the disk, every second. Take as many as you need to reach the quality that you want, and not more.
+</Answer>
+</Try>

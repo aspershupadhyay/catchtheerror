@@ -1,0 +1,159 @@
+export const meta = {
+  slug: "choosing-a-vector-store",
+  title: "Choosing a vector store",
+  line: "The four places where vectors can live, and what makes you move from one to the next.",
+  picture: "Four places for vectors, from a file up to a database of its own. An arrow says: move on only when you have to.",
+  words: ["vector-database", "transaction", "metadata-filter"],
+  seo: "Which vector database do you need? pgvector, SQLite or more",
+  description: "We put the same 100,000 vectors in a file, in SQLite and in PostgreSQL, and timed them. Most projects never need a separate vector database. See when you do.",
+  question: "Which vector database should I choose?",
+  answer:
+    "Start with what you already run. Up to about 100,000 vectors, a file in memory is enough. If your data is in PostgreSQL, the pgvector extension keeps vectors next to it and serves millions. Take a separate vector database for tens of millions, very many questions a second, or many strictly separate customers.",
+  learn: [
+    "match a store to the size and use of your data",
+    "search by meaning in SQLite and PostgreSQL",
+    "say when a separate database is worth it",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "clay", title: "Where to keep it", kicker: "vector search" },
+};
+
+**A vector store** is wherever you keep your vectors and search them. There are dozens of products that want to be that place, and long tables that compare them. The most useful thing to know is that you probably don’t need any of them yet.
+
+We’ve put the same 100,000 vectors into a file, into SQLite and into PostgreSQL. This lesson is about what came out of that, and about the questions that matter more than speed.
+
+## Four places
+
+**A file.** You load all the vectors into memory when the program starts, and compare. That’s what we did for [the shop](/learn/ai-engineering/vector-search). It’s perfect while a few people build something and the texts seldom change.
+
+**SQLite.** That’s a database in a single file, without a server. With the small extension `sqlite-vec` it can search vectors. It suits programs that run on somebody’s own computer or phone.
+
+**PostgreSQL.** A great many companies use it already for their orders and customers. The extension `pgvector` adds a new kind of column, and the vector stands in the same row as the text that it belongs to.
+
+**A <Term id="vector-database">vector database</Term>.** That’s a server that does nothing else: Chroma, Milvus, Pinecone, Qdrant, Turbopuffer and Weaviate are some, in the order of the alphabet. They’re all built from [the same parts](/learn/ai-engineering/inside-a-vector-database).
+
+## What we measured
+
+<Drawing name="times" />
+
+Even the slowest of them takes 76 milliseconds, and it looks at every single page. The model that writes the answer afterwards takes a few seconds. So at this size the store isn’t what anybody’s waiting for, and you can choose by other things.
+
+At ten times the size, the picture changes. Without an index, SQLite would need most of a second, and PostgreSQL a third of one. With an [index](/learn/ai-engineering/vector-indexes) it hardly gets slower.
+
+## In one file
+
+Here’s SQLite with the 20,000 articles from [encyclopedia.npz](/lessons/encyclopedia.npz). You need `pip install sqlite-vec`. We only want articles with more than 300 words.
+
+```python file=lite.py mark=16,25-27
+import sqlite3
+import numpy as np
+import sqlite_vec
+
+file = np.load("encyclopedia.npz")
+pages = (file["vectors"] / 400).astype(np.float32)
+words, titles = file["words"].tolist(), file["titles"].tolist()
+
+db = sqlite3.connect("pages.db")  # one file, no server
+db.enable_load_extension(True)
+sqlite_vec.load(db)
+db.execute("""create virtual table page using vec0(
+    id integer primary key, words integer,
+    v float[384] distance_metric=cosine)""")
+db.execute("create table text(id integer primary key, title text)")
+with db:  # both tables, or neither of them
+    db.executemany("insert into page values (?, ?, ?)",
+        ((i, words[i], v.tobytes()) for i, v in enumerate(pages)))
+    db.executemany("insert into text values (?, ?)",
+        enumerate(titles))
+
+for q in (1, 5, 6):
+    vector = (file["question_vectors"][q] / 400).astype(np.float32)
+    rows = db.execute("""select title, round(distance, 2)
+        from page join text using (id)
+        where v match ? and k = 3 and words > 300
+        order by distance""", [vector.tobytes()]).fetchall()
+    print(file["questions"][q], rows)
+```
+
+```output
+how do volcanoes work [('Volcano', 0.29), ('Mount St. Helens', 0.55), ('Seamount', 0.58)]
+food made from fermented milk [('Yogurt', 0.35), ('Akara', 0.65), ('Oat', 0.66)]
+a sickness you get from mosquitoes [('Malaria', 0.4), ('Mosquito', 0.44), ('Dengue fever', 0.47)]
+```
+
+The number is a distance this time, so small is good. Look at the marked line in the middle, `with db:`. Everything in it happens completely, or not at all. That’s a <Term id="transaction">transaction</Term>.
+
+In PostgreSQL it looks nearly the same:
+
+```sql
+create extension vector;
+alter table page add column v vector(384);
+create index on page using hnsw (v vector_cosine_ops);
+
+select title from page
+where language = 'en' and team = 7
+order by v <=> $1
+limit 10;
+```
+
+`<=>` is the cosine distance. The rest is the SQL that your colleagues have known for years, and the filter is an ordinary `where`. An index takes up to 2,000 numbers in a vector, or 4,000 if you store them with half the digits as a `halfvec`.
+
+## Six questions before you choose
+
+<Drawing name="ask" />
+
+The second one decides it most often. Somebody corrects a price on a page. Now the text is new and the vector’s old, until your program has made a new one and stored it.
+
+<Drawing name="two" />
+
+In one database that’s a single step. With two, sooner or later one of them will know something that the other doesn’t, and you’ll need a program that goes looking for such differences.
+
+The third one is about more than comfort. If a customer’s only allowed to see their own pages, the <Term id="metadata-filter">metadata filter</Term> is a lock. Try it with the rarest case you have, since [a filter can swallow results](/learn/ai-engineering/inside-a-vector-database).
+
+And the fourth: most shops need [words and meaning together](/learn/ai-engineering/hybrid-search), because people search for order numbers too. Many stores can do both and mix the results. Some can’t.
+
+## When it’s time to move
+
+When the vectors don’t fit into the memory of your database server any more, and its real work suffers from it. When thousands of people search at the same time. When you have ten thousand customers who each need a small collection of their own. Or when it’s costing you more hours to look after than a service would cost in money.
+
+Moving isn’t terrible, if you’ve done one thing right: **the texts are the original, and the vectors are a copy.** You can always make them again. That costs time and a bit of money for the [model](/learn/nlp/embeddings), so keep the vectors as well, with the name of the model that made them.
+
+## Where it goes wrong
+
+The choice was made with a table of speeds. They were measured with other data, other computers and other settings, often by one of the companies in the table. An afternoon with your own hundred questions says more.
+
+A new database for 3,000 pages. Now there’s one more thing that has to be backed up, updated and paid for, and that can break at night. For 3,000 pages, a loop would have done.
+
+And nobody’s asked where the data goes. A service means that your texts, or at least their vectors, are on somebody else’s computer. A vector isn’t a secret code: quite a lot of the original text can be guessed from it.
+
+Until now, our helper has only read. The next question that comes in is: “Where’s my parcel?” That isn’t on any page.
+
+## Your turn
+
+<Try>
+What would you take? (a) A note-taking app that works without the internet. (b) A shop with 40,000 products in PostgreSQL. (c) A search over 200 million photos.
+
+<Answer>
+(a) **SQLite**: one file on the device, and no server. (b) **PostgreSQL**: 40,000 is little, and prices and vectors stay together. (c) **A vector database**, or something built for it: 200 million vectors with 512 numbers are about 410 GB before any [compression](/learn/ai-engineering/vector-compression).
+</Answer>
+</Try>
+
+<Try>
+SQLite needed 76 milliseconds for 100,000 pages, and it compares with every page. How long would it take for 10,000, and for a million?
+
+<Answer>
+About **8 milliseconds** for 10,000, and about **760** for a million. The first is nothing. The second is too long if somebody’s typing and wants to see results at once, and still all right for a chatbot that then writes for four seconds.
+</Answer>
+</Try>
+
+<Try>
+In the program, the pages and the titles are written inside one `with db:`. A colleague splits it into two, one for each table. What can happen now that couldn’t happen before?
+
+<Answer>
+If the program stops **between** the two, there are vectors without a title. `join` then leaves them out, so the search silently finds fewer pages, and nobody sees an error. In one block, either both are there or neither.
+</Answer>
+</Try>
