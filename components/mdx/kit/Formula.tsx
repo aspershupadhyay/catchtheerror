@@ -13,12 +13,10 @@ const KEY_DOT = ["bg-hl", "bg-tone-wash ring-1 ring-tone-edge", "bg-green-wash r
 const trust = (ctx: { command: string; class?: string }) => ctx.command === "\\class" && /^k[123]$/.test(ctx.class ?? "");
 
 export function tex(src: string, display: boolean) {
-  const mathml = temml.renderToString(src, {
-    displayMode: display,
-    trust,
-    throwOnError: true,
-    annotate: true,
-  });
+  const mathml = temml
+    .renderToString(src, { displayMode: display, trust, throwOnError: true, annotate: true })
+    // a name of several letters (lim, ln, max) stands upright, and only a single letter leans
+    .replace(/<mi>([A-Za-z]{2,})<\/mi>/g, '<mi class="fn">$1</mi>');
   if (!mathml.includes("<msqrt>")) return mathml;
   // browsers draw a root with a sign from the font, and ours has none. So there are two: one to look at, whose root is a
   // plain box with the sign drawn round it (.root in styles/globals.css), and the untouched one for having it read out

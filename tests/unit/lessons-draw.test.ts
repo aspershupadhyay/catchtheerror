@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { Pre } from "@/components/mdx/Code";
 import { lessonBlocks } from "@/components/mdx/LessonBlocks";
 import { tex } from "@/components/mdx/kit/Formula";
+import { voice } from "@/lib/voice";
 import { outlineOf } from "@/lib/lesson-rules";
 import { plainLesson } from "@/lib/markdown";
 import rehypeRaised from "@/lib/mdx/raised.mjs";
@@ -44,6 +45,20 @@ describe("what the page says about a box", () => {
     const html = tex("\\sqrt{x}", true);
     expect(html).toMatch(/^<span aria-hidden="true">.*class="root".*<\/span><span class="sr-only">.*<msqrt>/s);
     expect(tex("x", true)).not.toContain("sr-only");
+  });
+
+  it("a name in a formula stands upright, and a single letter leans", () => {
+    const html = tex("\\lim_{h \\to 0} f(h) + \\ln x", true);
+    expect(html).toContain('<mi class="fn">lim</mi>');
+    expect(html).toContain('<mi class="fn">ln</mi>');
+    expect(html).toContain("<mi>h</mi>");
+  });
+
+  it("the notes on words are numbered the way the text meets them", () => {
+    const words = ["limit", "derivative", "slope"];
+    const body = 'A <Term id="limit">limit</Term>, a <Term id="derivative">derivative</Term> and a <Term id="slope">slope</Term>.';
+    expect(voice({ words }, body).join()).not.toContain("out of order");
+    expect(voice({ words: [...words].reverse() }, body).join()).toContain("limit, derivative, slope");
   });
 
   it("code that carries on from an earlier box says which one", () => {

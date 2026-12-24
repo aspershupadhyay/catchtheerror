@@ -1,140 +1,173 @@
 export const meta = {
   slug: "jacobians",
   title: "The Jacobian",
-  line: "A table of how much every output moves when you nudge each input.",
+  line: "A table of how much every output moves when you change each input.",
   picture: "Open the hot tap and you get more heat and more flow. Open the cold one and you get less heat and more flow.",
-  words: ["jacobian", "softmax", "derivative", "diagonal", "gradient", "vector-jacobian-product", "adjoint", "singularity"],
-  seo: "What a Jacobian is, and how to read one",
-  description:
-    "Read the grid of slopes for softmax, send a gradient back through it by hand, then get the same answer without building the grid.",
+  words: ["jacobian", "gradient", "inverse-matrix", "singularity", "vector-jacobian-product", "diagonal"],
+  seo: "What a Jacobian is, explained with two taps",
+  description: "Two taps and four slopes: read a Jacobian, predict and steer with it, send a gradient back through it, and see why AI never builds the big ones.",
   question: "What do you do when every output depends on every input?",
   answer:
-    "Write down a slope for every pair: a row for each output and a column for each input. That grid is the Jacobian. To send a gradient backwards you multiply the one on the outputs by the grid, and most steps have a shortcut that gives the answer without building it.",
+    "Write down a slope for every pair, in a table with a row for each output and a column for each input. That table is the Jacobian. Times a small change in the inputs, it predicts the change in the outputs, and a gradient goes back through it the other way.",
   learn: [
-    "read a Jacobian and say which input affects which output",
-    "send a gradient back through softmax by hand",
-    "explain why libraries never build the whole grid",
+    "fill in a small Jacobian and read it",
+    "predict what a small change will do, and steer",
+    "say why a library never builds the big ones",
   ],
   template: "idea",
-  minutes: 5,
+  minutes: 7,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "pieces", tone: "butter", title: "Jacobians", kicker: "a slope for every pair" },
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "butter", title: "The Jacobian", kicker: "a slope for every pair" },
 };
 
-Some steps take in several numbers and give out several, and every output can depend on every input. One slope can’t describe a step like that, so you write down a slope for each pair, in a grid called the **Jacobian**. It’s what a gradient has to pass through on its way back.
+A **Jacobian** is a table of slopes. It’s what you need when several things go in and several come out, and each one that goes in can affect all of those that come out.
 
-## Read a Jacobian: one row per output, one column per input
+It has a grand name (say ja-KOH-bee-an, after the mathematician Carl Jacobi) and it’s an ordinary [matrix](/learn/maths/matrices). Robots use one to work out how to move a hand, and every layer of a neural network has one hidden inside it.
 
-[Softmax](/learn/deep-learning/softmax) is the step to try it on. Four scores go in, and out come the chances of four words that could follow “The cat sat on the”: mat 64%, floor 21%, sofa 13%, moon 2%. (The scores are made up.) Raise mat’s score a tiny bit. The four share 100%, so when mat takes more, the others have to give some up.
+## Two taps and a shower
 
-Do that for each score in turn, watch all four chances every time, and you have sixteen slopes.
+You have a hot tap and a cold tap. Hot water is at 60 degrees, and cold at 10. You’re running 4 litres a minute of hot and 6 of cold, so 10 litres a minute come out, at 30 degrees.
 
-<Grid
-  label="How many points each chance moves, for each point of score"
-  grids={[
-    {
-      as: "heat",
-      digits: 1,
-      top: ["mat", "floor", "sofa", "moon"],
-      side: ["mat", "floor", "sofa", "moon"],
-      rows: [
-        [23, -13.7, -8.3, -1],
-        [-13.7, 16.8, -2.8, -0.3],
-        [-8.3, -2.8, 11.3, -0.2],
-        [-1, -0.3, -0.2, 1.6],
-      ],
-      mark: ["col 0"],
-    },
-  ]}
-  caption="Pick a score along the top and read down. The marked column is mat’s: its own chance climbs by 23 points for each point of score, at least to begin with, and the other three pay for it. Every column adds up to zero."
-/>
+Now open the hot tap a little. More water comes out, and it’s hotter. Open the cold one instead, and more comes out, but it’s cooler.
 
-Floor loses the most when mat goes up, because it had the most to lose. Moon had hardly anything. You can work out any square in the grid from the chances. Two different words: multiply their chances and put a minus in front, so for mat and floor it’s −0.641 × 0.213, or −13.7 points. A word and its own score: its chance times what’s left, so for mat it’s 0.641 × 0.359, or 23 points.
+<Drawing name="hero" />
 
-The Jacobian is named after the mathematician Carl Jacobi, and you say it ja-KOH-bee-an. It always has a row for each thing that comes out, a column for each thing that goes in, and a [slope](/learn/maths/derivatives) in every square.
+One slope can’t describe that. You need four, one for each tap and each reading. How much does the heat go up for each extra litre of hot? Measure it as you would any [slope](/learn/maths/derivatives). With a tiny bit more hot, the temperature goes up at a rate of 3 degrees a litre. A tiny bit more cold brings it down at 2 degrees a litre. The flow goes up by 1 either way, since a litre is a litre.
+
+## Read the table
+
+Put the four slopes in a table, with a row for each thing that comes out and a column for each thing you turn. That’s the <Term id="jacobian">Jacobian</Term>.
+
+<Drawing name="grid" />
+
+Read down a column and you see everything that one tap does. Read along a row and you see everything that moves one reading. A row is a <Term id="gradient">gradient</Term>: the list of slopes for one output. So a Jacobian is a stack of gradients.
 
 <Formula
   tex="J_{\class{k1}{i}\class{k2}{j}} = \frac{\partial \, \class{k1}{\text{output}_i}}{\partial \, \class{k2}{\text{input}_j}}"
-  keys={[
-    "Which row: the number that moves.",
-    "Which column: the number you nudged.",
-  ]}
+  keys={["Which row: the thing that moves.", "Which column: the thing you turned."]}
 />
 
-A step that takes in 1,000 numbers and gives out 10 has a Jacobian of 10 rows and 1,000 columns, which is 10,000 slopes.
+## Predict, and then steer
 
-The pattern in the grid tells you what kind of step you’re looking at. When each output depends only on its own input, the slopes sit on the line from corner to corner, the **diagonal**, and everything else is zero.
+Turn hot up by 0.2 and cold down by 0.2. What happens? Multiply the table by that small change.
 
-<Grid
-  label="Two kinds of step"
-  grids={[
-    { name: "double every number", rows: [[2, 0, 0, 0], [0, 2, 0, 0], [0, 0, 2, 0], [0, 0, 0, 2]], as: "heat", digits: 0 },
-    { name: "take the average off every number", rows: [[0.75, -0.25, -0.25, -0.25], [-0.25, 0.75, -0.25, -0.25], [-0.25, -0.25, 0.75, -0.25], [-0.25, -0.25, -0.25, 0.75]], as: "heat", digits: 2 },
-  ]}
-  caption="On the left, nudging one number changes only that number. On the right it shifts the average, and that changes all four."
-/>
+<Drawing name="predict" />
 
-## Send a gradient back through the grid
+The flow stays the same, and it gets 1 degree warmer. Work it out from the start to check: 4.2 litres at 60 and 5.8 at 10, over 10 litres, is exactly 31 degrees.
 
-Say the right word was mat. The loss is −ln of mat’s chance and looks at nothing else, so the [gradient](/learn/maths/gradients) starts there. The slope of −ln is −1 divided by the chance, and −1 ÷ 0.641 is −1.56. Floor, sofa and moon get none yet.
+It works because close up, [everything is nearly straight](/learn/maths/derivatives), and a matrix is what “straight” looks like when there are several numbers. For a big turn of the taps it’s only a rough guess, because the slopes change on the way.
 
-Now push that through the grid. The gradient at each score is the gradient at every chance, times how much the score moves that chance, all added up.
+You can also run it backwards. You want 1 degree more and the same flow. Which way do you turn the taps? That’s a question for the <Term id="inverse-matrix">inverse</Term>, which turns results back into causes.
 
-<Combine
-  label="The gradient at the chances, through the Jacobian, to the scores"
-  a={[[-1.56, 0, 0, 0]]}
-  b={[[23.01, -13.68, -8.3, -1.02], [-13.68, 16.79, -2.76, -0.34], [-8.3, -2.76, 11.27, -0.21], [-1.02, -0.34, -0.21, 1.56]]}
-  op="dot"
-  names={["gradient at the chances", "the Jacobian", "gradient at the scores"]}
-  digits={2}
-  caption="Tap each answer to see its sum. Mat’s score should go up, and all three others should come down, though the loss never looked at them."
-/>
+```python file=taps.py mark=10
+import numpy as np
 
-Those four answers are the chances the model gave, minus the truth. For mat that’s 0.64 − 1, or −0.36. The other three have nothing to take away, so they stay at 0.21, 0.13 and 0.02. The [chain rule](/learn/maths/chain-rule) gave us this for one score, and now it holds for all of them at once.
+def shower(hot, cold):
+    return np.array([hot + cold, (60 * hot + 10 * cold) / (hot + cold)])
 
-## Skip the grid and keep the answer
+h, now = 1e-6, shower(4, 6)
+J = np.column_stack([(shower(4 + h, 6) - now) / h, (shower(4, 6 + h) - now) / h])
+print(J.round(2))
+print("same flow, 1 degree more:")
+print(np.linalg.solve(J, [0, 1]).round(2))
+```
 
-Four words make sixteen slopes. GPT-2 chooses from 50,257 tokens. The grid for its softmax would have about 2.5 billion squares, some 10 gigabytes, for a single word.
+```output
+[[ 1.  1.]
+ [ 3. -2.]]
+same flow, 1 degree more:
+[ 0.2 -0.2]
+```
 
-You don’t need it, because every column follows the same pattern. Take each word’s gradient, subtract the average gradient (weighing each word by its chance), and multiply by the word’s own chance. The marked lines do that.
+A robot arm does this many times a second. Its inputs are the joints and its outputs are where the hand is, and it solves for the turns that move the hand where it’s wanted.
 
-```python file=shortcut.py mark=11-12
+Sometimes that can’t be done. If the hot water has run out and both taps give 10 degrees, the row for heat is [0, 0], and nothing you do changes the temperature. The table [can’t be undone](/learn/maths/inverses-and-rank). In a robot it’s called a <Term id="singularity">singularity</Term>. Stretch your own arm out straight, and no joint can push your hand any further out.
+
+## Send a complaint back
+
+Somebody in the shower says it’s too hot. Say each extra degree makes them 2 points crosser, and they don’t mind about the flow. So the slopes of the complaint are 0 for flow and 2 for heat. How much is each tap to blame?
+
+Go along each way and multiply, then add the ways up. That’s [the chain rule](/learn/maths/chain-rule), and for a whole table it’s one [multiplication](/learn/maths/matrix-multiplication), with the row on the left.
+
+<Drawing name="back" />
+
+A bit more hot makes it worse by 6, and a bit more cold makes it better by 4. That’s how a mistake at the end of a network finds its way back. Each layer has a Jacobian, and a row of slopes goes in at one end and comes out at the other.
+
+A row times a Jacobian is called a <Term id="vector-jacobian-product">vector-Jacobian product</Term>, or VJP. It’s the one sum that a training library does all day.
+
+## What the pattern tells you
+
+You can often see what a step does from where the zeros are.
+
+<Drawing name="kinds" />
+
+On the left, each output depends only on its own input, so everything sits on the <Term id="diagonal">diagonal</Term>. [Activation functions](/learn/deep-learning/activation-functions) are like that. On the right, every number changes the average, so every output feels it.
+
+[Softmax](/learn/deep-learning/softmax) is of the second kind. Here are four words that could follow “The cat sat on the”, with scores that we’ve made up. Their chances are 64%, 21%, 13% and 2%.
+
+<Drawing name="soft" />
+
+The chances have to add up to 100%, so if mat gets 23 points more, the other three have to lose 23 between them.
+
+## Why nobody builds the big ones
+
+Four words make 16 slopes. A real model chooses from tens of thousands. For GPT-2 it’s 50,257, and its softmax table would have about 2.5 billion squares, for a single word. That’s 10 gigabytes.
+
+You don’t need it. What you want is the row that comes out, and for most steps there’s a short sum that gives you that row without the table. For the one that doubles every number, it’s obvious: double the row. For softmax it takes two lines.
+
+```python file=shortcut.py mark=10-11
 import torch
 
-def soft(s):
-    return torch.softmax(s, dim=0)
-
 scores = torch.tensor([3.2, 2.1, 1.6, -0.5])
-chances = soft(scores)
-grad = torch.tensor([-1 / chances[0], 0, 0, 0])
+chances = torch.softmax(scores, dim=0)
+row = torch.tensor([-1 / chances[0], 0, 0, 0])   # the right word was mat
 
-grid = torch.autograd.functional.jacobian(soft, scores)
-average = (grad * chances).sum()
-quick = chances * (grad - average)
+table = torch.diag(chances) - torch.outer(chances, chances)
+print([round(v, 3) for v in (row @ table).tolist()])
 
-print([round(v, 3) for v in (grad @ grid).tolist()])
-print([round(v, 3) for v in quick.tolist()])
-print(f"{50257 ** 2 * 4 / 1e9:.1f} GB for GPT-2")
+average = (row * chances).sum()
+print([round(v, 3) for v in (chances * (row - average)).tolist()])
 ```
 
 ```output
 [-0.359, 0.213, 0.129, 0.016]
 [-0.359, 0.213, 0.129, 0.016]
-10.1 GB for GPT-2
 ```
 
-The first line of numbers went through the grid, where `@` does the multiplying and adding you tapped through above. The second never built it.
+The first line of the output built the table, and the second never did. They’re the same. Every step in PyTorch comes with a shortcut like this, and that’s what makes training possible at all.
 
-A row of gradients times a Jacobian is called a **vector-Jacobian product**, or VJP, and every step in a library like PyTorch comes with a shortcut for its own. Weather centres do the same. They run a forecast backwards to find which part of the starting guess was wrong, using a backwards twin for each piece of the model, which they call its **adjoint**.
+(The four numbers are the chances minus the truth, 0.641 − 1 and then 0.213, 0.129 and 0.016. You saw that for one score in the chain rule, and here it is for all of them.)
 
-Textbooks write backpropagation as grid times grid times grid, so people expect a library to do that. The answer would be right, and it would take for ever. Multiplying two grids of 1,000 by 1,000 takes a billion multiplications. Start from the loss instead and you carry one row of 1,000 numbers through each grid in turn, which takes two million.
+## Where it goes wrong
 
-## When you do want the whole grid
+The table can be written the other way up, with inputs as rows, and some books do it. If your sizes don’t fit, that’s the first thing to look at. In this course and in PyTorch, the outputs are the rows.
 
-On a robot arm the grid is worth having, because it’s small. It says how fast the hand moves, in each direction, when each joint turns. Stretch the arm out straight and no joint can push the hand any further out. That’s called a **singularity**, and near one the joints would have to spin absurdly fast to move the hand that way, so controllers are built to steer clear.
+And a Jacobian is only true for the spot where you measured it. At 4 and 6 litres the hot tap adds 3 degrees a litre. At other settings it’s another number. The slopes have slopes of their own.
 
-If you need the whole thing in PyTorch, count first. With more inputs than outputs, use `jacrev`, which goes backwards, a row at a time. With more outputs than inputs, use `jacfwd`, which goes forwards, a column at a time. Both give the same answer, but the wrong one can take far longer.
+## Your turn
 
-Now there’s a cheap, exact slope for every parameter, however the steps are wired together. What a slope can’t tell you is how far to go. It’s only true for the spot where it was measured, and a step that’s too long lands somewhere it no longer applies.
+<Try>
+A step takes in 1,000 numbers and gives back 10. How big is its Jacobian, and how many slopes is that?
+
+<Answer>
+A row for each output and a column for each input: **10 by 1,000**, which is 10,000 slopes.
+</Answer>
+</Try>
+
+<Try>
+At the same taps, you turn both up by 0.1. What happens to the flow and the heat?
+
+<Answer>
+Flow: 0.1 + 0.1 = **0.2 litres a minute more**. Heat: 3 × 0.1 − 2 × 0.1 = **0.1 degrees warmer**.
+</Answer>
+</Try>
+
+<Try>
+A step takes three numbers and gives back their squares. What’s its Jacobian at [1, 2, 3]?
+
+<Answer>
+Each output depends only on its own input, and the slope of x² is 2x. So it’s **2, 4 and 6 down the diagonal**, and 0 everywhere else.
+</Answer>
+</Try>

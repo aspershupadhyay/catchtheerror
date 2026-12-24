@@ -1,0 +1,162 @@
+export const meta = {
+  slug: "curvature",
+  title: "Curvature",
+  line: "How fast the slope itself is changing, and how far you can trust it.",
+  picture: "Two valleys with the same slope under your feet. In the narrow one the bottom is one step away. In the wide one it’s four.",
+  words: ["second-derivative", "curvature", "minimum", "learning-rate", "momentum", "hessian", "saddle-point"],
+  seo: "Curvature and the second derivative, explained simply",
+  description: "What the slope of a slope tells you, how to tell a valley floor from a hilltop or a pass, and why the bend of the ground decides how big a step an AI can take.",
+  question: "Is the slope itself changing?",
+  answer:
+    "Take the derivative of the derivative. That’s the second derivative, and it says how fast the slope changes. Above zero the curve bends up like a bowl, and below zero it bends down like a hill. The sharper the bend, the shorter the steps you can safely take.",
+  learn: [
+    "find a second derivative and say what it means",
+    "tell a bottom from a top and from a pass",
+    "work out how long a step can be before it goes wrong",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "sky", title: "Curvature", kicker: "the slope of the slope" },
+};
+
+**Curvature** is how fast a slope is changing. On a straight road it’s zero. At the bottom of a tight dip it’s large, and what you measured one step ago is already out of date.
+
+It sounds like a detail, and it decides something that people who train AI care about every day: how big a step you can take. Two valleys can feel exactly the same under your feet and need completely different steps.
+
+<Drawing name="hero" />
+
+## The slope of the slope
+
+Go back to [the car](/learn/maths/derivatives). Its distance after t seconds is t², and the slope of that is its speed, 2t. But 2t is a function too, so it has a slope of its own: 2. Every second, the car goes 2 metres a second faster than it did.
+
+<Drawing name="twice" />
+
+The derivative of a derivative is called the <Term id="second-derivative">second derivative</Term>, and it’s written f″. For a car it’s the acceleration. You can’t feel speed with your eyes closed, but you can feel this one: it’s what pushes you back in your seat. When the driver brakes it’s below zero, and you lean forwards.
+
+## Bowls and hills
+
+The sign of the second derivative tells you which way a curve bends.
+
+<Drawing name="bends" />
+
+Above zero, the slope is growing as you go, so the curve turns upwards, like a bowl. Below zero the slope is falling, and it turns downwards like the top of a hill. The size says how sharply, and that’s the <Term id="curvature">curvature</Term>. (In geometry the word has a stricter meaning. In AI people use it for this.)
+
+Now you can settle a question from [the last lesson but one](/learn/maths/gradients). When the slope is 0 you’re on level ground, but is it the bottom or the top? Look at the second derivative. Above zero, you’re in a dip, called a <Term id="minimum">minimum</Term>. Below zero, you’re on top of a hill.
+
+## A better guess
+
+Where will the car be 1 second after the 3-second mark? With the slope alone you’d say 9 + 6 × 1 = 15 metres. It’s really at 16.
+
+<Drawing name="guess" />
+
+The slope can’t know that the car is still speeding up. So add a piece for that: half the second derivative, times the step squared. Here it’s ½ × 2 × 1 = 1, and 15 + 1 = 16.
+
+<Formula
+  tex="f(x + h) \approx f(x) + \class{k1}{f'(x)\,h} + \class{k2}{\tfrac{1}{2}\, f''(x)\,h^2}"
+  keys={["The straight guess: the slope times the step.", "What the bend adds. For a short step it’s tiny, because h is squared."]}
+/>
+
+For this car it’s exact. For most curves it’s only close, but far closer than the straight line, and only for a step or so.
+
+## How long can a step be?
+
+In the foggy valley, going north was the sharp direction. The height is 2y², the slope is 4y, and the slope of the slope is 4. You’re at 1, and each time you step against the slope by some part of it, the learning rate.
+
+<Drawing name="hops" />
+
+Take a tenth of the slope and you walk down. Take a quarter, and you land on the bottom in one go. That’s no luck: a quarter is 1 divided by the bend of 4. Take a half, which is 2 divided by the bend, and you land just as high on the other side, and then back again, for ever. Any more, and every jump takes you higher.
+
+So there’s a limit, and the bend sets it: the <Term id="learning-rate">learning rate</Term> has to stay under 2 divided by the curvature. Try it. The limit for this curve is 0.5.
+
+<Descend
+  label="A valley with a bend of 4"
+  f="2 * x^2"
+  from={-1.6}
+  to={1.6}
+  start={1}
+  rate={0.1}
+  rates={[0.02, 0.6]}
+  steps={20}
+  x="steps north"
+  y="height"
+  caption="Try 0.25, then 0.5, then a little more."
+/>
+
+Going east, the bend was only 2, so there the best step is a half and the limit is 1. And there’s the trouble. You have one learning rate for both. If it’s safe for the sharp direction, it’s slow for the gentle one.
+
+A real network can have directions that bend thousands of times more sharply than others. That’s why training so often uses methods with <Term id="momentum">momentum</Term>, which build up speed in the gentle directions, or methods such as Adam, which give every parameter a step size of its own. They [have a lesson too](/learn/deep-learning/optimizers).
+
+## In every direction at once
+
+With two things to change you need a table: how does the slope going east change when you step east, and when you step north? The same for the slope going north.
+
+<Drawing name="table" />
+
+That’s the <Term id="hessian">Hessian</Term>. The 0s say that stepping north doesn’t change the slope going east. For a formula like x × y it would.
+
+```python file=bend.py mark=8
+import numpy as np
+
+def height(p):
+    return p[0] ** 2 + 2 * p[1] ** 2
+
+def bend(f, p, i, j, h=1e-3):   # how the slope along i changes when you step along j
+    a, b = np.eye(2)[i] * h, np.eye(2)[j] * h
+    return (f(p + a + b) - f(p + a - b) - f(p - a + b) + f(p - a - b)) / (4 * h * h)
+
+here = np.array([3.0, 1.0])
+H = np.array([[bend(height, here, i, j) for j in range(2)] for i in range(2)])
+print(H.round(3))
+print("steps to the bottom:", np.linalg.solve(H, [6, 4]).round(3))
+```
+
+```output
+[[2. 0.]
+ [0. 4.]]
+steps to the bottom: [3. 1.]
+```
+
+The last line divides the gradient [6, 4] by the bends, and out comes [3, 1]: exactly how far you are from the bottom. One step and you’re there. So why doesn’t AI do that? A model with a billion parameters would need a table with a billion rows and a billion columns, and no computer can hold it. People use cheaper tricks that get some of the benefit.
+
+## Where it goes wrong
+
+Level ground isn’t always the bottom, and it isn’t always a hilltop either. Think of a mountain pass.
+
+<Drawing name="pass" />
+
+Along the ridge you’re at the lowest point between two peaks. Across it, on the path from one valley to the next, you’re at the highest. It’s called a <Term id="saddle-point">saddle point</Term>. The gradient is [0, 0], and there’s still a way down.
+
+With two directions they’re a curiosity. With millions, a level spot that goes up in every single direction is rare, and nearly always there’s at least one way out. It’s thought to be one reason why training a huge network gets stuck less often than people once feared.
+
+The other mistake is to think that a gentle slope means you’re close to the bottom. In a wide valley you can be a long way off, with hardly any slope to follow. If a model’s error has stopped falling, it may have arrived, or it may only be on a plain.
+
+So you can go from a distance to a speed, and from a speed to how fast that changes. What if you only had the speed, and wanted the distance back?
+
+## Your turn
+
+<Try>
+What’s the second derivative of x³? Is the curve a bowl or a hill at x = 1, and at x = −1?
+
+<Answer>
+The slope is 3x², and its slope is **6x**. At 1 it’s 6, so it bends up like a **bowl**. At −1 it’s −6, so it bends down like a **hill**.
+</Answer>
+</Try>
+
+<Try>
+A valley has the height 5x². What’s the longest learning rate you can use before it stops working, and which one lands on the bottom in one step?
+
+<Answer>
+The slope is 10x, so the bend is 10. The limit is 2 ÷ 10 = **0.2**, and 1 ÷ 10 = **0.1** lands on the bottom.
+</Answer>
+</Try>
+
+<Try>
+Prices rose by 5% last year and by 3% this year. Somebody says “prices are falling”. What’s really happening?
+
+<Answer>
+Prices are still going **up**. What’s falling is how fast they rise. The slope is above zero, and the second derivative is below it.
+</Answer>
+</Try>
