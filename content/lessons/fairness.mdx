@@ -1,0 +1,183 @@
+export const meta = {
+  slug: "fairness",
+  title: "Fairness",
+  line: "Whether a model is as good to one group of people as it is to another.",
+  picture: "Two groups of 100 people. The model is wrong about 16 in each. Among the older ones 8 of those are good payers turned down, and among the young 12.",
+  words: ["accuracy", "proxy-variable", "demographic-parity", "equalized-odds", "predictive-parity", "base-rate"],
+  seo: "Fairness in machine learning, explained by counting people",
+  description: "A loan model that’s right equally often about two groups, and still unfair to one. Count its mistakes, try three rules for fairness, and see why they clash.",
+  question: "What is fairness in machine learning?",
+  answer:
+    "It’s whether a model works as well for one group of people as for another. You check by counting its mistakes in each group. There are several rules: equal shares of yeses, equal mistakes, or a yes that means the same. When one group has more people who deserve a yes, they can’t all hold, so somebody has to choose.",
+  learn: [
+    "check a model for each group, and not only as a whole",
+    "say why leaving a column out doesn’t make a model fair",
+    "show by counting why three fair rules can’t all hold at once",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "clay", title: "Fairness", kicker: "who does it get wrong?" },
+};
+
+**Fairness**, for a model, is whether it works as well for one group of people as for another. You find out by counting its mistakes in each group separately, and there’s more than one way to count.
+
+After this you can check any model that decides about people. You’ll also see how two people can disagree about what’s fair when they have the same numbers and neither has made a mistake.
+
+## Right equally often
+
+Young customers have complained that [the bank’s model](/learn/machine-learning/explaining-a-prediction) turns them down too easily. To find out, the bank did something expensive. It gave a loan to the next 200 people who asked, whatever the model said, and waited to see who paid it back. 100 of them were under 30, and 100 were 30 or over. (We’ve made the numbers up, with far more bad loans than a real bank has.)
+
+<Drawing name="hero" />
+
+The model got the coloured ones wrong, 16 in each group. So its <Term id="accuracy">accuracy</Term> is 84% for both, and a report could stop there and call it fair. But the mistakes aren’t the same. It would have refused 8 of the older people who paid back, and 12 of the younger ones.
+
+And there are fewer good payers among the young. Leave out everybody else, and compare.
+
+<Drawing name="refused" />
+
+Among people who’d pay the money back, the young are turned down twice as often.
+
+## Leaving the age out
+
+The model was never told anybody’s age. But it takes points off for less than two years in a job. Here’s who that hits, with 10 people to each figure. The grey ones lose no points for it.
+
+<Drawing name="proxy" />
+
+A column that gives away something else is called a <Term id="proxy-variable">proxy</Term>. So why not find the proxies and delete them too? Try it on real data. In [the penguin file](/lessons/penguins.csv) (Palmer Station LTER and K. Gorman, CC0), take away the column that says male or female, and see how well the measurements bring it back. For each bird, [the 15 most similar ones](/learn/machine-learning/nearest-neighbours) vote.
+
+```python file=proxy.py mark=13
+import pandas as pd
+from sklearn.model_selection import cross_val_score
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+birds = pd.read_csv("penguins.csv").dropna()
+measured = ["bill_length", "bill_depth", "flipper", "weight"]
+
+rest = [name for name in measured if name != "bill_depth"]
+for columns in [[name] for name in measured] + [measured, rest]:
+    model = make_pipeline(StandardScaler(), KNeighborsClassifier(15))
+    scores = cross_val_score(model, birds[columns], birds.sex, cv=10)
+    print(f"{scores.mean():.0%} from {', '.join(columns)}")
+```
+
+```output
+71% from bill_length
+80% from bill_depth
+66% from flipper
+78% from weight
+91% from bill_length, bill_depth, flipper, weight
+86% from bill_length, flipper, weight
+```
+
+<Drawing name="birds" />
+
+Toss a coin, and you’re right half the time. The depth of the bill is right 8 times in 10 by itself, so it looks like the guilty one. Delete it, and the other three still get 86%. There isn’t one guilty column, because each of them knows a part.
+
+And if you throw the ages away altogether, you can’t do the count you’ve just done. Keep them out of the model, and keep them somewhere safe for checking.
+
+## Three rules that all sound fair
+
+What should be the same for both groups? One answer is the share that gets a yes, and that’s called <Term id="demographic-parity">demographic parity</Term>. Another is the mistakes: good payers are refused equally often, and the others are given a loan equally often. That’s <Term id="equalized-odds">equalized odds</Term>. The third, <Term id="predictive-parity">predictive parity</Term>, is what a yes means: of the people who get a loan, the same share pays it back.
+
+<Drawing name="rules" />
+
+The model breaks the first two rules and very nearly keeps the third. So the bank says, “when we say yes, it means the same for everybody”, and that’s true. A young customer says, “people like me who’d pay you back get refused twice as often”, and that’s true as well. They’re talking about the same 48 people.
+
+<Formula
+  tex="P(\text{loan} \mid \class{k1}{\text{pays back}}) = \frac{48}{60} \qquad P(\text{pays back} \mid \class{k2}{\text{loan}}) = \frac{48}{52}"
+  keys={["The customer starts from everybody who’d pay back: 60 young people.", "The bank starts from everybody who’d get a loan: 52 of them."]}
+/>
+
+You’ve seen [these two mixed up](/learn/maths/conditional-probability) before. Here both are worth asking.
+
+## Trying to keep all three
+
+So change the model until every rule holds. Leave the older group as it is. For the young, keep the third rule exactly, with 9 loans in 10 paid back, and refuse only 1 good payer in 10, as with the older ones. Then 54 good payers get a loan, and 6 others come with them.
+
+<Drawing name="clash" />
+
+But 6 of 40 is 15%, and 8 of 20 is 40%, so the second rule is broken. To mend it, 16 of the 40 would have to get a loan. Then only 54 of 70 loans are paid back, or 77%, and the third rule has gone. And the first rule needs 80 loans. Only 60 young people pay back, so at least 20 of those would go to people who can’t, and that does them no good either.
+
+<Drawing name="worlds" />
+
+(“Same share” is shown at its best, with a loan for every good payer.)
+
+Could a cleverer model do it? Leave the older group as it is. For the young, a model can say yes to 0 to 60 of the good payers and 0 to 40 of the others. That’s 61 × 41 pairs of numbers, and a computer can try them all.
+
+```python file=every.py mark=7-9
+kept = {"same share": 0, "same mistakes": 0, "same meaning": 0}
+two_at_once = 0
+
+for good in range(61):          # yes to this many of the 60
+    for other in range(41):     # and to this many of the 40
+        loans = good + other
+        rules = [loans == 80,
+                 good / 60 == 72 / 80 and other / 40 == 8 / 20,
+                 loans > 0 and good * 80 == 72 * loans]
+        for name, holds in zip(kept, rules):
+            kept[name] += holds
+        two_at_once += sum(rules) > 1
+
+print(61 * 41, "possible models")
+print(kept)
+print("two rules at once:", two_at_once)
+```
+
+```output
+2501 possible models
+{'same share': 21, 'same mistakes': 1, 'same meaning': 6}
+two rules at once: 0
+```
+
+Not one pair keeps even two of the rules. That changes if you may touch the older group’s answers as well. Say yes to 54 good payers and 6 others in each group, and both the share and the meaning are the same. But all three never hold, unless nobody gets a loan. We tried every pair of answers for both groups.
+
+That isn’t the model’s fault. 80 in 100 of one group pay back, and 60 in 100 of the other. Those are their <Term id="base-rate">base rates</Term>, and as long as they differ, something has to give. Even a model that never made a mistake would break the first rule, with 80 loans for one group and 60 for the other.
+
+## Somebody has to choose
+
+No sum tells you which rule is the right one, because it depends on who gets hurt. If a wrong no is what does the harm, as with a loan or a job interview, look first at the good people who were turned down. If somebody acts on the score itself, as a doctor does, it has to be [calibrated](/learn/machine-learning/picking-a-threshold) in each group, which asks for more than the third rule. And if you don’t trust the answers the model learned from, because past decisions were unfair, only equal shares can be checked without them.
+
+Whatever you choose, write it down: which rule, who chose it, what it costs and whom. Then look for better facts. A model often does worse for a group because it knows less about it. Years of rent paid on time would say a lot about somebody of 24. In some countries a separate threshold for each group is against the law for some decisions, such as hiring, so ask first.
+
+## Where AI uses it
+
+In 2017, three programs that say whether a face is a man’s or a woman’s were tested like this. They were wrong about 6 to 12% of all the photos, 21 to 35% of the women with darker skin, and 1% at most of the men with lighter skin. If you only ever see one score, ask for it group by group.
+
+## Where it goes wrong
+
+A real bank never sees what the people it refused would have done. It learns only from its own yeses, so a group that it wrongly refuses never gets to prove it wrong.
+
+Small groups are shaky. With 10 people in a group, one mistake is 10 points, so [look at the margin](/learn/maths/confidence-intervals) first. That goes for this bank too: 20% against 10% is 10 points, give or take 12, so it should count more people. And check people who are in two groups at once. A model can be fair to women and fair to the young, and not to young women.
+
+You’ve met every tool in this course now. Can you use them all on one question, from an empty page to a model you’d defend?
+
+## Your turn
+
+<Try>
+A clinic’s model decides who gets a second test. It’s right about 90% of the men and 90% of the women. Of 50 men who are ill it sends 45 for the test, and of 40 women who are ill, 28. Which group has the worse deal, and which rule is broken?
+
+<Answer>
+It misses 5 of 50 men, or 10%, and 12 of 40 women, or **30%**. So ill **women** are missed three times as often. It breaks the rule of **the same mistakes**, equalized odds, although the accuracy is the same.
+</Answer>
+</Try>
+
+<Try>
+A third group of 100 people has 50 good payers. Apply the second rule: refuse 1 good payer in 10, and give a loan to 4 in 10 of the others. How many loans is that, and what share of them is paid back?
+
+<Answer>
+45 good payers and 0.4 × 50 = 20 others, so **65 loans**. 45 ÷ 65 = **69%** are paid back, against 90% for the older group. The lower the base rate, the less a yes means.
+</Answer>
+</Try>
+
+<Try>
+A better model refuses 1 good payer in 10, and gives a loan to only 1 in 10 of the others, in both groups. How many loans does each group get? When would the two numbers be the same?
+
+<Answer>
+30 and over: 72 + 2 = **74**. Under 30: 54 + 4 = **58**. They’d be the same if both groups had **the same number of good payers**. (Or if the model said yes to good payers and to the others equally often, and then it would be useless.)
+</Answer>
+</Try>

@@ -1,0 +1,215 @@
+export const meta = {
+  slug: "explaining-a-prediction",
+  title: "Explaining a prediction",
+  line: "Finding out which facts led a model to its answer, and what would change it.",
+  picture: "A typical customer gets 80 points and Rosa gets 38. Her income takes 12 off, her job 12 and a missed payment 18. A yes needs 50.",
+  words: ["interaction", "shapley-value", "counterfactual", "permutation-importance", "collinearity", "occlusion-test"],
+  seo: "Explain a model: Shapley values, permutation importance",
+  description: "Why did the computer say no? Share out one answer by hand with Shapley values, find what would change it, and see which columns a real model leans on.",
+  question: "How do you explain a machine learning model’s prediction?",
+  answer:
+    "For one answer, share out the difference from a typical case among its facts: averaged over every order of adding them, those are Shapley values. Or look for the smallest change that would flip it. For the model as a whole, shuffle one column at a time and see how much worse it gets.",
+  learn: [
+    "share out one answer among the facts behind it, by hand",
+    "find a change that would turn a no into a yes",
+    "test which columns a model leans on, and spot when that test fools you",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "butter", title: "Why did it say no?", kicker: "share out the answer" },
+};
+
+**Explaining a prediction** means saying which of the facts a model was given led to its answer, and how much each of them counted.
+
+You need it when somebody asks why the computer turned them down. You need it just as much for yourself, because that’s often how you find out that a model is right for a silly reason. There are several ways to do it, and each answers a question of its own.
+
+## Rosa wants to know why
+
+You work at a small bank. Rosa asked for a loan, and the computer said no. Behind it is a model that was learned from old loans, and it comes down to a card of points. (We’ve made it up, to keep the sums easy.)
+
+<Drawing name="points" />
+
+A typical customer loses no points and stays at 80. Rosa earns 1,800, she’s been in her job for 20 months, and she missed a payment last year. That leaves her with 38, and a yes needs 50.
+
+You can read a model like this, and that’s a good reason to use a small one whenever it does nearly as well as a big one. But even here there’s a snag. The first three lines with a minus each belong to one fact. Who do the last 12 points belong to?
+
+## It depends on the order
+
+Turn a typical customer into Rosa, one fact at a time, and write down what each change costs.
+
+<Drawing name="two-orders" />
+
+If you change the job first, it costs 6 points, and the missed payment then costs 24, because now the last line applies as well. The other way round, the missed payment costs 12 and the job 18. Whichever comes second gets the extra 12.
+
+When two facts together count for more or less than the two of them added up, that’s called an <Term id="interaction">interaction</Term>. Trees are full of them. A plain sum of weights, like [multiple regression](/learn/machine-learning/many-inputs), has none, so there the order makes no difference.
+
+## Every order, and then the average
+
+Nothing makes one order better than another, so try them all. With three facts there are six: 3 choices for the first, 2 for the second and 1 for the last, and 3 × 2 × 1 = 6.
+
+<Drawing name="six" />
+
+Income always costs 12. The job costs 6 three times and 18 three times, which is 12 on average, and the missed payment comes to 18. These averages are called <Term id="shapley-value">Shapley values</Term>. They add up to exactly what there was to explain: 12 + 12 + 18 = 42, the distance from 80 to 38.
+
+<Drawing name="hero" />
+
+So you can tell Rosa that, compared with a typical customer, the missed payment cost her the most.
+
+<Formula
+  tex="\text{share} = \frac{1}{\class{k1}{n!}} \sum_{\text{orders}} \class{k2}{\big(\text{score with it} - \text{score before it}\big)}"
+  keys={["How many orders there are. n! is said “n factorial”, and for 3 facts it’s 3 × 2 × 1 = 6.", "What the score changes by when this fact’s turn comes. Add that up over all the orders."]}
+/>
+
+```python file=share.py mark=17
+from itertools import permutations
+
+typical = {"income": 3000, "months in job": 60, "missed": 0}
+rosa = {"income": 1800, "months in job": 20, "missed": 1}
+
+def score(p):
+    new, missed = p["months in job"] < 24, p["missed"] > 0
+    return (80 - 12 * (p["income"] < 2000) - 6 * new
+            - 12 * missed - 12 * (new and missed))
+
+share = dict.fromkeys(rosa, 0)
+for order in permutations(rosa):
+    person = dict(typical)
+    for fact in order:
+        before = score(person)
+        person[fact] = rosa[fact]
+        share[fact] += (score(person) - before) / 6
+print({fact: round(points) for fact, points in share.items()})
+
+for fact in rosa:
+    print("put right:", fact, score({**rosa, fact: typical[fact]}))
+```
+
+```output
+{'income': -12, 'months in job': -12, 'missed': -18}
+put right: income 50
+put right: months in job 56
+put right: missed 62
+```
+
+`score` could be any model at all, because the sum only ever asks it for answers. With 20 facts, though, there are over two million million million orders. The usual package, `shap`, tries some of them at random, or takes an exact shortcut that exists for trees. Usually you give it a hundred or so real customers to compare with, and it averages over them, since nobody is really typical.
+
+## What would have changed the answer
+
+Rosa may not care about shares. She wants to know what she can do. So put her facts right one at a time, and ask the model again, as the last lines of the code did.
+
+<Drawing name="flip" />
+
+Any one of the three would have been enough. She can’t undo the missed payment. But in four months she’ll have been in her job for two years, and then it’s a yes. An answer of this kind, “if this had been different, it would have said yes”, is a <Term id="counterfactual">counterfactual</Term>, and it’s often the most useful explanation there is.
+
+Compare the numbers. The job’s share was 12, and putting it right brings back 18. So a Shapley value isn’t what you’d gain by changing that fact. Only asking the model again tells you that.
+
+## What the whole model leans on
+
+That explains one answer. Which columns does a model lean on as a whole? One test works with any model. Shuffle a column, so that every row has some other row’s value, and see how much worse the model gets.
+
+Here’s a [forest](/learn/machine-learning/random-forests) that forecasts [bike hires](/lessons/bikes.csv) from six columns, and four of its test days. (Data: H. Fanaee-T, UCI, CC BY 4.0.)
+
+<Drawing name="shuffle" />
+
+17 August now says 5.9 degrees, and its forecast is far too low. How much worse it gets over all the days is called <Term id="permutation-importance">permutation importance</Term>.
+
+```python file=lean.py mark=19-21
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.inspection import permutation_importance
+
+days = pd.read_csv("bikes.csv")
+days["day"] = range(len(days))
+days["wet"] = (days.weather == "wet") * 1
+days["weekend"] = days.weekday.isin(["Sat", "Sun"]) * 1
+old, new = days[:584], days[584:]
+
+def forest(columns):
+    model = RandomForestRegressor(300, random_state=0, n_jobs=2)
+    model.fit(old[columns], old.hires)
+    misses = (new.hires - model.predict(new[columns])).abs()
+    print(f"out by {misses.mean():.0f} with {', '.join(columns)}")
+    return model
+
+columns = ["temp", "humidity", "wind", "wet", "weekend", "day"]
+result = permutation_importance(
+    forest(columns), new[columns], new.hires, n_repeats=10,
+    scoring="neg_mean_absolute_error", random_state=0)
+worse = result.importances_mean.round().astype(int).tolist()
+print(dict(zip(columns, worse)))
+forest(columns[:-1])
+```
+
+```output
+out by 858 with temp, humidity, wind, wet, weekend, day
+{'temp': 682, 'humidity': 206, 'wind': 48, 'wet': 11, 'weekend': 4, 'day': 0}
+out by 1767 with temp, humidity, wind, wet, weekend
+```
+
+It’s mostly the temperature, then the humidity. (The “neg” only means that scikit-learn turns errors round, so that higher is better.) And the day number, 0 for the first day and 730 for the last, seems to make no difference at all.
+
+## Two ways to be fooled
+
+The last line of the output says otherwise. Without the day number, the forest is out by twice as much.
+
+<Drawing name="pairs" />
+
+Shuffling couldn’t show that. [A tree](/learn/machine-learning/decision-trees) asks whether the day number is above some cut that it learned, and all 147 test days are above every one of them. So any test day’s number does as well as another. Shuffling tells you how much this model uses a column on these days. It doesn’t tell you whether you could do without it.
+
+The other trap is two columns that go together. Put the temperature in twice, in Celsius and in Fahrenheit.
+
+<Bars
+  label="How much worse the forest gets, in hires a day"
+  rows={[
+    { label: "°C, the only one", value: 682 },
+    { label: "°C, with °F there", value: 253 },
+    { label: "°F, with °C there", value: 267 },
+    { label: "both at once", value: 679 },
+  ]}
+  digits={0}
+  caption="Each covers for the other. Shuffled together, they’re worth what one was worth alone."
+  credit="H. Fanaee-T, UCI, CC BY 4.0"
+/>
+
+Shuffle one, and the other still tells the truth. That’s <Term id="collinearity">collinearity</Term>, and it can split Shapley values in the same way. They also mix one person’s facts with another’s, so the model gets asked about people who couldn’t exist. Before you drop two columns that look small, shuffle them together.
+
+## Where AI uses it
+
+With a photo you can cover one part at a time and ask again, which is an <Term id="occlusion-test">occlusion test</Term>. It has caught networks that [looked at the background](/learn/computer-vision/what-a-network-sees) and not at the animal. A chatbot is harder. Ask it why it said something, and it writes a reason that sounds right. That’s more text from the same model, and it may have little to do with the first answer.
+
+## Where it goes wrong
+
+An explanation is about the model, and not about the world. On 29 October 2012 a storm had shut that city, and the bike scheme with it. The forest expected 3,721 hires, and there were 22. You could share out those 3,721 to the last hire, and you’d have a perfect explanation of a wrong answer. In the same way, −18 says what the model did with a missed payment. It doesn’t say that Rosa would miss another.
+
+Every share also depends on whom you compare with. Next to a customer who’s new in a job as well, Rosa’s job would get 0. So say who it was.
+
+Rosa is 24. The model never asked for her age. But few people of 24 have been in a job for long, and that costs points. Is it fair to them?
+
+## Your turn
+
+<Try>
+Omar earns 2,500, he’s been in his job for a year, and he missed a payment. What’s his score, and does he get the loan? What are his three Shapley values, compared with the same typical customer?
+
+<Answer>
+80 − 6 − 12 − 12 = **50**, so it’s just a yes. His income costs **0** in every order. The job costs 6 or 18, so **12**, and the missed payment 12 or 24, so **18**. Together that’s 30, and 80 − 30 = 50.
+</Answer>
+</Try>
+
+<Try>
+A model says how long a parcel takes. Normally it’s 30 minutes. Rain alone makes it 34, rush hour alone 36, and both together 50. Share out the 20 extra minutes. How much sooner would the parcel come if only the rain stopped?
+
+<Answer>
+Rain first costs 4, and rain second costs 50 − 36 = 14, so its share is **9 minutes**. Rush hour first costs 6 and second 50 − 34 = 16, so **11 minutes**. Together that’s 20. If only the rain stopped, it would take 36 minutes, which is **14 minutes sooner**, and not 9.
+</Answer>
+</Try>
+
+<Try>
+A model guesses the price of a flat. Its columns include the floor space in square metres and in square feet. Shuffle either one, and it’s out by 2,000 more. A colleague says that both can go. What would you do first?
+
+<Answer>
+**Shuffle both together**, or train again without them. Each one covers for the other, so the floor space could be the most important thing in the model. Then drop **one** of the two, because the second copy adds nothing.
+</Answer>
+</Try>
