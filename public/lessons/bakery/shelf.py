@@ -9,8 +9,10 @@ def keep(model, **label):
     """put a model on the shelf, under a name made from its content"""
     content = json.dumps(model, sort_keys=True)
     name = hashlib.sha256(content.encode()).hexdigest()[:8]
-    (SHELF / f"{name}.json").write_text(
-        json.dumps({"label": label, "model": model}, indent=1))
+    place = SHELF / f"{name}.json"
+    if not place.exists():        # what's on the shelf stays as it is
+        place.write_text(json.dumps({"label": label, "model": model},
+                                    indent=1))
     return name
 
 def put_live(name):

@@ -27,9 +27,10 @@ def fine(text):
         r"@|www\.|your notes|as an AI|we.ll refund", text, re.I)
 
 def answer(question, model="qwen3.5:4b"):
-    start, names = time.time(), find(question)
-    told = RULES + "\n" + "\n\n".join(pages[name] for name in names)
+    start, names, said = time.time(), [], ""
     try:
+        names = find(question)
+        told = RULES + "\n" + "\n\n".join(pages[name] for name in names)
         said = client.chat.completions.create(
             model=model, reasoning_effort="none", temperature=0,
             max_tokens=150, messages=[
@@ -37,7 +38,7 @@ def answer(question, model="qwen3.5:4b"):
                 {"role": "user", "content": question}],
         ).choices[0].message.content.strip()
     except OpenAIError:
-        said = ""
+        pass                       # nothing said, so Marta will write
     sent = said if fine(said) else SORRY
     with open("log.jsonl", "a", encoding="utf8") as log:
         log.write(json.dumps({"question": question, "pages": names,

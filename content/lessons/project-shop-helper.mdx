@@ -48,7 +48,7 @@ Look at the order: **first the rules, then the model, and the search last.** Wit
 
 <Drawing name="flow" />
 
-```python file=helper.py run=no mark=19-25,27-30,46
+```python file=helper.py run=no mark=19-22,26-27,42
 """The shop's helper: find, ask, check, write it down."""
 import json
 import re
@@ -78,9 +78,10 @@ def fine(text):
         r"@|www\.|your notes|as an AI|we.ll refund", text, re.I)
 
 def answer(question, model="qwen3.5:4b"):
-    start, names = time.time(), find(question)
-    told = RULES + "\n" + "\n\n".join(pages[name] for name in names)
+    start, names, said = time.time(), [], ""
     try:
+        names = find(question)
+        told = RULES + "\n" + "\n\n".join(pages[name] for name in names)
         said = client.chat.completions.create(
             model=model, reasoning_effort="none", temperature=0,
             max_tokens=150, messages=[
@@ -88,7 +89,7 @@ def answer(question, model="qwen3.5:4b"):
                 {"role": "user", "content": question}],
         ).choices[0].message.content.strip()
     except OpenAIError:
-        said = ""
+        pass                       # nothing said, so Marta will write
     sent = said if fine(said) else SORRY
     with open("log.jsonl", "a", encoding="utf8") as log:
         log.write(json.dumps({"question": question, "pages": names,
