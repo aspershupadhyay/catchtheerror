@@ -2,159 +2,218 @@ export const meta = {
   slug: "indexing-and-slicing",
   title: "Indexing and slicing",
   line: "Picking out one number, one row or a whole block by where it sits.",
-  picture: "Seats in a cinema. Row C, seat 5 is a single seat, and rows D and E are a whole block of them.",
-  words: ["indexing", "slicing", "view", "mask", "advanced-indexing"],
-  seo: "Indexing and slicing: how to pick values out of a tensor",
-  description:
-    "Rows, columns, every other one, everything over 15, or one number from each row: what to put in the brackets, and what comes back.",
-  question: "How do you pick out exactly the numbers you need?",
+  picture: "A week of temperatures in three cities. Row 1, column 5 is one number: Cairo on Saturday, 21 degrees.",
+  words: ["indexing", "slicing", "mask", "advanced-indexing", "view"],
+  seo: "PyTorch indexing and slicing, with masks",
+  description: "What to put in the brackets to get a row, a range, everything above 20 or one number from each row, and when changing a slice changes the whole tensor.",
+  question: "How do you pick out exactly the numbers you need from a tensor?",
   answer:
-    "Put what you want in square brackets, one entry for each side: x[2] is a row, x[:, 0] is a column, x[1:3] is rows 1 and 2, and x[x > 0] is every number above zero. The start of a range counts and the stop doesn’t.",
+    "Put the place in square brackets, one entry for each side: x[2] is a row, x[:, 0] is a column, and x[:, 1:3] is columns 1 and 2, because a range leaves out its stop. x[x > 0] takes every number above zero. A slice is still part of the original, while a mask or a list gives you a copy.",
   learn: [
-    "pick rows, columns, blocks and every other one",
-    "pick by asking a question instead of giving a place",
-    "take one number from each row, which is how a loss is read off",
+    "pick a row, a column, a range or a block, and say what shape comes back",
+    "pick by asking a question, or take one number from each row",
+    "tell when a change to what you picked also changes the original",
   ],
   template: "build",
-  minutes: 4,
+  minutes: 7,
   level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "page", tone: "rose", title: "x[1:3, 2:]", kicker: "exactly the ones you need" },
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "rose", title: "week[1, 5]", kicker: "exactly the ones you need" },
 };
 
-Square brackets pick values out of a tensor. `x[2]` picks one row, which is called **indexing**, and `x[1:3]` picks a range of them, which is called **slicing**. The range starts at 1 and stops before 3, so you get two rows. Get that wrong and you lose a row, with nothing on the screen to say so.
+**Indexing** is picking numbers out of a tensor by where they sit. You write the place in square brackets after its name, and what comes back is a single number, a row, a column or a whole block.
 
-## A slice includes the start and leaves out the stop
+Every program that touches data does it: take the first hundred rows, leave out the last column, keep the numbers above zero. A wrong place often gives no error at all, only the wrong numbers. So it pays to know exactly what each pair of brackets will give you.
 
-Try it on a word first, because Python cuts text the same way:
+## Row first, then column
 
-```python file=ranges.py
-word = "triceratops"
+Here’s the week again: noon in three cities, seven days, with temperatures we’ve made up. Rows and columns both count from 0.
 
-print(word[0], word[-1])
-print(word[:4], word[4:])
-print(word[-4:])
-print(word[::2])
-```
+<Drawing name="hero" />
 
-```output
-t s
-tric eratops
-tops
-tieaos
-```
+So `week[1, 5]` is row 1, column 5. That’s Cairo on Saturday, 21 degrees. The entries in the brackets follow the order of the shape: `week` is (3, 7), cities by days, so the city comes first and the day second.
 
-Counting starts at 0, so `word[3:6]` is letters 3, 4 and 5, “cer”. If you got “ice” you were counting from 1, and if you got “cera” you let the stop in.
+Leave the day out and you get the city’s whole week. That’s <Term id="indexing">indexing</Term> with one number. To get one day in every city, you need something that stands for “all of them” in the first place, and that’s a colon.
 
-The rule looks odd until you see what it buys you. The stop minus the start is how many you get: `[3:6]` is three letters. And two ranges that share a number fit together with nothing lost and nothing twice, so `x[:100]` and `x[100:]` are the whole of `x`.
+<Drawing name="picks" />
 
-A spreadsheet does it the other way: A2:A5 means all four rows. Copy a range from one to the other and you’re a row out, and the average still looks fine. A range that stops too early has made it into print. A well-known economics paper took its averages from rows 30 to 44 of a spreadsheet whose data ran to row 49. Five countries were left out, with no warning.
+A minus counts from the end, so −1 is the last one, however long the table is.
 
-Minus counts from the end. A second colon gives you the size of the step, so `names[9::10]` is every tenth name, starting from the tenth.
+## A range leaves out its stop
 
-## Index a tensor: one entry for each side
+For several days in a row, write where to start, a colon, and where to stop. That’s <Term id="slicing">slicing</Term>, and it has one rule that trips everybody up: the start is in, and the stop isn’t. `week[1, 1:4]` is Cairo on days 1, 2 and 3, which are Tuesday, Wednesday and Thursday.
 
-A tensor works the same way, with a comma between the sides. Press one, then go back to `x` to see where the numbers came from.
+It stops being odd once you read the numbers as places to cut.
+
+<Drawing name="cuts" />
+
+Cut at 1 and at 4, and three days fall out. Stop minus start is how many you get. And one cut leaves two pieces that fit together: `:5` is Monday to Friday, `5:` is the weekend, and no day is lost or counted twice. (Python’s lists and NumPy do the same. A spreadsheet doesn’t: there, A2:A5 is four rows.)
+
+Try these. Before you press one, say which numbers you expect and what the shape will be.
 
 <Reshape
-  label="Four names, and ways to pick from them"
-  values={["A", "N", "Z", "U", "M", "A", "I", "P", "T", "A", "W", "A", "Z", "U", "U", "L"]}
+  label="Noon in three cities, and six ways to pick"
+  values={["−3", "−1", 0, "−2", "−4", "−3", "−1", 19, 21, 18, 20, 19, 21, 22, 26, 28, 27, 27, 24, 27, 30]}
   views={[
-    { code: "x", shape: [4, 4], says: "Anzu, Maip, Tawa, Zuul. Rows and columns count from 0." },
-    { code: "x[1]", shape: [4], cells: [4, 5, 6, 7], says: "One number picks a row, and that side is gone." },
-    { code: "x[:, 0]", shape: [4], cells: [0, 4, 8, 12], says: "A bare colon means all of them. So: every row, column 0." },
-    { code: "x[1:3]", shape: [2, 4], cells: [4, 5, 6, 7, 8, 9, 10, 11], says: "Rows 1 and 2. Not 3." },
-    { code: "x[1:3, 2:]", shape: [2, 2], cells: [6, 7, 10, 11], says: "Rows 1 and 2, from column 2 to the end." },
-    { code: "x[:, ::2]", shape: [4, 2], cells: [0, 2, 4, 6, 8, 10, 12, 14], says: "Every other column." },
-    { code: "x[[3, 0]]", shape: [2, 4], cells: [12, 13, 14, 15, 0, 1, 2, 3], says: "A list picks those rows, in the order you ask for them." },
-    { code: "x[x == 1]", shape: [4], cells: [0, 5, 9, 11], says: "a is letter 1, so this is every A. They come out in one row, because they weren’t in a neat block." },
+    { code: "week", shape: [3, 7], says: "Rows: Oslo, Cairo, Lima. Columns: Monday to Sunday." },
+    { code: "week[2]", shape: [7], cells: [14, 15, 16, 17, 18, 19, 20], says: "Lima’s week. One number takes a side away, so this is a plain list." },
+    { code: "week[:, 1:4]", shape: [3, 3], cells: [1, 2, 3, 8, 9, 10, 15, 16, 17], says: "Tuesday, Wednesday and Thursday, in every city. Column 4 isn’t in it." },
+    { code: "week[1:, 5:]", shape: [2, 2], cells: [12, 13, 19, 20], says: "Both at once: from Cairo on, and from Saturday on." },
+    { code: "week[:, ::2]", shape: [3, 4], cells: [0, 2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 20], says: "A second colon gives the size of the jump: every other day." },
+    { code: "week[[2, 0]]", shape: [2, 7], cells: [14, 15, 16, 17, 18, 19, 20, 0, 1, 2, 3, 4, 5, 6], says: "A list picks those rows, in the order you ask for them: Lima, then Oslo." },
   ]}
-  caption="A single number takes a side away. A range keeps it, even a range of one: x[1] is (4) and x[1:2] is (1, 4)."
+  caption="One entry for each side, with a comma between them."
 />
 
-When you see an extra side of 1, or one is missing, this is usually where it came from. If you want to keep the side, ask for a range of one.
+(Lists and NumPy can also jump backwards, with `::-1`, and PyTorch can’t. To turn the week round, write `week.flip(1)`.)
 
-## Pick by asking a question: masks
+## One number takes a side away
 
-The last button there is the one you’ll use most on real data. Compare a tensor with something and you get a tensor of yes and no in the same shape, called a **mask**. Put it in the brackets and you get the ones that said yes. This finds the longest names in a list of 1,280 dinosaurs from the Paleobiology Database:
+Ask for column 5 and you get three temperatures. Ask for columns 5 to 6, and you get the same three. The shapes are different.
 
-```python file=masks.py mark=6
+<Drawing name="keep" />
+
+A single number says which one you want, so there’s no need for that side any more, and it goes. A range keeps the side, even when only one thing is in it.
+
+That matters as soon as you calculate. How much warmer is each day than its city’s Monday?
+
+```python file=pick.py mark=6
 import torch
 
-names = open("dinosaurs.txt").read().split()
-lengths = torch.tensor([len(name) for name in names])
-
-long = lengths > 15
-print(long.sum())
-print(lengths[long].shape, lengths[~long].float().mean())
-print([names[i] for i in long.nonzero()[:3, 0]])
+week = torch.tensor([[-3, -1,  0, -2, -4, -3, -1],   # Oslo
+                     [19, 21, 18, 20, 19, 21, 22],   # Cairo
+                     [26, 28, 27, 27, 24, 27, 30]])  # Lima
+print(week - week[:, 0:1])
+print(week[:, 0].shape, week[:, 0:1].shape)
 ```
 
 ```output
-tensor(52)
-torch.Size([52]) tensor(11.3526)
-['acrocanthosaurus', 'aepyornithomimus', 'angulomastacator']
+tensor([[ 0,  2,  3,  1, -1,  0,  2],
+        [ 0,  2, -1,  1,  0,  2,  3],
+        [ 0,  2,  1,  1, -2,  1,  4]])
+torch.Size([3]) torch.Size([3, 1])
 ```
 
-Adding up a mask counts the yeses: 52 names have more than 15 letters. `nonzero` gives you the places where the answer was yes. `~` turns a mask round, so `lengths[~long]` is everybody else, and they average 11.4 letters. `&` is and, `|` is or. Give each comparison its own brackets: `x[(x > 0) & (x < 5)]`. You can write through a mask too: `x[x < 0] = 0` sets every negative number to zero in one go.
+With `week[:, 0]` in the marked line, it stops: `The size of tensor a (7) must match the size of tensor b (3)`. Three numbers in a list don’t line up with seven days. As a column they do, one for each city, and [broadcasting](/learn/deep-learning/broadcasting) stretches them along the week. (If your table had three days as well as three cities, the list would have gone through and been wrong.)
 
-## Pick one number from every row
+Now change `0:1` to `6:`. What will the last column be? Say it before you run it. (All zeros, because Sunday is compared with itself.)
 
-People look this one up again and again, and it’s how every [loss](/learn/deep-learning/loss) is read off. Our small model writes names by looking at one letter and guessing the next. Here it’s reading TAWA. For each letter it has a row of chances for what comes next, and you want one number from each row: the chance it gave to what really came.
+## Pick by asking a question
 
-<Grid
-  label="The chance it gave to the right letter, in %"
-  grids={[
-    {
-      top: ["a", "n", "t", "u", "w", "end"],
-      side: ["start", "t", "a", "w", "a"],
-      rows: [[11, 4, 6, 1, 1, 0], [22, 0, 0, 2, 0, 1], [1, 15, 10, 26, 0, 7], [22, 2, 2, 13, 2, 2], [1, 15, 10, 26, 0, 7]],
-      as: "heat",
-      mark: ["0,2", "1,0", "2,4", "3,0", "4,5"],
-    },
-  ]}
-  caption="Six of the 27 columns. The right answers, marked, are T, A, W, A, end. After the first A it gave W less than half a percent."
-/>
+You can also put a question in the brackets. `week > 20` asks it of every number at once, and gives you a table of yes and no in the same shape, which is called a <Term id="mask">mask</Term>. (Python prints `True` and `False`.)
 
-Give it two lists, one of rows and one of columns, and PyTorch goes through them side by side. It’s called **advanced indexing**:
+<Drawing name="mask" />
 
-```python file=pick.py mark=14
-import torch
+Where the mask says yes, you get the number. They always come out in one row, because the yeses hardly ever make a neat block.
 
-letters = ".abcdefghijklmnopqrstuvwxyz"
-counts = torch.ones(27, 27)
-for name in open("dinosaurs.txt").read().split():
-    for a, b in zip("." + name, name + "."):
-        counts[letters.index(a), letters.index(b)] += 1
-chances = counts / counts.sum(1, keepdim=True)
-
-before = torch.tensor([letters.index(c) for c in ".tawa"])
-right = torch.tensor([letters.index(c) for c in "tawa."])
-
-rows = chances[before]                  # (5, 27)
-picked = rows[torch.arange(5), right]   # (5)
-print(picked)
-print("loss", -picked.log().mean())
-print(rows[:, right].shape)
+```python file=ask.py after=pick.py mark=2
+hot = week > 20
+print(week[hot])
+print(hot.sum(), hot.sum(1))
+print(week[(week > 0) & (week < 20)])
 ```
 
 ```output
-tensor([0.0612, 0.2168, 0.0037, 0.2222, 0.0662])
-loss tensor(2.8295)
-torch.Size([5, 5])
+tensor([21, 21, 22, 26, 28, 27, 27, 24, 27, 30])
+tensor(10) tensor([0, 3, 7])
+tensor([19, 18, 19])
 ```
 
-`rows[torch.arange(5), right]` is row 0 with column T, row 1 with column A, and so on: five pairs, five numbers. The last line of the code shows the slip to look out for. With a colon in front it means “all the rows, and these columns”, and you get 25 numbers where you wanted 5.
+A yes counts as 1 and a no as 0, so adding up a mask counts the yeses: ten in all, and 0, 3 and 7 for the three cities. `~` turns a mask round, so `week[~hot]` is all the others. Join two questions with `&` for “and” or `|` for “or”, and give each its own round brackets. With Python’s own `and`, or without the round brackets, you get the error `Boolean value of Tensor with more than one value is ambiguous`.
 
-The same goes for a table of scores. For symbol 3 in row 0 and symbol 5 in row 1, write `scores[[0, 1], [3, 5]]`, which gives two numbers. `scores[:2, [3, 5]]` gives a 2 by 2 block, both symbols for both rows.
+A mask can also have one yes or no for each row. `week[week[:, 0] > 0]` keeps the whole week of every city that was above zero on Monday: Cairo and Lima. That’s how you leave out the rows of a data set that you don’t want.
 
-In other people’s code you’ll also see `rows.gather(1, right[:, None])`. It picks the same five but leaves them in a column, `(5, 1)`, so it needs `.squeeze(1)` after it.
+## One number from each row
 
-## Count what you picked, and copy before you write
+You were in Oslo on Wednesday, in Cairo on Friday and in Lima on Sunday. How warm was it, each time you were there? That’s three numbers, one from every row, each from a different column.
 
-Whenever you pick something out, print how many you got, and know what the number should be before you look. Do `train.shape` and `test.shape` add up to what you started with? A wrong range never looks wrong, but 1,151 instead of 1,152 does.
+Give two lists, the rows and the columns, and PyTorch goes through them side by side: row 0 with column 2, row 1 with column 4, row 2 with column 6.
 
-And be careful about writing into what you picked. A slice is a view, so `batch = data[:256]` followed by `batch -= batch.mean()` has just changed your data. Put `.clone()` on it first. Picking with a mask or a list makes a copy, though writing straight into one, as in `x[x < 0] = 0`, still changes `x`.
+<Drawing name="trip" />
 
-All of this takes a tensor apart. Data comes in the other way: one photo at a time, one name at a time, some of 4 letters and some of 16. A network wants them in one block with straight edges, and putting them there has a trap of its own.
+That’s <Term id="advanced-indexing">advanced indexing</Term>. The mistake to look out for is the one in red. A colon means “every row”, so you get all three cities on all three days.
+
+```python file=trip.py after=pick.py mark=2
+days = [2, 4, 6]
+print(week[torch.arange(3), days])
+print(week[:, days])
+```
+
+```output
+tensor([ 0, 19, 30])
+tensor([[ 0, -4, -1],
+        [18, 19, 22],
+        [27, 24, 30]])
+```
+
+(`torch.arange(3)` is 0, 1, 2, so you don’t have to write the list of rows yourself.) Your three numbers are in the second answer as well, on its diagonal, and that makes the slip hard to see.
+
+## A slice is still the table
+
+The thermometers read a degree too high at the weekend. You take the weekend out and correct it.
+
+```python file=fix.py after=pick.py mark=2
+weekend = week[:, 5:]
+weekend -= 1
+print(week[1])
+
+cold = week[week < 0]
+cold[:] = 0
+print(week[0])
+```
+
+```output
+tensor([19, 21, 18, 20, 19, 20, 21])
+tensor([-3, -1,  0, -2, -4, -4, -2])
+```
+
+Cairo’s weekend has changed in `week` as well. A slice is a <Term id="view">view</Term>, just as [a single row was](/learn/deep-learning/what-a-tensor-is): a window onto the same numbers in memory. That’s handy if you meant it. If you didn’t, it can cost you an afternoon, because the line that broke `week` never mentions it. (These are whole numbers, so half a degree would stop with an error. Take `week.float()` first.)
+
+<Drawing name="copy" />
+
+A mask or a list copies the numbers out, so setting `cold` to 0 left Oslo as cold as it was. If you want your own copy of a slice, write `week[:, 5:].clone()`. If you do want to write into the table, put the brackets on the left of the `=`. `week[week < 0] = 0` changes `week` itself.
+
+## Where AI uses it
+
+Training pulls one number out of each row, over and over. Here’s a small model that has counted which letter follows which in 1,280 [dinosaur names](/lessons/dinosaurs.txt) (Paleobiology Database, CC BY 4.0). It’s reading TAWA. For each letter it gives a chance, in percent, to everything that could come next, and [the loss](/learn/deep-learning/loss) only needs the chance of what really came.
+
+<Drawing name="loss" />
+
+That’s your trip again, with five rows: `chances[torch.arange(5), right]`. Write a colon where the `arange` is, and you get 25 numbers. In other people’s code you’ll also meet `chances.gather(1, right[:, None])`. It picks the same five, and leaves them in a column, (5, 1). When a language model writes, the scores for the next word are the last row of a table like this one, `scores[-1]`.
+
+With more sides, three dots save typing. `weather[..., 1]` means everything, but only place 1 on the last side: every noon.
+
+## Where it goes wrong
+
+A range that runs too far says nothing. `week[:, 5:9]` gives you two days, because there are only two, and you’ll go on as if you had four. A single place that isn’t there does stop, with `index 7 is out of bounds for dimension 1 with size 7`. Usually somebody has counted from 1.
+
+So after every pick, print the shape, and know what it should be before you look. Wrong numbers look just like right ones, but a row too few shows up at once if you were counting.
+
+All of this takes a table apart. What if next week’s seven days arrive, or a fourth city?
+
+## Your turn
+
+<Try>
+What are `week[2, 0]`, `week[0, -1]` and `week[1, 1:3]`?
+
+<Answer>
+Lima on Monday is **26**. Oslo on Sunday, the last day, is **−1**. Cairo from day 1 up to but not including day 3, so Tuesday and Wednesday, is **[21, 18]**.
+</Answer>
+</Try>
+
+<Try>
+What are the shapes of `week[:, 2]`, `week[:, 2:3]` and `week[1:, :5]`?
+
+<Answer>
+**(3)**: a single number takes the days away. **(3, 1)**: a range keeps them, though there’s only one. **(2, 5)**: two cities from row 1 on, and five days from Monday to Friday.
+</Answer>
+</Try>
+
+<Try>
+`weather` has the shape (3, 7, 3): cities, days, then morning, noon and night. How do you get Cairo’s nights, everybody’s weekend mornings, and the number of nights below zero? What are the first two shapes?
+
+<Answer>
+**`weather[1, :, 2]`** is Cairo, every day, night, with the shape **(7)**. **`weather[:, 5:, 0]`** is every city, Saturday and Sunday, morning, with the shape **(3, 2)**. For the last one, ask the question of the nights and count the yeses: **`(weather[:, :, 2] < 0).sum()`**.
+</Answer>
+</Try>

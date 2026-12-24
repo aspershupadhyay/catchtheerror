@@ -1,179 +1,220 @@
 export const meta = {
   slug: "autograd",
   title: "Autograd",
-  line: "A record of every step in a calculation, read backwards to find each slope.",
-  picture: "A bill in a spreadsheet, traced back from the total. One more night adds 50, and 1 more on the nightly price adds 3.",
-  words: ["autograd", "loss", "gradient", "parameter", "chain-rule", "computation-graph", "automatic-differentiation", "gradient-accumulation"],
-  seo: "How autograd works out gradients for you",
-  description:
-    "Call backward() and read the gradients, know what each error is telling you, and recognise a missing zero_grad from the loss curve.",
-  question: "How does PyTorch work out every gradient for you?",
+  line: "PyTorch’s record of how each number was made, read backwards to get every slope.",
+  picture: "A guess about noon in Cairo. The steps run forwards to a loss of 16, and then slopes come back to the two numbers that can change.",
+  words: ["computation-graph", "autograd", "automatic-differentiation", "gradient-accumulation"],
+  seo: "PyTorch autograd: backward, zero_grad and no_grad",
+  description: "How to use backward() without getting hurt: why slopes pile up, when to stop recording, why an in-place change breaks it, and what each error means.",
+  question: "How does PyTorch’s autograd work, and what goes wrong with it?",
   answer:
-    "It writes down each step as you do it. Call backward() on the loss and it goes through the list in reverse, multiplying the slopes together with the chain rule, and adds the results to .grad on every tensor you asked about.",
+    "It writes down every step of a calculation as it runs. Call backward() on the loss, and it goes through that record in reverse and adds a slope to .grad on every tensor made with requires_grad=True. You clear the slopes before each step, and you do the step itself inside torch.no_grad().",
   learn: [
-    "get the gradient of anything you can compute",
-    "recognise a missing zero_grad from the loss curve",
-    "use gradients to find out what depends on what",
+    "get the slopes of any ordinary loss",
+    "spot a missing zero_grad from the loss curve",
+    "read autograd’s errors, and find the mistakes that give none",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 8,
   level: "Intermediate",
   published: "2026-12-22",
-  updated: "2026-12-23",
-  cover: { art: "decay", tone: "clay", title: "backward()", kicker: "every slope, for free" },
+  updated: "2026-12-24",
+  cover: { art: "decay", tone: "clay", title: "backward()", kicker: "every slope, in one trip back" },
 };
 
-Call `loss.backward()` and PyTorch works out the gradient for every parameter in your network, in one pass. The part that does it is **autograd**. It writes down each step of the sum as you do it, then goes through the list in reverse, multiplying the slopes together with the [chain rule](/learn/maths/chain-rule). You never write a derivative yourself.
+**Autograd** is the part of PyTorch that finds slopes for you. It records every step of a calculation as you do it, and when you call `backward()`, it goes through the record from the end to the start.
 
-## Get a gradient by calling backward()
+You’ve built [a small one yourself](/learn/deep-learning/backprop-in-python), so you know what happens inside. The real one has habits of its own. It adds slopes up when you’d expect it to start again, it records things you didn’t want recorded, and some of its worst mistakes give no error.
 
-One eruption of a geyser lasted 3.6 minutes, and the next came 79 minutes later. We want a line that predicts the wait: *a* times the minutes, plus *b*. Start with *a* at 10 and *b* at 30.
+## A guess about noon
 
-```python file=first.py mark=3-4,9
+It’s 10 degrees in Cairo on Monday morning. How warm will it be at noon? Take the morning times a number w, plus a number b. Start with w = 1 and b = 5, so noon is the morning and 5 degrees more. That makes 15, and it turned out to be 19. The miss is −4, and squared that’s a loss of 16.
+
+<Drawing name="hero" />
+
+Going back, the slope of a square is twice the number: 2 × −4 = −8. Taking 19 away and adding b both pass it on unchanged, so b gets −8. At w it meets the 10 that came in, and w gets −80. Both are below 0, so both should go up, because the guess was too low.
+
+```python file=noon.py mark=3-4,8
 import torch
 
-a = torch.tensor(10.0, requires_grad=True)
-b = torch.tensor(30.0, requires_grad=True)
+w = torch.tensor(1.0, requires_grad=True)
+b = torch.tensor(5.0, requires_grad=True)
 
-guess = a * 3.6 + b
-loss = (guess - 79) ** 2
-
+guess = w * 10 + b
+loss = (guess - 19) ** 2
 loss.backward()
 print(loss)
-print(a.grad, b.grad)
+print(w.grad, b.grad)
 ```
 
 ```output
-tensor(169., grad_fn=<PowBackward0>)
-tensor(-93.6000) tensor(-26.)
+tensor(16., grad_fn=<PowBackward0>)
+tensor(-80.) tensor(-8.)
 ```
 
-`requires_grad=True` means “I’ll want the slope for this one”. From then on PyTorch keeps a list of the steps, called the **computation graph**. You can see the end of it in what it printed: `PowBackward0` is the last step, the squaring. After `backward()`, each gradient is waiting in `.grad`.
+`requires_grad=True` says that you’ll want a slope for this one, and after `backward()` it’s waiting in `.grad`. Now put in Monday in Lima, 20 in the morning and 26 at noon. Work out both slopes before you run it. (The guess is 25, so the miss is −1. That makes −2 for b and −40 for w.)
 
-Read the list from the top on the way down. Then start at the bottom and tap your way back up.
+## A record that’s used once
 
-<Blocks
-  label="The list it kept, with the numbers"
-  parts={[
-    { name: "a × 3.6 = 36", note: "Slope for a is 3.6. Times the −26 that arrived from below, that’s −93.6. So a goes up." },
-    { name: "+ b = 66", note: "Adding passes the −26 on unchanged, to both sides. So b’s gradient is −26." },
-    { name: "− 79 = −13", note: "Taking away 79 has a slope of 1. The −26 goes straight through." },
-    { name: "squared = 169", note: "Start here. The slope of a square is twice the number: 2 × −13 = −26. The guess was too low, and raising it would bring the loss down.", key: true },
-  ]}
-  open={3}
-  caption="Going down it does the sum. Going up it multiplies by each step’s own slope, which is the chain rule and nothing more."
-/>
+The `grad_fn=<PowBackward0>` in the output is the last line of the record. Pow is short for power, the squaring. Each step leaves a line like that, and keeps any number it will need on the way back.
 
-You can check it the old way. Nudge *a* from 10 to 10.001 and the loss changes by −0.0936, which is −93.6 for each whole step.
+<Drawing name="notes" />
 
-There’s no formula for the slope anywhere in this. PyTorch only has the steps that ran this time and the numbers that went through them. That’s why your network can have an `if` in it, or a loop that runs a different number of times for each name. Whatever happened is on the list, and the list is thrown away as soon as it’s been used.
+That record is the <Term id="computation-graph">computation graph</Term>, and PyTorch’s name for the whole machine is <Term id="autograd">autograd</Term>. Finding slopes by recording the steps is called <Term id="automatic-differentiation">automatic differentiation</Term>. Only steps that really ran are on it. So a network can have an `if` in it, or a loop that’s longer for some examples than for others.
 
-The general name for this is **automatic differentiation**. Running it backwards is what makes it cheap: one pass gives you the slope for every input at once, and in [Backprop in Python](/learn/deep-learning/backprop-in-python) you can see one built from nothing.
+As soon as `backward()` has been through it, the numbers it kept are thrown away. Call it again on the same loss and you get `Trying to backward through the graph a second time`. If you see that in a training loop, something from the last round is still attached to this one. Cut it loose with `.detach()`.
 
-## Clear the gradients before every step
+## Slopes pile up
 
-Ask for the same gradient twice:
+What will this print? The same loss, three times.
 
-```python file=adds.py mark=5
+```python file=pile.py mark=6
 import torch
 
-w = torch.tensor(3.0, requires_grad=True)
-(w ** 2).backward()
-(w ** 2).backward()
-print(w.grad)
-
-w.grad = None
-(w ** 2).backward()
-print(w.grad)
+w = torch.tensor(1.0, requires_grad=True)
+for call in range(3):
+    loss = (w * 10 + 5 - 19) ** 2
+    loss.backward()
+    print(w.grad)
 ```
 
 ```output
-tensor(12.)
-tensor(6.)
+tensor(-80.)
+tensor(-160.)
+tensor(-240.)
 ```
 
-Each gradient is 6, and the first line says 12, because PyTorch added the second one to the first. There’s a good reason for it. If a batch is too big for your memory, you can do it in four quarters, call `backward()` after each, and take one step at the end. Divide each of the four losses by four, and they add up to the gradient you’d have got in one go. That’s **gradient accumulation**.
+`backward()` doesn’t replace what’s in `.grad`. It adds to it.
 
-The price is that you have to clear them yourself before every step, with `optimizer.zero_grad()`. We left that line out while training our small names network, which has 3,571 parameters and guesses the next letter of a name from the last three:
+<Drawing name="pile" />
 
-<LineChart
-  label="Our names network, with one line missing"
-  series={[
-    { name: "without zero_grad", data: [[0, 3.34], [50, 2.54], [100, 2.51], [150, 2.54], [200, 2.66], [250, 2.77], [300, 2.81], [350, 2.92], [400, 3.03], [450, 3.1], [500, 3.12], [550, 3.2], [600, 3.31], [650, 3.44], [700, 3.37], [750, 3.48], [800, 3.49], [850, 3.61], [900, 3.66], [950, 3.83], [1000, 4.06]] },
-    { name: "with it", data: [[0, 3.34], [50, 3.01], [100, 2.8], [150, 2.67], [200, 2.59], [250, 2.53], [300, 2.49], [350, 2.46], [400, 2.43], [450, 2.41], [500, 2.39], [550, 2.37], [600, 2.36], [650, 2.35], [700, 2.33], [750, 2.32], [800, 2.31], [850, 2.3], [900, 2.29], [950, 2.28], [1000, 2.27]] },
-  ]}
-  x="training steps"
-  y="loss on hidden names"
-  from={2}
-  to={4.2}
-  note={{ at: 100, text: "It was winning" }}
-  caption="Plain gradient descent, same seed, same settings. For the first 150 steps the broken one is ahead, because old gradients still point roughly the right way and it’s taking bigger steps. Then it can’t slow down."
-/>
+There’s a good reason. If a batch is too big for your memory, you can cut it into four, call `backward()` after each quarter, and take one step at the end. Divide each quarter’s loss by four, and the slopes add up to those of the whole batch. That’s <Term id="gradient-accumulation">gradient accumulation</Term>. The price is that you have to clear the slopes before every new step, with `optimizer.zero_grad()`.
 
-A loss that drops fast, turns round and climbs for ever looks like a learning rate that’s too high. Before you touch the learning rate, look for the missing line.
+Here are w and b learning from a whole week in Cairo at a learning rate of 0.001, with that line and without it.
 
-## Turn the recording off when you aren’t training
+<Drawing name="curves" />
 
-The list costs time and memory. When you’re only using a network and not training it, turn the recording off:
+For the first steps the broken one is *ahead*. The old slopes still point the right way, so it takes bigger and bigger steps. Then it shoots past the bottom, and the old slopes go on pushing. A curve that falls fast, turns round and climbs looks like a learning rate that’s too high. Look for the missing line first.
 
-```python file=off.py after=first.py mark=1
+## Stop the recording
+
+The step that changes w and b shouldn’t be on the record, and PyTorch insists on that.
+
+```python file=step.py after=noon.py mark=1
 with torch.no_grad():
-    a -= 0.001 * a.grad
+    w -= 0.001 * w.grad
     b -= 0.001 * b.grad
-    print((a * 3.6 + b - 79) ** 2)
+
+w.grad = b.grad = None
+print(w * 10 + b)
 ```
 
 ```output
-tensor(159.6948)
+tensor(15.8080, grad_fn=<AddBackward0>)
 ```
 
-That was one step of training, done by hand: 169 down to 160. The update has to be inside `no_grad` too, because PyTorch won’t let you change a parameter while it’s recording what you do with it. In our network, running it with the recording off took about half the time.
+One small step, and the guess has gone from 15 to 15.8. Without the marked line you get `a leaf Variable that requires grad is being used in an in-place operation`. (It has to be `-=`. `w = w - …` would make a new tensor, and that one no longer asks for a slope.) An optimizer’s `step()` does all this for you.
 
-Watch out for the list when you add up losses to report an average. Write `total += loss.item()`. Without the `.item()` you’re keeping the loss *and* its whole list of steps, every time round, and the memory creeps up until the program dies.
+A leaf is a tensor that you made yourself, and that no step produced. PyTorch keeps slopes only for leaves. Print `guess.grad` and you get `None`, unless you write `guess.retain_grad()` before the `backward()`.
 
-## Read the error, or the None
+Use `no_grad` as well whenever you’re only using a network and not training it. Nothing has to be kept, so it needs far less memory. (`model.eval()` is something else: it changes how a few kinds of layer behave, and the recording goes on.)
 
-| It says | It means |
-| --- | --- |
-| “does not require grad and does not have a grad_fn” | nobody asked for a slope, or `no_grad`, `.item()` or `.detach()` cut the list |
-| “Trying to backward through the graph a second time” | the list was used up; usually something from the last step is still attached, so `.detach()` it |
-| “a leaf Variable that requires grad is being used in an in-place operation” | you changed a weight outside `no_grad` |
-| nothing, but `.grad` is `None` | that tensor never reached the loss |
+One leak is easy to miss. To report an average loss, people write `total += loss`. That keeps every loss with its record tied to it, so the program needs more and more memory. Write `total += loss.item()`, which is only the number.
 
-The last one is silent, so go looking for it. After the very first `backward()` on a new model, go through `model.named_parameters()` and print each name next to its `.grad`. Anything that says `None` isn’t connected to the loss, and anything that’s all zeros isn’t learning.
+## A number it still needed
 
-Say the last layer has gradients and every layer before it says `None`. Then `backward()` reached the last layer and stopped, so the list was cut just before it. Look there for a `.detach()`, or a `no_grad` wrapped round the earlier layers.
+An in-place change writes over a tensor’s numbers instead of making new ones: `x += 1`, or `x[0] = 5`. Suppose you want a list of the days when the guess was far out, so you set every miss under 4 degrees to 0.
 
-## Use gradients to see what depends on what
+```python file=tidy.py mark=10
+import torch
 
-A gradient also answers another question: if I changed this number, would that one notice? In [Reshaping tensors](/learn/deep-learning/reshaping-tensors) a wrong `reshape` mixed up letters from different names, and the network trained anyway. This finds it in a second. Take three letters each from five names, standing up. Look at answer 2 alone, and ask which names it depends on.
+w = torch.tensor(1.0, requires_grad=True)
+morning = torch.tensor([10., 11, 11, 10, 9, 10, 12])
+noon = torch.tensor([19., 21, 18, 20, 19, 21, 22])
+
+miss = w * morning + 5 - noon
+loss = (miss ** 2).mean()
+
+miss[miss.abs() < 4] = 0
+try:
+    loss.backward()
+except RuntimeError as error:
+    print(str(error).split(":")[0])
+```
+
+```output
+one of the variables needed for gradient computation has been modified by an inplace operation
+```
+
+The squaring had kept the misses for the way back, and you’ve written over one of them.
+
+<Drawing name="inplace" />
+
+PyTorch notices, because it counts the changes to every tensor. (It doesn’t look at *what* changed. Set the misses under 2 degrees to 0, where there are none, and it stops just the same.) Work on a copy, `miss.detach().clone()`, and both are happy. (`detach()` by itself isn’t enough, because it’s a [view](/learn/deep-learning/what-a-tensor-is) of the same numbers.) Old code sometimes writes through `miss.data`. That switches the alarm off. We tried it here, and the slope for w came out as −88.6 in place of −94.9, without a word.
+
+## Ask what depends on what
+
+A slope answers another question too: if this number changed, would that one notice? In [Reshape](/learn/deep-learning/reshaping-tensors), a wrong `reshape` mixed up the days, and nothing complained. Autograd can catch it. Turn the week so that there’s a row for each day, and ask which temperatures row 2, Wednesday, was made from.
 
 ```python file=who.py mark=5
 import torch
 
 def who(turn):
-    x = torch.randn(3, 5, requires_grad=True)
-    turn(x)[2].sum().backward()
-    return x.grad.sum(0)
+    week = torch.zeros(3, 7, requires_grad=True)
+    turn(week)[2].sum().backward()
+    return week.grad.int()
 
-print(who(lambda x: x.T))
-print(who(lambda x: x.reshape(5, 3)))
+print(who(lambda week: week.T))
+print(who(lambda week: week.reshape(7, 3)))
 ```
 
 ```output
-tensor([0., 0., 3., 0., 0.])
-tensor([0., 1., 1., 1., 0.])
+tensor([[0, 0, 1, 0, 0, 0, 0],
+        [0, 0, 1, 0, 0, 0, 0],
+        [0, 0, 1, 0, 0, 0, 0]], dtype=torch.int32)
+tensor([[0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0]], dtype=torch.int32)
 ```
 
-<Grid
-  label="Which names each answer depends on"
-  grids={[
-    { name: "with .T", side: ["answer 0", "1", "2", "3", "4"], rows: [[3, 0, 0, 0, 0], [0, 3, 0, 0, 0], [0, 0, 3, 0, 0], [0, 0, 0, 3, 0], [0, 0, 0, 0, 3]], as: "heat" },
-    { name: "with .reshape", side: ["answer 0", "1", "2", "3", "4"], rows: [[1, 1, 1, 0, 0], [1, 0, 0, 1, 1], [0, 1, 1, 1, 0], [1, 1, 0, 0, 1], [0, 0, 1, 1, 1]], as: "heat" },
-  ]}
-  caption="A column for each name. With .T, every answer comes from its own name. With .reshape, each one is built from three different names."
-/>
+<Drawing name="who" />
 
-Answer 2 should depend on name 2 and nothing else, and with `.T` it does. With `.reshape` it’s built from names 1, 2 and 3, which no loss curve would have told you.
+With `.T` it’s the three Wednesdays. With `reshape` it’s Oslo’s Sunday and two other days in Cairo. The test with `arange` stops at the first layer of a network, and this one goes right through. Feed a network a batch, take its answer for example 2, and check that only example 2 has slopes. (The batch has to be decimals. For letters, start from what comes out of the embedding.)
 
-Autograd stops at the gradients. It doesn’t choose the examples, take the step, keep some data back to test on or save what was learned. For that you need a program round it, and the order things happen in matters.
+## Where AI uses it
+
+Every network trained in PyTorch learns this way, whether it has two weights or billions. You can also ask for the slope of what goes *in*. For a photo, that tells you which dots the answer depends on most, and it’s how people build [photos that fool a network](/learn/computer-vision/adversarial-examples).
+
+## Where it goes wrong
+
+The mistakes with an error are the easy ones. The other kind is a `.grad` that’s still `None`: that tensor never reached the loss, or `.item()`, `.detach()` or `no_grad` cut the record on the way. So after the first `backward()` on a new network, go through `model.named_parameters()` and print each name with its `.grad`. If the loss itself has no record at all, you get `element 0 of tensors does not require grad`.
+
+Three more errors have quick cures. `grad can be implicitly created only for scalar outputs`: the loss has to be one number, so take its mean. `Only Tensors of floating point and complex dtype can require gradients`: write 1.0, not 1. `Can’t call numpy() on Tensor that requires grad`: `.detach()` it first.
+
+Autograd stops at the slopes. It doesn’t load the data, take the steps, keep some examples back or save what was learned. How do you put all of that together?
+
+## Your turn
+
+<Try>
+On Tuesday it’s 11 degrees in Cairo in the morning, and 21 at noon. With w = 1 and b = 5, what are the guess, the loss, and the slopes for w and b?
+
+<Answer>
+The guess is 11 + 5 = **16**. The miss is −5, so the loss is **25**. Going back, 2 × −5 = −10, so b gets **−10**, and w gets −10 × 11 = **−110**.
+</Answer>
+</Try>
+
+<Try>
+You call `backward()` for Monday and then for Tuesday, and never clear anything. What’s in `w.grad`, and is that a mistake?
+
+<Answer>
+−80 and −110 add up to **−190**. If you wanted one step for both days, it’s **right**: it’s the slope of the two losses added together. If you took a step after Monday, it’s a **mistake**, because Monday’s slope is still in there and gets used twice. (The sum is no longer −190 then, because w has moved.)
+</Answer>
+</Try>
+
+<Try>
+A network’s last layer has slopes, and in every layer before it `.grad` is `None`. The loss goes down a little and then stops. What has happened, and where do you look?
+
+<Answer>
+The way back was **cut just before the last layer**. Only the last layer learns, so the loss improves a little and gets stuck. Look between the two for a **`.detach()`**, an `.item()`, a trip through NumPy, or a `no_grad` round the earlier layers. (Or somebody has frozen them, with `requires_grad=False`.)
+</Answer>
+</Try>

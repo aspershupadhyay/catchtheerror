@@ -1,126 +1,156 @@
 export const meta = {
   slug: "joining-tensors",
   title: "Stack and concatenate",
-  line: "Two ways to put tensors together, end to end or one on top of the other.",
-  picture: "The same two trays, twice. End to end they make one long tray, and in a pile they’re still two trays.",
-  words: ["stack", "concatenate", "batch", "padding", "padding-mask", "loss", "bucketing"],
-  seo: "Stack or concatenate: how to join tensors",
-  description:
-    "When to use torch.cat and when to use torch.stack, how to batch text of different lengths, and why padding can fake a brilliant score.",
-  question: "When do you stack tensors, and when do you join them end to end?",
+  line: "Two ways to make one tensor out of several, end to end or in a pile.",
+  picture: "Two weeks of temperatures, joined twice. End to end they make one table of 14 days, and in a pile they’re still two tables of 7.",
+  words: ["concatenate", "stack", "padding", "padding-mask", "bucketing"],
+  seo: "PyTorch cat vs stack, and padding a batch",
+  description: "When to use torch.cat and when torch.stack, how to put lists of different lengths in one tensor, and why the filler has to stay out of every average.",
+  question: "When do you use torch.cat and when torch.stack?",
   answer:
-    "Use torch.cat when they’re more of the same thing, and one side gets longer. Use torch.stack when each one is an item of its own, and you get a new side that counts them. Stack needs identical shapes, so things of different lengths have to be padded first.",
+    "Use torch.cat for more of the same thing: it lays tensors end to end, and one side gets longer. Use torch.stack when each tensor is an item you’ll want to ask for by number: it adds a new side that counts them. Stack needs identical shapes, so lists of different lengths have to be padded first.",
   learn: [
-    "choose between cat and stack without trying both",
-    "put names of different lengths in one batch",
-    "keep the padding out of your loss",
+    "choose between cat and stack, and say what shape comes out",
+    "put lists of different lengths into one tensor",
+    "keep the filler out of an average and out of a loss",
   ],
   template: "build",
-  minutes: 5,
+  minutes: 7,
   level: "Starter",
   published: "2026-12-22",
-  updated: "2026-12-23",
+  updated: "2026-12-24",
   cover: { art: "branch", tone: "sage", title: "cat or stack", kicker: "longer, or one more side" },
 };
 
-PyTorch has two ways to join tensors. `torch.cat`, short for **concatenate**, puts them end to end, so one side gets longer. `torch.stack` piles them up, so there’s a new side that counts them. Mix them up, and a batch of two colour photos turns into one photo with six colours.
+PyTorch has two ways to **join** tensors. `torch.cat`, short for concatenate, lays them end to end, so one side gets longer. `torch.stack` puts them in a pile, so there’s a new side that counts them.
 
-## cat makes a side longer, stack makes a new one
+Data hardly ever arrives as one block. It comes a day at a time, a file at a time or a sentence at a time, and a network wants it all in one tensor with straight edges. Join it the wrong way, and two weeks in three cities turn into one week in six.
 
-Two tensors with two names each. Join them in every way there is.
+## The same two tables, joined twice
+
+Next week’s table has come in, made up like the first one: the same three cities, seven more days. You have two tensors of shape (3, 7).
+
+<Drawing name="hero" />
+
+To <Term id="concatenate">concatenate</Term> them is to put one after the other, and you get one table of 14 days, (3, 14). To <Term id="stack">stack</Term> them is to put one on top of the other, and you still have two tables, (2, 3, 7).
+
+Which do you want? Ask what you have two *of*. If the second one is only more of the first, such as more days, that’s `cat`. If each is a thing of its own, and you’ll want to say “the second one”, that’s `stack`. Then count the sides. After `cat` there are as many as before, and after `stack` there’s one more.
+
+## cat makes one side longer
+
+You tell it which side with `dim`.
+
+<Drawing name="grow" />
+
+All the other sides have to match. Tokyo has to come with the same seven days as everybody else. But if the second week only had four days, it could still go on the end of the first.
+
+```python file=join.py mark=10,14
+import torch
+
+week = torch.tensor([[-3, -1,  0, -2, -4, -3, -1],   # Oslo
+                     [19, 21, 18, 20, 19, 21, 22],   # Cairo
+                     [26, 28, 27, 27, 24, 27, 30]])  # Lima
+after = torch.tensor([[-4, -3, -2, -3, -5, -2, -2],
+                      [20, 22, 21, 19, 20, 21, 24],
+                      [28, 27, 29, 28, 26, 28, 30]])
+
+both = torch.cat([week, after], dim=1)
+print(both.shape, both[1, 8])
+
+tokyo = torch.tensor([8, 9, 7, 10, 9, 11, 9])
+print(torch.cat([week, tokyo[None]]).shape)
+```
+
+```output
+torch.Size([3, 14]) tensor(22)
+torch.Size([4, 7])
+```
+
+Tokyo came as a plain list of 7, with one side, and `week` has two. `tokyo[None]`, short for `tokyo.unsqueeze(0)`, [adds a side of 1](/learn/deep-learning/reshaping-tensors) in front, so it’s a table with one row. Without it you get `Tensors must have same number of dimensions: got 2 and 1`.
+
+## stack makes a new side
+
+```python file=stack.py after=join.py mark=1
+weeks = torch.stack([week, after])
+print(weeks.shape, weeks[1, 1, 1])
+
+first, second = weeks.unbind()
+print(torch.equal(second, after))
+```
+
+```output
+torch.Size([2, 3, 7]) tensor(22)
+True
+```
+
+Cairo on the second Tuesday had 22 degrees. In the pile that’s `weeks[1, 1, 1]`: week 1, city 1, day 1. In the long table it was `both[1, 8]`, and you had to work out the 8 yourself. `unbind` takes a pile apart again, and `both.split(7, dim=1)` cuts the long table back into weeks.
+
+Here are the first three days of each week. Say the shape before you press.
 
 <Reshape
-  label="a is Anzu and Tawa. b is Zuul and Maip"
-  values={["A", "N", "Z", "U", "T", "A", "W", "A", "Z", "U", "U", "L", "M", "A", "I", "P"]}
+  label="a is this week, b is next week: Monday, Tuesday, Wednesday"
+  values={["−3", "−1", 0, 19, 21, 18, 26, 28, 27, "−4", "−3", "−2", 20, 22, 21, 28, 27, 29]}
   views={[
-    { code: "stack([a, b])", shape: [2, 2, 4], says: "A new side at the front. You can still ask for a or b: they’re [0] and [1]." },
-    { code: "cat([a, b])", shape: [4, 4], says: "Side 0 got longer, 2 + 2. Four names, and nothing to say which came from where." },
-    { code: "cat([a, b], dim=1)", shape: [2, 8], cells: [0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7, 12, 13, 14, 15], says: "Side 1 got longer, 4 + 4. Anzu now runs straight into Zuul." },
-    { code: "stack([a, b], dim=1)", shape: [2, 2, 4], cells: [0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6, 7, 12, 13, 14, 15], says: "A new side in the middle. The first name of each is together, then the second of each." },
+    { code: "stack([a, b])", shape: [2, 3, 3], says: "A new side at the front. a is [0] and b is [1], and you can still ask for either." },
+    { code: "cat([a, b])", shape: [6, 3], says: "Side 0 got longer, 3 + 3. Six rows, and nothing says which week a row came from." },
+    { code: "cat([a, b], dim=1)", shape: [3, 6], cells: [0, 1, 2, 9, 10, 11, 3, 4, 5, 12, 13, 14, 6, 7, 8, 15, 16, 17], says: "Side 1 got longer, 3 + 3. Each city’s second week follows its first." },
+    { code: "stack([a, b], dim=1)", shape: [3, 2, 3], cells: [0, 1, 2, 9, 10, 11, 3, 4, 5, 12, 13, 14, 6, 7, 8, 15, 16, 17], says: "The new side is in the middle: for each city, two weeks of three days." },
   ]}
-  caption="Count the sides. After cat there are as many as before. After stack there’s one more."
+  caption="Compare the first two, and then the last two. The numbers stay in the same order, and only the shape is different."
 />
 
-Ask what you’ve got two *of*. If they’re more of the same, such as more names for the list, that’s `cat`. If each is a thing in its own right and you want to be able to say “the second one”, that’s `stack`.
+## The dim you forgot
 
-```python file=join.py
-import torch
+Leave `dim` out and `cat` joins along side 0. For `week` and `after`, that’s the cities.
 
-photo_a, photo_b = torch.zeros(3, 64, 64), torch.zeros(3, 64, 64)
-print(torch.stack([photo_a, photo_b]).shape)
+<Drawing name="wrong" />
 
-monday, tuesday = torch.zeros(200, 8), torch.zeros(150, 8)
-print(torch.cat([monday, tuesday]).shape)
+The shape is (6, 7), and nothing complains. The average of the whole table is even right. You only notice when somebody asks for Lima’s two weeks and gets one. It happens with photos too. A colour photo is (3, height, width), and two of them joined with a plain `cat` are one photo with six colours. What you wanted was `stack`.
 
-early = torch.zeros(1, 64, 392, 392)
-late = torch.zeros(1, 64, 392, 392)
-print(torch.cat([early, late], dim=1).shape)
-```
+## Lists of different lengths
 
-```output
-torch.Size([2, 3, 64, 64])
-torch.Size([350, 8])
-torch.Size([1, 128, 392, 392])
-```
+The thermometer in Cairo broke after two days, and the one in Lima after four. So you have three diaries, with 7, 2 and 4 temperatures. Try to stack them, and you get `stack expects each tensor to be equal size, but got [7] at entry 0 and [2] at entry 1`. A tensor has no ragged edges.
 
-`cat` joins along side 0 unless you tell it otherwise. For a photo, side 0 is colour, so `cat([photo_a, photo_b])` would be (6, 64, 64): red, green, blue, red, green, blue.
+So fill the short ones up. That’s <Term id="padding">padding</Term>.
 
-`cat` only needs the *other* sides to match, so 200 rows and 150 rows join happily. `stack` needs everything to match.
+<Drawing name="ragged" />
 
-Here are both on jobs you’ll really get. A network has given you 27 scores for each of 256 names, a hundred batches running, and you’ve kept them in a list. The batches were only there to make it fast, so what you have is more rows of the same thing: `torch.cat` gives (25600, 27). Now take 12 months of sales, each a tensor of 5 shops. A month is an item of its own, so `torch.stack` gives (12, 5), and March in shop 2 is `x[2, 1]`, since both sides count from 0.
+Now it’s one block, and you know the trouble from [the logbook](/learn/deep-learning/creating-tensors): a gap isn’t a zero, and any average will count these. The cure from there, nan, is no good for a network. One nan going in makes everything after it nan.
 
-To take things apart again, `x.split(200)` cuts into pieces of 200, `x.chunk(2)` cuts into two, and `x.unbind(0)` undoes a stack.
+<Drawing name="average" />
 
-## Use cat to give one layer what another one knew
+So keep a mask that says which squares are real, a <Term id="padding-mask">padding mask</Term>. It’s tempting to write `block != 0`. But 0 is a real temperature, and Oslo had it on Wednesday.
 
-The last join in that code comes from U-Net, a network that draws round living cells in microscope pictures. A network that looks at a picture shrinks it as it goes, so by the end it knows *what* is there and has lost track of *where*. U-Net grows the picture back, and on the way up it joins on what the early layers saw.
+<Drawing name="trap" />
 
-<Blocks
-  label="U-Net, top to bottom"
-  parts={[
-    { name: "a picture of cells", note: "In shades of grey, straight from the microscope." },
-    { name: "early layers", note: "64 numbers for every dot. They know exactly where the edges are, and not yet what they belong to." },
-    { name: "shrink, four times", note: "Each time the picture gets half as wide and half as tall. What’s left knows that there’s a cell, and only roughly where." },
-    { name: "grow back", note: "Up to nearly the size it was, with 64 numbers for every dot again. It knows what’s there and its edges are a blur." },
-    { name: "cat, dim=1", note: "The early 64 go next to the late 64, so every dot has 128 numbers: what it is, and exactly where.", key: true },
-    { name: "the outlines", note: "A last few layers read both halves and decide, dot by dot, what’s cell and what isn’t." },
-  ]}
-  skips={[{ from: 1, to: 4, says: "copied across" }]}
-  open={4}
-  caption="The real one does this at four sizes. The line that carries the early numbers across is called a skip connection."
-/>
+Make the mask from the lengths, and it can’t go wrong like that.
 
-It’s `dim=1` because side 0 is the batch and side 1 is the list of numbers for each pixel. The picture stays the same size, and every pixel has twice as much to go on.
-
-## Pad names of different lengths to fit one batch
-
-Text comes in different lengths. Zuul has 4 letters, Khaan has 5 and Thanos has 6. (They’re all real dinosaurs.) Try to stack those and you get `stack expects each tensor to be equal size`. A tensor has no ragged edges, so you fill the short ones up with something that means nothing. That’s **padding**.
-
-```python file=pad.py mark=8
-import torch
+```python file=pad.py after=join.py mark=6
 from torch.nn.utils.rnn import pad_sequence
 
-letters = ".abcdefghijklmnopqrstuvwxyz"
-rows = [torch.tensor([letters.index(c) for c in name])
-        for name in ["zuul", "khaan", "thanos"]]
+diaries = [week[0], week[1, :2], week[2, :4]]
+block = pad_sequence(diaries, batch_first=True)
+lengths = torch.tensor([len(d) for d in diaries])
+real = torch.arange(7) < lengths[:, None]
 
-batch = pad_sequence(rows, batch_first=True)
-print(batch)
-print((batch != 0).sum(1))
+print(block)
+print(block.float().mean(1))
+print((block * real).sum(1) / real.sum(1))
 ```
 
 ```output
-tensor([[26, 21, 21, 12,  0,  0],
-        [11,  8,  1,  1, 14,  0],
-        [20,  8,  1, 14, 15, 19]])
-tensor([4, 5, 6])
+tensor([[-3, -1,  0, -2, -4, -3, -1],
+        [19, 21,  0,  0,  0,  0,  0],
+        [26, 28, 27, 27,  0,  0,  0]])
+tensor([-2.0000,  5.7143, 15.4286])
+tensor([-2., 20., 27.])
 ```
 
-Keep `batch != 0`. It’s called a **padding mask**, and it’s the only record of which numbers are letters and which are filler. You need it next.
+The marked line compares the places 0 to 6 with each city’s length, by [broadcasting](/learn/deep-learning/broadcasting). The last line adds up the real days and divides by how many there are. Leave out `batch_first=True`, and every diary stands in a column.
 
-## Keep the padding out of the loss
+## Where AI uses it
 
-Padding looks harmless, since it’s only zeros. To a network a zero is as good as any other number, and to an average every square counts the same. We took 1,280 dinosaur names from the Paleobiology Database, padded them all to the same length and trained a small network on them twice. It reads three letters and guesses the next. The first time, the loss counted every square. The second time it skipped the filler.
+Sentences have different lengths too. When there’s a whole web of them to learn from, people lay them end to end, and cut the lot into equal pieces. When each has to stay separate, they pad. We tried it on 1,280 [dinosaur names](/lessons/dinosaurs.txt). A small network learned to guess the next letter, twice. The first time, the loss counted every square, filler and all.
 
 <DataTable
   cols={["The loss counted", "What the screen said", "On real letters only"]}
@@ -129,54 +159,74 @@ Padding looks harmless, since it’s only zeros. To a network a zero is as good 
     ["real letters only", "1.84", "1.84"],
   ]}
   mark={0}
-  caption="Names it never trained on, 1,000 steps, same seed. Lower is better. The 1.52 looks like a big win, and all of the gain is filler."
+  caption="Names it never trained on, after 1,000 steps from the same seed. Lower is better."
+  credit="Paleobiology Database, CC BY 4.0"
 />
 
-After a name has ended, the right answer is another end mark, then another. About a quarter of the squares are like that, and they’re free marks, so the average drops. Meanwhile the real letters get worse. The same mark stands for the start of a name, so three in a row used to mean that one was about to begin. Now they mostly mean that one is over, and the network stops expecting a first letter.
+The 1.52 looks like a big win. But once a name is over, the filler is easy to guess, and that’s a quarter of all the squares. On real letters the network got worse. PyTorch’s `cross_entropy` skips any answer that’s −100 (the setting is `ignore_index`). So fill the short *answers* up with that. Here are two names as lists of letter numbers, and random scores from a network that hasn’t learned anything yet.
 
-The fix is to say which answers don’t count. PyTorch’s loss skips any answer of −100 (the setting is `ignore_index`), so pad the *answers* with that:
-
-```python file=skip.py mark=6-7
+```python file=skip.py mark=6
 import torch
-import torch.nn.functional as F
+from torch.nn.functional import cross_entropy
 from torch.nn.utils.rnn import pad_sequence
 
-answers = [torch.tensor([26, 21]), torch.tensor([20, 8, 1, 14])]
-right = pad_sequence(answers, batch_first=True,
-                     padding_value=-100)
-real = right != -100
+names = [torch.tensor([20, 1, 23, 1]), torch.tensor([13, 5, 9])]
+right = pad_sequence(names, batch_first=True, padding_value=-100)
 print(right)
 
 torch.manual_seed(0)
-scores = torch.randn(2, 4, 27)
-print(F.cross_entropy(scores.flatten(0, 1), right.flatten()))
-print(F.cross_entropy(scores[real], right[real]))
+scores = torch.randn(2, 4, 27)   # 2 names, 4 places, 27 symbols
+print(cross_entropy(scores.flatten(0, 1), right.flatten()))
+
+real = right != -100             # no letter is ever -100
+print(cross_entropy(scores[real], right[real]))
 ```
 
 ```output
-tensor([[  26,   21, -100, -100],
-        [  20,    8,    1,   14]])
-tensor(3.9834)
-tensor(3.9834)
+tensor([[  20,    1,   23,    1],
+        [  13,    5,    9, -100]])
+tensor(3.4871)
+tensor(3.4871)
 ```
 
-`flatten(0, 1)` joins the first two sides, so (2, 4, 27) becomes (8, 27), one row for each answer. The first loss is what you’ll write. The second picks out the six real answers with a mask, and getting the same number proves that only those were counted. Do the same for any other average you take over a padded batch.
+`flatten(0, 1)` joins the first two sides, so (2, 4, 27) becomes (8, 27), a row for each answer. The first loss was given all 8 places, and the second only the 7 real ones. They’re the same, so the filler didn’t count.
 
-## Don’t pay for filler, and don’t cat in a loop
+The filler doesn’t have to go at the end. When a model writes the next word for several sentences at once, people put it on the left, with `padding_side="left"`, so that the last place in every row holds a real word.
 
-Padding costs time as well, because the machine works on filler as hard as on letters. The trick is to put names of about the same length in the same batch, which is called **bucketing**.
+Some networks use `cat` on the inside as well. A network that finds the edges of things in a photo joins what an early layer saw to what a late one worked out, so that every dot has both: where it is, and what it belongs to.
 
-<Bars
-  label="How much of the work is padding"
-  best="low"
-  rows={[
-    { label: "shuffled", value: 26.6 },
-    { label: "sorted by length", value: 0.9 },
-  ]}
-  unit="%"
-  caption="Our 1,280 names in batches of 32. With long documents and short messages in one pile, it’s far worse."
-/>
+## Where it goes wrong
 
-Calling `cat` inside a loop is the other waste. Each call copies everything you’ve collected so far. Put the pieces in a list and join them once at the end. With 8,000 rows that took us 0.07 seconds instead of 0.68, and the gap grows with the list.
+Filler costs time as well, because the machine works as hard on it as on letters. In batches of 32 of our names, 27% of the squares were filler. Sort the names by length first, and it’s 1%. That’s called <Term id="bucketing">bucketing</Term>.
 
-You can now get data into a network and measure how wrong the answers are. You still can’t tell which way to move each parameter to make them better. Nudging them one at a time works, but a network with 3,571 parameters would need the whole sum run again 3,571 times for a single step.
+<Drawing name="bucket" />
+
+The other waste is `cat` in a loop. Every call copies everything you’ve collected so far. Adding 8,000 rows of 64 numbers one at a time took us hundreds of times as long as putting them in a list and calling `cat` once at the end.
+
+You can now build any block you need. So far, though, PyTorch has only stored numbers and added them up, and NumPy can do that. What it does next is the reason people use it: it remembers how each number was made.
+
+## Your turn
+
+<Try>
+You have 52 weeks in a list, each of shape (3, 7). What’s the shape after `torch.stack(weeks)`, after `torch.cat(weeks, dim=1)` and after `torch.cat(weeks)`?
+
+<Answer>
+`stack` adds a side that counts the weeks: **(52, 3, 7)**. With `dim=1` the days add up, 52 × 7: **(3, 364)**. Without `dim` it’s the cities that add up, 52 × 3: **(156, 7)**, which is hardly ever what you want.
+</Answer>
+</Try>
+
+<Try>
+Oslo, Cairo and Lima arrive as three separate lists of seven days, `oslo`, `cairo` and `lima`. Which call gives you the (3, 7) table? What does the other one give you, and why doesn’t `cat` work with `dim=1`?
+
+<Answer>
+**`torch.stack([oslo, cairo, lima])`** gives (3, 7), because each list becomes a row. `torch.cat` gives one list of **21**. With `dim=1` it stops, because the lists only have **one side**, side 0.
+</Answer>
+</Try>
+
+<Try>
+Two diaries, [4, 6] and [3, 5, 1, 7], are padded with zeros into one block. What averages do you get with the filler and without it? How much of the block is filler?
+
+<Answer>
+The first is 10 ÷ 4 = **2.5** with the filler and 10 ÷ 2 = **5** without. The second has no filler, so it’s 16 ÷ 4 = **4** both times. 2 of the 8 squares are filler, **a quarter**.
+</Answer>
+</Try>
