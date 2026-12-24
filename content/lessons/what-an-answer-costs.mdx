@@ -1,0 +1,152 @@
+export const meta = {
+  slug: "what-an-answer-costs",
+  title: "Cost",
+  line: "Working out the price of one conversation, and bringing it down.",
+  picture: "A letter on a pair of scales. The question itself weighs next to nothing. The heavy part is everything that’s sent along with it.",
+  words: ["input-token", "model-routing", "prompt-caching"],
+  seo: "LLM cost: work out what one conversation costs you",
+  description: "One conversation, piece by piece: rules, pages, history, answer. See why the question is the cheapest part, and take 270 dollars a month down to 24.",
+  question: "How do you calculate the cost of an LLM app?",
+  answer:
+    "Count the tokens you send and the tokens it writes, for every call, and multiply each by its price. The whole conversation is sent again with every message, so the history and your instructions cost far more than the question. Then multiply by conversations a month.",
+  learn: [
+    "work out what one conversation costs",
+    "say where most of the money goes",
+    "bring it down in four ways, without guessing",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "butter", title: "One answer", kicker: "1.35 cents" },
+};
+
+**What an answer costs** is easy to work out, and hardly anybody does it before the first bill arrives. Yet somebody is going to ask you, probably in the first meeting.
+
+The surprise is where the money goes. It isn’t the customer’s question, and usually not the answer either. You’ll take one conversation apart, piece by piece, on paper. Then you’ll bring its price down to less than a tenth, with four changes that you can explain to your boss.
+
+<Drawing name="hero" />
+
+## Paid by weight
+
+Imagine that you write to an adviser who’s paid by the weight of the letters. You write one line. But every time you put in your contract, three brochures and a copy of all the letters so far, because they have a terrible memory. You’d soon stop looking at the line.
+
+It’s the same here. You pay for each [token](/learn/ai/tokens), a price for those that you send, the <Term id="input-token">input tokens</Term>, and a higher one for those that the model writes.
+
+## One conversation
+
+A customer of our shop writes four messages, and each time the helper answers. This is what’s sent.
+
+<Drawing name="turns" />
+
+A model [remembers nothing](/learn/ai-engineering/messages-and-roles) between two calls. So with each message go your rules, the help pages and the whole conversation so far. In the end that’s 10,500 tokens, and the customer wrote 160 of them.
+
+Real prices change every few months, so let’s take round ones: 1 dollar for a million tokens that you send, and 5 dollars for a million that it writes.
+
+<Drawing name="bill" />
+
+That’s 1.35 cents. It doesn’t sound like much, and it isn’t, until 20,000 customers a month do it and it’s 270 dollars.
+
+## Four ways down
+
+```python file=cost.py mark=9-13
+# made-up round prices, in dollars for a million tokens
+FRESH, CACHED, WRITTEN = 1.00, 0.10, 5.00
+
+def conversation(rules=800, pages=1500, question=40, answer=150,
+                 turns=4, cache=False):
+    cents, before = 0, 0
+    for turn in range(turns):
+        sent = rules + pages + question + turn * (question + answer)
+        known = 0 if not cache else rules if turn == 0 else before
+        cents += 100 * (known * CACHED + (sent - known) * FRESH
+                        + answer * WRITTEN) / 1_000_000
+        before = sent + answer  # all of this comes back next time
+    return cents
+
+now = conversation()
+ways = {
+    "as it is": now,
+    "with a cache": conversation(cache=True),
+    "one page, not three": conversation(pages=500),
+    "answers half as long": conversation(answer=75),
+    "easy ones to a small model": 0.3 * now + 0.7 * now / 5,
+}
+for name, cents in ways.items():
+    print(f"{name:27} {cents:.2f} cents,",
+          f"{cents / 100 * 20_000:4.0f} dollars a month")
+allof = conversation(pages=500, answer=75, cache=True)
+allof = 0.3 * allof + 0.7 * allof / 5
+print(f"{'all four':27} {allof:.2f} cents,",
+      f"{allof / 100 * 20_000:4.0f} dollars a month")
+```
+
+```output
+as it is                    1.35 cents,  270 dollars a month
+with a cache                0.55 cents,  111 dollars a month
+one page, not three         0.95 cents,  190 dollars a month
+answers half as long        1.16 cents,  231 dollars a month
+easy ones to a small model  0.59 cents,  119 dollars a month
+all four                    0.12 cents,   24 dollars a month
+```
+
+<Drawing name="ways" />
+
+**A cache.** The beginning is the same every time, and most providers let you have text that they’ve just read for about a tenth of the price. For that, what never changes [has to come first](/learn/ai-engineering/prompt-caching). It costs you nothing but some tidying up, so do this one first.
+
+**Send less.** Three help pages go in, and mostly one holds the answer. If [your search is good](/learn/ai-engineering/testing-your-search), send that one.
+
+**Write less.** Ask for two sentences. The customers will be pleased as well.
+
+**A smaller model for easy questions.** Seven in ten people ask about delivery times and returns. This is <Term id="model-routing">model routing</Term>. It’s the only one of the four that can make the answers worse, so measure it before and after.
+
+All together: 24 dollars.
+
+## Is that a lot?
+
+Compare it with what it replaces. If a colleague takes four minutes for a customer’s email and costs 24 dollars an hour, that’s 1.60 dollars. The helper costs a cent.
+
+So don’t begin by saving. Take the best model you can get, make it work, and **then** see how much cheaper it gets before the answers suffer. An answer that’s wrong costs you a customer, and that’s dearer than all the tokens of a year.
+
+## Where AI uses it
+
+Every team that runs something like this keeps a number on the wall: what one *finished* conversation costs, and not what a call costs. If the cheap model needs three attempts, or the customer writes again, it wasn’t cheap.
+
+For your first months, set a **limit** at your provider that you can live with. Then a mistake in a loop costs you 20 dollars and not 2,000.
+
+## Where it goes wrong
+
+[Agents](/learn/ai-engineering/agent-loop) are another league. If one works in twenty steps, it sends everything it has collected twenty times. That’s where bills explode.
+
+Models that think first write a lot that you never see, and you pay for it. Look at the number of tokens written, and not at the length of the answer.
+
+And somebody may use your helper for their homework. A page that anybody can type into needs [a limit for each visitor](/learn/ai-engineering/app-around-a-model).
+
+Prices are the easy part. What do you do when the model itself is switched off?
+
+## Your turn
+
+<Try>
+A helper has 500 tokens of rules and no pages. Each question has 50 tokens and each answer 100. How many tokens are sent in a conversation with three messages?
+
+<Answer>
+First 550. Then 550 + 100 + 50 = 700. Then 850. Together that’s **2,100**, of which the customer wrote 150.
+</Answer>
+</Try>
+
+<Try>
+With our prices, what does it cost if a model reads a contract of 60,000 tokens and answers in 400? And if the same contract is asked about ten times, without a cache?
+
+<Answer>
+60,000 at 1 dollar for a million is 6 cents, and 400 at 5 dollars is 0.2 cents, so **6.2 cents**. Ten times is **62 cents**. With a cache at a tenth, the nine later ones cost only 0.8 cents each, and all ten together about 13.
+</Answer>
+</Try>
+
+<Try>
+Your boss asks: “What will the helper cost us in a year?” You have 6,000 conversations a month. What do you say, and what do you add?
+
+<Answer>
+At 1.35 cents each it’s 81 dollars a month, so **about 1,000 dollars a year**, before any savings. Add that it depends on **how long people talk** and which model you use, that prices usually fall, and that the people who read the answers and improve it will cost far more than the tokens.
+</Answer>
+</Try>

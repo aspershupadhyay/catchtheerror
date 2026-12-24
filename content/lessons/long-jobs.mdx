@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "long-jobs",
+  title: "Long jobs",
+  line: "Getting forty steps done when something always goes wrong in the middle.",
+  picture: "A list of forty boxes. Thirty are ticked, one is half ticked, and the other nine are still empty.",
+  words: ["durable-execution", "idempotent", "idempotency-key"],
+  seo: "Long-running AI agents: save each step, run it twice safely",
+  description: "Forty emails, and the power goes at number 31. Save after each step, carry on where you stopped, and make sure that nobody gets the same email twice.",
+  question: "How do you make a long agent job survive a crash?",
+  answer:
+    "Write down every step as soon as it’s done, somewhere that survives a restart. When the program starts again, it reads the list and carries on after the last tick. And make each step safe to run twice, for example with a key that says “I’ve had this one”, because it may stop between doing and writing down.",
+  learn: [
+    "carry on where a job stopped",
+    "make a step safe to run twice",
+    "see the gap between doing and noting",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "stack", tone: "sky", title: "Step 31", kicker: "and the power goes" },
+};
+
+**A long job** is one where an [agent](/learn/ai-engineering/agent-loop) works for minutes or hours, through dozens of steps. Somewhere on the way something will go wrong. That’s not bad luck, it’s arithmetic.
+
+So the question isn’t how to prevent it, but what’s left afterwards. If the answer is “nothing, start again”, your customers get the same email twice, and you pay for thirty steps twice. You’ll write a job that you can switch off in the middle, on purpose, and that carries on as if nothing had happened.
+
+<Drawing name="hero" />
+
+## Forty steps
+
+Say that each step works 99 times out of 100. That’s a very good step.
+
+<Drawing name="odds" />
+
+With forty in a row, one job in three hits a problem. With a hundred it’s nearly two in three. The model doesn’t answer, the computer restarts for an update, somebody closes the laptop.
+
+## Tick it off, one at a time
+
+You’re handing out forty invitations in the street, with a list of names. You tick each one as soon as it’s in the letterbox. If it starts to rain, you go home, and tomorrow you go on where the ticks end.
+
+Nobody would do the ticks in the evening, from memory. But many programs work like that. They keep everything in their head and write it down at the end.
+
+So write down **every step at once**, in a file or a database, and not in the program’s memory. When it starts, it first reads what’s been done. The name for this is <Term id="durable-execution">durable execution</Term>.
+
+## The gap
+
+There’s one box that the list can’t tell you about.
+
+<Drawing name="gap" />
+
+The email has gone, and the power goes before the tick is made. When the program comes back, it sees no tick and sends the email again. Could you make the tick first, then? In that case the power goes in between, and the email is never sent.
+
+There’s no order without a gap. You can’t get rid of it. You can only make sure that **doing it twice does no harm**.
+
+An action like that is called <Term id="idempotent">idempotent</Term>. “Set the address to 14 Quay Street” is one: do it five times, and the address is the same. “Refund 40 dollars” isn’t.
+
+## Give it a name
+
+For the others there’s a trick. Give each action a name of its own, an <Term id="idempotency-key">idempotency key</Term>, and send it along.
+
+<Drawing name="key" />
+
+Whoever does the work keeps the names and does nothing if one comes twice. Most payment services have this built in. Here’s the whole job, with a power cut at order 1031.
+
+```python file=job.py mark=9-13,20,27-28
+import json
+from pathlib import Path
+
+notes = Path("done.json")
+notes.unlink(missing_ok=True)  # start with an empty list
+post_office = {}  # what really went out
+
+def send(key, text):
+    if key in post_office:
+        return "was sent already"
+    post_office[key] = text
+    return "sent"
+
+def job(orders, power_cut=None):
+    done = json.loads(notes.read_text()) if notes.exists() else []
+    print(f"{len(done)} done, {len(orders) - len(done)} to go")
+    for order in orders:
+        if order in done:
+            continue
+        what = send(f"late-parcel-{order}", "Your parcel is late.")
+        if what != "sent":
+            print(f"  order {order}: {what}")
+        if order == power_cut:
+            print(f"  power cut at order {order}!")
+            return
+        done.append(order)
+        notes.write_text(json.dumps(done))
+    print("  finished,", len(post_office), "emails went out")
+
+orders = list(range(1001, 1041))
+job(orders, power_cut=1031)
+job(orders)
+```
+
+```output
+0 done, 40 to go
+  power cut at order 1031!
+30 done, 10 to go
+  order 1031: was sent already
+  finished, 40 emails went out
+```
+
+The first time it stops after 31 emails, with 30 ticks. The second time it begins at 1031, finds out that this one’s been sent, and does the other nine. Forty emails for forty customers.
+
+A good name says **what** it is, like `late-parcel-1031`. If you put in the time, or something random, it’s new at every try, and the trick doesn’t work any more.
+
+## Where AI uses it
+
+Agents that work through a pile of documents, move a customer’s data or repair a program overnight all need this. For bigger things there are services that do the noting for you, such as Temporal, Inngest or AWS Step Functions, and most agent frameworks can save where they are. The names of your actions you still have to choose yourself.
+
+A saved list is also the best way to see what an agent is doing while it’s at it, and the only way to stop it for an hour and [ask a person](/learn/ai-engineering/asking-a-person-first).
+
+## Where it goes wrong
+
+Saving the whole conversation and calling it done. When the agent starts again and reads 80 messages, it may decide on something different this time. Save the **results** of the steps, and don’t ask it again about what’s been settled.
+
+Two at a time. If you start the job twice by mistake, both read the same list. Put a lock on it, so that the second one sees that somebody’s at work.
+
+And going on for ever. If step 31 fails every time, it mustn’t be tried all night. After three times, put it aside, carry on with 32, and tell somebody.
+
+Which steps shouldn’t it do at all without asking first?
+
+## Your turn
+
+<Try>
+Each step works 98 times out of 100. How often does a job with 40 steps get through without a problem? Roughly, how many problems do you expect in 40 steps?
+
+<Answer>
+0.98 multiplied by itself 40 times is 0.45, so **45 times in 100**. You’d expect 40 × 0.02 = **0.8 problems** per job.
+</Answer>
+</Try>
+
+<Try>
+Which of these can you do twice without harm? (a) Mark order 1024 as sent. (b) Take one lamp out of stock. (c) Send a parcel. (d) Write “14 December” into the date of delivery.
+
+<Answer>
+**(a) and (d)**, because the second time changes nothing. (b) and (c) need a name: “take one lamp out of stock **for order 1024**”.
+</Answer>
+</Try>
+
+<Try>
+In `job.py`, move the line with `send` below the two lines that write the tick, so that it notes first and sends afterwards. Leave the power cut between the two. How many emails go out in the end?
+
+<Answer>
+**39**. Order 1031 is ticked and never sent, and nobody will ever notice, apart from the customer. That’s worse than sending something twice, so do it first and tick it afterwards.
+</Answer>
+</Try>

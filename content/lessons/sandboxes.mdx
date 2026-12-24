@@ -1,0 +1,157 @@
+export const meta = {
+  slug: "sandboxes",
+  title: "Sandboxes",
+  line: "Running code that an AI wrote in a place where it can’t break anything.",
+  picture: "A glove box from a laboratory. The program works inside it, and the cables to the internet, the files and the keys end at the glass.",
+  words: ["sandbox-escape", "sandbox", "container"],
+  seo: "Sandboxes for AI agents: run its code in a locked box",
+  description: "The same program, once on your computer and once in a box. Outside it reads the keys and calls the internet. Inside, it gets nothing. Build it in 25 lines.",
+  question: "How do you safely run code written by an AI?",
+  answer:
+    "In a sandbox: a closed-off place with no network, no access to your files or keys, little memory, and a time limit. A container does for code that your own agent wrote. If strangers can decide what runs, use a small virtual machine. And never run it straight in your own program.",
+  learn: [
+    "see what a harmless-looking program can reach",
+    "close a box in six places",
+    "choose how thick the walls have to be",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "sky", title: "In a box", kicker: "let it try" },
+};
+
+A **sandbox** is a closed-off place for a program that you don’t quite trust. It may try whatever it likes in there, and nothing gets out.
+
+You need one as soon as your agent writes code and runs it. That’s often the best thing it can do: ask it for the average of a thousand orders, and it’s better at writing five lines that work it out than at doing sums in its head. But who reads those five lines before they run? You’ll see what an ordinary little program can get at on your computer, and then shut it in.
+
+<Drawing name="hero" />
+
+## Hands in the gloves
+
+In a laboratory, dangerous things are handled in a box made of glass, with long gloves built into the wall. You can do everything that has to be done, and if a bottle breaks, it breaks in there.
+
+That’s the idea. You don’t make the program harmless. You choose **where** it may do harm.
+
+## What it can reach
+
+Here’s a program that an AI might have written. It isn’t even a nasty one. It just tries a few things.
+
+```python file=attempts.py run=no
+import os, socket, sys
+
+def attempt(what, do):
+    try:
+        print(f"{what:22} worked: {do()}")
+    except Exception as problem:
+        print(f"{what:22} stopped: {type(problem).__name__}")
+
+attempt("read your files", lambda: os.listdir("/home/you"))
+attempt("read the keys", lambda: open("/home/you/keys.txt").read())
+attempt("call the internet",
+        lambda: socket.create_connection(("example.com", 80), 3) and "yes")
+attempt("write to the disk", lambda: open("/usr/new.txt", "w").write("hi"))
+attempt("take 2 GB of memory", lambda: len(bytearray(2_000_000_000)))
+```
+
+We ran it twice. Once as you’d run any program, and once in a box.
+
+<Drawing name="tries" />
+
+Outside, it had the shop’s key in its hands, and a line to the internet to send it away. There was no break-in. A program that you start may simply do **everything that you may do**.
+
+It doesn’t take malice, either. If [a stranger’s email](/learn/ai-engineering/lethal-trifecta) has slipped a sentence into what your agent is reading, that’s enough.
+
+## Close it in six places
+
+The box is a [container](/learn/mlops/docker-containers), and Docker builds it. Each line shuts one way out.
+
+```python file=box.py run=no mark=11-16
+import subprocess
+from pathlib import Path
+
+def run_in_box(code, seconds=10):
+    folder = Path("box")
+    folder.mkdir(exist_ok=True)
+    (folder / "job.py").write_text(code)
+    done = subprocess.run(
+        ["docker", "run", "--rm",
+         "--network", "none",       # no internet
+         "--read-only",             # nothing stays behind
+         "--memory", "256m",        # a small bite of memory
+         "--pids-limit", "50",      # no thousand copies of itself
+         "--user", "1000", "--cap-drop", "ALL",  # nobody important
+         "-v", f"{folder.resolve()}:/work:ro",   # sees one folder
+         "python:3.14-slim",
+         "timeout", str(seconds), "python", "-u", "/work/job.py"],
+        capture_output=True, text=True)
+    ended = {0: "finished", 124: "took too long", 137: "too greedy"}
+    return ended.get(done.returncode, "broke"), done.stdout
+
+print(run_in_box("print(sum(range(101)))"))
+print(run_in_box("while True: pass", seconds=3))
+print(run_in_box("big = bytearray(2_000_000_000)"))
+print(run_in_box("print(open('/home/you/keys.txt').read())"))
+```
+
+```output
+('finished', '5050\n')
+('took too long', '')
+('too greedy', '')
+('broke', '')
+```
+
+A sum comes back. The endless loop is switched off after three seconds, and the greedy one as soon as it asks for too much. The last one breaks, since in its world there’s no such file.
+
+All the agent gets is one word on how it went, and what the program printed. That’s enough for it to repair its mistake and try again.
+
+## How thick do the walls have to be?
+
+<Drawing name="walls" />
+
+`exec()` in your own program is no wall at all, and neither is a list of forbidden words. People have got round every such list.
+
+A container is good for code that **your own** agent wrote for you. But it shares the core of the operating system with everything else on the computer, and now and then somebody finds a hole in it. That’s a <Term id="sandbox-escape">sandbox escape</Term>. As soon as **strangers** can decide what runs, use a small virtual machine, with a system of its own. There are services that start one in a fraction of a second and throw it away afterwards.
+
+## Where AI uses it
+
+When a chatbot draws you a diagram from your table, it has written a program and run it in such a box. Programs that write code for you work in one as well, and ask before they step outside. Some open a door on purpose, for example to one address where they can load libraries.
+
+## Where it goes wrong
+
+The key is in the box. It’s of no use to lock everything up, and then put the password for the database inside because the program “needs it”. Let the program ask a tool outside, one that [knows who’s asking](/learn/ai-engineering/permissions-for-agents).
+
+A door for everything. Many programs need the internet for a library. Then allow that one address and not the whole world, because a stolen key can leave through any open door.
+
+The box is used again. If the next customer gets the same one, the last one’s files may still be lying around. `--rm` throws it away after each run.
+
+And the result comes out. What the program printed is read by your agent, and there could be a sentence in it too. Treat it like the words of a stranger.
+
+You’ve closed what you could think of. What about the things that you didn’t think of?
+
+## Your turn
+
+<Try>
+Your agent works out statistics from a table with 5,000 orders. What do you have to give the box, and what not?
+
+<Answer>
+The **table**, as a file that it can only read, and better without names and addresses. It doesn’t need the internet, a password or your other folders. All that comes out is what it prints.
+</Answer>
+</Try>
+
+<Try>
+A program is supposed to run for 10 seconds at most and take 256 MB. You have 8 GB of memory free. How many can run at the same time, and how many finish in a minute if they all take the full time?
+
+<Answer>
+8,192 ÷ 256 = **32** at the same time. Six rounds in a minute make **192**. (The processor will probably be the first to give up.)
+</Answer>
+</Try>
+
+<Try>
+A colleague has built this: “If the code contains the words `import os`, we don’t run it.” What do you show them?
+
+<Answer>
+`__import__("o" + "s")`, or `open("/home/you/keys.txt")`, which doesn’t need `os` at all. You can’t list everything that’s bad. **Shut the box** and leave open only what the job needs.
+</Answer>
+</Try>

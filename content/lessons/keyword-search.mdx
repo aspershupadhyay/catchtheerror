@@ -1,0 +1,166 @@
+export const meta = {
+  slug: "keyword-search",
+  title: "Keyword search",
+  line: "Finding the right page by its words, with the rare ones counting the most.",
+  picture: "A question with most of its words in grey. Only “E14” and “dimmer” are in colour, and they lead to one page out of thirteen.",
+  words: ["bm25", "stop-word", "keyword-search"],
+  seo: "Keyword search and BM25 explained, and built in Python",
+  description: "Build a search over a shop’s help pages in thirty lines. See why rare words count most, why the tenth mention hardly matters, and where words alone go wrong.",
+  question: "How does BM25 keyword search work?",
+  answer:
+    "It adds up a score for each word of the question that a page contains. A rare word counts far more than a common one, every further mention adds less than the last, and long pages get no bonus for being long. It’s fast, needs no AI, and is hard to beat for names, codes and numbers.",
+  learn: [
+    "score a page by hand",
+    "build a search in thirty lines",
+    "know which questions it’ll never answer",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "butter", title: "By its words", kicker: "search, the old way" },
+};
+
+**Keyword search** finds pages by the words they share with a question. It’s fifty years old, needs no AI at all, and it’s still the first thing to try when a model has to answer from your files.
+
+That’s the job of this part. Our shop, *Lamp & Wool*, has thirteen help pages, and the model hasn’t read any of them. You can’t send all of them along with every question, at least not when there are three thousand. So something has to pick the right ones first. You’ll build it in thirty lines, and by the end you’ll know exactly what it can’t do.
+
+<Drawing name="hero" />
+
+## Like the index of a book
+
+You want to know whether a bulb works with a dimmer, and you’ve got a thick book in front of you. You don’t look up “does” or “with”. You go to the index at the back and look for *dimmer*.
+
+You’ve just done two clever things. You left out the words that are everywhere, and you went for the rarest one. The usual formula for this is called <Term id="bm25">BM25</Term>, and it rests on three ideas.
+
+## Rare words are worth more
+
+Count on how many pages a word appears.
+
+<Drawing name="rare" />
+
+*The* is on 12 of our 13 pages, so it tells you next to nothing. *Dimmer* is on a single one. If you see it, you’re there. (If you’ve met [TF-IDF](/learn/nlp/words-that-matter), it’s the same idea.)
+
+You don’t need a list of <Term id="stop-word">stop words</Term> to leave out. They take care of themselves, because their scores are so small.
+
+## The tenth mention hardly counts
+
+A page that says *wool* twice is probably more about wool than one that says it once. But ten times as much, if it says it ten times?
+
+<Drawing name="more" />
+
+Each further mention adds less, and it never gets above 2.2. The third idea is about length. A long page has more words, so it has more hits by accident. A page that’s longer than average gets a little less for each.
+
+Multiply what the word is worth by what its mentions add, and sum it up over all the words in the question. That’s the whole formula.
+
+## Build it
+
+Download [the shop](/lessons/shop.zip) and unpack it next to your file, if you haven’t yet. The program reads all the help pages, counts, and gives you the best three.
+
+```python file=search.py mark=18-20,27-28
+import re
+from collections import Counter
+from math import log
+from pathlib import Path
+
+pages = {path.stem: path.read_text(encoding="utf8")
+         for path in sorted(Path("shop/help").glob("*.md"))}
+
+def words(text):
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+counts = {name: Counter(words(text)) for name, text in pages.items()}
+length = {name: sum(c.values()) for name, c in counts.items()}
+average = sum(length.values()) / len(pages)
+
+def rare(word):  # few pages have it: worth a lot
+    having = sum(word in c for c in counts.values())
+    return log(1 + (len(pages) - having + 0.5) / (having + 0.5))
+
+def keyword_search(question, k=3):
+    scores = Counter()
+    for name, c in counts.items():
+        for word in words(question):
+            often, size = c[word], length[name] / average
+            scores[name] += rare(word) * often * 2.2 / (
+                often + 1.2 * (0.25 + 0.75 * size))
+    return [(name, round(score, 1))
+            for name, score in scores.most_common(k) if score > 0]
+```
+
+Save it as `search.py`, and then try it in a second file.
+
+```python file=try_search.py after=search.py
+from search import keyword_search
+
+for question in ["Does the E14 bulb work with a dimmer?",
+                 "I lost my gift card",
+                 "my jumper went tiny",
+                 "Is the shop open at Christmas?"]:
+    print(question)
+    print("  ", keyword_search(question))
+```
+
+```output
+Does the E14 bulb work with a dimmer?
+   [('bulbs', 11.0), ('pilling', 3.7), ('broken', 1.4)]
+I lost my gift card
+   [('gift-cards', 6.6), ('returns', 2.7)]
+my jumper went tiny
+   [('washing-cotton', 1.7), ('pilling', 1.4), ('washing-wool', 1.2)]
+Is the shop open at Christmas?
+   [('washing-cotton', 1.9), ('returns-2024', 1.6), ('pilling', 1.5)]
+```
+
+The first number is far ahead of the second one for the bulb. That’s a good sign: it’s sure. For the jumper all three are small and close together, which means that it has no idea.
+
+## What it can’t know
+
+<Drawing name="fail" />
+
+The page about washing wool says that hot water makes it *shrink*. The customer says *tiny*. For us that’s the same, and for a program that compares letters it’s two different words. The opening hours say “closed from 24 December to 1 January”, and never mention Christmas.
+
+You could add lists of words that mean the same. People did that for years, and the lists never ended.
+
+## Where AI uses it
+
+Nearly every serious search has this inside, also the ones that call themselves AI search. Programs like Elasticsearch, OpenSearch and SQLite have it built in, so you’ll seldom write it yourself.
+
+It’s at its best where the words are exact: order numbers, product names, error messages, the names of people and laws. Search by meaning, which comes next, is surprisingly bad at just those.
+
+## Where it goes wrong
+
+*Jumper* and *jumpers* are two words to it, and so are *Colour* and *color*. Many programs cut off the endings, which helps in English and hurts in languages where words are built differently. Chinese and Japanese don’t even have spaces between the words, so `words()` would need [another way to cut](/learn/ai/tokens).
+
+A spelling mistake is a miss. And if you ask a long, friendly question, the small words add up: “hello, could you please tell me whether …” brings in a little from every page.
+
+So look at the **scores**, and not just at the order. There’s always a first place, even if nothing fits.
+
+How do you find a page that doesn’t have a single word in common with the question?
+
+## Your turn
+
+<Try>
+There are 13 pages. *Repair* is on 2 of them and *lamp* on 6. Which word is worth more, and why does a question with both still need both?
+
+<Answer>
+***Repair*** is worth more, because it’s rarer. *Lamp* still helps to choose between the 2 pages that have *repair* in them: one may be about lamps and the other about jumpers.
+</Answer>
+</Try>
+
+<Try>
+Ask your search “How long do I have to return something?”. Which page comes first, and why isn’t it the page about returns?
+
+<Answer>
+`broken` comes first. The title of the right page says *Returns*, with an *s*, and *return* isn’t on any page at all. So small words like *have*, *to* and *you* decide. If you ask for “returns”, it works.
+</Answer>
+</Try>
+
+<Try>
+A colleague wants to replace this search by “something with AI”, because it doesn’t find anything for “tiny”. Customers mostly type in order numbers and names of products. What do you suggest?
+
+<Answer>
+**Keep it**, and put the other one **next to it**. For “L07” or “order 1031” the old search is better. How to make one list out of two is [a lesson of its own](/learn/ai-engineering/hybrid-search). And count first how often customers ask in words that the pages don’t have.
+</Answer>
+</Try>

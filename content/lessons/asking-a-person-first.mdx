@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "asking-a-person-first",
+  title: "Human in the loop",
+  line: "A person says yes before an agent does something that can’t be undone.",
+  picture: "A gate on a road. Small things drive straight through, and a big parcel has to stop until a person opens it.",
+  words: ["guardrail", "approval-fatigue", "human-in-the-loop"],
+  seo: "Human in the loop: when an AI agent should ask first",
+  description: "Three rules decide what an agent may do alone. Write them in code, choose a limit from real orders, and ask in a way that people read before they click yes.",
+  question: "When should an AI agent ask a person first?",
+  answer:
+    "When something can’t be undone, when it goes to somebody outside, or when it costs more than you’d let a new colleague spend. The rule belongs in the program and not in the instructions. And ask rarely: if people have to approve everything, they soon click yes without reading.",
+  learn: [
+    "write the rule in code, not in the prompt",
+    "choose a limit by counting",
+    "ask so that somebody can say no",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "route", tone: "rose", title: "May I?", kicker: "human in the loop" },
+};
+
+**Human in the loop** means that a person has to say yes before a program does something that matters. It’s the simplest protection there is, and it’s easily ruined, by asking too often.
+
+An [agent](/learn/ai-engineering/agent-loop) that has to ask about everything is no help. One that never asks will, one day, refund the wrong person or answer a newspaper in your name. You’ll write a rule that tells the two apart, choose a limit by counting real orders, and learn how to ask a question to which somebody might actually say no.
+
+<Drawing name="hero" />
+
+## What may a new colleague do?
+
+Think of somebody’s first week in the shop. They may look up orders, answer questions about delivery and send somebody a label. You’d want to know before they refund 139 euros, write to a journalist or delete an account.
+
+You don’t need a new rule for the agent. It’s this one.
+
+<Drawing name="rules" />
+
+## Put the rule into the program
+
+You could write it into the instructions: “Always ask before you refund more than 50 euros.” Mostly it’ll do that. But a model that’s been talked into something, by [an angry customer or a clever email](/learn/ai-engineering/lethal-trifecta), will find a reason why this case is different.
+
+A line of code can’t be talked into anything. So the check stands **between** the agent and the tool. Such a check is called a <Term id="guardrail">guardrail</Term>.
+
+```python file=ask_first.py mark=5-10
+import csv
+
+def why_ask(action):
+    """the reason to ask a person first, or nothing"""
+    if action["do"] == "refund" and action["amount"] > 50:
+        return "it's more than 50 euros"
+    if action["do"] == "email" and action["to"] != action["customer"]:
+        return "it goes to somebody else"
+    if action["do"] in ("delete", "cancel"):
+        return "it can't be undone"
+
+ada, zoe = "ada@example.com", "zoe@example.com"
+for action in [
+    dict(do="find_order", customer=ada),
+    dict(do="refund", amount=24, customer=ada),
+    dict(do="refund", amount=139, customer=ada),
+    dict(do="email", to=zoe, customer=zoe),
+    dict(do="email", to="press@example.org", customer=zoe),
+    dict(do="delete", what="account", customer=zoe),
+]:
+    reason = why_ask(action)
+    print(f"{action['do']:11}", f"ask: {reason}" if reason else "go ahead")
+
+totals = [float(row["total"]) for row in
+          csv.DictReader(open("shop/orders.csv", encoding="utf8"))]
+print()
+for limit in 0, 50, 100, 200:
+    asked = [t for t in totals if t > limit]
+    print(f"over {limit:3}: {len(asked):2} of 40 orders,",
+          f"{sum(asked) / sum(totals):4.0%} of the money")
+```
+
+```output
+find_order  go ahead
+refund      go ahead
+refund      ask: it's more than 50 euros
+email       go ahead
+email       ask: it goes to somebody else
+delete      ask: it can't be undone
+
+over   0: 40 of 40 orders, 100% of the money
+over  50: 35 of 40 orders,  97% of the money
+over 100: 19 of 40 orders,  64% of the money
+over 200:  1 of 40 orders,   7% of the money
+```
+
+If there’s a reason, the program doesn’t carry it out. It writes the request down, tells the agent “somebody’s looking at it”, and goes on with something else. The answer may come in an hour. For that it has to be able to [stop and carry on](/learn/ai-engineering/long-jobs).
+
+## Where do you put the gate?
+
+The lower half of the output helps you with that.
+
+<Drawing name="limit" />
+
+With a limit of 50, a person sees 35 of 40 cases. That’s hardly less than all of them. With 100 it’s half the questions, and they still cover two thirds of the money.
+
+It’s tempting to choose the lower one, to be on the safe side. But look at what happens to the person. After the thirtieth harmless question they click yes before they’ve read it, and that’s called <Term id="approval-fatigue">approval fatigue</Term>. Then the gate is open, and everybody believes that it’s shut. **Fewer questions are safer**, if they’re the right ones.
+
+## Ask so that somebody can say no
+
+<Drawing name="ask" />
+
+The first one can only be answered with yes, since there’s nothing in it to think about. A good question says who, what and how much. It says what **speaks against it**. And it has a third way out, because the best answer is often neither yes nor no.
+
+Let the program write in the facts, from the order itself. If the agent sums up its own request, it’ll make it sound reasonable.
+
+## Where AI uses it
+
+Programs that write code ask before they delete files or install something. Assistants ask before they send an email or buy a ticket. In hospitals and banks a person often has to sign by law, and the European rules for risky uses of AI ask for people who understand what they’re signing.
+
+Many start out with a person who approves everything, for a few weeks. Those answers are precious. Wherever people said yes 200 times out of 200, you can open the gate.
+
+## Where it goes wrong
+
+Nobody’s there. It’s Saturday, the question waits, and so does the customer. Decide what happens after a day: usually **no**, and a message.
+
+The gate is round the wrong place. It asks before a refund of 60 and lets the agent change the address for a parcel worth 200. Go through **all** its tools with the three rules, and not just the ones with money.
+
+Splitting. Three refunds of 40 are 120. Count per customer and day.
+
+And don’t use a person as a lightning conductor. If somebody has eight seconds for each case, they’re not in the loop. They’re there to be blamed.
+
+Now it has tools, limits and somebody to ask. How do you find out whether it does its job?
+
+## Your turn
+
+<Try>
+Which of these should our agent ask about? (a) Tell a customer the status of their own order. (b) Give a voucher of 10 euros. (c) Tell the post office to destroy a lost parcel. (d) Answer a question from a customer’s lawyer.
+
+<Answer>
+**(c)**, because it can’t be undone, and **(d)**, because it goes outside and may have consequences. (a) and (b) it can do alone, with a limit on how many vouchers there are in a day.
+</Answer>
+</Try>
+
+<Try>
+A person needs two minutes for a good look at a request. How many hours a day does it take if the agent handles 300 refunds and asks about 35 of every 40? And if it asks about 19 of every 40?
+
+<Answer>
+300 × 35 ÷ 40 = 262 requests, which is almost **9 hours**. With 19 it’s 142 requests, a little under **5 hours**. In the first case nobody will be looking properly after lunch.
+</Answer>
+</Try>
+
+<Try>
+Your agent wants to cancel an order. Write the question that a colleague gets on their phone, in four lines at most.
+
+<Answer>
+For example: “Cancel order 1040 for Zoe Moreau, 97 euros? She asked for a **new address** and not for a cancellation. The parcel leaves on Monday. Yes, no, or change the address.” Read it once more: could somebody say no to it without looking anything up?
+</Answer>
+</Try>
