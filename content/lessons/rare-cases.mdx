@@ -1,0 +1,188 @@
+export const meta = {
+  slug: "rare-cases",
+  title: "Class imbalance",
+  line: "What changes when the thing you’re looking for turns up once in a hundred or a thousand times.",
+  picture: "Messages with a phone number in them, as strips. As they are, 8 are spam and 99 good. Count each spam 99 times, or keep 1 good one in 99, and it’s 89% spam.",
+  words: ["class-imbalance", "base-rate", "threshold", "undersampling", "calibrated", "oversampling", "smote"],
+  seo: "Class imbalance: thresholds, class weights and SMOTE",
+  description: "99% right and useless. What class weights, undersampling and SMOTE really do, why moving the threshold is often enough, and how to put the chances right.",
+  question: "How do you handle imbalanced data?",
+  answer:
+    "Don’t judge by accuracy. Train on the data as it is and move the threshold first, because class weights and undersampling mostly do the same and spoil the chances. If you change the mix, divide the odds back. Split before you copy or make up rare cases, and test on the real mix. More real rare cases help most.",
+  learn: [
+    "say why a model with 99% accuracy can be useless",
+    "move the threshold, and put chances right after changing the mix",
+    "avoid the mistakes people make with copied and made-up cases",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "lilac", title: "One in a hundred", kicker: "class imbalance" },
+};
+
+**Class imbalance** means that one kind of thing is far rarer than the other. One payment in a thousand is stolen, or one jar in five hundred is cracked, and the rare kind is the one you’re after.
+
+It makes models look brilliant and be useless. There’s a whole box of tricks for it, and quite often you need none of them, only a different threshold.
+
+## 99% right and no use at all
+
+Here are 1,000 messages, and 10 of them are spam. (We’ve made up these numbers.) A filter that lets everything through is right 990 times, so its accuracy is 99%. [It never finds a thing](/learn/machine-learning/confusion-matrix). So with <Term id="class-imbalance">class imbalance</Term>, look at [precision and recall](/learn/machine-learning/precision-and-recall), and forget accuracy.
+
+A model trained on these messages often ends up doing just that, and people say that it has ignored the rare kind. Let’s see if that’s true.
+
+## It knows more than it says
+
+Take a filter that only looks for a phone number. 8 of the 10 spam have one, and so do 99 of the 990 good messages.
+
+<Drawing name="table" />
+
+It has learned something useful. Without looking, the chance of spam is 1%, the <Term id="base-rate">base rate</Term>. With a phone number it’s 7.5%, and without one it’s 0.2%. But 7.5% isn’t over 50%, so the answer comes out as “good” every time.
+
+<Drawing name="ruler" />
+
+Nothing is wrong with the filter. The <Term id="threshold">threshold</Term> is in the wrong place. Put it at 5%, and the filter flags the 107 messages with a number and catches 8 spam out of 10. Whether that’s worth 99 false alarms [depends on what each mistake costs](/learn/machine-learning/picking-a-threshold).
+
+## Two ways to tip the scales
+
+People often change the training pile instead. You can let every spam count 99 times, as if there were as many as good messages. In scikit-learn that’s `class_weight="balanced"`. Or you can keep all the spam and only 1 good message in every 99, which is called <Term id="undersampling">undersampling</Term>.
+
+<Drawing name="hero" />
+
+Either way, a message with a phone number is now 89% spam to the filter, and it gets flagged at 50%. Those are the same 107 messages as before, with the same 8 spam and the same 99 false alarms. You’ve moved the threshold by another road.
+
+And something has been lost. The 89% isn’t true. In real life it’s 7.5%, so the filter is no longer <Term id="calibrated">calibrated</Term>. If somebody multiplies that number by a price, they’ll get it badly wrong.
+
+## Putting the chance right
+
+You can undo it, with [odds](/learn/machine-learning/logistic-regression).
+
+<Drawing name="undo" />
+
+<Formula
+  tex="\text{true odds} = \frac{\class{k1}{\text{odds it says}}}{\class{k2}{\text{times you tipped the scales}}} = \frac{8}{99}"
+  keys={["89% is 8 spam to 1 good message.", "Each spam counted 99 times, or 1 good message in 99 was kept."]}
+/>
+
+It works backwards too. A threshold of 50% on the tipped filter is odds of 1 to 1, so on the untouched one it’s 1 to 99, or 1%.
+
+## The same thing on real messages
+
+[The real messages](/lessons/messages.csv) are 12.6% spam. To make it rare, we keep only 34 of the spam in the training pile, so that it’s 1 message in 100. The test pile keeps all of its 163 spam and 1,130 good messages, and we count what’s caught and what’s lost.
+
+```python file=rare.py mark=20-24
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+
+messages = pd.read_csv("messages.csv")
+train, test = train_test_split(messages, test_size=0.25,
+    random_state=0, stratify=messages.spam)
+good = train[train.spam == 0]
+spam = train[train.spam == 1].sample(34, random_state=0)
+rare = pd.concat([good, spam])
+even = pd.concat([good.sample(34, random_state=0), spam])
+
+columns = ["letters", "digits"]
+def report(name, pile, cut, **settings):
+    model = LogisticRegression(**settings)
+    model.fit(pile[columns], pile.spam)
+    chance = model.predict_proba(test[columns])[:, 1]
+    n = pd.Series(chance > cut).groupby(test.spam.values).sum()
+    print(f"{name}: caught {n[1]}, lost {n[0]}")
+report("as they are, 50%", rare, 0.5)
+report("as they are, 1%", rare, 0.01)
+report("spam counts more, 50%", rare, 0.5,
+       class_weight="balanced")
+report("fewer good ones, 50%", even, 0.5)
+```
+
+```output
+as they are, 50%: caught 102, lost 0
+as they are, 1%: caught 142, lost 24
+spam counts more, 50%: caught 146, lost 31
+fewer good ones, 50%: caught 145, lost 38
+```
+
+At 50% the untouched filter loses nothing and misses more than a third of the spam. At 1% it does nearly the same as the one with weights. Draw all their thresholds as [ROC curves](/learn/machine-learning/roc-curves), and you see why.
+
+<Drawing name="curves" />
+
+The first two run along nearly the same line. The weights didn’t make the filter any better at telling spam from good messages, and only took it to another place on the line. The third runs a little lower, because it learned from 68 messages and not from 3,422. Undersampling makes sense when you have millions of common cases and training takes days. Then keep, say, 20 for each rare one, and put the chances right afterwards.
+
+(It came out the same over 30 draws of the 34 spam. Trees can change more when you add weights, so compare the curves, and not the answers at 50%.)
+
+## Making up more spam
+
+If spam is rare, why not make some? Copying the ones you have, or inventing new ones, is called <Term id="oversampling">oversampling</Term>. The best-known way is <Term id="smote">SMOTE</Term>. It takes a real spam and another one that’s near it, and puts a new one on the line between them.
+
+<Drawing name="between" />
+
+It can help a little when the columns are measurements, but it can’t know more than the 34 spam it started from. With yes-or-no columns it makes nonsense, because no message has half the word “prize” in it. (Its cousins `SMOTENC` and `SMOTEN` copy what most of the neighbours have.) And the chances are off, just as with weights.
+
+The dangerous part is the order. We copied the 34 spam a hundred times, cut the pile into five folds, and scored [a random forest](/learn/machine-learning/random-forests). Then we did it properly, with the copying inside each turn, and once more with no copies. These are averages over ten draws of 34 spam.
+
+<Drawing name="copies" />
+
+If you copy first, every hidden spam has a copy of itself in the training pile. That’s [a leak](/learn/machine-learning/data-leakage). **Split first, and only ever touch the training part.** Done properly, the copies caught hardly any more spam, and lost four times as many good messages.
+
+A pile like that fools you in a second way, leak or no leak, because half of it is spam now. On such a mix, even the honest filter would be right in 99 of 100 alarms. On the real mix it’s 45.
+
+## What does help
+
+More real spam helps, and so do better columns. Here’s how much spam gets caught when you allow 1 good message in 100 to be lost.
+
+<LineChart
+  label="Spam caught, with more and more spam to learn from"
+  series={[
+    { name: "letters, digits and the words", data: [[5, 73.6], [10, 80.2], [20, 89.1], [34, 91.1], [50, 93.9], [100, 94.6], [200, 95.2], [490, 95.7]] },
+    { name: "letters and digits only", data: [[5, 84.8], [10, 85], [20, 85.3], [34, 84.7], [50, 84.4], [100, 84], [200, 82.3], [490, 84]] },
+  ]}
+  x="spam in the training pile, next to 3,388 good messages"
+  y="caught, %"
+  from={60}
+  to={100}
+  caption="Averages over 10 draws, except the last point, which is all the spam there is. Scored on the 1,293 messages we held back."
+  credit="T. Almeida and J. Hidalgo, UCI, CC BY 4.0"
+/>
+
+With two columns there’s little to learn, and five spam are enough for it. With [the words](/learn/machine-learning/naive-bayes) as well, each new batch of spam pays off, and the first few dozen pay best. So before you invent spam, ask if somebody can find you fifty more.
+
+## Where AI uses it
+
+A program that finds things in photos looks at thousands of spots with nothing in them for every one with a dog. Some of these programs train with *focal loss*, which turns down the easy cases that the model already gets right.
+
+## Where it goes wrong
+
+Don’t balance the test pile either. On 10 spam and 10 good messages, our phone number filter would flag 8 spam and 1 good one, a precision of 89%. In real life it’s 7.5%. Test on the mix you’ll meet, or work the precision out for it.
+
+And count the rare cases in your test pile. If there are 10, one more or less moves the recall by 10 points, so you can’t tell two filters apart.
+
+Your filter now flags 107 messages. What do you tell somebody who wants to know why theirs is one of them?
+
+## Your turn
+
+<Try>
+Of 10,000 payments, 20 are stolen. One detector never raises an alarm. Another raises 200, and 15 of those are right. Work out the accuracy and the recall of both, and say which you’d use.
+
+<Answer>
+The first is right 9,980 times, **99.8%**, with a recall of **0**. The second makes 185 false alarms and misses 5, so it’s right 9,810 times, **98.1%**, and its recall is 15 ÷ 20 = **75%**. Use **the second**, unless you really can’t check 200 payments.
+</Answer>
+</Try>
+
+<Try>
+A model was trained with every stolen payment counted 50 times. It says 80% for one payment. What’s the real chance that it’s stolen?
+
+<Answer>
+80% is odds of 4 to 1. Divide by 50, and it’s 4 to 50. The chance is 4 ÷ 54 = **7.4%**.
+</Answer>
+</Try>
+
+<Try>
+A factory has photos of 20,000 jars, and 20 of them are cracked. A colleague copies the cracked ones 1,000 times, splits at random and gets 99.9% right. Name two things that are wrong, and say what you’d do.
+
+<Answer>
+**Copies of the same jar are in both piles**, so it’s tested on jars it knows. And **half the test pile is cracked**, which no factory has. Split first, keep the test pile as it is, train on the jars as they are and choose a threshold. With about 5 cracked jars in the test pile, you can’t say much about recall, so **photograph more cracked jars**.
+</Answer>
+</Try>

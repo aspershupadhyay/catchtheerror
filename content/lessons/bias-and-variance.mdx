@@ -1,0 +1,159 @@
+export const meta = {
+  slug: "bias-and-variance",
+  title: "Bias and variance",
+  line: "Two ways to be wrong, the same way every time or another way every time.",
+  picture: "Twenty straight lines and twenty bendy curves, each fitted to another thirty days. The lines agree and all miss the hot days. The curves are all over the place.",
+  words: ["model-bias", "variance", "noise", "learning-curve", "double-descent"],
+  seo: "Bias and variance trade-off explained with real data",
+  description: "Train the same model on 50 helpings of days. Stiff ones are wrong the same way every time, bendy ones wrong a new way every time. Learn which cure helps which.",
+  question: "What is the bias and variance trade-off?",
+  answer:
+    "Bias is what a model gets wrong the same way whatever examples it’s trained on. Variance is how much its answers change when the examples change. A stiffer model has more bias, a bendier one more variance, and you want the lowest total. More data brings variance down, and leaves the bias of a stiff model where it was.",
+  learn: [
+    "work out bias and variance from a few guesses",
+    "read a learning curve and say if more data would help",
+    "pick a cure that fits the fault",
+  ],
+  template: "idea",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "rings", tone: "sky", title: "Two ways to be wrong", kicker: "bias and variance" },
+};
+
+**Bias** is being wrong in the same way every time. **Variance** is giving a different answer every time. A model that disappoints you has too much of one or the other, and they usually need opposite cures.
+
+If you know which one you’ve got, you won’t spend a month collecting data that can’t help.
+
+## Four helpings and one question
+
+On a certain kind of day your bike stand hires out 40 bikes on average. You don’t know that, so you want a model to work it out. Pick ten days from your notebook at random, train a model on them, and ask it. Then pick ten again, train the same model from the start, and ask again. Do this four times with a stiff model and four times with a bendy one. (We’ve made up the numbers.)
+
+<Drawing name="four" />
+
+The stiff model is out by −10, −8, −10 and −8. The bendy one is out by +10, −8, −10 and +8. The sizes are the same, so [the mean squared error](/learn/machine-learning/squared-error) is 82 for both.
+
+The stiff model always says too little. Its guesses average 31, which is 9 below the truth, and that distance is its <Term id="model-bias">bias</Term>. The bendy model’s guesses average 40, exactly right. Any one of them may be far out, though, depending on which ten days it happened to get. How far its guesses scatter round that average is its <Term id="variance">variance</Term>.
+
+## They add up
+
+[Variance](/learn/maths/spread) is an average of squares, so square the bias as well. For the stiff model that’s 9² = 81, and its guesses are 1 away from their average of 31, so the variance is 1. For the bendy one the bias is 0 and the variance is 82.
+
+<Drawing name="squares" />
+
+It always comes out like this: the mean squared error is the bias squared plus the variance.
+
+## Fifty helpings of real days
+
+Now [the real file](/lessons/bikes.csv) (H. Fanaee-T, UCI, CC BY 4.0). Pretend that the 365 days of 2011 are all there are, and call a smooth curve through all of them, with 4 powers, the truth. Then hand out thirty days at a time, and fit [a straight line, or a curve with 6 powers of the temperature](/learn/machine-learning/overfitting).
+
+<Drawing name="hero" />
+
+The lines nearly agree, and all twenty are too high on the hottest days, because a line can’t level off. The curves can, and on average they do, but each one also chases the accidents in its own thirty days. Here are fifty helpings, all asked about a day of 28 degrees.
+
+```python file=helpings.py mark=10-12
+import numpy as np
+import pandas as pd
+from numpy.polynomial import Polynomial
+
+days = pd.read_csv("bikes.csv")[:365]        # the year 2011
+truth = Polynomial.fit(days.temp, days.hires, 4)
+print("truth", round(truth(28)))
+for powers in [1, 3, 6]:
+    says = []
+    for seed in range(50):
+        some = days.sample(30, random_state=seed)
+        curve = Polynomial.fit(some.temp, some.hires, powers)
+        says.append(curve(28))
+    print(f"{powers} powers: {np.mean(says):.0f} on average,",
+          f"give or take {np.std(says):.0f}")
+```
+
+```output
+truth 4445
+1 powers: 4969 on average, give or take 286
+3 powers: 4411 on average, give or take 307
+6 powers: 4434 on average, give or take 794
+```
+
+The line says about 520 too much on average, and it was too high in 47 of the 50. With 6 powers the average is only 11 below the truth. Most of those curves are close to it, but 7 of the 50 are out by more than 1,000. With 3 powers, bias and variance are both small.
+
+## What no curve can fix
+
+A model can be out for a third reason. These are the fifteen days of 2011 with about 23 degrees.
+
+<Drawing name="same" />
+
+The true curve says 4,629 for all of them, and it’s out by 382 on average. One was a grey Friday and one a sunny Saturday, and a thermometer doesn’t know that. What’s left over when a model does as well as its columns allow is called <Term id="noise">noise</Term>.
+
+<Formula
+  tex="\text{average squared error} = \class{k1}{\text{bias}^2} + \class{k2}{\text{variance}} + \class{k3}{\text{noise}}"
+  keys={["How far the average guess is from the truth, times itself.", "The average of the squared distances between the guesses and their own average.", "The average squared distance between a real day and the truth. This is for days the model hasn’t seen."]}
+/>
+
+Here the noise is the biggest of the three by far, and no curve gets under it. Only another column does: once you’ve told the model about the rain, it isn’t noise any more.
+
+## Less of one, more of the other
+
+Here are bias and variance for curves with 1 to 5 powers, from 10,000 helpings of thirty days, averaged over days of 2 to 30 degrees. One unit is a square of 100 by 100 hires. The noise is about 66 units, as if every day were 810 hires off. It’s left out because it’s the same for all five.
+
+<Drawing name="stack" />
+
+Every extra power adds variance. The first ones take bias away, and after three there’s none left to take. That’s the **bias and variance trade-off**, and the best model is the one with the lowest total, here 3 powers.
+
+The best place can move when you get more data. With twenty days it’s 2 powers, and with thirty it’s 3. With sixty it’s still 3, but 5 powers now cost 5 units and not 20. The line’s bias stays at 8 all the while. (A model that can grow with its data, such as a big tree, may lose some bias as well.)
+
+<Drawing name="cures" />
+
+[A forest](/learn/machine-learning/random-forests) averages away much of the variance of big trees. [Boosting](/learn/machine-learning/boosting) starts from tiny trees that are too stiff, and adds up hundreds of them. And [a pull on the weights](/learn/machine-learning/regularisation) puts in a little bias on purpose, to take out more variance.
+
+## Would more data help
+
+At work nobody tells you the truth, but you can train on 50 of your examples, then 100, then 200, and score each on [hidden folds](/learn/machine-learning/cross-validation). That’s a <Term id="learning-curve">learning curve</Term>, or `learning_curve` in scikit-learn. Here are two models that get every column of the bike file and fill in lost days, a straight-line sum and a forest.
+
+<Drawing name="curves" />
+
+For the line, the two errors have nearly met, and the upper one is almost flat. More days like these will hardly help. It needs better columns, or a bendier model. The forest is far better on its own days than on hidden ones, and its hidden error is still falling, so more days would help. If you only check one thing, check that the hidden line is still falling at its right-hand end.
+
+## When bigger gets better again
+
+Very big networks can fit every example and still do well on new ones. We tried it on 100 of the days with a network of which only the last weights were trained, and made it bigger and bigger. Each point is the middle one of 30 tries.
+
+<Drawing name="width" />
+
+Up to 100 neurons it’s the story you know. The error goes down, and then it shoots up where the network can only just fit its 100 days. Then it comes down again, and the biggest does slightly better here than the best small one. That’s <Term id="double-descent">double descent</Term>. Past the peak there are endless ways to fit all the days, and we took the one with the smallest weights, which gets calmer as the network grows. So bendier doesn’t always mean more variance. (These aren’t good scores. In the same test a straight-line sum is out by 633.)
+
+## Where it goes wrong
+
+Often the wrong fault gets treated. Somebody asks for ten times the data, when the model is too stiff to use what it has.
+
+The word is a trap as well. In a formula such as [10 + 2 × degrees](/learn/machine-learning/many-inputs), people call the 10 the bias. In the news, bias means that a program is unfair to somebody. This lesson’s bias is neither of those.
+
+All this rests on the hidden days being really hidden. What happens when a bit of the answer gets into what the model sees?
+
+## Your turn
+
+<Try>
+The truth is 20. Trained on four helpings, model A says 14, 16, 14 and 16, and model B says 18, 22, 18 and 22. Work out the bias, the variance and the mean squared error of each.
+
+<Answer>
+A averages 15, so its bias is **−5**, its variance is **1**, and the error is 25 + 1 = **26**. B averages 20, so its bias is **0**, its variance is **4**, and the error is **4**.
+</Answer>
+</Try>
+
+<Try>
+Two models guess how many minutes a delivery takes. With 1,000, 2,000 and 4,000 examples, A is out by 9 every time on hidden deliveries, and by nearly that on its own. B is out by 14, 11 and 9 on hidden ones, and by 2 on its own. For which model would you pay for 4,000 more?
+
+<Answer>
+For **B**. Its hidden error is still falling and far above its own, which is variance. A has been flat since 1,000 examples, so its trouble is bias or noise, and more of the same **won’t help it**.
+</Answer>
+</Try>
+
+<Try>
+A model is out by 12 on its own examples and by 13 on hidden ones. A colleague wants to train 500 copies of it on random helpings and average them. Will that help? What would you try?
+
+<Answer>
+**Hardly.** Averaging takes away variance, and the gap here is only 1. The trouble is bias or noise, so try a **bendier model**, or **a column** that says something new.
+</Answer>
+</Try>

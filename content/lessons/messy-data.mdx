@@ -1,0 +1,183 @@
+export const meta = {
+  slug: "messy-data",
+  title: "Messy data",
+  line: "Gaps, twins, slips and impossible numbers, and how to find them before a model does.",
+  picture: "A page of nine days with five faults in red: a misspelt word, a gap, 440 bikes from a stand that owns 80, a temperature in another unit, and a twin.",
+  words: ["duplicate", "outlier", "missing-value", "imputation"],
+  seo: "Data cleaning in pandas: missing values and outliers",
+  description: "Break a real file in five ways and find every fault with four short checks. What to do with a gap, why it’s there, and a real error we found in our own data.",
+  question: "How do you clean messy data before machine learning?",
+  answer:
+    "Look first: count the gaps and the repeated rows, list the words in each column, and read the smallest and largest number. Correct what you can prove is wrong, and look into what’s only strange. For a gap, ask why it’s there. Then leave the row out, fill it in, or tell the model that it was missing.",
+  learn: [
+    "find five common faults with a few lines of pandas",
+    "tell a wrong number from one that’s only strange",
+    "choose what to do with a gap by asking why it’s there",
+  ],
+  template: "case",
+  minutes: 8,
+  level: "Starter",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "page", tone: "clay", title: "Look first", kicker: "messy data" },
+};
+
+**Messy data** is data with faults in it: gaps, rows that are there twice, words spelled three ways, and numbers that can’t be true. All real data has some.
+
+A model won’t tell you. It learns from a wrong number as calmly as from a right one, and then it gives you wrong answers without an error message. Finding the faults first takes a few minutes, and it’s often worth more than a better model.
+
+## A page with five faults
+
+Here’s a page from the notebook at your bike stand. (We’ve made it up.) You own 80 bikes, and each goes out for the whole day.
+
+<Drawing name="hero" />
+
+You saw them because the page is short. Look at what one of them does. You took 132 on Friday, at 3 a bike, so it was 44 bikes and not 440. With that put right and the <Term id="duplicate">duplicate</Term> crossed out, the average is 48. From the page as it stands, you get 792 ÷ 8 = 99. One zero too many has doubled it. (The duplicate moves it a little too.)
+
+## Look before you do anything
+
+Nobody can read 731 rows like that. So let’s break [the real bike file](/lessons/bikes.csv) (H. Fanaee-T, UCI, CC BY 4.0) in the same five ways, and find the faults with four short questions: how many gaps, how many twins, which words, and what are the smallest and the largest number?
+
+```python file=look.py mark=12-15
+import pandas as pd
+
+days = pd.read_csv("bikes.csv")
+july = days.date.str.startswith("2011-07")
+days.loc[july, "temp"] = days.temp * 1.8 + 32     # Fahrenheit
+days.loc[[90, 91, 300], "temp"] = None            # gaps
+days.loc[140, "hires"] *= 10                      # one 0 too many
+days.loc[230, "weather"] = "clear "               # a stray space
+days = pd.concat([days, days.loc[[45, 500]]])     # twins
+
+numbers = ["temp", "humidity", "wind", "hires"]
+print("gaps:", days.isna().sum().sum())
+print("twins:", days.duplicated().sum())
+print(days.weather.value_counts().to_dict())
+print(days[numbers].agg(["min", "max"]).round())
+```
+
+```output
+gaps: 3
+twins: 2
+{'clear': 464, 'cloudy': 247, 'wet': 21, 'clear ': 1}
+     temp  humidity  wind  hires
+min  -5.0         0   2.0     22
+max  89.0        97  34.0  58050
+```
+
+All five are there. `'clear '` with a space at the end is a kind of weather of its own, and to a model it would be. On the busiest real day 8,714 bikes went out, so 58,050 can’t be right. Nor can 89 degrees, but is that one bad day or many? Draw it.
+
+<Drawing name="july" />
+
+A whole month is in another unit, and in that unit every number is right. [A histogram](/learn/maths/histograms) would show you a second heap, far from the first.
+
+## The one we didn’t put in
+
+Look at the output again. The smallest humidity is 0. We didn’t do that.
+
+It’s in the real file, on 10 March 2011, and you’ve seen it before: [it was one of the odd ones out](/learn/machine-learning/odd-ones-out). Outdoor air is never at 0%, and that day it was wet. Most likely the instrument failed, and something wrote 0 where there should have been a gap. One line with `min` in it would have shown us on the day we got the file. One bad day in 731 did no harm that we could measure. In the next file it might.
+
+## Strange isn’t wrong
+
+Now you’ll want to throw out everything that sticks out. Don’t. On 29 October 2012 the file says 22 hires, on a day when you’d expect thousands.
+
+<Drawing name="odd" />
+
+You’ve met this day too: the city had shut down for a storm, and the scheme was closed. So the 22 is true. A point far from the others is an <Term id="outlier">outlier</Term>, and that’s a reason to look, not a reason to delete.
+
+How can you tell? See if the other columns agree. That day has 2 casual riders and 20 members, which makes 22, and it was wet and windy. The 58,050 fails the same check, because its two parts add up to 5,805. If the columns can’t tell you, ask whoever collected them.
+
+But the 22 is a third kind of odd: right, and still no ordinary day. It doesn’t say how many people wanted a bike, because for nearly all of that day nobody could have one. So you may leave that day out of what a model learns from, if you write down that you did. In a test it stays, because your forecast really would have been wrong that day.
+
+Correct what you can prove: 58,050 to 5,805, because the two parts add up to that, and July back to Celsius. If you know that a number is wrong and don’t know the right one, make it a gap. Never leave it as a 0.
+
+## What to do with a gap
+
+A <Term id="missing-value">missing value</Term> gives you three choices. You can leave the row out. You can fill it in, which is called <Term id="imputation">imputation</Term>. Or you can fill it in and add a column that says so.
+
+<Drawing name="cures" />
+
+Leaving rows out is simplest, and it’s fine if only a few are missing, by accident. But if tomorrow’s forecast doesn’t come, you still have to say a number, so your model needs a plan for gaps anyway. A filled-in average gives you a complete table, and it quietly says that Thursday was an ordinary day. The extra column, often called a flag, lets the model find out if gaps mean something.
+
+## Why it’s missing
+
+Thursday was wet. Hardly anybody came, you went home early, and you forgot the notebook. So 48 is a poor guess for Thursday, and what the other wet days brought would be a better one. Now suppose it was the other way round, and you never had time to write on the busiest days.
+
+<Drawing name="busy" />
+
+The numbers you have average 44, and the truth is 50. Fill the gaps with 44 and the table looks perfect. Nothing in it tells you what’s wrong. **You have to know how the gaps came about.**
+
+We tried it on the real file. We took away 97 temperatures, first by luck (50 times over, for an average) and then on every day below 5 degrees, as if the thermometer stopped in the cold. Then we filled the gaps in three ways and scored [a straight-line model](/learn/machine-learning/many-inputs) on each, with [five folds](/learn/machine-learning/cross-validation).
+
+<Drawing name="results" />
+
+When the gaps are luck, a flag doesn’t help. When they have a reason, it does so much that the model is about as good as with no gaps at all. The flag told it “that was a cold day”. And because one day’s weather is much like the next, the last known temperature beat the average both times.
+
+```python file=gaps.py mark=14
+import pandas as pd
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import KFold, cross_val_score
+from sklearn.pipeline import make_pipeline
+
+days = pd.read_csv("bikes.csv")
+days["day"] = range(len(days))
+answers = ["date", "casual", "members", "hires"]
+table = pd.get_dummies(days.drop(columns=answers))
+table.loc[table.temp < 5, "temp"] = None
+
+for flag in [False, True]:
+    model = make_pipeline(SimpleImputer(add_indicator=flag),
+                          LinearRegression())
+    out = -cross_val_score(model, table, days.hires,
+        cv=KFold(5, shuffle=True, random_state=0),
+        scoring="neg_mean_absolute_error").mean()
+    print("with a flag:" if flag else "average only:", round(out))
+```
+
+```output
+average only: 767
+with a flag: 649
+```
+
+`SimpleImputer` fills with the average, and `add_indicator` adds the flag. It’s in a pipeline so that the average comes [from the training rows alone](/learn/machine-learning/data-leakage). Some models based on trees, such as `HistGradientBoostingRegressor`, take gaps as they are.
+
+## Where AI uses it
+
+The text that language models learn from is messy too. It’s full of menus, broken letters and pages copied thousands of times. People who build those models spend a great deal of work on finding the copies and throwing out the junk, and a smaller clean pile can beat a bigger dirty one.
+
+## Where it goes wrong
+
+Don’t repair a file by hand. In a month there’s a new file with the same faults, and nobody remembers what you changed. Keep the original as it came, and write every repair in code.
+
+The rows you’ll be asked about later have faults as well, so [run the same checks on them](/learn/mlops/validating-data).
+
+And before you drop rows, see who’s in them. Of the 344 [penguins](/lessons/penguins.csv) (Palmer Station LTER and K. Gorman, CC0), 11 have a gap. Nine of those only lack the sex, and they’re all Adélies and Gentoos, with a lower average weight than the rest of their kind. Drop them, and you lose light birds. If all the gaps came from one hospital, you’d drop that hospital.
+
+Your table is clean now. But what if the thing you’re looking for is in only 1 row out of 1,000?
+
+## Your turn
+
+<Try>
+Eight people wrote down their height in centimetres: 172, 165, 0, 180, 1.75, 168, 168 and 1,690. Which are wrong, and what would you do with each? What about the two 168s?
+
+<Answer>
+The **0** is a gap in disguise, so make it one. **1.75** is in metres, so it’s 175. **1,690** has a 0 too many, or it’s in millimetres, and either way it’s 169. Two people may well both be **168**, so leave those, unless the names are the same too.
+</Answer>
+</Try>
+
+<Try>
+A shop asks its customers how old they are, and a third don’t answer. The average of the others is 34. Somebody fills all the gaps with 34. What’s wrong with that, and what would you do?
+
+<Answer>
+It assumes that the people who didn’t answer are like the ones who did, and they may not be. Perhaps older people don’t like to say. It also puts a tall false peak at 34. Fill the gaps, but **add a flag**, and don’t report 34 as the age of your customers.
+</Answer>
+</Try>
+
+<Try>
+In a table of 10,000 orders, 50 are for more than 100 times the usual amount. A colleague deletes them and the model’s score gets better. Is that a good reason? What would you check first?
+
+<Answer>
+**No.** A score nearly always gets better when you take the hard cases out. Look at the 50. If they have the wrong unit or a 0 too many, **correct** them. If they’re real, from a few very big customers, **keep** them. They may be the orders that matter most.
+</Answer>
+</Try>
