@@ -90,8 +90,8 @@ Machine Learning*) and with what Google's Machine Learning Crash Course asks for
 
 ## Writing order
 
-1. **Maths for AI**, from the top. “Reading maths” is written. Then Describing numbers, and the older lessons in the later parts
-   rebuilt to the same standard as they come up.
+1. **Maths for AI**, from the top. “Reading maths” and “Describing numbers” are written. Next, the gaps in Vectors, Matrices and
+   Rates of change, with the older lessons there rebuilt to the same standard as they come up.
 2. **Machine learning**, which is only a plan and is what most jobs use.
 3. **Python from zero**, because three of the four goals go through it, and **AI engineering**, starting with testing.
 4. The gaps in Deep learning, Natural language processing and Large language models. Then the web course's other seven.
