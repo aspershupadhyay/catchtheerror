@@ -282,7 +282,7 @@ export async function createCourse(env: Env, actor: Actor, i: CourseInput) {
     tone: i.tone,
     cover: { art: i.art },
     sketch: i.sketch,
-    modules: parts.map((p) => ({ title: p.title, blurb: p.blurb, ...extrasOf(p), lessons: (p.lessons?.length ? p.lessons : [{ title: "To be planned", question: "What will this lesson answer?" }]).map((l) => ({ planned: l.title, question: l.question })) })),
+    modules: parts.map((p) => ({ title: p.title, blurb: p.blurb, ...extrasOf(p), lessons: (p.lessons?.length || p.also?.length ? (p.lessons ?? []) : [{ title: "To be planned", question: "What will this lesson answer?" }]).map((l) => ({ planned: l.title, question: l.question })) })),
   };
   const problems = checkCourse(c);
   if (problems.length) throw new ContentError("The course isn't ready yet.", 422, problems);

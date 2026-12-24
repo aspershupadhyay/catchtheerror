@@ -728,6 +728,8 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
                         </label>
                       </div>
                       <Input
+                        // a part that moves or goes takes its field with it
+                        key={m.also?.join() ?? ""}
                         className="sm:col-span-2"
                         aria-label={`Part ${i + 1}, lessons from other courses`}
                         placeholder="Lessons from other courses, by slug: attention, embeddings"
