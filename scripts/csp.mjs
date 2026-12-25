@@ -9,7 +9,7 @@
 // silent miss can't ship.
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const dir = process.argv[2] ?? "out";
 
@@ -28,9 +28,15 @@ const BASE = {
   "worker-src": ["'self'"], // the Python behind the Run buttons (public/python/worker.mjs), which has a stricter policy of its own
 };
 
+// Cloudflare Web Analytics: Cloudflare adds this script to every page as it's sent, and it reports to /cdn-cgi/rum on our own address, which
+// Cloudflare answers itself. The version comes after the last slash, so that slash has to stay. What it counts is on /privacy.
+// The studio isn't counted: its addresses say what's being written.
+const COUNTER = "https://static.cloudflareinsights.com/beacon.min.js/";
+const counted = (file) => !/^admin(\.html$|[\\/])/.test(relative(dir, file));
+
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 
-function policy(html) {
+function policy(html, file) {
   const hashes = new Set();
   for (const [, attrs, body] of html.matchAll(SCRIPT)) {
     if (/\bsrc\s*=/i.test(attrs)) continue; // external file, covered by 'self'
@@ -38,7 +44,7 @@ function policy(html) {
     if (type && type !== "text/javascript" && type !== "module" && type !== "speculationrules") continue; // data blocks (JSON-LD) never execute
     hashes.add(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
   }
-  const p = { ...BASE, "script-src": ["'self'", ...hashes] };
+  const p = { ...BASE, "script-src": ["'self'", ...hashes, ...(counted(file) ? [COUNTER] : [])] };
   return Object.entries(p)
     .map(([k, v]) => `${k} ${v.join(" ")}`)
     .join("; ");
@@ -61,7 +67,7 @@ for await (const file of walk(dir)) {
   if (head < 0) throw new Error(`${file}: no <head>`);
   // After <meta charset> (which must stay in the first 1024 bytes), before any script or stylesheet.
   const insertAt = at >= 0 ? html.indexOf(">", at) + 1 : head + "<head>".length;
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy(html)}"/>`;
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy(html, file)}"/>`;
   await writeFile(file, html.slice(0, insertAt) + meta + html.slice(insertAt));
   n++;
 }

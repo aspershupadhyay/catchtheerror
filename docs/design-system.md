@@ -256,6 +256,13 @@ it's all in the browser. Rounding, units, `0.87` for `87%` and `3/4` are fine; a
   `<its address>.md`, linked from the page. `app/robots.ts` lets them in.
 - **Soon after a change:** a deploy tells the engines that use IndexNow which pages changed (`scripts/indexnow.mjs`).
 
+## Counting visits
+
+Cloudflare Web Analytics counts visits: which page, from where, which country and what kind of device, with no cookies. There's nothing to
+install, because Cloudflare adds its script to each page as it's sent; `scripts/csp.mjs` is what allows it, on public pages and not in the
+Studio. It's free and doesn't run our Worker. The numbers are in the Cloudflare dashboard, under Web Analytics. Whatever is counted has to be
+on `/privacy`, so change that page first if this ever changes.
+
 ## Links and downloads
 
 - **Links:** import `Link` from `components/SmartLink.tsx`, not `next/link`. It's an ordinary link, and `components/navigator.ts` turns a press on it
