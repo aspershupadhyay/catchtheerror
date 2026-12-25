@@ -187,9 +187,18 @@ if (!isMainThread) {
     const file = join(WHEELS, p.file_name);
     if (!existsSync(file)) {
       mkdirSync(WHEELS, { recursive: true });
-      const r = await fetch(`https://cdn.jsdelivr.net/pyodide/v${version}/full/${p.file_name}`);
-      if (!r.ok) throw new Error(`runs: ${p.file_name} can't be fetched (${r.status})`);
-      writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+      // a slow moment somewhere else mustn't stop a deploy
+      for (let tries = 1; ; tries++) {
+        try {
+          const r = await fetch(`https://cdn.jsdelivr.net/pyodide/v${version}/full/${p.file_name}`, { signal: AbortSignal.timeout(60_000) });
+          if (!r.ok) throw new Error(`answered ${r.status}`);
+          writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+          break;
+        } catch (e) {
+          if (tries === 4) throw new Error(`runs: ${p.file_name} can't be fetched: ${e.message}`);
+          await new Promise((done) => setTimeout(done, 3000 * tries));
+        }
+      }
     }
     const sum = createHash("sha256").update(readFileSync(file)).digest("hex");
     if (sum !== p.sha256) throw new Error(`runs: ${p.file_name} isn't the file it should be. Delete ${file} and try again`);
