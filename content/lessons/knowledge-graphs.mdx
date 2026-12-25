@@ -1,0 +1,180 @@
+export const meta = {
+  slug: "knowledge-graphs",
+  title: "Knowledge graphs",
+  line: "Facts as arrows between things, so that a program can follow a trail from one to the next.",
+  picture: "Six customers, their orders, three lamps and one kind of bulb, with arrows in between. All six trails end at the bulb.",
+  words: ["knowledge-graph", "triple", "hallucination"],
+  seo: "Knowledge graphs for LLMs: build one in Python (GraphRAG)",
+  description: "A bulb is recalled. Who has a lamp that takes it? No page says so, but a chain of facts does. Build a small knowledge graph in Python and check its facts.",
+  question: "What is a knowledge graph, and when does an AI app need one?",
+  answer:
+    "A knowledge graph stores facts as arrows between things: this order contains that lamp, that lamp takes this bulb. A program can follow the arrows over many steps. You need one when the answer isn’t on any single page, such as who has to be told that a part is being recalled.",
+  learn: [
+    "store facts as triples and follow them backwards",
+    "let a model read facts out of text, and catch the ones it made up",
+    "tell when a plain search is enough",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "branch", tone: "lilac", title: "Follow the arrows", kicker: "from a bulb to six people" },
+};
+
+A **<Term id="knowledge-graph">knowledge graph</Term>** stores facts as arrows between things: Jonas placed order 1010, order 1010 contains the lamp L02.
+
+You need one for questions whose answer isn’t written down anywhere, because it’s spread over many pages. You’ll follow a chain of arrows through a shop, find six customers that a search would miss, and let a model read facts out of product texts. That goes wrong at first in a way you should know about.
+
+## A bulb goes back
+
+A supplier writes to our shop: all its E14 bulbs have to come back, because they get too hot. We have to tell everybody who’s ordered a lamp that takes one.
+
+There’s no page with a list of those people. But there’s a trail that leads to each of them, and this is the one to Jonas:
+
+<Drawing name="trail" />
+
+The order from Jonas says L02. The page on L02 doesn’t mention a bulb. All it says is “The same lamp as L01 in black”. You have to go on to L01 to find out that it’s an E14.
+
+[A search](/learn/ai-engineering/hybrid-search) looks for pages that are like the question. Jonas’s order has neither a bulb nor a lamp in it, only a number. So it isn’t like the question at all, and it’s one of the six we’re looking for.
+
+## A fact is an arrow
+
+Each arrow has three parts: where it starts, what it means and where it ends. People call such a fact a **<Term id="triple">triple</Term>**.
+
+<Drawing name="triples" />
+
+Most companies have a lot of them already without calling them that. Every line in a table of orders is a handful of arrows. In our graph, 104 of the 151 facts come straight from there, and nobody had to read anything for them.
+
+You don’t need a special database to start with, either. An ordinary list in Python will do:
+
+```python file=graph.py mark=14-16
+import csv
+
+def read(name):
+    with open(f"shop/{name}.csv", encoding="utf8") as file:
+        return list(csv.DictReader(file))
+
+graph = [(row["from"], row["relation"], row["to"]) for row in read("facts")]
+for order in read("orders"):
+    graph.append((order["name"], "placed", order["order"]))
+    for product in order["items"].split():
+        graph.append((order["order"], "contains", product))
+
+def back(relation, things):
+    """everything with an arrow of this kind to one of these things"""
+    return {a for a, r, b in graph if r == relation and b in things}
+
+lamps = back("takes bulb", {"E14"})
+print("the text says so:", sorted(lamps))
+lamps |= back("same as", lamps)
+print("the same lamp:   ", sorted(lamps))
+orders = back("contains", lamps)
+print(len(orders), "orders:", sorted(orders))
+print("write to:", ", ".join(sorted(back("placed", orders))))
+print(len(graph), "facts in all")
+```
+
+```output
+the text says so: ['L01', 'L04']
+the same lamp:    ['L01', 'L02', 'L04']
+6 orders: ['1002', '1007', '1009', '1010', '1014', '1035']
+write to: Bruno Haddad, Goran Cho, Idris Rossi, Idris Tran, Jonas Demir, Nils Lopes
+151 facts in all
+```
+
+`back` is the whole trick. It goes against the arrow: which things point here? Do that four times in a row, and you’ve arrived at the people. If we’d only looked for lamps whose text says E14, we’d have found L01 and L04, and with them a single customer, Nils Lopes. The other five have the black one.
+
+<Try>
+There were moths in a batch of alpaca wool. Add a line that prints everybody who’s ordered something with alpaca in it. How many people is that?
+
+<Answer>
+`print(back("placed", back("contains", back("made of", {"alpaca"}))))` finds **2** people, Marta Eriksen and Priya Fofana. Read it from the inside: what has alpaca in it, which orders contain that, and who placed them.
+</Answer>
+</Try>
+
+## Facts from text
+
+The table of orders was easy. The facts about bulbs and wool are in sentences, though, and so somebody has to read them. That’s a job for a model. We gave it the text of each product and four kinds of arrow that it was allowed to use: takes bulb, made of, wash, same as.
+
+It gave us 61 facts, and 27 of them were wrong. Look at what it says about the floor lamp Heron. Its text goes: “Oak and linen. 152 cm tall. The shade comes off. Arrives in two boxes.”
+
+<Drawing name="heron" />
+
+There isn’t a word about a bulb in there. That fact is a <Term id="hallucination">hallucination</Term>, and you can see where it came from. The model had seen in our instructions that there are E27 and E14, and since there was a box to fill in, it filled it in. If you put that into the graph, you’ll write to people whose lamp has nothing to do with it.
+
+There’s a simple cure, the same as with [quotes](/learn/ai-engineering/answers-with-sources): what it says has to be there, word for word.
+
+```python file=check.py mark=11
+import csv
+
+def read(name):
+    with open(f"shop/{name}.csv", encoding="utf8") as file:
+        return list(csv.DictReader(file))
+
+texts = {p["id"]: f"{p['material']}. {p['note']}".lower()
+         for p in read("products")}
+
+pulled = read("pulled")
+kept = [f for f in pulled if f["to"].lower() in texts[f["from"]]]
+
+for name, facts in (("the model said", pulled), ("in the text", kept)):
+    wrong = sum(f["true"] == "no" for f in facts)
+    print(f"{name:15} {len(facts)} facts, {wrong} wrong")
+
+for fact in pulled:
+    if fact["from"] in ("L05", "L07"):
+        print(fact["from"], fact["relation"], fact["to"],
+              "" if fact in kept else "<- not in the text")
+```
+
+```output
+the model said  61 facts, 27 wrong
+in the text     39 facts, 5 wrong
+L05 takes bulb E27 or E14 <- not in the text
+L05 made of oak and linen 
+L07 takes bulb E27 or E14 <- not in the text
+L07 made of silicone
+```
+
+One line, and 22 of the 27 mistakes are gone, without losing a single true fact. The five that are left are smaller ones, such as “oak and linen” as one material instead of two.
+
+What the check can’t bring back is what the model **left out**. It missed 13 facts, for example that the hat is made of wool. So count both: what’s wrong and what’s missing. Take twenty texts, write down the facts by hand, and compare.
+
+<Try>
+The model writes “E14” for one lamp, “E14 bulb” for the next and “small screw base” for a third. Why is that a problem for the graph, and what do you do about it?
+
+<Answer>
+They’re three different things for the program, so `back("takes bulb", {"E14"})` finds only the first. Give the model a fixed list to choose from, or bring all of them to one name before you store them. With people and companies that’s the hardest part of the job: is “J. Demir” the same person as “Jonas Demir”?
+</Answer>
+</Try>
+
+## Give an agent the trail
+
+We asked an agent the question about the bulb, in three ways and three times each.
+
+<Drawing name="agent" />
+
+With **a search**, it found Nils Lopes and stopped. With **a tool that follows one arrow**, it did no better. It asked which lamps take an E14, went on to the orders and the people, and was done. “Same as” was on the list of arrows it could use, and it never tried it.
+
+Then we put the four lines from `graph.py` into one tool, `who_has_lamps_for(bulb)`. Now it finds all six, every time, with a single call.
+
+What you know beforehand belongs in the program. You know that a lamp can have a twin, so don’t leave it to the model to think of that. Leave to it what you can’t know: what somebody wants, and what to write to the six.
+
+## When you need one
+
+For “How do I wash wool?” a graph is useless. The answer is on one page, and a search finds it. It pays off with questions like these: **who** has something that’s made by this supplier, **what else** breaks if we switch off this server, **how** are these two companies connected. They all want a list or a path, and you have to go through several things to get there.
+
+Start with the tables that you have. Four steps through a graph are four joins in [a database](/learn/python/sqlite), and for a shop that’s enough. A database made for graphs, such as Neo4j, is worth it once there are millions of arrows or if you don’t know beforehand how many steps it’ll take.
+
+And it has to be looked after. If the page on L02 changes, its arrows have to go, and the new text has to be read again. So store with every fact which page it came from. A graph that nobody keeps up to date is wrong without looking wrong.
+
+<Try>
+Draw the graph for your own kitchen: three dishes, what’s in them, and which shop sells that. Which question can you answer with it that you couldn’t answer from one recipe?
+
+<Answer>
+For example: “The shop on the corner is closed. Which of my dishes can I still cook?” You go from the shop back to what it sells, and from there back to the dishes. No recipe knows about shops.
+</Answer>
+</Try>
+
+A graph helps if you know the arrows beforehand. But often you only find out while you’re looking what you should have asked.
