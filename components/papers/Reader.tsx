@@ -23,7 +23,7 @@ const words = copy.papers.reader;
 type Web = Omit<Shaped, "body"> & { nodes: Node[]; has: Part[]; date: string; field: string; licence: string };
 type View = { kind: "ask" } | { kind: "loading" } | { kind: "html"; paper: Web } | { kind: "pdf"; pdf: Pdf } | { kind: "fail" };
 /** what a reader can put away, and how each is found in a paper */
-const PARTS = { cites: "cite.ax-cite-p", notes: ".ax-note", refs: ".ax-refs", app: ".ax-app" } as const;
+const PARTS = { cites: "cite.ax-cite-p", notes: ".ax-note, .ax-foot", refs: ".ax-refs", app: ".ax-app" } as const;
 type Part = keyof typeof PARTS;
 /** how many names are on show before "and N more" */
 const NAMES = 6;
@@ -157,7 +157,7 @@ export default function Reader({ known }: { known: Record<string, Known> }) {
       if (!to) return;
       e.preventDefault();
       setBack((was) => was ?? scrollY);
-      jump(to, to.matches(".ltx_bibitem, .ax-fig, .ax-eq") ? "center" : "start");
+      jump(to, to.matches(".ltx_bibitem, .ax-foot li, .ax-fig, .ax-eq") ? "center" : "start");
       return;
     }
     notes.press(e);

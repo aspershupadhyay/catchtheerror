@@ -189,7 +189,7 @@ drawings in Excalifont.
   its field on the left, the ruler on the right, reading mode, the settings, and pictures that open. The paper is made safe element by
   element from a list of what's allowed (`lib/paper-html.ts`), then set out again the way a lesson is (`lib/paper-shape.ts`): one run of
   headings, paragraphs, figures, tables and lists. Names become one short line, the title page as printed waits behind a fold, and
-  acknowledgements, references and appendices close up. A reader can put citations, footnotes, references and the appendix away, and
+  acknowledgements, footnotes, references and appendices close up. A reader can put citations, footnotes, references and the appendix away, and
   that's remembered. Links are blue, and a link inside the paper says where it goes before it's pressed, with a way back after. A paper
   without a web version is shown from its PDF (`PdfPages.tsx`).
 - **Every paper is laid out differently.** A fix goes in `paper-shape.ts` as a rule about a kind of thing, never about one paper.

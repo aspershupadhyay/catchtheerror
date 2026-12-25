@@ -116,8 +116,15 @@ function labels(root: HTMLElement) {
   }
 }
 
-/** a footnote is a small number; what it says comes up beside it, like a word's meaning in a lesson */
+/** how much of a footnote its pop-up holds */
+const POPUP = 360;
+
+/**
+ * A footnote is a small number; what it says comes up beside it, like a word's meaning in a lesson. Every one is also kept whole, to be
+ * listed at the end, and the number of one the pop-up can't carry (a long one, or one with a link or maths) leads there.
+ */
 function footnotes(root: HTMLElement) {
+  const whole: HTMLElement[] = [];
   for (const note of all(root, ".ltx_note")) {
     // a note that stands on its own, between paragraphs, is set as a small one of its own further down
     if (note.closest(".ltx_authors") || !note.parentElement?.closest("p, li, td, th, figcaption, h1, h2, h3, h4, h5, h6, .ltx_text")) continue;
@@ -133,14 +140,20 @@ function footnotes(root: HTMLElement) {
     a.textContent = mark;
     a.tabIndex = 0;
     a.dataset.t = fill(ui.footnote, { mark });
-    a.dataset.d = cut(text, 360);
-    const links = content ? all<HTMLAnchorElement>(content, 'a[href^="http"]') : [];
-    if (links.length) Object.assign(a, { href: links[0].href, target: "_blank", rel: "noopener noreferrer" });
+    a.dataset.d = cut(text, POPUP);
     const sup = make("sup", "ax-note");
     sup.id = note.id;
     sup.append(a);
+    const li = make("li");
+    li.id = `p-foot-${whole.length + 1}`;
+    const n = make("span", "ax-foot-mark");
+    n.textContent = mark;
+    if (text.length > POPUP || content!.querySelector("a, math")) a.href = `#${li.id}`;
+    li.append(n, ...content!.childNodes);
+    whole.push(li);
     note.replaceWith(sup);
   }
+  return whole;
 }
 
 /* -------------------------------------------------------------------------------------------------------- into blocks */
@@ -393,7 +406,7 @@ export function shape(raw: HTMLElement, known: { title?: string; authors?: strin
   boxes(raw);
   lists(raw);
   labels(raw);
-  footnotes(raw);
+  const feet = footnotes(raw);
   const blocks: Block[] = [];
   flow(raw, blocks);
 
@@ -485,6 +498,11 @@ export function shape(raw: HTMLElement, known: { title?: string; authors?: strin
   const body = make("article", "rd-article ax");
   body.append(...main);
   if (thanks.length) body.append(fold("ax-ack", ui.acks, 0, thanks.filter((n) => (n as Element).localName !== "h2")));
+  if (feet.length) {
+    const list = make("ol");
+    list.append(...feet);
+    body.append(fold("ax-foot", ui.parts.notes, feet.length, [list]));
+  }
   if (refs.length) {
     const inside = refs.flatMap((r) => {
       all(r, "h1, h2, h3, h6").forEach((h) => h.remove());

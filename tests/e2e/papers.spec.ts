@@ -22,7 +22,8 @@ const PAPER = `<!doctype html><html><head><base href="/html/2611.00001v1/"></hea
 <span class="ltx_inline-block ltx_transformed_outer" style="width:345pt;height:27pt;vertical-align:-12pt;"><span class="ltx_transformed_inner" style="transform:scale(0.6)"><table class="ltx_tabular"><tbody><tr><td>one</td></tr><tr><td>two</td></tr><tr><td>three</td></tr></tbody></table></span></span>
 <svg class="ltx_picture" width="200" height="40" viewBox="0 0 200 40"><foreignObject width="80" height="14" style="--ltx-fo-width:6em;font-size:10pt"><span class="ltx_foreignobject_container"><span class="ltx_foreignobject_content">A label</span></span></foreignObject></svg>
 <p class="ltx_p">After the table.</p>
-<p class="ltx_p">As was said before <cite class="ltx_cite ltx_citemacro_citep">(<a href="#bib.bib1" class="ltx_ref">Lovelace, 1843</a>)</cite>, loops help.<span class="ltx_note ltx_role_footnote" id="footnote1"><sup class="ltx_note_mark">1</sup><span class="ltx_note_outer"><span class="ltx_note_content"><sup class="ltx_note_mark">1</sup>Said at the foot of the page.</span></span></span></p>
+<p class="ltx_p">As was said before <cite class="ltx_cite ltx_citemacro_citep">(<a href="#bib.bib1" class="ltx_ref">Lovelace, 1843</a>)</cite>, loops help.<span class="ltx_note ltx_role_footnote" id="footnote1"><sup class="ltx_note_mark">1</sup><span class="ltx_note_outer"><span class="ltx_note_content"><sup class="ltx_note_mark">1</sup>Said at the foot of the page.</span></span></span>
+They go on.<span class="ltx_note ltx_role_footnote" id="footnote2"><sup class="ltx_note_mark">2</sup><span class="ltx_note_outer"><span class="ltx_note_content"><sup class="ltx_note_mark">2</sup>A long note, ${"which goes on and on, ".repeat(25)}and this is how it ends.</span></span></span></p>
 <figure class="ltx_figure" id="S1.F1"><img src="loop.png" width="400" height="200" alt="The loop"><figcaption class="ltx_caption"><span class="ltx_tag ltx_tag_figure">Figure 1: </span>How the loop goes round.</figcaption></figure>
 <p class="ltx_p"><span class="ltx_inline-block"><span class="ltx_figure"><span class="ltx_tabular"><span class="ltx_tbody"><span class="ltx_tr"><span class="ltx_td">first cell</span><span class="ltx_td">second cell</span></span></span></span><span class="ltx_caption"><span class="ltx_tag">Table 1: </span>Spans made into a table.</span></span></span></p></section>
 <section class="ltx_section" id="S2"><h2 class="ltx_title">2 Method</h2><p class="ltx_p">${para.repeat(4)}</p></section>
@@ -113,7 +114,7 @@ test("the reader: the paper on our page, with nothing of it able to run", async 
   // set out as a lesson is: the names in one short line, then the headings, with the end of the paper folded
   await expect(page.locator(".ax-head .sub")).toContainText("Ada Lovelace, Alan Turing");
   await expect(page.locator(".ax-head .sub button")).toHaveText(words.reader.more.replace("{n}", "1"));
-  await expect(page.locator(".ax h2")).toHaveText(["Abstract", "1 Introduction", "2 Method", `${words.reader.parts.refs} 1`, words.reader.parts.app]);
+  await expect(page.locator(".ax h2")).toHaveText(["Abstract", "1 Introduction", "2 Method", `${words.reader.parts.notes} 2`, `${words.reader.parts.refs} 1`, words.reader.parts.app]);
   await expect(page.locator(".ax math msqrt")).toHaveCount(1);
   await expect(page.locator(".ax script, .ax iframe, .ax form, .ax input, .ax [onerror], .ax nav")).toHaveCount(0);
   await expect(page.locator('.ax a[href^="javascript"]')).toHaveCount(0);
@@ -138,7 +139,15 @@ test("citations lead to their references and back, and can be put away", async (
   await page.goto("/papers/read?id=2611.00001");
   const cite = page.locator(".ax a.ax-cite");
   await expect(cite).toHaveAttribute("data-d", /Notes on the engine/);
-  await expect(page.locator(".ax .ax-fn")).toHaveAttribute("data-d", "Said at the foot of the page.");
+  // a short footnote is all in its pop-up; a long one's number leads to the whole of it, at the end
+  const [short, long] = [page.locator(".ax .ax-fn").first(), page.locator(".ax .ax-fn").nth(1)];
+  await expect(short).toHaveAttribute("data-d", "Said at the foot of the page.");
+  await expect(short).not.toHaveAttribute("href", /./);
+  await long.click();
+  await expect(page.locator(".ax .ax-foot li").nth(1)).toContainText("and this is how it ends.");
+  await expect(page.locator(".ax .ax-foot li").nth(1)).toBeVisible();
+  await page.getByRole("button", { name: words.reader.goBack }).click();
+  await expect(long).toBeInViewport();
   await expect(page.locator(".ax .ax-refs")).not.toHaveAttribute("open");
 
   await cite.click();
