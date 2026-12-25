@@ -68,9 +68,10 @@ export default function Reader({ known }: { known: Record<string, { title: strin
     return () => stop.abort();
   }, [known]);
 
+  // said again when the paper arrives: a name we knew from the start is written over by the page's own as it finishes loading
   useEffect(() => {
     if (title) document.title = `${title} · ${copy.papers.title}`;
-  }, [title]);
+  }, [title, view]);
 
   /** back to the place the reader left */
   const resume = useCallback(() => {
