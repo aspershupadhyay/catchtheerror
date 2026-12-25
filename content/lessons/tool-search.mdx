@@ -1,0 +1,206 @@
+export const meta = {
+  slug: "tool-search",
+  title: "Tool search",
+  line: "An agent with a few tools at hand and all the others in drawers that it can open.",
+  picture: "A workbench with three tools and a search on it. Behind it are drawers with 57 more, and one of them is open.",
+  words: ["tool-search", "token", "tool-call"],
+  seo: "Tool search: give an AI agent hundreds of tools in Python",
+  description: "Sixty tools cost an agent 4,873 tokens for every question. Build a tool search that halves that, and see in three attempts what goes wrong with it.",
+  question: "What is tool search for AI agents?",
+  answer:
+    "With tool search, an agent starts with a few tools and one more that finds the others by their descriptions. Only the tools it asks for are added. That saves a lot of reading if there are dozens or hundreds of them. The catch is that a tool that isn’t found can’t be used, so good descriptions matter.",
+  learn: [
+    "measure what a long list of tools costs",
+    "build a search that hands out tools",
+    "avoid the two mistakes that agents make with it",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "pieces", tone: "butter", title: "In the drawers", kicker: "sixty tools, three on the bench" },
+};
+
+With **<Term id="tool-search">tool search</Term>**, an agent doesn’t carry all its tools about with it. It has a few that it always needs, and one more, with which it looks up the rest.
+
+You’ll need this sooner than you think. Three or four [MCP servers](/learn/ai-engineering/mcp) are quickly plugged in, and each brings twenty tools along. You’ll measure what sixty tools cost, write the small program that finds the right one, and see what it costs you in mistakes.
+
+## A bench with sixty tools
+
+In a workshop, the hammer, the pencil and the tape measure lie on the bench. Everything else is in drawers with labels. If you put all of it on the bench, there’d be no room left to work.
+
+For a model with [tools](/learn/ai-engineering/tool-calling) it’s the same, with one difference: it reads the whole bench every single time. Each tool has a name, a description and a list of what it needs. Ours take about 75 <Term id="token">tokens</Term> each. That’s sent along with every message, even if somebody only says thank you.
+
+We gave our helper 5, then 20, then 60 tools from the shop, and asked it 20 questions such as “Is the floor lamp Heron still in stock?” Each time we looked at which tool it took.
+
+<Drawing name="cost" />
+
+It took the right one **all 20 times**, even with sixty. We hadn’t expected that from a small model. But with sixty tools it read 4,873 tokens for one question, and with five it read 633. On our computer, which has no graphics card, the answer took six times as long.
+
+So here it’s about reading, and not about mistakes. Ours were easy to tell apart, though. If two tools do nearly the same, a model mixes them up, however few there are.
+
+<Try>
+Your agent has four servers with 25 tools each, and every tool takes 150 tokens. How many tokens does it read before the customer’s first word?
+
+<Answer>
+4 × 25 × 150 = **15,000** tokens, for every message. In a conversation with ten of them that’s 150,000, and none of it is about the customer.
+</Answer>
+</Try>
+
+## Labels on the drawers
+
+What does it take? A list of all tools, and a search over the descriptions. It doesn’t have to be a clever one. This is [keyword search](/learn/ai-engineering/keyword-search) in ten lines: words that are rare count for more.
+
+```python file=toolbox.py mark=22-26
+import json
+import re
+from collections import Counter
+from math import log
+
+with open("shop/tools.json", encoding="utf8") as file:
+    tools = {tool["name"]: tool for tool in json.load(file)}
+
+def words(text):
+    return [w.rstrip("s") for w in re.findall(r"[a-z0-9]+", text.lower())]
+
+counts = {name: Counter(words(name.replace("_", " ") + " "
+                              + tool["description"]))
+          for name, tool in tools.items()}
+
+def rare(word):
+    having = sum(word in c for c in counts.values())
+    return log(1 + (len(tools) - having + 0.5) / (having + 0.5))
+
+def find_tool(task, k=5):
+    scores = {name: sum(rare(w) for w in set(words(task)) if c[w])
+              for name, c in counts.items()}
+    best = sorted(scores, key=scores.get, reverse=True)[:k]
+    return [name for name in best if scores[name] > 0]
+
+if __name__ == "__main__":
+    for task in ("change delivery address", "send the parcel back",
+                 "how many are in stock"):
+        print(f"{task}: {', '.join(find_tool(task))}")
+```
+
+```output
+change delivery address: change_address, change_email, customer_details, order_total, delivery_price
+send the parcel back: notify_when_back, split_order, track_parcel, report_lost_parcel, book_pickup
+how many are in stock: stock, set_stock, notify_when_back, delivery_days, split_order
+```
+
+The first and the third are what you’d want. The second is a miss: `start_return` isn’t among the five, because its description says “return” and not “send back”. **What isn’t found can’t be used.** That’s the price of the drawers, and you’ll see it again in a moment.
+
+<Try>
+Open [`tools.json`](/lessons/shop/tools.json) and find `start_return`. Which words would you add to its description, so that “send the parcel back” finds it?
+
+<Answer>
+For example: “Start a return: the customer wants to **send** something **back**.” Write descriptions with the words that customers use, and not only with the ones from the office. It helps the model too when it has to choose.
+</Answer>
+</Try>
+
+## One tool to get the others
+
+Now the agent. Three tools always lie on the bench: `find_order`, `search_help` and `open_ticket`, because they’re needed all the time. The fourth is `find_tool`. If the agent calls it, the five best are put on the bench, and the model is asked again.
+
+```python file=bench.py run=no after=toolbox.py mark=44-47,48-51
+import json
+
+from openai import OpenAI
+
+from toolbox import find_tool, tools
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="none")
+ALWAYS = ["find_order", "search_help", "open_ticket"]
+
+def spec(name, what, needs):
+    """a tool the way the model wants to see it"""
+    return {"type": "function", "function": {
+        "name": name, "description": what, "parameters": {
+            "type": "object", "required": list(needs), "properties": {
+                n: {"type": "string", "description": d}
+                for n, d in needs.items()}}}}
+
+FIND = spec("find_tool", "Get more tools out of the drawers. The five that "
+            "fit best are put on the bench.",
+            {"task": "what you want to do, in three to six words"})
+
+def answer(question, use):
+    bench = {n: spec(*tools[n].values()) for n in ALWAYS}
+    drawers = ", ".join(n for n in tools if n not in bench)
+    messages = [
+        {"role": "system", "content": "You work for the shop Lamp & Wool. "
+         "Do what the customer asks with your tools. If none on the bench "
+         f"can do it, use find_tool. In the drawers are: {drawers}."},
+        {"role": "user", "content": question}]
+    for step in range(8):
+        said = client.chat.completions.create(
+            model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+            messages=messages, tools=[*bench.values(), FIND],
+        ).choices[0].message
+        messages.append(said)
+        if not said.tool_calls:
+            return said.content
+        for wish in said.tool_calls:
+            name = wish.function.name
+            args = json.loads(wish.function.arguments)
+            print(name, args)
+            if name == "find_tool":
+                found = find_tool(args["task"])
+                bench |= {n: spec(*tools[n].values()) for n in found}
+                result = "On the bench now: " + ", ".join(found)
+            elif name not in bench:
+                bench[name] = spec(*tools[name].values())
+                result = f"{name} was still in its drawer. It's on the " \
+                         "bench now. Look at what it needs, and call it."
+            else:
+                result = use(name, args)
+            messages.append({"role": "tool", "tool_call_id": wish.id,
+                             "content": result})
+
+if __name__ == "__main__":
+    print(answer("Is the Floor lamp Heron, L05, still in stock?",
+                 lambda name, args: "7 left"))     # a pretend shop
+```
+
+It’s [the agent loop](/learn/ai-engineering/agent-loop) you know. The only new thing is that the bench fills up while it’s working:
+
+```output
+stock {'task': 'check stock of Floor lamp Heron L05'}
+stock {'product': 'L05'}
+Yes, there are 7 Floor lamp Heron (L05) still in stock.
+```
+
+## Three attempts
+
+It took us three versions to get there, and what went wrong with the first two will probably happen to you as well. We asked the same 20 questions again.
+
+**First**, we only told it that there were 57 more tools. It got 16 right. In three of the other four it never even opened a drawer. For “Which bulb do I need for L03?” it looked for an order with that number, found none, and asked for a different one. It had no idea that there’s a tool for bulbs.
+
+**Then** we wrote the names of all tools into the instructions, only the names. That made 18, and a new kind of mistake. It made <Term id="tool-call">calls</Term> to tools that were still in their drawers. Since it had never seen what they need, it made that up: `stock("check stock for Floor lamp Heron L05")` instead of `stock("L05")`.
+
+**Now** the program notices that. It gets the tool out and says: look at what it needs, and call it. It happened with 11 of the 20 questions, and after that nearly every call was right. Two went wrong all the same. In one of them, it said that it had sent an invoice, and it hadn’t.
+
+<Drawing name="tries" />
+
+So the drawers save half of the reading, and two questions in twenty go wrong that went right before. Whether that’s a good trade depends on how many tools you have.
+
+
+## When it’s worth it
+
+Up to twenty tools or so, leave them on the bench. That’s simpler, and nothing gets lost.
+
+Before you build drawers, look at two cheaper things. First, throw out what nobody uses. Your [traces](/learn/ai-engineering/tracing) show which tools never turn up. Second, [prompt caching](/learn/ai-engineering/prompt-caching): the list of tools is the same for every customer and comes first, so a model can keep its notes on it. Then it costs you a tenth, but it still takes up room.
+
+With a hundred tools or more, drawers are the better choice. Many of the big providers have this built in by now. You mark a tool as one to be looked up, and they do the rest. Behind it, the same thing happens as here, and the same things go wrong.
+
+<Try>
+Our agent answers 5,000 questions a month. With 60 tools it reads 4,873 tokens for each, and with drawers 2,320. A million tokens cost 50 cents. How many euros does it save in a month, to the nearest euro?
+
+<Answer>
+(4,873 − 2,320) × 5,000 is nearly 13 million tokens, so about **6** euros. With a small model that’s hardly worth a wrong answer. With a big one that costs ten times as much, or with 600 tools, it looks different.
+</Answer>
+</Try>
+
+A tool can look something up, and it can change something. What it can’t do is tell the agent how a thing is done in your shop. For that there’s another kind of drawer.

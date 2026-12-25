@@ -1,0 +1,185 @@
+export const meta = {
+  slug: "semantic-caching",
+  title: "Semantic caching",
+  line: "Giving an old answer again when somebody asks the same thing in other words.",
+  picture: "Forty-two questions, placed by how much each is like the closest old one. Those with the same answer and those with another lie all mixed up.",
+  words: ["semantic-cache", "embedding", "threshold", "cache-hit", "cache-invalidation"],
+  seo: "Semantic caching for LLM apps, measured in Python",
+  description: "Reuse an old answer when a question means the same. In our test, 3 of 5 reused answers were wrong. Find out why, and build a cache that’s more careful.",
+  question: "What is semantic caching?",
+  answer:
+    "A semantic cache stores answers. For a new question it finds an old one with a similar meaning, by comparing embeddings, and returns that answer without calling the model. Similar doesn’t mean the same answer, so check names and numbers too, and never cache answers about one person.",
+  learn: [
+    "see why a high similarity isn’t enough",
+    "add a check that stops the wrong answers",
+    "decide what must never be stored",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "exchange", tone: "butter", title: "Asked before", kicker: "nearly the same isn’t the same" },
+};
+
+A **<Term id="semantic-cache">semantic cache</Term>** keeps the answers that your model has already given. When somebody asks the same thing in other words, it hands out the old answer, and the model isn’t called at all.
+
+That saves money, and the customer gets their answer at once. It’s built in an afternoon. The simple version also gives wrong answers, and it does so without anybody noticing. You’ll measure that on 42 questions, find out why, and build a version that’s more careful.
+
+## Three kinds of saving
+
+<Drawing name="way" />
+
+You know caching from browsers, which keep pictures so that they don’t have to fetch them twice. In front of a model there are three kinds, and they’re easy to mix up:
+
+[Prompt caching](/learn/ai-engineering/prompt-caching) saves the **reading**. The model still writes a new answer each time, so nothing can go wrong with it. An **exact cache** saves the whole call, but only if two messages are the same letter by letter. That happens a lot if people tap on suggested questions, and rarely if they type.
+
+A semantic cache goes further. It takes the <Term id="embedding">embedding</Term> of the new question, looks for the old question that’s closest to it, and if the two are alike enough, it takes that answer.
+
+But how alike is enough?
+
+## Forty-two questions
+
+Our shop has answered 20 questions. Now 42 new ones come in. In 22 of them somebody asks for the same thing in other words: “How much is shipping?” instead of “What does delivery cost?” The other 20 want to know something else. We wrote all of them ourselves, and a model on our computer (embeddinggemma) measured how alike they are.
+
+Go back to the picture at the top. If this were easy, the blue dots would be on the right and the red ones on the left, and you’d draw a line between them. You can’t draw one anywhere. This is why:
+
+<Drawing name="pair" />
+
+An embedding says what a text is **about**. Both sentences are about jumpers and washing machines, so they’re close, and rightly so. Whether the **answer** is the same is another question, and nobody trained the model for that one.
+
+## A second check
+
+What’s different in the pairs that go wrong? Nearly always a fact: wool or cotton, the green or the black one, Norway or Japan, order 1031 or 1040. A program can compare those without any model. The shop’s own list of products says which words matter.
+
+```python file=cache.py mark=33-34
+import csv
+import re
+
+def read(name):
+    with open(f"shop/{name}.csv", encoding="utf8") as file:
+        return list(csv.DictReader(file))
+
+def words(text):
+    return {w.removesuffix("s") for w in re.findall(r"\w\w+", text.lower())}
+
+# the words that make a difference: products, materials, countries
+special = set()
+for product in read("products"):
+    special |= words(f"{product['name']} {product['kind']} "
+                     f"{product['material']}")
+for order in read("orders"):
+    special |= words(order["country"])
+special -= {"and", "in", "of", "old", "with", "by", "for", "the"}
+
+def facts(question):
+    return {w for w in words(question)
+            if w in special or any(c.isdigit() for c in w)}
+
+asked = read("asked")
+for limit in (0.9, 0.8, 0.7):
+    hits = [row for row in asked if float(row["alike"]) >= limit]
+    safe = [row for row in hits
+            if facts(row["question"]) == facts(row["closest"])]
+    for name, some in (("score", hits), ("score and facts", safe)):
+        right = sum(row["same_answer"] == "yes" for row in some)
+        print(f"{limit}  {name:15} {len(some):2} answered from the cache, "
+              f"{len(some) - right} wrong")
+```
+
+```output
+0.9  score            5 answered from the cache, 3 wrong
+0.9  score and facts  1 answered from the cache, 0 wrong
+0.8  score           16 answered from the cache, 8 wrong
+0.8  score and facts  4 answered from the cache, 0 wrong
+0.7  score           26 answered from the cache, 12 wrong
+0.7  score and facts  8 answered from the cache, 1 wrong
+```
+
+Look at the first line. With a <Term id="threshold">threshold</Term> of 0.9, which sounds strict, 5 of the 42 questions were answered from the cache, and 3 of those answers were wrong. If the facts have to agree as well, one is left, and it’s right.
+
+<Drawing name="both" />
+
+It costs something. At 0.8, there were 16 <Term id="cache-hit">hits</Term> before, and now there are four. Eight questions could have been answered correctly from the cache, and the careful version only finds half of them. “When would a package reach Tokyo?” has the same answer as the old question about Japan, but the program doesn’t know that Tokyo is in Japan.
+
+Which mistake is worse? Calling the model once too often costs a fraction of a cent. A wool jumper that comes out of the machine too small costs 89 euros. **If in doubt, call the model.**
+
+<Try>
+At 0.7 one wrong answer still slips through. Add `print([row for row in safe if row["same_answer"] == "no"])` at the end and run it, and you’ll see the pair. Why didn’t the check catch it?
+
+<Answer>
+“Can I change the **name** on my order?” got the answer to “Can I change the **address** of my order?” Neither word is a product, a material or a country, so our list doesn’t have them. A list like this never covers everything. It grows with every mistake that you find.
+</Answer>
+</Try>
+
+## Asking a model instead
+
+You could also let a small model decide whether two questions want the same thing. We tried it with the one that answers our customers, on the 31 pairs with a score above 0.65.
+
+First we asked it strictly: “Would exactly the same reply be right for both? Look at every detail.” It said no 31 times. Then we asked more kindly, whether both want to know the same thing, however they put it:
+
+<Drawing name="asked" />
+
+Now it lets through 15 of the 18 that fit, and also 6 of the 13 that don’t. Wool and cotton are among them, and so are the orders 1031 and 1040. For a shop that’s not good enough. A bigger model would do better, but then you’re paying for a call to save a call.
+
+## What must never go in
+
+So far it was about whether two questions mean the same. But “Where’s my order?” means exactly the same whoever asks, letter by letter, and still everybody needs a different answer. If you store that one, the next customer gets to read where somebody else’s parcel is. That isn’t a small slip any more. It’s a data leak.
+
+<Drawing name="sorts" />
+
+So decide it before you store anything. If the model looked at an order, an address or the talk so far, the answer stays out. That’s one line in your program: don’t store it if a tool was used that belongs to one person.
+
+And then there are answers that were right yesterday. If somebody changes the page on returns, the old answers from that page are still in the cache, and they’ll be given out for weeks. Throwing out what’s no longer true is called <Term id="cache-invalidation">cache invalidation</Term>, and it’s easy as long as you keep the page with each answer:
+
+```python file=answers.py mark=6-10
+answers = {}          # question: (answer, the page it came from)
+
+def keep(question, answer, page):
+    answers[question] = (answer, page)
+
+def page_changed(page):
+    """somebody edited this page, so forget everything that came from it"""
+    for question, (_, source) in list(answers.items()):
+        if source == page:
+            del answers[question]
+
+keep("How long do I have to send something back?", "30 days.", "returns")
+keep("Do I pay for sending it back?", "Not in Europe.", "returns")
+keep("What does delivery cost?", "8 euros.", "delivery")
+
+page_changed("returns")
+print(list(answers))
+```
+
+```output
+['What does delivery cost?']
+```
+
+A date to throw it away by helps too: a week for washing tips, five minutes for what’s in stock.
+
+<Try>
+You improve the instructions for your helper, and it now answers more politely. But half the customers still get the old tone. What’s going on, and what would you change in the cache?
+
+<Answer>
+They’re getting old answers from the cache, written with the old instructions. Store the version of the instructions with every answer, or make it part of the question. Then a new version starts with an empty cache. The same goes if you switch to another model.
+</Answer>
+</Try>
+
+## Is it worth it?
+
+Work it out before you build it. Say 10,000 questions a month, and a call costs 0.2 cents. That’s 20 euros. The careful cache answered 4 of our 42 questions, so it would save about 10%: **2 euros a month**. For that, nobody should risk a wrong answer.
+
+An agent that looks up things in many steps may cost 10 cents a question. Then the bill is 1,000 euros, and 10% of it is worth an afternoon’s work. And if everybody asks the same few things, as they do after a power cut or on the day tickets go on sale, a cache can answer most of them. So count first, in your [traces](/learn/ai-engineering/tracing), how often questions really come back.
+
+Where you shouldn’t use one: anything about health, money or law, where a small word changes a lot. And anywhere that you wouldn’t notice a wrong answer.
+
+<Try>
+Your app gets 50,000 questions a month, and each one costs 3 cents. You find that 12% can be answered from the cache safely. How many euros does that save in a month?
+
+<Answer>
+50,000 × 0.03 = 1,500 euros a month. 12% of that is **180** euros.
+</Answer>
+</Try>
+
+The best thing about a cache is that you find out what people keep asking. If one question comes 300 times a month, you don’t need a cleverer cache. Put the answer on the page where they were looking for it.

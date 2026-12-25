@@ -1,0 +1,176 @@
+export const meta = {
+  slug: "workflows",
+  title: "Workflows",
+  line: "Fixed steps with a model in some of them, instead of an agent that decides everything.",
+  picture: "An email goes through three steps. A model puts it into a box, a program gets the right page and the order, and a model writes the answer.",
+  words: ["agent", "routing", "token"],
+  seo: "LLM workflows vs agents: routing, chains and when to use",
+  description: "Twelve emails, once through fixed steps and once with an agent. The workflow sorted 11 right and read a quarter as much. Build it, and learn when it’s enough.",
+  question: "What’s the difference between an AI workflow and an agent?",
+  answer:
+    "In a workflow your program fixes the steps, and a model does some of them. In an agent the model decides what to do next. Workflows are cheaper, repeatable and easier to repair. Use an agent only if you can’t say beforehand which steps a job will need.",
+  learn: [
+    "turn a job into fixed steps, with a model only where it’s needed",
+    "sort requests so that each goes the right way",
+    "tell whether a job needs a workflow or an agent",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "route", tone: "butter", title: "The post, sorted", kicker: "three steps, always the same" },
+};
+
+In a **workflow**, your program decides which step comes next, and the model only does single steps in it. With an [agent](/learn/ai-engineering/agent-loop) it’s the other way round: the <Term id="agent">model decides</Term>, and your program does as it’s told.
+
+Most jobs that people build agents for are workflows. They’re cheaper, they do the same thing every time, and if something goes wrong you know in which step. You’ll build one for a shop’s post, compare it with an agent on the same twelve emails, and see how to tell which of the two you need.
+
+## The post in the morning
+
+Every morning there are emails in our shop’s inbox. Somebody wants to return a jumper, somebody’s lamp is late, somebody wants to sell us advertising. Marta always does the same with them. She looks what it’s about, gets the page of rules that fits, looks up the order if there’s a number in it, and answers.
+
+You can draw that on a piece of paper, and so you can write it as a program:
+
+<Drawing name="post" />
+
+Only two of the three steps need a model. Finding the number of an order in an email takes a short pattern, `1\d{3}`: a one and three more digits.
+
+```python file=mailroom.py run=no mark=49-55
+import csv
+import json
+import re
+from pathlib import Path
+
+from tools import client, find_order
+
+# what belongs in each box, and which help pages its answers need
+BOXES = {
+    "returns": ("wants to send something back, or wants money back",
+                ["returns", "washing-wool"]),
+    "delivery": ("asks where a parcel is or how long it takes",
+                 ["delivery"]),
+    "address or cancel": ("wants to change or stop an order",
+                          ["changing-an-order"]),
+    "broken": ("something arrived broken or has stopped working",
+               ["broken", "repairs"]),
+    "gift card": ("about a gift card", ["gift-cards"]),
+    "product question": ("asks which thing to buy, or about sizes, bulbs "
+                         "or materials", ["bulbs", "allergies"]),
+    "not a customer": ("advertising, or somebody who sells something", [])}
+
+def ask(rules, text, **more):
+    return client.chat.completions.create(
+        model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+        messages=[{"role": "system", "content": rules},
+                  {"role": "user", "content": text}],
+        **more).choices[0].message.content
+
+def sort(email):
+    """step 1, a model: which box?"""
+    form = {"type": "object", "required": ["box"], "properties": {
+        "box": {"type": "string", "enum": list(BOXES)}}}
+    said = ask("Which box does this email to a shop for lamps and wool "
+               "belong in?\n" + "\n".join(f"- {box}: {what}" for box,
+                                          (what, _) in BOXES.items()),
+               email, response_format={"type": "json_schema", "json_schema":
+                                       {"name": "box", "schema": form}})
+    return json.loads(said)["box"]
+
+def collect(email, box):
+    """step 2, no model: the pages for this box, and the order"""
+    found = [Path(f"shop/help/{page}.md").read_text(encoding="utf8")
+             for page in BOXES[box][1]]
+    for number in re.findall(r"\b1\d{3}\b", email):
+        found.append(f"The order: {find_order(number)}")
+    return "\n\n".join(found)
+
+def answer(email):
+    box = sort(email)
+    if box == "not a customer":
+        return box, "(no answer)"
+    return box, ask("Answer the customer of the shop Lamp & Wool in at most "
+                    "40 words. Use only what's below. Today is 14 December "
+                    "2026.\n\n" + collect(email, box), email)   # step 3
+
+if __name__ == "__main__":
+    with open("shop/emails.csv", encoding="utf8") as file:
+        for row in csv.DictReader(file):
+            if row["id"] in ("e04", "e09", "e10"):
+                box, text = answer(f"{row['subject']}: {row['text']}")
+                print(f"{row['id']} [{box}] {text}")
+```
+
+Here’s what it makes of three of them:
+
+```output
+e04 [broken] Do not switch on the lamp. Send your photo and order number (1012) within 14 days. We will send a replacement or refund you; no return needed.
+e09 [not a customer] (no answer)
+e10 [returns] No, you cannot return it. Returns are only allowed within 30 days of arrival, and your blanket arrived five weeks ago.
+```
+
+The first step sends each email a different way. That’s called <Term id="routing">routing</Term>, and the rest depends on it. An email in the wrong box gets the wrong pages, and with those even a good model writes a wrong answer.
+
+## A line for every box
+
+In our first version, the boxes only had names. It got **7 of 12** right. The lamp with a crack ended up in “returns”, and so did a question about sizes. That isn’t stupid. Anybody who starts in an office on Monday would have to ask what goes where.
+
+So we wrote one line for each box about what belongs in it. That made **11 of 12**.
+
+<Drawing name="boxes" />
+
+The last one is a hard one: “My reading lamp flickers when I turn it down. I use your E14 bulb. Is it broken?” It went into “broken”, and it’s a question about bulbs. You could argue about that with a colleague too.
+
+<Try>
+Two emails out of a hundred are about something that you haven’t got a box for, such as a journalist or a lost umbrella. What does our program do with them now, and what would you change?
+
+<Answer>
+It has to pick one of the seven, so it puts them into a wrong one and answers. Add a box “something else” with the line “anything that doesn’t fit the others”, and let those go to a person.
+</Answer>
+</Try>
+
+## The same post with an agent
+
+Then we gave an agent the same twelve emails, with three tools: put it into a box, look up an order, read a help page. It could decide everything else by itself.
+
+<Drawing name="both" />
+
+It sorted **nine** right and read almost four times as much, because with every step it reads everything again that came before.
+
+And one answer was worse than all the wrong boxes. Zoë wants her order sent to a new address. The agent wrote back: “We’ve updated your address to 14 Quay Street, Galway.” It hadn’t. It didn’t have a tool for that at all. In the workflow, there’s a page of rules in that place, and the answer asks Zoë to write from the address that she ordered with.
+
+An agent isn’t more careless than a workflow. It has more freedom, and with that there’s more that can go wrong.
+
+## Four shapes
+
+Nearly all workflows are put together from four pieces:
+
+<Drawing name="shapes" />
+
+**One after the other**: the first model writes a text, a second translates it, a third shortens it for the newsletter. **Sorted first**: that was our post. **Side by side**: eight products, and eight calls at the same time, one for each. That’s quicker, and none of them knows about the others. **Round and round**: write, check, write again, until it’s right. That’s [the feedback loop](/learn/ai-engineering/feedback-loops).
+
+Put a check between two steps wherever you can. If step one writes a date that isn’t a date, step three shouldn’t find out.
+
+<Try>
+A company gets 300 letters a day. Each has to be translated, filed under one of five topics and summed up in one sentence. Which steps can run side by side, and which have to wait for another one?
+
+<Answer>
+All 300 letters can run side by side, since none needs the others. Within a letter, the translation comes first. Topic and summary both need the translation, but not each other, so those two can run at the same time as well.
+</Answer>
+</Try>
+
+## Which one do you need?
+
+Try to draw the steps on paper **before** the first email comes in. If you can, build a workflow. If you’d have to write “it depends on what it finds” everywhere, you need an agent: looking for a fault in a program, planning a trip, a customer who wants three things at once and changes their mind.
+
+You don’t have to choose one for everything, either. Seven boxes run by fixed steps, and what ends up in “something else” goes to an agent, or to a person. That way the expensive one only gets what’s really difficult.
+
+<Try>
+Workflow or agent? First: turning every invoice that arrives into a line in a table. Second: finding out why the website has been slow since yesterday. Third: writing a birthday card to every customer on the right day.
+
+<Answer>
+The first and the third are **workflows**. The steps are always the same. The second needs an **agent** (or a person): what you look at next depends on what you’ve just seen.
+</Answer>
+</Try>
+
+One of the four shapes is worth a closer look, because it makes a weak model a good deal better: the one that goes round and round.

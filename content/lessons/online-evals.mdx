@@ -1,0 +1,176 @@
+export const meta = {
+  slug: "online-evals",
+  title: "Online evals",
+  line: "Checking the answers that real customers got, while the app is running.",
+  picture: "Two weeks of answers. The line for all pages together stays quiet. The line for one page, returns, jumps up on day 9.",
+  words: ["online-evaluation", "threshold", "false-positive"],
+  seo: "Online evals for LLM apps: monitor real answers in Python",
+  description: "Your exam says 28 of 30, and customers still get wrong answers. Find the fault in two weeks of live data, choose what to read, and correct a wrong judge.",
+  question: "What are online evals for an LLM app?",
+  answer:
+    "Online evals check the answers that real users got, after they were sent. You count cheap signals on every answer, such as whether somebody asked again, look at them for each topic and not only in total, read a small sample yourself every week, and put what you find into your test set.",
+  learn: [
+    "find a fault that the total hides",
+    "choose which twenty answers to read",
+    "work out the true share from a judge that makes mistakes",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "decay", tone: "rose", title: "Day nine", kicker: "what the total hid" },
+};
+
+**Online evals** check the answers that real customers got, after the app has sent them. The [test set](/learn/ai-engineering/a-test-set) is the exam before you open the shop. This is how you find out how it’s going once people come in, and it’s also called <Term id="online-evaluation">online evaluation</Term>.
+
+Our helper gets 28 of 30 in the exam. But customers ask things that aren’t in it, somebody edits a help page, and the company that runs your model swaps it for a new one. You’ll get two weeks of data with a fault hidden in it, find out on which day it began and where, and then decide which twenty answers are worth reading.
+
+## Signals that cost nothing
+
+You can’t read 60 answers a day, and you don’t have to. Customers tell you a lot without meaning to.
+
+<Drawing name="signals" />
+
+Somebody who asks a second time a few minutes later probably didn’t get what they needed. That’s only a hint. They may just have had another question. But if it usually happens to 10 in 100 people and suddenly to 30, something’s going on.
+
+So write such a signal next to every answer, in [the trace](/learn/ai-engineering/tracing) that you’re keeping anyway.
+
+## Two quiet weeks
+
+Here are 840 answers from fourteen days (we made them up, with one fault in them): [`live.csv`](/lessons/shop/live.csv). Each line has the day, the help page that the answer came from, and whether the customer asked again.
+
+On some days a few more people ask again, just by chance. So we need a <Term id="threshold">threshold</Term>, a line above which it isn’t chance any more, or hardly ever. The first week shows what’s usual. From that you can work out how far a normal day strays:
+
+```python file=days.py mark=9-10
+import csv
+from math import sqrt
+
+rows = list(csv.DictReader(open("shop/live.csv", encoding="utf8")))
+
+def share(some):
+    return sum(row["asked_again"] == "yes" for row in some) / len(some)
+
+def limit(usual, n):  # chance alone rarely gets above this
+    return usual + 2 * sqrt(usual * (1 - usual) / n)
+
+if __name__ == "__main__":
+    usual = share([row for row in rows if int(row["day"]) <= 7])
+    print(f"in the first week: {usual:.0%}")
+    for day in range(8, 15):
+        today = [row for row in rows if int(row["day"]) == day]
+        print(f"day {day:2}: {share(today):4.0%} of {len(today)},",
+              f"limit {limit(usual, len(today)):.0%}")
+```
+
+```output
+in the first week: 10%
+day  8:  11% of 61, limit 18%
+day  9:  15% of 66, limit 18%
+day 10:  13% of 54, limit 18%
+day 11:  13% of 53, limit 18%
+day 12:  15% of 52, limit 19%
+day 13:  18% of 55, limit 18%
+day 14:  16% of 55, limit 18%
+```
+
+`limit` is the usual share plus two [standard errors](/learn/maths/samples). By chance alone, only about 2 days in 100 are above it. The fewer answers a day has, the more it strays, and so the higher the limit is.
+
+And the result? **Not one alarm.** Day 13 comes close. If you’d built that into a program, it would have been silent for two weeks, and you’d have been pleased.
+
+<Try>
+Before you read on: change `<= 7` and the days if you like, but above all look at the seven numbers again. None of them is over the limit. What’s odd about them all the same?
+
+<Answer words>
+**All seven are above 10%**, the usual share. By chance about half of them should be below. A row like that comes up less than once in a hundred weeks. One day says nothing, and seven days in a row on the same side say a lot.
+</Answer>
+</Try>
+
+## One page at a time
+
+The total is an average over everything, and in an average a small thing can hide. Only one answer in six comes from the page on returns. If that page goes wrong completely, the total barely moves.
+
+So the same check again, but for each page by itself:
+
+```python file=pages.py after=days.py mark=4-5
+from days import limit, rows, share
+
+pages = sorted({row["page"] for row in rows})
+for page in pages:
+    mine = [row for row in rows if row["page"] == page]
+    usual = share([row for row in mine if int(row["day"]) <= 7])
+    for day in range(8, 15):
+        today = [row for row in mine if int(row["day"]) == day]
+        if today and share(today) > limit(usual, len(today)):
+            print(f"day {day}, {page}: {share(today):.0%} "
+                  f"of {len(today)}, usually {usual:.0%}")
+```
+
+```output
+day 8, bulbs: 50% of 4, usually 14%
+day 13, orders: 30% of 10, usually 10%
+day 9, returns: 56% of 9, usually 10%
+day 10, returns: 57% of 7, usually 10%
+day 11, returns: 67% of 9, usually 10%
+day 12, returns: 64% of 11, usually 10%
+day 13, returns: 67% of 9, usually 10%
+day 14, returns: 60% of 10, usually 10%
+```
+
+There it is. From day 9 on, six customers in ten ask again after an answer about returns, every single day.
+
+<Drawing name="split" />
+
+Now it’s easy. What happened on day 9? You look at who changed that page last, and find that somebody had copied the old text back in: 14 days instead of 30. The model did nothing wrong. It read out carefully what was there.
+
+Look at the first two lines as well. Bulbs on day 8 and orders on day 13 are <Term id="false-positive">false alarms</Term>: 2 of 4 people, 3 of 10. We looked 42 times, and if each look is wrong 2 times in 100 or a little more often, one or two are to be expected. With small numbers it’s worse. Put a 3 in the place of the 2 in `limit` and run it again. Both of them are gone, and returns is still there.
+
+<Try>
+Your app has 40 topics, and you check each of them every day with a limit that’s wrong 2 times in 100. How many false alarms do you get in a month of 30 days? What would you do about it?
+
+<Answer>
+40 × 30 × 0.02 = **24** false alarms a month. After a week nobody looks any more. Set the limit higher, only check topics with enough answers, or only ring if it’s above the limit two days running.
+</Answer>
+</Try>
+
+## Twenty answers to read
+
+A signal says **where**. To know **what**, you have to read. Twenty a week can be done with a cup of tea, if you pick them well.
+
+<Drawing name="twenty" />
+
+Ten by chance from all of them, because otherwise you’ll never see the mistakes that nobody complains about: an answer that’s wrong and friendly, and the customer believes it. And ten from the pile that’s suspicious, because there’s most to learn there.
+
+Keep them apart. If you find 6 bad ones among the suspicious ten, that says nothing about the app as a whole. Only the ten picked by chance do.
+
+## A judge that’s wrong in a way you know
+
+You could let [a model be the judge](/learn/ai-engineering/a-model-as-the-judge), and then it reads all 840. But ours was strict. We’d marked 30 answers ourselves and compared:
+
+<Drawing name="judge" />
+
+Say it finds only 40% of this week’s answers good. Is the helper that bad? No. Since we know how it’s wrong, we can work backwards. Of the good ones it praises 44%, and of the bad ones 8%. If everything were good, it would say 44%. If everything were bad, 8%. And 40% lies nearly at the top:
+
+(40 − 8.3) ÷ (44.4 − 8.3) = **88%** of the answers are good.
+
+That isn’t exact, because 30 answers are few. With 200 marked by hand it’d be a good deal better. But it’s much closer than 40%. **Never report what a judge says without having compared it with a person first.** And do that again whenever you change the judge.
+
+<Try>
+A week later the same judge finds 30% good. What’s the true share, roughly? By how much has the helper got worse?
+
+<Answer>
+(30 − 8.3) ÷ (44.4 − 8.3) = **60%**. The judge’s number fell by 10 points, and the real one by about **28**. A judge like this makes trouble look smaller than it is.
+</Answer>
+</Try>
+
+## Into the exam with it
+
+Every mistake that you find this way becomes a question in the test set: the customer’s own words, and what should have been in the answer. Then you repair it, [run the exam](/learn/ai-engineering/tests-on-every-change), and that mistake can’t come back without your noticing.
+
+<Drawing name="circle" />
+
+After half a year your exam consists mostly of questions that real people asked. That’s the best one you can have, and nobody else has got it.
+
+Take out names and addresses before you save anything. And tell people that you’re reading along, if you do.
+
+Everything’s being watched now, and so you’ll soon see how often the same question comes. Can’t you just give the old answer again?

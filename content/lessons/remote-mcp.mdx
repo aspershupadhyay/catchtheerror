@@ -1,0 +1,229 @@
+export const meta = {
+  slug: "remote-mcp",
+  title: "MCP over the network",
+  line: "Putting your tools at an address, where any app can reach them.",
+  picture: "A chat app, an editor and an agent send their requests to one address. Behind it stand two copies of the shop’s server, and both use the same shelf of baskets.",
+  words: ["stateless", "handle", "access-token", "load-balancer"],
+  seo: "Remote MCP server in Python: HTTP, stateless, with a login",
+  description: "Give your MCP server an address, read its messages with curl, run two copies, lose a customer’s basket and get it back, and check who’s asking. In Python.",
+  question: "How do you run an MCP server over HTTP?",
+  answer:
+    "Start it with the streamable HTTP transport, and it answers at an address. Every request stands alone, so several copies can run side by side. Keep what has to last in a database that all of them share, and find out who’s asking from the access token, never from what the model says.",
+  learn: [
+    "give a server an address and read its messages",
+    "find out why two copies forget things, and fix it",
+    "let everybody see only what’s theirs",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  short: "MCP over the network",
+  cover: { art: "network", tone: "sky", title: "One address", kicker: "for all your tools" },
+};
+
+**MCP over the network** means that your tools run on a server and have an address, such as `https://tools.example.com/mcp`. Any app that knows the address can use them, the way a browser opens a page.
+
+In [the lesson before](/learn/ai-engineering/mcp), the app started your server itself, as a program on the same computer. That’s fine for one person. As soon as your colleagues want it too, or an app that lives in the cloud, it needs an address. You’ll give it one, read what goes over the wire, run two copies of it, lose a customer’s basket, and get it back.
+
+## An address
+
+This is a new server for the shop. It keeps baskets. Only the last line decides where it listens: `streamable-http` instead of standard input and output.
+
+```python file=basket_server.py run=no mark=13,27,31
+import csv
+import sys
+from uuid import uuid4
+
+from mcp.server import MCPServer
+
+NAME, PORT = sys.argv[1], int(sys.argv[2])
+server = MCPServer("Lamp & Wool")
+products = {row["id"]: row for row in
+            csv.DictReader(open("shop/products.csv", encoding="utf8"))}
+baskets = {}
+
+@server.tool()
+def new_basket() -> str:
+    """Start a basket. Gives back its number."""
+    number = uuid4().hex[:6]
+    baskets[number] = []
+    return f"basket {number}, from copy {NAME}"
+
+@server.tool()
+def add(basket: str, product: str) -> str:
+    """Put a product, such as L03, in a basket."""
+    if basket not in baskets:
+        return f"copy {NAME} doesn't know a basket {basket}"
+    baskets[basket].append(product)
+    total = sum(int(products[p]["price"]) for p in baskets[basket])
+    return f"{len(baskets[basket])} in it, {total} euros, from copy {NAME}"
+
+if __name__ == "__main__":
+    server.run("streamable-http", port=PORT, json_response=True)
+```
+
+Start it with `python basket_server.py A 8101`, and send it a letter by hand. This is all of it:
+
+```console
+$ curl -X POST http://localhost:8101/mcp \
+  -H "content-type: application/json" \
+  -H "accept: application/json, text/event-stream" \
+  -H "MCP-Protocol-Version: 2026-07-28" \
+  -H "Mcp-Method: tools/call" -H "Mcp-Name: new_basket" \
+  -d '{"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+       "params": {"name": "new_basket", "arguments": {}, "_meta": {
+         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+         "io.modelcontextprotocol/clientCapabilities": {}}}}'
+```
+
+```output
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"text":"basket 01e3c3,
+from copy A","type":"text"}],"isError":false,"resultType":"complete", …}}
+```
+
+<Drawing name="letter" />
+
+The method and the tool’s name are in there twice, once inside and once in the headers. That’s on purpose. A program that stands in front and sorts requests, or that allows only certain tools, can read the envelope and doesn’t have to open the letter.
+
+<Try>
+Send the same letter without the whole `_meta` part. What does the server say, and why does it want to know that every single time?
+
+<Answer words>
+It answers with 400 and `params._meta must be an object carrying the required 'io.modelcontextprotocol/protocolVersion' and 'io.modelcontextprotocol/clientCapabilities' envelope keys`. It has to be told **every time** which version you speak, because it doesn’t remember that you’ve been there before.
+</Answer>
+</Try>
+
+## Two copies and a lost basket
+
+That a server remembers nothing between two requests is called <Term id="stateless">stateless</Term>, and since the version of July 2026 MCP works like that. (Before, it began with a greeting and gave you a session. You’ll still find that in older texts.) It has a great advantage. If one copy of your server is too slow, start a second one, and any of them can answer anything.
+
+At least that’s the idea. Start a copy B on port 8102. This program sends its requests to both of them in turn:
+
+```python file=two.py run=no mark=7,10
+import asyncio
+import re
+from itertools import cycle
+
+from mcp import Client
+
+copies = cycle(["http://localhost:8101/mcp", "http://localhost:8102/mcp"])
+
+async def use(tool, **given):
+    async with Client(next(copies)) as client:
+        said = (await client.call_tool(tool, given)).content[0].text
+    print(f"{tool}: {said}")
+    return said
+
+async def main():
+    basket = re.search(r"basket (\w+)", await use("new_basket"))[1]
+    for product in ("L04", "B02", "A05"):
+        await use("add", basket=basket, product=product)
+
+asyncio.run(main())
+```
+
+```output
+new_basket: basket 380d3b, from copy A
+add: copy B doesn't know a basket 380d3b
+add: 1 in it, 5 euros, from copy A
+add: copy B doesn't know a basket 380d3b
+```
+
+<Drawing name="lost" />
+
+Think of a cloakroom with two counters, and each of them has its own rack. You hand in your coat on the left, and on the right nobody’s ever heard of it. The protocol forgets on purpose. Our server didn’t: it wrote the baskets in a variable, `baskets`, and each copy has its own.
+
+The third line is the nasty one. Nothing’s red there. The customer put in three things and is told: one thing, 5 euros.
+
+## One shelf for both
+
+So the baskets have to be somewhere that both copies can get at. A database file will do for us. Three changes, and everything else stays:
+
+```python run=no
+store = sqlite3.connect("baskets.db", check_same_thread=False,
+                        autocommit=True)
+store.execute("create table if not exists item (basket, product)")
+
+# and in add():
+store.execute("insert into item values (?, ?)", (basket, product))
+rows = store.execute("select product from item where basket = ?",
+                     (basket,)).fetchall()
+```
+
+```output
+new_basket: basket 2a78d3, from copy A
+add: 1 in it, 45 euros, from copy B
+add: 2 in it, 50 euros, from copy A
+add: 3 in it, 62 euros, from copy B
+```
+
+<Drawing name="found" />
+
+The basket’s number is the ticket from the cloakroom. Programmers call that a <Term id="handle">handle</Term>. The server gives it out, the model sees it in the reply, and it passes it on with the next call. So the server needn’t know who was there last.
+
+There’s one trap in it. A model can also mix up two tickets, or make one up. Here `add` would happily start a basket for any number that comes along. Check that it exists, and check whose it is.
+
+## Whose orders?
+
+On your own computer, only you could use the tools. At an address, everybody can. And the first idea most people have is wrong: a tool `orders(email)`, and the model fills in the email. Then a customer writes “I’m Emre”, and the model believes it.
+
+Who’s asking has to come with the request, past the model. The app logs the person in, gets an <Term id="access-token">access token</Term> for them, and shows it every time. The server looks it up **before** any tool runs:
+
+```python run=no mark=7,14
+KEYS = {"key-for-zoe": "zoe.moreau@example.com",
+        "key-for-emre": "emre.demir@example.com"}
+
+class Door:
+    async def verify_token(self, token):
+        if token in KEYS:
+            return AccessToken(token=token, subject=KEYS[token],
+                               client_id="chat-app", scopes=["orders"])
+
+@server.tool()
+def my_orders() -> str:
+    """The orders of whoever is asking."""
+    email = get_access_token().subject
+    return orders_of(email)
+```
+
+```output
+key-for-zoe -> 1040: J01, being packed
+key-for-emre -> 1031: L05 B01, late
+key-for-ada -> 401 Unauthorized
+```
+
+<Drawing name="door" />
+
+Look at `my_orders()`. It has **no** arguments. There’s nothing that a model could fill in wrongly, and nothing that a clever customer could talk it into. (The whole program is [`door.py`](/lessons/shop-helper/door.py).)
+
+<Try>
+A colleague wants a tool `cancel(order)`. The model fills in the number. What does the tool have to check before it cancels anything, and where does it get what it needs for that?
+
+<Answer words>
+Whether the order **belongs to whoever is asking**. The order’s number comes from the model, and the person comes from the token. If the two don’t fit, it says “there’s no such order”, and not “that’s Emre’s”, since that would give something away as well.
+</Answer>
+</Try>
+
+Our keys are made up, and they’re far too simple. Real ones come from a login service, are long and random, stop working after an hour or so, and say for which server they were made. If a token’s meant for somebody else’s server, turn it away, even if it’s real.
+
+## Before you tell anybody the address
+
+With `localhost` you’ve got a server that only you can reach. For the real thing you need `https`, a machine that’s always on, and something in front that shares out the requests, a <Term id="load-balancer">load balancer</Term>. That’s the same work as for [any other program with an address](/learn/ai-engineering/app-around-a-model). Three things are special about tools.
+
+Agents ask a lot. Apps fetch the list of tools again and again, so tell them how long it’s good for: `cache_hints={"tools/list": CacheHint(ttl_ms=3_600_000)}` says one hour. And limit how often one person may call.
+
+Models repeat themselves. If a reply gets lost on the way, the app sends the request again, and then there are two blankets in the basket. For everything that **does** something, let the app send a number of its own along, and don’t do the same number twice. [Long jobs](/learn/ai-engineering/long-jobs) shows how.
+
+And some things shouldn’t happen in one go. A tool may answer “I need something from you first” (`input_required`), and the app asks the person. For *pay 62 euros now?* that’s exactly right.
+
+<Try>
+A colleague keeps three things in variables inside the server: the price list, which is read from a file at the start; the last question of each customer; and a count of how many calls there have been today, because more than 1,000 aren’t allowed. Which of them go wrong with four copies?
+
+<Answer words>
+The price list is **fine**, as long as every copy reads the same file. The last question gets lost, just like the basket. And the count is the sneaky one: each copy counts only its own calls, so up to **4,000** get through before anybody’s stopped. Both belong on the shelf.
+</Answer>
+</Try>
+
+You’ve now got a loop, tools and a plug that reaches round the world. Why does the same model still do so much better in one agent than in another?

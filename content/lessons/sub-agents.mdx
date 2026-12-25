@@ -1,0 +1,175 @@
+export const meta = {
+  slug: "sub-agents",
+  title: "Sub-agents",
+  line: "An agent that hands pieces of a job to others, and only gets their results back.",
+  picture: "One agent sends out three jobs. Each helper has a desk of its own with a pile of paper, and sends one line back.",
+  words: ["sub-agent", "agent", "context-window"],
+  seo: "Sub-agents: when a multi-agent system is worth it, measured",
+  description: "We gave the same jobs to one agent and to a team. The team read four times as much, and it wasn’t better. What sub-agents are really for, with code.",
+  question: "When should an AI agent use sub-agents?",
+  answer:
+    "Use sub-agents when a job falls into pieces that don’t need to know about each other, and all of them together are too much for one context window. Each works on its own and returns only a short result. For jobs whose pieces depend on each other, such as anything with a shared budget, one agent is better and cheaper.",
+  learn: [
+    "build an agent that can send helpers out",
+    "tell from two questions whether helpers are worth it",
+    "write a job that a helper can do without asking",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "branch", tone: "lilac", title: "Send three helpers", kicker: "and get three lines back" },
+};
+
+A **<Term id="sub-agent">sub-agent</Term>** is an agent that another agent gives a job to. It does that job at an empty desk, and only hands back the result.
+
+Pictures of whole teams of agents look impressive, and they cost a lot. You’ll build an agent that sends helpers out, let it and a single agent do the same jobs, and find out what helpers are really good for. It isn’t what most people think.
+
+## A helper is a tool
+
+It sounds like something new, but you know all the parts. To the agent in charge, `send_helper` is [a tool](/learn/ai-engineering/tool-calling) like any other. It’s just that inside the tool, [the same loop](/learn/ai-engineering/agent-loop) runs once more, with its own instructions, its own tools and its own messages.
+
+```python file=helpers.py run=no mark=16-21
+import csv
+import json
+
+from tools import client
+
+with open("shop/reviews.csv", encoding="utf8") as file:
+    REVIEWS = list(csv.DictReader(file))
+
+def read_reviews(product):
+    """All reviews of one product. Give its id, such as L03."""
+    found = [r["review"] for r in REVIEWS if r["product"] == product]
+    return "\n".join(found) or "No reviews."
+
+def send_helper(job):
+    """Give one job to a helper. A helper knows nothing about this talk,
+    only what you write here. It can read the reviews of a product."""
+    print("helper:", job)
+    return agent("You're a helper in a shop. Do the one job you're given, "
+                 "and answer in at most 25 words.", job, [read_reviews])
+
+def describe(function):
+    given = function.__code__.co_varnames[:function.__code__.co_argcount]
+    return {"type": "function", "function": {
+        "name": function.__name__,
+        "description": " ".join(function.__doc__.split()),
+        "parameters": {"type": "object", "required": list(given),
+                       "properties": {g: {"type": "string"} for g in given}}}}
+
+def agent(rules, job, tools, steps=14):
+    messages = [{"role": "system", "content": rules},
+                {"role": "user", "content": job}]
+    for _ in range(steps):
+        said = client.chat.completions.create(
+            model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+            messages=messages, tools=[describe(t) for t in tools],
+        ).choices[0].message
+        messages.append(said)
+        if not said.tool_calls:
+            return said.content
+        for wish in said.tool_calls:
+            tool = {t.__name__: t for t in tools}[wish.function.name]
+            result = tool(**json.loads(wish.function.arguments))
+            messages.append({"role": "tool", "tool_call_id": wish.id,
+                             "content": result})
+
+if __name__ == "__main__":
+    print(agent("You work for the shop Lamp & Wool. Split the job up and "
+                "send helpers. Then put their answers together.",
+                "For the products L01, W01 and A05: which complaint comes "
+                "up most often in the reviews of each?", [send_helper]))
+```
+
+```output
+helper: Read all reviews for product L01. Identify the most common complaint mentioned across these reviews.
+helper: Read all reviews for product W01. Identify the most common complaint mentioned across these reviews.
+helper: Read all reviews for product A05. Identify the most common complaint mentioned across these reviews.
+Based on the reviews for each product, here are the most common complaints:
+
+*   **L01 (Lamp):** The arm or joint becomes loose or sinks over time.
+*   **W01 (Wool):** Shedding hairs/fluff and picking them off clothes.
+*   **A05 (Accessory):** The pump jams or doesn't work.
+```
+
+Look at the marked lines. The helper gets `job`, and that’s all it knows. It hasn’t read the talk, and nobody will read what it was thinking. The agent in charge gets back 25 words, and not twelve reviews.
+
+<Drawing name="inside" />
+
+## Eight piles of reviews
+
+First job: for eight products, find the complaint that comes up most often in the reviews. We made the reviews up, twelve for each product, and in each pile one complaint is hidden that comes up more often than the others.
+
+A single agent opened all eight piles, read them and answered. The other one sent eight helpers. We did it three times:
+
+<Drawing name="small" />
+
+There’s no real difference in the answers, but there is one in the bill. The helpers read **four times as much**, because each of them needs its own instructions and its own two rounds.
+
+In the first of the three runs, something else went wrong for both, and it’s worth remembering. The single agent didn’t call a tool at all. It wrote down eight complaints, with numbers, all of them invented: “L03, too dim, found in 3 reviews.” The other one gave a helper all eight products at once. So [count the calls](/learn/ai-engineering/tracing), not the nice sentences.
+
+## A hundred reviews each
+
+Twelve reviews fit on one desk easily. So we took a hundred for each product, more than 10,000 tokens altogether, and let both do it twice.
+
+<Drawing name="big" />
+
+The answers were no better this time either: nine of sixteen right, and eight. But look at the second number. The single agent had everything on its desk **at once**. A helper never had more than a sixth of that.
+
+With twice as many reviews, the single agent would have been over the 16,384 tokens that our model was set to, and it couldn’t have done the job at all. The helpers would have gone on as before. That’s what they’re for. In our tests they never gave better answers. What they can do is a job that **doesn’t fit on one desk**.
+
+(Both were bad at this one, by the way. A sentence that was there 20 times, word for word, looked bigger to them than a complaint that 32 people had put in five different ways. For counting there’s something better: let a model put a label on each review, and [let a program count](/learn/ai-engineering/code-mode).)
+
+## A present for a father
+
+Second job: one lamp, one blanket and one small thing for somebody who’s allergic to wool. All three together may cost 125 euros at most.
+
+You could split that up nicely: a helper for the lamp, one for the blanket, one for the small thing. That’s what the agent did. The single agent got it right two times out of three, and the helpers **once**.
+
+<Drawing name="present" />
+
+The helper for the lamp brought back a good lamp for 65 euros. Nobody had told it that there’s a blanket to come. The three jobs look separate, but they share one purse. What one of them spends is missing for the others, and none of them can see that.
+
+<Try>
+The agent in charge wants to do it better and gives each helper a budget: 40 euros for the lamp, 40 for the blanket, 45 for the small thing. What goes wrong now? Our cheapest blanket without wool costs 42 euros.
+
+<Answer>
+The helper for the blanket reports that there’s nothing, although there’s plenty of money left: a lamp for 29, a blanket for 59 and moth stones for 11 make 99 euros. That happened to us in one of the runs. Splitting a budget beforehand means deciding before you know the prices.
+</Answer>
+</Try>
+
+## When it’s worth it
+
+Ask two questions. **Can each piece be done without knowing the others?** And **would all of them together be too much for one desk?** If you can say yes to both, send helpers. Searching through eight long reports is like that, or looking for a mistake in two hundred files. If you may ask your provider several things at the same time, they’re also finished sooner. On one laptop they stand in line.
+
+If the pieces hang together, one agent is better, and it’s cheaper as well. Writing a text belongs there, planning a trip, and nearly everything that has a budget. And if the pieces are known beforehand, you don’t even need an agent in charge: a loop in [a workflow](/learn/ai-engineering/workflows) does it.
+
+There’s a third reason that has nothing to do with size. A helper that reads emails from strangers can have **no other tools**. Whatever somebody has [slipped into them](/learn/ai-engineering/lethal-trifecta), the helper can’t send or delete anything.
+
+<Drawing name="when" />
+
+<Try>
+Helpers or one agent? First: check fifty contracts for the date on which they run out. Second: write a speech for a wedding in five parts. Third: find out which of three suppliers is the cheapest for the same list of ten things.
+
+<Answer>
+The contracts are for **helpers** (or simply for a loop), since none of them needs to know about the others. The speech is for **one agent**, or it’ll tell the same story three times. The suppliers can go to three **helpers**, one for each, and the agent in charge compares the three totals.
+</Answer>
+</Try>
+
+## The job on a piece of paper
+
+A helper is like somebody who starts today and has nobody to ask. So the job has to stand on its own: what it’s about, where to look, what’s not allowed, and what to bring back, in which form.
+
+“Find a small item suitable as a gift” was one of ours. It brought back a woollen scarf. The agent in charge knew about the allergy. It had only forgotten to mention it.
+
+<Try>
+Write that job again, so that a helper can do it without asking.
+
+<Answer>
+For example: “Look through the shop’s small things. Find all that have **no wool** in them and cost **at most 50 euros**. Give me id, name, material and price of each, one per line.” With all of them on the table, the agent in charge can choose what fits together, instead of getting a single one that doesn’t.
+</Answer>
+</Try>
+
+So far, every agent has had tools that somebody built for it. Most of the world hasn’t got any. It has websites.

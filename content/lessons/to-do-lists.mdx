@@ -1,0 +1,207 @@
+export const meta = {
+  slug: "to-do-lists",
+  title: "To-do lists",
+  line: "A list of what’s still open, kept by the program and shown to the agent at every step.",
+  picture: "Ten emails. Six have been filed and ticked off, and the list with the other four stands right in front of the agent.",
+  words: ["to-do-list", "agent", "evaluator-optimizer"],
+  seo: "To-do lists for AI agents: stop them quitting halfway",
+  description: "Our agent filed nine emails and reported ten. A to-do list that the program keeps cures that. Build one in Python, and one that the agent writes itself.",
+  question: "Why do AI agents need a to-do list?",
+  answer:
+    "An agent stops when its text sounds finished, whether the job is done or not. A list kept by the program shows what’s really still open at every step, and sends the agent back if it wants to stop too early. When the steps aren’t known beforehand, the agent writes and updates the list itself.",
+  learn: [
+    "keep an agent from stopping halfway",
+    "build a list that the model can’t talk away",
+    "know when the agent should write the list itself",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "page", tone: "butter", title: "Still open", kicker: "four to go" },
+};
+
+A **<Term id="to-do-list">to-do list</Term>** tells an agent at every step what’s still open. It’s written by the program, or by the agent itself, and it’s always the last thing that the model reads.
+
+It’s one of the smallest things you can add to an agent, and it cures a mistake that’s hard to spot: stopping halfway and saying that everything’s done. You’ll see that happen, build a list that can’t be talked away, and then look at how agents make a list when nobody knows the steps beforehand.
+
+## Ten emails, none of them filed
+
+The job is dull. Ten emails are waiting in our shop’s inbox, e01 to e10. Read each one, look up the order if there’s a number in it, and put it into the right box. At the end, say how many there were.
+
+This is how one of our runs ended:
+
+> Okay, I’ve read all ten emails. Let me analyze them to determine their categories and look up the order numbers where they’re mentioned. **e01:** …
+
+A nice, long analysis followed, email by email. Then the agent stopped. In the boxes there was **nothing**.
+
+<Drawing name="none" />
+
+Nothing had gone wrong in between. The model had written something that sounded like the end of the job, and so it was the end. When a job is finished, for a model, is a question of what the text looks like. It doesn’t look into the boxes.
+
+We let it do the same job eight times. Six times it got to the end. Once it filed none, as you’ve seen. And once it filed **nine**, and wrote: “I have now filed all ten emails.” The one about a flickering lamp, e07, wasn’t in any box.
+
+That’s the worse mistake of the two. Somebody notices ten empty boxes. Nobody notices one missing email, except the customer who’s waiting for an answer.
+
+## The program keeps the list
+
+Who knows what’s really been done? The program does. Every email that gets filed goes through its hands. So it can also say what’s missing:
+
+```python file=inbox.py run=no mark=35-37,44-46
+import csv
+import json
+
+from tools import client
+
+with open("shop/emails.csv", encoding="utf8") as file:
+    EMAILS = {row["id"]: row for row in list(csv.DictReader(file))[:10]}
+BOXES = ["returns", "delivery", "orders", "broken", "gift cards",
+         "questions", "not for us"]
+filed = {}                      # what's done, and nobody can talk it away
+
+def read_email(id):
+    return EMAILS[id]["text"]
+
+def file_email(id, box):
+    filed[id] = box
+    return "filed"
+
+def spec(name, what, needs):
+    return {"type": "function", "function": {
+        "name": name, "description": what, "parameters": {
+            "type": "object", "required": list(needs), "properties": needs}}}
+
+TEXT = {"type": "string"}
+TOOLS = [spec("read_email", "Read one email.", {"id": TEXT}),
+         spec("file_email", "Put one email into a box.",
+              {"id": TEXT, "box": {"type": "string", "enum": BOXES}})]
+
+messages = [
+    {"role": "system", "content": "You sort the inbox of the shop Lamp & "
+     "Wool. Read every email and file it. Then say how many there were."},
+    {"role": "user", "content": "Emails e01 to e10 are waiting."}]
+
+for step in range(40):
+    left = [id for id in EMAILS if id not in filed]
+    note = {"role": "user", "content": "(from the program) Still to file: "
+            + (", ".join(left) or "nothing")}
+    said = client.chat.completions.create(
+        model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+        messages=messages + [note], tools=TOOLS).choices[0].message
+    messages.append(said)
+    if not said.tool_calls and not left:
+        break
+    if not said.tool_calls:
+        print("sent back, still open:", ", ".join(left))
+        messages.append(note)
+    for wish in said.tool_calls or []:
+        args = json.loads(wish.function.arguments)
+        result = {"read_email": read_email,
+                  "file_email": file_email}[wish.function.name](**args)
+        messages.append({"role": "tool", "tool_call_id": wish.id,
+                         "content": result})
+    print(f"step {step + 1}: {len(filed)} filed, {len(left)} were open")
+print(said.content)
+```
+
+Two things are new here. Before every step, the model gets one more line: “(from the program) Still to file: e04, e05, e06 …” That line isn’t kept. The next time there’s a new one, so there’s only ever one list, and it’s always right. (To keep the program short, this one doesn’t look up any orders.)
+
+And if the model wants to stop while something’s still open, **it can’t**. It’s sent back with the list in its hand. Only the limit of 40 steps can end the loop then, and even so the program knows what’s missing.
+
+```output
+step 1: 0 filed, 10 were open
+step 2: 10 filed, 10 were open
+There were 10 emails in total. They have all been read and filed into their respective boxes.
+```
+
+<Try>
+In which line does the program find out what’s still open? Why doesn’t it ask the model: “Are you finished?”
+
+<Answer>
+`left = [id for id in EMAILS if id not in filed]`. The list `filed` only grows when `file_email` has really run. If you asked the model, it’d answer from what it’s written so far, and in our bad run that sounded finished.
+</Answer>
+</Try>
+
+This time it was quick: it read all ten in the first step, and filed all ten in the second. We let it do the job eight times as well:
+
+<Drawing name="runs" />
+
+With the list, all of them got to the end. Eight runs aren’t many, and six of eight had worked without it. But it isn’t a matter of luck any more, since the agent can’t leave as long as something’s open. (In our eight runs, the agent never had to be sent back. The line with what’s still open was enough.)
+
+The list doesn’t make the agent any cleverer. The emails landed in the right box about as often as before, eight of ten on average. It only makes sure that none is left over.
+
+## A list that the agent writes
+
+With ten emails, the program knows the list beforehand. With “Find out why the website’s slow and repair it” nobody does. Then the agent writes the list itself, with a tool for it. Most coding agents work like that, and you can watch their list while they’re at it.
+
+<Drawing name="own" />
+
+The tool hardly does anything. It takes the whole list, keeps it, and gives it back:
+
+```python file=todo.py mark=7-10
+todos = []                    # what the agent has planned
+
+SIGNS = {"open": "[ ]", "doing": "[>]", "done": "[x]"}
+
+def write_todos(items):
+    """Write your plan, or change it. Give the whole list each time."""
+    if sum(item["state"] == "doing" for item in items) > 1:
+        return "Only one thing at a time. Change the list."
+    todos[:] = items
+    return "\n".join(f"{SIGNS[item['state']]} {item['what']}"
+                     for item in todos)
+
+if __name__ == "__main__":
+    # what an agent might send, after its first step
+    print(write_todos([
+        {"what": "measure which page is slow", "state": "done"},
+        {"what": "find the slow query behind it", "state": "doing"},
+        {"what": "repair it", "state": "open"},
+        {"what": "measure again", "state": "open"}]))
+    print()
+    print(write_todos([
+        {"what": "find the slow query behind it", "state": "doing"},
+        {"what": "repair it", "state": "doing"}]))
+```
+
+```output
+[x] measure which page is slow
+[>] find the slow query behind it
+[ ] repair it
+[ ] measure again
+
+Only one thing at a time. Change the list.
+```
+
+So why does it help? Because the list comes back with every step and stands at the end of everything the model reads. After forty steps, the job itself is far up in the talk. The list is right in front of it.
+
+Three rules make it better. **Only one thing at a time** is being worked on. **Nothing gets ticked without proof**: a test that passes, a page that loads. And if something new turns up, it goes on the list instead of being done on the side.
+
+But there’s a difference to the first kind. This list the agent can tick without having done anything. So let the program check the ticks wherever it can.
+
+<Try>
+An agent has ticked “write the tests”. Which proof could your program ask for before it accepts the tick? Think of something that takes one line.
+
+<Answer>
+For example, that there’s a file `tests.py`, that it has at least one `assert` in it, and that `python tests.py` ends without an error. If not, the tool sends back: “Not ticked: tests.py stops with an error in line 12.” That’s [a feedback loop](/learn/ai-engineering/feedback-loops) again.
+</Answer>
+</Try>
+
+## What it costs
+
+The list itself costs next to nothing, a dozen words at every step. Something else made a big difference in our runs. Mostly, the agent read all the emails in one go and filed them in one go, and needed about 8,000 tokens. Three times out of sixteen it went email by email. That took over twenty steps and up to **55,000** tokens, because with every step it reads everything again.
+
+So if things don’t depend on each other, say so in the instructions: “Read all of them first. Then file all of them.”
+
+You don’t need one for a job with three steps. It pays off if there are many things of the same kind, if a job takes longer than the model can keep in view, or if an agent goes on tomorrow with what it began today. In the last case, put the list into [a file](/learn/ai-engineering/long-jobs), and let the new agent read it before anything else.
+
+<Try>
+You ask an agent to check forty links on your website. It comes back and says: “All forty links work.” What would you want from your program so that you could believe that?
+
+<Answer>
+A list of forty lines that the **program** has written: which link, when it was called, and what came back. If only 31 lines are in there, the agent goes back with the nine that are missing. (And for checking links you’d really just write a loop, as in [a workflow](/learn/ai-engineering/workflows).)
+</Answer>
+</Try>
+
+So far the agent has chosen its steps by itself. Very often you know them beforehand, and then there’s a simpler and cheaper way.

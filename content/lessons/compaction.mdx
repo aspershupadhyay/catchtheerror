@@ -1,0 +1,182 @@
+export const meta = {
+  slug: "compaction",
+  title: "Compaction",
+  line: "Making a long talk short again, so that an agent can go on without losing what matters.",
+  picture: "A talk of 28 messages as one long strip. Three quarters of it is what tools sent back. Without the old results it’s less than half as long.",
+  words: ["compaction", "context-window", "prompt-caching"],
+  seo: "Context compaction for AI agents, tested in Python",
+  description: "What’s left of thirty facts when a long talk is shortened? The last six messages keep 9, a summary 21, and throwing out old tool results keeps all 30.",
+  question: "What is context compaction?",
+  answer:
+    "Compaction shortens a long conversation so that a model can go on with it. First throw out old tool results, since they can be looked up again. If that isn’t enough, replace the older part with notes that keep names, numbers, what somebody doesn’t want and what was promised. The newest messages stay word for word.",
+  learn: [
+    "find out what fills up a talk",
+    "shorten it without losing a fact, as long as that’s possible",
+    "ask for notes that a colleague could work with",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "shares", tone: "sky", title: "Room again", kicker: "what may go, and what must stay" },
+};
+
+**<Term id="compaction">Compaction</Term>** makes a long talk short again, so that a model can go on with it. Old parts are thrown out or replaced by notes.
+
+Every model has [a limit](/learn/ai/context-windows) to what it can read at once, and long before you get there, each answer becomes slower and dearer. You’ll look at what fills up a talk, try five ways to shorten it, and test what’s left of thirty facts.
+
+## Zoë’s talk
+
+Zoë writes to our shop. She has moved, so her order has to go to Galway. Her brother’s birthday is coming up. He gets a rash from wool, can’t stand green, reads in bed, and lives in Cork. The present may cost 60 euros. And could somebody please ring before the parcel comes, after five?
+
+That took 28 messages. A good shop assistant knows all of it at the end. An agent that has forgotten the rash recommends a wool blanket.
+
+What takes up the room in a talk like this? Count it:
+
+```python file=tidy.py mark=11-15
+import json
+
+with open("shop/talk.json", encoding="utf8") as file:
+    talk = json.load(file)              # who, and what they said
+
+def size(messages):
+    """tokens, roughly: four letters each"""
+    return sum(len(text) for _, text in messages) // 4
+
+def clear_results(messages, keep=6):
+    """what old tools gave back goes, and what people said stays"""
+    old, new = messages[:-keep], messages[-keep:]
+    return [(who, "(cleared: look it up again if you need it)"
+             if who == "tool" else text) for who, text in old] + new
+
+if __name__ == "__main__":
+    print("the whole talk:", size(talk))
+    for one in ("customer", "helper", "tool"):
+        part = size([m for m in talk if m[0] == one])
+        print(f"  {one:9}{part:5}  {part / size(talk):.0%}")
+    print("tidied up:", size(clear_results(talk)))
+```
+
+```output
+the whole talk: 1386
+  customer   203  15%
+  helper     135  10%
+  tool      1047  76%
+tidied up: 596
+```
+
+People’s words are the small part. **Three quarters is what the tools sent back**: whole tables of lamps, help pages from top to bottom. The agent needed them for a moment, and since then it’s been reading them again with every message.
+
+<Try>
+The function keeps the last six messages as they are. What would go wrong with `keep=0`, if the agent has just looked up what’s in stock and is about to answer?
+
+<Answer>
+The answer from the tool would be gone before the agent has used it. It would have to look it up again, and that result would be thrown out as well, and so on for ever. What’s new has to stay.
+</Answer>
+</Try>
+
+## Five ways, thirty facts
+
+We wrote three long talks, and picked ten facts from each: where does the order go, which colour doesn’t he like, how much may it cost. Then we shortened the talks in five ways and asked a small model the thirty questions.
+
+<Drawing name="kept" />
+
+Only keeping **the last six messages** is what many programs do. It’s the worst way by far. Nearly everything that matters was said near the beginning.
+
+**Without the old tool results**, not one fact is missing, and the talk is less than half as long. It doesn’t cost anything either, since no model has to do it. That’s the first thing to try, and often it’s enough.
+
+**A summary** loses nine of thirty. We asked for a normal one: “Summarise the talk so that a colleague can carry on.” Then we asked for **notes**, with rules about what has to be in them. That saved four more.
+
+## Good notes
+
+A normal summary tells what a talk was about. That’s the wrong thing. A colleague who takes over doesn’t need the story. They need to know what they mustn’t get wrong.
+
+<Drawing name="form" />
+
+What gets lost most easily is what somebody **doesn’t** want, and what you’ve promised. “The customer is looking for a present for her brother” sounds complete. It just doesn’t say a word about wool.
+
+## Only as much as you have to
+
+So the order is: do nothing as long as it fits, then throw out old tool results, and only if that isn’t enough, write notes.
+
+```python file=compact.py run=no after=tidy.py mark=16-21
+from tidy import clear_results, size, talk
+from tools import client
+
+ASK = """A colleague will carry on with the talk below and won't see it.
+Write notes for them, at most 90 words, as short lines.
+Keep every name, number, date and address.
+Keep what the customer does not want.
+Keep what we've promised, and what's still open.
+Leave out everything that can be looked up again."""
+
+def compact(messages, room, keep=6):
+    """makes a talk fit, and does as little as it has to"""
+    if size(messages) <= room:
+        return messages
+    messages = clear_results(messages, keep)
+    if size(messages) <= room:
+        return messages
+    old, new = messages[:-keep], messages[-keep:]
+    said = client.chat.completions.create(
+        model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+        messages=[{"role": "system", "content": ASK},
+                  {"role": "user", "content": "\n".join(
+                      f"[{who}] {text}" for who, text in old)}])
+    return [("notes", said.choices[0].message.content)] + new
+
+if __name__ == "__main__":
+    for room in (2000, 1000, 500):
+        short = compact(talk, room)
+        print(f"room for {room}: {len(short)} messages, {size(short)} tokens")
+    print(short[0][1])
+```
+
+```output
+room for 2000: 28 messages, 1386 tokens
+room for 1000: 28 messages, 596 tokens
+room for 500: 7 messages, 342 tokens
+Order 1040 updated to 14 Quay Street, Galway.
+Gift for brother (Cork): Birthday 22 Dec.
+No wool; max €60.
+Selected: Wren clip lamp (white, shelf up to 4 cm).
+Price €29.
+Already has Pebble in this order.
+```
+
+Have a close look at these notes. The address is there, the birthday, the wool. **Green** isn’t. (The phone call after five is missing as well, but that came up in the last six messages, and those stay as they are.) Every model leaves something out, and small ones leave out more.
+
+<Try>
+Run `compact.py` with one more line in `ASK`: “Keep what somebody dislikes, such as a colour.” Is green there now? And is anything else missing for it?
+
+<Answer>
+It usually turns up then, but 90 words are 90 words, and something else may have to go. Allow more words, or keep the most important things somewhere else: in [a memory](/learn/ai-engineering/agent-memory) that your program writes, one fact at a time, as soon as it comes up.
+</Answer>
+</Try>
+
+## A copy of a copy
+
+In a really long talk, the notes themselves have to be shortened again, and later on once more. We tried it: the talk came in three parts, and each time the notes were written anew from the old notes.
+
+<Drawing name="copies" />
+
+With every round a few facts fall out, and what’s gone never comes back. It’s like a photocopy of a photocopy. So give the model the real talk whenever you still can, and not the last notes. And keep the whole talk in a file. The model doesn’t read it, but if somebody asks “What did I say about the lamp?”, the agent can look there.
+
+## When, and what to keep out of it
+
+Do it between two jobs, and not in the middle of one. If a tool has just been called, its answer has to come first. Most providers reject a talk in which a call has no answer.
+
+Don’t do it with every message, either. [Prompt caching](/learn/ai-engineering/prompt-caching) works because the beginning stays the same, and compaction changes the beginning. If you tidy up once at 80% of the room, you pay for that once. If you do it all the time, you pay for it all the time.
+
+And leave the instructions alone. They come first, they’re short, and they’re the one thing that must never end up in a summary.
+
+<Try>
+A model has room for 100,000 tokens. Your instructions take 3,000, and an answer may be 2,000 long. At 80% of the rest you want to tidy up. At how many tokens of talk is that?
+
+<Answer>
+100,000 − 3,000 − 2,000 = 95,000 for the talk. 80% of that is **76,000**.
+</Answer>
+</Try>
+
+Now an agent can keep going for hours without losing its thread. Whether it remembers what it’s supposed to be doing all that time is another question.
