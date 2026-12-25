@@ -16,18 +16,24 @@ export async function openPdf(id: string): Promise<Pdf> {
 
 /**
  * The pages of a PDF, one under another. Each is drawn when it comes near the screen, with its words laid over the picture so they can be
- * selected; `onPage` hears about a page's words once they're there, to put the marks back.
+ * selected. `onLaid` hears that every page has its place, so the reader can go back to where they were; `onPage` hears about a page's words
+ * once they're there, to put the marks back.
  */
-export default function PdfPages({ pdf, onPage }: { pdf: Pdf; onPage: (words: HTMLElement, page: number) => void }) {
+export default function PdfPages({ pdf, onLaid, onPage }: { pdf: Pdf; onLaid: () => void; onPage: (words: HTMLElement, page: number) => void }) {
   const root = useRef<HTMLDivElement>(null);
-  const tell = useRef(onPage);
-  tell.current = onPage;
+  const tell = useRef({ onLaid, onPage });
+  tell.current = { onLaid, onPage };
 
   useEffect(() => {
     const el = root.current!;
     const { doc, lib } = pdf;
     let gone = false;
     const drawn = new Set<number>();
+    // the words over a page are sized from its width, which changes when a phone is turned or a window is dragged
+    const wide = new Map<Element, number>();
+    const sized = new ResizeObserver((seen) => {
+      for (const { target } of seen) if (target.clientWidth) (target as HTMLElement).style.setProperty("--total-scale-factor", String(target.clientWidth / wide.get(target)!));
+    });
 
     const draw = async (box: HTMLElement) => {
       const n = Number(box.dataset.page);
@@ -35,7 +41,8 @@ export default function PdfPages({ pdf, onPage }: { pdf: Pdf; onPage: (words: HT
       drawn.add(n);
       const page = await doc.getPage(n);
       if (gone) return;
-      const scale = box.clientWidth / page.getViewport({ scale: 1 }).width;
+      const asMade = page.getViewport({ scale: 1 }).width;
+      const scale = box.clientWidth / asMade;
       const viewport = page.getViewport({ scale });
       box.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
       box.style.setProperty("--total-scale-factor", String(scale));
@@ -49,9 +56,11 @@ export default function PdfPages({ pdf, onPage }: { pdf: Pdf; onPage: (words: HT
       words.className = "textLayer";
       words.dataset.page = String(n);
       box.replaceChildren(canvas, words);
+      wide.set(box, asMade);
+      sized.observe(box);
       await page.render({ canvas, viewport, transform: [dots, 0, 0, dots, 0, 0] }).promise;
       await new lib.TextLayer({ textContentSource: page.streamTextContent(), container: words, viewport }).render();
-      if (!gone) tell.current(words, n);
+      if (!gone) tell.current.onPage(words, n);
     };
 
     const near = new IntersectionObserver(
@@ -60,18 +69,26 @@ export default function PdfPages({ pdf, onPage }: { pdf: Pdf; onPage: (words: HT
       },
       { rootMargin: "900px 0px" },
     );
-    const boxes = Array.from({ length: doc.numPages }, (_, i) => {
-      const box = document.createElement("div");
-      box.className = "pdf-page";
-      box.id = `p-page-${i + 1}`;
-      box.dataset.page = String(i + 1);
-      return box;
+    // every page is given the first one's shape before it's drawn, so a place part of the way down is the same place next time
+    void doc.getPage(1).then((first) => {
+      if (gone) return;
+      const { width, height } = first.getViewport({ scale: 1 });
+      const boxes = Array.from({ length: doc.numPages }, (_, i) => {
+        const box = document.createElement("div");
+        box.className = "pdf-page";
+        box.id = `p-page-${i + 1}`;
+        box.dataset.page = String(i + 1);
+        box.style.aspectRatio = `${width} / ${height}`;
+        return box;
+      });
+      el.replaceChildren(...boxes);
+      tell.current.onLaid();
+      for (const b of boxes) near.observe(b);
     });
-    el.replaceChildren(...boxes);
-    for (const b of boxes) near.observe(b);
     return () => {
       gone = true;
       near.disconnect();
+      sized.disconnect();
     };
   }, [pdf]);
 

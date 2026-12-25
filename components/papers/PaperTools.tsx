@@ -107,7 +107,7 @@ export default function PaperTools({ topics }: { topics: readonly string[] }) {
               {mine.map((p) => (
                 <li key={p.id}>
                   <a href={readHref(p.id)} data-load="">
-                    {p.title ?? p.id}
+                    {p.title || p.id}
                   </a>
                   <span>
                     {[p.marks?.length ? `${p.marks.length} ${p.marks.length === 1 ? "mark" : "marks"}` : "", p.where ?? ""].filter(Boolean).join(" · ")}

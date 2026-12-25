@@ -7,13 +7,13 @@ import PdfPages, { openPdf, type Pdf } from "@/components/papers/PdfPages";
 import copy from "@/content/words.json";
 import { paperFrom, type Paper, type Section } from "@/lib/paper-html";
 import { paintMark, selected, unpaintMark } from "@/lib/paper-marks";
-import { notesFile, read, write, type Mark } from "@/lib/paper-store";
+import { inOrder, notesFile, read, write, type Mark } from "@/lib/paper-store";
 import { arxivId, readHref } from "@/lib/papers";
 
 const words = copy.papers.reader;
 
 type View = { kind: "ask" } | { kind: "loading" } | { kind: "html"; paper: Paper } | { kind: "pdf"; pdf: Pdf } | { kind: "fail" };
-type Pick = Omit<Mark, "id" | "note"> & { page?: number; x: number; y: number };
+type Pick = Omit<Mark, "id" | "note"> & { x: number; y: number };
 
 /**
  * A paper on our page, as a notebook: what's in it on the left, the paper in the middle, the reader's notes on the right. The paper comes
@@ -58,7 +58,12 @@ export default function Reader({ known }: { known: Record<string, { title: strin
         return;
       }
       const pdf = await openPdf(wanted);
-      if (!stop.signal.aborted) setView({ kind: "pdf", pdf });
+      if (stop.signal.aborted) return;
+      setView({ kind: "pdf", pdf });
+      // most PDFs say what they're called: better in the notebook than a number
+      const meta = await pdf.doc.getMetadata().catch(() => null);
+      const named = String((meta?.info as { Title?: unknown } | undefined)?.Title ?? "").trim();
+      if (named && !stop.signal.aborted) setTitle((t) => t || named);
     })().catch(() => !stop.signal.aborted && setView({ kind: "fail" }));
     return () => stop.abort();
   }, [known]);
@@ -67,18 +72,23 @@ export default function Reader({ known }: { known: Record<string, { title: strin
     if (title) document.title = `${title} · ${copy.papers.title}`;
   }, [title]);
 
+  /** back to the place the reader left */
+  const resume = useCallback(() => {
+    const { at } = read(id);
+    if (at && at > 0.02 && !location.hash) scrollTo({ top: at * (document.documentElement.scrollHeight - innerHeight), behavior: "instant" });
+  }, [id]);
+
   // the web version goes in as it is, with its marks, at the place the reader left
   useEffect(() => {
     if (view.kind !== "html") return;
     const el = sheet.current!;
     el.replaceChildren(view.paper.body);
     for (const m of marksNow.current) paintMark(view.paper.body, m);
-    const { at } = read(id);
-    if (at && at > 0.02 && !location.hash) scrollTo({ top: at * (document.documentElement.scrollHeight - innerHeight), behavior: "instant" });
-  }, [view, id]);
+    resume();
+  }, [view, resume]);
 
   const onPage = useCallback((layer: HTMLElement, page: number) => {
-    for (const m of marksNow.current) if ((m as Mark & { page?: number }).page === page) paintMark(layer, m);
+    for (const m of marksNow.current) if (m.page === page) paintMark(layer, m);
   }, []);
 
   const sections: Section[] = view.kind === "html" ? view.paper.sections : [];
@@ -154,16 +164,16 @@ export default function Reader({ known }: { known: Record<string, { title: strin
     const mark = { ...found, id: Math.random().toString(36).slice(2, 9), note: "" };
     const root = rootOf(mark);
     if (!root || !paintMark(root, mark)) return;
-    keepMarks([...marks, mark].sort((a, b) => ((a as { page?: number }).page ?? 0) - ((b as { page?: number }).page ?? 0) || a.s - b.s));
+    keepMarks([...marks, mark].sort(inOrder));
     getSelection()?.removeAllRanges();
     setPick(null);
   };
-  const drop = (m: Mark & { page?: number }) => {
+  const drop = (m: Mark) => {
     const root = rootOf(m);
     if (root) unpaintMark(root, m.id);
     keepMarks(marks.filter((x) => x.id !== m.id));
   };
-  const show = (m: Mark & { page?: number }) => {
+  const show = (m: Mark) => {
     const el = document.querySelector(`[data-mark="${m.id}"]`) ?? (m.page ? document.getElementById(`p-page-${m.page}`) : null);
     if (!el) return;
     if (matchMedia("(width <= 900px)").matches) setNotes(false);
@@ -292,7 +302,7 @@ export default function Reader({ known }: { known: Record<string, { title: strin
         {view.kind === "html" ? <div ref={sheet} onClick={press} /> : null}
         {view.kind === "pdf" ? (
           <div onClick={press}>
-            <PdfPages pdf={view.pdf} onPage={onPage} />
+            <PdfPages pdf={view.pdf} onLaid={resume} onPage={onPage} />
           </div>
         ) : null}
         {view.kind === "html" || view.kind === "pdf" ? <p className="reader-from">{words.from}</p> : null}

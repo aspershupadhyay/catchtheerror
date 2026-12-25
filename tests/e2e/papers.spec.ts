@@ -149,6 +149,20 @@ test("with no web version the PDF's pages are shown, and they can be marked too"
   expect(await select(page, layer, line)).toBe(true);
   await page.getByRole("button", { name: words.reader.mark }).click();
   await expect(page.locator(`${layer} [data-mark]`).first()).toBeVisible();
+
+  // the words stay over the picture when the window changes
+  const off = () => page.evaluate(() => Math.abs(document.querySelector(".textLayer")!.getBoundingClientRect().width - document.querySelector(".pdf-page")!.clientWidth));
+  await page.setViewportSize({ width: 620, height: 800 });
+  await expect.poll(off).toBeLessThan(2);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect.poll(off).toBeLessThan(2);
+
+  // and a PDF opens again where it was left
+  await page.locator("#p-page-3").evaluate((e) => e.scrollIntoView({ behavior: "instant" }));
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cte:paper:2611.00002") ?? "{}").at ?? 0)).toBeGreaterThan(0.3);
+  await page.goto("/papers");
+  await page.goto("/papers/read?id=2611.00002");
+  await expect.poll(() => page.locator("#p-page-3").evaluate((e) => Math.abs(e.getBoundingClientRect().top)).catch(() => 9999), { timeout: 15_000 }).toBeLessThan(250);
 });
 
 test("an address with no paper asks which, and a number that isn't there says so", async ({ page }) => {

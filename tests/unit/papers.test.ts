@@ -73,6 +73,8 @@ describe("opening a paper", () => {
   test("notes come away as a file, in the order of the paper", () => {
     const m = (s: number, quote: string, note: string) => ({ id: String(s), s, e: s + quote.length, quote, before: "", after: "", note });
     expect(notesFile("1706.03762", "Attention", [m(50, "second", ""), m(10, "first", "why")])).toBe("# Attention\n\nhttps://arxiv.org/abs/1706.03762\n\n> first\n\nwhy\n\n> second\n");
+    // in a PDF each page counts from its own top
+    expect(notesFile("1", "A", [{ ...m(10, "later", ""), page: 2 }, { ...m(200, "sooner", ""), page: 1 }])).toContain("> sooner\n\n> later");
   });
 });
 

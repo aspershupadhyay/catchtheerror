@@ -3,7 +3,9 @@
 
 export type Mark = {
   id: string;
-  /** where it starts and ends, counted in letters from the top of the paper */
+  /** which page of a PDF it's on; nothing on a paper's web version */
+  page?: number;
+  /** where it starts and ends, counted in letters from the top of the paper, or of its page */
   s: number;
   e: number;
   quote: string;
@@ -35,6 +37,9 @@ export function write(id: string, patch: Partial<Kept>) {
   }
 }
 
+/** the order the marks come in the paper */
+export const inOrder = (a: Mark, b: Mark) => (a.page ?? 0) - (b.page ?? 0) || a.s - b.s;
+
 export const isMine = (p: Kept) => !!(p.saved || p.marks?.length);
 
 /** every paper this browser has saved or marked */
@@ -52,6 +57,6 @@ export function allMine() {
 
 /** the notes on a paper as a file to take away */
 export function notesFile(id: string, title: string, marks: readonly Mark[]) {
-  const rows = [...marks].sort((a, b) => a.s - b.s).map((m) => `> ${m.quote.replace(/\s+/g, " ").trim()}\n${m.note.trim() ? `\n${m.note.trim()}\n` : ""}`);
+  const rows = [...marks].sort(inOrder).map((m) => `> ${m.quote.replace(/\s+/g, " ").trim()}\n${m.note.trim() ? `\n${m.note.trim()}\n` : ""}`);
   return `# ${title}\n\nhttps://arxiv.org/abs/${id}\n\n${rows.join("\n")}`;
 }
