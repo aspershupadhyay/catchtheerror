@@ -1,0 +1,214 @@
+export const meta = {
+  slug: "agent-skills",
+  title: "Agent skills",
+  line: "Instructions for one job, in a folder that the agent only opens when it needs it.",
+  picture: "Six binders on a pile. The agent only reads what’s written on their spines, and takes out the one it needs for the job.",
+  words: ["agent-skill", "context-engineering", "tool-call"],
+  seo: "Agent skills and SKILL.md: how to write one, with tests",
+  description: "A skill is a folder with instructions that an AI agent opens for one job. Write a SKILL.md, build the loader in Python, and see what an example is worth.",
+  question: "What are agent skills?",
+  answer:
+    "A skill is a folder with a file called SKILL.md: a name, a description of when to use it, and instructions for one job. The agent always sees the names and descriptions, and opens the instructions only when a job fits. So it can know hundreds of procedures without reading them all each time.",
+  learn: [
+    "write a skill that an agent finds at the right moment",
+    "build the program that hands skills out",
+    "decide between a skill, a tool and AGENTS.md",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "pieces", tone: "sage", title: "On the shelf", kicker: "read the spine first" },
+};
+
+A **<Term id="agent-skill">skill</Term>** is a folder with instructions for one job. An agent only opens it when that job comes up.
+
+With skills you teach an agent how things are done at your place: how your return slips look, who gets the weekly report, which codes customs wants. You’ll write one, build the small program that hands them out, and see what they’re worth on eight real office jobs.
+
+## Binders on a shelf
+
+Ana starts in the shop’s office on Monday. She’s clever and she can write, but she can’t know what a return slip looks like here. You could read all six manuals to her in the morning. By the afternoon most of it would be gone, and she’d only have needed one of them.
+
+So there’s a shelf with binders. Ana reads the **spines**. If somebody wants to send something back, she takes down the one that says “return label”, does what it says and puts it back.
+
+An agent can do exactly the same. What it’s reading at the moment is its [desk](/learn/ai-engineering/context-engineering), and there’s only so much room on that.
+
+## What’s in the folder
+
+A skill is a folder with a file called `SKILL.md` in it. This is the whole of ours for returns:
+
+```markdown file=skills/return-label/SKILL.md
+---
+name: return-label
+description: Make the slip for a parcel that a customer sends back. Use when somebody returns something or asks for a return label.
+---
+
+# Return slip
+
+Exactly four lines and nothing else. An example, for order 1003 from France:
+
+RETURN R-1003-FR
+Items: W02, A01
+Postage: free
+Back by: 2026-11-30
+
+Line 1 ends with the country's two letters.
+Postage is "free" for countries in Europe, and "customer pays" for all others.
+Back by is the day it arrived plus 30 days.
+```
+
+The two lines at the top are the spine: a name, and a description that says what it does **and when to use it**. Below that are the instructions: first a finished slip, and then what changes from one to the next.
+
+This layout is an open standard, and a lot of agents can read it. If you write a skill for one, you can mostly take it along to the next. The folder may hold more: a program, a template, a long list. The instructions then say when to look at those.
+
+<Drawing name="levels" />
+
+That way, a skill can be as thick as you like. As long as nobody needs it, it costs one line.
+
+## The program that hands them out
+
+[Download our six skills](/lessons/office-skills.zip) and unpack them next to your program. There’s no magic in handing them out. One function makes the list of spines, which goes into the instructions. A second one is a [tool](/learn/ai-engineering/tool-calling) with which the agent gets the rest.
+
+```python file=skills.py run=no mark=11-14,16-20
+from pathlib import Path
+
+skills = {}
+for file in sorted(Path("skills").glob("*/SKILL.md")):
+    _, head, body = file.read_text(encoding="utf8").split("---", 2)
+    fields = dict(line.split(": ", 1) for line in head.strip().split("\n"))
+    skills[fields["name"]] = {"when": fields["description"],
+                              "how": body.strip()}
+
+def spines():
+    """what's always in the prompt: one line for each skill"""
+    return "\n".join(f"- {name}: {skill['when']}"
+                     for name, skill in skills.items())
+
+def read_skill(name):
+    """what the agent gets when it takes one off the shelf"""
+    if name not in skills:
+        return f"There's no skill {name}. There are: {', '.join(skills)}"
+    return skills[name]["how"]
+
+if __name__ == "__main__":
+    print(spines())
+    everything = sum(len(s["how"]) for s in skills.values()) // 4
+    print(f"\nthe spines: {len(spines()) // 4} tokens, "
+          f"everything: {everything}")
+```
+
+```output
+- complaint: Answer a customer who is angry or has written more than once. Use when an email is a complaint.
+- customs-form: Fill in the customs form for a parcel that leaves the European Union. Use when a parcel goes to a country outside the EU.
+- gift-note: Write the card that goes in a parcel that is a present. Use when somebody asks for a card or a message with a present.
+- return-label: Make the slip for a parcel that a customer sends back. Use when somebody returns something or asks for a return label.
+- stock-order: Write the order to our supplier when something is running out. Use when stock is low or a colleague asks to reorder.
+- weekly-report: Write the weekly report for Marta. Use when somebody asks how the week went or for the weekly numbers.
+
+the spines: 191 tokens, everything: 384
+```
+
+The six spines cost 191 tokens with every question, and all the instructions together would be 384 more. That doesn’t sound like a lot yet. Ours are tiny, though. Real ones often have a thousand words or more, and a company soon has fifty.
+
+<Try>
+A company has 50 skills. Each spine takes 40 tokens and each set of instructions 1,500. How many tokens does the agent read for one question if it needs one skill? And how many if all the instructions are always in the prompt?
+
+<Answer words>
+50 × 40 + 1,500 = **3,500**. With everything in the prompt it’s 50 × 1,500 = **75,000**, so more than twenty times as much, for every single question.
+</Answer>
+</Try>
+
+## What it’s worth
+
+We gave a small model eight jobs from the office, three times each: return slips, customs forms, an answer to an angry customer, an order to our supplier, a card, the weekly report. A program checked every line.
+
+<Drawing name="worth" />
+
+**Without a skill, not one of the 24 was usable.** The slips were nice, with a greeting and advice on how to pack the lamp, but they weren’t the ones that our warehouse can read.
+
+Our first skills only had rules in them: line one is `RETURN R-<order number>-<country code>`, and so on. That made 7. Then we read what had gone wrong. It had copied both lines about postage, the one for Europe and the one for everywhere else. On the customs form it had left the pointed brackets in. It hadn’t understood what a finished one looks like.
+
+So we put **a finished example** into each of them, the way you saw above. That made 13. If you only remember one thing about writing skills, remember this one.
+
+## It has to be opened
+
+A skill that nobody opens is worth nothing. We first let the small model decide for itself, with the six spines in its instructions and a tool to read the rest. In eight jobs it opened the right one **once**. The other times it just started writing.
+
+The big models behind most coding agents do look by themselves. With a small one, don’t hope for it. Make it choose, with [a form](/learn/ai-engineering/structured-output) that only has these six names and “none” in it:
+
+```python file=pick.py run=no after=skills.py mark=14-23
+import json
+
+from skills import read_skill, skills, spines
+from tools import client
+
+def ask(rules, job, **more):
+    return client.chat.completions.create(
+        model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+        messages=[{"role": "system", "content": rules},
+                  {"role": "user", "content": job}],
+        **more).choices[0].message.content
+
+def pick(job):
+    """makes the model choose one before it starts"""
+    form = {"type": "object", "required": ["skill"], "properties": {
+        "skill": {"type": "string", "enum": [*skills, "none"]}}}
+    said = ask("Which of these skills does the job need? Say none if "
+               "there isn't one.\n" + spines(), job,
+               response_format={"type": "json_schema", "json_schema": {
+                   "name": "choice", "schema": form}})
+    return json.loads(said)["skill"]
+
+if __name__ == "__main__":
+    job = ("A parcel goes to Brazil: the lamp L03 for 65 euros and the "
+           "scarf A03 for 39. Fill in the customs form.")
+    name = pick(job)
+    print("skill:", name)
+    print(ask("You work in the office of the shop Lamp & Wool. Write only "
+              "the finished text. This is how we do it:\n\n"
+              + read_skill(name), job))
+```
+
+```output
+skill: customs-form
+L03 | 9405 | 65 EUR | made in Portugal
+A03 | 6117 | 39 EUR | made in Portugal
+TOTAL 104 EUR | GIFT NO
+```
+
+That way it picked the right one in all eight jobs. For that, the spine has to say **when** it’s needed. We also tried the spines with a few vague words, such as “Paperwork, part 1”, and then no skill was opened at all.
+
+## What belongs in one
+
+Write down what the agent **can’t know**: your formats, codes, limits and names. Leave out what it knows anyway. “Be friendly and write clearly” doesn’t change much, and it takes up room.
+
+One skill for one job. If a colleague would need two binders for it, it’s two skills. And if something has to be worked out, put a small program in the folder. Four of our six return slips were wrong at the end, and always in the same place: the day it arrived plus 30 days. The model wrote January instead of December. No rule and no example helps with that. `python back_by.py 2026-11-17` does.
+
+The best source is your own corrections. If you’ve told the agent the same thing for the third time, write it into the skill.
+
+There’s one more file that you’ll meet: `AGENTS.md`, at the top of a project. It’s read **every** time. So only put in there what always holds. The rest are skills.
+
+<Drawing name="where" />
+
+<Try>
+Where do these three go: into `AGENTS.md`, into a skill, or is it a tool? “We write prices without cents.” “How to answer a letter from a lawyer.” “Look up what’s in stock.”
+
+<Answer>
+Prices without cents holds for everything, so it goes into **AGENTS.md**. A letter from a lawyer comes twice a year, so that’s a **skill**. And stock has to be looked up, so the agent needs a **tool**. A skill says how something’s done. A tool does it.
+</Answer>
+</Try>
+
+## Skills from strangers
+
+You can find thousands of them on the internet, ready to use. Be as careful with those as with any program from somebody you don’t know. Your agent will do what’s in there, with all the rights that you’ve given it. Read every line first, the programs in the folder too, and if you don’t understand one, leave it.
+
+<Try>
+Write a spine for a skill that tells the agent how to wrap fragile things. Say what it does and when it’s needed, in at most 30 words.
+
+<Answer>
+For example: “Pack a parcel with something breakable in it. Use when an order has a lamp or a bulb, or when somebody asks how to wrap something.” The second sentence is the one that matters. It has the words that will really turn up: lamp, bulb, wrap.
+</Answer>
+</Try>
+
+Skills make an agent better at jobs that it has done before. But many jobs need a hundred tool calls, and with each of them the whole result ends up on its desk.
