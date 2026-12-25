@@ -14,7 +14,7 @@ await page.evaluate(() => document.fonts.ready);
 // a picture can't be clicked: no menu, no button and nothing about tapping
 await page.evaluate(() => {
   const css = document.createElement("style");
-  css.textContent = `.site-bar > :not(:first-child), .hero .go-row, .next-word figcaption { display: none !important; }
+  css.textContent = `.site-bar > :not(:first-child), .hero .go-row, .hero .or, .next-word figcaption { display: none !important; }
     .hero ~ * { visibility: hidden !important; }
     .hero { padding-top: 60px !important; }`;
   document.head.append(css);

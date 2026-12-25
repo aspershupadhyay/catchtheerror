@@ -2,6 +2,7 @@ import { preload } from "react-dom";
 import type { Metadata } from "next";
 import JsonLd from "@/components/JsonLd";
 import Sketch from "@/components/Sketch";
+import { BuildFirst, Builds } from "@/components/site/Builds";
 import Go from "@/components/site/Go";
 import NextWord from "@/components/site/NextWord";
 import Link from "@/components/SmartLink";
@@ -34,9 +35,12 @@ export default function HomePage() {
           <h1>{t.title}</h1>
           <p className="lead">{fill(t.lead, { n: field.ready })}</p>
           <Go lessons={stopsOf(mainPlan())} />
+          <BuildFirst />
         </div>
         <NextWord />
       </section>
+
+      <Builds />
 
       <section className="wrap band" aria-labelledby="parts-h">
         <h2 id="parts-h">{t.parts}</h2>
