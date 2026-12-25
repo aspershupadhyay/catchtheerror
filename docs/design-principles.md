@@ -116,7 +116,8 @@ of them is specific to it: hand this file to any designer or AI as the brief for
 - **A lesson is one story.** Start with the simplest thing that could work, let it break, fix it. Few headings, no bullet points, then
   problems with worked answers, and its own words explained at the end (`docs/writing-lessons.md`).
 - **We're the source.** No reference lists and no quoting. What's on the page is measured by us, worked out on the page, or
-  plain fact. A name stays where a licence asks for one.
+  plain fact. A name stays where a licence asks for one. The one exception is a daily paper (`/papers/daily`): it explains
+  somebody else's work, so it names them and ends with every source, each a link and a line saying what's there.
 - Titles have no riddles and no jokes.
 - Plain words, the way a good teacher talks. No filler, no mottos, no em dashes.
 - Written for everyone, everywhere: no example that only makes sense in one country.

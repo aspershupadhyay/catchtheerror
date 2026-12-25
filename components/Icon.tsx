@@ -79,6 +79,13 @@ const ICONS = {
     </>
   ),
   pen: <path d="m14.5 5.5 4 4M4 20l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19z" {...P} />,
+  bookmark: <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" {...P} />,
+  person: (
+    <>
+      <circle cx="12" cy="8.5" r="3.6" {...P} />
+      <path d="M5 20c.9-3.800 3.700-5.6 7-5.6s6.100 1.800 7 5.600" {...P} />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof ICONS;

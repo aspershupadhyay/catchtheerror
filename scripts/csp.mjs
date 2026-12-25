@@ -34,6 +34,10 @@ const BASE = {
 const COUNTER = "https://static.cloudflareinsights.com/beacon.min.js/";
 const counted = (file) => !/^admin(\.html$|[\\/])/.test(relative(dir, file));
 
+// The one page that shows other people's papers: it asks arXiv for them from the reader's own browser, and for nothing else.
+const READER = "papers/read.html";
+const ARXIV = "https://arxiv.org";
+
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 
 function policy(html, file) {
@@ -45,6 +49,10 @@ function policy(html, file) {
     hashes.add(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
   }
   const p = { ...BASE, "script-src": ["'self'", ...hashes, ...(counted(file) ? [COUNTER] : [])] };
+  if (relative(dir, file).replaceAll("\\", "/") === READER) {
+    p["connect-src"] = ["'self'", ARXIV];
+    p["img-src"] = [...BASE["img-src"], "blob:", ARXIV];
+  }
   return Object.entries(p)
     .map(([k, v]) => `${k} ${v.join(" ")}`)
     .join("; ");
