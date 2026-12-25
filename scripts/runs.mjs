@@ -13,6 +13,7 @@ import { registerHooks } from "node:module";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 
 const root = join(import.meta.dirname, "..");
@@ -26,6 +27,11 @@ const OUT = join(root, "content/runs.json");
 const SLOWEST = 12_000; // milliseconds here. A phone takes several times as long, and nobody waits for a minute
 const { version } = JSON.parse(readFileSync(join(PY, "package.json"), "utf8"));
 const lock = JSON.parse(readFileSync(join(PY, "pyodide-lock.json"), "utf8"));
+
+const { READY } = await import("../public/python/box.mjs");
+/** Python right after it has started, asleep. Its name says what it knows, so it's fetched again only when that changes */
+const SLEEPER = `asleep-${codeHash(READY)}.gz`;
+const asleep = join(WHEELS, `${version}-${SLEEPER}`);
 
 const option = (meta, name) => new RegExp(`\\b${name}=("[^"]*"|\\S+)`).exec(meta)?.[1].replaceAll('"', "") ?? null;
 const tidy = (s) => s.replace(/^\n+|\n+$/g, "").split("\n").map((l) => l.trimEnd()).join("\n");
@@ -45,14 +51,14 @@ function boxesOf(slug) {
 
 if (!isMainThread) {
   const { loadPyodide } = await import(pathToFileURL(join(PY, "pyodide.mjs")).href);
-  const { prepare, run } = await import("../public/python/box.mjs");
+  const { run } = await import("../public/python/box.mjs");
   let out = "";
   let silent = false;
   mkdirSync(WHEELS, { recursive: true });
-  const py = await loadPyodide({ packageCacheDir: WHEELS });
+  // woken up from the same sleep as in a browser, so that what's tested is what happens
+  const py = await loadPyodide({ packageCacheDir: WHEELS, _loadSnapshot: new Uint8Array(gunzipSync(readFileSync(asleep))) });
   py.setStdout({ batched: (s) => void (silent || (out += `${s}\n`)) });
   py.setStderr({ batched: () => {} });
-  prepare(py);
   const find = py.runPython("import pyodide.code; pyodide.code.find_imports");
   const codeOf = (job) => job.boxes.flatMap((x) => [...x.before.map((y) => y.src), x.src]);
   const all = readdirSync(FILES, { recursive: true }).filter((f) => statSync(join(FILES, f)).isFile());
@@ -107,6 +113,14 @@ if (!isMainThread) {
 } else {
   const names = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const has = (flag) => process.argv.includes(flag);
+  mkdirSync(WHEELS, { recursive: true });
+  if (!existsSync(asleep)) {
+    const { loadPyodide } = await import(pathToFileURL(join(PY, "pyodide.mjs")).href);
+    const { prepare } = await import("../public/python/box.mjs");
+    const py = await loadPyodide({ _makeSnapshot: true, env: { PYTHONHASHSEED: "0" } });
+    prepare(py);
+    writeFileSync(asleep, gzipSync(py.makeMemorySnapshot(), { level: 9 }));
+  }
   const known = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : { python: version, lessons: {} };
   if (known.python !== version && !has("--all")) console.log(`runs: these were tested with Pyodide ${known.python}, and this is ${version}. Run scripts/runs.mjs --all`);
   const slugs = readdirSync(join(root, "content/lessons")).filter((f) => f.endsWith(".mdx")).map((f) => f.slice(0, -4)).sort();
@@ -163,7 +177,7 @@ if (!isMainThread) {
   }
 
   const sorted = Object.fromEntries(Object.keys(lessons).sort().map((k) => [k, lessons[k]]));
-  writeFileSync(OUT, `${JSON.stringify({ python: version, lessons: sorted }, null, 1)}\n`);
+  writeFileSync(OUT, `${JSON.stringify({ python: version, sleeper: SLEEPER, lessons: sorted }, null, 1)}\n`);
   const all = Object.values(sorted).flatMap((l) => Object.values(l.boxes));
   console.log(`runs: ${all.length} code boxes run in the browser, in ${Object.values(sorted).filter((l) => Object.keys(l.boxes).length).length} lessons; ${total} lessons tested now`);
 
@@ -173,6 +187,7 @@ if (!isMainThread) {
   const to = join(lib, version);
   mkdirSync(to, { recursive: true });
   for (const f of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]) copyFileSync(join(PY, f), join(to, f));
+  copyFileSync(asleep, join(to, SLEEPER));
   const need = new Set();
   const add = (name) => {
     const p = lock.packages[name];

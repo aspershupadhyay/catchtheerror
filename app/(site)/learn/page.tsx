@@ -5,6 +5,7 @@ import Link from "@/components/SmartLink";
 import copy from "@/content/words.json";
 import { GOALS, OPEN, PLANNED, progressOf, type Plan } from "@/lib/plan";
 import { breadcrumbs, courseList, graph } from "@/lib/seo";
+import { fill } from "@/lib/words";
 
 // Every course there is or will be: the ones you can start, the ones that are a plan, and which to take for what.
 
@@ -12,7 +13,7 @@ const t = copy.library;
 
 export const metadata: Metadata = {
   title: t.meta,
-  description: `${t.lead} Ready now: ${OPEN.map((p) => p.title).join(" and ")}.`,
+  description: fill(t.description, { courses: OPEN.reduce((list, p) => (fill(t.description, { courses: `${list}, ${p.title}` }).length > 158 ? list : list ? `${list}, ${p.title}` : p.title), "") }),
   alternates: { canonical: "/learn" },
 };
 

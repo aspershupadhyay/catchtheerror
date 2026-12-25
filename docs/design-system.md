@@ -226,15 +226,28 @@ same Python (Pyodide), compares what it prints with the lesson, and writes the o
 every build and only tests what has changed. `--all` tests everything, which a new version of Pyodide needs; `--why` says what's wrong
 with the rest (most need PyTorch, which browsers don't have).
 
-- **Free until it's wanted.** A page has a small button. The first press fetches `components/mdx/kit/runner.ts` and Python itself (6 MB, then
-  the libraries the box names) from `public/python/`, which the build fills. They're plain files, so they cost nothing to serve.
+- **On the reader's own machine.** Nothing runs on ours: Python is a set of plain files in `public/python/`, which the build fills, and those
+  cost nothing to serve. A page has a small button until somebody presses it.
+- **Up in about half a second.** Starting Python takes a computer two seconds, so `scripts/runs.mjs` starts it once, while the site is built, and
+  puts its memory in a file (`asleep-….gz`, 6 MB). The browser wakes that up. On a slow line the file isn't worth waiting for, so Python is
+  started the long way and the file is kept for the next time. A mouse resting on a program gets it going before the press, and so does
+  having run one before; a finger scrolling by doesn't, and nor does a browser that's asked to save data.
 - **In a thread of its own** (`public/python/worker.mjs`), so the page never stands still and Stop always works. The thread may load that
   Python and `/lessons/`, and nothing else (`scripts/files.mjs`). What a reader types never leaves their browser.
 - **The box stays where it is.** The code can be typed in after the first press, in the same letters at the same size, and the real output
   takes the place of the lesson's. A box that needs what the ones above it leave behind gets them run first, quietly.
 - Tab moves the code in, Enter keeps it in, Ctrl or Cmd with Enter runs it, and Escape lets the keyboard out.
 
+## Exercises that check themselves
+
+If there's a bold number in an exercise's worked answer that isn't in the question, a reader can type theirs and be told if it's right
+(`components/mdx/kit/Try.tsx`, `lib/check-answer.ts`). The right number is read from the answer on the page, so nobody writes it down twice, and
+it's all in the browser. Rounding, units, `0.87` for `87%` and `3/4` are fine; a wrong sign or a point in the wrong place gets a hint. Write
+`<Answer words>` if a bold number isn't what's being asked for.
+
 ## Being found
+
+- **One address:** `www` sends people to catchtheerror.com with a Worker that has no code (`wrangler.www.jsonc`), so search engines see one site.
 
 - **Search engines:** every page has its own title, description, address and sharing picture. The structured data
   (`lib/seo.ts`) says what each page is: a course with its outcomes, a lesson with its question, answer and dates, a
@@ -245,8 +258,12 @@ with the rest (most need PyTorch, which browsers don't have).
 
 ## Links and downloads
 
-- **Links:** import `Link` from `components/SmartLink.tsx`, not `next/link`. It loads a page on hover, focus or touch, not
-  when the link scrolls into view. The menu bar is the one exception, so its pages open at once.
+- **Links:** import `Link` from `components/SmartLink.tsx`, not `next/link`. It's an ordinary link, and `components/navigator.ts` turns a press on it
+  into a page change in place: nothing is loaded again, the list beside a lesson stands still, and Python stays up. Everything a page change
+  needs is in one file beside the page, `<page>.page.json`, which `scripts/files.mjs` writes from Next's data and the drawings (`lib/once.ts`). It's
+  fetched when somebody points at a link, touches it or tabs to it, and right away for the link most people press next (`data-soon`). If the
+  file doesn't come, or the site has changed since, the page is loaded the ordinary way.
+- **From code:** `goTo("/learn")` from `components/navigator.ts`. Something that has to be tidied up before the page goes listens for `cte:leave`.
 - **Italics** cost a font of their own (21KB). The home page uses none; a browser test checks it.
 - **The game** loads after the page's words, and only on the pages that play it.
 - **The home page's sharing picture** is a photograph of the real first screen: `node scripts/og-home.mjs`.

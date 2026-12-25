@@ -216,7 +216,7 @@ const TOOLS: Tool[] = [
         "Four to seven headings, each a few plain words for what's in it. No bullet points in the story, no bold labels, at most one table. Paragraphs of two to five sentences.",
         "Say the everyday word first and the real word right after, inside <Term id>: it gets a small number and its meaning beside it. Every word in meta.words is explained that way, once, in that order.",
         "Code only if somebody would really write it: one short block that gives the numbers they've already seen. Maths the same way: by hand first, then the formula.",
-        "Teach one idea, then let them use it before the next one comes: a <Try> with a worked <Answer>, a tool, or a program. The first of those comes before halfway. A Python program that runs in a browser gets a Run button by itself.",
+        "Teach one idea, then let them use it before the next one comes: a <Try> with a worked <Answer>, a tool, or a program. The first of those comes before halfway. Make a number that they have to find bold in the answer, and they can type theirs and have it checked (<Answer words> if a bold number there isn't what's asked). A Python program that runs in a browser gets a Run button by itself.",
         "Show a mistake where people make it, in the section it belongs to. Don't collect them in a list near the end.",
         "No two neighbours alike. Read the outlines of the lessons before and after with get_lesson, and give this one its own way to end: something they build, a surprise, a program to repair, or a few problems. The older lessons nearly all end on Where it goes wrong and Your turn, so don't copy that.",
         "The last paragraph hands them to the next lesson. No summary. The page adds the glossary by itself.",

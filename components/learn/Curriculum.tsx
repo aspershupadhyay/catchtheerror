@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Wordmark } from "@/components/Logo";
 import Link from "@/components/SmartLink";
 import Peek from "@/components/site/Peek";
@@ -13,17 +13,24 @@ import { fill } from "@/lib/words";
 // That's all of it. No course title, counts, ticks, minutes, lines, arrows or links to the rest of the site: the name is the way
 // home, and the bar over the lesson is the way to the course.
 
+/** how far the list was scrolled, so that it stands still when you go on to another lesson of the same course */
+let last = { course: "", top: 0 };
+
 export default function Curriculum({ rail, current }: { rail: Rail; current: string }) {
   const nav = useRef<HTMLElement>(null);
 
   // it opens where you are, with the page left alone
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = nav.current;
     const here = box?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!here || !box) return;
-    const at = here.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-    if (at > box.clientHeight * 0.7) box.scrollTop = at - box.clientHeight * 0.38;
-  }, [current]);
+    if (last.course === rail.href) box.scrollTop = last.top;
+    const at = here.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (at > box.clientHeight * 0.7 || at < 0) box.scrollTop += at - box.clientHeight * 0.38;
+    return () => {
+      last = { course: rail.href, top: box.scrollTop };
+    };
+  }, [current, rail.href]);
 
   return (
     <div className="rail">

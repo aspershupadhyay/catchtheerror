@@ -16,7 +16,7 @@ export default function Go({ lessons }: { lessons: Stop[] }) {
   const next = lessons.find((l) => !done.includes(l.slug)) ?? lessons[0];
   return (
     <p className="go-row">
-      <Link className="go" href={next.href}>
+      <Link className="go" href={next.href} data-soon>
         {read ? fill(t.next, { title: next.title }) : t.go}
       </Link>
       <span>{read ? fill(t.smallNext, { done: read, n: lessons.length }) : fill(t.small, { minutes: next.minutes })}</span>

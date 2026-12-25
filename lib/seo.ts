@@ -27,6 +27,8 @@ export const website = () => ({
   "@type": "WebSite",
   "@id": absolute("/#website"),
   name: SITE.name,
+  // how people type it, for the name that's shown above a search result
+  alternateName: [SITE.name.replace(/\s/g, "").toLowerCase(), new URL(SITE.url).host],
   description: SITE.description,
   url: SITE.url,
   inLanguage: SITE.locale,

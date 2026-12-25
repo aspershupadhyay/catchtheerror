@@ -19,6 +19,9 @@ let count = 0;
 /** what's running now, and how to end it */
 let busy: { box: HTMLElement; end: (say?: string) => void } | null = null;
 
+// moving to another page ends what's running, and Python stays ready for the next one
+if (typeof window !== "undefined") addEventListener("cte:leave", () => busy?.end());
+
 const boxes = () => [...document.querySelectorAll<HTMLElement>("figure.code[data-py]")];
 const codeOf = (box: HTMLElement) => live.get(box)?.editor.value ?? sourceOf(box.querySelector("pre code"));
 const describe = (box: HTMLElement): Box => {
@@ -26,6 +29,16 @@ const describe = (box: HTMLElement): Box => {
   const has = run ? (JSON.parse(run) as { first?: boolean; files?: string[] }) : null;
   return { src: codeOf(box), file, after, runs: !!has, first: has?.first, files: has?.files };
 };
+
+const from = (box: HTMLElement) => ({ base: `/python/lib/${box.dataset.py}/`, sleeper: box.dataset.sleeper });
+const thread = () => (worker ??= new Worker("/python/worker.mjs", { type: "module" }));
+
+/** Gets Python going before the press, for somebody who's looking at a program with a mouse, or has run one before. */
+export function warm(box: HTMLElement) {
+  const libs = box.dataset.libs?.split(" ").filter(Boolean) ?? [];
+  if (!worker || (!busy && libs.length)) thread().postMessage({ ...from(box), libs });
+}
+export const RAN = "ran-python";
 
 export function press(box: HTMLElement, show: (now: Showing) => void) {
   const mine = busy?.box === box;
@@ -89,10 +102,15 @@ export function press(box: HTMLElement, show: (now: Showing) => void) {
   show("getting");
   const libs = box.dataset.libs?.split(" ").filter(Boolean) ?? [];
   say(fill(libs.length ? t.gettingWith : t.getting, { libs: libs.join(", ") }));
-  worker ??= new Worker("/python/worker.mjs", { type: "module" });
-  worker.addEventListener("message", hear);
-  worker.addEventListener("error", fell);
-  worker.postMessage({ id, base: `/python/lib/${box.dataset.py}/`, job });
+  const w = thread();
+  w.addEventListener("message", hear);
+  w.addEventListener("error", fell);
+  w.postMessage({ id, ...from(box), job });
+  try {
+    localStorage.setItem(RAN, "1");
+  } catch {
+    /* a browser that keeps nothing: it's only slower */
+  }
 }
 
 /** The first press: the code can be typed in from now on, and there's a place for what it prints. */

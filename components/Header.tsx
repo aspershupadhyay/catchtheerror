@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { Icon } from "@/components/Icon";
+import { useNavigator } from "@/components/navigator";
 import { Wordmark } from "@/components/Logo";
 import Link from "@/components/SmartLink";
 import Search, { useSearchShortcut } from "@/components/Search";
@@ -20,6 +21,7 @@ export default function Header() {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
   useSearchShortcut(open);
+  useNavigator();
   useEffect(() => {
     addEventListener("cte:search", open);
     return () => removeEventListener("cte:search", open);

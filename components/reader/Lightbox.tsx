@@ -203,9 +203,11 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
       putBack();
     };
     addEventListener("pagehide", leave);
+    addEventListener("cte:leave", leave); // to another page without loading it (components/navigator.ts)
     return () => {
       r.removeEventListener("click", press);
       removeEventListener("pagehide", leave);
+      removeEventListener("cte:leave", leave);
       removeEventListener("resize", again);
       cancelAnimationFrame(typing.current);
     };

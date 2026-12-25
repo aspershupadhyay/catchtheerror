@@ -2,7 +2,9 @@
 // decides which boxes get a Run button (scripts/runs.mjs), so what was tested is what happens.
 const ROOM = "/home/reader";
 const SETUP = `
-import ast, importlib, inspect, linecache, os, shutil, sys, traceback
+import ast, importlib, inspect, linecache, os, random, shutil, sys, traceback
+# what most lessons use, so that it's there when Python wakes up
+import asyncio, collections, csv, dataclasses, datetime, functools, itertools, json, math, pathlib, re, statistics, string, time, typing
 
 def _clear():
     os.chdir("/")
@@ -47,6 +49,7 @@ async def _box(src, name, before):
         if (getattr(mod, "__file__", None) or "").startswith("${ROOM}"):
             del sys.modules[key]
     importlib.invalidate_caches()
+    random.seed()  # every run is a new program, and Python was woken up from the same sleep for everybody
     main = type(sys)("__main__")
     main.__file__ = name
     was, sys.modules["__main__"], sys.argv = sys.modules["__main__"], main, [name]
@@ -72,8 +75,16 @@ async def _box(src, name, before):
     return ""
 `;
 
+/** Everything a started Python has to know, as text: a Python put to sleep after it (scripts/runs.mjs) is named after this. */
+export const READY = SETUP;
 export function prepare(py) {
   py.runPython(SETUP, { filename: "<setup>" });
+}
+
+/** Libraries, fetched and opened before a program asks for them. A program that's running already goes first. */
+export async function library(py, libs) {
+  await py.loadPackage(libs, { messageCallback: () => {}, errorCallback: () => {} });
+  for (const name of libs) py.runPython(`try:\n    importlib.import_module("${name.replace("scikit-learn", "sklearn").replace(/\W/g, "_")}")\nexcept ImportError:\n    pass`);
 }
 
 function save(py, name, data) {
@@ -86,10 +97,10 @@ function save(py, name, data) {
  * Runs `boxes`, one after another, in an empty folder with `files` in it. Each box is { src, name, before }: before is what it carries on
  * from. Gives back the first error, or "". `quiet(true)` is called while the boxes ahead of the last one run.
  */
-export async function run(py, { files = [], boxes }, { quiet = () => {}, library = () => {} } = {}) {
+export async function run(py, { files = [], boxes }, { quiet = () => {}, tell = () => {} } = {}) {
   const code = boxes.flatMap((b) => [...(b.before ?? []).map((x) => x.src), b.src]).join("\n");
   const wrong = [];
-  const calls = { messageCallback: library, errorCallback: (m) => wrong.push(m) };
+  const calls = { messageCallback: tell, errorCallback: (m) => wrong.push(m) };
   await py.loadPackagesFromImports(code, calls);
   if (code.includes("zoneinfo")) await py.loadPackage("tzdata", calls); // the time zones are a package of their own here
   if (wrong.length) throw new Error(wrong.join("\n")); // a library that's there and didn't arrive. One that isn't there is Python's own error

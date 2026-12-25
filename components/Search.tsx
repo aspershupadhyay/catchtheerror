@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { goTo } from "@/components/navigator";
 import { Icon } from "@/components/Icon";
 import { search, type SearchEntry, type SearchKind } from "@/lib/search-core";
 
@@ -61,7 +62,7 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
 
   const go = (e: SearchEntry) => {
     dialog.current?.close();
-    location.assign(e.href);
+    goTo(e.href);
   };
 
   const onKey = (e: React.KeyboardEvent) => {

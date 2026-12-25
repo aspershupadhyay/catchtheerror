@@ -176,7 +176,7 @@ const RUNS = new Map<string, Tested>(Object.values(tested.lessons as Record<stri
 function python(f: ReturnType<typeof fence>) {
   if (f.lang !== "python" && f.lang !== "py") return {};
   const { libs, ...run } = RUNS.get(codeHash(f.src)) ?? {};
-  return { "data-py": tested.python, "data-file": f.meta.file, "data-after": f.meta.after, "data-run": RUNS.has(codeHash(f.src)) ? JSON.stringify(run) : undefined, "data-libs": libs?.join(" ") };
+  return { "data-py": tested.python, "data-sleeper": tested.sleeper, "data-file": f.meta.file, "data-after": f.meta.after, "data-run": RUNS.has(codeHash(f.src)) ? JSON.stringify(run) : undefined, "data-libs": libs?.join(" ") };
 }
 
 export function Pre({ children }: ComponentProps<"pre">) {
