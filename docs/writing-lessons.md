@@ -41,7 +41,8 @@ it, and every section fixes what the last one couldn't do.
 6. **The whole thing, a piece at a time.** The hero comes back with one part in colour and the rest grey
    (`<Drawing name="hero" lit="pieces" />`), then what that part does, then a close-up. Then the next part.
 7. **Code or a formula,** if somebody would really write it: once, short, giving numbers they've already seen by hand.
-8. **Something to do, before halfway and again later:** a `Try` with its `Answer`, a tool, or a program. Teach one idea, then let them
+8. **Something to do, before halfway and again later:** a `Try` with its `Answer`, a tool, or a program. (Make the numbers in an answer
+   bold: a reader can type theirs and have it checked. `<Answer words>` if a bold number isn't the answer.) Teach one idea, then let them
    use it before the next one comes. A Python program that runs in a browser gets a Run button by itself.
 9. **An ending of its own.** Something they build, a surprise, a program to repair, a few problems, what's getting better. The last
    paragraph hands them to the next lesson. No summary.

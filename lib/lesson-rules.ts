@@ -240,7 +240,7 @@ export const BLOCKS = [
   {
     name: "Your turn",
     tag: "Try",
-    use: "A problem to work out, with the lesson's own example, and its worked answer behind one press. Three at the end of a lesson, easiest first.",
+    use: "A problem to work out, with the lesson's own example, and its worked answer behind one press. Three at the end of a lesson, easiest first. A bold number in the answer can be typed in and checked.",
     snippet: "<Try>\nThe problem, in the lesson's own example.\n\n<Answer>\nThe answer, worked step by step.\n</Answer>\n</Try>\n\n",
   },
   {

@@ -108,7 +108,7 @@ export default async function LessonPage({ params }: Props) {
         </article>
         <nav className="rd-end" aria-label="After this lesson">
           {next ? (
-            <Link href={next.href}>
+            <Link href={next.href} data-soon>
               <small>
                 {t.next} <span>{fill(t.minutes, { n: next.minutes })}</span>
               </small>

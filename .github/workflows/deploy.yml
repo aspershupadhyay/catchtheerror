@@ -40,6 +40,8 @@ jobs:
       - name: Note which addresses there are now
         continue-on-error: true
         run: curl -sf https://catchtheerror.com/sitemap.xml -o /tmp/sitemap-before.xml
+      - name: Send www to the one address
+        run: npx wrangler deploy -c wrangler.www.jsonc
       - name: Deploy
         run: npx wrangler deploy
       - name: Smoke test
@@ -53,7 +55,8 @@ jobs:
           s=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/search.json); echo "/search.json $s"; [ "$s" = 200 ]
           t=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/admin/api/state); o=$(curl -s -o /dev/null -w '%{http_code}' https://catchtheerror.com/.well-known/oauth-authorization-server)
           echo "/admin/api/state $t, oauth metadata $o"; [ "$t" = 200 ] && [ "$o" = 200 ]
-          for p in /learn /learn/ai /llms.txt /llms-full.txt /sitemap.xml /learn/ai/tokens.md; do c=$(curl -s -o /dev/null -w '%{http_code}' "https://catchtheerror.com$p"); echo "$p $c"; [ "$c" = 200 ]; done
+          w=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://www.catchtheerror.com/learn/ai); echo "www: $w"; [ "$w" = "301 https://catchtheerror.com/learn/ai" ] || echo "::warning::www doesn't send people on"
+          for p in /learn /learn/ai /learn/ai.page.json /llms.txt /llms-full.txt /sitemap.xml /learn/ai/tokens.md; do c=$(curl -s -o /dev/null -w '%{http_code}' "https://catchtheerror.com$p"); echo "$p $c"; [ "$c" = 200 ]; done
           m=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://catchtheerror.com/learn/ai/derivatives); echo "a moved lesson: $m"; [ "$m" = "301 https://catchtheerror.com/learn/maths/derivatives" ]
           for i in 1 2 3 4 5 6; do curl -sI https://catchtheerror.com/_next/static/chunks/not-there.css | grep -qi '^cache-control:.*immutable' || { k=no; break; }; sleep 5; done
           f=$(curl -s https://catchtheerror.com/ | grep -o '/_next/static/chunks/[^"]*\.css' | head -1); curl -sI "https://catchtheerror.com$f" | grep -qi '^cache-control:.*immutable' || { echo "::error::browsers don't keep the styles"; exit 1; }

@@ -2,7 +2,7 @@
 // Renders every raster brand asset from the vector logo, so they never drift from it: app icons, the maskable PWA
 // icon, the Apple touch icon, and the social avatar and channel banner. Run `npm run brand` after changing the logo
 // (scripts/logo-paths.py draws that).
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -33,6 +33,20 @@ async function png(svgText, out) {
 }
 
 await png(tile(180, 124), "app/apple-icon.png");
+// /favicon.ico, which is what search engines and old programs ask for first: a 48-pixel PNG with the header that makes it an .ico
+{
+  const small = await sharp(Buffer.from(tile(48, 34, { rx: 8 }))).png().toBuffer();
+  const top = Buffer.alloc(22);
+  top.writeUInt16LE(1, 2);
+  top.writeUInt16LE(1, 4);
+  top.set([48, 48], 6);
+  top.writeUInt16LE(1, 10);
+  top.writeUInt16LE(32, 12);
+  top.writeUInt32LE(small.length, 14);
+  top.writeUInt32LE(22, 18);
+  await writeFile(join(ROOT, "app/favicon.ico"), Buffer.concat([top, small]));
+  console.log("wrote app/favicon.ico");
+}
 await png(tile(192, 132), "public/brand/icon-192.png");
 await png(tile(512, 352), "public/brand/icon-512.png");
 await png(tile(512, 290), "public/brand/maskable-512.png"); // the mark inside the 80% safe zone
