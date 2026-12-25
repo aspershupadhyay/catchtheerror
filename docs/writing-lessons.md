@@ -136,6 +136,8 @@ We're the source. The page doesn't quote people or list references, so everythin
   short lines, not a wall.
 - Names that read like words. One comment where the reader would stop, none where they wouldn't.
 - Use `mark=` to light the one or two lines the text is about.
+- In the text itself, `{` and `<` belong in backticks. Outside them the page can't be built, or shows something else: `{3 * 5}` turns
+  into 15. The checker finds them.
 - What can't be run here (a graphics card, a cloud account) says so in the text and has `run=no` on the fence.
 - `seed` everything random. Round what you print so it's the same on another machine.
 

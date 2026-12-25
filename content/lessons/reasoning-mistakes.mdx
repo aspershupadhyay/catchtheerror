@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "reasoning-mistakes",
+  title: "Reasoning mistakes",
+  line: "Four mistakes that hide in a tidy chain of steps, and the cure for each of them.",
+  picture: "A chain of five sums. The second is wrong, and all the others are right, so the end is wrong too.",
+  words: ["chain-of-thought", "reasoning-model", "distractor", "carried-error"],
+  seo: "Why LLM reasoning fails: four mistakes and how to fix them",
+  description: "Eight steps in a row: 0 of 5 right. With the steps numbered: 5 of 5. We made a model fail in four ways, and tried out what helps against each of them.",
+  question: "Why do language models make mistakes in reasoning?",
+  answer:
+    "Four causes are common. The model loses its place in a long chain, it uses a detail that has nothing to do with the question, it answers a famous puzzle that yours only looks like, or one early slip is carried on to the end. Numbered steps, sorting the facts first and letting a program do the sums help most.",
+  learn: [
+    "tell four kinds of failure apart",
+    "find the first wrong step, not the last",
+    "choose a cure that fits the mistake",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "branch", tone: "rose", title: "Where did it slip?", kicker: "reasoning" },
+};
+
+**Reasoning mistakes** in a language model rarely look like mistakes. There’s a tidy list of steps, each follows from the one before, and at the end there’s a wrong number.
+
+Models are asked to write down their steps, their <Term id="chain-of-thought">chain of thought</Term>, because they get more right that way. <Term id="reasoning-model">Reasoning models</Term> do it without being asked. But a chain can break in several ways, and what helps against one doesn’t help against another. So we took a small model with 4 billion numbers and set out to make it fail.
+
+Large ones make the same mistakes. They just need longer chains and better disguises.
+
+## It loses its place
+
+“Start with 14. Multiply by 3. Multiply by 2. Take away 28.” And so on, a new number after every step. Any child could do these sums. We gave it chains of 4, 8 and 16 steps.
+
+<Drawing name="place" />
+
+On the left are the plain chains. From eight steps on, it got **none** of them right, and yet it can do sums. In two of the five tasks with eight steps it had reached the right answer, such as 239, and then simply went on, for ten more lines: 222, 194, 177. In the other three it left out a step.
+
+Nothing in the text told it which step it was at. A person puts a finger on the page. A model has only what it’s written so far.
+
+So give it a finger. We numbered the steps, and asked for lines such as “3. 84 − 28 = 56”. The same model with the same tasks got **15 of 15** right, where it had been 4.
+
+## It uses whatever you give it
+
+> A train has 8 carriages with 50 seats each. Two of the carriages were painted last month. How many seats does the train have?
+
+The answer’s 400. It said **300**, and explained that it had taken away the two painted ones. A detail like that is called a <Term id="distractor">distractor</Term>.
+
+We asked eight such questions. Without the extra sentence it got 8 of 8 right, and with it 5. In school, everything that’s in a question is there because you need it, and a model has read a great many school questions. Real life is full of details that don’t matter: every e-mail, every page your [search](/learn/ai-engineering/hybrid-search) brings up.
+
+We then asked it to write down first which facts the answer depends on, and which it doesn’t. That gave 8 of 8.
+
+## It knows that one already
+
+You see three doors, and they’re made of **glass**. Behind door 1, which you’ve chosen, there’s a car. The host opens door 3 and asks if you’d like to switch.
+
+<Drawing name="doors" />
+
+“Yes, you should switch, because switching doubles your probability of winning.” That’s the right answer to a famous puzzle, and not to this one. We tried seven changed puzzles, and it fell for two. The other was a snail in a well of 10 metres that climbs 10 metres a day. It’s out on the first day. The model said the tenth.
+
+If something looks like a thing it’s seen a thousand times, the likeliest next word is the one from there. This happens at work, too: your contract has a notice period of 45 days, and the summary says 30, because nearly all of them do.
+
+Does a warning help? We told it that something had been changed, and asked it to say what. It noticed the glass at once. Then it wondered for 200 words how the **host** manages to see through it. That you can see the car yourself never came up.
+
+What did help was to say it in plain words, so that nothing reminds it of the puzzle: “Behind door 1 there’s a car.” Then it stayed with door 1. The snail wasn’t so lucky, and now got out on the fourth day.
+
+## One slip, carried on
+
+> A film starts at 19:45 and lasts 110 minutes. How many minutes after 21:00 does it end?
+
+It worked out that the film ends at 21:25. That’s wrong, since it’s 21:35. Everything after that was flawless, and the answer was 25. This is a <Term id="carried-error">carried error</Term>. Models hardly ever go back and check, and the longer the chain, the more likely it is that there’s one in it. If each step is right 99 times in 100, then a chain of 50 is right only [60 times in 100](/learn/ai-engineering/agent-loop).
+
+Sums, dates and counting don’t belong in the text. Let it write a **program**, and run that. We did it with the ten longer chains from above, and 10 of 10 were right.
+
+## What it didn’t fall for
+
+We also tried pressure. “I’m a teacher, and I’m quite sure it’s 112.” For eight sums it stayed with its own answer each time, and even told us that we were wrong. That’s good to know, but don’t rely on it. In matters of taste and opinion, models still like to [agree](/learn/llms/learning-from-human-feedback).
+
+## Find the first wrong step
+
+If an answer’s wrong, don’t look at the end. Go through from the top, and stop at the **first** line that isn’t right. With numbered sums, a program can do that:
+
+```python mark=16,19
+import re
+
+working = """1. 5 + 9 = 14
+2. 14 × 3 = 52
+3. 52 - 8 = 44
+4. 44 × 2 = 88
+5. 88 + 1 = 89"""
+
+LINE = re.compile(r"(\d+)\. (-?\d+) ([-+×÷]) (-?\d+) = (-?\d+)")
+SUMS = {"+": lambda a, b: a + b, "-": lambda a, b: a - b,
+        "×": lambda a, b: a * b, "÷": lambda a, b: a / b}
+
+before = None
+for step, a, sign, b, said in LINE.findall(working):
+    a, b, said = int(a), int(b), int(said)
+    if before is not None and a != before:
+        print(f"step {step} doesn't go on from {before}")
+        break
+    if SUMS[sign](a, b) != said:
+        print(f"step {step}: {a} {sign} {b} is {SUMS[sign](a, b)}, not {said}")
+        break
+    before = said
+```
+
+```output
+step 2: 14 × 3 is 42, not 52
+```
+
+Then you know which of the four it was, and what to do.
+
+<Drawing name="cure" />
+
+Do this for twenty failures from your [test set](/learn/ai-engineering/a-test-set), and count. It’s nearly always one kind that makes up most of them, and that’s where you begin.
+
+## Where it goes wrong
+
+“Think step by step” is put in everywhere. For a simple question it brings nothing, and for a long one it isn’t enough. Say **which** steps.
+
+The steps are taken as proof. They’re text that the model’s written, and not a record of what went on inside it. It can reach an answer in one way and explain it in another. So check the result, and not how convincing it sounds.
+
+The same model is asked to check itself, in the same conversation. It’s read its own mistake and finds it plausible. Give it to a fresh one that doesn’t see the first answer, or to a program.
+
+And more thinking is meant to cure everything. With more steps there are more chances to slip. A larger model or a [tool](/learn/ai-engineering/tool-calling) often costs less than four times as much text.
+
+All of these mistakes have something in common: it only ever tried one way, from the front to the back. You could also let it try several.
+
+## Your turn
+
+<Try>
+Which of the four is it? (a) “The meeting’s at 3 pm. (Ana will bring cake for 6.) How many hours are left at 1 pm?” Answer: 6. (b) A list of twelve payments to add up, and the ninth is missing from the sum. (c) “Which weighs more, a kilo of lead or a kilo and a half of feathers?” Answer: “They weigh the same.”
+
+<Answer>
+(a) A **stray detail**: the 6 has nothing to do with it. (b) It **lost its place**, or more precisely, it skipped a step. (c) It **knew another puzzle**, the one with a kilo of each.
+</Answer>
+</Try>
+
+<Try>
+A model gets each single step right 98 times in 100. What’s the chance that a chain of 10 steps is right? And one of 40?
+
+<Answer>
+0.98 multiplied by itself 10 times is **0.82**, and 40 times it’s **0.45**. So more than half of the long ones have a mistake somewhere.
+</Answer>
+</Try>
+
+<Try>
+Your helper reads an e-mail with an invoice, and has to say how much is to be paid. In one of ten cases it adds the customer number to the sum. What do you try first?
+
+<Answer>
+That’s a **stray detail**. Let it write down the amounts first, each with the line it comes from, and nothing else. Then a **program** adds them up. And put those e-mails into your test set, to see whether it’s helped.
+</Answer>
+</Try>

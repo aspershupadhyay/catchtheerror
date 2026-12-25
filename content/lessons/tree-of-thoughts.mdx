@@ -1,0 +1,173 @@
+export const meta = {
+  slug: "tree-of-thoughts",
+  title: "Tree of thoughts",
+  line: "Letting a model try several ways, judge them halfway, and go on with the best.",
+  picture: "Four numbers at the top, three ways to begin. Two are crossed out, and the third leads to 24.",
+  words: ["tree-of-thoughts", "state-evaluation", "backtracking", "beam-search"],
+  seo: "Tree of thoughts explained, with an honest test",
+  description: "A model that writes from left to right can’t take anything back. A tree lets it try several ways. We tested it, and found out what it all depends on.",
+  question: "What is tree of thoughts and when should you use it?",
+  answer:
+    "Tree of thoughts lets a model suggest several next steps, judge each half-finished attempt, and only go on with the best ones. It helps with tasks where a wrong start ruins everything and where you can tell halfway if you’re on a good path. It costs many times as much, and it’s only as good as whoever does the judging.",
+  learn: [
+    "say why one straight attempt often isn’t enough",
+    "build a tree from suggest, judge and keep",
+    "decide if somebody can judge a half-finished answer",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "branch", tone: "sage", title: "Make 24", kicker: "reasoning" },
+};
+
+**Tree of thoughts** is a way of letting a model try several beginnings, judge each of them halfway, and only go on with the best.
+
+A language model writes from left to right. What’s on the page stays there. If the third word was a bad idea, it has to make the best of it, much as you would if you had to write an exam in pen without ever crossing anything out. For many tasks that’s fine. For some, the first step decides everything, and you only notice at the end.
+
+## Make 24
+
+There’s an old card game for this. You get four numbers, and with plus, minus, times and divided by you have to make 24. Each number is used once. Try it with **11, 12, 12 and 13** before you read on.
+
+Most people put something together, see that it doesn’t work, take it apart again and try something else. That’s just what a model can’t do when it has to write the answer straight down. Ours wrote “(13 − 7) × (5 − 3)” for 7, 5, 3 and 13, and that’s 12.
+
+We gave our small model twelve sets that all have a solution. In one go it solved **2**. So we let it try ten times each, with a little [chance](/learn/ai/sampling) in it. That made **3**, for ten times the price. If it’s heading in the wrong direction, it usually does so every time.
+
+## Suggest, judge, keep
+
+A <Term id="tree-of-thoughts">tree of thoughts</Term> cuts the task into small steps and does three things at each of them.
+
+First the model **suggests** some next steps. From our four numbers it could go to 13 + 11 = 24, or to 12 × 12 = 144. Then every one of them is **judged**: with 24, 12 and 12, can this still turn out well? That’s called <Term id="state-evaluation">state evaluation</Term>. And then we **keep** the best few and throw the others away. From those we go on.
+
+If all the ways from one place are bad, there are still the others. Going back to an earlier fork is called <Term id="backtracking">backtracking</Term>, and people do it all the time without having a word for it. If you’ve read about [beam search](/learn/nlp/machine-translation), it’s closely related: there, half-finished sentences are kept by how likely they are. Here somebody asks whether they’re any **good**.
+
+As a program it’s short. This is the whole tree:
+
+```python file=tree.py mark=15-16
+from fractions import Fraction
+from itertools import permutations
+
+def steps(numbers):
+    """Every set of numbers that a single sum leads to."""
+    for a, b in permutations(numbers, 2):
+        rest = list(numbers)
+        rest.remove(a)
+        rest.remove(b)
+        results = [a + b, a - b, a * b] + ([a / b] if b else [])
+        yield from (tuple(sorted(rest + [r])) for r in results)
+
+def tree(numbers, judge, keep=5):
+    level = {tuple(sorted(map(Fraction, numbers)))}
+    while len(min(level)) > 1:
+        new = {after for before in level for after in steps(before)}
+        level = set(sorted(new, key=judge, reverse=True)[:keep])
+    return (24,) in level
+```
+
+`judge` is a function that’s handed in from outside. In a real system there’s a question to the model behind it.
+
+## What it brought us
+
+In the [paper](https://arxiv.org/abs/2305.10601) that gave the method its name, a large model solved 4% of these puzzles when it wrote out its steps in one go, and **74%** with a tree. That’s why everybody was so excited.
+
+We did the same with our small model, which suggested the steps and judged them, too:
+
+<Drawing name="result" />
+
+It solved three, no more than with ten straight goes, and it wrote 32 times as much as with one. So something isn’t right. The tree’s the same as in the paper. What’s different is the model.
+
+## It all depends on the judge
+
+To find out, we asked only the judge. We gave it forty sets of three numbers. Half of them can make 24, and the other half can’t. It should say “sure”, “maybe” or “impossible”.
+
+<Drawing name="judge" />
+
+It said **impossible** to all twenty that can. One of them was 7, 3 and 1, and 7 plus 1, times 3, is 24. The only set it was “sure” about is one that can’t. So our tree hadn’t been choosing at all. It had gone on with whatever was suggested first.
+
+Then we gave it a better chance: six worked examples, and a line in which to try out a few sums before the verdict. Of ten sets that can make 24 it now recognised four, and it wasn’t taken in by any of ten that can’t. So it was right **14 times in 20**, where before it might as well have been asleep. Those examples are the first thing to try if your judge is no good.
+
+And how good would it have to be? We can try that out without any model. We let the program judge, and now and then, by chance, say the opposite of what’s true:
+
+<Drawing name="curve" />
+
+With a judge that’s right half the time, the tree solves 15 puzzles in 100. At seven times out of ten, about where ours is now, it’s 40. And only close to 100% does it solve them all. The branches cost the tokens. The judge brings the success.
+
+## If a program can judge, let it
+
+For this game there’s a judge that’s never wrong: a few lines of Python that try everything.
+
+```python after=tree.py mark=5-8,11
+from functools import cache
+from tree import steps, tree
+
+@cache
+def possible(numbers):                 # a judge that's never wrong
+    if len(numbers) == 1:
+        return numbers[0] == 24
+    return any(possible(after) for after in set(steps(numbers)))
+
+def nearest(numbers):                  # one that sounds sensible
+    return -abs(24 - max(numbers))
+
+for puzzle in ([11, 12, 12, 13], [3, 3, 8, 8], [1, 5, 5, 5]):
+    print(puzzle, tree(puzzle, possible), tree(puzzle, nearest))
+```
+
+```output
+[11, 12, 12, 13] True True
+[3, 3, 8, 8] True False
+[1, 5, 5, 5] True False
+```
+
+With `possible`, every puzzle is solved, in a few thousandths of a second. (The second one is famous for being hard. Try it yourself.) `nearest` prefers whatever’s close to 24, which sounds quite sensible, and it’s fooled by two of the three.
+
+So before you build a tree with a model as its judge, ask whether something else can do it. For code, run the [tests](/learn/ai-engineering/coding-agents). For a sum, work it out. For a booking, ask the calendar. Then let the model do what it’s good at, and that’s **suggesting**.
+
+## When it’s worth it
+
+You need three things. The task has **steps**, and an early one can ruin it. You can tell **halfway** whether it’s going well. And the answer is worth ten or thirty times the price.
+
+A plan for a trip with fixed dates is like that, or a proof, or a difficult change to a program. A summary isn’t: there’s no wrong turning in it that you could go back to.
+
+Many of today’s [reasoning models](/learn/llms/training-models-to-reason) do something similar all by themselves, in one long text: “Let’s try 12 × 12. No, that’s too much. Back.” They’ve learned it in training. With one of those, first try giving it more room to think. That’s one line, and a tree is a program that you have to look after.
+
+## Where it goes wrong
+
+The steps are too large. If the first step is already half the answer, there’s nothing left to compare. If they’re too small, you’ll drown in branches.
+
+Everything gets the same mark, as with our first judge. Then you might as well draw lots. Let it compare two at a time, or give it an example of each grade.
+
+All the branches are the same. Three suggestions that say the same thing in other words are one suggestion. Ask for different ones, in a **single** question, so that it can see what’s there already.
+
+Nobody has set a limit. With five steps, five suggestions each and two judges, you’re soon at hundreds of questions. Fix how many may be asked, and what happens after that.
+
+And nobody’s compared it. Give the same number of tokens to plain attempts, and take the best of them. As you’ve seen, that can come out just as well.
+
+A model that suggests and a program that judges: that’s also the best way of having your programs written for you.
+
+## Your turn
+
+<Try>
+Solve 3, 3, 8, 8. A hint: you’ll need a fraction on the way.
+
+<Answer>
+**8 ÷ (3 − 8 ÷ 3)**. 8 ÷ 3 is 2 and two thirds. 3 minus that leaves a third. And 8 divided by a third is 24.
+</Answer>
+</Try>
+
+<Try>
+At each step the model makes 5 suggestions for each of the 3 it’s kept, and each one is judged once. How many questions is that for a task with 4 steps? In the first step there’s only one to go on from. Suggestions for one place come from a single question.
+
+<Answer>
+First step: 1 question for suggestions, 5 for judging. After that, three times 3 + 15 = 18. In all, 6 + 54 = **60 questions**, where one straight go is a single one.
+</Answer>
+</Try>
+
+<Try>
+Which of these suits a tree, and who’s the judge? (a) finding a mistake in a program that has tests, (b) a friendly answer to a customer, (c) a timetable for 12 teachers in which nobody’s in two places at once.
+
+<Answer>
+(a) **Yes**, and the tests are the judge. (b) **No**, one go is enough. (c) It has steps and dead ends, but here a **program** is best for the whole thing, since there are ready-made ones for timetables. The model can turn what the teachers wish for into rules.
+</Answer>
+</Try>
