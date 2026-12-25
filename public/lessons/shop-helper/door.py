@@ -12,12 +12,13 @@ class Door:
     async def verify_token(self, token):
         if token in KEYS:
             return AccessToken(token=token, client_id="chat-app",
-                               scopes=["orders"], subject=KEYS[token])
+                               scopes=["orders"], subject=KEYS[token],
+                               resource=f"{HERE}/mcp")
 
 HERE = "http://localhost:8103"
 server = MCPServer("Lamp & Wool", token_verifier=Door(), auth=AuthSettings(
     issuer_url="https://login.example.com", required_scopes=["orders"],
-    resource_server_url=f"{HERE}/mcp"))
+    resource_server_url=f"{HERE}/mcp", validate_token_resource=True))
 
 @server.tool()
 def my_orders() -> str:
