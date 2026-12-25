@@ -1,0 +1,217 @@
+export const meta = {
+  slug: "agentic-search",
+  title: "Agentic search",
+  line: "A model that searches, reads what it’s found, and searches again until it can answer.",
+  picture: "The first search finds Goran’s order, which says A07. The second one looks for A07 and finds the moth stones, which have to be sanded once a year.",
+  words: ["agentic-search", "rag", "tool-call"],
+  seo: "Agentic search vs RAG: let the model search again (Python)",
+  description: "One search answered 5 of our 12 questions. A model that may search again answered 9, and read three times as much. Build it, and see when it’s worth it.",
+  question: "What is agentic search, and how is it different from RAG?",
+  answer:
+    "In plain RAG a program searches once and gives the result to the model. In agentic search the model has the search as a tool: it reads what comes back, and searches again with what it’s learned. That answers questions that take several steps, and it costs more reading. For simple questions one search is enough.",
+  learn: [
+    "see which questions one search can’t answer",
+    "give a model a search that it can use again and again",
+    "decide when one search is enough",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "branch", tone: "sage", title: "Look again", kicker: "the next word is in the last result" },
+};
+
+With **<Term id="agentic-search">agentic search</Term>**, a model looks things up by itself. It searches, reads what it’s found, and searches again with what it’s learned, until it can answer.
+
+In [RAG](/learn/ai-engineering/hybrid-search) as you know it, your program searches once and hands over the result. That’s quick, and it’s enough for most questions. It fails as soon as you need the answer to one question before you can ask the next. You’ll build the second kind, and compare the two on twelve questions from a shop’s office.
+
+## Goran’s order
+
+A colleague wants to know: how often does the thing that Goran Eriksen ordered need care?
+
+Anybody in the shop would do that in two steps. They’d look for Goran’s order and see that it’s A07. Then they’d look up A07. That’s six moth stones, and they have to be sanded once a year.
+
+<Drawing name="hops" />
+
+The question doesn’t have “A07” in it, or “moth” or “sand”. So a single search with its words can find the order, but never the product. Try it. This is [keyword search](/learn/ai-engineering/keyword-search) over all the pages, products and orders of the shop:
+
+```python file=lookup.py mark=57-63
+import csv
+import re
+from collections import Counter
+from math import log
+from pathlib import Path
+
+def rows(name):
+    with open(f"shop/{name}.csv", encoding="utf8") as file:
+        return list(csv.DictReader(file))
+
+# everything the shop knows, as short passages with a name
+passages = {f"help/{path.stem}": path.read_text(encoding="utf8")
+            for path in sorted(Path("shop/help").glob("*.md"))}
+for p in rows("products"):
+    passages[f"product/{p['id']}"] = (
+        f"{p['id']}, {p['name']} ({p['kind']}). {p['price']} euros. "
+        f"{p['material']}. In stock: {p['stock']}. {p['note']}")
+for o in rows("orders"):
+    passages[f"order/{o['order']}"] = (
+        f"Order {o['order']} from {o['name']}, {o['country']}. "
+        f"Items: {o['items']}. Sent {o['sent'] or 'not yet'}, "
+        f"delivered {o['delivered'] or 'not yet'}. {o['status']}.")
+
+def words(text):
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+counts = {name: Counter(words(text)) for name, text in passages.items()}
+average = sum(sum(c.values()) for c in counts.values()) / len(counts)
+
+def rare(word):
+    having = sum(word in c for c in counts.values())
+    return log(1 + (len(counts) - having + 0.5) / (having + 0.5))
+
+def search(query, k=4):
+    """the best passages for these words, as text"""
+    scores = {}
+    for name, c in counts.items():
+        long = 0.25 + 0.75 * sum(c.values()) / average
+        scores[name] = sum(rare(w) * c[w] * 2.2 / (c[w] + 1.2 * long)
+                           for w in words(query))
+    best = sorted(scores, key=scores.get, reverse=True)[:k]
+    return "\n\n".join(f"[{name}] {passages[name]}" for name in best
+                       if scores[name] > 0) or "Nothing found."
+
+if __name__ == "__main__":
+    print(len(passages), "passages")
+    for query in ("How often does the thing that Goran Eriksen ordered "
+                  "need care?", "Goran Eriksen order", "A07"):
+        found = re.findall(r"\[(.+?)\]", search(query))
+        print(f"{query}\n    -> {', '.join(found)}")
+```
+
+```output
+83 passages
+How often does the thing that Goran Eriksen ordered need care?
+    -> order/1033, help/washing-wool, help/changing-an-order, help/delivery
+Goran Eriksen order
+    -> order/1033, order/1007, order/1013, order/1040
+A07
+    -> order/1033, product/A07, order/1002, order/1037
+```
+
+With the whole question, the order is in the first place, and after it come three pages that don’t help. With `A07`, the right page is there. The word that you need for the second search is **in the result** of the first.
+
+<Try>
+Change the last query to find out which bulb the lamp in order 1012 takes. How many searches do you need, and which words do you use?
+
+<Answer>
+Two. “order 1012” shows that it’s the lamp L03, and “L03” shows that it takes an E27 bulb with up to 11 watts. (The first one also brings up other things with “order” in them. The number does the work.)
+</Answer>
+</Try>
+
+## The model does the looking
+
+For an agent, `search` becomes [a tool](/learn/ai-engineering/tool-calling), and the rest is [the loop](/learn/ai-engineering/agent-loop) you’ve known for a while:
+
+```python file=seek.py run=no after=lookup.py mark=6-11
+import json
+
+from lookup import search
+from tools import client
+
+RULES = """You answer questions from colleagues in the shop Lamp & Wool.
+Use only what you've found, and answer in one or two short sentences.
+Search as often as you need. One search often gives you the word for
+the next one. Before you answer, look up every product id and every
+rule that you want to mention. If you can't find it, say so."""
+
+SEARCH = {"type": "function", "function": {
+    "name": "search",
+    "description": "Search the help pages, products and orders by words. "
+                   "Gives the four best.",
+    "parameters": {"type": "object", "required": ["query"], "properties": {
+        "query": {"type": "string", "description": "a few words: a name, "
+                  "an order number, a product id, a topic"}}}}}
+
+def answer(question, steps=8):
+    messages = [{"role": "system", "content": RULES},
+                {"role": "user", "content": question}]
+    for _ in range(steps):
+        said = client.chat.completions.create(
+            model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+            messages=messages, tools=[SEARCH]).choices[0].message
+        messages.append(said)
+        if not said.tool_calls:
+            return said.content
+        for wish in said.tool_calls:
+            query = json.loads(wish.function.arguments)["query"]
+            print("searches for:", query)
+            messages.append({"role": "tool", "tool_call_id": wish.id,
+                             "content": search(query)})
+    return "I couldn't find that."
+
+if __name__ == "__main__":
+    print(answer("Which bulb do I need for the lamp in order 1012, and "
+                 "how many watts may it have?"))
+```
+
+```output
+searches for: order 1012
+searches for: L03
+searches for: L03 bulb watts
+For the lamp in order 1012, you need an E27 bulb with a maximum of 11 watts.
+```
+
+Nobody told it to look for the order first. It read the question, and saw that there was a number in it.
+
+## Twelve questions
+
+We asked a small model twelve questions of this kind. First with one search, the way RAG does it, and then with the tool. We marked the answers ourselves, since “I don’t know which bulb that is” has the right words in it and is still no answer.
+
+<Drawing name="twelve" />
+
+From five to nine. The price is that it reads more, 1,503 tokens for a question instead of 446, because it searches more than once and carries everything along.
+
+## It stops too early
+
+Goran’s question was one of the three that still went wrong. The agent found his order, read “A07”, and wrote that this was a lamp that needs dusting every three months. It had the word for the second search in front of it, and it made something up instead.
+
+So we added a sentence to its instructions, and it’s already in the program above: “Before you answer, look up every product id and every rule that you want to mention.” Now it searches for “A07 care” and gets it right. That makes **ten of twelve**, for 2,067 tokens each.
+
+Of the two that are left, one was the search’s fault. Emre wants to know until when he can send his lamp back. The agent looked for “return policy” three times. The page is called “Returns and refunds”, and our simple search compares words letter by letter.
+
+## What helps it search
+
+A model can only be as good at this as the tool is. Four things matter:
+
+**Names it can use again.** Every result begins with something like `[product/A07]`. Without that, the model wouldn’t know what to look for next.
+
+**Short results.** Four passages, not forty. If one looks good, give the agent a second tool that opens the whole page.
+
+**An answer when there’s nothing.** “Nothing found” is worth a lot. An empty reply looks like a mistake, and then the model likes to make something up.
+
+**Words and meaning.** For numbers and names, search for words. For “something warm for a baby”, search by [meaning](/learn/ai-engineering/vector-search). You can offer both as two tools, and say in the description what each one is good for.
+
+<Try>
+How would you repair that, so that “return policy” finds the page “Returns and refunds”? Name two ways, without touching the model.
+
+<Answer>
+“Policy” isn’t on that page, and “return” isn’t “returns” for our search. So either make the search better (cut off the endings, or add search by meaning), or put the words that people use on the page: “Our return policy: 30 days.”
+</Answer>
+</Try>
+
+## One search or many
+
+For “What does delivery cost?” one search is enough, and it’s three times as cheap. You don’t have to decide that beforehand, though. Search once with the customer’s question, put the result into the first message, and leave the tool there. If the answer’s in it, the model answers at once. If not, it goes on looking.
+
+And always set a limit. With eight searches it either has it or it won’t find it. “I couldn’t find that” is a good answer then. It tells you which page is missing.
+
+<Try>
+Of 1,000 questions, 800 can be answered after one search with 446 tokens. The others need 1,503. How many tokens is that altogether, and how many would it be if all of them were done the long way?
+
+<Answer words>
+800 × 446 + 200 × 1,503 = 356,800 + 300,600 = **657,400**, against 1,503,000. So less than half, and nobody gets a worse answer.
+</Answer>
+</Try>
+
+One agent that looks things up one after the other takes its time. If there are eight things to find out that have nothing to do with each other, it might as well get help.
