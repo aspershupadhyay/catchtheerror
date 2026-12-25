@@ -29,7 +29,7 @@ const arxiv = (page: Page) =>
     const path = new URL(route.request().url()).pathname;
     const headers = { "access-control-allow-origin": "*" };
     if (path === "/html/2611.00001") return route.fulfill({ headers, contentType: "text/html", body: PAPER });
-    if (path === "/pdf/2611.00002") return route.fulfill({ headers, contentType: "application/pdf", body: PDF });
+    if (path === "/pdf/2611.00002" || path === "/pdf/1707.06347") return route.fulfill({ headers, contentType: "application/pdf", body: PDF });
     return route.fulfill({ headers, status: 404, body: "" });
   });
 
@@ -163,6 +163,14 @@ test("with no web version the PDF's pages are shown, and they can be marked too"
   await page.goto("/papers");
   await page.goto("/papers/read?id=2611.00002");
   await expect.poll(() => page.locator("#p-page-3").evaluate((e) => Math.abs(e.getBoundingClientRect().top)).catch(() => 9999), { timeout: 15_000 }).toBeLessThan(250);
+});
+
+test("the tab is named after a paper we already list", async ({ page }) => {
+  await arxiv(page);
+  await page.goto("/papers/read?id=1707.06347");
+  await expect(page.locator(".pdf-page")).toHaveCount(4, { timeout: 15_000 });
+  // asked once, after the paper is there: a name that's set and then written over doesn't count
+  expect(await page.title()).toBe("Proximal Policy Optimization Algorithms · Papers");
 });
 
 test("an address with no paper asks which, and a number that isn't there says so", async ({ page }) => {
