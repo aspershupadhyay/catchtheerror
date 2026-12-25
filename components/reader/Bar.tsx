@@ -19,6 +19,8 @@ const Svg = ({ children }: { children: ReactNode }) => (
 
 export type Controls = {
   data: ReaderData;
+  /** what a page adds beside the gear: a paper's notes and save */
+  extra?: ReactNode;
   menu: boolean;
   tools: boolean;
   read: boolean;
@@ -31,9 +33,9 @@ export type Controls = {
   onSize: () => void;
 };
 
-function Menu({ menu, onMenu }: Pick<Controls, "menu" | "onMenu">) {
+function Menu({ data, menu, onMenu }: Pick<Controls, "data" | "menu" | "onMenu">) {
   return (
-    <button type="button" className="rd-btn rd-menu" aria-label="Course contents" data-tip="Lessons" aria-controls="rd-toc" aria-expanded={menu} onClick={onMenu}>
+    <button type="button" className="rd-btn rd-menu" aria-label={data.paper ? "Other papers" : "Course contents"} data-tip={data.paper ? "Papers" : "Lessons"} aria-controls="rd-toc" aria-expanded={menu} onClick={onMenu}>
       <Svg>
         <rect x="2.5" y="3.5" width="13" height="11" rx="1.5" />
         <path d="M7 3.5v11" />
@@ -43,12 +45,14 @@ function Menu({ menu, onMenu }: Pick<Controls, "menu" | "onMenu">) {
 }
 
 /** to the lesson before this one, and the one after it */
-function Arrows({ prev, next }: Pick<ReaderData, "prev" | "next">) {
+function Arrows({ prev, next, paper }: Pick<ReaderData, "prev" | "next" | "paper">) {
+  const what = paper ? "paper" : "lesson";
   return (
     <span className="rd-arrows">
-      {([["prev", "Previous lesson", prev, "M11 5 7 9l4 4"], ["next", "Next lesson", next, "m7 5 4 4-4 4"]] as const).map(([k, name, to, d]) =>
+      {([["prev", `Previous ${what}`, prev, "M11 5 7 9l4 4"], ["next", `Next ${what}`, next, "m7 5 4 4-4 4"]] as const).map(([k, name, to, d]) =>
         to ? (
-          <Link key={k} href={to.href} className={`rd-btn rd-${k}`} aria-label={`${name}: ${to.title}`} data-tip={to.title}>
+          // a paper is loaded whole, so that it may ask arXiv (scripts/csp.mjs)
+          <Link key={k} href={to.href} data-load={paper ? "" : undefined} className={`rd-btn rd-${k}`} aria-label={`${name}: ${to.title}`} data-tip={to.title}>
             <Svg>
               <path d={d} />
             </Svg>
@@ -120,7 +124,8 @@ function Gear(p: Pick<Controls, "tools" | "read" | "big" | "mute" | "onGear" | "
 export default function Bar(p: Controls) {
   return (
     <div className="rd-bar">
-      <Menu menu={p.menu} onMenu={p.onMenu} />
+      <Menu data={p.data} menu={p.menu} onMenu={p.onMenu} />
+      {p.extra}
       <Gear {...p} />
     </div>
   );
@@ -132,7 +137,7 @@ export function Top(p: Controls & { shown: boolean }) {
     <div className="rd-top" data-on={p.shown} inert={!p.shown}>
       <div className="rd-top-in">
         <span className="rd-top-l">
-          <Menu menu={p.menu} onMenu={p.onMenu} />
+          <Menu data={p.data} menu={p.menu} onMenu={p.onMenu} />
           <Link href="/" className="group rd-home" aria-label={`${SITE.name}, home`}>
             <Mark className="h-[22px] w-auto" />
           </Link>
@@ -142,6 +147,7 @@ export function Top(p: Controls & { shown: boolean }) {
           <Link href={p.data.part.href}>{p.data.part.title}</Link> <span aria-hidden="true">/</span> <b>{p.data.title}</b>
         </p>
         <span className="rd-top-r">
+          {p.extra}
           <Gear {...p} />
         </span>
       </div>

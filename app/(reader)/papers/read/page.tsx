@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Header from "@/components/Header";
 import Reader from "@/components/papers/Reader";
+import { SkipLink } from "@/components/SiteChrome";
 import copy from "@/content/words.json";
 import { known } from "@/lib/papers";
 
@@ -9,5 +11,13 @@ import { known } from "@/lib/papers";
 export const metadata: Metadata = { title: copy.papers.reader.meta, robots: { index: false, follow: true } };
 
 export default function Read() {
-  return <Reader known={known()} />;
+  return (
+    <>
+      <SkipLink to="#main">{copy.lesson.skip}</SkipLink>
+      <Header />
+      {/* the line to arXiv is opened while the page is still being drawn */}
+      <link rel="preconnect" href="https://arxiv.org" crossOrigin="anonymous" />
+      <Reader known={known()} />
+    </>
+  );
 }

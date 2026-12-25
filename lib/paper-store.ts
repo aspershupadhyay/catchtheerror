@@ -1,5 +1,5 @@
 // What a reader does with a paper stays in their own browser: saved, highlighted, noted and how far they got. One entry a paper,
-// under cte:paper:<arXiv id>. Nothing here is ever sent anywhere.
+// under cte:paper:<arXiv id>, or cte:paper:daily/<name> for one we've explained. Nothing here is ever sent anywhere.
 
 export type Mark = {
   id: string;
@@ -13,7 +13,12 @@ export type Mark = {
   before: string;
   after: string;
   note: string;
+  /** which marker: see MARKERS */
+  c?: number;
 };
+
+/** the four highlighter pens, in the order they're offered (styles/papers.css colours them) */
+export const MARKERS = ["Yellow", "Green", "Blue", "Pink"] as const;
 export type Kept = { saved?: boolean; marks?: Mark[]; where?: string; at?: number; title?: string; big?: boolean };
 
 const PREFIX = "cte:paper:";
@@ -55,8 +60,11 @@ export function allMine() {
   }
 }
 
+/** where a kept paper is opened: ours to read is a page of its own */
+export const keptHref = (id: string) => (id.startsWith("daily/") ? `/papers/${id}` : `/papers/read?id=${id}`);
+
 /** the notes on a paper as a file to take away */
-export function notesFile(id: string, title: string, marks: readonly Mark[]) {
+export function notesFile(id: string, title: string, marks: readonly Mark[], from = `https://arxiv.org/abs/${id}`) {
   const rows = [...marks].sort(inOrder).map((m) => `> ${m.quote.replace(/\s+/g, " ").trim()}\n${m.note.trim() ? `\n${m.note.trim()}\n` : ""}`);
-  return `# ${title}\n\nhttps://arxiv.org/abs/${id}\n\n${rows.join("\n")}`;
+  return `# ${title}\n\n${from}\n\n${rows.join("\n")}`;
 }

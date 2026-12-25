@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import copy from "@/content/words.json";
-import { allMine, isMine, read, write } from "@/lib/paper-store";
+import { allMine, isMine, keptHref, read, write } from "@/lib/paper-store";
 import { arxivId, readHref } from "@/lib/papers";
 
 const WORDS = copy.papers;
@@ -38,7 +38,7 @@ export default function PaperTools({ topics }: { topics: readonly string[] }) {
       const button = (e.target as Element).closest<HTMLElement>("[data-save]");
       if (!button) return;
       const paper = button.dataset.save!;
-      const title = button.closest("li")?.querySelector("h3")?.textContent ?? paper;
+      const title = button.closest("li")?.querySelector("h3, h4")?.textContent ?? paper;
       write(paper, { saved: !read(paper).saved, title });
       paint();
     };
@@ -69,14 +69,16 @@ export default function PaperTools({ topics }: { topics: readonly string[] }) {
       if (section) section.hidden = left === 0 && (words.length > 0 || !!topic);
       shown += left;
     }
+    // a heading over several lists goes when they've all gone
+    for (const s of page()?.querySelectorAll<HTMLElement>("section[data-groups]") ?? []) s.hidden = !s.querySelector("section:not([hidden])");
     setNone(words.length > 0 && shown === 0);
   }, [q, id, topic]);
 
   useEffect(() => {
-    const list = page()?.querySelector<HTMLElement>('[data-list="new"]');
-    if (!list) return;
     const value = (li: HTMLElement) => (sort ? Number(li.dataset.votes) : Date.parse(li.dataset.date ?? ""));
-    for (const li of [...list.querySelectorAll<HTMLElement>(":scope > li")].sort((a, b) => value(b) - value(a))) list.append(li);
+    for (const list of page()?.querySelectorAll<HTMLElement>('[data-list="new"]') ?? []) {
+      for (const li of [...list.querySelectorAll<HTMLElement>(":scope > li")].sort((a, b) => value(b) - value(a))) list.append(li);
+    }
   }, [sort]);
 
   return (
@@ -106,7 +108,7 @@ export default function PaperTools({ topics }: { topics: readonly string[] }) {
             <ul>
               {mine.map((p) => (
                 <li key={p.id}>
-                  <a href={readHref(p.id)} data-load="">
+                  <a href={keptHref(p.id)} data-load="">
                     {p.title || p.id}
                   </a>
                   <span>

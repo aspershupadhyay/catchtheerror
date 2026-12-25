@@ -86,11 +86,11 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
   }, []);
 
   /** the words, a letter at a time. The rest of them are there and invisible, so nothing moves as they come */
-  const type = useCallback((n: number, words: string) => {
+  const type = useCallback((name: string, words: string) => {
     const p = cap.current;
     if (!p) return;
     const no = document.createElement("i");
-    no.textContent = `fig. ${n}`;
+    no.textContent = name;
     const [shown, rest] = [document.createElement("span"), document.createElement("span")];
     rest.className = "rest";
     p.replaceChildren(no, words ? " - " : "", shown, rest);
@@ -133,15 +133,18 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
         const pic = (f.querySelector<HTMLElement>(".pic") ?? f).cloneNode(true) as HTMLElement;
         pic.querySelectorAll("button.open").forEach((x) => x.remove());
         for (const x of [pic, ...pic.querySelectorAll("[id]")]) x.removeAttribute("id");
+        s.classList.remove("ax-zoom");
         s.replaceChildren(pic);
         b.showModal();
       }
       fit(s, size);
       s.scrollTop = 0;
       const words = wordsOf(f);
-      b.setAttribute("aria-label", `Figure ${n}. ${words}`);
+      // a paper's figures keep the numbers its words call them by
+      const name = f.dataset.no ?? `fig. ${n}`;
+      b.setAttribute("aria-label", `${f.dataset.no ?? `Figure ${n}`}. ${words}`);
       play("grow");
-      type(n, words);
+      type(name, words);
       if (!calm()) s.animate([{ transform: home(), opacity: 0.2 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }], { duration: 460, easing: "cubic-bezier(.2, 1.12, .32, 1)" });
     },
     [home, type],
@@ -222,7 +225,10 @@ export default function Lightbox({ root, lesson }: { root: RefObject<HTMLElement
         close();
       }}
       onClick={(e) => {
-        if (!(e.target as Element).closest(".rd-open")) close();
+        const at = e.target as Element;
+        if (!at.closest(".rd-open")) close();
+        // a paper's figure is often dense: a press on it comes closer, to move about in, and another goes back
+        else if (at.closest(".ax-pic img, .ax-pic svg.ltx_picture")) sheet.current?.classList.toggle("ax-zoom");
       }}
     >
       <button type="button" className="rd-exit" onClick={close}>

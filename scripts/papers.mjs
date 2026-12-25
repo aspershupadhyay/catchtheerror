@@ -62,6 +62,8 @@ export function entry(a, hf) {
     id: a.id,
     title: plain(a.title),
     by: a.authors.length > 1 ? `${a.authors[0]} et al.` : (a.authors[0] ?? ""),
+    // every name, as arXiv has it: the reader shows these and not what it can make out of the title page
+    authors: a.authors.slice(0, 100),
     date: a.date,
     topic: TOPICS[a.category] ?? "Other",
     ...(org ? { org: org.slice(0, 40) } : {}),

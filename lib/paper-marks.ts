@@ -64,6 +64,7 @@ export function paintMark(root: HTMLElement, m: Mark) {
     const math = node.parentElement?.closest("math, svg");
     if (math && root.contains(math)) {
       math.setAttribute("data-mark", m.id);
+      math.setAttribute("data-c", String(m.c ?? 0));
       continue;
     }
     let part = node;
@@ -72,6 +73,7 @@ export function paintMark(root: HTMLElement, m: Mark) {
     if (!part.data.trim()) continue;
     const mark = document.createElement("mark");
     mark.dataset.mark = m.id;
+    mark.dataset.c = String(m.c ?? 0);
     part.replaceWith(mark);
     mark.append(part);
   }
@@ -82,6 +84,7 @@ export function unpaintMark(root: HTMLElement, id: string) {
   for (const el of root.querySelectorAll(`[data-mark="${CSS.escape(id)}"]`)) {
     if (el.localName !== "mark") {
       el.removeAttribute("data-mark");
+      el.removeAttribute("data-c");
       continue;
     }
     const parent = el.parentNode!;
