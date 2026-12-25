@@ -121,7 +121,7 @@ describe("AI assistants", () => {
   it.each(Object.entries(snapshot.bodies))("get %s as clean Markdown", (slug, body) => {
     const text = plainLesson(body, absolute, (snapshot.drawings as unknown as Record<string, Drawings>)[slug]);
     const prose = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
-    expect(prose).not.toMatch(/<\/?[A-Z]|undefined|\[object|\]\(\//);
+    expect(prose).not.toMatch(/<\/?[A-Z]|undefined|\[object [A-Z]|\]\(\//);
     // nothing got lost: the headings are all there
     expect(text.match(/^## /gm)!.length).toBe(body.match(/^## /gm)!.length);
     expect(readFileSync(`content/lessons/${slug}.mdx`, "utf8")).toContain(body.slice(0, 40));

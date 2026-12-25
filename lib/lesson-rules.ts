@@ -343,6 +343,19 @@ export function lessonStats(body: string) {
   };
 }
 
+/** The first bracket in the text that the page can't be built with: { and < start something there, unless they're in code. */
+export function strayBracket(body: string) {
+  const text = body
+    .replace(/^```[\s\S]*?^```/gm, "")
+    .replace(/(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g, "")
+    .replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, "")
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
+    .replace(/=\s*"[^"]*"/g, "")
+    .replace(/<[A-Z]\w*(?:\s+\w+(?:=\{[\s\S]*?\})?)*\s*\/?>/g, "");
+  const at = text.search(/(?<!\\)\{|<(?=[=\d])/);
+  return at < 0 ? null : text.slice(Math.max(0, at - 20), at + 20).replace(/\s+/g, " ").trim();
+}
+
 type Meta = { description?: string; minutes?: number; template?: string };
 /** the first paragraph: what somebody reads before they decide to stay */
 const opening = (body: string) => body.trim().split(/\n\s*\n/)[0] ?? "";
@@ -355,6 +368,7 @@ export function houseRules(meta: Meta, body: string): Rule[] {
   const example = EXAMPLES.find((x) => body.includes(x));
   const top = opening(body);
   const topWords = top.split(/\s+/).length;
+  const stray = strayBracket(body);
   const old = RETIRED.filter((t) => new RegExp(`<${t}\\b`).test(body));
   return [
     {
@@ -370,6 +384,12 @@ export function houseRules(meta: Meta, body: string): Rule[] {
       hint: "Start with a plain paragraph, 8 to 90 words, that says what the thing is. No box, heading or picture first.",
     },
     ...TEMPLATES[kind].parts.map((p) => ({ id: p.id, label: p.label, ok: has(body, p), hint: p.ask })),
+    {
+      id: "brackets",
+      label: "No loose { or < in the text",
+      ok: !stray,
+      hint: `Put it in backticks, or the page can't be built: “${stray}”.`,
+    },
     {
       id: "retired",
       label: "No boxes round the text",

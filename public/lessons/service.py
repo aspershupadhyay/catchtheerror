@@ -44,7 +44,7 @@ def club(x_key: Annotated[str, Header()] = "") -> str:
     while times and now - times[0] > WINDOW:
         times.popleft()
     if len(times) >= LIMIT:
-        raise HTTPException(429, "too many questions, try again in a minute",
+        raise HTTPException(429, "too many questions, wait a minute",
                             {"Retry-After": str(int(WINDOW))})
     times.append(now)
     return name
@@ -62,10 +62,11 @@ class Run(BaseModel):
 
 @app.put("/runs", status_code=204)
 def put_run(run: Run, club: Club, db: Db) -> None:
+    day = run.day.isoformat()
     with db:
         db.execute("insert or replace into run values (?, ?, ?, ?)",
-                   [club, run.day.isoformat(), run.name, run.seconds])
-    log.info("run stored", extra={"club": club, "day": str(run.day)})
+                   [club, day, run.name, run.seconds])
+    log.info("run stored", extra={"club": club, "day": day})
 
 
 @app.get("/board")

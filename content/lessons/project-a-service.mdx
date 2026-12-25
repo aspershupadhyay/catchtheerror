@@ -25,7 +25,7 @@ export const meta = {
 
 **A running service** is a program that somebody else relies on while you’re asleep. The functions are the smaller part of it. The larger part is everything that can go wrong with strangers, and that’s what we’re going to build now.
 
-Five clubs would like to send in their runs, and everybody should be able to see one board for all of them. The finished files are here: [service.py](/lessons/service.py) with 80 lines, and [test_service.py](/lessons/test_service.py). It builds on what you know about [FastAPI](/learn/python/fastapi) and [SQLite](/learn/python/sqlite).
+Five clubs would like to send in their runs, and everybody should be able to see one board for all of them. The finished files are here: [service.py](/lessons/service.py) with some 80 lines, and [test_service.py](/lessons/test_service.py). It builds on what you know about [FastAPI](/learn/python/fastapi) and [SQLite](/learn/python/sqlite).
 
 ## What strangers do
 
@@ -56,7 +56,7 @@ The fingerprints come from the environment, `RUNS_KEYS`, and never from the code
     while times and now - times[0] > WINDOW:
         times.popleft()
     if len(times) >= LIMIT:
-        raise HTTPException(429, "too many questions, try again in a minute",
+        raise HTTPException(429, "too many questions, wait a minute",
                             {"Retry-After": str(int(WINDOW))})
     times.append(now)
     return name
@@ -81,7 +81,7 @@ def database():
 
 Every question gets its own connection, and it’s closed afterwards whatever happens. The functions simply say that they’d like one, `db: Db`, and FastAPI brings it. That’s called <Term id="dependency-injection">dependency injection</Term>. It has a long name, and it’s only an argument that somebody else fills in.
 
-```python run=no mark=8,10-11
+```python run=no mark=8,11-12
 class Run(BaseModel):
     day: date
     name: str = Field(min_length=1, max_length=60)
@@ -90,10 +90,11 @@ class Run(BaseModel):
 
 @app.put("/runs", status_code=204)
 def put_run(run: Run, club: Club, db: Db) -> None:
+    day = run.day.isoformat()
     with db:
         db.execute("insert or replace into run values (?, ?, ?, ?)",
-                   [club, run.day.isoformat(), run.name, run.seconds])
-    log.info("run stored", extra={"club": club, "day": str(run.day)})
+                   [club, day, run.name, run.seconds])
+    log.info("run stored", extra={"club": club, "day": day})
 
 
 @app.get("/board")
