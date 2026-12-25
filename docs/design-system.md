@@ -219,6 +219,21 @@ ideas, stamped myths, quizzes, source lists. `Try` is the only question left: a 
 A new block needs four things: a component on `Fig`, an entry in `BLOCKS`, a line in `mdx-components.tsx`, and how it reads as
 plain text in `SAY` (`lib/markdown.ts`).
 
+## Code that runs
+
+A Python box gets a **Run** button if it really runs in a browser. Nobody marks it: `scripts/runs.mjs` runs every box in the lessons in the
+same Python (Pyodide), compares what it prints with the lesson, and writes the ones that agree to `content/runs.json`. It's part of
+every build and only tests what has changed. `--all` tests everything, which a new version of Pyodide needs; `--why` says what's wrong
+with the rest (most need PyTorch, which browsers don't have).
+
+- **Free until it's wanted.** A page has a small button. The first press fetches `components/mdx/kit/runner.ts` and Python itself (6 MB, then
+  the libraries the box names) from `public/python/`, which the build fills. They're plain files, so they cost nothing to serve.
+- **In a thread of its own** (`public/python/worker.mjs`), so the page never stands still and Stop always works. The thread may load that
+  Python and `/lessons/`, and nothing else (`scripts/files.mjs`). What a reader types never leaves their browser.
+- **The box stays where it is.** The code can be typed in after the first press, in the same letters at the same size, and the real output
+  takes the place of the lesson's. A box that needs what the ones above it leave behind gets them run first, quietly.
+- Tab moves the code in, Enter keeps it in, Ctrl or Cmd with Enter runs it, and Escape lets the keyboard out.
+
 ## Being found
 
 - **Search engines:** every page has its own title, description, address and sharing picture. The structured data

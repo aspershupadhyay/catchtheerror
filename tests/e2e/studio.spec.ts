@@ -230,6 +230,11 @@ test.describe("the studio", () => {
     await expect(page.getByRole("combobox", { name: "Its drawing", exact: true })).toHaveText(SKETCHES[web.sketch as keyof typeof SKETCHES]);
     await expect(page.getByRole("textbox", { name: "By the end, you can", exact: true })).toHaveValue(web.outcomes[0]);
     await expect(page.getByRole("textbox", { name: "What you need first" })).toHaveValue(web.start);
+    // a course can be put away and brought back
+    const away = page.getByRole("checkbox", { name: /^Put this course away/ });
+    await expect(away).toBeChecked({ checked: !!(web as { archived?: boolean }).archived });
+    await away.click();
+    await expect(away).toBeChecked({ checked: !(web as { archived?: boolean }).archived });
     await page.getByRole("textbox", { name: "By the end, you can", exact: true }).fill("x");
     await expect(page.getByText(/to fix/).filter({ visible: true }).first()).toBeVisible();
   });

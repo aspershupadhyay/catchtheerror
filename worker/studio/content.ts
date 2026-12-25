@@ -316,6 +316,7 @@ export async function saveCourse(env: Env, actor: Actor, slug: string, next: Cou
   // decisions
   if (!can(actor, "editor")) {
     if (prev.field !== next.field) need(actor, "editor", "move a course to another field");
+    if (!!prev.archived !== !!next.archived) need(actor, "editor", "archive a course or bring it back");
     if (prev.tone !== next.tone || prev.cover.art !== next.cover.art) need(actor, "editor", "change a course's colour or cover");
     const written = (c: CourseData) => c.modules.flatMap((m) => m.lessons.filter((l): l is string => typeof l === "string"));
     if (written(prev).some((l) => !written(next).includes(l))) need(actor, "editor", "take a written lesson out of a course");
@@ -331,6 +332,7 @@ export async function saveCourse(env: Env, actor: Actor, slug: string, next: Cou
 function describeCourseChange(a: CourseData, b: CourseData) {
   const out: string[] = [];
   for (const k of ["title", "short", "tagline", "description", "field", "start", "sketch", "tone"] as const) if (a[k] !== b[k]) out.push(`${k}: "${a[k]}" → "${b[k]}"`);
+  if (!!a.archived !== !!b.archived) out.push(b.archived ? "archived: off every list, its pages stay" : "back from the archive");
   if (a.cover.art !== b.cover.art) out.push(`cover: ${a.cover.art} → ${b.cover.art}`);
   if (JSON.stringify(a.outcomes) !== JSON.stringify(b.outcomes)) out.push(`what you can do at the end: ${b.outcomes.join("; ")}`);
   if (JSON.stringify(a.needs ?? []) !== JSON.stringify(b.needs ?? [])) out.push(`courses to take first: ${b.needs?.join(", ") || "none"}`);

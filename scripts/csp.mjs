@@ -25,7 +25,7 @@ const BASE = {
   "base-uri": ["'self'"],
   "form-action": ["'self'"],
   "manifest-src": ["'self'"],
-  "worker-src": ["'none'"],
+  "worker-src": ["'self'"], // the Python behind the Run buttons (public/python/worker.mjs), which has a stricter policy of its own
 };
 
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;

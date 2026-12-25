@@ -88,6 +88,8 @@ export type CourseData = {
   cover: { art: CoverArt };
   /** the drawing that stands for the course: one of lib/sketches.ts */
   sketch: Sketch;
+  /** put away: off every list, menu and search, with its pages still there for whoever has the address */
+  archived?: boolean;
   modules: ModuleData[];
 };
 /** a subject, like AI or Security: a shelf that courses go on */
@@ -179,6 +181,7 @@ export function checkCourse(v: unknown): Problems {
   str(p, c.start, "what you need first", 8, 160);
   if (c.needs !== undefined && (!Array.isArray(c.needs) || c.needs.length > NEEDS_MAX || c.needs.some((x) => typeof x !== "string" || !SLUG.test(x)))) p.push(`courses to take first: up to ${NEEDS_MAX} course slugs`);
   oneOf(p, c.sketch, "drawing", SKETCH_NAMES);
+  if (c.archived !== undefined && typeof c.archived !== "boolean") p.push("archived must be true or false");
   oneOf(p, c.tone, "tone", TONES);
   if (!c.cover || typeof c.cover !== "object") p.push("cover is missing");
   else oneOf(p, c.cover.art, "cover.art", Object.keys(COVER_ARTS) as unknown as readonly string[]);

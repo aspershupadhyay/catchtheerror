@@ -22,14 +22,14 @@ describe("search index", () => {
 
 describe("search", () => {
   it("finds a lesson by a word in its title", () => {
-    expect(search(index, "web page")[0]?.href).toBe("/learn/web/url-to-page");
+    expect(search(index, "dot products")[0]?.href).toBe("/learn/maths/dot-products");
   });
   it("needs every word to match", () => {
     expect(search(index, "tokens zzzz")).toEqual([]);
   });
   it("ranks title matches above description matches", () => {
-    const r = search(index, "dns");
-    expect(r[0]?.title.toLowerCase()).toContain("dns");
+    const r = search(index, "entropy");
+    expect(r[0]?.title.toLowerCase()).toContain("entropy");
   });
   it("ignores case and extra spaces, and returns nothing for an empty query", () => {
     expect(search(index, "  PROMPT   injection ").length).toBeGreaterThan(0);

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COURSE_FILES } from "@/content/generated";
-import { COURSES, LESSONS } from "@/lib/courses";
+import { COURSES, LESSONS, PAGES } from "@/lib/courses";
 import { PLANNED_MAX, TITLE_MAX, type CourseData } from "@/lib/content-schema";
 import { checkTerm, TERMS, termsFile, withTerms, type TermRow } from "@/lib/glossary";
 
@@ -83,6 +83,6 @@ describe("glossary", () => {
   });
   it("terms have unique ids and link only to real lessons", () => {
     expect(new Set(TERMS.map((t) => t.id)).size).toBe(TERMS.length);
-    for (const t of TERMS) if (t.lesson) expect(LESSONS.some((l) => l.slug === t.lesson), t.term).toBe(true);
+    for (const t of TERMS) if (t.lesson) expect(PAGES.some((l) => l.slug === t.lesson), t.term).toBe(true);
   });
 });

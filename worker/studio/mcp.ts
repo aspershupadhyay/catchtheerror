@@ -216,8 +216,10 @@ const TOOLS: Tool[] = [
         "Four to seven headings, each a few plain words for what's in it. No bullet points in the story, no bold labels, at most one table. Paragraphs of two to five sentences.",
         "Say the everyday word first and the real word right after, inside <Term id>: it gets a small number and its meaning beside it. Every word in meta.words is explained that way, once, in that order.",
         "Code only if somebody would really write it: one short block that gives the numbers they've already seen. Maths the same way: by hand first, then the formula.",
-        "Then where it goes wrong, and what's getting better. The last paragraph says what they now know and hands them to the next lesson. No summary.",
-        "After the story: ## Your turn, three problems in <Try> with worked <Answer>s. The page adds the glossary by itself.",
+        "Teach one idea, then let them use it before the next one comes: a <Try> with a worked <Answer>, a tool, or a program. The first of those comes before halfway. A Python program that runs in a browser gets a Run button by itself.",
+        "Show a mistake where people make it, in the section it belongs to. Don't collect them in a list near the end.",
+        "No two neighbours alike. Read the outlines of the lessons before and after with get_lesson, and give this one its own way to end: something they build, a surprise, a program to repair, or a few problems. The older lessons nearly all end on Where it goes wrong and Your turn, so don't copy that.",
+        "The last paragraph hands them to the next lesson. No summary. The page adds the glossary by itself.",
       ],
       drawings: {
         how: `Drawings are content: a list of instructions, drawn by hand-like pens. The sheet is ${ROOM.wide} across on a page and ${ROOM.narrow} on a phone, 1 unit is 1 pixel, [0, 0] is the top left. Things are drawn in the order you give them. Use preview_drawing to see each one before you save it.`,
@@ -342,6 +344,7 @@ const TOOLS: Tool[] = [
       tagline: s("One line, 10 to 160 characters"),
       description: s("For search results, 40 to 160 characters"),
       ...courseFields,
+      archived: { type: "boolean", description: "true puts the course away: off every list, goal, menu and search. Its pages stay at their addresses, so no link breaks, and false brings it back." },
       parts: { type: "array", description: "The whole plan, replacing the current one.", items: { type: "object", properties: { title: s("Part name"), blurb: s("One line"), ...partFields, lessons: { type: "array", items: {} } }, required: ["title", "blurb", "lessons"] } },
       draft,
     },
@@ -357,6 +360,8 @@ const TOOLS: Tool[] = [
         if (x.needs.length) next.needs = x.needs as string[];
         else delete next.needs;
       }
+      if (x.archived === true) next.archived = true;
+      if (x.archived === false) delete next.archived;
       if (Array.isArray(x.parts)) next.modules = content.keepExtras(c.modules, x.parts as never);
       return content.saveCourse(env, a, slug, next, num(x.draft));
     },

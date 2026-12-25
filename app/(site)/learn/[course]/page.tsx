@@ -7,7 +7,7 @@ import LessonRows from "@/components/site/Parts";
 import Peek from "@/components/site/Peek";
 import Link from "@/components/SmartLink";
 import copy from "@/content/words.json";
-import { OPEN, planOf, PLANS, stopsOf, type PlanPart } from "@/lib/plan";
+import { ALL_PLANS, OPEN, planOf, stopsOf, type PlanPart } from "@/lib/plan";
 import { breadcrumbs, courseData, graph } from "@/lib/seo";
 import { fill, two } from "@/lib/words";
 
@@ -43,7 +43,7 @@ function Named({ text, but }: { text: string; but: string }) {
 type Props = { params: Promise<{ course: string }> };
 
 export const dynamicParams = false;
-export const generateStaticParams = () => PLANS.map((p) => ({ course: p.slug }));
+export const generateStaticParams = () => ALL_PLANS.map((p) => ({ course: p.slug }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = planOf((await params).course);
@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: p.description,
     alternates: { canonical: p.href },
     openGraph: { title: p.title, description: p.description, url: p.href },
-    ...(p.open ? {} : { robots: { index: false, follow: true } }),
+    ...(p.open && !p.archived ? {} : { robots: { index: false, follow: true } }),
   };
 }
 
@@ -68,6 +68,11 @@ export default async function CoursePage({ params }: Props) {
           <p className="first-take">
             {t.needs} <Named text={plan.start} but={plan.slug} />
           </p>
+          {plan.archived ? (
+            <p className="first-take">
+              {t.archived} <Link href="/learn">{t.all}</Link>
+            </p>
+          ) : null}
           {plan.open ? (
             <Go lessons={stopsOf(plan)} />
           ) : (
