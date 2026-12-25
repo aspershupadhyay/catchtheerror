@@ -17,6 +17,8 @@ const ATTRS = words("class colspan rowspan alt title lang dir width height");
 const MATH_ATTRS = words("display mathvariant stretchy fence separator lspace rspace width height depth columnalign rowspacing columnspacing scriptlevel displaystyle linethickness accent accentunder movablelimits symmetric largeop minsize maxsize notation");
 const SVG_ATTRS = words("class d x y x1 y1 x2 y2 cx cy r rx ry dx dy points transform fill stroke stroke-width viewBox width height overflow opacity fill-opacity stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin stroke-miterlimit text-anchor font-size orient refX refY markerWidth markerHeight preserveAspectRatio");
 const STYLES = ["width", "height", "max-width", "aspect-ratio", "vertical-align", "text-align"];
+/** inside a drawing the words also need their size, their colour and the width they were set in */
+const DRAWN = [...STYLES, "font-size", "--ltx-fo-width", "--ltx-fg-color"];
 const PLAIN = /^[\w\s.,%#()+*/:-]*$/;
 
 /** where the paper itself may come from */
@@ -57,7 +59,7 @@ export function paperFrom(source: string, at: string): Paper | null {
   const style = (from: Element, to: Element) => {
     const had = (from as HTMLElement).style;
     if (!had) return;
-    for (const k of STYLES) {
+    for (const k of from.closest("svg") ? DRAWN : STYLES) {
       const v = had.getPropertyValue(k);
       if (v && PLAIN.test(v)) (to as HTMLElement).style.setProperty(k, v);
     }
@@ -122,6 +124,14 @@ export function paperFrom(source: string, at: string): Paper | null {
   const body = document.createElement("div");
   body.className = "ax";
   for (const c of article.childNodes) copy(c, body);
+
+  // arXiv shrinks a wide table or drawing with a CSS transform, which isn't copied, so the box measured for it would be the wrong size.
+  // Only an icon in a line keeps its box (its drawing is made to fill it); anything larger takes its own size here.
+  for (const box of body.querySelectorAll<HTMLElement>(".ltx_transformed_outer")) {
+    const icon = !!box.querySelector("svg.ltx_picture") && !box.querySelector(".ltx_tabular") && parseFloat(box.style.width) < 100;
+    if (icon) box.classList.add("ax-icon");
+    else box.removeAttribute("style");
+  }
 
   const sections: Section[] = [];
   for (const h of body.querySelectorAll<HTMLElement>(".ltx_title_abstract, h2.ltx_title")) {

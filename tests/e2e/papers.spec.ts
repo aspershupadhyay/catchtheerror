@@ -16,7 +16,11 @@ const PAPER = `<!doctype html><html><head><base href="/html/2611.00001v1/"></hea
 <section class="ltx_section" id="S1"><h2 class="ltx_title">1 Introduction</h2><p class="ltx_p">${para}<a href="#S2" class="ltx_ref">Section 2</a></p>
 <script>window.hacked = 1</script><img src="x.png" onerror="window.hacked = 2" alt="A figure"><a href="javascript:window.hacked=3">bad link</a>
 <form action="https://example.com/"><input name="q"></form><iframe src="https://example.com/"></iframe>
-<p class="ltx_p">A square root <math display="inline"><semantics><msqrt><mi>x</mi></msqrt><annotation encoding="application/x-tex">\\sqrt{x}</annotation></semantics></math> here.</p></section>
+<p class="ltx_p">A square root <math display="inline"><semantics><msqrt><mi>x</mi></msqrt><annotation encoding="application/x-tex">\\sqrt{x}</annotation></semantics></math> here.</p><p class="ltx_p">Left over <span class="ltx_ERROR undefined">\\paperurl</span> here, and an icon
+<span class="ltx_inline-block ltx_transformed_outer" style="width:9.5pt;height:9.3pt;"><span class="ltx_transformed_inner" style="transform:scale(0.02)"><svg class="ltx_picture" width="686" height="671" viewBox="0 0 686 671"><path d="M0 0L686 671"></path></svg></span></span> in the line.</p>
+<span class="ltx_inline-block ltx_transformed_outer" style="width:345pt;height:27pt;vertical-align:-12pt;"><span class="ltx_transformed_inner" style="transform:scale(0.6)"><table class="ltx_tabular"><tbody><tr><td>one</td></tr><tr><td>two</td></tr><tr><td>three</td></tr></tbody></table></span></span>
+<svg class="ltx_picture" width="200" height="40" viewBox="0 0 200 40"><foreignObject width="80" height="14" style="--ltx-fo-width:6em;font-size:10pt"><span class="ltx_foreignobject_container"><span class="ltx_foreignobject_content">A label</span></span></foreignObject></svg>
+<p class="ltx_p">After the table.</p></section>
 <section class="ltx_section" id="S2"><h2 class="ltx_title">2 Method</h2><p class="ltx_p">${para.repeat(4)}</p></section>
 </article></body></html>`;
 
@@ -100,6 +104,12 @@ test("the reader: the paper on our page, with nothing of it able to run", async 
   await expect(page.locator(".ax script, .ax iframe, .ax form, .ax input, .ax [onerror], .ax nav")).toHaveCount(0);
   await expect(page.locator('.ax a[href^="javascript"]')).toHaveCount(0);
   await expect(page.locator(".ax img")).toHaveAttribute("src", "https://arxiv.org/html/2611.00001v1/x.png");
+  // arXiv's own leftovers don't show, an icon stays the size of an icon, a shrunk table keeps clear of what follows, and a drawing's words are their own size
+  await expect(page.locator(".ax .ltx_ERROR")).toBeHidden();
+  expect((await page.locator(".ax .ax-icon svg").boundingBox())!.width).toBeLessThan(20);
+  const table = (await page.locator(".ax table.ltx_tabular").boundingBox())!;
+  expect((await page.locator(".ax p", { hasText: "After the table." }).boundingBox())!.y).toBeGreaterThanOrEqual(table.y + table.height);
+  await expect(page.locator(".ax foreignObject .ltx_foreignobject_content")).toHaveCSS("font-size", /^13\.3/);
   await expect(page.locator(".ax a.ltx_ref")).toHaveAttribute("href", "#p-S2");
   expect(await page.evaluate(() => "hacked" in window)).toBe(false);
   expect(refused.filter((t) => !/example\.com/.test(t))).toEqual([]);
