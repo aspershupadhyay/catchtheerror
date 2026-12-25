@@ -1,0 +1,152 @@
+export const meta = {
+  slug: "text-encodings",
+  title: "Text encodings",
+  line: "The table that says which bytes stand for which letter.",
+  picture: "The letter é is saved as the two bytes C3 and A9. Read with the right table it’s é again, and with the wrong one it’s Ã©.",
+  words: ["unicode", "bytes", "utf-8", "mojibake"],
+  seo: "Python text encodings: UTF-8, bytes, and why é becomes Ã©",
+  description: "JoÃ£o should be João. How letters become bytes, why the wrong table makes garbage, how to repair it, and what Python 3.15 does by itself now.",
+  question: "Why do special characters look wrong when I read a file in Python?",
+  answer:
+    "Because the file was written with one encoding and read with another. An encoding is a table from letters to bytes. In UTF-8, é is two bytes, and an older table reads them as two letters, Ã©. Say which one it is: open(path, encoding=\"utf-8\"). Since Python 3.15, UTF-8 is the default on every system.",
+  learn: [
+    "explain what’s happened to JoÃ£o",
+    "read an old file with the right table",
+    "compare two names that only look the same",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "exchange", tone: "sage", title: "João, not JoÃ£o", kicker: "Python" },
+};
+
+**A text encoding** is a table that says which bytes stand for which letter. A file knows only bytes, the numbers from 0 to 255. If it’s written with one table and read with another, João turns into JoÃ£o.
+
+You’ve seen this, in a letter from a bank or on a parcel. It looks as if something were broken, and usually nothing is. When you know what’s happened, you can turn it back in one line.
+
+## Every letter has a number
+
+There’s a list of all the characters in the world: letters, 漢字, emoji, musical notes. It’s called <Term id="unicode">Unicode</Term>, and each one has a number in it.
+
+```python mark=2
+for letter in "Aé語":
+    print(letter, ord(letter), letter.encode("utf-8").hex(" "))
+print(len("João"), "characters,", len("João".encode()), "bytes")
+```
+
+```output
+A 65 41
+é 233 c3 a9
+語 35486 e8 aa 9e
+4 characters, 5 bytes
+```
+
+A Python text is a row of these characters, and so João has four, whatever’s in them. But a file only takes <Term id="bytes">bytes</Term>. So there has to be a table from one to the other.
+
+<Drawing name="table" />
+
+Nearly everybody uses <Term id="utf-8">UTF-8</Term> today. The plain English letters take one byte, and everything else two to four. `encode` turns text into bytes, and `decode` turns bytes into text.
+
+## The wrong table
+
+Before that, each part of the world had a table of its own, with room for 256 characters. In the one for Western Europe, Latin-1, the byte C3 is an Ã and A9 is a ©. If you read the two bytes of é with it, you get two letters.
+
+```python mark=4
+name = "João"
+wrong = name.encode("utf-8").decode("latin-1")
+print(wrong)
+print(wrong.encode("latin-1").decode("utf-8"))
+```
+
+```output
+JoÃ£o
+João
+```
+
+The last line walks the same way back, and João’s himself again. This kind of garbage has a name, <Term id="mojibake">mojibake</Term>. An Ã followed by something odd nearly always means: this is UTF-8, and it’s been read as Latin-1, or as its cousin `cp1252` from Windows.
+
+It’s different if there’s a � in the text. That sign means “I couldn’t read this”, and the original is gone. Then you’ll have to get the file again.
+
+## Say which one it is
+
+```python mark=10
+from pathlib import Path
+
+old = Path("members-2009.txt")
+old.write_bytes("João, Zoë".encode("cp1252"))   # an old Windows file
+
+try:
+    print(old.read_text())
+except UnicodeDecodeError as problem:
+    print("not UTF-8:", problem.reason)
+print(old.read_text(encoding="cp1252"))
+```
+
+```output
+not UTF-8: invalid continuation byte
+João, Zoë
+```
+
+Since **Python 3.15**, UTF-8 is the default on every system. Before that, Python on Windows took whatever the computer was set to, so a program that worked on a Mac read rubbish on Windows. If your program should run on older versions too, write `encoding="utf-8"` each time.
+
+UTF-8 has a nice property: a text in another table is nearly always **invalid** in it, and you get an error and no garbage. So try UTF-8 first, and `cp1252` if that fails. No program can find out for certain. Nothing in the file says which table it was.
+
+## Two that look the same
+
+```python mark=5
+import unicodedata
+
+a, b = "Zoé", "Zoe\u0301"
+print(a, b, a == b, len(a), len(b))
+same = unicodedata.normalize("NFC", b)
+print(a == same)
+```
+
+```output
+Zoé Zoé False 3 4
+True
+```
+
+<Drawing name="same" />
+
+é can be written as one character, or as an e followed by an accent that’s put on top of it. On the screen you see no difference. If you search for Zoé and don’t find her, although she’s on the list, think of this. `normalize` brings both into the same form. Do it when text comes in, together with `strip()`.
+
+What you see as **one** sign can even be made of seven characters. The family emoji is several people, joined by an invisible sign. So don’t cut a text after 20 characters if there could be emoji in it.
+
+## Where it goes wrong
+
+It’s been repaired twice. Somebody turned the text back, though it was fine already, and now it’s worse. Look at the bytes first: `text.encode().hex(" ")`.
+
+Errors are switched off. `errors="ignore"` leaves out everything that doesn’t fit, and João becomes Joo. Nobody notices until he does.
+
+And text and bytes get mixed up. `b"lake"` with a b in front are bytes, and they aren’t equal to `"lake"`. What comes from the network is often bytes. Turn it into text at the door, and work with text from then on.
+
+You can read nearly everything there is now. But today the file with last week’s times isn’t there, and the program stops with a page of red text. Couldn’t it just say so?
+
+## Your turn
+
+<Try>
+“Zürich” has arrived as “ZÃ¼rich”. What’s happened, and which line puts it right?
+
+<Answer>
+It’s UTF-8 that’s been read as Latin-1 (or cp1252): ü is two bytes. `text.encode("latin-1").decode("utf-8")` gives **Zürich** again.
+</Answer>
+</Try>
+
+<Try>
+How many characters and how many bytes in UTF-8 is "5 €"?
+
+<Answer>
+**3** characters: the 5, the space and the €. In bytes it’s 1 + 1 + 3 = **5**.
+</Answer>
+</Try>
+
+<Try>
+A form allows a name of 20 bytes in the database. Somebody checks `len(name) <= 20`, and a customer with a Japanese name of 9 characters gets an error. Why?
+
+<Answer>
+`len` counts **characters**, and each Japanese character takes 3 bytes in UTF-8. 9 × 3 = 27 bytes are too many. Check `len(name.encode()) <= 20`, or, much better, make the field larger.
+</Answer>
+</Try>

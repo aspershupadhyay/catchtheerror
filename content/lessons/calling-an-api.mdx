@@ -1,0 +1,175 @@
+export const meta = {
+  slug: "calling-an-api",
+  title: "Calling an API",
+  line: "Asking another computer for data over the internet, and coping when it doesn’t answer.",
+  picture: "A program asks a weather service with an address and a few settings, and gets back JSON with three days in it.",
+  words: ["query-parameter", "status-code", "exponential-backoff", "pagination"],
+  seo: "Call an API in Python with httpx: timeouts, retries, keys",
+  description: "Get Saturday’s weather from a real, free service in ten lines. Then make it hold up: timeouts, status codes, trying again, keys that stay secret, and pages.",
+  question: "How do I call a REST API in Python?",
+  answer:
+    "Use httpx or requests. httpx.get(url, params={...}, timeout=10) sends the question, raise_for_status() turns a failure into an exception, and json() gives you the data. Always set a timeout, try again a few times with growing pauses if the server is busy, and keep keys in environment variables, never in the code.",
+  learn: [
+    "get data from a service and read it",
+    "decide which failures are worth another try",
+    "keep a key out of your code",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "exchange", tone: "sky", title: "What’s it like out?", kicker: "Python" },
+};
+
+**Calling an API** means asking another computer something over the internet and getting an answer that your program can read. It’s how you get the weather, exchange rates, maps, or the reply of an AI model.
+
+Ana wants to know on Thursday whether it’ll rain on Saturday. There’s a service for that, [Open-Meteo](https://open-meteo.com), and for small things it’s free and needs no registration. So you can try this one out right away.
+
+## Ten lines
+
+```python mark=3-8 run=no
+import httpx
+
+answer = httpx.get(
+    "https://api.open-meteo.com/v1/forecast",
+    params={"latitude": 47.37, "longitude": 8.54, "timezone": "auto",
+            "daily": "temperature_2m_max,precipitation_probability_max",
+            "forecast_days": 3},
+    timeout=10)
+answer.raise_for_status()
+
+days = answer.json()["daily"]
+for day, warm, rain in zip(*days.values()):
+    print(f"{day}  {warm:4.0f} °C  {rain:3}% rain")
+```
+
+```output
+2026-12-25    10 °C  100% rain
+2026-12-26    11 °C    8% rain
+2026-12-27     8 °C   64% rain
+```
+
+`uv add httpx` fetches the library. (You’ll see `requests` just as often. It looks nearly the same, but doesn’t know [`async`](/learn/python/async-and-await).)
+
+It’s the same as when you open a website, only that the answer isn’t made for people. The address says **who** you’re asking. The `params` are the settings, the <Term id="query-parameter">query parameters</Term>. httpx puts them behind the address, with a question mark in front, and takes care of special characters. What comes back is [JSON](/learn/python/json).
+
+Which settings there are and what the answer looks like is in the documentation of the service. Look at one answer in full, `print(answer.json())`, before you start to write.
+
+## It went wrong, and now?
+
+That program works today. But on the internet something’s always broken, so half the work is in the rest.
+
+<Drawing name="codes" />
+
+The <Term id="status-code">status code</Term> says how it went. `raise_for_status()` makes an [exception](/learn/python/exceptions) out of a bad one. Without that line, your program goes on calmly with an error page.
+
+**Always give a timeout.** httpx has one of five seconds, and `requests` has none at all: there, a program can wait for ever.
+
+## Try again, but politely
+
+If it’s their fault, another try often helps. Don’t do it at once, and not all at the same time with everybody else. You wait one second, then two, then four, which is <Term id="exponential-backoff">exponential backoff</Term>, plus a little by chance.
+
+<Drawing name="backoff" />
+
+```python mark=10-11,16,21-22
+import random
+import time
+
+import httpx
+
+def get(client, url, tries=4, **more):
+    for attempt in range(tries):
+        try:
+            answer = client.get(url, **more)
+            if answer.status_code not in (429, 500, 502, 503, 504):
+                return answer.raise_for_status().json()
+            problem = f"status {answer.status_code}"
+        except httpx.TransportError as error:     # nobody there, too slow
+            problem = type(error).__name__
+        print(f"  try {attempt + 1}: {problem}")
+        time.sleep(0.01 * 2 ** attempt + random.random() / 100)
+    raise RuntimeError(f"gave up on {url}")
+
+# a pretend server that's busy twice, so that we can try it here
+replies = iter([503, 429, 200])
+pretend = httpx.MockTransport(
+    lambda request: httpx.Response(next(replies), json={"rain": 8}))
+with httpx.Client(transport=pretend, timeout=10) as client:
+    print(get(client, "https://weather.example/today"))
+```
+
+```output
+  try 1: status 503
+  try 2: status 429
+{'rain': 8}
+```
+
+`httpx.MockTransport` is worth remembering. With it you can [test](/learn/python/testing-with-pytest) what your program does when the server’s busy, without waiting for a server that is.
+
+A `Client` keeps the connection open. If you ask the same service a hundred times, that’s a good deal faster.
+
+If your question **changes** something, such as an order, be careful with trying again. Perhaps it did arrive, and only the answer got lost. Good services accept a number that you’ve chosen, an idempotency key, and carry out the same number only once.
+
+## With a key
+
+Most services want to know who’s asking. You get a key, and send it along:
+
+```python run=no mark=3
+import os, httpx
+
+key = os.environ["WEATHER_KEY"]
+client = httpx.Client(headers={"Authorization": f"Bearer {key}"}, timeout=10)
+```
+
+The key is **never** in the code. As soon as your project’s on the internet, programs find it within minutes. `os.environ` takes it from the environment, and there you put it from a file `.env` that doesn’t go into [Git](/learn/git): `uv run --env-file .env board`.
+
+## Page by page
+
+Long lists come in pieces, which is called <Term id="pagination">pagination</Term>. The answer says where the next page is, and a [generator](/learn/python/generators) hides that from the rest of your program:
+
+```python run=no
+def all_runs(client, url):
+    while url:
+        page = client.get(url).raise_for_status().json()
+        yield from page["runs"]
+        url = page.get("next")
+```
+
+## Where it goes wrong
+
+You ask for the same thing every second. Read how many questions are allowed, and [keep the answer](/learn/python/python-caching) for a while. The forecast doesn’t change every minute.
+
+You believe the answer. One day a field’s missing, or a number’s a text. [Check it](/learn/python/json) right where it comes in.
+
+It works on your computer, and not at work. Many companies let only certain addresses through.
+
+And you’re reading web pages where there’s an API. If a service offers one, take it. Scraping pages breaks with every new design, and it’s often not allowed.
+
+The weather’s there. But the program asks for it all over again each time, and the results of 300 Saturdays are in 300 files.
+
+## Your turn
+
+<Try>
+What do you do with a 404, a 429 and a 503?
+
+<Answer>
+**404**: stop, the address is wrong or the thing doesn’t exist. **429** and **503**: wait, and try again, with longer pauses each time.
+</Answer>
+</Try>
+
+<Try>
+You try up to 5 times and wait 1, 2, 4 and 8 seconds in between. Each try has a timeout of 10 seconds. What’s the longest it can take?
+
+<Answer>
+5 × 10 seconds of waiting for an answer, and 15 seconds of pauses: **65 seconds**. If somebody’s sitting in front of it, that’s too long.
+</Answer>
+</Try>
+
+<Try>
+On a website you find the line `key = "sk-9f3…"` in somebody’s program. What should they do, and in which order?
+
+<Answer>
+First **block the key** at the service and get a new one, since it must be regarded as known. Then put the new one into the environment. Deleting the line isn’t enough: it’s still in the history of the project.
+</Answer>
+</Try>

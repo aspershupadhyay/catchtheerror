@@ -1,0 +1,157 @@
+export const meta = {
+  slug: "context-managers",
+  title: "Context managers",
+  line: "Something that’s opened before some lines and is certain to be closed after them.",
+  picture: "A door that opens before the work and closes after it, even if somebody runs out in the middle.",
+  words: ["resource", "context-manager", "database-rollback"],
+  seo: "Python with statement: context managers and contextlib",
+  description: "with open(...) closes the file even if there’s an error. How that works, how to write your own in five lines, and what else it’s good for.",
+  question: "What does the with statement do in Python?",
+  answer:
+    "with runs something before a block of lines and something after it, whatever happens in between. with open(path) as file opens the file and closes it at the end, even after an error. Any object with __enter__ and __exit__ can be used, and with contextlib.contextmanager you write one as a function with a yield.",
+  learn: [
+    "say what with guarantees",
+    "write a context manager with yield",
+    "use one for files, locks, folders and time",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "exchange", tone: "butter", title: "Always closed", kicker: "Python" },
+};
+
+**A context manager** gets something ready before a few lines and tidies up after them, whatever happens in between. In Python it’s the word `with`.
+
+You’ve been writing `with open(…) as file:` since the lesson on [files](/learn/python/files-and-paths). It says: this file is open for exactly these lines. If one of them breaks, it’s closed all the same. You can have that guarantee for anything that has to be put away again.
+
+## What would happen without it
+
+```python run=no
+file = open("board.txt", "w")
+file.write(make_board(runs))    # what if this one breaks?
+file.close()
+```
+
+If there’s an error in the second line, the third one is never reached. The file stays open, and half of what you’ve written may not be on the disk yet. You could write `try` and `finally` round it. `with` does just that, in one line, and nobody can forget it.
+
+A file like that is a <Term id="resource">resource</Term>, something you borrow and have to give back. There’s only so much of it, and a program that never gives anything back stops after a few hours with “too many open files”.
+
+## Write your own
+
+Before a run, the program makes a folder for its drafts. Afterwards it has to go, even if something went wrong.
+
+<Drawing name="yield" />
+
+```python mark=5,9-11,16
+import shutil
+from contextlib import contextmanager
+from pathlib import Path
+
+@contextmanager
+def folder(name):
+    path = Path(name)
+    path.mkdir()
+    try:
+        yield path
+    finally:
+        shutil.rmtree(path)
+        print("cleared away")
+
+try:
+    with folder("drafts") as drafts:
+        (drafts / "one.txt").write_text("Yuki")
+        print(len(list(drafts.iterdir())), "file in it")
+        1 / 0
+except ZeroDivisionError:
+    print("still there after the error?", Path("drafts").exists())
+```
+
+```output
+1 file in it
+cleared away
+still there after the error? False
+```
+
+This <Term id="context-manager">context manager</Term> is a [generator](/learn/python/generators) with a single `yield`. What’s before it happens first. Then the function waits, and your lines run. After that it goes on. What’s behind the `yield` is what you get with `as`.
+
+The `try` and `finally` are the important part. If your lines raise an error, it turns up at the `yield`. Without `finally`, what comes after would be left out, and the whole thing would be no use.
+
+## What Python calls
+
+Behind `with` there are two [special methods](/learn/python/special-methods), `__enter__` and `__exit__`. If an object of yours should live longer than one `with`, write them yourself:
+
+```python mark=4,8,10
+import time
+
+class Watch:
+    def __enter__(self):
+        self.start = time.perf_counter()
+        return self
+
+    def __exit__(self, kind, error, traceback):
+        self.seconds = time.perf_counter() - self.start
+        return False         # let an error go on
+
+with Watch() as watch:
+    total = sum(range(1_000_000))
+print(total, watch.seconds < 5)
+```
+
+```output
+499999500000 True
+```
+
+`__exit__` is told whether there’s been an error, and which one. If it gives back `True`, the error’s swallowed. So give back `False`, unless swallowing it is just what you want.
+
+## What else it’s good for
+
+<Drawing name="uses" />
+
+A sentence with “but afterwards you have to …” is nearly always one of these. You can put several into one `with`, separated by commas, and they’re closed in the opposite order:
+
+```python run=no
+with open("runs.csv") as source, open("board.txt", "w") as goal:
+    goal.write(make_board(source))
+```
+
+The database one is worth a second look. `with db:` keeps all the changes if everything went well, and throws them all away if there was an error, which is called a <Term id="database-rollback">rollback</Term>. You’ll need that in the lesson on [SQLite](/learn/python/sqlite).
+
+## Where it goes wrong
+
+The file’s used after the block. `ValueError: I/O operation on closed file`. What you’ve read is still there, but the file isn’t open any more. Read everything that you need inside.
+
+You hand over something that isn’t finished. `return (line for line in file)` from inside a `with`: the generator only starts to read when somebody asks, and by then the file’s closed.
+
+`yield` without a `try`. It looks right, passes every test, and doesn’t tidy up on the one day on which it matters.
+
+And too much is in the block. While a file’s locked or a connection’s open, others may be waiting. Get what you need, and then calculate outside.
+
+Files and folders are looked after now. But what about the text that a stranger types into your form?
+
+## Your turn
+
+<Try>
+What’s the order? `with a() as x, b() as y: print("work")`, where `a` prints “a in” and “a out”, and `b` “b in” and “b out”.
+
+<Answer>
+**a in, b in, work, b out, a out.** What’s opened last is closed first, as with boxes inside one another.
+</Answer>
+</Try>
+
+<Try>
+Write a context manager `quiet()` that sets the log level to ERROR for a few lines, and afterwards back to what it was.
+
+<Answer>
+`@contextmanager`, `def quiet():`, and in it `old = log.level`, `log.setLevel("ERROR")`, then `try: yield`, `finally: log.setLevel(old)`. Remember the **old** one, and don’t just set it back to INFO.
+</Answer>
+</Try>
+
+<Try>
+Which of these are candidates for a `with`? (a) turning a light on and off again, (b) sorting a list, (c) borrowing a connection from a pool, (d) writing a number into a dictionary.
+
+<Answer>
+(a) and (c): something has to be **given back**. (b) and (d) are done when they’re done, and there’s nothing to tidy up.
+</Answer>
+</Try>

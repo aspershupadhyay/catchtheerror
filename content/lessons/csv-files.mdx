@@ -1,0 +1,153 @@
+export const meta = {
+  slug: "csv-files",
+  title: "CSV files",
+  line: "Tables as plain text, with a comma between the columns, that every spreadsheet can read.",
+  picture: "A table with name, seconds and remarks, and the same as text: a line for each row, and commas between the columns.",
+  words: ["csv", "header-row", "delimiter"],
+  seo: "Read and write CSV files in Python with DictReader",
+  description: "Why split(\",\") breaks on the first real file, how DictReader reads a table by its column names, and how to write one that Excel opens properly.",
+  question: "How do you read a CSV file in Python?",
+  answer:
+    "Use the csv module that comes with Python. csv.DictReader(file) gives you each row as a dictionary with the column names from the first line. Don’t split the lines at the commas yourself, because a value in quotation marks may contain one. Everything arrives as text, so turn numbers into int or float.",
+  learn: [
+    "read a table by the names of its columns",
+    "write one that a spreadsheet opens",
+    "cope with commas, semicolons and gaps",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Starter",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "page", tone: "clay", title: "With commas", kicker: "Python" },
+};
+
+**A CSV file** is a table as plain text. Each row is a line, and there’s a comma between the columns.
+
+It’s about the simplest format there is, and so everything can read it: every spreadsheet, every database, every bank. If somebody sends you data, it’ll very often be one of these. It looks so simple that people take it apart themselves, and that goes well until Ana Maria writes a remark.
+
+## A comma in the wrong place
+
+Here’s [runs.csv](/lessons/runs.csv):
+
+```text
+name,seconds,remarks
+Yuki,1720,
+"Ana Maria",1980,"slow, but happy"
+Emre,1565,
+```
+
+<Drawing name="split" />
+
+If you split at every comma, her remark is cut in two. A value with a comma in it stands in quotation marks. And in there, there can be a line break, or more quotation marks. That’s about a dozen small rules, and Python knows all of them.
+
+## Read it by column name
+
+```python mark=4,8
+import csv
+
+with open("runs.csv", newline="") as file:
+    runs = list(csv.DictReader(file))
+
+print(runs[1])
+for run in runs:
+    minutes = int(run["seconds"]) / 60
+    print(f"{run['name']:10}{minutes:.1f}  {run['remarks'] or '-'}")
+```
+
+```output
+{'name': 'Ana Maria', 'seconds': '1980', 'remarks': 'slow, but happy'}
+Yuki      28.7  -
+Ana Maria 33.0  slow, but happy
+Emre      26.1  -
+```
+
+The first line of a <Term id="csv">CSV</Term> file is usually the <Term id="header-row">header row</Term>, with the names of the columns. `DictReader` uses it, and makes a [dictionary](/learn/python/dictionaries) out of each row. So you write `run["seconds"]` and not `run[1]`, and it still works if somebody puts a new column in front.
+
+`newline=""` belongs to it. It leaves the line breaks inside of quotation marks alone.
+
+**Everything’s text.** The file doesn’t know that 1720 is a number, so you say it: `int(…)`. A gap arrives as an empty text, and `int("")` is an error. That’s usually where a program stops with real data.
+
+## Write one
+
+```python mark=7-10
+import csv
+from pathlib import Path
+
+runs = [{"name": "Yuki", "seconds": 1720, "remarks": 'said "never again"'},
+        {"name": "Kofi", "seconds": 1490, "remarks": ""}]
+
+with open("fast.csv", "w", newline="", encoding="utf-8-sig") as file:
+    table = csv.DictWriter(file, fieldnames=["name", "seconds", "remarks"])
+    table.writeheader()
+    table.writerows(runs)
+
+print(Path("fast.csv").read_text(encoding="utf-8-sig"))
+```
+
+```output
+name,seconds,remarks
+Yuki,1720,"said ""never again"""
+Kofi,1490,
+```
+
+The quotation marks go in by themselves, and those within a text are doubled. `utf-8-sig` puts an invisible mark at the beginning of the file. Without it, Excel often reads names like João wrong.
+
+## Commas and semicolons
+
+In many countries, one and a half is written 1,5. There the comma’s taken, and a spreadsheet puts semicolons between the columns.
+
+<Drawing name="countries" />
+
+What stands between two values is the <Term id="delimiter">delimiter</Term>. If a file has only one column when you read it, that’s nearly always the reason. Say which one it is:
+
+```python mark=4-5
+import csv
+
+lines = ["name;seconds", "Yuki;1720,5"]
+for run in csv.DictReader(lines, delimiter=";"):
+    seconds = float(run["seconds"].replace(",", "."))
+    print(run["name"], seconds)
+```
+
+```output
+Yuki 1720.5
+```
+
+`DictReader` takes anything that gives it lines, a list as well. That’s handy for trying things out.
+
+## Where it goes wrong
+
+A spreadsheet has “helped”. If you open a CSV file in Excel and save it, a phone number may have lost its first 0, and `3-4` may have become the 3rd of April. Look at the file in a text editor when something’s strange.
+
+The columns have been named by hand. “Name”, “name ” and “NAME” are three different columns. Clean them right after reading.
+
+And the file’s a hundred megabytes big. With `list(…)` everything’s in memory. Leave that out, and go through the reader line by line. For calculating with big tables there’s a [much faster way](/learn/python/polars).
+
+A table is flat: rows and columns. What if a runner has three phone numbers, and one of them belongs to their mother?
+
+## Your turn
+
+<Try>
+A file has the line `lamp,"49,90",12`. How many columns is that, and what’s in the second one?
+
+<Answer>
+**Three.** In the second one is the text `49,90`, with a comma. To calculate with it, you make a point out of the comma and then a `float`.
+</Answer>
+</Try>
+
+<Try>
+From `runs`, a list as `DictReader` gives it, you want the names of everyone under 1,700 seconds. What does the line look like?
+
+<Answer>
+`[run["name"] for run in runs if int(run["seconds"]) < 1700]`. Without the `int`, you’d compare a text with a number, and that’s a TypeError.
+</Answer>
+</Try>
+
+<Try>
+You add up a column of 5,000 rows, and the program stops with `ValueError: invalid literal for int() with base 10: ''`. What’s going on, and what are two ways of dealing with it?
+
+<Answer>
+In one row the field is **empty**. Either you leave those rows out, `if run["seconds"]`, and count how many there were. Or you stop with a message that says which line it is, so that somebody can fill it in. Putting in a 0 is the worst choice, because it would spoil the average.
+</Answer>
+</Try>

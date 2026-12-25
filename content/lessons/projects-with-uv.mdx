@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "projects-with-uv",
+  title: "Projects with uv",
+  line: "A folder of its own for each project, with exactly the packages that it needs.",
+  picture: "Two projects side by side. Each has its own box of packages, one with version 1 of a library and the other with version 2.",
+  words: ["virtual-environment", "uv", "pypi", "package-dependency", "lockfile"],
+  seo: "uv tutorial: Python projects, packages and lockfiles",
+  description: "uv init, uv add, uv run: a project with its own packages in a minute. What a virtual environment and a lockfile are, and how a colleague gets exactly the same.",
+  question: "How do I manage Python packages and projects with uv?",
+  answer:
+    "Run uv init board to make a project, uv add polars to add a package, and uv run board to start it. uv makes a separate environment for each project and writes the exact versions into uv.lock. Whoever gets the folder types uv sync and has the same. uv installs the right Python version as well.",
+  learn: [
+    "start a project with its own packages",
+    "say what pyproject.toml and uv.lock are for",
+    "give somebody a project that works at once",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "sage", title: "A box for each", kicker: "Python" },
+};
+
+**A project** is a folder with your program in it, and a list of what it needs. `uv` looks after that list, fetches everything and keeps projects apart from each other.
+
+There are several hundred thousand packages that other people have written for Python and given away. They’re one of the best reasons for choosing the language. The question is only how you use them without two programs getting in each other’s way, and so that everything still works on a colleague’s computer.
+
+## Why not simply install it?
+
+You could install everything into one big pot. In spring the club’s program needs version 1.9 of a library. In autumn you start a new one that needs 2.2. You update, and the old program breaks, a day before the summer party.
+
+So each project gets a box of its own, called a <Term id="virtual-environment">virtual environment</Term>. That’s the picture at the top. For a long time you needed three or four tools for that. Today one is enough, and it’s called <Term id="uv">uv</Term>.
+
+## A project in a minute
+
+[Install uv](https://docs.astral.sh/uv/), which is one line in the terminal, and then:
+
+```console
+$ uv init board
+Initialized project `board` at `/home/ana/board`
+$ cd board
+$ uv add polars
+Using CPython 3.15.3
+Creating virtual environment at: .venv
+ + polars==2.2.0
+$ uv run board
+Hello from board!
+```
+
+`init` makes the folder with everything in it. `add` fetches a package from <Term id="pypi">PyPI</Term>, the big shelf on the internet, and writes down that your project needs it. `run` starts your program **in its box**. You never have to go in and out of the box yourself. If you don’t have the right version of Python, uv fetches that, too.
+
+The whole thing took a third of a second here. That’s because uv keeps what it’s downloaded before, and only links to it.
+
+## What’s in the folder
+
+<Drawing name="files" />
+
+```toml
+[project]
+name = "board"
+version = "0.1.0"
+requires-python = ">=3.15"
+dependencies = [
+    "polars>=2.2.0",
+]
+
+[project.scripts]
+board = "board:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+```
+
+That’s `pyproject.toml`, and nearly every tool for Python looks into it. The packages your program needs are its <Term id="package-dependency">dependencies</Term>. Those that only **you** need, for testing, are in a group of their own: `uv add --dev pytest`.
+
+The line under `scripts` says that the command `board` starts the function `main` in the module `board`. The code itself is in `src/board/__init__.py`.
+
+## It has to be the same everywhere
+
+“At least 2.2” is a wish. In half a year that may be 2.9, and something in it may be different. So uv writes down in `uv.lock` which versions it really took, including everything that Polars needs in turn. That’s the <Term id="lockfile">lockfile</Term>.
+
+<Drawing name="share" />
+
+Whoever gets your project types `uv sync` and has the same to the last digit. So `uv.lock` goes with it, and into [Git](/learn/git). `.venv` doesn’t: it’s large, and it can be made again at any time.
+
+If you’d like newer versions, say so: `uv lock --upgrade`. Then run your tests, and look at what’s changed.
+
+## For a single file
+
+Not everything’s a project. For a script of ten lines, you can write at its top what it needs:
+
+```python run=no
+# /// script
+# requires-python = ">=3.15"
+# dependencies = ["polars>=2.2.0"]
+# ///
+import polars as pl
+
+print(pl.read_csv("runs.csv")["seconds"].mean())
+```
+
+`uv run average.py` reads those lines, gets a box ready and starts it. You can send somebody the file, and it works. And `uvx ruff check` runs a tool once, without installing it.
+
+## Without uv
+
+You’ll still meet the older way. It does the same in single steps, and it comes with Python:
+
+```console
+$ python3 -m venv .venv
+$ source .venv/bin/activate
+$ pip install polars
+$ pip freeze > requirements.txt
+```
+
+`activate` steps into the box, and on Windows it’s `.venv\Scripts\activate`. If an instruction on the internet says `pip install …`, you type `uv add …` in a project.
+
+## Where it goes wrong
+
+“No module named polars”, although you’ve installed it. It’s in another box than the one your program runs in. Start it with `uv run`, and tell your editor to use the Python in `.venv`.
+
+A name with a typing mistake. On PyPI anybody can put up anything, and some people wait for others to type `requets`. Check the name before you add something, and look at how many people use it. `uv audit` checks whether there are known security holes in what you’ve got.
+
+And there’s a package for everything. Each of them can break, disappear, or be taken over by somebody. For five lines, write them yourself.
+
+You’ve got a project. If two people work on it now, one writes `x=1`, and the other `x = 1`. Do you have to talk about that?
+
+## Your turn
+
+<Try>
+Which of the three do you pass on to a colleague: `pyproject.toml`, `uv.lock`, `.venv`? What do they type then?
+
+<Answer>
+The first **two**, together with the code. Then they type `uv sync`, or `uv run board` right away, which does it by itself.
+</Answer>
+</Try>
+
+<Try>
+In `pyproject.toml` it says `"polars>=2.2.0"`, and in `uv.lock` 2.2.0. Version 2.5.0 comes out. Which one do you get with `uv sync`? How do you get the new one?
+
+<Answer>
+Still **2.2.0**, since the lockfile decides. With `uv lock --upgrade-package polars` you get the new one, and then it’s written down.
+</Answer>
+</Try>
+
+<Try>
+You need pytest for testing, and Polars in the program. How do you add the two, and why not in the same way?
+
+<Answer>
+`uv add polars` and `uv add --dev pytest`. Whoever only wants to **use** your program needs Polars and not pytest. So it stays small for them.
+</Answer>
+</Try>

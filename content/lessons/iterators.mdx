@@ -1,0 +1,163 @@
+export const meta = {
+  slug: "iterators",
+  title: "Iterators",
+  line: "A bookmark in a row of things that hands you the next one each time you ask.",
+  picture: "A bookmark in a list of names. next moves it on by one, and at the end it says stop.",
+  words: ["iterable", "iterator", "stopiteration"],
+  seo: "Python iterators and iterables: iter, next, itertools",
+  description: "for asks for the next item until there’s none left. See it happen with iter and next, use zip, chain and batched, and learn why a loop sometimes finds nothing.",
+  question: "What is the difference between an iterable and an iterator?",
+  answer:
+    "An iterable is anything you can go through, such as a list, a text or a file. An iterator is the bookmark in it: it knows where you are, and next(it) gives you the next item until StopIteration. A for loop calls iter once and then next again and again. An iterator can be used only once, and a list as often as you like.",
+  learn: [
+    "take a for loop apart into its steps",
+    "combine several sources with itertools",
+    "explain why the second loop is empty",
+  ],
+  template: "idea",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "route", tone: "sky", title: "And the next", kicker: "Python" },
+};
+
+**An iterator** is a bookmark. It knows how far you’ve got, hands you the next item each time you ask, and says so when there are no more.
+
+You’ve written hundreds of `for` loops, over lists, texts, files and dictionaries. Why does the same word work for all of them? Because `for` only ever asks one question: may I have the next one? If you’ve seen that once, a whole row of strange things makes sense.
+
+## The loop, taken apart
+
+```python mark=3-4
+names = ["Yuki", "Emre"]
+
+it = iter(names)
+print(next(it))
+print(next(it))
+print(next(it, "that was all"))
+```
+
+```output
+Yuki
+Emre
+that was all
+```
+
+`names` is an <Term id="iterable">iterable</Term>, something you can go through. `iter(names)` lays a bookmark in it, the <Term id="iterator">iterator</Term>. `next(it)` gives you the item and moves on by one. If there’s nothing left, there’s a <Term id="stopiteration">StopIteration</Term>, or whatever you’ve given as the second value.
+
+And that’s all a `for` loop does:
+
+<Drawing name="loop" />
+
+A file does the same with its lines, and a dictionary with its keys. Whatever has an [`__iter__`](/learn/python/special-methods) can be used in a `for`.
+
+## Only once
+
+A list can be gone through as often as you like, because every loop gets a new bookmark. But if you’ve only got the bookmark, it’s at the end after the first time:
+
+```python mark=5
+runs = [("Yuki", 1720), ("Emre", 1565)]
+pairs = zip(["Yuki", "Emre"], [1720, 1565])
+
+print(sum(s for _, s in runs), sum(s for _, s in runs))
+print(sum(s for _, s in pairs), sum(s for _, s in pairs))
+```
+
+```output
+3285 3285
+3285 0
+```
+
+The second sum is 0, and there’s no error. `zip`, `map`, open files and [generators](/learn/python/generators) are iterators. If you need them twice, make a list out of them: `pairs = list(pairs)`.
+
+## Without a list in between
+
+Iterators can be plugged into one another, and nothing’s ever copied. In the box `itertools` there are about twenty small pieces for that.
+
+<Drawing name="tools" />
+
+```python mark=4,7
+from itertools import batched, chain, pairwise
+
+sat, sun = ["Yuki", "Emre", "Lin"], ["Ana", "Kofi"]
+print(list(batched(chain(sat, sun), 2)))
+
+times = [1720, 1705, 1712, 1690]
+print([b - a for a, b in pairwise(times)])
+
+for name, time in zip(sat, times, strict=False):
+    print(name, time, end="; ")
+```
+
+```output
+[('Yuki', 'Emre'), ('Lin', 'Ana'), ('Kofi',)]
+[-15, 7, -22]
+Yuki 1720; Emre 1705; Lin 1712;
+```
+
+`batched` is handy if you want to send 1,000 addresses to a service that takes 50 at a time. `pairwise` is made for “how much has changed since last time?”.
+
+`zip` stops when the shorter one ends. If they ought to be the same length, write `strict=True`, and you’ll get an error if they aren’t. A name without a time is something you want to know about.
+
+## One of your own
+
+An object can be its own bookmark. Then it needs `__iter__` and `__next__`:
+
+```python mark=8-12
+class Countdown:
+    def __init__(self, start):
+        self.now = start
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.now == 0:
+            raise StopIteration
+        self.now -= 1
+        return self.now + 1
+
+print(list(Countdown(3)))
+```
+
+```output
+[3, 2, 1]
+```
+
+You should have seen that, and you’ll probably never write it. In the next lesson you’ll do the same in three lines.
+
+## Where it goes wrong
+
+The loop finds nothing. Something’s used up already, often by a `print(list(it))` that you put in to have a look. In a [debugger](/learn/python/debugging) you’ll see it at once.
+
+`if it:` is always true. An iterator doesn’t know whether anything’s left until it’s asked. `next(it, None)` finds out, and with that it’s taken the first one.
+
+And the list gets shorter while you’re going through it. The bookmark counts places. If you take out number 2 while it’s at 2, the next one moves up, and gets jumped over.
+
+An iterator needn’t have the items at all. It only has to be able to say what the next one is. So could it go through something that doesn’t fit into your memory?
+
+## Your turn
+
+<Try>
+`it = iter([10, 20, 30])`, then `next(it)`, then `print(list(it))`. What’s written?
+
+<Answer>
+**[20, 30]**. The 10 has been handed out already, and `list` takes whatever’s left.
+</Answer>
+</Try>
+
+<Try>
+You have a list of 42 names, and want to make groups of 5. Which piece do you take, and how many people are in the last group?
+
+<Answer>
+`batched(names, 5)`. That’s eight full groups, and **2** in the ninth.
+</Answer>
+</Try>
+
+<Try>
+A function gets `lines` and first counts them with `sum(1 for _ in lines)`, and then goes through them. With a list it works. With an open file nothing comes after the count. Why, and how do you put it right?
+
+<Answer>
+A file is an **iterator**: after counting, the bookmark’s at the end. Count **while** you’re going through, with `enumerate`. Or make a list out of it first, if it’s small enough.
+</Answer>
+</Try>

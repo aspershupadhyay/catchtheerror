@@ -1,0 +1,171 @@
+export const meta = {
+  slug: "testing-with-pytest",
+  title: "Testing with pytest",
+  line: "Small programs that check your program, and do it again after every change.",
+  picture: "A change goes through a row of small checks. One of them turns red, and so the mistake never gets out.",
+  words: ["unit-test", "assertion", "edge-case", "fixture", "regression"],
+  seo: "pytest tutorial: write your first Python tests",
+  description: "Write down once what should come out, and let pytest check it after each change. With real output, edge cases, expected errors and temporary files.",
+  question: "How do you write tests in Python with pytest?",
+  answer:
+    "Write a file called test_something.py with functions that begin with test_. In each, call your code and use assert to say what should come out: assert clock(1720) == \"28:40\". Run pytest in the folder. It finds the tests by itself, runs them all and shows exactly what was different when one fails.",
+  learn: [
+    "write a test and watch it fail",
+    "choose the cases where mistakes hide",
+    "keep a mistake from coming back",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "sage", title: "Check it again", kicker: "Python" },
+};
+
+**A test** is a small program that checks another one. You write down once what should come out, and from then on the computer looks after it for you.
+
+You’ve been testing all along: start the program, look at the screen, seems right. But nobody does that again for all the old parts after every small change. That’s how mistakes come back. With pytest you do it with one word, and it takes a second.
+
+## The first three
+
+In `clock.py` there’s our function from the lesson on [functions](/learn/python/python-functions). Next to it we put a file whose name begins with `test_`:
+
+```python file=test_clock.py run=no mark=5,8,11
+import pytest
+from clock import clock
+
+def test_minutes_and_seconds():
+    assert clock(1720) == "28:40"
+
+def test_seconds_have_two_digits():
+    assert clock(1505) == "25:05"
+
+def test_more_than_an_hour():
+    assert clock(3725) == "1:02:05"
+```
+
+A <Term id="unit-test">unit test</Term> is just a function whose name begins with `test_`. After `assert` there’s something that has to be true, an <Term id="assertion">assertion</Term>. Install pytest with `pip install pytest` (or `uv add --dev pytest`, which you’ll learn [soon](/learn/python/projects-with-uv)), and start it in the folder:
+
+```console
+$ pytest -q
+```
+
+```output
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+____________________________ test_more_than_an_hour ____________________________
+
+    def test_more_than_an_hour():
+>       assert clock(3725) == "1:02:05"
+E       AssertionError: assert '62:05' == '1:02:05'
+E         
+E         - 1:02:05
+E         + 62:05
+
+test_clock.py:11: AssertionError
+=========================== short test summary info ============================
+FAILED test_clock.py::test_more_than_an_hour - AssertionError: assert '62:05'...
+1 failed, 2 passed in 0.01s
+```
+
+Two points for two that passed, and an F for one that failed. pytest shows what came out, `'62:05'`, and what we wanted, `'1:02:05'`. And it’s right! Somebody who walks round the lake with a pushchair takes an hour, and nobody had thought of that.
+
+## Red, then green
+
+We’ve written a test for something that doesn’t work yet. That’s a good order: first the test, and see it fail. Then the code, until it passes. If a test has never been red, you don’t know whether it checks anything at all.
+
+```python file=clock.py run=no
+def clock(seconds):
+    if seconds < 0:
+        raise ValueError(f"a time can't be negative: {seconds}")
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours}:{minutes:02}:{seconds:02}"
+    return f"{minutes}:{seconds:02}"
+```
+
+`divmod` gives `//` and `%` in one go. And since we were at it, a negative time is now an error.
+
+## Test the borders
+
+Which values should you take? Not ten from the middle. If 28:40 is right, 28:41 will be too. Mistakes sit where the rule changes, at the <Term id="edge-case">edge cases</Term>.
+
+<Drawing name="edges" />
+
+```python file=test_clock.py run=no mark=4-7,12,15
+import pytest
+from clock import clock
+
+@pytest.mark.parametrize("seconds, text", [
+    (0, "0:00"), (59, "0:59"), (60, "1:00"),
+    (1505, "25:05"), (3599, "59:59"), (3600, "1:00:00"),
+])
+def test_clock(seconds, text):
+    assert clock(seconds) == text
+
+def test_no_negative_times():
+    with pytest.raises(ValueError, match="negative"):
+        clock(-1)
+
+def test_saves_a_file(tmp_path):
+    file = tmp_path / "board.txt"
+    file.write_text(clock(1720))
+    assert file.read_text() == "28:40"
+```
+
+```output
+8 passed in 0.01s
+```
+
+`parametrize` makes a test out of each line in the table. If one fails, the others are still checked.
+
+`pytest.raises` says that here an error **has to** come. That deserves a test as well.
+
+`tmp_path` is a <Term id="fixture">fixture</Term>. You write the word in the brackets, and pytest hands you an empty folder that’s cleared away later. So a test never writes over your real files.
+
+## What’s worth it
+
+<Drawing name="many" />
+
+Test what would hurt if it were wrong: sums, rules, everything with money or dates. Don’t test that Python can add. And if something’s hard to test, because it reads a file, calculates and prints all in one, that’s a sign that there are [three functions](/learn/python/python-functions) in it.
+
+The best moment to write one is when you’ve found a [mistake](/learn/python/debugging). First a test that shows it, red. Then you put it right. If somebody breaks it again in a year, which is called a <Term id="regression">regression</Term>, they’ll know within a second.
+
+## Where it goes wrong
+
+The test does the same sum as the program. `assert clock(s) == f"{s // 60}:{s % 60:02}"` is always green, even if the idea is wrong. Write down the result that you’ve worked out yourself.
+
+One test needs another one to have run before. Then they pass together and fail alone. Each should begin from nothing.
+
+It depends on the day. A test with `date.today()` is green until New Year. Give the function the date as an argument.
+
+And there’s 100% written on it. That only says that each line was run once, and not that anybody looked at the result.
+
+Your tests say that everything’s fine. On Sunday morning Ana’s program ran by itself, and the board’s empty. What happened last night?
+
+## Your turn
+
+<Try>
+Which cases would you test for a function `best(times)` that gives the smallest time of a list?
+
+<Answer>
+A normal list. One with a **single** time. An **empty** one, for which you have to decide what should happen. One in which the best is the **first**, and one in which it’s the **last**. And two that are equal.
+</Answer>
+</Try>
+
+<Try>
+Write a test that `int("lake")` raises a ValueError.
+
+<Answer>
+`def test_lake_is_no_number():`, moved in `with pytest.raises(ValueError):`, and moved in further `int("lake")`.
+</Answer>
+</Try>
+
+<Try>
+A ticket is free under 6, half price from 6 to 15, and full price from 16. Which ages do you take?
+
+<Answer>
+The borders: **5 and 6**, **15 and 16**. Then **0**, and one from the middle, such as 40. With 5, 6, 15 and 16 you’d find every mix-up of < and <=.
+</Answer>
+</Try>

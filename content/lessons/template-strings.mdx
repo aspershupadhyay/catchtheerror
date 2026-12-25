@@ -1,0 +1,169 @@
+export const meta = {
+  slug: "template-strings",
+  title: "Template strings",
+  line: "Text with values in it that stay apart from the text, so that you can check them first.",
+  picture: "With f, text and value become one string at once. With t they stay side by side, and somebody can clean the value first.",
+  words: ["injection-attack", "escaping", "template-string"],
+  seo: "Python t-strings: template strings and safe HTML and SQL",
+  description: "An f-string glues a stranger’s text straight into your page. A t-string from Python 3.14 keeps the two apart. Build a safe html() function in ten lines.",
+  question: "What is the difference between an f-string and a t-string in Python?",
+  answer:
+    "An f-string gives you a finished text at once. A t-string, written t\"...\" and new in Python 3.14, gives you a Template object in which the fixed parts and the values are kept apart. A function can then check or escape each value before anything is joined, which makes HTML, SQL and shell commands safe to build.",
+  learn: [
+    "say why an f-string is dangerous in HTML and SQL",
+    "take a template apart",
+    "write a function that cleans the values",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "rose", title: "t, not f", kicker: "Python" },
+};
+
+**A template string** looks like an f-string, with a `t` in front. But it doesn’t glue anything together. It hands you the fixed text and the values separately, and you decide what happens to them.
+
+The club’s board is on a website now, and people type in their own names. Most of them type “Yuki”. One day somebody types a small program. With an [f-string](/learn/python/python-text), that program is then in your page, and the browser of everyone who looks at it carries it out.
+
+## What an f-string forgets
+
+```python mark=3
+name = "<script>steal()</script>"
+
+page = f"<p>Well done, {name}!</p>"
+print(page)
+```
+
+```output
+<p>Well done, <script>steal()</script>!</p>
+```
+
+<Drawing name="attack" />
+
+When the f-string’s finished, there’s only one text. Nobody can tell any more which part was yours and which came from a stranger. That’s how an <Term id="injection-attack">injection attack</Term> works. It’s the same with databases and with commands in a terminal, and for more than twenty years it’s been among the most common security holes there are.
+
+The cure’s old, too: <Term id="escaping">escaping</Term>. `<` becomes `&lt;`, and the browser shows a pointed bracket and doesn’t begin a command. But you had to think of it with every single value, and people forget.
+
+## The parts stay apart
+
+Since **Python 3.14** there’s a second letter:
+
+```python mark=2
+name, clock = "Yuki", "28:40"
+template = t"Hello {name}, {clock}"
+
+print(type(template).__name__)
+print(template.strings)
+print(template.values)
+print([part.expression for part in template.interpolations])
+```
+
+```output
+Template
+('Hello ', ', ', '')
+('Yuki', '28:40')
+['name', 'clock']
+```
+
+That’s a <Term id="template-string">template string</Term>, or t-string. You don’t get a text, but a `Template`. The fixed pieces and the values lie side by side in it. It even knows what was between the brackets.
+
+<Drawing name="apart" />
+
+You can’t print it right away, and that’s on purpose. Somebody first has to say how the parts are put together.
+
+## A safe page in ten lines
+
+```python mark=7-10,14
+from html import escape
+from string.templatelib import Interpolation, Template
+
+def html(template: Template) -> str:
+    out = []
+    for part in template:
+        if isinstance(part, Interpolation):
+            out.append(escape(str(part.value)))   # from outside: clean it
+        else:
+            out.append(part)                      # ours: leave it alone
+    return "".join(out)
+
+name = "<script>steal()</script>"
+print(html(t"<p>Well done, {name}!</p>"))
+```
+
+```output
+<p>Well done, &lt;script&gt;steal()&lt;/script&gt;!</p>
+```
+
+Now it’s done in **one** place, for every value, and nobody has to remember it. And if somebody writes `html(f"…")` by mistake, you can refuse it, because that’s a text and not a template. The dangerous way doesn’t work any more, and that’s much better than a rule that says it’s forbidden.
+
+## The same for a database
+
+With SQL the classic way is to put a question mark where a value goes, and to hand the values over separately. A t-string can make that out of something that you can read:
+
+```python mark=7-8
+from string.templatelib import Interpolation
+
+def sql(template):
+    text, values = "", []
+    for part in template:
+        if isinstance(part, Interpolation):
+            text += "?"
+            values.append(part.value)
+        else:
+            text += part
+    return text, values
+
+name = "Yuki'; drop table runs; --"
+print(sql(t"select seconds from runs where name = {name}"))
+```
+
+```output
+('select seconds from runs where name = ?', ["Yuki'; drop table runs; --"])
+```
+
+The database gets the question and the value in two separate parcels. So nothing that’s in the value can become a part of the question. You’ll use that in the lesson on [SQLite](/learn/python/sqlite).
+
+More and more libraries take t-strings directly. You then write `t"…"` and don’t need a function of your own. Have a look in theirs first, since they know rules that you haven’t thought of: in a link, for example, `<` isn’t the only thing that’s dangerous.
+
+## When f is still right
+
+For everything that people read and that no program carries out: messages, logs, the board in the terminal. If all the values are your own, there’s nothing to protect. The question’s always the same: **will a machine read this as an instruction, and is something in it from a stranger?**
+
+## Where it goes wrong
+
+It’s escaped twice. `&amp;lt;` on the page is a sign that two places have both been careful. Decide on one, and it should be the last one before the text goes out.
+
+`str(template)` seems to do it. It gives you a description of the object, and not your text.
+
+You take the parts apart, and put them together without looking at them. Then it’s an f-string with extra steps.
+
+And a prompt for an AI model isn’t helped by this. A [model](/learn/ai/prompt-injection) reads the fixed part and the value as one text, whatever you do beforehand.
+
+What comes from a stranger is dealt with. And how do you protect yourself against your own program, changing something that ought to have stayed the same?
+
+## Your turn
+
+<Try>
+`n = 3`. What’s `t"{n} cups".values`, and what’s `t"{n} cups".strings`?
+
+<Answer>
+**(3,)** and **('', ' cups')**. In front of the 3 there’s an empty fixed piece. There’s always one more fixed piece than there are values.
+</Answer>
+</Try>
+
+<Try>
+f or t? (a) `print(…"{name} is late")`, (b) a line of SQL with the name from a form, (c) a page that shows a comment, (d) a log entry with a number of milliseconds.
+
+<Answer>
+(a) **f**, it only goes to the screen. (b) and (c) **t**, because a machine reads it as an instruction, and there’s something from a stranger in it. (d) **f**.
+</Answer>
+</Try>
+
+<Try>
+Write a function `shout(template)` that puts all the values in capitals and leaves the fixed text as it is. What’s `shout(t"hello {name}")` with "yuki"?
+
+<Answer>
+As with `html`, only with `str(part.value).upper()` in the place of `escape(…)`. It gives **hello YUKI**.
+</Answer>
+</Try>

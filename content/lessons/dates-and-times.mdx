@@ -1,0 +1,169 @@
+export const meta = {
+  slug: "dates-and-times",
+  title: "Dates and times",
+  line: "Days and moments that a program can calculate with, in every time zone.",
+  picture: "One moment on three clocks: 9 in the morning in São Paulo, 13 o’clock in Zurich and 21 o’clock in Tokyo.",
+  words: ["timedelta", "time-zone", "naive-datetime", "utc"],
+  seo: "Python dates and times: datetime, time zones, formatting",
+  description: "How many days until Saturday? What time is it for Yuki in Tokyo? Work with date, datetime, timedelta and ZoneInfo, and avoid the hour that doesn’t exist.",
+  question: "How do you work with dates and time zones in Python?",
+  answer:
+    "Use the datetime module. date is a day, datetime a day with a time, and timedelta the distance between two. Give every datetime a time zone, with ZoneInfo(\"Asia/Tokyo\") or UTC, store it in UTC, and convert it with astimezone when you show it. For text use isoformat and fromisoformat.",
+  learn: [
+    "calculate with days and hours",
+    "show one moment in several time zones",
+    "read and write dates as text without mistakes",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "rings", tone: "butter", title: "Until Saturday", kicker: "Python" },
+};
+
+**Dates and times** look like text, but you can’t calculate with text. Python has kinds of their own for a day, for a moment and for the distance between two.
+
+They follow rules that nobody would invent today: months of different lengths, leap years, an hour that’s missing in March. If you leave all of that to Python, it’s a pleasant topic. If you do it by hand, you’ll be one of those programs that ring at the wrong time.
+
+## Days
+
+```python mark=6,8
+from datetime import date, timedelta
+
+today = date(2026, 12, 16)
+run = date(2026, 12, 19)
+
+print(run - today)
+print((run - today).days, "days to go")
+print(run + timedelta(weeks=2))
+print(run.strftime("%A, %d %B %Y"), run.weekday())
+```
+
+```output
+3 days, 0:00:00
+3 days to go
+2027-01-02
+Saturday, 19 December 2026 5
+```
+
+<Drawing name="line" />
+
+A day minus a day is a <Term id="timedelta">timedelta</Term>, a length of time. A day plus a length is a day again. That 19 December plus two weeks is in January of the next year isn’t your problem any more.
+
+`date.today()` gives you today. `weekday()` counts from Monday, which is 0. `strftime` writes the date the way you want it: `%d` for the day, `%B` for the name of the month.
+
+## Moments
+
+A `datetime` is a day with a time. And here’s the question that makes all the trouble: nine o’clock **where**?
+
+```python mark=4,6
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+start = datetime(2026, 12, 19, 13, 0, tzinfo=ZoneInfo("Europe/Zurich"))
+for place in ("America/Sao_Paulo", "Asia/Tokyo", "UTC"):
+    print(f"{place:20}{start.astimezone(ZoneInfo(place)):%a %H:%M}")
+
+yukis = datetime(2026, 12, 19, 21, 0, tzinfo=ZoneInfo("Asia/Tokyo"))
+print(yukis == start)
+```
+
+```output
+America/Sao_Paulo   Sat 09:00
+Asia/Tokyo          Sat 21:00
+UTC                 Sat 12:00
+True
+```
+
+Yuki’s moved back to Tokyo, and runs at the same time as the others, just round a different lake. It’s one moment with several names, and Python knows that they’re equal.
+
+A <Term id="time-zone">time zone</Term> isn’t a number of hours. It’s a **place** with all its rules, the old ones too. So write `Europe/Zurich` and not “plus one”, because in summer it’s plus two.
+
+If you leave out `tzinfo`, you get a <Term id="naive-datetime">naive datetime</Term>. It says 13 o’clock and leaves open where. For the time on a kitchen timer that’ll do. For anything that two people in different places look at, it won’t.
+
+## Save it in one time
+
+<Drawing name="store" />
+
+The rule that spares you most of the trouble: **save in <Term id="utc">UTC</Term>, show in local time.** UTC is the time that all the others are measured against. It has no summer time, so it never jumps, and later is always larger.
+
+```python mark=4,6
+from datetime import datetime, timezone
+
+now = datetime(2026, 12, 19, 12, 0, 5, tzinfo=timezone.utc)
+text = now.isoformat()
+print(text)
+print(datetime.fromisoformat(text) == now)
+print(datetime.strptime("19.12.2026 13:05", "%d.%m.%Y %H:%M"))
+```
+
+```output
+2026-12-19T12:00:05+00:00
+True
+2026-12-19 13:05:00
+```
+
+`datetime.now(timezone.utc)` is the present moment. As text, take `isoformat`: year, month, day. Everybody understands that, and if you sort such texts by the alphabet, they’re in the right order. `strptime` reads other forms, and you tell it what’s where.
+
+There’s one exception. If the club meets every Saturday at nine **by the clock on the wall**, then save the place and nine o’clock. In UTC it’d be an hour off in summer.
+
+## The hour that’s missing
+
+<Drawing name="gap" />
+
+In many countries the clocks go forward in spring, and one hour doesn’t exist. In autumn they go back, and an hour comes twice. An alarm at 02:30 rings either not at all or two times.
+
+```python mark=7-8
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+zurich = ZoneInfo("Europe/Zurich")
+evening = datetime(2026, 3, 28, 20, 0, tzinfo=zurich)
+
+by_the_wall = evening + timedelta(hours=12)
+really = (evening.astimezone(timezone.utc) + timedelta(hours=12))
+print(by_the_wall, "|", really.astimezone(zurich))
+```
+
+```output
+2026-03-29 08:00:00+02:00 | 2026-03-29 09:00:00+02:00
+```
+
+If you add twelve hours to a local time, Python turns the clock on the wall by twelve, and in that night only eleven of them really passed. Go over UTC if you mean hours that have really gone by.
+
+## Where it goes wrong
+
+`3/4/2026` is the 3rd of April in most of the world, and the 4th of March in the USA. No program can guess which one it is. Ask where the file’s from.
+
+A naive one meets one with a zone. `can't compare offset-naive and offset-aware datetimes` says that Python doesn’t want to guess either. Find out where the naive one got lost.
+
+And you measure how long something takes with `datetime.now()`. If the computer sets its clock in the meantime, you get a negative number. For that there’s `time.perf_counter()`.
+
+You can read dates that stand in a field of their own. But what if they’re somewhere in the middle of a letter?
+
+## Your turn
+
+<Try>
+How many days are there from 25 February 2028 to 3 March 2028? Guess first, and then ask Python.
+
+<Answer>
+`(date(2028, 3, 3) - date(2028, 2, 25)).days` is **7**. 2028 is a leap year, so there’s a 29th of February. In 2027 it would be 6.
+</Answer>
+</Try>
+
+<Try>
+How do you find the date of the next Saturday, starting from any day `d`? `d.weekday()` is 5 on a Saturday.
+
+<Answer>
+`d + timedelta(days=(5 - d.weekday()) % 7)`. On a Wednesday it’s 5 − 2 = 3 days. The `% 7` helps on a Sunday: 5 − 6 is −1, and that becomes 6. On a Saturday itself it’s 0.
+</Answer>
+</Try>
+
+<Try>
+An app saves “2026-07-04 18:00” for a call between São Paulo and Zurich, and nothing else. What’s missing, and what should it have saved?
+
+<Answer>
+The **time zone**. 18:00 in São Paulo and 18:00 in Zurich are five hours apart in July. It should have saved the moment in UTC, `2026-07-04T21:00:00+00:00` if São Paulo was meant, and shown it to each of them in their own time.
+</Answer>
+</Try>

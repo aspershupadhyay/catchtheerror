@@ -1,0 +1,158 @@
+export const meta = {
+  slug: "command-line-tools",
+  title: "Command-line tools",
+  line: "A program that others can start with a word and a few settings, without looking into the code.",
+  picture: "The command board runs.csv --top 3, taken apart: the program, the file it works on, and a setting with its value.",
+  words: ["command-line-tool", "option", "standard-error-stream", "exit-code"],
+  seo: "Python command-line tools with argparse, step by step",
+  description: "board runs.csv --top 3: arguments, options and a help text with argparse, exit codes, and output that other programs can use. In thirty lines.",
+  question: "How do you write a command-line tool in Python?",
+  answer:
+    "Use argparse from the standard library. Make an ArgumentParser, add the arguments with a type, a default and a help text, and call parse_args. You get a help page and sensible error messages for free. Return 0 if it worked and another number if it didn’t, and print errors to stderr.",
+  learn: [
+    "read what somebody types after a command",
+    "write a help text that’s worth its name",
+    "work well together with other programs",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "page", tone: "butter", title: "board --top 3", kicker: "Python" },
+};
+
+**A command-line tool** is a program that you start with a word, and a few more words say what it should do. There’s no window and no mouse, and that’s why it’s so quick to build and so easy to combine with others.
+
+Ana doesn’t want to open the code just because she’d like to see three names today and not ten. She’d like to type `board runs.csv --top 3`. That takes about ten lines more than we’ve got, and then the program is one that other people can use too.
+
+## What’s behind the name
+
+When somebody types a command, Python gets the words behind it as a list, `sys.argv`. You could take that apart yourself. But then you’d also have to deal with `--top three`, with `--tpo`, and with somebody who types only `board`. That’s what `argparse` is for, and it comes with Python.
+
+```python file=board.py mark=12-16,22-23,30 run=no
+"""Prints the results of a Saturday run."""
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+def read(path):
+    with path.open(newline="") as file:
+        return {r["name"]: int(r["seconds"]) for r in csv.DictReader(file)}
+
+def main(arguments=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file", type=Path, help="a CSV with the runs")
+    parser.add_argument("--top", type=int, default=10, help="how many")
+    parser.add_argument("--names", action="store_true", help="names only")
+    wish = parser.parse_args(arguments)
+
+    try:
+        times = read(wish.file)
+    except FileNotFoundError:
+        print(f"board: there's no file {wish.file}", file=sys.stderr)
+        return 1
+    for name in sorted(times, key=times.get)[:wish.top]:
+        s = times[name]
+        print(name if wish.names else f"{s // 60}:{s % 60:02} {name}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
+A <Term id="command-line-tool">command-line tool</Term> like this knows two kinds of words. `file` has no dashes: that’s what it works on, and it has to be there. `--top` is an <Term id="option">option</Term>, and may be left out. `type=int` makes a number out of it, and with `store_true` it’s just a switch, on or off.
+
+```console
+$ python3 board.py runs.csv --top 2
+26:05 Emre
+28:40 Yuki
+```
+
+## A help page for nothing
+
+```console
+$ python3 board.py --help
+usage: board.py [-h] [--top TOP] [--names] file
+
+Prints the results of a Saturday run.
+
+positional arguments:
+  file        a CSV with the runs
+
+options:
+  -h, --help  show this help message and exit
+  --top TOP   how many
+  --names     names only
+```
+
+All of that comes from what you’ve written anyway. The sentence at the top is the docstring of the file. So it’s worth writing the `help` texts for somebody who’s never seen the program. Since Python 3.14 the page is in colour.
+
+And if somebody mistypes, they’re told what’s wrong:
+
+```console
+$ python3 board.py runs.csv --top two
+usage: board.py [-h] [--top TOP] [--names] file
+board.py: error: argument --top: invalid int value: 'two'
+```
+
+## Three ways out
+
+<Drawing name="ways" />
+
+What `print` writes goes to the *standard output*, stdout. That can be sent somewhere else: `board runs.csv > today.txt` writes it into a file. If the message “there’s no file” were in there as well, it’d be on the notice board on Saturday. So messages go to the <Term id="standard-error-stream">standard error</Term>, with `file=sys.stderr`.
+
+And at the end there’s a number, the <Term id="exit-code">exit code</Term>. 0 means that all went well. Other programs look at that, for example the one that starts yours at night. `raise SystemExit(main())` hands it over.
+
+## Work together
+
+<Drawing name="pipe" />
+
+With `|`, what comes out of one program goes into the next. If yours writes one thing to a line and nothing else, it fits in with hundreds of others: count, sort, search. That’s why `--names` leaves out the times.
+
+## So that it’s called board
+
+In a [project with uv](/learn/python/projects-with-uv) there’s this line in `pyproject.toml`: `board = "board:main"`. With `uv tool install .` you make a command out of it, and then `board runs.csv` works in every folder.
+
+`main(arguments=None)` has the brackets like that for a reason. In a [test](/learn/python/testing-with-pytest) you can call `main(["runs.csv", "--top", "3"])`, without a terminal.
+
+If a tool gets larger, with commands such as `board show` and `board add`, there are libraries that take the settings straight from your [type hints](/learn/python/type-hints). Typer is a popular one.
+
+## Where it goes wrong
+
+It asks questions. `input("Which file?")` is friendly, until the program’s supposed to run at night. Take everything as arguments, and ask only if somebody’s really sitting there.
+
+It deletes without a word. Whatever can’t be undone needs a `--yes`, or a `--dry-run` that only says what it would do.
+
+The secret is in the command. `--password abc123` can be read by others on the same computer, and it’s kept in the history. Take it from an environment variable, `os.environ["BOARD_KEY"]`.
+
+And the start takes a second, just for `--help`. You know the cure for that: [`lazy import`](/learn/python/modules-and-imports).
+
+That’s how programs are built that last. Now there are functions, names, times and lakes, and they’re always passed round together. Couldn’t a run be a **thing**?
+
+## Your turn
+
+<Try>
+`backup photos --to disk2 --quiet`. Which part is what?
+
+<Answer>
+`backup` is the **program**, `photos` is **what it works on**, `--to` is an **option** with the value `disk2`, and `--quiet` is a **switch**.
+</Answer>
+</Try>
+
+<Try>
+What does the line look like that adds an option `--lake`, which is a text and "Green Lake" if nobody says anything?
+
+<Answer>
+`parser.add_argument("--lake", default="Green Lake", help="where the run was")`. You needn’t say that it’s a text, since everything is text to begin with.
+</Answer>
+</Try>
+
+<Try>
+Every night a computer runs `board runs.csv > today.txt && send today.txt`. `&&` means: only go on if the first one worked. Your program can’t find the file, prints “no file” with `print`, and ends normally. What’s on the notice board in the morning?
+
+<Answer>
+**“no file”.** It went to stdout and so into `today.txt`, and the exit code was 0, so it was sent. With `file=sys.stderr` and `return 1`, nothing would have been sent.
+</Answer>
+</Try>

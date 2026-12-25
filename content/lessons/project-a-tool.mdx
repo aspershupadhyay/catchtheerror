@@ -1,0 +1,231 @@
+export const meta = {
+  slug: "project-a-tool",
+  title: "Project: a run log",
+  line: "A finished command for the terminal, with a database, tests, and an installation.",
+  picture: "The command runlog add Yuki 28:10, and the answer: 30 seconds faster than ever.",
+  words: ["command-line-tool", "specification", "edge-case"],
+  seo: "Python project: build a command-line tool from start to end",
+  description: "Build runlog, a command that keeps your times and tells you when you’ve beaten yourself. In 75 lines, with SQLite, ten tests, and one line to install it.",
+  question: "What is a good first Python project?",
+  answer:
+    "A small command-line tool that you’ll really use, such as a log of your runs. It needs everything that matters: reading what was typed, checking it, storing it in SQLite, showing it, testing it and installing it. Write the commands down first, then the functions without input or output, and then the rest.",
+  learn: [
+    "cut a wish into pieces that can be built one by one",
+    "keep calculating apart from printing",
+    "install your own tool as a command",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "page", tone: "sage", title: "30 s faster!", kicker: "Project" },
+};
+
+**A run log** is the first thing in this course that you’ll finish, down to the last screw: a <Term id="command-line-tool">command-line tool</Term> that keeps your times, and tells you when you’ve beaten yourself.
+
+You’ve got all the parts by now. What’s new is putting them together, and that’s a skill of its own. The complete program’s here, [runlog.py](/lessons/runlog.py), with [its tests](/lessons/test_runlog.py). But try each step yourself first, and only then look.
+
+## First the wish, not the code
+
+Write down what you’d like to type and what should come back. This is your <Term id="specification">specification</Term>, and ten minutes on it save an evening.
+
+```console
+$ runlog add Yuki 28:10
+```
+
+```output
+Yuki 28:10, 30 s faster than ever!
+```
+
+Now think of the <Term id="edge-case">edge cases</Term>, before the program does. What if there are two runs on the same day? (The second one counts, since the first was probably a slip.) What if somebody types `28.40`? (A clear message.) Is it a record if the time’s the same as before? (No.) And the very first run? (No, nobody’s been beaten yet.)
+
+<Drawing name="order" />
+
+## The two smallest functions
+
+```python run=no mark=3-5
+def to_seconds(text: str) -> int:
+    minutes, colon, seconds = text.partition(":")
+    if not (colon and minutes.isdigit() and seconds.isdigit()
+            and len(seconds) == 2 and int(seconds) < 60):
+        raise argparse.ArgumentTypeError(f"{text!r} isn't a time like 28:40")
+    return int(minutes) * 60 + int(seconds)
+
+
+def clock(seconds: float) -> str:
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02}"
+```
+
+They don’t print anything and don’t read anything, so they’re easy to [test](/learn/python/testing-with-pytest). And `to_seconds` is strict: `28:4` isn’t accepted, since nobody knows whether that’s 28:04 or 28:40. The error is of the kind that [argparse](/learn/python/command-line-tools) turns into a message for people.
+
+```python run=no
+@pytest.mark.parametrize("text", ["28", "28:4", "28:60", "x:10", "", "2:5:10"])
+def test_refuses_nonsense(text):
+    with pytest.raises(argparse.ArgumentTypeError):
+        to_seconds(text)
+
+
+def test_there_and_back():
+    assert clock(to_seconds("28:05")) == "28:05"
+```
+
+## The storage
+
+```python run=no mark=5
+def connect(path: Path) -> sqlite3.Connection:
+    db = sqlite3.connect(path, autocommit=False)
+    with db:
+        db.execute("""create table if not exists run (
+            day text not null, name text not null, seconds integer not null,
+            primary key (day, name))""")
+    return db
+```
+
+The rule “one run a day for each person” isn’t in an `if`. It’s in the table: `primary key (day, name)`. The [database](/learn/python/sqlite) looks after it, even if you’ve long forgotten about it.
+
+## The rules
+
+<Drawing name="parts" />
+
+```python run=no mark=9-11
+def add(db, name: str, seconds: int, day: date) -> str:
+    [best] = db.execute("select min(seconds) from run where name = ?",
+                        [name]).fetchone()
+    with db:
+        db.execute("insert or replace into run values (?, ?, ?)",
+                   [day.isoformat(), name, seconds])
+    star = best is not None and seconds < best
+    return f"{name} {clock(seconds)}" + (f", {best - seconds} s faster than "
+                                         "ever!" if star else "")
+```
+
+The order matters. First ask for the best time **so far**, then write down the new one. The other way round, she’d be compared with herself, and there’d never be a record. A test makes sure that nobody turns it round one day:
+
+```python run=no
+def test_a_star_only_for_a_better_time(db):
+    assert "faster" not in add(db, "Yuki", 1720, date(2026, 12, 12))
+    assert "30 s faster" in add(db, "Yuki", 1690, date(2026, 12, 19))
+    assert "faster" not in add(db, "Yuki", 1690, date(2026, 12, 26))
+```
+
+`add` gives back a text, and doesn’t print it. So the test can look at it. And if there’s a [website](/learn/python/fastapi) some day, it can use the same function.
+
+```python run=no
+def board(db, top: int) -> list[str]:
+    rows = db.execute("""select name, min(seconds), count(*) from run
+        group by name order by 2, 1 limit ?""", [top])
+    return [f"{place}. {name:10}{clock(best):>6}  ({runs})"
+            for place, (name, best, runs) in enumerate(rows, start=1)]
+```
+
+## The command itself
+
+```python run=no mark=1,16
+def main(arguments: list[str] | None = None, path: Path = HOME) -> int:
+    parser = argparse.ArgumentParser(prog="runlog", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    new = commands.add_parser("add", help="write down a run")
+    new.add_argument("name")
+    new.add_argument("time", type=to_seconds, help="like 28:40")
+    new.add_argument("--day", type=date.fromisoformat, default=None,
+                     help="like 2026-12-19, today if you leave it out")
+    show = commands.add_parser("board", help="everybody's best time")
+    show.add_argument("--top", type=int, default=10)
+    wish = parser.parse_args(arguments)
+
+    with closing(connect(path)) as db:
+        if wish.command == "add":
+            print(add(db, wish.name.strip(), wish.time,
+                      wish.day or date.today()))
+        else:
+            print("\n".join(board(db, wish.top)) or "nobody has run yet")
+    return 0
+```
+
+Notice what’s in the brackets of `main`: the arguments, and the **path** of the database. That way a test can call the whole program with a file of its own, and never touches your real one:
+
+```python run=no
+def test_the_whole_command(tmp_path, capsys):
+    file = tmp_path / "club.db"
+    main(["add", "Ana", "33:00", "--day", "2026-12-19"], file)
+    main(["board"], file)
+    assert capsys.readouterr().out == "Ana 33:00\n1. Ana        33:00  (1)\n"
+```
+
+`closing(…)` makes sure that the file’s closed, whatever happens.
+
+## Does it work?
+
+```python mark=8
+import pathlib, runlog
+
+club = pathlib.Path("club.db")
+for words in ("add Yuki 28:40 --day 2026-12-12",
+              "add Emre 26:05 --day 2026-12-19",
+              "add Yuki 28:10 --day 2026-12-19", "board"):
+    print("$ runlog", words)
+    runlog.main(words.split(), club)
+club.unlink()
+```
+
+```output
+$ runlog add Yuki 28:40 --day 2026-12-12
+Yuki 28:40
+$ runlog add Emre 26:05 --day 2026-12-19
+Emre 26:05
+$ runlog add Yuki 28:10 --day 2026-12-19
+Yuki 28:10, 30 s faster than ever!
+$ runlog board
+1. Emre       26:05  (1)
+2. Yuki       28:10  (2)
+```
+
+And the ten tests take less than a tenth of a second.
+
+## Install it
+
+In `pyproject.toml` there’s one more line, so that it gets a name:
+
+```toml
+[project.scripts]
+runlog = "runlog:main"
+```
+
+`uv tool install .` in the folder, and from now on you can type `runlog` anywhere on your computer. If you [publish it](/learn/python/publishing-a-package), anybody can: `uvx runlog board`.
+
+## Where it goes wrong
+
+You wanted too much at once. Graphs, a login, an app for the phone. Write everything down that occurs to you, on a list called “later”. Then finish the small one. A tool with two commands that you use every Saturday is worth more than one with twenty that’s never finished.
+
+The first line of code was the database. Then for two days nothing can be tried out. Begin with what you can test at once.
+
+It’s never been used. Give it to somebody, and say nothing. Watch what they type. You’ll learn more in five minutes than from a week of thinking.
+
+For one person that’s a fine tool. But Ana isn’t the only one with a club.
+
+## Your turn
+
+<Try>
+Add a command: `runlog history Yuki` shows all her runs, with the newest first. Which question do you put to the database?
+
+<Answer>
+`select day, seconds from run where name = ? order by day desc`. Then a function `history(db, name)` that gives back a list of texts, a `commands.add_parser("history")` with `name`, and **a test** with two runs.
+</Answer>
+</Try>
+
+<Try>
+Kofi mistyped: 24:90 was refused, but 42:50 in place of 24:50 went in. How can he put it right, without a new command?
+
+<Answer>
+He enters the **same day** again with the right time. `insert or replace` takes the place of the old row.
+</Answer>
+</Try>
+
+<Try>
+Somebody adds a run from last month, faster than anything since. Then `add` says “faster than ever!”, though it’s an old run. Is that a mistake?
+
+<Answer>
+That’s for you to **decide**, and it’s not in the specification. If you only want to compare it with the runs before it, add `and day < ?` to the question. Then write a test for it, so that the decision isn’t lost.
+</Answer>
+</Try>

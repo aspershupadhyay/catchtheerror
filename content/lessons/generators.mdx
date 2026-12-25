@@ -1,0 +1,151 @@
+export const meta = {
+  slug: "generators",
+  title: "Generators",
+  line: "A function that hands out one value after another, and waits in between.",
+  picture: "A function with yield as a machine that stops after each piece and goes on when somebody asks for the next.",
+  words: ["generator-function", "lazy-pipeline", "lazy-evaluation"],
+  seo: "Python generators and yield, for files larger than memory",
+  description: "yield hands out a value and waits. Read a 10 GB file with a few kilobytes of memory, build a pipeline out of small steps, and only work out what’s needed.",
+  question: "What does yield do in Python?",
+  answer:
+    "yield hands a value to whoever is asking and pauses the function in that place. When the next value is wanted, it goes on from there, with all its variables as they were. A function with yield is a generator. It never holds all the values at once, so it can work through data that’s larger than your memory.",
+  learn: [
+    "write a function with yield",
+    "work through a file that doesn’t fit into memory",
+    "chain small steps into a pipeline",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "route", tone: "sage", title: "One at a time", kicker: "Python" },
+};
+
+**A generator** is a function that doesn’t hand over everything at once. It gives you one value, waits, and goes on when you ask for the next.
+
+Ana’s club has joined others, and now there’s a file with every run in the country, ten gigabytes of it. Her laptop has eight gigabytes of memory. With `read_text()` that’s the end of the story. With a generator it’s no trouble at all, since you only need **one** line at a time.
+
+## yield
+
+```python mark=4,7
+def laps(n):
+    print("(starting)")
+    for lap in range(1, n + 1):
+        yield f"lap {lap}"
+        print("(going on)")
+
+run = laps(2)
+print("nothing's happened yet")
+print(next(run))
+print(next(run))
+```
+
+```output
+nothing's happened yet
+(starting)
+lap 1
+(going on)
+lap 2
+```
+
+Read the output slowly. After `laps(2)`, nothing’s happened. Only with the first `next` does the function start, and it gets as far as `yield`. There it hands out its value and **stops**. With the second `next` it goes on in exactly that place, and still knows which lap it’s in.
+
+A function with a `yield` in it is a <Term id="generator-function">generator</Term>. What you get is an [iterator](/learn/python/iterators), so you usually use it in a `for`:
+
+```python mark=3
+def countdown(n):
+    while n > 0:
+        yield n
+        n -= 1
+
+print(*countdown(3))
+```
+
+```output
+3 2 1
+```
+
+In the last lesson that took a class with three methods.
+
+## One line at a time
+
+```python mark=8,14,17
+from pathlib import Path
+
+Path("all.csv").write_text("Yuki,1720\nEmre,1565\n\nKofi,1490\n" * 1000)
+
+def lines(path):
+    with open(path) as file:
+        for line in file:
+            yield line.strip()
+
+def runs(rows):
+    for row in rows:
+        if row:
+            name, seconds = row.split(",")
+            yield name, int(seconds)
+
+def fast(all_runs, limit):
+    return ((n, s) for n, s in all_runs if s < limit)
+
+print(sum(1 for _ in fast(runs(lines("all.csv")), 1600)))
+```
+
+```output
+2000
+```
+
+<Drawing name="pipe" />
+
+That’s a <Term id="lazy-pipeline">pipeline</Term>. Each step does one thing and takes from the one before it. It looks as if all the lines were read first, and then all the runs were made. It’s the other way round: the `sum` asks `fast` for one, `fast` asks `runs`, and `runs` asks `lines`. **A single line** goes all the way through before the next one’s read.
+
+The file can be as big as it likes. You can test each step on its own, with a small list.
+
+## In round brackets
+
+The short form is a [comprehension](/learn/python/comprehensions) with round brackets, and in a call you don’t even need those. It builds no list:
+
+<Drawing name="memory" />
+
+It isn’t much faster. It takes no **room**. And it’s <Term id="lazy-evaluation">lazy</Term>: what nobody asks for isn’t worked out. `any(s < 1500 for _, s in runs)` stops at the first one that fits, and doesn’t read the other nine gigabytes.
+
+`yield from other` passes on everything from another generator, as if you’d written a loop with a `yield` in it.
+
+## Where it goes wrong
+
+It’s been used up. A generator is good for **one** round. If you need it twice, call the function again, or make a list.
+
+An error turns up in an odd place. The function doesn’t start until somebody asks. So a wrong file name isn’t reported when you call `lines("al.csv")`, but later on, in the loop.
+
+`return` with a list in a function that has a `yield`. It isn’t what you’d think: the list disappears without a word. Either `yield` or `return`, and never both.
+
+And somebody wants `len(…)` or the last one. A generator can’t know those without going through everything. If you need them, you do need a list after all.
+
+A function that stops in the middle and goes on later: remember that. Python uses the same idea to wait for twenty websites at the same time. But first there’s that `@` over a function.
+
+## Your turn
+
+<Try>
+Write a generator `evens()` that hands out 2, 4, 6 and so on, without ever ending. How do you get the first five?
+
+<Answer>
+`n = 2`, `while True:`, `yield n`, `n += 2`. An endless loop is fine here, since it waits after each one. `list(islice(evens(), 5))` gives **[2, 4, 6, 8, 10]**, with `islice` from `itertools`.
+</Answer>
+</Try>
+
+<Try>
+What does this write? `def g(): yield 1; print("x"); yield 2`, and then `a = g(); next(a); next(a)`.
+
+<Answer>
+**x**, once. The first `next` goes as far as `yield 1`, the second goes on from there, over the `print`, up to `yield 2`. The numbers are handed over, and nobody prints them.
+</Answer>
+</Try>
+
+<Try>
+List or generator? (a) 42 names that you show on three pages, (b) the lines of a log file with 5 million entries, in which you’re looking for “ERROR”, (c) the results of a search, of which the user sees ten and perhaps wants more.
+
+<Answer>
+(a) a **list**: small, and used three times. (b) a **generator**: go through once, and keep nothing. (c) a **generator**: the next ten are only fetched when somebody wants them.
+</Answer>
+</Try>

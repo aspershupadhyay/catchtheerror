@@ -1,0 +1,174 @@
+export const meta = {
+  slug: "inheritance-and-protocols",
+  title: "Inheritance and protocols",
+  line: "Two ways to let different kinds of things do the same job.",
+  picture: "A plug that fits into three different sockets. The board doesn’t care what’s behind it, as long as it can do send.",
+  words: ["inheritance", "object-composition", "protocol-class", "abstract-base-class"],
+  seo: "Python inheritance, composition and Protocol explained",
+  description: "Send the board by e-mail, to a file or into a test. When to inherit, when an object should simply have another one, and how Protocol describes what’s needed.",
+  question: "Should I use inheritance or composition in Python?",
+  answer:
+    "Inherit only if the new class really is a kind of the old one and can be used everywhere in its place. In all other cases let one object have another and pass work on to it, which is called composition. If several unrelated classes only need to have the same methods, describe those with typing.Protocol.",
+  learn: [
+    "build on a class without copying it",
+    "swap one part for another",
+    "say with a Protocol what something has to be able to do",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "branch", tone: "rose", title: "The same plug", kicker: "Python" },
+};
+
+**Inheritance** and **protocols** are two ways to let different things do the same job, without your writing everything three times.
+
+The first is the older answer, and it’s in every textbook: build one class on another. The second is newer, and in Python you’ll need it more often. If you know both, you’ll also know when neither is needed.
+
+## Built on something
+
+A half marathon is a run, only longer.
+
+<Drawing name="tree" />
+
+```python mark=16-20
+from dataclasses import dataclass
+
+@dataclass
+class Run:
+    name: str
+    seconds: int
+    metres: int = 5000
+
+    def pace(self):
+        return self.seconds / (self.metres / 1000)
+
+    def title(self):
+        return f"{self.name}, {self.pace() / 60:.1f} min/km"
+
+@dataclass
+class HalfMarathon(Run):
+    metres: int = 21_098
+
+    def title(self):
+        return "* " + super().title()
+
+for run in (Run("Yuki", 1720), HalfMarathon("Emre", 7200)):
+    print(run.title(), isinstance(run, Run))
+```
+
+```output
+Yuki, 5.7 min/km True
+* Emre, 5.7 min/km True
+```
+
+`HalfMarathon(Run)` says: everything that a `Run` has, and in addition what’s written here. That’s <Term id="inheritance">inheritance</Term>. `pace` isn’t in it, and it works all the same. `title` is in both, and then the lower one counts. `super()` leads to the one above.
+
+The loop doesn’t have to know which of the two it’s got. It calls `title()`, and each does it in its own way.
+
+## Is a, or has a
+
+<Drawing name="isa" />
+
+Inheritance ties two classes together very tightly. If something changes in `Run`, it changes in every class below it, wanted or not. With three levels nobody knows any more where something comes from.
+
+So only inherit if you can say “is a”, **and** if the new one can be used everywhere in place of the old one. In all other cases, let one object **have** the other. That’s <Term id="object-composition">composition</Term>:
+
+```python mark=4,8
+class Board:
+    def __init__(self, runs, sender):
+        self.runs = runs
+        self.sender = sender        # has one, isn't one
+
+    def publish(self):
+        text = "\n".join(f"{s // 60}:{s % 60:02} {n}" for n, s in self.runs)
+        self.sender.send("Results", text)
+
+class Printer:
+    def send(self, title, text):
+        print(f"== {title} ==\n{text}")
+
+Board([("Emre", 1565), ("Yuki", 1720)], Printer()).publish()
+```
+
+```output
+== Results ==
+26:05 Emre
+28:40 Yuki
+```
+
+The board doesn’t know how a text gets to people. It’s been given somebody who does. If you want an e-mail tomorrow, you hand over something else, and `Board` stays as it is.
+
+## What it has to be able to do
+
+What can you hand over? Anything with a `send`. That’s the [duck](/learn/python/special-methods) from the last lesson. With a <Term id="protocol-class">protocol</Term>, you can write it down:
+
+```python mark=3-4,13
+from typing import Protocol
+
+class Sender(Protocol):
+    def send(self, title: str, text: str) -> None: ...
+
+class Notebook:                       # for tests
+    def __init__(self):
+        self.pages = []
+
+    def send(self, title, text):
+        self.pages.append((title, text))
+
+def announce(sender: Sender, what: str) -> None:
+    sender.send("News", what)
+
+book = Notebook()
+announce(book, "No run on 26 December")
+print(book.pages)
+```
+
+```output
+[('News', 'No run on 26 December')]
+```
+
+`Notebook` doesn’t mention `Sender` anywhere. It has a `send` that fits, and that’s enough for the [type checker](/learn/python/type-hints). So you can also use classes that somebody else has written and that have never heard of your protocol.
+
+And look what we’ve won for the tests: not one real e-mail gets sent, and still you can see what would have been in it.
+
+There’s a stricter relative, the <Term id="abstract-base-class">abstract base class</Term>, `ABC`. There you do have to inherit, and Python refuses to make an object if a method is missing. It’s useful if the ones below should also share some code.
+
+## Where it goes wrong
+
+You inherit to save typing. “A `Board` needs a list, so `class Board(list)`.” Now your board also has `insert`, `reverse` and thirty other methods that nobody wanted, and any of them can wreck it.
+
+The lower one can’t do what the upper one can. `class Cancelled(Run)`, whose `pace()` raises an error: every loop over runs now breaks. Then it isn’t a run.
+
+You ask what it is. `if isinstance(run, HalfMarathon): … elif isinstance(run, Relay): …` in five places is a sign that a method is missing. Let the object do it itself.
+
+And it’s all prepared for later. A protocol with only one class that fits it is one too many. Write the first one simply, and the general one when the second turns up.
+
+Sometimes you do want to look at something and decide by what’s in it: a message, an answer from a server, a line in a file. For that there’s something nicer than ten `if`s.
+
+## Your turn
+
+<Try>
+“Is a” or “has a”? (a) dog and animal, (b) order and customer, (c) car and engine, (d) savings account and account.
+
+<Answer>
+(a) and (d): **is a**. (b) and (c): **has a**. An order has a customer, and a car has an engine.
+</Answer>
+</Try>
+
+<Try>
+What does `HalfMarathon("Lin", 6330).title()` write, roughly? How does it get there?
+
+<Answer>
+`* Lin, 5.0 min/km`. The `title` of `HalfMarathon` puts the star in front and asks `super()`. That one calls `pace()`, with this object’s 21,098 metres: 6330 ÷ 21.098 is 300 seconds.
+</Answer>
+</Try>
+
+<Try>
+Your program saves its data in a file. A colleague would like to be able to use a database. What do you do, so that the rest of the program doesn’t notice?
+
+<Answer>
+Write a **protocol** `Store` with the two or three methods that you really use, such as `load()` and `save(runs)`. The class for files has those already. Your colleague writes one for the database, and the program is handed one or the other at the start.
+</Answer>
+</Try>

@@ -1,0 +1,166 @@
+export const meta = {
+  slug: "publishing-a-package",
+  title: "Publishing a package",
+  line: "Putting your own library where anybody can install it with one command.",
+  picture: "A folder with code becomes a wheel, a single file. That goes to PyPI, and from there to everybody who asks for it.",
+  words: ["wheel", "pypi", "trusted-publishing", "semantic-versioning"],
+  seo: "How to publish a Python package to PyPI with uv",
+  description: "Two functions become a library that anyone can add. Lay out the folder, build a wheel, try it out, choose a version number, and publish without a password.",
+  question: "How do I publish a Python package to PyPI?",
+  answer:
+    "Create the project with uv init --lib, fill in pyproject.toml and the README, and choose a free name. uv build makes a wheel. Try that in an empty environment, first on TestPyPI if you like. Then uv publish sends it off, best of all from GitHub Actions with trusted publishing, so no password is stored.",
+  learn: [
+    "lay out a library so that it can be installed",
+    "try the finished package before anybody else does",
+    "say with a version number what has changed",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "clay", title: "For everyone", kicker: "Python" },
+};
+
+**Publishing a package** means putting your code where anybody can install it with one command. Every `uv add` that you’ve typed worked because somebody had done that before.
+
+You’ve now copied the functions `clock` and `to_seconds` into four projects. Yesterday you found a mistake in one of them, and corrected it there. The other three still have it. That’s the moment at which a few functions should become a library.
+
+## The folder
+
+```console
+$ uv init --lib runclock
+```
+
+<Drawing name="layout" />
+
+The code’s in `src`, and that’s on purpose. So Python can’t find it by chance just because you’re standing in the right folder. You have to install it, as everybody else will, and notice at once if a file has been left out.
+
+What’s in it is short:
+
+```python mark=3,8
+"""Seconds to 28:40, and back."""
+
+def clock(seconds: float) -> str:
+    """Write seconds as minutes and seconds, such as 28:40."""
+    whole = round(seconds)
+    return f"{whole // 60}:{whole % 60:02}"
+
+def to_seconds(text: str) -> int:
+    """Read a time such as 28:40, and give back the seconds."""
+    minutes, _, seconds = text.partition(":")
+    return int(minutes) * 60 + int(seconds)
+
+print(clock(1720), to_seconds("28:40"))      # only to try it here
+```
+
+```output
+28:40 1720
+```
+
+In `pyproject.toml` there are three things to think about. The **name** has to be free on PyPI. `requires-python` should be as old as you can manage, `>=3.11` for example: if you write 3.15 there, you shut out everybody who isn’t that far yet. And under `dependencies`, put as little as possible, and don’t fix it too tightly. `httpx>=0.28` leaves room, and `httpx==0.28.1` gets into a fight with every other library.
+
+## Build it
+
+```console
+$ uv build
+```
+
+```output
+Successfully built dist/runclock-0.1.0.tar.gz
+Successfully built dist/runclock-0.1.0-py3-none-any.whl
+```
+
+The second one is the <Term id="wheel">wheel</Term>. It’s a zip file with your code and a few notes, in our case 1.6 kilobytes. `py3-none-any` means: any Python 3, on any computer. The first holds the source, for whoever wants to build it for themselves.
+
+Before anybody else gets it, try it out in an empty environment, just as a stranger would:
+
+```console
+$ uv run --isolated --no-project --with dist/runclock-0.1.0-py3-none-any.whl \
+    python -c "import runclock; print(runclock.clock(1720))"
+```
+
+```output
+28:40
+```
+
+If something’s missing now, a file or a dependency, only you will know.
+
+## Send it off
+
+<Term id="pypi">PyPI</Term> is where the packages are. There’s a second one for practising, test.pypi.org, where it doesn’t matter if something goes wrong.
+
+`uv publish` sends off whatever’s in `dist`. You could make a key for that on your PyPI account. But it’s safer without one: in your project’s settings on PyPI, you say which repository on GitHub may publish it. That’s <Term id="trusted-publishing">trusted publishing</Term>. Then this file does it, as soon as you make a new release:
+
+```yaml
+name: publish
+on:
+  release:
+    types: [published]
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write        # proves where it comes from
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run pytest
+      - run: uv build
+      - run: uv publish
+```
+
+There’s no password that could be stolen. And if the tests fail, nothing’s sent.
+
+What’s been published **stays**. You can’t replace a version with another under the same number. If 0.2.0 is broken, bring out 0.2.1, and mark the bad one as “yanked”, so that nobody new gets it.
+
+## The number
+
+<Drawing name="version" />
+
+That’s <Term id="semantic-versioning">semantic versioning</Term>. It’s a promise to people you don’t know: if only the last number goes up, nothing of yours will break. `uv version --bump minor` turns 0.1.0 into 0.2.0. A 0 at the front means that you’re still trying things out.
+
+Keep a file `CHANGELOG.md`, with two or three lines for each version, written for people who **use** it. “Refactored internals” helps nobody. “`clock` now rounds: 1719.6 becomes 28:40” does.
+
+## Only for us
+
+Not everything has to go to the whole world. `uv add git+https://…` takes a package straight out of a repository, even a private one. Many companies also have a PyPI of their own.
+
+## Where it goes wrong
+
+The name’s nearly the same as that of a well-known one. Look for it first, and don’t be offended if PyPI refuses. There are people who do that on purpose, in the hope that somebody will mistype.
+
+Things have gone along that shouldn’t have: a file with keys, a folder with 200 megabytes of pictures. Look into the wheel, `python -m zipfile -l dist/*.whl`, before you send it off.
+
+There’s no licence. Then strictly speaking nobody may use it. If you don’t mind what people do with it, MIT is what most take.
+
+And version 0.3.0 has broken what worked in 0.2.0, without a word. If you want to rename a function, leave the old one in for a while, with `@warnings.deprecated("use clock")` above it. It keeps working, and tells everybody who calls it.
+
+You know the parts now. It’s time to build something whole.
+
+## Your turn
+
+<Try>
+The current version is 1.3.2. What’s the next one if you (a) correct a wrong rounding, (b) add a function `pace`, (c) rename `to_seconds` to `parse`?
+
+<Answer>
+(a) **1.3.3**. (b) **1.4.0**. (c) **2.0.0**, because programs that use the old name will break.
+</Answer>
+</Try>
+
+<Try>
+On your computer the package works. Somebody installs it and gets `ModuleNotFoundError: No module named 'httpx'`. What’s missing, and how would you have noticed?
+
+<Answer>
+`httpx` isn’t under **`dependencies`**. In your own environment it was there by chance. Trying the wheel in an **empty** environment would have shown it.
+</Answer>
+</Try>
+
+<Try>
+Why shouldn’t a library write `polars==2.2.0` in its dependencies, when a finished program is allowed to?
+
+<Answer>
+A library is installed **together with others**. If one insists on 2.2.0 and another on 2.3.0, neither can be used. A program stands alone, and its lock file fixes everything anyway.
+</Answer>
+</Try>

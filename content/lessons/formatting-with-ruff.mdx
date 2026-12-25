@@ -1,0 +1,146 @@
+export const meta = {
+  slug: "formatting-with-ruff",
+  title: "Formatting with Ruff",
+  line: "A tool that tidies up your code when you save it, and points at what looks like a mistake.",
+  picture: "The same three lines twice. On the left with spaces in odd places, on the right neat, as they look after ruff format.",
+  words: ["formatter", "pep-8", "linter", "pre-commit-hook"],
+  seo: "Ruff tutorial: format and lint Python code",
+  description: "Stop talking about spaces. ruff format makes all code look alike, and ruff check finds unused names, wrong defaults and real mistakes before you run it.",
+  question: "What is Ruff and how do I use it?",
+  answer:
+    "Ruff is a fast tool for Python code with two jobs. ruff format puts spaces, quotation marks and line breaks in order, always in the same way. ruff check looks for likely mistakes, such as unused imports or a list as a default, and ruff check --fix puts many of them right. You choose the rules in pyproject.toml.",
+  learn: [
+    "let a tool do the tidying",
+    "read what a linter tells you",
+    "choose which rules are for you",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "clay", title: "Tidied up", kicker: "Python" },
+};
+
+**Ruff** is a tool that reads your code without running it. It tidies up how the code looks, and points at the places that are probably wrong.
+
+`x=1` or `x = 1`? Single or double quotation marks? People have spent whole afternoons on that, and none of it was worth it. So leave it to a program that always decides in the same way. After that you’ll only talk about things that matter.
+
+## Before and after
+
+```python run=no
+import os, json
+def board( times,top = 10,group = [] ):
+  best=sorted(times,key = lambda t : times[t])[:top]
+  for name in best: group.append( name )
+  if times == None: return []
+  unused = 3
+  return [ f"hello" ,'%s runners' % len(times) , group ]
+```
+
+This runs. But reading it is no fun. `ruff format board.py` turns it into this:
+
+```python run=no
+import os, json
+
+
+def board(times, top=10, group=[]):
+    best = sorted(times, key=lambda t: times[t])[:top]
+    for name in best:
+        group.append(name)
+    if times == None:
+        return []
+    unused = 3
+    return [f"hello", "%s runners" % len(times), group]
+```
+
+A tool like that is a <Term id="formatter">formatter</Term>. It only changes how it looks, and never what it does. You can’t adjust much about it, and that’s the point. The style follows <Term id="pep-8">PEP 8</Term>, an agreement from 2001 on how Python should look. So code from ten people looks as if one person had written it.
+
+## What’s probably wrong
+
+It’s neat now, and still full of mistakes. `ruff check` finds ten things in it:
+
+```output
+1:1: E401 [*] Multiple imports on one line
+1:1: I001 [*] Import block is un-sorted or un-formatted
+1:8: F401 [*] `os` imported but unused
+1:12: F401 [*] `json` imported but unused
+2:35: B006 Do not use mutable data structures for parameter defaults
+4:19: E701 Multiple statements on one line (colon)
+5:15: E711 Comparison to `None` should be `cond is None`
+5:19: E701 Multiple statements on one line (colon)
+6:3: F841 Local variable `unused` is assigned to but never used
+7:12: F541 [*] f-string without any placeholders
+Found 10 errors.
+[*] 5 fixable with `--fix` (3 unsafe fixes available with `--fix --unsafe-fixes`).
+```
+
+A tool that does this is a <Term id="linter">linter</Term>. In front of each line there’s where it is, and a short code. You can look it up with `ruff rule B006`, and you’ll get an explanation with an example.
+
+<Drawing name="jobs" />
+
+Some of them are tidiness, like an import that nobody uses. But B006 is a [real mistake](/learn/python/arguments): the empty list as a default, which all the calls share. And F841 often means that you’ve calculated something and then used another name.
+
+`--fix` puts right the ones with a `[*]`. The others are for you to decide.
+
+## Which rules?
+
+There are more than 900. With all of them switched on, it’d complain that your function has no description, and you’d switch it off again on the first day. This is a good start, in `pyproject.toml`:
+
+```toml
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I", "UP", "SIM"]
+```
+
+`F` are real mistakes, `E` the basics of style, `B` common traps, and `I` sorts the imports. `UP` shows you where there’s a newer way of writing something, and `SIM` where it could be simpler. So you’ll learn something from it, too.
+
+If a rule is wrong in one place, write `# noqa: B006` at the end of the line, and next to it why.
+
+## When does it run?
+
+<Drawing name="when" />
+
+Switch on “format on save” in your editor. Then you type as you like, and with every save it’s all neat. That alone is worth it.
+
+For a team, let it run before each commit as well, with a <Term id="pre-commit-hook">pre-commit hook</Term>, and once more [on a server](/learn/mlops/continuous-integration). Then nobody can forget it. Ruff is written in Rust, and is through with thousands of files in a second or so. You don’t notice it.
+
+You start it with `uvx ruff format` and `uvx ruff check --fix`. If you add it to your [project](/learn/python/projects-with-uv), everybody has the same version: `uv add --dev ruff`.
+
+## Where it goes wrong
+
+You tidy up an old project, and in the same change you repair something. Then there are 4,000 changed lines, and one of them matters. Do the tidying **on its own**, in one go.
+
+`# noqa` is everywhere. Each one says “I know better”. Sometimes that’s true. If there are a hundred of them, a rule doesn’t suit you, so take it out for the whole project.
+
+And it’s green, so it’s right. A linter doesn’t know what your program is for. It’ll never notice that the average is wrong. For that you have [tests](/learn/python/testing-with-pytest).
+
+There’s one kind of mistake it can’t see either: you hand over a text where a number’s expected. For that, your code has to say what it expects.
+
+## Your turn
+
+<Try>
+Which of the two is for it: `ruff format` or `ruff check`? (a) a line that’s 140 characters long, (b) `import json` that nobody uses, (c) a mixture of ' and ", (d) `if x == None`.
+
+<Answer>
+(a) **format** breaks it. (b) **check**, F401. (c) **format**. (d) **check**, E711: it should be `x is None`.
+</Answer>
+</Try>
+
+<Try>
+Ruff says `F841 Local variable total is assigned to but never used`. What could be behind it, apart from a line that’s left over?
+
+<Answer>
+Perhaps you meant to **use** it and wrote another name by mistake, for example `return totals`. Or the `return` is missing altogether. So have a look before you delete the line.
+</Answer>
+</Try>
+
+<Try>
+A colleague doesn’t want a formatter, because “my code’s neat already”. What would you say?
+
+<Answer>
+Then it won’t change much. The gain is for **both** of you: nobody discusses style in a review any more, and a change only shows what’s really changed. And try it for a week.
+</Answer>
+</Try>

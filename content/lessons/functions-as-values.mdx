@@ -1,0 +1,164 @@
+export const meta = {
+  slug: "functions-as-values",
+  title: "Functions as values",
+  line: "A function can be named, stored and handed over, just like a number or a list.",
+  picture: "The function by_time is handed to sorted, which calls it once for every runner.",
+  words: ["higher-order-function", "callback", "partial-function"],
+  seo: "Python: pass functions as arguments, lambda and partial",
+  description: "Hand a function to another one, keep functions in a dictionary, write a lambda. The idea behind key=, buttons, decorators and callbacks.",
+  question: "Can you pass a function as an argument in Python?",
+  answer:
+    "Yes. A function is a value like a number or a list. Write its name without brackets and you hand over the function itself: sorted(runs, key=by_time). The other function calls it when it needs to. You can also keep functions in a list or a dictionary, and return one from a function.",
+  learn: [
+    "hand a function to another function",
+    "replace a row of elifs with a dictionary",
+    "choose between def, lambda and partial",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "exchange", tone: "lilac", title: "Without brackets", kicker: "Python" },
+};
+
+**A function is a value.** You can give it a second name, put it in a list, and hand it to another function, as you would with a number.
+
+You’ve been doing it since the lesson on [sorting](/learn/python/sorting): `key=lambda run: run[1]` hands a function to `sorted`. Here’s what’s behind that. It’s a small idea, and it’s in everything from buttons on a website to the tools you’ll use in a year.
+
+## Without the brackets
+
+<Drawing name="brackets" />
+
+```python mark=4
+def clock(seconds):
+    return f"{seconds // 60}:{seconds % 60:02}"
+
+show = clock         # a second name for the same function
+print(show(1720))
+print([f(1720) for f in (clock, str, float)])
+```
+
+```output
+28:40
+['28:40', '1720', 1720.0]
+```
+
+With brackets, the work gets done. Without them, you’re holding the function in your hand. `clock` is a name tag like all the others, only that there’s a function on the other end of the string.
+
+## Hand it over
+
+```python mark=4-6,9
+def by_time(run):
+    return run[1]
+
+def report(runs, order, show):
+    for name, seconds in sorted(runs, key=order):
+        print(name, show(seconds))
+
+runs = [("Yuki", 1720), ("Emre", 1565)]
+report(runs, by_time, lambda s: f"{s / 60:.1f} min")
+```
+
+```output
+Emre 26.1 min
+Yuki 28.7 min
+```
+
+`report` doesn’t know how to sort, and it doesn’t know how a time should look. It’s been given two functions for that, and it calls them when it needs them. A function that takes another one is a <Term id="higher-order-function">higher-order function</Term>.
+
+The one you hand over is often called a <Term id="callback">callback</Term>, like a phone number that you leave with somebody: ring this when it’s ready. That’s how a button knows what to do when it’s pressed.
+
+## def or lambda?
+
+A [lambda](/learn/python/sorting) can hold one expression and nothing else. It’s right when it’s short and needed in only one place.
+
+As soon as you’d like to call it something, take `def`. `by_time = lambda run: run[1]` works, but then it’s a function with a name anyway, and in an error message it’ll just be called `<lambda>`.
+
+There are some ready-made ones, too. `key=str.casefold` hands over a method of text, and `itemgetter(1)` from the module `operator` does the same as our `by_time`.
+
+## A menu of functions
+
+Ana chooses by what the board gets sorted. With `if` and `elif` it’d be a long staircase. With a dictionary it’s a table:
+
+<Drawing name="table" />
+
+```python mark=3-7,10
+runs = [("Yuki", 1720, 9), ("Emre", 1565, 4), ("Ana", 1980, 12)]
+
+orders = {
+    "name": lambda run: run[0],
+    "time": lambda run: run[1],
+    "visits": lambda run: -run[2],
+}
+
+wish = "visits"
+print([run[0] for run in sorted(runs, key=orders[wish])])
+print("to choose from:", ", ".join(orders))
+```
+
+```output
+['Ana', 'Yuki', 'Emre']
+to choose from: name, time, visits
+```
+
+If a fourth way to sort comes along, you add a line. And the last line of the program shows it by itself.
+
+## Fill in part of it
+
+Sometimes you’ve got a function with three slots, and need one with a single slot. `partial` fills in the others ahead of time:
+
+```python mark=6-7
+from functools import partial
+
+def price(cups, each, group_discount=0):
+    return cups * each * (100 - group_discount) // 100
+
+tea = partial(price, each=110)
+club_tea = partial(price, each=110, group_discount=10)
+print(tea(2), club_tea(20))
+print(list(map(tea, [1, 2, 3])))
+```
+
+```output
+220 1980
+[110, 220, 330]
+```
+
+`tea` is a <Term id="partial-function">partial function</Term>: `price` with one slot filled. And `map` in the last line calls a function for each item. A comprehension does the same, `[tea(n) for n in …]`, and most people find that easier to read.
+
+## Where it goes wrong
+
+You call it when you meant to hand it over. `sorted(runs, key=by_time())` calls `by_time` at once, without a run, and that’s a TypeError. Leave out the brackets.
+
+A lambda in a loop looks at the name and not at the value. `[lambda: n for n in range(3)]` are three functions that all give 2, because they only ask for `n` when they’re called, and by then it’s 2. `lambda n=n: n` keeps the value.
+
+And there are too many of them. If you have to follow five functions through three others to find out what happens, a plain `for` would have been better.
+
+That’s the third part. You can build things now, with names of your own. But as soon as the program ends, everything’s gone. Ana’s been writing down times for six years, and they’re all in files.
+
+## Your turn
+
+<Try>
+`f = len`. What’s `f("lake")`? And what’s `f`?
+
+<Answer>
+`f("lake")` is **4**. `f` is the function `len` itself, under a second name.
+</Answer>
+</Try>
+
+<Try>
+Write a function `twice(work, value)` that applies a function two times. What’s `twice(lambda n: n + 3, 10)`?
+
+<Answer>
+`def twice(work, value):` and `return work(work(value))`. With + 3 it’s 10, 13, **16**.
+</Answer>
+</Try>
+
+<Try>
+A program has a staircase: if unit == "min", divide by 60, elif unit == "h", divide by 3600, elif unit == "s", leave it. Write it as a dictionary. What happens if somebody asks for "days"?
+
+<Answer>
+Here you don’t even need functions: `size = {"s": 1, "min": 60, "h": 3600}`, and then `seconds / size[unit]`. For "days" there’s a **KeyError**, and that’s better than the staircase, which would have done nothing and said nothing.
+</Answer>
+</Try>

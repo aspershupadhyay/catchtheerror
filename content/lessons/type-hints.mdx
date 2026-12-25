@@ -1,0 +1,168 @@
+export const meta = {
+  slug: "type-hints",
+  title: "Type hints",
+  line: "Notes that say what kind of value belongs where, so that a tool can check it.",
+  picture: "The function clock wants an int. A 1720 fits into the opening, and the text “1720” doesn’t.",
+  words: ["type-hint", "type-checker", "union-type", "generic-function"],
+  seo: "Python type hints explained, with a type checker",
+  description: "def clock(seconds: int) -> str: what it means, what checks it, and how it finds the text in place of a number before you run anything. For Python 3.15.",
+  question: "What are type hints in Python?",
+  answer:
+    "Type hints say which kind of value a parameter or a result should be: def clock(seconds: int) -> str. Python itself ignores them while running. A type checker such as ty, mypy or Pyright reads them and tells you where something doesn’t fit, before you start the program. Your editor uses them for its suggestions.",
+  learn: [
+    "say what a function takes and gives",
+    "let a checker find what doesn’t fit",
+    "deal with “perhaps there’s nothing”",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "sky", title: "What goes in?", kicker: "Python" },
+};
+
+**Type hints** are notes in the code. They say what kind of value belongs in a place: here a whole number, there a text, and here perhaps nothing.
+
+Python doesn’t need them. Without them, you’d find out that somebody’s handed over a text in place of a number when it breaks. With them, a tool finds out while you’re still typing. And whoever reads your function knows what to put in, without having to read how it works.
+
+## Two notes
+
+```python mark=1
+def clock(seconds: int) -> str:
+    return f"{seconds // 60}:{seconds % 60:02}"
+
+lake: str = "Green Lake"
+print(clock(1720))
+```
+
+```output
+28:40
+```
+
+After the colon is what goes in, and after the arrow what comes out. That’s a <Term id="type-hint">type hint</Term>. For a name you can write one as well, but most of the time it’s obvious: `lake = "Green Lake"` can only be a text.
+
+<Drawing name="table" />
+
+**Python ignores them.** `clock("1720")` still starts, and only breaks when it gets to the `//`. The notes are for people and for tools.
+
+## Somebody who reads them
+
+```python file=board.py run=no mark=1,4,10-11
+def clock(seconds: int) -> str:
+    return f"{seconds // 60}:{seconds % 60:02}"
+
+def best(times: dict[str, int]) -> str | None:
+    if not times:
+        return None
+    return min(times, key=lambda name: times[name])
+
+runs = {"Yuki": 1720, "Emre": 1565}
+print(clock("1720"))
+print(best(runs).upper())
+```
+
+```console
+$ uvx ty check
+```
+
+```output
+board.py:10:13: error[invalid-argument-type] Argument to function `clock` is incorrect: Expected `int`, found `Literal["1720"]`
+board.py:11:7: error[missing-union-attribute] Attribute `upper` is not defined on `None` in union `str | None`
+Found 2 diagnostics
+```
+
+That’s a <Term id="type-checker">type checker</Term>. It’s found two mistakes without starting the program. The first is plain. The second is worth a closer look.
+
+There are several of them. `ty` comes from the people who make [uv and Ruff](/learn/python/formatting-with-ruff), and `uv check` starts it too. `mypy` is the oldest, Pyright is built into VS Code, and Pyrefly comes from Meta. They agree on nearly everything, so take the one that your team has.
+
+## Perhaps there’s nothing
+
+`best` gives back a name. But if nobody ran, it gives back `None`. That’s what `str | None` says, a <Term id="union-type">union type</Term>: one or the other.
+
+<Drawing name="none" />
+
+`.upper()` on `None` is an [AttributeError](/learn/python/error-messages), and it’d come on the first Saturday when it rains so hard that nobody shows up. The checker insists that you think of it:
+
+```python mark=6
+def best(times: dict[str, int]) -> str | None:
+    return min(times, key=lambda n: times[n]) if times else None
+
+for runs in ({"Yuki": 1720, "Emre": 1565}, {}):
+    name = best(runs)
+    if name is None:
+        print("nobody ran")
+    else:
+        print(name.upper())
+```
+
+```output
+EMRE
+nobody ran
+```
+
+After the `if`, it knows that `name` is a text in the lower branch, and is content.
+
+## Names for types, and any type
+
+If something long comes up often, give it a name. And if a function works for every kind of thing, say so with a letter in square brackets:
+
+```python mark=1,6
+type Times = dict[str, int]
+
+def fastest(times: Times, n: int = 3) -> list[str]:
+    return sorted(times, key=lambda name: times[name])[:n]
+
+def first[T](items: list[T]) -> T:
+    return items[0]
+
+print(fastest({"Yuki": 1720, "Emre": 1565}, n=1), first([3, 1]))
+```
+
+```output
+['Emre'] 3
+```
+
+`first[T]` is a <Term id="generic-function">generic function</Term>. `T` stands for “any type, but the same one”: from a list of texts comes a text, and from a list of numbers a number. In code from before Python 3.12 this looks more complicated, with `TypeVar`.
+
+## How much of it?
+
+Begin with the functions that others use, and with everything that can be `None`. That’s where most of the gain is. In a script of twenty lines you can leave them out.
+
+For an old project, you don’t have to do everything at once. The tools only check what has notes. If you really don’t know what’s coming, there’s `Any`, which means “don’t look here”.
+
+## Where it goes wrong
+
+You believe it. `seconds: int` doesn’t turn anything into a number. What comes from a file or from the network is what it is. Check it there, by hand or with [Pydantic](/learn/ai-engineering/structured-output), which reads the same notes and really does check them while the program’s running.
+
+It says `list` where any row of things would do. `def total(times: list[int])` turns away a tuple. `Iterable[int]`, from `collections.abc`, says: anything that I can go through.
+
+And there’s a `# type: ignore` in every third line. As with Ruff: one is fine if you say why. Many of them mean that something’s wrong with the notes, or with the code.
+
+Your program is tidy, tested and checked. But only you know how to start it. Ana would like to type `board --top 3`.
+
+## Your turn
+
+<Try>
+Write the first line of a function `average` that takes a list of whole numbers and gives a decimal number.
+
+<Answer>
+`def average(times: list[int]) -> float:`.
+</Answer>
+</Try>
+
+<Try>
+`def find(name: str) -> int | None:` looks up a time. What’s wrong with `minutes = find("Lin") // 60`?
+
+<Answer>
+`find` can give **None**, and that can’t be divided. First `seconds = find("Lin")`, then `if seconds is not None:`, and calculate in there.
+</Answer>
+</Try>
+
+<Try>
+What happens if you start this without a checker? `def double(n: int) -> int: return n * 2`, and then `print(double("ha"))`.
+
+<Answer>
+It writes **haha**. Python ignores the notes, and a text times two is possible. No error, and the wrong result: that’s just what a checker would have found.
+</Answer>
+</Try>

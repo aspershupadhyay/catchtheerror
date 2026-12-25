@@ -1,0 +1,174 @@
+export const meta = {
+  slug: "decorators",
+  title: "Decorators",
+  line: "A function that takes another one and gives it back with something added.",
+  picture: "The function board, wrapped up in a second one that starts a stopwatch before it and stops it afterwards.",
+  words: ["decorator", "wrapper", "closure", "memoization"],
+  seo: "Python decorators explained, from a plain function to @",
+  description: "What the @ does: wrap a function to time it, repeat it or remember its results. Built step by step, with wraps, arguments, and the ones worth knowing.",
+  question: "What is a decorator in Python?",
+  answer:
+    "A decorator is a function that takes a function and returns another one, usually the old one with something round it. @timed above def board means board = timed(board). It’s used for things that many functions need in the same way: timing, repeating after an error, checking who’s asking, or remembering results.",
+  learn: [
+    "read what an @ above a function does",
+    "write a decorator of your own",
+    "use the four that come with Python",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "rings", tone: "clay", title: "Wrapped up", kicker: "Python" },
+};
+
+**A decorator** takes a function and gives it back with something added. The function itself isn’t changed, and it doesn’t even notice.
+
+You’ve seen the `@` a few times by now: `@dataclass`, `@property`, `@pytest.mark.parametrize`. It looks like magic, and it’s one line of shorthand. If you’ve understood that [functions are values](/learn/python/functions-as-values), you only need one more step.
+
+## The same thing round many functions
+
+Ana would like to know which part of her program takes so long. She could put a stopwatch at the beginning and the end of each function. In ten functions, that’s twenty lines that have nothing to do with running.
+
+```python mark=4,6,13,15 loose
+import time
+from functools import wraps
+
+def timed(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        try:
+            return function(*args, **kwargs)
+        finally:
+            ms = (time.perf_counter() - start) * 1000
+            print(f"{function.__name__}: {ms:.0f} ms")
+    return wrapper
+
+@timed
+def board(times):
+    time.sleep(0.05)
+    return sorted(times)
+
+print(board([1720, 1565]))
+print(board.__name__)
+```
+
+```output
+board: 50 ms
+[1565, 1720]
+board
+```
+
+`timed` is a <Term id="decorator">decorator</Term>. It gets a function, builds a new one round it, the <Term id="wrapper">wrapper</Term>, and gives that back. The wrapper starts the watch, calls the old one, and stops the watch.
+
+`*args, **kwargs` means: [whatever was given](/learn/python/arguments), pass it on. So it fits round any function. With `finally`, the time’s written down even if there’s an error. And `wraps` sees to it that the new one has the name and the docstring of the old one. Without it, `board.__name__` would be “wrapper”.
+
+## What the @ stands for
+
+<Drawing name="same" />
+
+That’s all. The `@` calls `timed` with your function, and ties the name to what comes back. Whoever calls `board` from then on gets the wrapped one.
+
+But how does the wrapper know which function to call, when `timed` is long finished? It remembers the names from the place where it was made. A function like that is a <Term id="closure">closure</Term>, and you’ve met one in the lesson on [scope](/learn/python/scope).
+
+## With settings
+
+Some decorators have something in brackets: try it again, up to three times.
+
+```python mark=4-5,20
+import time
+from functools import wraps
+
+def retry(times, wait=0.01):
+    def decorator(function):
+        @wraps(function)
+        def wrapper(*args, **kwargs):
+            for attempt in range(1, times + 1):
+                try:
+                    return function(*args, **kwargs)
+                except ConnectionError:
+                    if attempt == times:
+                        raise
+                    time.sleep(wait * 2 ** attempt)
+        return wrapper
+    return decorator
+
+answers = iter([ConnectionError("busy"), ConnectionError("busy"), "sunny"])
+
+@retry(times=3)
+def weather():
+    answer = next(answers)
+    if isinstance(answer, Exception):
+        raise answer
+    return answer
+
+print(weather())
+```
+
+```output
+sunny
+```
+
+There’s one more layer now. `retry(times=3)` is called first, and gives back the real decorator. That’s three functions inside one another, and it’s as deep as it ever gets. Read it from the outside in: the settings, the function, the call.
+
+## The ones worth knowing
+
+<Drawing name="known" />
+
+`@cache` is the most useful for its size. It keeps every result, and if the same question comes again, the answer’s there at once. That’s called <Term id="memoization">memoization</Term>.
+
+```python mark=3
+from functools import cache
+
+@cache
+def ways(stairs):
+    """How many ways are there up, one or two steps at a time?"""
+    return 1 if stairs < 2 else ways(stairs - 1) + ways(stairs - 2)
+
+print(ways(10), ways(80))
+```
+
+```output
+89 37889062373143906
+```
+
+`ways(80)` asks for smaller stairs again and again, the same ones many times over. Without `@cache` it would take our computer about sixty years. With it, every question is answered once. There’s more about that in the lesson on [caching](/learn/python/python-caching).
+
+## Where it goes wrong
+
+The wrapper doesn’t give anything back. If there’s no `return` in front of `function(…)`, every wrapped function suddenly gives `None`.
+
+It’s called at the wrong moment. What’s in `timed`, but outside the `wrapper`, runs **once**, when the file’s being read. What’s in the `wrapper` runs with every call.
+
+There are five of them on top of one another. The one closest to the function is applied first. If the order matters, write a note next to it.
+
+And nobody can see what’s happening any more. A decorator that quietly changes the arguments or swallows errors is a riddle for everybody else. It’s good for things that go **round** the work, and not for the work itself.
+
+Something before, something after, whatever happens. For a function that’s `@`. But often you only want it for three lines in the middle.
+
+## Your turn
+
+<Try>
+Write a decorator `shout` that turns the result of a function into capitals. What does `greet("Yuki")` give, if `greet` returns "hello Yuki"?
+
+<Answer>
+`def shout(f):`, in it `def wrapper(*a, **k): return f(*a, **k).upper()`, and then `return wrapper`. It gives **HELLO YUKI**.
+</Answer>
+</Try>
+
+<Try>
+What’s written, and when? `def loud(f): print("wrapping"); return f`, then `@loud`, `def a(): print("a")`, then `a()`, `a()`.
+
+<Answer>
+**wrapping**, then **a**, then **a**. “wrapping” comes once, when Python reads the `def`, and not with each call. This decorator gives back the same function, without changing it.
+</Answer>
+</Try>
+
+<Try>
+`@cache` is on a function `price(day)` that looks up today’s price on the internet. In the morning it’s right. In the evening it isn’t. What’s happened?
+
+<Answer>
+The answer from the morning has been **kept**, and it isn’t asked again. `@cache` is only for functions that always give the same for the same arguments. Here you’d need one that forgets after an hour.
+</Answer>
+</Try>

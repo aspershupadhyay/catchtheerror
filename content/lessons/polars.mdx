@@ -1,0 +1,200 @@
+export const meta = {
+  slug: "polars",
+  title: "Tables with Polars",
+  line: "Asking questions of a whole table at once, with a million rows or a hundred.",
+  picture: "A table of runs is sorted into heaps by lake. From each heap comes one row, with the number of runs and the average.",
+  words: ["data-frame", "column-expression", "group-by", "lazy-query"],
+  seo: "Polars tutorial: filter, group_by, join and lazy queries",
+  description: "The average time at each lake, from a million runs in 0.1 seconds. Learn select, filter, with_columns and group_by, and why lazy tables are so fast.",
+  question: "What is Polars and how is it different from pandas?",
+  answer:
+    "Polars is a fast library for tables in Python. You describe what you want with expressions, such as pl.col(\"seconds\").mean(), and it works on whole columns, using all cores. With scan_csv nothing is read until collect, so it only loads the columns and rows it needs. pandas is older, more common and works on one core.",
+  learn: [
+    "choose rows and columns, and work out new ones",
+    "sum up a table by groups",
+    "let Polars plan the work with a lazy query",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "bars", tone: "sage", title: "A million runs", kicker: "Python" },
+};
+
+**Polars** is a library for tables. You don’t go through the rows one by one. You say what should happen to a whole column, and it does that for all of them at once.
+
+“What’s the average at each lake?” With a loop you’d need a dictionary, two sums and a division at the end. In a spreadsheet you’d click for a while, and with a million rows it would give up. In Polars it’s one sentence.
+
+## Five words
+
+<Drawing name="verbs" />
+
+Here’s [december.csv](/lessons/december.csv), with seven runs. `uv add polars` fetches the library.
+
+```python mark=7-10
+import polars as pl
+
+runs = pl.read_csv("december.csv", try_parse_dates=True)
+
+fast = (
+    runs
+    .filter(pl.col("seconds") < 1700)
+    .with_columns((pl.col("seconds") / 60).round(1).alias("minutes"))
+    .select("name", "lake", "minutes")
+    .sort("minutes")
+)
+print(fast)
+```
+
+```output
+shape: (4, 3)
+┌──────┬────────────┬─────────┐
+│ name ┆ lake       ┆ minutes │
+│ ---  ┆ ---        ┆ ---     │
+│ str  ┆ str        ┆ f64     │
+╞══════╪════════════╪═════════╡
+│ Kofi ┆ Green Lake ┆ 24.8    │
+│ Emre ┆ Zürich     ┆ 26.1    │
+│ Emre ┆ Green Lake ┆ 26.8    │
+│ Yuki ┆ Green Lake ┆ 28.2    │
+└──────┴────────────┴─────────┘
+```
+
+A table like that is a <Term id="data-frame">data frame</Term>. Each column has a name and **one** kind of value. The numbers in a column lie side by side in memory, and that’s one reason why it’s so quick.
+
+Read it from the top down: take the runs, only those under 1,700, work out the minutes, these three columns, sort. Each step gives you a new table, and `runs` stays as it was.
+
+`pl.col("seconds")` is the heart of it. It’s an <Term id="column-expression">expression</Term>, a description: “the column seconds, divided by 60, rounded”. It only becomes numbers when a table’s there.
+
+## For each lake
+
+```python mark=6-9
+import polars as pl
+
+runs = pl.read_csv("december.csv", try_parse_dates=True)
+
+print(
+    runs.group_by("lake").agg(
+        pl.len().alias("runs"),
+        pl.col("seconds").mean().round(1).alias("average"),
+        pl.col("name").sort_by("seconds").first().alias("fastest"),
+    ).sort("average")
+)
+```
+
+```output
+shape: (2, 4)
+┌────────────┬──────┬─────────┬─────────┐
+│ lake       ┆ runs ┆ average ┆ fastest │
+│ ---        ┆ ---  ┆ ---     ┆ ---     │
+│ str        ┆ u32  ┆ f64     ┆ str     │
+╞════════════╪══════╪═════════╪═════════╡
+│ Green Lake ┆ 4    ┆ 1627.5  ┆ Kofi    │
+│ Zürich     ┆ 3    ┆ 1750.0  ┆ Emre    │
+└────────────┴──────┴─────────┴─────────┘
+```
+
+`group_by` makes heaps, as in the picture at the top. `agg` says what should be worked out for each heap. That’s a <Term id="group-by">group by</Term>, and it’s the question that’s asked most often of any table: sales for each month, mistakes for each version, average for each class.
+
+If you want to keep all the rows and only put something next to them, there’s `over`:
+
+```python mark=6-7
+import polars as pl
+
+runs = pl.read_csv("december.csv", try_parse_dates=True)
+print(
+    runs.with_columns(
+        behind=pl.col("seconds") - pl.col("seconds").min().over("day"),
+        before=pl.col("seconds").shift(1).over("name", order_by="day"),
+    )
+    .filter(pl.col("name") == "Yuki")
+    .select("day", "seconds", "behind", "before")
+)
+```
+
+```output
+shape: (3, 4)
+┌────────────┬─────────┬────────┬────────┐
+│ day        ┆ seconds ┆ behind ┆ before │
+│ ---        ┆ ---     ┆ ---    ┆ ---    │
+│ date       ┆ i64     ┆ i64    ┆ i64    │
+╞════════════╪═════════╪════════╪════════╡
+│ 2026-12-12 ┆ 1720    ┆ 110    ┆ null   │
+│ 2026-12-19 ┆ 1690    ┆ 125    ┆ 1720   │
+│ 2026-12-26 ┆ 1705    ┆ 215    ┆ 1690   │
+└────────────┴─────────┴────────┴────────┘
+```
+
+“How far behind the day’s fastest was she?” and “what was her time before?”, each in a line. In a loop you’d have to think about that for a while.
+
+## Make a plan first
+
+With `scan_csv` in the place of `read_csv`, nothing at all happens at first. You put your question together, and only `collect()` carries it out. That’s a <Term id="lazy-query">lazy query</Term>.
+
+<Drawing name="lazy" />
+
+By then Polars knows the **whole** question. It sees that you only want two columns, and doesn’t read the others. It sees that you only want Zürich, and throws the rest away while it’s reading. So make a habit of it: `scan_…` at the beginning, `collect()` at the end.
+
+```python run=no mark=2,5
+(
+    pl.scan_csv("all-runs.csv")
+    .group_by("lake")
+    .agg(pl.col("seconds").mean())
+    .collect()
+)
+```
+
+<Drawing name="speed" />
+
+If a file’s larger than your memory, `collect(engine="streaming")` works through it piece by piece.
+
+## Two tables together
+
+`runs.join(people, on="name", how="left")` puts the columns of a second table next to it, as in [SQL](/learn/python/sqlite). Count the rows before and after! If a name’s in `people` twice, each of its runs is there twice as well, and all the sums are wrong. `validate="m:1"` makes sure of it and stops if it isn’t so.
+
+## And pandas?
+
+pandas has been around since 2008, and it’s in nearly every book and every older program. The ideas are the same. It uses one core, and it reads everything at once. If your team works with it, use it. If you’re starting afresh, begin with Polars. `to_pandas()` and `pl.from_pandas()` go back and forth.
+
+And save large tables as **Parquet**, not as CSV: `write_parquet("runs.parquet")`. It’s smaller, reads much faster, and it knows that a day is a day.
+
+## Where it goes wrong
+
+A `for` loop over the rows. `iter_rows()` exists, and it’s nearly always the wrong way. Look for the expression. There’s one for nearly everything.
+
+`map_elements` with a function of your own. That calls Python for each row, and all the speed’s gone.
+
+The brackets are missing. `pl.col("a") > 5 & pl.col("b") < 3` means something else than you think. Each condition gets brackets of its own.
+
+An empty field has become a 0, or the other way round. Missing values are `null`, and they aren’t in the average. Decide what they mean before you fill them with something.
+
+And a column of numbers is text, because in row 48,211 it says “n/a”. Look at `runs.schema` right after reading.
+
+Ana’s got the best statistics of any club in the country. The others would like them too, and not as an e-mail with an attachment.
+
+## Your turn
+
+<Try>
+How do you get the number of different people from `runs`? And the best time of each person?
+
+<Answer>
+`runs["name"].n_unique()` is **4**. And `runs.group_by("name").agg(pl.col("seconds").min())`.
+</Answer>
+</Try>
+
+<Try>
+Work out the average of Green Lake by hand, from the four runs in `december.csv`. Does it agree with the table?
+
+<Answer>
+1720 + 1610 + 1690 + 1490 = 6510, and divided by 4 that’s **1627.5**. Yes, it does.
+</Answer>
+</Try>
+
+<Try>
+A table has 100,000 orders. After a `join` with the customers it has 104,000 rows. What’s happened, and why is that dangerous?
+
+<Answer>
+Some customers are **in there more than once**, so their orders have been doubled. All the sums are too high now, and nothing tells you. Find the double ones, `customers.filter(pl.col("id").is_duplicated())`, and join with `validate="m:1"`.
+</Answer>
+</Try>

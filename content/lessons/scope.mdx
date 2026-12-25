@@ -1,0 +1,196 @@
+export const meta = {
+  slug: "scope",
+  title: "Scope",
+  line: "The part of a program in which a name can be seen, one function or the whole file.",
+  picture: "A house with a window. From inside the function you can see out into the file, but from outside nobody can see in.",
+  words: ["local-variable", "global-variable", "shadowing"],
+  seo: "Python scope: local, global and nonlocal variables",
+  description: "A name made in a function is gone when it ends. Why that’s good, how a function sees names outside, and what UnboundLocalError is trying to say.",
+  question: "What is scope in Python?",
+  answer:
+    "Scope is where a name can be used. A name that’s tied inside a function is local: it exists only while the function runs. A function can read names from the file round it, but if it ties a name, that’s a new local one. Python looks in the function first, then outside, then in its built-in names.",
+  learn: [
+    "say which of two names with the same spelling is meant",
+    "explain an UnboundLocalError",
+    "get a value into and out of a function",
+  ],
+  template: "idea",
+  minutes: 5,
+  level: "Starter",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "rings", tone: "sage", title: "Who can see it?", kicker: "Python" },
+};
+
+**Scope** says where a name can be seen. A name that’s made inside a function belongs to that function, and outside nobody knows it.
+
+It sounds like a restriction, and it’s a great relief. You can call something `total` in one function without wondering whether there’s a `total` somewhere else in the program. Without that, nobody could write anything longer than a page.
+
+## Gone when it’s finished
+
+```python mark=2
+def report(times):
+    total = sum(times)
+    return total // len(times)
+
+print(report([1720, 1565, 1980]))
+try:
+    print(total)
+except NameError as problem:
+    print("NameError:", problem)
+```
+
+```output
+1755
+NameError: name 'total' is not defined
+```
+
+When `report` is called, it gets a workbench of its own. `times` and `total` lie on it. When it’s finished, the bench is cleared, and all that’s left is what it handed out with `return`. Names like that are <Term id="local-variable">local variables</Term>.
+
+If it’s called a second time, it gets a clean bench. So a function can’t remember anything from last time, and that’s good: with the same arguments, it does the same thing.
+
+## You can look out
+
+A function sees the names of the file it’s in:
+
+```python mark=4
+lake = "Green Lake"
+
+def greeting(name):
+    return f"Welcome to {lake}, {name}!"
+
+print(greeting("Yuki"))
+```
+
+```output
+Welcome to Green Lake, Yuki!
+```
+
+`lake` belongs to the file, and it’s a <Term id="global-variable">global variable</Term>. That’s fine for things that never change while the program’s running. They’re often written in capitals, `LAKE = "Green Lake"`, so that everybody can tell.
+
+For everything else, hand it over. A function that only works with what it’s given can be understood on its own, tested, and used somewhere else.
+
+## The same word twice
+
+```python mark=4
+top = 10
+
+def short_board():
+    top = 3
+    return top
+
+print(short_board(), top)
+```
+
+```output
+3 10
+```
+
+<Drawing name="two" />
+
+`top = 3` hasn’t changed the outer one. It’s made a **new** name inside, which covers the one outside while the function’s running. That’s <Term id="shadowing">shadowing</Term>. The rule: whoever ties a name inside a function makes a local one.
+
+## Where Python looks
+
+If you use a name, Python looks for it from the inside out.
+
+<Drawing name="search" />
+
+That’s also why you can cover something of Python’s own. If you call a list `list`, that’s allowed, and from then on `list(…)` doesn’t work in that place any more.
+
+## The error with the long name
+
+Ana would like to count who’s come. This program looks harmless enough:
+
+```python run=no
+count = 0
+
+def arrive():
+    count += 1
+
+arrive()
+```
+
+```output
+UnboundLocalError: cannot access local variable 'count' where it is not associated with a value
+```
+
+`count += 1` means `count = count + 1`, and that ties the name. So `count` is local, in the **whole** function. But then the right side asks for the value of a local name that hasn’t got one yet.
+
+There’s a word that switches the rule off, `global count`. You’ll seldom be glad of it, since then any function can turn the counter, and nobody knows who did. It’s better to hand the count in and out:
+
+```python mark=1-2,5
+def arrive(count):
+    return count + 1
+
+count = 0
+count = arrive(count)
+count = arrive(count)
+print(count)
+```
+
+```output
+2
+```
+
+In through the arguments, out through `return`. Then you can see at every line what’s happening.
+
+## A function inside a function
+
+You can also define one inside another. The inner one sees the names of the outer one, and it even keeps them when the outer one’s finished:
+
+```python mark=4
+def counter():
+    count = 0
+    def arrive():
+        nonlocal count
+        count += 1
+        return count
+    return arrive
+
+saturday = counter()
+sunday = counter()
+print(saturday(), saturday(), sunday())
+```
+
+```output
+1 2 1
+```
+
+`nonlocal` says: I mean the one in the function round me. Each call of `counter` makes a new `count`, so Saturday and Sunday don’t get in each other’s way. That’s called a closure. For a counter it’s a bit much, but in the lesson on [decorators](/learn/python/decorators) you’ll need just this.
+
+## Where it goes wrong
+
+`if` and `for` don’t have a bench of their own. A name that’s made in a loop is still there after it, with its last value. Only functions (and classes, and comprehensions) close the door.
+
+A list outside is changed from inside. `names.append("Yuki")` doesn’t tie a name, it changes a thing, and so no rule stops it. Whoever calls the function may be in for a surprise.
+
+And everything’s global. In a short script that’s all right. If ten functions share ten names, each of them can break every other one.
+
+You just saw something odd: `counter` handed back a **function**, as if it were a number or a list.
+
+## Your turn
+
+<Try>
+`x = 5`, then `def f(): x = 1`, then `f()`, then `print(x)`. What’s written?
+
+<Answer>
+**5**. The `x = 1` in the function makes a local name. It’s gone when `f` is finished, and the outer one was never touched.
+</Answer>
+</Try>
+
+<Try>
+`names = []`, then `def add(n): names.append(n)`, then `add("Yuki")`, then `print(names)`. Why does this change the outer list, when it didn’t work with `count += 1`?
+
+<Answer>
+It writes **['Yuki']**. `append` doesn’t tie the name `names` again. It only **uses** it, finds the outer list and changes that. `count += 1` ties the name, and so makes it local.
+</Answer>
+</Try>
+
+<Try>
+A colleague’s function begins with `global total, best, names`. What would you suggest?
+
+<Answer>
+Hand the three over as **arguments**, and give back what’s changed with `return total, best, names`. If they always go together, make an object out of them. Then anyone can see what the function needs and what it changes.
+</Answer>
+</Try>

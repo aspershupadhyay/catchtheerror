@@ -1,0 +1,165 @@
+export const meta = {
+  slug: "fastapi",
+  title: "A web API with FastAPI",
+  line: "Your functions behind web addresses, so that any other program can use them.",
+  picture: "Three addresses with a function behind each. A phone, a website and another program ask, and get JSON back.",
+  words: ["fastapi", "route", "request-body", "openapi", "validation"],
+  seo: "FastAPI tutorial: build a small, checked web API in Python",
+  description: "Put your functions on the web in thirty lines. Addresses, checked input, clear errors, documentation for free, tests without a server, and what’s still missing.",
+  question: "How do I build a web API in Python with FastAPI?",
+  answer:
+    "Write ordinary functions with type hints and put @app.get(\"/runs\") or @app.post(\"/runs\") above them. FastAPI turns the address and the body into arguments, checks them against your types, turns the result into JSON and writes the documentation. Start it with fastapi dev, and test it with TestClient, without a server.",
+  learn: [
+    "put a function behind a web address",
+    "refuse wrong input with a clear message",
+    "test the whole thing without starting a server",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "network", tone: "sky", title: "Ask me", kicker: "Python" },
+};
+
+**A web API** puts your functions behind web addresses. Then a phone, a website or a program in another language can use them, wherever it is.
+
+In the lesson on [calling an API](/learn/python/calling-an-api), you were the one who asked. Now you’re on the other side. The clubs of the country want to get their results from Ana’s program, and hand in their own. With <Term id="fastapi">FastAPI</Term> that’s thirty lines, and most of them you could have written already.
+
+## Functions with an address
+
+`uv add "fastapi[standard]"`, and then a file `service.py`:
+
+```python file=service.py mark=9-11,13,17,21,24
+from typing import Annotated
+
+from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field
+
+app = FastAPI(title="Saturday runs")
+runs: list["Run"] = []              # a database, one day
+
+class Run(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    seconds: int = Field(ge=600, le=7200)
+
+@app.get("/runs")
+def fastest(top: Annotated[int, Query(ge=1, le=100)] = 10) -> list[Run]:
+    return sorted(runs, key=lambda run: run.seconds)[:top]
+
+@app.get("/runs/{name}")
+def best(name: str) -> Run:
+    own = [run for run in runs if run.name == name]
+    if not own:
+        raise HTTPException(404, f"nobody called {name} has run")
+    return min(own, key=lambda run: run.seconds)
+
+@app.post("/runs", status_code=201)
+def add(run: Run) -> Run:
+    runs.append(run)
+    return run
+```
+
+An address with its function is called a <Term id="route">route</Term>. `@app.get("/runs")` is a [decorator](/learn/python/decorators): if somebody asks for `/runs`, this function answers. `GET` means show me, and `POST` means here’s something new.
+
+What’s in curly brackets in the address becomes an argument. `top` isn’t in the address, so it comes after the question mark: `/runs?top=3`. And `run: Run` is taken from the <Term id="request-body">body</Term>, the data that’s sent along.
+
+What the function gives back is turned into [JSON](/learn/python/json).
+
+```console
+$ uv run fastapi dev service.py
+```
+
+With that it’s running, on your own computer. Open `http://127.0.0.1:8000/docs`. There’s a page there with all the addresses, on which you can try them out, and you haven’t written a line of it. It comes from the <Term id="openapi">OpenAPI</Term> description that FastAPI makes out of your types.
+
+## Checked at the door
+
+The [type hints](/learn/python/type-hints) are more than a note here. FastAPI hands them to Pydantic, and that really does check every message.
+
+<Drawing name="door" />
+
+That’s <Term id="validation">validation</Term>. Whoever sends nonsense gets a 422, and a message that says which field it is and why. In your function you can rely on `seconds` being a whole number between 600 and 7,200.
+
+For everything that’s all right in itself and still doesn’t work, there’s `HTTPException`: 404 if somebody isn’t there, 403 if they’re not allowed.
+
+## Tested without a server
+
+```python
+from fastapi.testclient import TestClient
+from service import app
+
+client = TestClient(app)
+
+def ask(method, path, **more):
+    answer = client.request(method, path, **more)
+    print(method, path, "->", answer.status_code, answer.json())
+
+ask("POST", "/runs", json={"name": "Yuki", "seconds": 1720})
+ask("POST", "/runs", json={"name": "Emre", "seconds": 1565})
+ask("GET", "/runs?top=1")
+ask("GET", "/runs/Lin")
+bad = client.post("/runs", json={"name": "Kofi", "seconds": "fast"})
+print(bad.status_code, bad.json()["detail"][0]["msg"])
+```
+
+```output
+POST /runs -> 201 {'name': 'Yuki', 'seconds': 1720}
+POST /runs -> 201 {'name': 'Emre', 'seconds': 1565}
+GET /runs?top=1 -> 200 [{'name': 'Emre', 'seconds': 1565}]
+GET /runs/Lin -> 404 {'detail': 'nobody called Lin has run'}
+422 Input should be a valid integer, unable to parse string as an integer
+```
+
+`TestClient` behaves like a browser, and doesn’t need the internet, or even a running server. So a [test](/learn/python/testing-with-pytest) of the whole service takes milliseconds.
+
+## async, or not?
+
+You can write `def` or `async def`. If the function only waits for things that know `await`, take [`async def`](/learn/python/async-and-await). In all other cases an ordinary `def` is right: FastAPI then runs it in a thread of its own, and nobody else is held up. The bad one is `async def` with something slow in it that doesn’t know `await`. Then **everybody** waits.
+
+## From your desk to the world
+
+<Drawing name="server" />
+
+Between your code and the internet there’s a program that listens and passes questions on, `uvicorn`. `fastapi dev` starts it for you, and `fastapi run` does it the way it should be for real use.
+
+Several things are missing before strangers may use it. The list `runs` is empty after every restart, so it should be a [database](/learn/python/sqlite). Anybody can hand in anything, so you need to know **who’s asking**, with a key or a login. There should be a limit on how often. And it has to be put on a computer that’s always running, best of all [in a box](/learn/mlops/docker-containers). You’ll do most of that in the [last lesson](/learn/python/project-a-service).
+
+## Where it goes wrong
+
+`/runs/{name}` stands above `/runs/latest`. FastAPI takes the first one that fits, and so it looks for a runner by the name of “latest”. The special ones go first.
+
+You give away more than you meant to. If a `Person` also has a password in it, it’s in the answer. The type behind the arrow, `-> Run`, helps: whatever isn’t in it is left out.
+
+Each program keeps its own list. If uvicorn starts four workers, there are four lists called `runs`, and every visitor sees another one.
+
+You change what an address gives back, and somewhere a phone stops working that hasn’t been updated for a year. Adding a field is all right. If you take one away or rename it, make a new address: `/v2/runs`.
+
+And a traceback is sent to strangers. In the `dev` mode you want that, and on the internet you don’t.
+
+The service is running. And the small function `clock`, that you’ve copied into four projects by now? Others could use that one, too.
+
+## Your turn
+
+<Try>
+Which address and which word, GET, POST or DELETE? (a) all the runs at Zürich, (b) sign up a new runner, (c) take run number 17 out.
+
+<Answer>
+(a) `GET /runs?lake=Zürich`. (b) `POST /runners`, with the name in the body. (c) `DELETE /runs/17`.
+</Answer>
+</Try>
+
+<Try>
+What does the service answer to `/runs?top=500`, and why? You haven’t written an `if` for it.
+
+<Answer>
+A **422**. `Query(ge=1, le=100)` says that `top` must be between 1 and 100, and that’s checked before your function is called.
+</Answer>
+</Try>
+
+<Try>
+A colleague has an `async def report()` in which a big sum runs for four seconds. Meanwhile the whole website stands still. What are two ways of putting it right?
+
+<Answer>
+Write **`def`** in place of `async def`, and then it runs in a thread. Or, since it calculates and doesn’t wait, hand it to **another process**, or to a queue. For four seconds of calculating, that’s the better one.
+</Answer>
+</Try>

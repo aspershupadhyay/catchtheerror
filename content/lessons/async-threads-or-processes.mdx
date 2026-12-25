@@ -1,0 +1,130 @@
+export const meta = {
+  slug: "async-threads-or-processes",
+  title: "Async, threads, processes",
+  line: "A short way to find out which of the four your program needs, or whether it needs any.",
+  picture: "One question at the top: does it wait, or does it calculate? Waiting leads to async or threads, calculating to a library or processes.",
+  words: ["i-o-bound", "cpu-bound", "queue"],
+  seo: "asyncio vs threads vs multiprocessing: how to choose",
+  description: "Does your program wait or calculate? That one question decides. A small guide with the costs of each, and with the answer that’s right most of the time.",
+  question: "Should I use asyncio, threading or multiprocessing in Python?",
+  answer:
+    "If the program mostly waits, use asyncio for hundreds of connections, or threads for a few and for libraries without async. If it mostly calculates, first use a library such as Polars or NumPy, and then processes, interpreters or free-threaded Python. If it’s fast enough already, use none of them.",
+  learn: [
+    "find out whether a program waits or calculates",
+    "choose one of the four, and say why",
+    "combine two of them where it makes sense",
+  ],
+  template: "idea",
+  minutes: 5,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "branch", tone: "butter", title: "Which one?", kicker: "Python" },
+};
+
+**Async, threads, interpreters and processes** all promise that several things go on at once. Which one’s right hardly depends on taste. It depends on what your program is doing while you wait for it.
+
+You’ve met all four in this part. The good news is that there’s one question that nearly always decides, and that quite often the answer is: none of them.
+
+## Does it wait, or does it calculate?
+
+<Drawing name="look" />
+
+A program that gets twenty web pages is **waiting**. The processor is bored. People call that <Term id="i-o-bound">I/O-bound</Term>. A program that counts prime numbers is **calculating**, and it’s <Term id="cpu-bound">CPU-bound</Term>.
+
+You can see which it is in your computer’s system monitor: is a core at 100%? Or measure it, with two watches. One shows the time on the wall, and the other only runs while the processor’s working for you:
+
+```python mark=4,6-7
+import time
+
+def share_of_work(job):
+    wall, work = time.perf_counter(), time.process_time()
+    job()
+    return ((time.process_time() - work)
+            / (time.perf_counter() - wall))
+
+print(f"waiting:     {share_of_work(lambda: time.sleep(0.3)):4.0%}")
+busy = share_of_work(lambda: sum(n * n for n in range(5_000_000)))
+print("calculating:", "nearly all" if busy > 0.7 else "a part")
+```
+
+```output
+waiting:       0%
+calculating: nearly all
+```
+
+## If it waits
+
+With a **handful** of things, take threads. `ThreadPoolExecutor` fits round any code that you’ve got, and the old lock doesn’t matter, because whoever’s waiting gives back the key.
+
+With **hundreds** or thousands, take [`async`](/learn/python/async-and-await). A waiting task takes a few kilobytes. In return, every library that you use for waiting has to know `await`. For a server that talks to many people at once, it’s the usual choice.
+
+## If it calculates
+
+**First** look for less work. A better way often brings a factor of a hundred, and four cores never bring more than four. How to find it is what the [next part](/learn/python/profiling) is about.
+
+**Then** let a library do it. Polars, NumPy and the like are written in fast languages, and use all the cores by themselves.
+
+**Only then** share it out: interpreters, processes, or [Python without the lock](/learn/python/threads-without-the-lock).
+
+<Drawing name="table" />
+
+## Two together
+
+A server often waits, and now and then it has to calculate. Then you combine them: `async` for the many connections, and a pool for the hard work.
+
+```python run=no mark=5-6
+from concurrent.futures import ProcessPoolExecutor
+
+async def upload(photo_path, pool):
+    loop = asyncio.get_running_loop()
+    small = await loop.run_in_executor(
+        pool, shrink, photo_path)      # another core does it
+    await save(small)                  # that's waiting again
+```
+
+If it takes longer than a few seconds, don’t keep anybody waiting for it at all. Put it in a <Term id="queue">queue</Term>, say “it’s on its way”, and let another program work through the line. You’ll do that in the [last project](/learn/python/project-a-service).
+
+## None of them
+
+A script that runs at night and takes four minutes may take four minutes. Everything in this part makes a program harder to read, harder to test, and gives it new ways of breaking.
+
+So ask first who’s waiting. If the answer is “nobody”, leave it as it is.
+
+## Where it goes wrong
+
+The choice came before the measuring. “It’s slow, so we need threads.” Then it turns out that it’s opening the same file 5,000 times.
+
+They’re mixed without a plan. A blocking call in `async`, a task group in a thread, a pool in a pool: it can be done, and nobody understands it any more. One kind for each job, and a clear border between them.
+
+Too many at once. The website that you’re asking has limits, and so have the disk and the database. If you ask ten times as fast, it may answer ten times as slowly, or not at all.
+
+And only the best case was tried. What happens if one of a hundred fails, or never answers? Decide that **before** you start, with a timeout, a number of tries and a place where the failures are written down.
+
+If it’s the calculating that takes so long, you should know in which line. It’s hardly ever the one you’d think.
+
+## Your turn
+
+<Try>
+What would you take? (a) check 5,000 links on a website, (b) work out the average for 200 million rows, (c) send 8 e-mails, (d) a search in chess, written in pure Python.
+
+<Answer>
+(a) **async**, with a limit. (b) a **library** like Polars. (c) **threads**, or simply one after another. (d) **processes** or Python without the lock, after you’ve improved the search itself.
+</Answer>
+</Try>
+
+<Try>
+A program runs for 60 seconds, and during that time the processor works for 2. What’s the best you can get if you wait for everything at the same time? And if you make the calculating ten times as fast?
+
+<Answer>
+58 seconds are waiting. All at once, and it’s perhaps **a few seconds**, as long as the slowest answer. A faster calculation saves 1.8 seconds: **58.2**.
+</Answer>
+</Try>
+
+<Try>
+A web server gets a request to work out a report, which takes 30 seconds of calculating. What’s wrong with doing it in the `async def` that answers the request? What’s wrong with `await loop.run_in_executor(…)`?
+
+<Answer>
+In the function itself it would **hold up everybody** for 30 seconds. With the executor the others can go on, but this person looks at an empty page for half a minute, and if the connection breaks, it’s all been for nothing. Put it in a **queue**, answer at once, and show the report when it’s ready.
+</Answer>
+</Try>

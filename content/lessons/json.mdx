@@ -1,0 +1,169 @@
+export const meta = {
+  slug: "json",
+  title: "JSON",
+  line: "Lists and dictionaries as text, in a form that every programming language can read.",
+  picture: "A dictionary with a name, a time and a list of phone numbers becomes a line of text, and somebody else’s program turns it back.",
+  words: ["round-trip", "serialization", "json"],
+  seo: "JSON in Python: load, dump, and what doesn’t survive",
+  description: "Turn a dictionary into text and back with json.dumps and json.loads. What comes back changed, how to save dates, and how to check what others send you.",
+  question: "How do you read and write JSON in Python?",
+  answer:
+    "Use the json module. json.dumps(data) turns dictionaries, lists, text, numbers, True, False and None into a text, and json.loads(text) turns it back. dump and load do the same with an open file. Tuples come back as lists and keys as text, and dates or sets have to be turned into text or lists first.",
+  learn: [
+    "turn data into text and back",
+    "say what comes back changed",
+    "check data that somebody else has sent",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Starter",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "exchange", tone: "sky", title: "There and back", kicker: "Python" },
+};
+
+**JSON** is a way of writing lists and dictionaries as text. A program in Python can read it, and so can one in any other language.
+
+When your phone asks for the weather, the answer is JSON. When one program sends another an order, it’s JSON too. It’s the common language of the internet, and because it looks nearly like Python, you can read most of it already.
+
+## There and back
+
+```python mark=7,9
+import json
+
+run = {"name": "Yuki", "seconds": 1720, "member": True,
+       "phones": [{"number": "079 123", "whose": "hers"},
+                  {"number": "079 765", "whose": "her mother's"}]}
+
+text = json.dumps(run)
+print(text[:48], "...")
+again = json.loads(text)
+print(again["phones"][1]["whose"], again == run)
+```
+
+```output
+{"name": "Yuki", "seconds": 1720, "member": true ...
+her mother's True
+```
+
+`dumps` turns the data into a text, and `loads` turns it back. The s stands for string. If everything’s the same as before, people speak of a <Term id="round-trip">round trip</Term>. Turning data into text is called <Term id="serialization">serialization</Term>.
+
+A [CSV file](/learn/python/csv-files) is flat. Here there can be a list in a dictionary in a list, as deep as you like:
+
+<Drawing name="nested" />
+
+## Into a file
+
+```python mark=6
+import json
+from pathlib import Path
+
+runs = [{"name": "João", "seconds": 1720}, {"name": "Emre"}]
+file = Path("runs.json")
+file.write_text(json.dumps(runs, indent=2, ensure_ascii=False))
+print(file.read_text()[:62])
+print(len(json.loads(file.read_text())), "runs")
+```
+
+```output
+[
+  {
+    "name": "João",
+    "seconds": 1720
+  },
+  {
+    "na
+2 runs
+```
+
+`indent=2` puts line breaks and spaces in, so that people can read it. `ensure_ascii=False` leaves João as João. Without it there’d be `Jo\u00e3o`, which is the same, but nobody wants to look at it.
+
+## What comes back changed
+
+<Term id="json">JSON</Term> knows only a few kinds of thing: text, numbers, true and false, nothing, lists, and dictionaries with text as keys. Whatever doesn’t fit gets changed or refused.
+
+<Drawing name="back" />
+
+The one with the keys bites most often. You save `{5: "km"}`, load it again, and `data[5]` is a KeyError, because now it’s called `"5"`.
+
+Dates aren’t in it either. Write them as text, year first, and turn them back when you load:
+
+```python mark=5,7
+import json
+from datetime import date
+
+text = json.dumps({"day": date(2026, 12, 19), "names": {"Yuki"}},
+                  default=lambda x: sorted(x) if isinstance(x, set) else str(x))
+print(text)
+print(date.fromisoformat(json.loads(text)["day"]).year)
+```
+
+```output
+{"day": "2026-12-19", "names": ["Yuki"]}
+2026
+```
+
+`default` is a function that `dumps` asks whenever it doesn’t know what to do with something.
+
+## Don’t believe it
+
+JSON that you’ve written yourself is as you expect it. JSON from somewhere else is a claim. Perhaps there’s a field missing, or the time is `"1720"` in quotation marks. Check it at the door, and not in ten places further inside.
+
+```python mark=5-6
+import json
+
+def read_run(text):
+    try:
+        data = json.loads(text)
+        return {"name": str(data["name"]), "seconds": int(data["seconds"])}
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as why:
+        return f"can't use this: {type(why).__name__}: {why}"
+
+print(read_run('{"name": "Yuki", "seconds": "1720"}'))
+print(read_run('{"name": "Yuki"}'))
+print(read_run("{'name': 'Yuki'}"))
+```
+
+```output
+{'name': 'Yuki', 'seconds': 1720}
+can't use this: KeyError: 'seconds'
+can't use this: JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+```
+
+The last one looks like Python, but JSON only accepts double quotation marks. If there’s more to check, a library such as [Pydantic](/learn/ai-engineering/structured-output) does it for you: you describe how it should look, and it tells you what’s wrong.
+
+## Where it goes wrong
+
+A comma after the last item. Python allows that, and JSON doesn’t. Notes with `#` aren’t allowed either.
+
+The file’s several gigabytes. `load` needs all of it in memory at once. Then people write one JSON object to a line, which is called JSON Lines, and read [line by line](/learn/python/files-and-paths). It’s also easy to add something at the end.
+
+And big numbers lose digits on the way. A number with 18 digits is exact in Python. JavaScript only keeps about 16. That’s why long numbers for orders or posts are often sent as text.
+
+“The 19th of December” was just a text in there. But how many days is it until the next Saturday?
+
+## Your turn
+
+<Try>
+What’s in `json.loads('[1, null, true, "3"]')`?
+
+<Answer>
+**[1, None, True, '3']**. null becomes None and true becomes True. The "3" stays a text, since it’s in quotation marks.
+</Answer>
+</Try>
+
+<Try>
+`data = json.loads(text)` gives you `{"weather": [{"day": "Sat", "rain": 20}, {"day": "Sun", "rain": 80}]}`. How do you get the 80? And a list of all the days without much rain, under 50?
+
+<Answer>
+`data["weather"][1]["rain"]`. And `[d["day"] for d in data["weather"] if d["rain"] < 50]` gives **["Sat"]**.
+</Answer>
+</Try>
+
+<Try>
+Somebody saves `{(47, 8): "Green Lake"}` with `json.dumps` and gets `TypeError: keys must be str, int, float, bool or None, not tuple`. What could they do?
+
+<Answer>
+Make a text out of the key, such as `"47,8"`, and take it apart again after loading. Or turn it round, into a list of dictionaries: `[{"north": 47, "east": 8, "name": "Green Lake"}]`. The second one is easier to read for everybody else.
+</Answer>
+</Try>

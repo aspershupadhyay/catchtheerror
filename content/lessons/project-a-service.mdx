@@ -1,0 +1,212 @@
+export const meta = {
+  slug: "project-a-service",
+  title: "Project: a running service",
+  line: "From a function to something strangers can rely on, with keys, limits, tests and a container.",
+  picture: "A run comes in and passes four gates: the key, the limit, the check and the database. Only then is it stored.",
+  words: ["rate-limit", "dependency-injection", "idempotent", "health-check"],
+  seo: "Python project: a production FastAPI service, step by step",
+  description: "Turn the club’s program into a service: keys, a limit, checked input, SQLite, seven tests, and a container that keeps its data. All of it built and run.",
+  question: "What does a FastAPI service need before real users can rely on it?",
+  answer:
+    "It needs to know who’s asking (a key or login), a limit on how often, checked input, a database that outlives a restart, and writes that do no harm if they come twice. Add tests for the refusals, a health address, logs, and a container that doesn’t run as root. Then try a restart, a backup and an update.",
+  learn: [
+    "build the gates that every request has to pass",
+    "make a write safe to repeat",
+    "put a service in a container and restart it without losing anything",
+  ],
+  template: "build",
+  minutes: 9,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  short: "Project: a service",
+  cover: { art: "route", tone: "sky", title: "For strangers", kicker: "Project" },
+};
+
+**A running service** is a program that somebody else relies on while you’re asleep. The functions are the smaller part of it. The larger part is everything that can go wrong with strangers, and that’s what we’re going to build now.
+
+Five clubs would like to send in their runs, and everybody should be able to see one board for all of them. The finished files are here: [service.py](/lessons/service.py) with 80 lines, and [test_service.py](/lessons/test_service.py). It builds on what you know about [FastAPI](/learn/python/fastapi) and [SQLite](/learn/python/sqlite).
+
+## What strangers do
+
+Before the first line, a list. Somebody without a key tries to write. A program with a mistake in it asks a thousand times a second. A phone in a tunnel sends the same run twice. A name is 5,000 letters long. The computer restarts in the middle of the night.
+
+For each of them there’ll be one piece of code, and one [test](/learn/python/testing-with-pytest).
+
+## Who are you?
+
+```python run=no mark=2,4
+def club(x_key: Annotated[str, Header()] = "") -> str:
+    digest = hashlib.sha256(x_key.encode()).hexdigest()
+    found = [name for name, known in KEYS.items()
+             if hmac.compare_digest(digest, known)]
+    if not found:
+        raise HTTPException(401, "this key isn't known")
+    [name] = found
+```
+
+Each club has a key. We don’t keep the key, only its [fingerprint](/learn/python/files-and-paths), so whoever gets to see our settings still can’t write anything. `compare_digest` takes the same time for every wrong key. With an ordinary `==`, somebody patient could work out from the time how many letters are right.
+
+The fingerprints come from the environment, `RUNS_KEYS`, and never from the code.
+
+## How often?
+
+```python run=no mark=4
+    times, now = asked[name], time.monotonic()
+    while times and now - times[0] > WINDOW:
+        times.popleft()
+    if len(times) >= LIMIT:
+        raise HTTPException(429, "too many questions, try again in a minute",
+                            {"Retry-After": str(int(WINDOW))})
+    times.append(now)
+    return name
+```
+
+This is a <Term id="rate-limit">rate limit</Term>. For each club there’s a list of when it asked. Whatever’s older than a minute is taken off at the front. If there are still sixty, it’s a 429, and `Retry-After` tells a well-behaved program how long it should [wait](/learn/python/calling-an-api).
+
+## Into the database
+
+```python run=no mark=2-3,9
+def database():
+    db = sqlite3.connect(FILE, timeout=5, check_same_thread=False)
+    db.execute("pragma journal_mode = wal")
+    db.execute("""create table if not exists run (
+        club text, day text, name text, seconds integer,
+        primary key (club, day, name)) without rowid""")
+    try:
+        yield db
+    finally:
+        db.close()
+```
+
+Every question gets its own connection, and it’s closed afterwards whatever happens. The functions simply say that they’d like one, `db: Db`, and FastAPI brings it. That’s called <Term id="dependency-injection">dependency injection</Term>. It has a long name, and it’s only an argument that somebody else fills in.
+
+```python run=no mark=8,10-11
+class Run(BaseModel):
+    day: date
+    name: str = Field(min_length=1, max_length=60)
+    seconds: int = Field(ge=600, le=7200)
+
+
+@app.put("/runs", status_code=204)
+def put_run(run: Run, club: Club, db: Db) -> None:
+    with db:
+        db.execute("insert or replace into run values (?, ?, ?, ?)",
+                   [club, run.day.isoformat(), run.name, run.seconds])
+    log.info("run stored", extra={"club": club, "day": str(run.day)})
+
+
+@app.get("/board")
+def board(db: Db, top: Annotated[int, Query(ge=1, le=100)] = 10):
+    rows = db.execute("""select name, club, min(seconds) from run
+        group by club, name order by 3, 1 limit ?""", [top])
+    return [{"name": n, "club": c, "seconds": s} for n, c, s in rows]
+```
+
+Look at `PUT` and `insert or replace`. The same run, sent twice, is there once. An operation like that is <Term id="idempotent">idempotent</Term>, and it saves you a whole class of mistakes: whoever gets no answer can simply send it again.
+
+<Drawing name="twice" />
+
+And `club` comes from the key, not from the message. Otherwise one club could enter runs for another.
+
+## The tests are about refusing
+
+```python run=no mark=2
+def test_without_a_key_nothing_gets_in(client):
+    assert client.put("/runs", json=RUN).status_code == 401
+    assert client.get("/health").json() == {"runs": 0}
+```
+
+```python run=no mark=9
+@pytest.mark.parametrize("wrong", [
+    {"seconds": 5}, {"name": ""}, {"day": "19.12.2026"}])
+def test_nonsense_is_refused(client, wrong):
+    answer = client.put("/runs", json=RUN | wrong, headers=KEY)
+    assert answer.status_code == 422
+
+
+def test_too_many_questions(client):
+    codes = [client.put("/runs", json=RUN, headers=KEY).status_code
+             for _ in range(61)]
+    assert codes[59:] == [204, 429]
+```
+
+Most people test that it works. For strangers it’s more important that it **refuses** when it should. All seven tests together take a second.
+
+## Into a container
+
+On your computer it runs. So that it runs on any other in just the same way, it goes [into a container](/learn/mlops/docker-containers), with its own Python and exactly the libraries in your `uv.lock`:
+
+```dockerfile
+FROM ghcr.io/astral-sh/uv:python3.15-trixie-slim
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev
+COPY service.py ./
+RUN useradd --create-home app && mkdir /data && chown app /data
+USER app
+ENV RUNS_DB=/data/runs.db PATH="/app/.venv/bin:$PATH"
+EXPOSE 8000
+CMD ["uvicorn", "service:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+`uv sync --locked` installs what’s in the lock file, or stops if it doesn’t fit. The code comes **after** the libraries, so that a change in it takes seconds and not minutes. And `USER app`: if somebody does get in, at least they aren’t the boss.
+
+```console
+$ docker build -t runs .
+$ docker run -d -p 8000:8000 -v runs-data:/data -e RUNS_KEYS="green=$HASH" runs
+```
+
+<Drawing name="container" />
+
+`-v runs-data:/data` puts the database **outside**. We tried it: stored a run, threw the container away, started a new one, and the run was still there. Leave that out, and everything’s gone with the first update.
+
+## Does it hold up?
+
+We sent it a thousand questions for the board, ten at a time. It answered **557 a second**, and needed 49 megabytes of memory. For five clubs that’s far more than enough, on the smallest computer you can rent.
+
+`/health` is a <Term id="health-check">health check</Term>. Something from outside asks it every minute, and writes to you if there’s no answer. And the [log](/learn/python/logging) says which club stored something when, but not who ran how fast. That’s nobody’s business in a log.
+
+## Before the first stranger
+
+In front of the container there’s a program that does HTTPS, such as Caddy. Set up a backup, every night, `sqlite3 runs.db ".backup copy.db"`. Then **bring one back**, once, before you need it. A backup that nobody has ever tried is only a hope.
+
+And try an update while somebody’s using it.
+
+## Where it goes wrong
+
+There are two of them now. The limit is counted in memory, so with two containers everybody may ask twice as often. And two containers can’t share an SQLite file over a network. Only then is it time to change to PostgreSQL and Redis.
+
+A traceback was shown to a stranger, with paths and names in it. The answer says “something went wrong” and a number, and the rest is in your log.
+
+A key’s been lost, and there’s no way to change it. Allow **two** for each club, and then the old one can stay for a week while they switch over.
+
+And it was built for a million visitors, before the first one came. Eighty lines that run are worth more than a plan for a thousand.
+
+That’s the end of the course. You began with `print("hello")`, and now there’s something running that you’ve built, tested and packed yourself. What you need next depends on where you’re going: [machine learning](/learn/machine-learning), [AI engineering](/learn/ai-engineering), or simply the next thing that annoys you and that you’d like to do away with.
+
+## Your turn
+
+<Try>
+Add `DELETE /runs`, so that a club can take out one of its own runs. What has to be in the `where`, so that nobody deletes somebody else’s?
+
+<Answer>
+`delete from run where club = ? and day = ? and name = ?`, with the club **from the key**. Deleting twice does no harm, so it’s idempotent, too. And a test: a second club tries it, and the run’s still there.
+</Answer>
+</Try>
+
+<Try>
+A club asks 60 times in the first second of a minute, and then again 60 times in the first second after it’s allowed. How many were that in just over a minute? Is that a problem?
+
+<Answer>
+**120**. The limit holds for any 60 seconds in a row, and nobody gets past it. But 60 at once can be a lot. If that hurts, add a second limit for each second.
+</Answer>
+</Try>
+
+<Try>
+At night the service is restarted, and at that moment a phone is sending a run. It gets no answer. What happens to the run, in the worst case?
+
+<Answer>
+Either it’s been stored or it hasn’t, and never half of it, because of `with db:`. The phone doesn’t know which, and sends it **again**. As it’s a `PUT`, both ways end the same.
+</Answer>
+</Try>
