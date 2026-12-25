@@ -14,6 +14,14 @@ export async function openPdf(id: string): Promise<Pdf> {
   return { doc, lib };
 }
 
+/** each page's number, for the ruler and the dock, which go by headings; heard and not seen */
+function heading(n: number) {
+  const h = document.createElement("h2");
+  h.className = "sr-only";
+  h.textContent = `Page ${n}`;
+  return h;
+}
+
 /**
  * The pages of a PDF, one under another. Each is drawn when it comes near the screen, with its words laid over the picture so they can be
  * selected. `onLaid` hears that every page has its place, so the reader can go back to where they were; `onPage` hears about a page's words
@@ -55,7 +63,7 @@ export default function PdfPages({ pdf, onLaid, onPage }: { pdf: Pdf; onLaid: ()
       const words = document.createElement("div");
       words.className = "textLayer";
       words.dataset.page = String(n);
-      box.replaceChildren(canvas, words);
+      box.replaceChildren(heading(n), canvas, words);
       wide.set(box, asMade);
       sized.observe(box);
       await page.render({ canvas, viewport, transform: [dots, 0, 0, dots, 0, 0] }).promise;
@@ -79,6 +87,7 @@ export default function PdfPages({ pdf, onLaid, onPage }: { pdf: Pdf; onLaid: ()
         box.id = `p-page-${i + 1}`;
         box.dataset.page = String(i + 1);
         box.style.aspectRatio = `${width} / ${height}`;
+        box.append(heading(i + 1));
         return box;
       });
       el.replaceChildren(...boxes);

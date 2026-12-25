@@ -5,9 +5,10 @@ import art from "@/content/papers/art.json";
 import { checkDrawing } from "@/lib/drawings/check";
 import { explained, folder } from "@/lib/explained";
 import { context, place } from "@/lib/paper-marks";
+import { isName, namesIn, titled } from "@/lib/paper-shape";
 import { sheet, subjectArt, wrap } from "@/lib/paper-sheet";
-import { notesFile } from "@/lib/paper-store";
-import { arxivId, FEED, SHELF } from "@/lib/papers";
+import { keptHref, notesFile } from "@/lib/paper-store";
+import { arxivId, FEED, fieldOf, FIELDS, known, SHELF } from "@/lib/papers";
 import { markdown } from "@/scripts/explained.mjs";
 import { entries, entry, plain, start } from "@/scripts/papers.mjs";
 
@@ -82,7 +83,7 @@ describe("the list of new papers", () => {
   test("what arXiv answers is read into cards", () => {
     const xml = `<feed><entry><id>http://arxiv.org/abs/2612.00001v2</id><title>A &amp; B:\n  two</title><published>2026-12-20T01:00:00Z</published><summary> Short. </summary><author><name>Ada L</name></author><author><name>Bo C</name></author><arxiv:primary_category term="cs.RO"/></entry></feed>`;
     const [a] = entries(xml);
-    expect(entry(a, { upvotes: 7, organization: { fullname: "Lab" } })).toEqual({ id: "2612.00001", title: "A & B: two", by: "Ada L et al.", date: "2026-12-20", topic: "Robots", org: "Lab", votes: 7, abstract: "Short." });
+    expect(entry(a, { upvotes: 7, organization: { fullname: "Lab" } })).toEqual({ id: "2612.00001", title: "A & B: two", by: "Ada L et al.", date: "2026-12-20", topic: "Robots", org: "Lab", votes: 7, abstract: "Short.", authors: ["Ada L", "Bo C"] });
     expect(start("aaaa bbbb cccc", 9)).toBe("aaaa bbbb …");
   });
 
@@ -109,5 +110,27 @@ describe("the daily paper", () => {
     // written by scripts/explained.mjs: run it again after changing paper.json
     expect(readFileSync(join(DAILY, name, "README.md"), "utf8")).toBe(markdown(p));
     expect(existsSync(join(DAILY, name, "explained.pdf"))).toBe(true);
+  });
+});
+
+describe("setting a paper out", () => {
+  test("names come off a title page, and where somebody works doesn't", () => {
+    expect(namesIn(["Ada Lovelace1, Alan M. Turing2*", "Grace Hopper and Guido van Rossum, Stanford University, Not Counted After"])).toEqual(["Ada Lovelace", "Alan M. Turing", "Grace Hopper", "Guido van Rossum"]);
+    for (const s of ["UC Berkeley", "Google DeepMind", "Equal Contribution", "Project Page", "Abstract"]) expect(isName(s), s).toBe(false);
+  });
+
+  test("a title loses LaTeX's commands, and is said once", () => {
+    expect(titled("\\Large A Long Title About Robots A Long Title About Robots")).toBe("A Long Title About Robots");
+  });
+
+  test("every paper has a field, and the listed ones carry their authors", () => {
+    expect([fieldOf("cs.CL"), fieldOf("stat.ML"), fieldOf("math.CO")]).toEqual(["Language", "Learning", "Other"]);
+    const all = Object.values(known());
+    for (const p of all) expect(FIELDS as readonly string[]).toContain(p.topic);
+    expect(all.filter((p) => !p.authors?.length)).toEqual([]);
+  });
+
+  test("a note on an explained paper leads back to the explanation", () => {
+    expect([keptHref("daily/looped-transformers"), keptHref("1706.03762")]).toEqual(["/papers/daily/looped-transformers", "/papers/read?id=1706.03762"]);
   });
 });

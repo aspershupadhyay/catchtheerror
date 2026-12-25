@@ -177,21 +177,32 @@ drawings in Excalifont.
 
 ## Papers
 
-- **Two lists, one menu item.** `/papers` is research papers; `/papers/daily` is one paper a day, explained by us.
+- **Two lists, one menu item.** `/papers` is research papers, the new ones grouped by field; `/papers/daily` is one paper a day,
+  explained by us.
 - **A card** (`components/papers/PaperCard.tsx`) is made like the card that comes up over a contents list: the year or day at the top
   with a save button, the paper's own first sheet, its name, and who wrote it and where from. The sheet (`lib/paper-sheet.ts`) is drawn,
   not a screenshot: the title, one drawing and the first lines of the summary. A paper on the shelf brings its own drawing
   (`content/papers/shelf.json`); a new one gets the drawing for what it's about (`content/papers/art.json`).
 - **Where papers come from.** `scripts/papers.mjs` asks Hugging Face which papers were talked about and arXiv for their titles and
   summaries, and writes `content/papers/feed.json`. The deploy runs it once a day; if either doesn't answer, the list stays as it was.
-- **The reader** (`/papers/read?id=…`) shows any arXiv paper on our page. arXiv's web version is rebuilt element by element from a list
-  of what's allowed (`lib/paper-html.ts`), so nothing in it can run; a paper without one is shown from its PDF (`PdfPages.tsx`). The
-  reader's browser fetches it from arXiv directly: we don't keep a copy of anybody's paper.
-- **The notebook** is the reader's own: marks, notes, saves and the place they'd got to stay in `localStorage` (`lib/paper-store.ts`).
-  `/privacy` says so.
+- **The reader** (`/papers/read?id=…`) shows any arXiv paper on our page, in the lesson page's own frame and type: the other papers of
+  its field on the left, the ruler on the right, reading mode, the settings, and pictures that open. The paper is made safe element by
+  element from a list of what's allowed (`lib/paper-html.ts`), then set out again the way a lesson is (`lib/paper-shape.ts`): one run of
+  headings, paragraphs, figures, tables and lists. Names become one short line, the title page as printed waits behind a fold, and
+  acknowledgements, footnotes, references and appendices close up. A reader can put citations, footnotes, references and the appendix away, and
+  that's remembered. Links are blue, and a link inside the paper says where it goes before it's pressed, with a way back after. A paper
+  without a web version is shown from its PDF (`PdfPages.tsx`).
+- **Every paper is laid out differently.** A fix goes in `paper-shape.ts` as a rule about a kind of thing, never about one paper.
+  Check it on many papers at once, at phone and desktop widths, looking for anything wider than the page or squeezed to a letter a line.
+- **We keep no copy of anybody's paper.** The reader's browser fetches it from arXiv, the authors and a link to the original stay at
+  the top, and its licence is named at the end. A paper once fetched is kept in that browser (`lib/paper-cache.ts`), so it opens at once
+  the next time.
+- **The notebook** (`components/reader/Notes.tsx`) is the reader's own: select words, mark them in one of four colours, write beside a
+  mark, take the lot away as a file. It all stays in `localStorage` (`lib/paper-store.ts`), and `/privacy` says so.
 - **A daily paper** is a folder, `content/papers/daily/<date>-<slug>/`, with `paper.json` (the words, drawings and sources). Add it to
   `lib/explained.ts`, then `npm run build && node scripts/explained.mjs && npm run build`: that writes the folder's `README.md` and
-  `explained.pdf`, which are what **Download PDF** and **GitHub** give. It's the one place the site lists sources.
+  `explained.pdf`, which are what **Download PDF** and **GitHub** give. It's the one place the site lists sources. It's read on the same
+  lesson frame as a paper (`components/papers/DailyReader.tsx`), with the same notebook.
 
 ## The lesson page
 

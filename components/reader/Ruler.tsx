@@ -2,6 +2,9 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
+/** the headings that are showing: one inside a closed fold has no place on the page */
+export const headings = (a: HTMLElement | null, which = "h2") => [...(a?.querySelectorAll<HTMLElement>(which) ?? [])].filter((h) => !h.closest("details:not([open]) > :not(summary)") && h.getClientRects().length);
+
 // The ruler down the right edge: a tick every 10px, longer ticks where the lesson's sections start, a red marker that
 // snaps from tick to tick as you read, with how far you are beside it. Point at it and the section names come in beside their ticks,
 // from the top one down; leave, and they go from the bottom one up. Clicking a tick or a name glides there.
@@ -41,7 +44,7 @@ const Ruler = forwardRef<RulerHandle, { article: () => HTMLElement | null; away:
     if (!h || !a) return;
     const ticks = Math.floor(h / GAP);
     const max = room();
-    const list = [...a.querySelectorAll<HTMLElement>("h2,h3")].map((e, order) => {
+    const list = headings(a, "h2,h3").map((e, order) => {
       const y = Math.min(max, e.getBoundingClientRect().top + scrollY - 72);
       return { tag: e.tagName.toLowerCase() as Head["tag"], text: e.textContent ?? "", y, order, i: Math.round((y / max) * ticks) };
     });
@@ -83,7 +86,7 @@ const Ruler = forwardRef<RulerHandle, { article: () => HTMLElement | null; away:
   const here = Math.max(-1, ...[...heads].filter(([i, h]) => h.tag === "h2" && i <= at).map(([i]) => i));
   const names = [...heads.values()].filter((h) => !h.quiet).length;
   return (
-    <aside ref={box} className={`rd-ruler${away ? " away" : ""}`} aria-label="Position in lesson">
+    <aside ref={box} className={`rd-ruler${away ? " away" : ""}`} aria-label="Position in the page">
       {Array.from({ length: n + 1 }, (_, i) => {
         const s = heads.get(i);
         const past = i < at;

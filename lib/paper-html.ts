@@ -1,6 +1,6 @@
 // arXiv's web version of a paper, made safe to show on our own page. Nothing is copied over as it is: the page is read into a
 // document that runs nothing, and a new one is built from it with only the elements and attributes listed here. So a script, a form,
-// an event handler or a frame can't come across, whatever a paper's source holds.
+// an event handler or a frame can't come across, whatever a paper's source holds. lib/paper-shape.ts then sets out what's left.
 
 const HTML = "div span p a section article h1 h2 h3 h4 h5 h6 table tbody thead tfoot tr td th caption colgroup col figure figcaption ul ol li dl dt dd sup sub em strong b i u s br hr blockquote pre code cite small img abbr";
 const MATH = "math mrow mi mo mn mtext ms mspace msub msup msubsup munder mover munderover mmultiscripts mprescripts none mfrac msqrt mroot mtable mtr mtd mstyle mpadded mphantom menclose merror";
@@ -16,9 +16,12 @@ const OK_SVG = words(SVG);
 const ATTRS = words("class colspan rowspan alt title lang dir width height");
 const MATH_ATTRS = words("display mathvariant stretchy fence separator lspace rspace width height depth columnalign rowspacing columnspacing scriptlevel displaystyle linethickness accent accentunder movablelimits symmetric largeop minsize maxsize notation");
 const SVG_ATTRS = words("class d x y x1 y1 x2 y2 cx cy r rx ry dx dy points transform fill stroke stroke-width viewBox width height overflow opacity fill-opacity stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin stroke-miterlimit text-anchor font-size orient refX refY markerWidth markerHeight preserveAspectRatio");
-const STYLES = ["width", "height", "max-width", "aspect-ratio", "vertical-align", "text-align"];
+// A paper's own widths and heights are what its pages in print needed, and on ours they squeeze words into a column a letter wide.
+// Only how something is lined up is kept, outside a drawing.
+const STYLES = ["vertical-align", "text-align"];
+const SIZES = ["width", "height", "max-width", "aspect-ratio"];
 /** inside a drawing the words also need their size, their colour and the width they were set in */
-const DRAWN = [...STYLES, "font-size", "--ltx-fo-width", "--ltx-fg-color"];
+const DRAWN = [...STYLES, ...SIZES, "font-size", "--ltx-fo-width", "--ltx-fg-color"];
 const PLAIN = /^[\w\s.,%#()+*/:-]*$/;
 
 /** where the paper itself may come from */
@@ -35,11 +38,17 @@ const url = (value: string, base: string) => {
 };
 const own = (id: string) => `p-${id}`;
 
-export type Section = { id: string; title: string };
-export type Paper = { title: string; body: HTMLElement; sections: Section[] };
+export type Raw = {
+  /** the paper as arXiv set it, safe to put on a page */
+  body: HTMLElement;
+  /** from the stamp arXiv puts on every paper: its first field, its date, and the licence it came under */
+  category: string;
+  date: string;
+  licence: string;
+};
 
 /** null if arXiv has no web version worth showing: the reader opens the PDF then */
-export function paperFrom(source: string, at: string): Paper | null {
+export function paperFrom(source: string, at: string): Raw | null {
   const parsed = new DOMParser().parseFromString(source, "text/html");
   const article = parsed.querySelector(".ltx_document");
   if (!article || (article.textContent ?? "").replace(/\s+/g, " ").length < 1500) return null;
@@ -51,6 +60,7 @@ export function paperFrom(source: string, at: string): Paper | null {
     const img = document.createElement("img");
     img.src = to;
     img.loading = "lazy";
+    img.decoding = "async";
     img.alt = from.getAttribute("alt") ?? "";
     for (const k of ["width", "height", "class"]) if (from.hasAttribute(k)) img.setAttribute(k, from.getAttribute(k)!);
     return img;
@@ -59,7 +69,9 @@ export function paperFrom(source: string, at: string): Paper | null {
   const style = (from: Element, to: Element) => {
     const had = (from as HTMLElement).style;
     if (!had) return;
-    for (const k of from.closest("svg") ? DRAWN : STYLES) {
+    // the box round an icon keeps its size, since the drawing in it is made to fill it (lib/paper-shape.ts)
+    const icon = from.classList.contains("ltx_transformed_outer") && !!from.querySelector("svg") && !from.querySelector("p, table");
+    for (const k of from.closest("svg") ? DRAWN : icon ? [...STYLES, ...SIZES] : STYLES) {
       const v = had.getPropertyValue(k);
       if (v && PLAIN.test(v)) (to as HTMLElement).style.setProperty(k, v);
     }
@@ -98,7 +110,7 @@ export function paperFrom(source: string, at: string): Paper | null {
     }
     const to = svg ? document.createElementNS(SVG_NS, name) : math ? document.createElementNS(MATH_NS, name) : document.createElement(name);
     const allowed = svg ? SVG_ATTRS : math ? MATH_ATTRS : ATTRS;
-    for (const { name: k, value } of el.attributes) if ((allowed.has(k) || k === "class") && !/url\s*\(|javascript:/i.test(value)) to.setAttribute(k, value);
+    for (const { name: k, value } of el.attributes) if ((allowed.has(k) || k === "class") && !/url\s*\(|javascript:/i.test(value)) to.setAttribute(k, svg && (k === "width" || k === "height") && value.startsWith("-") ? "0" : value);
     const id = el.getAttribute("id");
     if (id) to.setAttribute("id", own(id));
     style(el, to);
@@ -122,24 +134,10 @@ export function paperFrom(source: string, at: string): Paper | null {
   };
 
   const body = document.createElement("div");
-  body.className = "ax";
   for (const c of article.childNodes) copy(c, body);
 
-  // arXiv shrinks a wide table or drawing with a CSS transform, which isn't copied, so the box measured for it would be the wrong size.
-  // Only an icon in a line keeps its box (its drawing is made to fill it); anything larger takes its own size here.
-  for (const box of body.querySelectorAll<HTMLElement>(".ltx_transformed_outer")) {
-    const icon = !!box.querySelector("svg.ltx_picture") && !box.querySelector(".ltx_tabular") && parseFloat(box.style.width) < 100;
-    if (icon) box.classList.add("ax-icon");
-    else box.removeAttribute("style");
-  }
-
-  const sections: Section[] = [];
-  for (const h of body.querySelectorAll<HTMLElement>(".ltx_title_abstract, h2.ltx_title")) {
-    const home = h.closest<HTMLElement>("[id]") ?? h;
-    if (!home.id) home.id = own(`s${sections.length}`);
-    const title = (h.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (title) sections.push({ id: home.id, title });
-  }
-  const title = (body.querySelector(".ltx_title_document")?.textContent ?? "").replace(/\s+/g, " ").trim();
-  return { title, body, sections };
+  const stamp = (parsed.querySelector("#watermark-tr")?.textContent ?? "").replace(/\s+/g, " ");
+  const [, category = "", date = ""] = /\[([\w.-]+)\]\s+(\d{1,2} \w+ \d{4})/.exec(stamp) ?? [];
+  const licence = (parsed.querySelector("#license-tr")?.textContent ?? "").replace(/^\s*License:\s*/i, "").trim();
+  return { body, category, date, licence };
 }
