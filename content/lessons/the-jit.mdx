@@ -1,0 +1,143 @@
+export const meta = {
+  slug: "the-jit",
+  title: "The JIT and fast libraries",
+  line: "Four ways to make a calculation faster when the program itself is already good.",
+  picture: "The same calculation five times. Plain Python takes 1,028 milliseconds, the JIT 888, NumPy 27, a cleverer way 21, and Numba 12.",
+  words: ["bytecode", "just-in-time-compiler", "vectorization", "extension-module"],
+  seo: "Make Python faster: JIT, NumPy, Numba and Rust compared",
+  description: "One calculation, five ways, measured: plain Python 1.03 s, with the JIT 0.89, NumPy 0.027, Numba 0.012. And a better idea in plain Python: 0.021.",
+  question: "How can I make Python code run faster?",
+  answer:
+    "First look for a better method, which often brings the most. Then replace loops over numbers with NumPy or Polars. If a loop can’t be avoided, Numba turns it into machine code with one line. Python’s own JIT, switched on with PYTHON_JIT=1, brings a few percent for free. Rust is for the parts that are left.",
+  learn: [
+    "say what a JIT does",
+    "get rid of a loop with NumPy",
+    "choose between four ways by what they cost",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  short: "JIT and fast libraries",
+  cover: { art: "bars", tone: "sage", title: "80 times faster", kicker: "Python" },
+};
+
+**A JIT** and fast libraries both let your program calculate faster without your leaving Python. The first is built in, and the others you install.
+
+There are 4,000 benches in Ana’s city, and somebody would like to know which two are closest to each other. That’s eight million distances. It’s a fair test, because there’s really a lot to calculate, and no [slip in it](/learn/python/profiling) that you’d only have to find.
+
+```python run=no mark=6
+def near(xs, ys):
+    """The smallest distance between any two points."""
+    best = 1e18
+    for i in range(len(xs)):
+        for j in range(i + 1, len(xs)):
+            d = (xs[i] - xs[j]) ** 2 + (ys[i] - ys[j]) ** 2
+            if d < best:
+                best = d
+    return best ** 0.5
+```
+
+This takes **1.03 seconds**. We’ve tried to beat it in four ways, and you’ve seen the result at the top.
+
+## Why the loop is slow
+
+Python translates your program into small steps, its <Term id="bytecode">bytecode</Term>, and carries them out one by one. At each minus it asks: what kind of thing is this? A whole number, a decimal, a text, something of somebody’s own? Only then does it subtract. That freedom is what makes the language so pleasant, and in a loop with eight million rounds you pay for it eight million times.
+
+<Drawing name="loop" />
+
+## The JIT
+
+Since 3.13, Python’s had a <Term id="just-in-time-compiler">just-in-time compiler</Term> on board. It watches, and if a line keeps getting the same kind of numbers, it writes machine code for just that. In **Python 3.15** it’s been improved a great deal. It’s still called experimental, and you switch it on:
+
+```console
+$ PYTHON_JIT=1 python3 benches.py
+```
+
+For us that was 0.89 in place of 1.03 seconds. In the tests of the people who make Python it’s 7 to 8% faster on average, with some programs twice as fast and a few slower. You don’t have to change anything in your code. But it’s no miracle, and it doesn’t turn a second into a hundredth.
+
+## Without a loop
+
+NumPy keeps numbers side by side in memory, and has loops that are written in C. You hand it a **whole row** and say what should be done with it, which is called <Term id="vectorization">vectorization</Term>:
+
+```python run=no mark=6
+import numpy as np
+
+def near(x, y):
+    best = np.inf
+    for i in range(len(x) - 1):
+        d = (x[i + 1:] - x[i]) ** 2 + (y[i + 1:] - y[i]) ** 2
+        best = min(best, d.min())
+    return best ** 0.5
+```
+
+One of the two loops has gone. **27 milliseconds**, and that’s 37 times as fast. The marked line works out all the distances from one bench at once. For tables, [Polars](/learn/python/polars) does the same.
+
+## Leave the loop, and translate it
+
+Some loops can’t be written in rows, because each round depends on the one before. For those there’s Numba. The function stays exactly as it is:
+
+```python run=no mark=3
+from numba import njit
+
+@njit
+def near(xs, ys):
+    ...   # as above
+```
+
+**12 milliseconds**, 80 times as fast. The first call takes nearly a second longer, since it’s translated then. It only works with numbers and simple things, not with your own classes.
+
+And if even that won’t do, people write the one function in Rust or C, as an <Term id="extension-module">extension module</Term>. Ruff, uv, Polars and Pydantic are built like that: the core in a fast language, and the outside in Python.
+
+## The better idea
+
+So far, all of them have worked out eight million distances. Do we need them? Two benches in different parts of town can’t be the closest pair.
+
+<Drawing name="grid" />
+
+If you sort them into squares of 30 metres, each only has to be compared with those in its own square and the ones round it. That’s about 20 lines of plain Python, without any library, and it takes **21 milliseconds**, less than NumPy.
+
+And it stays ahead. With ten times as many benches, all the others have a hundred times as much to do. This one has about ten times as much, if you make the squares smaller to match.
+
+## In which order
+
+<Drawing name="cost" />
+
+## Where it goes wrong
+
+You go through a NumPy array in a `for` loop. That’s **slower** than with a list, because each number has to be unpacked. Either in rows, or not at all.
+
+You turn everything into NumPy and calculate with 20 numbers. For small rows, the way there costs more than it brings. It begins to pay from a few hundred.
+
+It was measured with the first call. With Numba and the JIT, the beginning is slow. Let it warm up, and measure after that.
+
+And you haven’t looked at how it’s used. Is the function called once a day? Then a second is fine.
+
+That was the part about speed. In the last one you’ll build things that people pay for: with data from the internet, a database, a website of your own, and two projects.
+
+## Your turn
+
+<Try>
+Write `total = 0` and `for x in xs: total += x * x` without a loop, for a NumPy array `xs`.
+
+<Answer>
+`(xs * xs).sum()`, or `xs @ xs`, the [dot product](/learn/maths/dot-products) with itself.
+</Answer>
+</Try>
+
+<Try>
+With 4,000 points there are 8 million pairs. How many are there with 40,000? How long would the plain version take?
+
+<Answer>
+Ten times as many points make **a hundred times** as many pairs: 800 million. So about **100 seconds**.
+</Answer>
+</Try>
+
+<Try>
+A function takes 0.4 seconds, and with Numba 0.005, but the first call takes 0.8. The program calls it three times and ends. Work out whether it’s worth it.
+
+<Answer>
+Without: 3 × 0.4 = 1.2 seconds. With: 0.8 + 2 × 0.005 = 0.81. **A little.** With one call it would be slower, and with a thousand it’d be 5.8 seconds in place of 400.
+</Answer>
+</Try>

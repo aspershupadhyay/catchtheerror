@@ -1,0 +1,155 @@
+export const meta = {
+  slug: "profiling",
+  title: "Profiling",
+  line: "Measuring where the time goes, before you change anything.",
+  picture: "The lines of a program with a bar next to each. One of them takes 94 per cent of the time.",
+  words: ["profiler", "sampling-profiler", "flame-graph", "microbenchmark"],
+  seo: "Python profiling: find the slow line with Tachyon",
+  description: "One line took 94% of the time, and not the one you’d guess. Use the sampling profiler of Python 3.15, and make a program 19 times faster.",
+  question: "How do I find out what makes my Python program slow?",
+  answer:
+    "Use a profiler. Since Python 3.15 there’s a sampling profiler built in: python -m profiling.sampling run program.py looks a thousand times a second at which line is running, and lists the lines with the most hits. Improve the top one, measure again, and stop when it’s fast enough. For a single line use timeit.",
+  learn: [
+    "find the line that takes the time",
+    "read the table of a profiler",
+    "compare two versions fairly",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "bars", tone: "rose", title: "94 per cent", kicker: "Python" },
+};
+
+**Profiling** means measuring where a program spends its time. You do it before you change anything, because nearly everybody guesses wrong.
+
+Ana’s yearly report takes far too long. What would you improve? The sorting, perhaps, or the reading. Write down your guess now, and then we’ll look. This program makes up 24,000 runs, and works out the best time of each member:
+
+```python file=report.py run=no mark=12
+import random
+
+def load(n):
+    rng = random.Random(1)
+    names = [f"runner {i}" for i in range(n)]
+    return names, [(rng.choice(names), rng.randint(1400, 2400))
+                   for _ in range(4 * n)]
+
+def best_times(names, runs):
+    best = {}
+    for name, seconds in runs:
+        if name in names:                    # is this a member?
+            best[name] = min(seconds, best.get(name, 9999))
+    return best
+
+def board(best):
+    order = sorted(best, key=best.get)
+    return [f"{best[n] // 60}:{best[n] % 60:02} {n}" for n in order]
+
+names, runs = load(6000)
+lines = board(best_times(names, runs))
+print(len(lines), lines[0])
+```
+
+## Ask the program
+
+Since **Python 3.15** there’s a very good <Term id="profiler">profiler</Term> built in:
+
+```console
+$ python3 -m profiling.sampling run report.py
+```
+
+```output
+  sample%  tottime (ms)  cumul%  filename:lineno(function)
+     93.8       662.000    93.8  report.py:12(best_times)
+      3.0        21.000     3.0  ~:0(<GC>)
+      1.1         8.000     1.1  report.py:13(best_times)
+      0.4         3.000     1.8  report.py:6(load)
+```
+
+It’s shown here without a few columns. The first number is the share of the time, and right at the end there’s the file, the line and the function. **Line 12 takes 94%**: `if name in names`. The sorting isn’t even on the list.
+
+It’s a <Term id="sampling-profiler">sampling profiler</Term>, and they’ve given it the name Tachyon. It looks a thousand times a second at which line is running at the moment, and counts.
+
+<Drawing name="samples" />
+
+That hardly slows the program down. So you can also use it on one that’s been running for days, without stopping it: `python3 -m profiling.sampling attach`, and its process number.
+
+With `--flamegraph -o time.html` you get a <Term id="flame-graph">flame graph</Term>. For large programs it’s easier to read than a table: look for the wide bars.
+
+## Why that line?
+
+`names` is a list with 6,000 names. `in` looks for a name [from the front to the back](/learn/python/sets), and that’s 3,000 comparisons on average, for each of the 24,000 runs. That’s 72 million.
+
+```python mark=8
+import timeit
+
+names = [f"runner {i}" for i in range(6000)]
+members = set(names)
+wanted = "runner 4671"
+
+for label, where in (("list", names), ("set", members)):
+    each = min(timeit.repeat(lambda: wanted in where, number=1000)) / 1000
+    print(f"{label}: {'over' if each > 1e-5 else 'under'} 10 microseconds")
+```
+
+```output
+list: over 10 microseconds
+set: under 10 microseconds
+```
+
+One line is changed: `members = set(names)`, and then `if name in members`.
+
+<Drawing name="before" />
+
+**19 times as fast.** We haven’t touched anything else. If we’d made the sorting twice as fast, it would have saved about a hundredth.
+
+## Then measure again
+
+After that the table looks different, and there’s a new line at the top. You can go on. Or you can stop, because 35 milliseconds is fast enough. Decide **beforehand** what’s fast enough, or you’ll never be finished.
+
+And [test](/learn/python/testing-with-pytest) whether the result’s still the same. A program that’s wrong is easy to make fast.
+
+## Compare fairly
+
+For a single line there’s `timeit`. It repeats it many times and tells you how long one took. That’s a <Term id="microbenchmark">microbenchmark</Term>, and three things belong to it.
+
+Take the **smallest** of several measurements, and not the average. The larger ones only show that your computer was busy with something else. Take **real sizes**: with ten names the list wins, and with 6,000 it’s far behind. And measure the **whole** program at the end, because that’s all that anybody will notice.
+
+## Where it goes wrong
+
+You improve what’s fun to improve. A beautiful trick for a function that takes 2% brings 2% at best.
+
+It only measures calculating. If the program waits for a website or a disk, that’s shown under the function that’s waiting. With `--mode cpu` you leave the waiting out, and by comparing the two you see [which of them it is](/learn/python/async-threads-or-processes).
+
+It was measured with ten rows. With ten rows everything’s fast. Take data as large as you’ll have in a year.
+
+And the old tools. You’ll find `cProfile` in many instructions. It writes down every single call, which makes small functions look slower than they are. It’s called `profiling.tracing` now, and it’s for when you want to know exactly how **often** something was called.
+
+Sometimes it isn’t slow. It simply takes more and more memory, until the computer gives up.
+
+## Your turn
+
+<Try>
+A function takes 20% of the time. You make it ten times as fast. How much faster is the whole program?
+
+<Answer>
+Of 100 seconds, 80 stay, and 20 become 2: 82 seconds. That’s only about **1.2 times** as fast.
+</Answer>
+</Try>
+
+<Try>
+The profiler says: `parse` 5%, `load_page` 90%, and the processor is hardly busy. What’s going on? Is a faster `parse` worth it?
+
+<Answer>
+It’s **waiting** for the pages. A faster `parse` brings 5% at best. Load several pages [at the same time](/learn/python/async-and-await), or keep them.
+</Answer>
+</Try>
+
+<Try>
+Why does somebody who’s looking at `x in names` with 10 names come to the wrong conclusion about 10,000?
+
+<Answer>
+In a list, the time grows **with the number of names**: a thousand times as many take a thousand times as long. In a set it stays the same. With ten you can’t see that, and both are quicker than you can measure without repeating it.
+</Answer>
+</Try>

@@ -1,0 +1,168 @@
+export const meta = {
+  slug: "regular-expressions",
+  title: "Regular expressions",
+  line: "A pattern that describes how a piece of text looks, so that you can find every one that fits.",
+  picture: "A message with a time and a phone number in it. The pattern for two digits, a colon and two digits lights up exactly the time.",
+  words: ["raw-string", "regular-expression", "capture-group", "greedy"],
+  seo: "Python regular expressions: patterns, groups and re.sub",
+  description: "Find every time in a long message with \\d+:\\d\\d. Eight signs that cover most of it, named groups, replacing, and when not to use a pattern at all.",
+  question: "How do regular expressions work in Python?",
+  answer:
+    "A regular expression describes a pattern: \\d is a digit, + means one or more, [a-z] is one of these letters, and brackets make a group you can take out. re.findall returns every match, re.search the first, and re.sub replaces them. Write patterns as raw strings, such as r\"\\d+:\\d\\d\".",
+  learn: [
+    "read and write a simple pattern",
+    "take the parts of a match by name",
+    "say when a pattern is the wrong tool",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "rose", title: "Find what fits", kicker: "Python" },
+};
+
+**A regular expression** is a pattern that says how a piece of text looks. Python then finds every place that fits.
+
+People write to Ana: “Hi, needed 28:40 today, call me at 555 0142.” The time is somewhere in the middle, and each message is different. You can’t search for “28:40”, since you don’t know it yet. But you do know what a time **looks like**: some digits, a colon, two digits.
+
+## Find what fits
+
+```python mark=4
+import re
+
+text = "Hi Ana, 28:40 today! Last week 29:15. Call me at 555 0142."
+print(re.findall(r"\d+:\d\d", text))
+print(re.search(r"\d+:\d\d", text)[0])
+print(re.search(r"\d+ km", text))
+```
+
+```output
+['28:40', '29:15']
+28:40
+None
+```
+
+`\d` is a digit, and `+` means one or more. The colon is just a colon. `findall` gives you all of them, `search` the first one, or `None` if there isn’t any.
+
+The `r` in front makes it a <Term id="raw-string">raw string</Term>, in which a backslash stays a backslash. Put it in front of every pattern, and you’ll never have to think about it.
+
+## Ten signs
+
+A <Term id="regular-expression">regular expression</Term> looks as if a cat had walked across the keyboard. But most of them are built from these ten signs.
+
+<Drawing name="signs" />
+
+Read it piece by piece, from left to right. `\w+@\w+\.\w+` is: letters, an @, letters, a full stop, letters. The full stop has a backslash, because on its own it means “anything at all”.
+
+```python mark=4
+import re
+
+for word in ["LAKE-042", "lake-42", "LAKE-0423"]:
+    print(word, bool(re.fullmatch(r"[A-Z]+-\d{3}", word)))
+```
+
+```output
+LAKE-042 True
+lake-42 False
+LAKE-0423 False
+```
+
+`fullmatch` wants the **whole** text to fit, from beginning to end. That’s the right one when you check something that a person has typed. With `search`, the third one would have passed, since there’s something in it that fits.
+
+## Take it apart
+
+Put brackets round a part of the pattern, and you can take it out on its own. That’s a <Term id="capture-group">capture group</Term>.
+
+<Drawing name="groups" />
+
+```python mark=7-8,10
+import re
+
+lines = """2026-12-19 Yuki 28:40
+2026-12-19 Emre did not finish
+2026-12-26 Yuki 27:55"""
+
+pattern = re.compile(
+    r"(?P<day>[\d-]+) (?P<name>\w+) (?P<min>\d+):(?P<sec>\d\d)")
+for m in pattern.finditer(lines):
+    print(m["day"], m["name"], int(m["min"]) * 60 + int(m["sec"]))
+```
+
+```output
+2026-12-19 Yuki 1720
+2026-12-26 Yuki 1675
+```
+
+`(?P<name>…)` gives the group a name, and then you don’t have to count brackets. Emre’s line doesn’t fit, and is passed over **without a word**. If that matters, count how many lines there were and how many fitted.
+
+`re.compile` prepares the pattern, so that you can use it many times and it has a name.
+
+## Replace
+
+```python mark=4
+import re
+
+text = "Call Yuki at 555 0142 or Emre at 555 0177."
+print(re.sub(r"\d{3} \d{4}", "[number]", text))
+print(re.sub(r"(\d+)\.(\d+)", r"\2/\1", "Run on 19.12"))
+print(re.split(r"[,;\s]+", "Yuki, Emre;Marta  Kofi"))
+```
+
+```output
+Call Yuki at [number] or Emre at [number].
+Run on 12/19
+['Yuki', 'Emre', 'Marta', 'Kofi']
+```
+
+`sub` puts something else in the place of every match, for example when you want to hide phone numbers. In the second line, `\2` and `\1` stand for the groups, so day and month change places. And `split` takes a pattern as well: commas, semicolons, spaces, however many.
+
+## As much as it can get
+
+<Drawing name="greedy" />
+
+`*` and `+` are <Term id="greedy">greedy</Term>: they take as much as they can get and still fit. If you look for text in quotation marks, you get everything from the first mark to the last one. With `?` behind it, they take as little as they can. Often it’s even clearer to say what mustn’t come: `"[^"]*"` is a mark, then anything that isn’t a mark, and a mark.
+
+## When not to
+
+If `"Lake" in text`, `text.startswith("LAKE")` or `text.split(",")` will do, take that. Everybody can read it.
+
+For things that have a structure of their own there are proper readers: `csv` for tables, `json` for JSON, `datetime` for dates, and a library for web pages. A pattern for “any valid e-mail address” is a page long and still wrong. Check that there’s an @ in it, and then send a message to it.
+
+## Where it goes wrong
+
+It fits too much. `\d+` also finds the 42 in LAKE42. `\b` stands for the edge of a word: `\b\d+\b` only takes numbers that stand on their own.
+
+It’s been tried with one example. Take five that should fit and five that shouldn’t, and keep them as [tests](/learn/python/testing-with-pytest).
+
+And it hangs. A pattern such as `(a+)+$` can take minutes for a text of 30 letters, because there are so many ways to divide them up. Don’t put a plus inside a plus, and never run a pattern that a stranger has given you.
+
+Nobody can read it. `re.VERBOSE` lets you write a pattern over several lines, with notes.
+
+In one of the messages João’s name has come out as JoÃ£o. No pattern will help you with that.
+
+## Your turn
+
+<Try>
+What does `r"\d+"` find in "Bus 12 leaves at 7:05 from stop 3"? Use `findall` in your head.
+
+<Answer>
+**['12', '7', '05', '3']**. The colon isn’t a digit, so 7:05 falls into two.
+</Answer>
+</Try>
+
+<Try>
+Write a pattern for prices such as €4, €12.50 and €0.99. The part with the cents may be missing.
+
+<Answer>
+`r"€\d+(\.\d\d)?"`. The question mark is behind the brackets, so the point and the two digits are there together, or not at all.
+</Answer>
+</Try>
+
+<Try>
+`re.findall(r"<b>.*</b>", "<b>one</b> and <b>two</b>")` gives you one match and not two. Why, and what do you change?
+
+<Answer>
+The star’s **greedy** and runs up to the last `</b>`. `r"<b>.*?</b>"` stops at the first one, and gives **['<b>one</b>', '<b>two</b>']**. (For a whole web page, take a library that understands HTML.)
+</Answer>
+</Try>

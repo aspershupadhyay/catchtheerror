@@ -1,0 +1,152 @@
+export const meta = {
+  slug: "sorting",
+  title: "Sorting",
+  line: "Putting things in order, by whatever you say the order is.",
+  picture: "Four runners in the order they came in, and the same four sorted by their time, with 1490 at the front.",
+  words: ["lambda", "sort-key", "stable-sort"],
+  seo: "Sorting in Python: sorted, key, reverse and two criteria",
+  description: "Sort runners by time, by name, or by time and then name. How key works, what sort and sorted do differently, and what goes wrong with é and with “10”.",
+  question: "How do you sort a list of tuples or dictionaries in Python?",
+  answer:
+    "Use sorted with key: a small function that says what to sort by. sorted(runs, key=lambda run: run[1]) sorts by the second part. For two criteria, return a tuple, such as (run[1], run[0]). reverse=True turns it round. sorted makes a new list, and list.sort changes the one you have.",
+  learn: [
+    "sort by something that’s inside each item",
+    "use a second criterion for a draw",
+    "choose between sort and sorted",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Starter",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "bars", tone: "butter", title: "Who was first?", kicker: "Python" },
+};
+
+**Sorting** puts things in order. Python can do it in one word, and all you have to say is what the order should go by.
+
+For numbers and words that’s obvious. For a runner it isn’t: by time, by name, or by how often they’ve come? This small question is the whole art of sorting, and Python has a very good answer to it.
+
+## Two ways
+
+```python mark=3,7
+times = [1720, 1565, 1980, 1490]
+
+print(sorted(times))
+print(sorted(times, reverse=True))
+print(times)      # still as it was
+
+times.sort()      # changes the list itself
+print(times)
+```
+
+```output
+[1490, 1565, 1720, 1980]
+[1980, 1720, 1565, 1490]
+[1720, 1565, 1980, 1490]
+[1490, 1565, 1720, 1980]
+```
+
+`sorted(…)` hands over a **new** list and leaves the old one alone. `times.sort()` changes the one you have, and hands over nothing. Take `sorted`, unless the list is huge and you don’t need the old order any more.
+
+## By what?
+
+```python mark=4
+runs = [("Yuki", 1720), ("Emre", 1565), ("Marta", 1980), ("Kofi", 1490)]
+
+print(sorted(runs))
+print(sorted(runs, key=lambda run: run[1]))
+```
+
+```output
+[('Emre', 1565), ('Kofi', 1490), ('Marta', 1980), ('Yuki', 1720)]
+[('Kofi', 1490), ('Emre', 1565), ('Yuki', 1720), ('Marta', 1980)]
+```
+
+The first line sorts by name, because tuples are compared from the front. In the second, `key` says what to go by. It’s a small function that’s asked once for each item, and it answers with whatever counts.
+
+<Drawing name="key" />
+
+`lambda run: run[1]` is a function without a name: it takes a run, and gives back its part number 1. A <Term id="lambda">lambda</Term> is good for just such a small thing in just such a place. The result is called the <Term id="sort-key">sort key</Term>.
+
+`key` works with `min` and `max` as well: `min(runs, key=lambda run: run[1])` is the winner.
+
+## When there’s a draw
+
+Emre and Lin both took 1,565 seconds. Who’s on top? Let the key give a **tuple**. The first part decides, and only if that’s equal does the second.
+
+<Drawing name="two" />
+
+```python mark=3-4
+runs = [("Lin", 1565, 4), ("Emre", 1565, 9), ("Ana", 1720, 9)]
+
+print(sorted(runs, key=lambda run: (run[1], run[0])))
+print(sorted(runs, key=lambda run: (-run[2], run[0])))  # name, time, visits
+```
+
+```output
+[('Emre', 1565, 9), ('Lin', 1565, 4), ('Ana', 1720, 9)]
+[('Ana', 1720, 9), ('Emre', 1565, 9), ('Lin', 1565, 4)]
+```
+
+In the last line, whoever’s come most often is at the top. With a minus in front, the largest number becomes the smallest. That way one part can go down while the other goes up.
+
+And if you don’t say anything about a draw? Then the two stay in the order they were in before. That’s a <Term id="stable-sort">stable sort</Term>, and you can count on it.
+
+## The notice board
+
+Now everything from this part of the course comes together:
+
+```python mark=3
+times = {"Yuki": 1720, "Emre": 1565, "Marta": 1980, "Kofi": 1490}
+
+board = sorted(times.items(), key=lambda pair: pair[1])
+for place, (name, s) in enumerate(board, start=1):
+    print(f"{place}. {name:8}{s // 60}:{s % 60:02}")
+```
+
+```output
+1. Kofi    24:50
+2. Emre    26:05
+3. Yuki    28:40
+4. Marta   33:00
+```
+
+`times.items()` gives the pairs, `sorted` puts them in order, `enumerate` counts the places, and the f-string makes them line up.
+
+## Where it goes wrong
+
+Numbers that are really text. `sorted(["9", "10", "100"])` gives 10, 100, 9, because texts are compared letter by letter, and 1 comes before 9. Use `key=int`.
+
+Capitals and accents. Python goes by the number that each letter has in the computer. All capitals come before all small letters, and é comes after z. `key=str.casefold` settles the first. For lists that people will read, in a language with accents, there’s `locale.strxfrm` or a library such as PyICU.
+
+There’s a hole in it. If one time is `None`, you’ll get a TypeError: `'<' not supported`. Take those out first, or give them a place at the end: `key=lambda t: (t is None, t or 0)`.
+
+And `names = names.sort()`. After that `names` is `None`. You know this one from `append`.
+
+That’s the second part. You can hold data, change it, choose from it and put it in order. But your notice board is five lines long, and you’ll need it every Saturday. It’s time it got a name.
+
+## Your turn
+
+<Try>
+`words = ["lake", "run", "Saturday", "tea"]`. How do you sort them by length, with the longest first?
+
+<Answer>
+`sorted(words, key=len, reverse=True)` gives **["Saturday", "lake", "run", "tea"]**. run and tea are the same length, and stay in the order they were in.
+</Answer>
+</Try>
+
+<Try>
+A shop has `items = [("lamp", 49), ("wool", 6), ("candle", 6)]`. Sort them by price, and those with the same price by name.
+
+<Answer>
+`sorted(items, key=lambda item: (item[1], item[0]))` gives **candle, wool, lamp**. At 6 there’s a draw, and c comes before w.
+</Answer>
+</Try>
+
+<Try>
+Files are called "photo1", "photo2" and "photo10". What order does `sorted` put them in? How do you get the one that you’d expect?
+
+<Answer>
+**photo1, photo10, photo2**, since 1 comes before 2, letter by letter. With `key=lambda name: int(name.removeprefix("photo"))` it goes by the number.
+</Answer>
+</Try>

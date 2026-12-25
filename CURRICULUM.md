@@ -94,8 +94,11 @@ Machine Learning*) and with what Google's Machine Learning Crash Course asks for
 1. The ten AI courses are finished, from **How AI works** to **MLOps**, all to the same standard. Three of them follow one made-up
    example from the first lesson to the last: an online shop (AI engineering), a bakery (MLOps) and a hotel (fine-tuning, in
    Large language models). Their files are in `public/lessons/`.
-2. Next is **Python from zero**, because three of the four goals go through it, then the web course's other seven, with the two older
-   ones rebuilt. Then **Git**, **SQL**, **System design** and **Security**, each finished before the next goes out.
+2. **Python from zero** is finished: 58 lessons in eleven parts, on Python 3.15, with one thread all the way through (Ana, who keeps
+   the times of a Saturday run). Its code needs that version: run `scripts/run-code.py` with a Python 3.15 that has the libraries of
+   its last parts (pytest, polars, httpx, fastapi).
+3. Next are the web course's other seven, with the two older ones rebuilt. Then **Git**, **SQL**, **System design** and **Security**,
+   each finished before the next goes out.
 
 ## Adding a lesson
 

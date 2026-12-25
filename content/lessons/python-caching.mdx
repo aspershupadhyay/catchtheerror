@@ -1,0 +1,170 @@
+export const meta = {
+  slug: "python-caching",
+  title: "Caching",
+  line: "Keeping an answer, so that the same question needn’t be worked out twice.",
+  picture: "A question comes in. Is it on the note already? Then the answer’s there at once. If not, it’s worked out and written down.",
+  words: ["cache-hit", "least-recently-used", "time-to-live", "cache-invalidation"],
+  seo: "Python caching: @cache, lru_cache, and when to forget",
+  description: "Put @cache over a function, and the second time costs nothing. When that’s right, how much to keep, how to forget after an hour, and which bugs it brings.",
+  question: "How does caching work in Python?",
+  answer:
+    "A cache keeps results under the arguments that led to them. Put @cache from functools over a function, and calls with the same arguments get the stored answer. Use @lru_cache(maxsize=1000) to limit how many are kept. It’s only right for functions that always give the same answer, or if an old answer is good enough.",
+  learn: [
+    "decide whether a function may be cached",
+    "limit a cache by size and by age",
+    "find out whether it’s any use",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "rings", tone: "butter", title: "Asked before", kicker: "Python" },
+};
+
+**A cache** keeps answers. If the same question comes again, nobody has to work it out: it’s on the note.
+
+It’s the oldest trick for making something fast, and it’s everywhere: in your browser, in the processor, in every large website. In Python it’s a single word above a function. The hard part isn’t the keeping. It’s knowing when you have to **forget**.
+
+## One word
+
+```python mark=4,16
+import time
+from functools import cache
+
+@cache
+def distance(a, b):
+    time.sleep(0.2)            # stands for a long calculation
+    return abs(hash((a, b))) % 90 + 5 if a != b else 0
+
+def seconds(f):
+    start = time.perf_counter()
+    f()
+    return time.perf_counter() - start
+
+print(f"first:  {seconds(lambda: distance('Zürich', 'Geneva')):.1f} s")
+print(f"second: {seconds(lambda: distance('Zürich', 'Geneva')):.1f} s")
+print(distance.cache_info())
+```
+
+```output
+first:  0.2 s
+second: 0.0 s
+CacheInfo(hits=1, misses=1, maxsize=None, currsize=1)
+```
+
+`@cache` is a [decorator](/learn/python/decorators). It has a [dictionary](/learn/python/dictionaries) in which the arguments are the key and the result is the value. That’s why everything you hand over has to be able to be a key. With a list you get `unhashable type`, and a [tuple](/learn/python/tuples) works.
+
+`cache_info()` tells you whether it’s any use. A <Term id="cache-hit">hit</Term> means that the answer was there. If you see hardly any hits after a day, take it out again.
+
+## May it be kept?
+
+<Drawing name="may" />
+
+The first question is always whether a function gives the **same** for the same arguments every time. Then you can keep it for ever. If the answer changes with time, ask: how wrong may it be, and for how long? For the weather, an hour. For an account, not even a second.
+
+And if a function **does** something, such as send an e-mail, it mustn’t be cached at all. The second time nothing would happen.
+
+## How much?
+
+`@cache` never throws anything away. For the ways up a staircase that’s fine. On a website where each visitor asks something else, it’s a [memory leak](/learn/python/python-memory) in one line.
+
+```python mark=3
+from functools import lru_cache
+
+@lru_cache(maxsize=3)
+def forecast(place):
+    print("  (asking for", place + ")")
+    return "dry"
+
+for place in ["Zürich", "Geneva", "Bern", "Zürich", "Basel", "Geneva"]:
+    forecast(place)
+print(forecast.cache_info())
+```
+
+```output
+  (asking for Zürich)
+  (asking for Geneva)
+  (asking for Bern)
+  (asking for Basel)
+  (asking for Geneva)
+CacheInfo(hits=1, misses=5, maxsize=3, currsize=3)
+```
+
+<Drawing name="lru" />
+
+`lru` stands for <Term id="least-recently-used">least recently used</Term>: if there’s no more room, the one goes that nobody’s asked for in the longest time. In the program that was Geneva, since Zürich had been asked for once more in between.
+
+## Forget after an hour
+
+For age, there’s nothing ready-made in Python. A small trick helps: put the **hour** into the question.
+
+```python mark=5,11
+import time
+from functools import lru_cache
+
+@lru_cache(maxsize=1000)
+def _weather(place, hour):
+    print("  (asking for", place + ")")
+    return "dry"
+
+def weather(place, now=None):
+    now = time.time() if now is None else now
+    return _weather(place, hour=int(now // 3600))
+
+nine = 9 * 3600
+weather("Zürich", nine)
+weather("Zürich", nine + 1800)     # half an hour later: on the note
+weather("Zürich", nine + 3600)     # a new hour, a new question
+```
+
+```output
+  (asking for Zürich)
+  (asking for Zürich)
+```
+
+How long an answer counts as good is its <Term id="time-to-live">time to live</Term>. The library `cachetools` has a proper cache with one. If several programs should share it, or it should still be there after a restart, it belongs in a file, in [SQLite](/learn/python/sqlite), or in a server such as Redis.
+
+## When something’s changed
+
+There’s an old joke that there are only two hard things in computing: naming things, and <Term id="cache-invalidation">cache invalidation</Term>. If a price is changed, its old answer has to go, wherever it’s kept. `forecast.cache_clear()` empties everything.
+
+Often it’s easier to make a **new key**: `price(product, version)`. If the version changes, nobody asks for the old answer any more, and it goes by itself.
+
+## Where it goes wrong
+
+Everybody gets the same list. A cached function gives back **the same** object each time. If somebody appends something to it, it’s in there for all the others. Give back something [frozen](/learn/python/frozen-data).
+
+It’s above a method. `@cache` over `def best(self)` keeps every object alive, as `self` is part of the key. Take `cached_property` for that. It keeps the value in the object itself.
+
+An error’s hidden. The function is wrong, you put it right, and the old answer still comes. Empty the cache before you look for a mistake.
+
+And it’s been put over something that was quick anyway. Looking it up costs something, too. For a function that takes less than a millionth of a second, it gets slower.
+
+You’ve measured, you’ve found a better way, and you keep what’s been worked out. And it’s still too slow, because there really is that much to calculate. Then somebody else has to do it.
+
+## Your turn
+
+<Try>
+`@lru_cache(maxsize=2)`, and the questions are A, B, A, C, B. How often is it really worked out?
+
+<Answer>
+A: work it out. B: work it out. A: hit. C: work it out, and **B** goes, since A was asked for more recently. B: work it out again. That’s **4** times.
+</Answer>
+</Try>
+
+<Try>
+May it be cached? (a) the square root of a number, (b) the number of people who are online now, (c) the text of an article that’s never changed, (d) the time.
+
+<Answer>
+(a) and (c) **yes**, for as long as you like. (b) for **a few seconds**, if nobody minds. (d) **no**.
+</Answer>
+</Try>
+
+<Try>
+After you’ve put in a cache, a page takes 5 milliseconds and not 800. But right after midnight, when everything’s forgotten, a thousand people ask at the same moment, and the server breaks down. What’s happened, and what could you do?
+
+<Answer>
+A thousand people all find **nothing on the note**, and it’s worked out a thousand times at once. Let only the **first** one work it out, and the others wait for it. Or don’t let everything run out at the same time, or give out the old answer while a new one’s being made.
+</Answer>
+</Try>

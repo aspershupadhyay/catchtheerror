@@ -1,0 +1,144 @@
+export const meta = {
+  slug: "logging",
+  title: "Logging",
+  line: "A diary that a program keeps while nobody’s watching.",
+  picture: "A log with four lines from Sunday night. One of them is red: at 02:00:07 a file was missing.",
+  words: ["log", "log-level", "structured-logging"],
+  seo: "Python logging: levels, basicConfig and log files",
+  description: "The program ran at two in the morning, and the board’s empty. With logging you’d know why. Levels, a file, tracebacks, and what never belongs in a log.",
+  question: "How do you use logging in Python?",
+  answer:
+    "Make a logger with log = logging.getLogger(__name__) and write log.info(...), log.warning(...) or log.exception(...) where you’d have used print. Once, at the start of the program, call logging.basicConfig with a level, a format and a file. Then you can turn the detail up or down without touching the code.",
+  learn: [
+    "write down what a program does",
+    "choose the right level",
+    "read in the morning what went wrong at night",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "page", tone: "lilac", title: "Last night", kicker: "Python" },
+};
+
+**Logging** is keeping a diary. A program writes down what it’s doing, and later on you can read what happened, although nobody was there.
+
+Ana’s program now runs by itself on Sundays at two in the morning. When she gets up, the board’s empty. With `print` there’d be nothing to look at, since the window it was written in is long gone. With a <Term id="log">log</Term>, she opens a file and reads.
+
+## A diary in five lines
+
+```python mark=3-6,9 loose
+import logging
+
+logging.basicConfig(
+    filename="board.log", level=logging.INFO,
+    format="%(asctime)s %(levelname)-8s %(name)s: %(message)s")
+log = logging.getLogger("board")
+
+def make_board(runs, last_week):
+    log.info("making a board for %d runs", len(runs))
+    if last_week is None:
+        log.warning("no times for last week, so there are no stars")
+    log.debug("runs: %s", runs)
+    return sorted(runs)
+
+make_board([("Yuki", 1720), ("Emre", 1565)], None)
+from pathlib import Path
+print(Path("board.log").read_text().rstrip())
+```
+
+```output
+2026-12-20 02:00:01,137 INFO     board: making a board for 2 runs
+2026-12-20 02:00:02,174 WARNING  board: no times for last week, so there are no stars
+```
+
+`basicConfig` is called **once**, right at the start of the program. It says which file it goes to, how a line should look, and how much detail you want. The time comes by itself.
+
+After that you write `log.info(…)` in the places where you’d have used `print`. The line with `debug` isn’t in the file, because we’ve said `INFO`, and that’s one level above it.
+
+## How important is it?
+
+<Drawing name="levels" />
+
+Each entry has a <Term id="log-level">log level</Term>. If something’s wrong, you set it to `DEBUG` for a day, and you see everything, without having changed a line in the rest of the program.
+
+The line between WARNING and ERROR is easy if you ask: did it do what it was meant to? “No file for last week, so there are no stars” is a warning. “Couldn’t save the board” is an error.
+
+## With the whole traceback
+
+This is the best line in the whole module:
+
+```python mark=11 run=no
+import logging
+
+logging.basicConfig(format="%(levelname)s %(message)s")
+log = logging.getLogger(__name__)
+
+for line in ["Yuki 1720", "Emre fast"]:
+    try:
+        name, seconds = line.split()
+        print(name, int(seconds) // 60, "min")
+    except ValueError:
+        log.exception("can't read this line: %r", line)
+```
+
+```output
+Yuki 28 min
+ERROR can't read this line: 'Emre fast'
+Traceback (most recent call last):
+  File "_run.py", line 9, in <module>
+    print(name, int(seconds) // 60, "min")
+                ~~~^^^^^^^^^
+ValueError: invalid literal for int() with base 10: 'fast'
+```
+
+`log.exception` writes your message **and** the [traceback](/learn/python/error-messages), and then the program carries on. Use it in an `except`, where you’d otherwise lose the details. The `%r` puts the line in quotation marks, so that you’d see a space at the end.
+
+## One place decides
+
+<Drawing name="where" />
+
+Every file of a program has its own `log = logging.getLogger(__name__)`. `__name__` is the name of the file, so you can see where an entry comes from. But where it all **goes**, to the screen, to a file or to another computer, is decided at a single place.
+
+So a file that others import should never call `basicConfig`. It’d be deciding for the whole program.
+
+For larger programs, people write each entry as [JSON](/learn/python/json): `{"event": "board made", "runs": 42, "ms": 180}`. That’s <Term id="structured-logging">structured logging</Term>. Then another program can answer questions like “on which nights did it take more than a second?”
+
+## Where it goes wrong
+
+Secrets end up in it. Passwords, keys and whole addresses don’t belong in a log. It gets copied, sent round and kept for years. Write down the number of the customer, and not who they are.
+
+There’s too much. If a program writes ten lines a second, nobody reads any of them. Write down decisions and surprises, and not every step.
+
+There’s too little. “Error!” at two in the morning helps nobody. **What** was it doing, with **what**, and **why** didn’t it work? Write the entry for somebody who’s half asleep.
+
+And the file grows until the disk is full. `RotatingFileHandler`, from `logging.handlers`, starts a new one after so many megabytes, and throws away the oldest.
+
+Ana’s program can defend itself now. But it’s become one file with 600 lines, and if you’re looking for something, you scroll.
+
+## Your turn
+
+<Try>
+Which level? (a) “Read 42 lines.” (b) “Couldn’t send the e-mail to Yuki.” (c) “The value of x is 17.” (d) “The price list is 40 days old, using it anyway.”
+
+<Answer>
+(a) **INFO**, (b) **ERROR**, (c) **DEBUG**, (d) **WARNING**.
+</Answer>
+</Try>
+
+<Try>
+The level is set to `WARNING`. Which of these are written down: `log.debug`, `log.info`, `log.warning`, `log.error`?
+
+<Answer>
+**warning and error**: the level itself and everything above it.
+</Answer>
+</Try>
+
+<Try>
+Improve this entry: `log.error("something went wrong with the file")`. It’s about reading 2026-12-12.csv for the board.
+
+<Answer>
+For example `log.exception("can’t read %s for the board, going on without last week", path)`. Now it says **which** file, what it was **for** and what happens **next**, and the traceback with the reason comes by itself.
+</Answer>
+</Try>

@@ -1,0 +1,145 @@
+export const meta = {
+  slug: "modules-and-imports",
+  title: "Modules and imports",
+  line: "Splitting a program into files, and getting what you need from the others.",
+  picture: "The file board.py takes the function clock from clock.py and read_runs from files.py. Each file does one thing.",
+  words: ["python-module", "standard-library", "package", "lazy-import", "circular-import"],
+  seo: "Python imports, modules, __main__ and lazy import",
+  description: "600 lines become four files. How import finds a file, what __name__ == \"__main__\" is for, and how lazy import in Python 3.15 makes a tool start 17 times faster.",
+  question: "How do imports work in Python?",
+  answer:
+    "A module is a Python file. import clock looks for clock.py next to your program and in the folders of the installed packages, runs it once from top to bottom, and gives you its names. from clock import clock takes a single name. Since Python 3.15, lazy import waits until the first use, so programs start faster.",
+  learn: [
+    "split a program into files that make sense",
+    "write a file that can be started and imported",
+    "speed up a slow start with lazy import",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "network", tone: "sky", title: "One file, one job", kicker: "Python" },
+};
+
+**A module** is a Python file, and with `import` you get what’s in it into another one. That’s how one long file turns into several short ones, in which everything has its place.
+
+Ana’s program has 600 lines. Reading files, calculating times, writing the board, it’s all in one. If you split it up by jobs, you know where to look, and next year’s program for the summer party can use half of it again.
+
+## Two files
+
+This is `clock.py`:
+
+```python file=clock.py run=no mark=9
+"""Times in seconds, written the way people read them."""
+
+def clock(seconds):
+    minutes, seconds = divmod(seconds, 60)
+    return f"{minutes}:{seconds:02}"
+
+print("clock.py is being read")
+
+if __name__ == "__main__":  # only if this file was started itself
+    print(clock(1720))
+```
+
+And this is `board.py`, in the same folder:
+
+```python file=board.py mark=1-2
+import clock
+from clock import clock as show
+
+print(clock.clock(1720), show(1565))
+```
+
+```output
+clock.py is being read
+28:40 26:05
+```
+
+`import clock` gets the whole <Term id="python-module">module</Term>, and you write `clock.clock(…)`. `from clock import clock` gets a single name out of it. With `as` it gets another name here.
+
+Look at the output. “clock.py is being read” is in there **once**, although it’s been imported twice. The first time, Python runs the file from top to bottom, and then it remembers it. So a module shouldn’t **do** anything while it’s being read, but only define things.
+
+## Started, or fetched?
+
+<Drawing name="main" />
+
+But sometimes you’d like to start a module by itself, to try it out. For that there’s a line that looks like a magic spell: `if __name__ == "__main__":`. Each file has a name in `__name__`. If it was started itself, that name is `"__main__"`, and otherwise it’s the name of the file. What’s under this `if` only happens when you start it, and not when somebody imports it.
+
+## Where does Python look?
+
+In a list of folders called `sys.path`, one after the other: first in the one that your program is in, then in what comes with Python, and then in what you’ve installed.
+
+What comes with it is the <Term id="standard-library">standard library</Term>: `csv`, `json`, `math`, `random` and two hundred more. Have a look there before you write something yourself, or install anything.
+
+A folder with modules in it is a <Term id="package">package</Term>. Then you write `from board.files import read_runs`, and the points stand for the way down into the folder.
+
+## A tool that starts at once
+
+An import costs time. If your tool uses a big library, everybody waits for it at each start, even if they only want to read the help text.
+
+<Drawing name="lazy" />
+
+```python mark=2
+import sys
+lazy import json          # new in Python 3.15
+
+print("json" in sys.modules)
+print(json.dumps({"lake": "green"}))
+print("json" in sys.modules)
+```
+
+```output
+False
+{"lake": "green"}
+True
+```
+
+In **Python 3.15** you put `lazy` in front. That’s a <Term id="lazy-import">lazy import</Term>: Python makes a note of it, and only fetches the module when somebody uses it for the first time. It’s allowed at the top of a file, and not inside a function.
+
+There’s a price. If the module isn’t there at all, you’ll only find out when it’s needed, and that may be late in the day.
+
+## What belongs together
+
+Split by **jobs**: one file for reading, one for calculating, one for showing. The one for calculating shouldn’t know that there are files or a screen. Then it’s easy to [test](/learn/python/testing-with-pytest).
+
+Two hundred lines in a file are fine. Six hundred too, if they’re all about one thing. A file called `utils.py` is usually a drawer into which everything goes that nobody has thought about.
+
+## Where it goes wrong
+
+Your file has the name of one of Python’s. If you call yours `random.py`, `import random` gets **yours**, because it’s closer, and then `random.randint` doesn’t exist. That happened to us while we were writing this course, with a file called `json.py`. Python’s message points it out by now, and all you can do is rename the file.
+
+Two that need each other. `a.py` imports `b.py`, and `b.py` imports `a.py`. That’s a <Term id="circular-import">circular import</Term>, and it says `cannot import name … (most likely due to a circular import)`. Put what they both need into a third file.
+
+`from clock import *` gets everything. Three such lines, and nobody knows where a name comes from.
+
+And you’ve changed a module, and nothing happens. In a notebook or in the `>>>` window it’s been read already, so start again.
+
+Two hundred modules come with Python. Several hundred thousand more are on the internet, for free. How do you get one, without making a mess?
+
+## Your turn
+
+<Try>
+In `tea.py` there’s `price = 110` and `def total(n): return n * price`. Which two ways are there to work out the price for 3 cups from another file?
+
+<Answer>
+`import tea` and then `tea.total(3)`. Or `from tea import total` and then `total(3)`. Both are **330**.
+</Answer>
+</Try>
+
+<Try>
+At the end of `tea.py` there’s `print(total(1))`, without anything round it. What happens if another file says `import tea`? How do you change that?
+
+<Answer>
+It writes **110** while it’s being imported, though nobody’s asked. Put it under `if __name__ == "__main__":`.
+</Answer>
+</Try>
+
+<Try>
+A tool begins with five imports, takes 1.2 seconds to start, and needs one of the five only for the command `export`. What would you do? And how do you find out which import takes so long?
+
+<Answer>
+Write **`lazy import`** in front of that one. With `python3 -X importtime tool.py` Python writes down for each import how long it took.
+</Answer>
+</Try>

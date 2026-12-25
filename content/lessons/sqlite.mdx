@@ -1,0 +1,174 @@
+export const meta = {
+  slug: "sqlite",
+  title: "SQLite",
+  line: "A real database in a single file, without a server, and it comes with Python.",
+  picture: "Two tables, people and runs, joined by a number. A question goes to both, and three lines come back.",
+  words: ["primary-key", "foreign-key", "sql", "sql-injection", "database-index"],
+  seo: "SQLite in Python: tables, safe queries and indexes",
+  description: "300 files become one database. Create tables, ask questions with SQL, keep strangers’ text out of them, and find one name among a million in 0.1 ms.",
+  question: "When should I use SQLite in Python?",
+  answer:
+    "Use SQLite when your data should outlive the program and you want to ask questions of it: for tools, small websites, apps and tests. It’s a single file, needs no server, and the sqlite3 module comes with Python. Choose PostgreSQL if many programs write at the same time or several computers need the data.",
+  learn: [
+    "make tables and ask them questions",
+    "hand over values so that nobody can trick you",
+    "make a search fast with an index",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "stack", tone: "clay", title: "In one file", kicker: "Python" },
+};
+
+**SQLite** is a database in a single file. You put tables in it and ask questions, and it finds the answer without your having to say how.
+
+Ana’s got 300 files, one for each Saturday. “What’s Yuki’s best time?” means opening all of them. “Who came more than ten times this year?” means writing a loop. A database answers both in one sentence. You don’t have to install anything, since SQLite comes with Python. It’s in your phone, too, and in your browser.
+
+## Two tables
+
+```python mark=3,7,12-13,16
+import sqlite3
+
+db = sqlite3.connect("club.db", autocommit=False)
+db.executescript("""
+    pragma foreign_keys = on;
+    create table person (
+        id   integer primary key,
+        name text not null unique
+    );
+    create table run (
+        day     text not null,
+        person  integer not null references person(id),
+        seconds integer not null check (seconds between 600 and 7200)
+    );
+""")
+with db:
+    db.executemany("insert into person (name) values (?)",
+                   [("Yuki",), ("Emre",), ("Lin",)])
+    db.executemany("insert into run values (?, ?, ?)", [
+        ("2026-12-12", 1, 1720), ("2026-12-19", 1, 1690),
+        ("2026-12-19", 2, 1565)])
+
+print(db.execute("select count(*) from run").fetchone())
+db.close()
+```
+
+```output
+(3,)
+```
+
+Yuki’s name is in there **once**. Each row in `run` only says: person number 1. If she changes her name, that’s one row. `id` is the <Term id="primary-key">primary key</Term>, by which each person can be found, and the column `person` is a <Term id="foreign-key">foreign key</Term> that points to it.
+
+The rules are in the table: no run without a person, no name twice, no five kilometres in 16 seconds. The database makes sure of that, whichever program is writing.
+
+`with db:` is a [transaction](/learn/python/context-managers). If something goes wrong in the middle, none of it is kept.
+
+## Ask
+
+```python mark=7-10
+import sqlite3
+
+db = sqlite3.connect("club.db", autocommit=False)
+db.row_factory = sqlite3.Row
+
+question = """
+    select name, count(run.seconds) as runs, min(run.seconds) as best
+    from person left join run on run.person = person.id
+    group by person.id
+    order by best is null, best
+"""
+for row in db.execute(question):
+    print(f"{row['name']:6}{row['runs']} runs, best {row['best']}")
+db.close()
+```
+
+```output
+Emre  1 runs, best 1565
+Yuki  2 runs, best 1690
+Lin   0 runs, best None
+```
+
+The language is called <Term id="sql">SQL</Term>, and it’s nearly fifty years old. You say **what** you want: the name, how many runs, the smallest time, for each person. How it goes about it is the database’s business. `left join` puts the tables together and keeps Lin, who hasn’t run yet. There’s going to be [a course of its own](/learn/sql) on this.
+
+`sqlite3.Row` lets you write `row["name"]` and not `row[0]`.
+
+## The question mark
+
+This is the most important rule for every database in the world:
+
+<Drawing name="injection" />
+
+```python mark=6,9-10
+import sqlite3
+
+db = sqlite3.connect("club.db", autocommit=False)
+name = "x' or '1'='1"          # typed into a form by a stranger
+
+careless = f"select name from person where name = '{name}'"
+print("careless:", db.execute(careless).fetchall())
+
+careful = "select name from person where name = ?"
+print("careful: ", db.execute(careful, [name]).fetchall())
+db.close()
+```
+
+```output
+careless: [('Yuki',), ('Emre',), ('Lin',)]
+careful:  []
+```
+
+The careless one has given a stranger the names of all members. With another text, they could have deleted everything. That’s <Term id="sql-injection">SQL injection</Term>, and it’s been the cause of some of the largest data thefts there have been. Never put a value into the question yourself. The `?` hands it over separately. (With [t-strings](/learn/python/template-strings), there’s now a way of writing it that’s easier to read.)
+
+## Find one among a million
+
+<Drawing name="index" />
+
+`create index run_by_person on run (person);` makes an <Term id="database-index">index</Term>. It’s like the one at the back of a book: a sorted list that says where to look. With a million rows, finding one name took 0.1 milliseconds in place of 41.
+
+It costs a little room, and a little time with each new entry. Make one for the columns that you **search** by, and not for all of them. `explain query plan` in front of a question tells you whether it’s used: `SEARCH` is good, and `SCAN` means that it reads everything.
+
+## Writing a lot
+
+A million rows took 1.6 seconds, because they were all in **one** transaction. If each is in one of its own, the database waits for the disk every time. For us it then took over a thousand times as long. So: `with db:` on the outside, and the loop inside.
+
+## Where it goes wrong
+
+Nothing’s been saved. Without `with db:` or `db.commit()`, everything’s gone when the program ends.
+
+“database is locked”. Many can read at the same time, but only **one** can write. For a website with some visitors, `pragma journal_mode = wal` is enough. If dozens of programs are writing all day, take PostgreSQL. The SQL stays nearly the same.
+
+The file’s on a network drive. It isn’t made for that, and it can be damaged.
+
+A backup was made by copying the file, while the program was writing. Take `db.backup(…)`, which does it properly.
+
+And everything’s in one table, with `phone1`, `phone2` and `phone3`. As soon as you number columns, it should be a table of its own.
+
+A database is good for finding and changing single things. But what if you want to calculate with all the million at once?
+
+## Your turn
+
+<Try>
+Write the question: the days and times of person 1, with the newest first.
+
+<Answer>
+`select day, seconds from run where person = ? order by day desc`, with `[1]`.
+</Answer>
+</Try>
+
+<Try>
+Why is the date stored as `2026-12-19` and not as `19.12.2026`?
+
+<Answer>
+Written like that, the alphabet and the calendar have the **same order**. `order by day` and `day >= '2026-01-01'` work with plain text.
+</Answer>
+</Try>
+
+<Try>
+Should there be a column `best` in `person`, with everybody’s best time?
+
+<Answer>
+Better not. It can be **worked out** from the runs, and sooner or later the two won’t agree. If the question gets too slow one day, first try an index.
+</Answer>
+</Try>

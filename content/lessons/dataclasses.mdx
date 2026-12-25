@@ -1,0 +1,161 @@
+export const meta = {
+  slug: "dataclasses",
+  title: "Dataclasses",
+  line: "A class for data that you describe in a few lines, and Python writes the rest.",
+  picture: "Three lines, name, seconds and lake, become a class that can print itself, compare itself and be made with one call.",
+  words: ["class-field", "dataclass", "default-factory"],
+  seo: "Python dataclasses: @dataclass, field, frozen and slots",
+  description: "Describe a run in three lines, and get __init__, a readable print and == for free. With defaults, frozen and slots, and a look at Pydantic and dicts.",
+  question: "What is a dataclass in Python?",
+  answer:
+    "A dataclass is a class that mainly holds data. You write @dataclass above it and list the fields with their types, and Python adds __init__, a readable text for print, and a comparison with ==. Use field(default_factory=list) for lists, frozen=True if nothing may change, and slots=True to save memory.",
+  learn: [
+    "describe data in a few lines",
+    "give defaults without the list trap",
+    "choose between dict, tuple, dataclass and Pydantic",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "page", tone: "lilac", title: "Three lines", kicker: "Python" },
+};
+
+**A dataclass** is a class that’s mainly there to hold data. You say which values belong to it, and Python writes everything that’s always the same.
+
+With a [class](/learn/python/classes), you type each name three times: in the brackets, in front of the equals sign and behind it. For a runner with rules of her own that’s fine. For a run, which is just a name, a time and a lake, it’s a lot of typing for nothing.
+
+## Three lines
+
+```python mark=3-7
+from dataclasses import dataclass
+
+@dataclass
+class Run:
+    name: str
+    seconds: int
+    lake: str = "Green Lake"
+
+a = Run("Yuki", 1720)
+b = Run("Yuki", 1720)
+print(a)
+print(a == b, a.seconds // 60)
+```
+
+```output
+Run(name='Yuki', seconds=1720, lake='Green Lake')
+True 28
+```
+
+Each line is a <Term id="class-field">field</Term>: a name and a [type](/learn/python/type-hints), and perhaps a default. From that, the <Term id="dataclass">dataclass</Term> gets its `__init__`, a text for `print` that you can read, and a comparison. Two runs with the same values are equal. With an ordinary class, `a == b` would be `False`, because they’re two different objects.
+
+`@dataclass` above it is a [decorator](/learn/python/decorators): it takes your class and gives it back with something added.
+
+It’s still a class. You can write methods in it, as many as you like.
+
+## Lists as a default
+
+<Drawing name="factory" />
+
+```python mark=7
+from dataclasses import dataclass, field
+
+@dataclass
+class Run:
+    name: str
+    seconds: int
+    tags: list[str] = field(default_factory=list)
+
+    @property
+    def clock(self) -> str:
+        return f"{self.seconds // 60}:{self.seconds % 60:02}"
+
+one, two = Run("Yuki", 1720), Run("Emre", 1565)
+one.tags.append("rain")
+print(one.clock, one.tags, two.tags)
+```
+
+```output
+28:40 ['rain'] []
+```
+
+`list` without brackets is a function that makes an empty list. The <Term id="default-factory">default factory</Term> is called for each new run, so everybody has a list of their own.
+
+## Fixed, small and in order
+
+You can ask for more in the brackets behind `@dataclass`:
+
+```python mark=3
+from dataclasses import dataclass, replace
+
+@dataclass(frozen=True, slots=True, order=True)
+class Run:
+    seconds: int
+    name: str
+
+runs = [Run(1720, "Yuki"), Run(1565, "Emre"), Run(1720, "Ana")]
+print(min(runs))
+print([r.name for r in sorted(runs)])
+print(replace(runs[0], seconds=1690))
+print(len({Run(1565, "Emre"), Run(1565, "Emre")}))
+```
+
+```output
+Run(seconds=1565, name='Emre')
+['Emre', 'Ana', 'Yuki']
+Run(seconds=1690, name='Yuki')
+1
+```
+
+`frozen=True`: nobody can change one after it’s been made. So you can also use it in a [set](/learn/python/sets) or as a key. `replace` gives you a copy with something different in it.
+
+`order=True`: they can be sorted, by the first field, and then by the second. That’s why `seconds` comes first here.
+
+`slots=True`: each one takes less memory, and a mistyped `run.secnds = 5` is an error and not a new attribute. If you don’t have a reason against it, take `frozen` and `slots`.
+
+## Which one for what?
+
+<Drawing name="which" />
+
+A dictionary is right when you don’t know the keys beforehand, such as names and their times. If you know them, a dataclass is better. `run["secnds"]` only shows up when the program’s running, and `run.secnds` is underlined in red while you’re typing.
+
+A dataclass **doesn’t check** what goes in. `Run("Yuki", "fast")` works, and breaks later. If data comes from a form, a file or the network, take [Pydantic](/learn/ai-engineering/structured-output). It looks almost the same, and it checks and converts.
+
+To write one as [JSON](/learn/python/json), make a dictionary out of it first, with `asdict(run)`. And `Run(**data)` makes a run out of a dictionary.
+
+## Where it goes wrong
+
+A field without a default comes after one that has one. That’s a TypeError, as it is with [functions](/learn/python/arguments). Put them in order, or write `kw_only=True`: then everything’s given by name.
+
+The type is missing. `lake = "Green Lake"` without a colon isn’t a field. It belongs to the class, and all of them share it. No type, no field.
+
+And `frozen` isn’t deep. A list **in** a frozen run can still be changed. Take a tuple if you mean it.
+
+It can print itself and compare itself. How did it learn that? And could it learn to add, too?
+
+## Your turn
+
+<Try>
+Write a dataclass `Lake` with a name, a length in metres, and a list of benches, which is empty at the beginning.
+
+<Answer>
+`@dataclass`, then `class Lake:`, and in it `name: str`, `metres: int`, `benches: list[str] = field(default_factory=list)`.
+</Answer>
+</Try>
+
+<Try>
+What does `print(Run("Lin", 1600))` write with the first `Run`, the one with a lake? And with an ordinary class?
+
+<Answer>
+**Run(name='Lin', seconds=1600, lake='Green Lake')**. An ordinary class would write something like `<__main__.Run object at 0x7f…>`.
+</Answer>
+</Try>
+
+<Try>
+In your program, prices are passed round as `(4990, "EUR", True)`. Nobody remembers what the `True` means. What would you do?
+
+<Answer>
+Make a dataclass out of it: `Price(cents: int, currency: str, with_tax: bool)`, best with `frozen=True`. Then it says `price.with_tax`, and nobody has to remember anything.
+</Answer>
+</Try>

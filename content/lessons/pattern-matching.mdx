@@ -1,0 +1,171 @@
+export const meta = {
+  slug: "pattern-matching",
+  title: "Pattern matching",
+  line: "Looking at the shape of some data, and taking out the parts in the same step.",
+  picture: "A message comes in and is held against three patterns. The second one fits, and Yuki and 1720 have names at once.",
+  words: ["pattern-matching", "guard", "wildcard-pattern"],
+  seo: "Python match and case explained, with real examples",
+  description: "match and case look at the shape of data: a list of two, a dictionary with a “name”, a Run with a time. With guards, or-patterns, and the trap with names.",
+  question: "How does match case work in Python?",
+  answer:
+    "match holds a value against one pattern after the other and runs the first case that fits. A pattern can be a value, a list such as [command, name], a dictionary such as {\"name\": name}, or a class. Names in the pattern are tied to the parts. An if behind it adds a condition, and case _ catches everything else.",
+  learn: [
+    "decide by the shape of some data",
+    "take out the parts by name in the same line",
+    "avoid the trap with a plain name",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "branch", tone: "lilac", title: "Which shape?", kicker: "Python" },
+};
+
+**Pattern matching** looks at the shape of some data, and takes the parts out in the same step. If it’s a list of three that begins with “add”, do this. If it’s a dictionary with a `name` in it, do that.
+
+With `if` you’d ask how long it is, whether the first is this, and then pick out the second and the third. With `match` you write down how it should look, and Python does the asking. It’s worth it whenever different kinds of things come in through the same door.
+
+## Commands
+
+Ana types short commands into her program:
+
+```python mark=2,5,7,9
+def answer(line):
+    match line.split():
+        case ["quit"]:
+            return "bye"
+        case ["add", name, time] if time.isdigit():
+            return f"{name} is in with {int(time) // 60} min"
+        case ["show", *names]:
+            return f"showing {len(names) or 'all'}"
+        case _:
+            return f"I don't know what {line!r} means"
+
+for line in ["add Yuki 1720", "add Yuki fast", "show", "show Emre Lin", "quit"]:
+    print(answer(line))
+```
+
+```output
+Yuki is in with 28 min
+I don't know what 'add Yuki fast' means
+showing all
+showing 2
+bye
+```
+
+That’s <Term id="pattern-matching">pattern matching</Term>. Python goes from top to bottom and takes the **first** `case` that fits. In the second one, `name` and `time` aren’t compared with anything. They’re tied to whatever’s in that place.
+
+The `if` behind it is a <Term id="guard">guard</Term>: this shape, and only if the time’s made of digits. `*names` collects the rest, however many there are. And `case _` at the end is the <Term id="wildcard-pattern">wildcard</Term>, which fits everything.
+
+<Drawing name="shapes" />
+
+## Data from a server
+
+It gets really useful with [JSON](/learn/python/json), where one answer looks like this and the next one like that:
+
+```python mark=3,7
+def read(message):
+    match message:
+        case {"type": "run", "name": str(name), "seconds": int(s)}:
+            return f"{name}: {s // 60} min"
+        case {"type": "weather", "rain": percent} if percent > 70:
+            return "bring a jacket"
+        case {"error": {"text": text}}:
+            return f"trouble: {text}"
+        case _:
+            return "nothing for us"
+
+print(read({"type": "run", "name": "Yuki", "seconds": 1720, "age": 31}))
+print(read({"type": "run", "name": "Emre", "seconds": "fast"}))
+print(read({"error": {"text": "lake is closed", "code": 7}}))
+```
+
+```output
+Yuki: 28 min
+nothing for us
+trouble: lake is closed
+```
+
+A dictionary pattern asks for **these** keys, and doesn’t mind if there are more. Nobody asks about Yuki’s age. `int(s)` in a pattern doesn’t convert anything. It asks: is this a whole number? Then call it `s`. For Emre that’s not the case, so it goes on.
+
+Try to write the third one with `if`. First whether there’s an `"error"`, then whether that’s a dictionary, then whether there’s a `"text"` in it.
+
+## Objects of your own
+
+With [dataclasses](/learn/python/dataclasses) it works by the names of the fields:
+
+```python mark=14,18
+from dataclasses import dataclass
+
+@dataclass
+class Run:
+    name: str
+    seconds: int
+
+@dataclass
+class Cancelled:
+    why: str
+
+def line(event: Run | Cancelled) -> str:
+    match event:
+        case Run(name=name, seconds=s) if s < 1500:
+            return f"* {name}"
+        case Run(name=name):
+            return name
+        case Cancelled(why="ice" | "storm" as why):
+            return f"no run, too much {why}"
+        case Cancelled():
+            return "no run"
+
+print([line(e) for e in (Run("Kofi", 1490), Run("Yuki", 1720),
+                         Cancelled("ice"), Cancelled("holiday"))])
+```
+
+```output
+['* Kofi', 'Yuki', 'no run, too much ice', 'no run']
+```
+
+The upright line means “or”. With `as` you give what fitted a name. And because it says in the `def` what can come, a [type checker](/learn/python/type-hints) can tell you if you’ve forgotten one of the kinds.
+
+## The trap
+
+<Drawing name="trap" />
+
+In other languages there’s a `switch` that looks the same. But here a plain name **catches** and doesn’t compare. `case QUIT:` fits everything, and ties `QUIT` to it. If more cases follow, Python refuses with a SyntaxError, fortunately. For comparing you need a value, or a name with a point in it, such as one from an `Enum`.
+
+## Where it goes wrong
+
+It’s used for one simple question. `match age: case 18:` is an `if` in fancy dress. Two or three values, or one condition? Stay with [if](/learn/python/if-and-else).
+
+The general one comes before the special one. `case Run():` right at the top fits every run, and the others are never tried.
+
+And `case _` is missing. Then nothing happens for anything unknown, and nobody notices. Write one, and if it should never happen, raise an error in it.
+
+That’s the end of the part on objects. In the next one you’ll look under the bonnet: what `for`, `with` and `@` really do.
+
+## Your turn
+
+<Try>
+`match [1, 2, 3]:` with `case [a, b]:`, then `case [a, *b]:`, then `case _:`. Which one fits, and what’s `b`?
+
+<Answer>
+The **second**. The first wants exactly two. `a` is 1 and `b` is **[2, 3]**.
+</Answer>
+</Try>
+
+<Try>
+Write a `case` for a point that’s given as a tuple with two numbers, and only fits if the first is 0.
+
+<Answer>
+`case (0, y):`. The 0 is compared, and `y` is tied to the second. A tuple and a list both fit here, by the way.
+</Answer>
+</Try>
+
+<Try>
+A server answers with `{"ok": true, "runs": [...]}` or with `{"ok": false, "why": "..."}`. Write the two cases, and say what else you’d want.
+
+<Answer>
+`case {"ok": True, "runs": runs}:` and `case {"ok": False, "why": why}:`. And a **`case _:`** that raises an error, for the day on which the server sends something else.
+</Answer>
+</Try>

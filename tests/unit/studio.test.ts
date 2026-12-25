@@ -83,6 +83,13 @@ describe("lesson templates", () => {
     for (const before of ["## A heading\n\n", "<Bars rows={[]} />\n\n"]) expect(ok(before + first)).toBe(false);
     expect(ok("Too short.\n\nThen more.")).toBe(false);
   });
+  it("finds a bracket that would break the page, and leaves code and components alone", () => {
+    const ok = (body: string) => houseRules({ template: "idea" }, body).find((r) => r.id === "brackets")!.ok;
+    expect(ok("It gives **{3 * 5} km**.")).toBe(false);
+    expect(ok("Every mix-up of < and <=.")).toBe(false);
+    expect(ok("It gives `{3 * 5} km`, and 3 < 5.\n\n```python\nf\"{x}\"\n```\n\n<M tex=\"\\\\frac{a}{b}\" /> <Drawing name=\"hero\" />")).toBe(true);
+  });
+
   it("won't have the old boxes back", () => {
     const rule = houseRules({ template: "idea" }, "<Quiz question=\"?\" />\n\n<Key>Remember this.</Key>").find((r) => r.id === "retired")!;
     expect(rule.ok).toBe(false);

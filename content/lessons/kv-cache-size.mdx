@@ -1,0 +1,144 @@
+export const meta = {
+  slug: "kv-cache-size",
+  title: "Sizing a KV cache",
+  line: "How many conversations fit on a graphics card, worked out before you rent it.",
+  picture: "The 24 gigabytes of a graphics card, divided up. The model takes 16, and 5 are left for the notes on all the conversations.",
+  words: ["kv-cache", "attention-head", "inference-engine", "quantization", "prompt-caching", "preemption"],
+  seo: "KV cache size: how many users fit on one GPU? Do the sum",
+  description: "A 24 GB card, a model with 8 billion parameters: 19 conversations fit. Work it out from four numbers, check it against a real model, and make room for 61.",
+  question: "How do you calculate the size of a KV cache?",
+  answer:
+    "Multiply 2 (a key and a value) by the number of layers, the sets of keys and values, the numbers in each and the bytes a number takes. For Llama 3.1 8B that’s 131,072 bytes a token. Divide the memory that’s left beside the model by that, and you get how many tokens all conversations together may have.",
+  learn: [
+    "work out the bytes a token takes",
+    "say how many people a card can serve",
+    "make room for three times as many",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "shares", tone: "sky", title: "What’s left over", kicker: "fast models" },
+};
+
+**Sizing a KV cache** means working out how much memory a model’s notes will take, and so how many people one graphics card can serve at a time. It’s one line of multiplication, and it saves you from renting the wrong machine.
+
+A model that writes keeps [notes on every token](/learn/llms/cheaper-attention) that it’s read, a <Term id="kv-cache">KV cache</Term>. Without them it would have to read everything again for each new word. With SmolLM2 and a text of 1,000 tokens we measured 108 milliseconds for the next token with notes, and 2,052 without. So nobody does without them. But they need room.
+
+## What’s in a note
+
+For each token, each layer of the model keeps two lists of numbers, a key and a value. There’s a set of them for each group of <Term id="attention-head">attention heads</Term>. You multiply all of that.
+
+<Drawing name="note" />
+
+131 kilobytes for a token, which is about three quarters of a word. That’s as much as a small photo.
+
+Is it true? SmolLM2 with 1.7 billion parameters has 24 layers, 32 sets and 64 numbers in each, so it should be 2 × 24 × 32 × 64 × 2 = 196,608 bytes for a token. We let it read 1,000 tokens and measured the notes: **196.6 megabytes**. It’s exactly what the sum says.
+
+By the way, this little model needs more for its notes than Llama, which is nearly five times as big. Llama’s heads [share their sets](/learn/nlp/multi-head-attention), and SmolLM2’s don’t. You can’t tell from a model’s size how big its notes are.
+
+## Share out the card
+
+Let’s take a graphics card with 24 gigabytes, and Llama 3.1 with 8 billion parameters. At 2 bytes each, the model itself takes up 16.1. An <Term id="inference-engine">inference engine</Term> keeps about a tenth of the memory spare, so that it never quite runs out, and it needs some room for its sums. What’s left is 5 gigabytes.
+
+5 gigabytes divided by 131,072 bytes makes room for about 38,000 tokens. **That’s for everybody together**: for all the questions, all the pages that have been handed over, and all the answers.
+
+<Drawing name="fit" />
+
+A conversation in our shop has about 2,000 tokens: the rules, three pages, a question and an answer. So 19 people can be served at the same time. The twentieth has to wait.
+
+And the model’s description says that it can read 128,000 tokens. It can, but not on this card.
+
+## A planner in ten lines
+
+```python file=card.py mark=3-4,9
+def plan(card, model, note, people_say, reserve=0.10, work=0.5):
+    # all in gigabytes, a note in bytes for each token
+    room = card * (1 - reserve) - model - work
+    tokens = int(room * 1e9 / note)
+    print(f"{room:4.1f} GB for notes, {tokens:,} tokens:",
+          ", ".join(f"{tokens // n} with {n:,}" for n in people_say))
+
+def note(layers, sets, size, bytes_each=2):
+    return 2 * layers * sets * size * bytes_each  # a key and a value
+
+llama = note(layers=32, sets=8, size=128)
+print(f"Llama 3.1 8B writes {llama:,} bytes for each token")
+
+lengths = [500, 2000, 8000, 32000]
+print("as it comes, 16 GB:")
+plan(24, 16.1, llama, lengths)
+print("the model in 4 bits, 5 GB:")
+plan(24, 5.0, llama, lengths)
+print("and the notes in 1 byte:")
+plan(24, 5.0, note(32, 8, 128, bytes_each=1), lengths)
+```
+
+```output
+Llama 3.1 8B writes 131,072 bytes for each token
+as it comes, 16 GB:
+ 5.0 GB for notes, 38,146 tokens: 76 with 500, 19 with 2,000, 4 with 8,000, 1 with 32,000
+the model in 4 bits, 5 GB:
+16.1 GB for notes, 122,833 tokens: 245 with 500, 61 with 2,000, 15 with 8,000, 3 with 32,000
+and the notes in 1 byte:
+16.1 GB for notes, 245,666 tokens: 491 with 500, 122 with 2,000, 30 with 8,000, 7 with 32,000
+```
+
+Change `card` to 48 or 80 and see what a bigger one would bring. With twice the memory you don’t get twice as many people, but far more, because the model’s only there once.
+
+## Make room
+
+The output shows two ways already.
+
+<Drawing name="room" />
+
+**A smaller model file.** With <Term id="quantization">quantization</Term>, 16 gigabytes become 5, and all of the 11 that you’ve saved go to the notes. That’s three times as many people on the same card.
+
+**Smaller notes.** They can be kept with 1 byte for each number, too. Test it with your own questions, since some models take it badly.
+
+**The same beginning for everybody.** All of the shop’s conversations start with the same 1,500 tokens of rules. An engine can keep the notes on those just once, and everyone uses them. Then each person only needs 500 of their own, and out of 19 people you get 73. It’s <Term id="prompt-caching">prompt caching</Term> seen from the other side.
+
+**A limit.** Nobody needs an answer of 8,000 tokens about a lamp. Set a maximum, and one long conversation can’t take the room of four.
+
+## When it’s full anyway
+
+Then new people wait in a queue. That’s the harmless case.
+
+The other one is nastier. An answer grows while it’s being written, and suddenly there’s no room for its next word. The engine then puts somebody out, throws their notes away, and lets them start again later. That’s called <Term id="preemption">preemption</Term>. For that person the answer stops in the middle of a sentence for two seconds and then goes on. If you see the word in your logs, you’ve let in too many at once.
+
+## Where it goes wrong
+
+It was planned with the average. If 2,000 tokens is the average, many conversations have more, and one customer pastes in a whole manual. Plan for the long ones, and set a limit.
+
+The rules and pages were forgotten. “Our customers write two sentences.” Yes, and in front of them stand 1,500 tokens of instructions, every time.
+
+And the biggest number was set. Many engines ask for the longest text that you want to allow. If you give it the 128,000 from the description, some of them refuse to start, and others start and serve a single person.
+
+You know now how much room there is. But nobody knows beforehand how long an answer’s going to be. So how do you hand out the room?
+
+## Your turn
+
+<Try>
+A model has 40 layers, 5 sets of keys and values, 200 numbers in a set, and 2 bytes for each. How many bytes does a token take? How many tokens fit into 8 GB?
+
+<Answer>
+2 × 40 × 5 × 200 × 2 = **160,000 bytes**. 8,000,000,000 ÷ 160,000 = **50,000 tokens**.
+</Answer>
+</Try>
+
+<Try>
+You have a card with 48 GB, and the model takes 16. A tenth of the card stays spare, and you may forget about the sums. How much is left for notes? Compared with the 24 GB card, where it was 5.6 without the sums, how many times as many people is that?
+
+<Answer>
+48 − 4.8 − 16 = **27.2 GB**. That’s nearly **5 times** as many people, on a card with twice the memory.
+</Answer>
+</Try>
+
+<Try>
+Your engine serves 19 people with 2,000 tokens each, and 1,500 of those are the same for everybody. What changes if the engine shares them? And what if each customer’s name stands in the very first line?
+
+<Answer>
+Shared, the 1,500 are there once. Then there’s room for (38,146 − 1,500) ÷ 500 = **73 people**. With the name in the first line, every beginning is different and there’s **nothing to share**. It’s 19 again. Put the name after the rules.
+</Answer>
+</Try>

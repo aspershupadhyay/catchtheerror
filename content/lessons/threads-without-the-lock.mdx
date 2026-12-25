@@ -1,0 +1,168 @@
+export const meta = {
+  slug: "threads-without-the-lock",
+  title: "Threads without the lock",
+  line: "Several strands of one program that can, in the newest Python, really run side by side.",
+  picture: "Four workers share one key and three of them wait. Next to it, four workers without a key, and all of them work.",
+  words: ["global-interpreter-lock", "thread", "free-threaded-python", "race-condition", "lock"],
+  seo: "Free-threaded Python 3.15: the GIL, threads and locks",
+  description: "Four threads took 2.6 s with Python’s old lock and 0.6 s without it. What the GIL is, how to get a Python without it, and why you need locks of your own then.",
+  question: "What is free-threaded Python and should I use it?",
+  answer:
+    "Ordinary Python has a lock, the GIL, that lets only one thread run Python code at a time. The free-threaded build, python3.15t, has none, so threads can use every core. Single programs run a few percent slower, and shared data needs locks of its own. Try it if you calculate a lot in pure Python on many cores.",
+  learn: [
+    "say what the GIL does",
+    "run work on several cores with threads",
+    "protect a number that two threads change",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "branch", tone: "sage", title: "No more key", kicker: "Python" },
+};
+
+**Threads** are several strands of one program that run at the same time and share everything in it. For thirty years there was a catch to that in Python. In the newest versions it’s gone, if you want it to be.
+
+Ana’s program works out new statistics from six years of runs, and it takes minutes. The computer has eight cores, and seven of them are bored. In other languages you’d start eight threads. In Python that didn’t help, and it’s worth knowing why.
+
+## One key for everybody
+
+Ordinary Python has a big lock, the <Term id="global-interpreter-lock">global interpreter lock</Term>, or GIL. Whoever wants to run Python code needs its key, and there’s only one. A <Term id="thread">thread</Term> that’s waiting for a website gives it back in the meantime. That’s why threads have always been good for waiting. But if all of them want to **calculate**, one works and the others stand in line.
+
+It wasn’t stupidity. With a single key nobody can get in anyone’s way, and that made Python simple and quick for one thread. Only, today every phone has eight cores.
+
+## Without the key
+
+Since Python 3.13 there’s been a second version without the GIL, and since 3.14 it’s officially supported. It’s called <Term id="free-threaded-python">free-threaded</Term>, and with [uv](/learn/python/projects-with-uv) you get it like this:
+
+```console
+$ uv python install 3.15t
+$ uv run --python 3.15t primes.py
+```
+
+The `t` makes the difference. The program is the same:
+
+```python file=primes.py run=no mark=13-14
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+def primes(limit):
+    found = 0
+    for n in range(2, limit):
+        for d in range(2, int(n ** 0.5) + 1):
+            if n % d == 0:
+                break
+        else:
+            found += 1
+    return found
+
+with ThreadPoolExecutor(max_workers=4) as pool:
+    results = list(pool.map(primes, [500_000] * 4))
+print("lock:", sys._is_gil_enabled(), results)
+```
+
+`ThreadPoolExecutor` looks after the threads. You hand it a function and a list, and `map` shares out the work.
+
+<Drawing name="bars" />
+
+With the lock, four threads are even a little **slower** than one after another, because they keep fighting over the key. Without it, they’re four times as fast. The orange bar at the top shows the price: a program with one thread is about 5% slower.
+
+## Now they do get in each other’s way
+
+Four threads count up the same number, a million times each. It should be four million.
+
+```python run=no mark=7
+import threading
+
+count = 0
+def arrive():
+    global count
+    for _ in range(1_000_000):
+        count += 1
+```
+
+```output
+python3.15    4,000,000 of 4,000,000
+python3.15t   1,474,353 of 4,000,000
+```
+
+More than half are gone! And next time it’s a different number. That’s a <Term id="race-condition">race condition</Term>.
+
+<Drawing name="race" />
+
+The cure is a small <Term id="lock">lock</Term> of your own, only for this one number:
+
+```python mark=4,9-10
+import threading
+
+count = 0
+key = threading.Lock()
+
+def arrive():
+    global count
+    for _ in range(50_000):
+        with key:
+            count += 1
+
+threads = [threading.Thread(target=arrive) for _ in range(4)]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+print(f"{count:,}")
+```
+
+```output
+200,000
+```
+
+By the way, with the ordinary Python this program was never **right** either. It only went well most of the time. The big lock protects Python, and not your sums.
+
+## Better than locks: share nothing
+
+A lock is easy to forget, and with many of them two threads can wait for each other for ever. So first try to do without. Give each thread its **own** piece, let it hand back a result, and put the results together at the end. `pool.map` does just that. And what everybody only reads can be [frozen](/learn/python/frozen-data).
+
+A single `append` to a list, or setting one value in a dictionary, is safe in both versions. Two steps that belong together never are: “if it’s not in there, put it in”.
+
+## Should you switch?
+
+If your program mostly waits, no: [`async`](/learn/python/async-and-await) or ordinary threads will do. If the hard work is done by a library such as Polars or NumPy, no: those have long used all the cores by themselves. If you calculate a lot **in Python** and have many cores, yes, try it.
+
+Check first whether your packages are ready for it. If one of them isn’t, Python switches the lock on again when it’s imported, and tells you so with a warning. `sys._is_gil_enabled()` says how things stand.
+
+## Where it goes wrong
+
+It only goes wrong on Tuesdays. Mistakes like these hide in a test with two threads, and turn up under a full load. If you can’t say **why** something’s safe, it isn’t.
+
+A hundred threads for eight cores. For calculating, more threads than cores bring nothing. `os.process_cpu_count()` tells you how many you’ve got.
+
+And everything’s in the lock. If `with key:` is round the whole sum, they’re back to standing in line. Take it for the one line that changes the shared thing, and no longer.
+
+What if you can’t or don’t want to take the version with the `t`? There’s an old way to use all the cores, and a new one.
+
+## Your turn
+
+<Try>
+Three threads each add 1 to the same number. In the worst case, what does it say afterwards, if it was 10 before?
+
+<Answer>
+**11.** All three read 10, and all three write 11.
+</Answer>
+</Try>
+
+<Try>
+With the lock, one after another took 2.2 seconds, and four threads 2.6. Why isn’t it 2.2 as well, if only one of them ever runs?
+
+<Answer>
+The threads keep **passing the key round**, and each time that costs a little. So you pay for the switching and get nothing for it.
+</Answer>
+</Try>
+
+<Try>
+Four threads read 1,000 files each and count how often “Yuki” comes up. Do you need a lock? How would you build it?
+
+<Answer>
+**No**, if each counts for itself and gives back its number: `sum(pool.map(count_in, parts))`. You’d only need one if all four were adding to a shared number.
+</Answer>
+</Try>

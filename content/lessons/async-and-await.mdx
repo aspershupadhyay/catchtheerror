@@ -1,0 +1,168 @@
+export const meta = {
+  slug: "async-and-await",
+  title: "Async and await",
+  line: "Waiting for many answers at the same time, with a single program and a single thread.",
+  picture: "Four questions to four lakes. One after another they take four seconds, and all at once only one.",
+  words: ["concurrency", "coroutine", "event-loop", "task-group", "semaphore"],
+  seo: "Python async and await explained, with TaskGroup",
+  description: "Ask twenty lakes for the weather in one second and not in twenty. What await does, TaskGroup, timeouts, limits, and the call that blocks everybody.",
+  question: "When should I use async and await in Python?",
+  answer:
+    "Use async when a program mostly waits: for websites, databases or users. await says that the function is waiting here and others may go on in the meantime. With asyncio.TaskGroup you start many tasks and wait for all of them. It makes nothing faster that calculates, because everything still runs on one core.",
+  learn: [
+    "wait for twenty answers together",
+    "set limits and timeouts",
+    "find the line that holds everybody up",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "branch", tone: "sky", title: "All at once", kicker: "Python" },
+};
+
+**`async` and `await`** let a program wait for many things at the same time. It asks the first one, and while that’s thinking, it asks the second, the third and the fourth.
+
+Ana’s program gets the weather for twenty lakes. Each answer takes a second. One after another that’s twenty seconds in which the computer does **nothing**, it only waits. If it asked all of them at once, it’d be finished after one.
+
+## One cook, three pots
+
+<Drawing name="cook" />
+
+A cook doesn’t stand in front of the rice until it’s done. They put it on, and in the meantime they put on the soup. That’s <Term id="concurrency">concurrency</Term>: several things on the go, and one person who switches between them. The word `await` marks the places where they may turn away.
+
+```python mark=5,10-12,17
+import asyncio
+import time
+
+async def weather(lake):
+    await asyncio.sleep(1)              # stands for asking a website
+    return f"{lake}: dry"
+
+async def main():
+    start = time.perf_counter()
+    async with asyncio.TaskGroup() as group:
+        tasks = [group.create_task(weather(lake))
+                 for lake in ("Green Lake", "Zürich", "Lucerne", "Geneva")]
+    for task in tasks:
+        print(task.result())
+    print(f"{time.perf_counter() - start:.0f} s")
+
+asyncio.run(main())
+```
+
+```output
+Green Lake: dry
+Zürich: dry
+Lucerne: dry
+Geneva: dry
+1 s
+```
+
+`async def` makes a <Term id="coroutine">coroutine</Term>, a function that can stop at an `await` and go on later. `asyncio.run` starts the <Term id="event-loop">event loop</Term>. That’s the cook: it goes from pot to pot and looks which one’s ready.
+
+The <Term id="task-group">task group</Term> starts all four. At the end of the `async with`, the program waits until every one of them is done. If one goes wrong, the others are stopped, and you get the error. Nothing carries on boiling unnoticed.
+
+## Real questions
+
+For websites you need a library that knows `await`, such as `httpx`:
+
+```python run=no mark=5-6
+import asyncio, httpx
+
+async def fetch(client, url):
+    answer = await client.get(url, timeout=10)
+    answer.raise_for_status()
+    return answer.json()
+
+async def main(urls):
+    async with httpx.AsyncClient() as client, asyncio.TaskGroup() as group:
+        tasks = [group.create_task(fetch(client, url)) for url in urls]
+    return [task.result() for task in tasks]
+```
+
+You can see that `async` spreads: whoever uses `await` has to be `async` themselves. So decide on it for the outer part of a program, where it talks to the world. The sums in the middle stay ordinary functions.
+
+## Not all at the same time
+
+A thousand questions in the same instant, and the other side will throw you out. A <Term id="semaphore">semaphore</Term> only lets so many through:
+
+```python mark=5,10,16
+import asyncio
+import time
+
+async def polite(limit, n):
+    async with limit:
+        await asyncio.sleep(0.1)
+        return n
+
+async def main():
+    limit = asyncio.Semaphore(5)
+    start = time.perf_counter()
+    async with asyncio.TaskGroup() as group:
+        tasks = [group.create_task(polite(limit, n)) for n in range(20)]
+    print(len(tasks), f"answers in {time.perf_counter() - start:.1f} s")
+    try:
+        async with asyncio.timeout(0.05):
+            await asyncio.sleep(1)
+    except TimeoutError:
+        print("took too long, so we've stopped waiting")
+
+asyncio.run(main())
+```
+
+```output
+20 answers in 0.4 s
+took too long, so we've stopped waiting
+```
+
+Twenty of them, five at a time, 0.1 seconds each: that’s 0.4. And `asyncio.timeout` belongs to every question that goes out. Without it, a single website that doesn’t answer can hold you up for ever.
+
+## The line that holds everybody up
+
+<Drawing name="block" />
+
+There’s only one cook. If they stand still, everything stands still. `time.sleep`, `requests.get`, a big sum, reading a huge file: all of these keep everybody waiting, and there’s no error to tell you.
+
+If you can’t avoid a line like that, hand it to a helper: `await asyncio.to_thread(slow_function, argument)`. And `asyncio.run(main(), debug=True)` reports every step that takes longer than a tenth of a second.
+
+If a program seems to be stuck, `python3 -m asyncio ps` with its process number shows you what each task is waiting for. That’s been possible since Python 3.14.
+
+## Where it goes wrong
+
+The `await` is missing. `weather("Zürich")` does nothing at first. It only gives you a coroutine, and later a warning: `coroutine 'weather' was never awaited`.
+
+It’s one after another all the same. `for lake in lakes: await weather(lake)` waits for each before it asks the next. You need a task group for “at the same time”.
+
+You’d like to calculate faster. `async` doesn’t help there. The cook can watch four pots, but chop only one onion at a time.
+
+And everything’s `async`, because it’s modern. A script that asks three websites is fine without. It takes three seconds, and everybody can read it.
+
+What if it really has to calculate, though? Your computer has eight cores, and Python has been using one.
+
+## Your turn
+
+<Try>
+Three answers take 2, 3 and 5 seconds. How long does it take one after another, and how long in a task group?
+
+<Answer>
+**10** seconds one after another. In the group as long as the slowest: **5** seconds.
+</Answer>
+</Try>
+
+<Try>
+100 questions, 0.5 seconds each, and at most 10 at the same time. How long does it take?
+
+<Answer>
+That’s 10 rounds of 10: 10 × 0.5 = **5 seconds**. One after another it’d be 50.
+</Answer>
+</Try>
+
+<Try>
+In a program with `async`, everything freezes for three seconds whenever somebody uploads a photo. The line is `small = shrink(photo)`. Why, and what do you do?
+
+<Answer>
+Shrinking is **calculating**, without an `await`, so nobody else gets a turn. `small = await asyncio.to_thread(shrink, photo)` hands it to a helper, and the others go on.
+</Answer>
+</Try>

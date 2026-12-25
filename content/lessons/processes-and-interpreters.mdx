@@ -1,0 +1,120 @@
+export const meta = {
+  slug: "processes-and-interpreters",
+  title: "Processes and interpreters",
+  line: "Several Pythons side by side, each with a core and a memory of its own.",
+  picture: "Four rooms, each with its own Python and its own data. What goes from one to the other has to go through the door.",
+  words: ["subinterpreter", "process", "parallelism", "pickling"],
+  seo: "Python multiprocessing and InterpreterPoolExecutor",
+  description: "Use all your cores with any Python: ProcessPoolExecutor, and the new InterpreterPoolExecutor since 3.14. What handing things over costs.",
+  question: "How do I use multiple CPU cores in Python?",
+  answer:
+    "Start several Pythons. ProcessPoolExecutor runs your function in separate processes, each with its own core and memory. Since Python 3.14, InterpreterPoolExecutor does the same inside one process, which starts faster and uses less memory. Everything you hand over is copied, so give each worker a large piece of work.",
+  learn: [
+    "share work out over all the cores",
+    "say what it costs to hand something over",
+    "choose pieces of the right size",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "clay", title: "Four rooms", kicker: "Python" },
+};
+
+**Processes and interpreters** are two ways to have several Pythons running side by side. Each has a memory of its own and can use a core of its own, so they don’t need to wait for each other.
+
+In the last lesson it took a [special version](/learn/python/threads-without-the-lock) to calculate with threads. Here any Python will do. The idea is older and simpler: if one kitchen has only one key, build four kitchens.
+
+## Four kitchens
+
+```python file=lakes.py mark=8-9
+from concurrent.futures import InterpreterPoolExecutor
+
+def best_of(times):
+    return min(times), sum(times) / len(times)
+
+if __name__ == "__main__":
+    lakes = [[1720, 1565, 1980], [1490, 1810], [1600, 1650, 1700]]
+    with InterpreterPoolExecutor(max_workers=3) as pool:
+        for best, average in pool.map(best_of, lakes):
+            print(best, round(average))
+```
+
+```output
+1565 1755
+1490 1650
+1600 1650
+```
+
+You know `map` with a pool from the threads. The difference is behind it. `InterpreterPoolExecutor` starts several Pythons **inside** your program. Each of these <Term id="subinterpreter">subinterpreters</Term> has its own names, its own modules and its own lock. It’s been in the standard library since **Python 3.14**.
+
+The older way is `ProcessPoolExecutor`. You only change the name. There, each worker is a <Term id="process">process</Term>, a whole program of its own that the operating system looks after. It takes longer to start and needs more memory, but if one crashes, the others don’t even notice.
+
+<Drawing name="bars" />
+
+Both are close to four times as fast. That’s real <Term id="parallelism">parallelism</Term>: four cooks, and not [one cook with four pots](/learn/python/async-and-await).
+
+## What it costs to hand something over
+
+The rooms can’t see into one another. Everything a worker gets has to go through the door: packed up, carried over, unpacked. It’s called <Term id="pickling">pickling</Term>, and it takes time.
+
+<Drawing name="size" />
+
+We’ve given four processes 20,000 numbers and asked for each of them with its sign changed. A plain loop does it in less than a thousandth of a second. The pool took **4.3 seconds**, and nearly all of that was carrying. With `chunksize=5000`, each worker got 5,000 at a time, and it was 0.02 seconds. That’s still not worth it for such a tiny job.
+
+(`chunksize` only works with processes. The pool of interpreters takes it, and pays no attention to it. There you cut the pieces yourself, with [`batched`](/learn/python/iterators).)
+
+So there are two rules. The pieces should be **large**, at least a tenth of a second of work each. And hand over little: better the **name** of a file than its contents. The worker can open it itself.
+
+## What can’t go through the door
+
+An open file, a connection to a database, a lock, a `lambda`: none of that can be packed. Python says `cannot pickle …`. Make those things **inside** the worker.
+
+The function has to stand at the top of a file, so that the others can import it. And the start of the program has to be under `if __name__ == "__main__":`. Otherwise each new Python runs your file from the top, starts four more, and so on. You know the line from [modules](/learn/python/modules-and-imports), and here it’s not a matter of style.
+
+A global number stays in its room. If a worker sets `count = 5`, then it’s 5 in there, and outside nothing’s happened. Give results back with `return`.
+
+## Interpreters or processes?
+
+Take interpreters if you only use Python and well-known libraries. They start in milliseconds. Take processes if a library complains that it can’t be loaded in a subinterpreter, if something might crash, or if your program should run on older versions too.
+
+And if the work doesn’t fit into one computer at all, the idea stays the same. [Several machines](/learn/deep-learning/many-graphics-cards) are only rooms with a longer corridor.
+
+## Where it goes wrong
+
+It gets slower with every worker. Then the carrying is the bottleneck, or the disk is. Measure with 1, 2 and 4, before you order a computer with 64 cores.
+
+The memory’s full. Eight processes that each load a table of 2 gigabytes need 16. Let each load only its own part.
+
+An error comes late. It’s kept with the result, and raised when you ask for that. If you never go through what `map` gives you, you’ll never hear of it.
+
+And only part of it can be shared out. If a tenth of the work has to be done alone, the whole can never be more than ten times as fast, even with a thousand cores.
+
+So there are four ways now: async, threads, processes and interpreters. Which one does your program need?
+
+## Your turn
+
+<Try>
+A job takes 40 seconds, and all of it can be shared out. How long does it take at best with 8 cores? And if 10 of the 40 seconds can’t be shared out?
+
+<Answer>
+**5 seconds.** In the second case it’s 10 + 30 ÷ 8 = **13.75 seconds**.
+</Answer>
+</Try>
+
+<Try>
+You want to shrink 1,000 photos, and each takes half a second. What do you hand to the workers: the photos, or their file names?
+
+<Answer>
+The **file names**. A photo of several megabytes would have to be packed, copied and unpacked, and back again. With the name, each worker reads and writes for itself.
+</Answer>
+</Try>
+
+<Try>
+A colleague uses a pool to work out `n * 2` for a million numbers, and it’s 50 times slower than a loop. What do you tell them?
+
+<Answer>
+The work is **far too small** for the way through the door. Use larger pieces, with `chunksize`. For something like this a [fast library](/learn/python/the-jit) on one core is better still.
+</Answer>
+</Try>

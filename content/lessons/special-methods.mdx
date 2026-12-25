@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "special-methods",
+  title: "Special methods",
+  line: "The methods with double underscores that let your objects use +, ==, len and print.",
+  picture: "The signs + and < and the words print and len, and behind each of them a method with double underscores.",
+  words: ["operator-overloading", "duck-typing", "special-method"],
+  seo: "Python dunder methods: __repr__, __eq__, __add__, __len__",
+  description: "Teach your own objects to add, compare, print and be counted. Which special methods are worth writing, and which ones a dataclass brings along already.",
+  question: "What are dunder methods in Python?",
+  answer:
+    "Dunder methods have two underscores on each side, such as __add__ or __len__, and Python calls them for you. a + b calls a.__add__(b), len(x) calls x.__len__(), and print(x) uses __str__ or __repr__. By writing them, you make your own objects behave like the built-in ones.",
+  learn: [
+    "give an object a readable text",
+    "teach it to add and compare",
+    "make a collection that works in a for loop",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "exchange", tone: "sky", title: "a + b", kicker: "Python" },
+};
+
+**Special methods** are the ones with two underscores on each side. You hardly ever call them yourself. Python does it, whenever it sees a plus sign, a comparison or `len`.
+
+You know `__init__` already. Behind it there’s a whole family, and it’s the reason why everything in Python fits together so well. `len` works with a text, a list and a dictionary because each of them has a `__len__`. If yours has one too, `len` works with it as well.
+
+## A time that can add
+
+`1720 + 1565` is 3285, and you have to know that these are seconds. A `Time` knows it itself.
+
+<Drawing name="add" />
+
+```python mark=7,10-13
+from dataclasses import dataclass
+
+@dataclass(frozen=True, order=True)
+class Time:
+    seconds: int
+
+    def __str__(self):
+        return f"{self.seconds // 60}:{self.seconds % 60:02}"
+
+    def __add__(self, other):
+        if not isinstance(other, Time):
+            return NotImplemented
+        return Time(self.seconds + other.seconds)
+
+yuki, emre = Time(1720), Time(1565)
+print(yuki + emre)
+print(min(yuki, emre), yuki == Time(1720))
+print([yuki, emre])
+try:
+    yuki + 5
+except TypeError as problem:
+    print(problem)
+```
+
+```output
+54:45
+26:05 True
+[Time(seconds=1720), Time(seconds=1565)]
+unsupported operand type(s) for +: 'Time' and 'int'
+```
+
+When Python sees `yuki + emre`, it calls `yuki.__add__(emre)`. That’s called <Term id="operator-overloading">operator overloading</Term>. `NotImplemented` means: with that I can’t do anything. Then Python asks the other side, and if that can’t either, you get a sensible TypeError. Five **what**, after all, seconds or minutes?
+
+`==` and `<` come from the [dataclass](/learn/python/dataclasses), with `order=True`. You only have to write what’s special about yours.
+
+## Two kinds of text
+
+<Drawing name="two" />
+
+`print(yuki)` uses `__str__`. In a list, in the `>>>` window and in an error message you see `__repr__`. A dataclass writes that one for you.
+
+If you write a class without a dataclass, begin with `__repr__`. You’ll be glad of it on the first evening that you spend looking for a [mistake](/learn/python/debugging).
+
+## A collection of your own
+
+If an object has other things in it, it should feel like a list:
+
+```python mark=5,8,11,14
+class Saturday:
+    def __init__(self, runs):
+        self._runs = sorted(runs, key=lambda run: run[1])
+
+    def __len__(self):
+        return len(self._runs)
+
+    def __getitem__(self, place):
+        return self._runs[place - 1]     # place 1 is the first
+
+    def __iter__(self):
+        return iter(self._runs)
+
+    def __contains__(self, name):
+        return any(name == n for n, _ in self._runs)
+
+day = Saturday([("Yuki", 1720), ("Emre", 1565), ("Ana", 1980)])
+print(len(day), day[1], "Lin" in day)
+print([name for name, _ in day])
+```
+
+```output
+3 ('Emre', 1565) False
+['Emre', 'Yuki', 'Ana']
+```
+
+Four short methods, and `len`, square brackets, `in` and `for` all work. Nobody who uses it has to learn anything new. `sorted(day)`, `list(day)` and `max(day)` work now as well, because they only need `__iter__`.
+
+Python doesn’t ask whether it **is** a list. It asks whether it can do what’s needed. That’s called <Term id="duck-typing">duck typing</Term>: if it walks like a duck and quacks like a duck, it’ll do as a duck.
+
+## Which ones are worth it
+
+There are about a hundred. In practice you’ll write a <Term id="special-method">special method</Term> for the text, now and then one for a sign, and the four above for a collection. Two more deserve lessons of their own: those behind [`for`](/learn/python/iterators) and those behind [`with`](/learn/python/context-managers).
+
+## Where it goes wrong
+
+A sign with a surprise. `board + "Yuki"` that sends an e-mail is a bad joke. A plus should do something that everybody would call adding. If you have to explain it, give it a name: `board.invite("Yuki")`.
+
+`__eq__` without `__hash__`. If you write your own `__eq__`, the object can’t be a key in a [dictionary](/learn/python/dictionaries) any more, and Python says `unhashable type`. A dataclass with `frozen=True` sees to both.
+
+`__add__` changes `self`. `a + b` has to give something **new** and leave `a` alone, or `total = a + b` will spoil `a` as well.
+
+And you call them yourself. `yuki.__len__()` works, but write `len(yuki)`.
+
+A half marathon is a run too, only that it has a different length. Do you have to write everything again for that?
+
+## Your turn
+
+<Try>
+What does Python call for `a[2]`, for `x in a`, and for `a != b`?
+
+<Answer>
+`a.__getitem__(2)`, `a.__contains__(x)`, and `a.__ne__(b)`. You hardly ever have to write the last one, since Python takes the opposite of `__eq__`.
+</Answer>
+</Try>
+
+<Try>
+Teach `Time` to subtract, so that `Time(1720) - Time(1565)` gives 2:35.
+
+<Answer>
+`def __sub__(self, other):`, and in it `return Time(self.seconds - other.seconds)`. 155 seconds are **2:35**.
+</Answer>
+</Try>
+
+<Try>
+`sum([Time(1720), Time(1565)])` gives `unsupported operand type(s) for +: 'int' and 'Time'`. Why is there an int? What can you do, without changing the class?
+
+<Answer>
+`sum` begins with **0**, and so it first tries `0 + Time(1720)`. Give it another beginning: `sum(times, Time(0))`. Or `sum(t.seconds for t in times)`.
+</Answer>
+</Try>

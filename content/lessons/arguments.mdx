@@ -1,0 +1,193 @@
+export const meta = {
+  slug: "arguments",
+  title: "Arguments",
+  line: "What you give a function to work with, by place or by name.",
+  picture: "A function with three slots: times has to be filled, and top and title have something in them already.",
+  words: ["default-value", "argument", "keyword-argument", "keyword-only"],
+  seo: "Python arguments: defaults, keywords, *args and **kwargs",
+  description: "One function for the ten fastest and for everybody. Defaults, arguments by name, * and **, and why an empty list is the wrong default.",
+  question: "What is the difference between positional and keyword arguments?",
+  answer:
+    "Positional arguments are matched by their place: the first value goes to the first parameter. Keyword arguments are matched by name: board(times, top=10). Names make a call easier to read, and with a default a parameter can be left out. A star in the parameter list says that everything after it must be given by name.",
+  learn: [
+    "give a parameter a default",
+    "call a function so that it explains itself",
+    "accept any number of values with *",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "pieces", tone: "butter", title: "Fill the slots", kicker: "Python" },
+};
+
+**Arguments** are what you give a function to work with. You can hand them over in order or by name, and leave out the ones that have something in them already.
+
+Ana wants the board with everybody on it, sometimes only the top three, and at Christmas with another title. That’s one function with three things to choose, and most of the time she shouldn’t have to choose anything. How you arrange that decides whether a function’s a pleasure to use.
+
+## Something’s in there already
+
+```python mark=4,9
+def clock(s):
+    return f"{s // 60}:{s % 60:02}"
+
+def board(times, top=10, title="Results"):
+    fastest = sorted(times, key=times.get)[:top]
+    return "\n".join([title] + [f"{n} {clock(times[n])}" for n in fastest])
+
+times = {"Yuki": 1720, "Emre": 1565, "Marta": 1980, "Kofi": 1490}
+print(board(times, top=2, title="The two fastest"))
+print(board(times).splitlines()[0])
+```
+
+```output
+The two fastest
+Kofi 24:50
+Emre 26:05
+Results
+```
+
+`top=10` in the first line is a <Term id="default-value">default value</Term>. If nobody says anything, it’s 10. `times` has none, so it has to be given.
+
+A name in the brackets of the `def` is a parameter, a slot. What you put into it when you call the function is the <Term id="argument">argument</Term>. People mix up the two words all the time, and nobody minds.
+
+## By place or by name
+
+You can fill the slots in order: `board(times, 2)`. Or you say the name of the slot, and that’s a <Term id="keyword-argument">keyword argument</Term>. Then the order doesn’t matter, and you can leave out what’s in between.
+
+<Drawing name="call" />
+
+A good habit: the one or two things it’s all about go in by place, and everything that’s a setting goes in by name.
+
+You can also make that a rule. Whatever comes after a star on its own is <Term id="keyword-only">keyword-only</Term>:
+
+```python mark=1
+def board(times, *, top=10, stars=False):
+    return top, stars
+
+print(board({}, top=3, stars=True))
+try:
+    board({}, 3, True)
+except TypeError as problem:
+    print(problem)
+```
+
+```output
+(3, True)
+board() takes 1 positional argument but 3 were given
+```
+
+Now nobody can write `board(times, 3, True)` any more, and whoever reads the call later will thank you. (You’ll learn about `try` in the lesson on [exceptions](/learn/python/exceptions).)
+
+## Any number of them
+
+`print` takes as many things as you like. How does it do that?
+
+<Drawing name="star" />
+
+```python mark=1,6
+def average(*times):
+    return sum(times) / len(times)
+
+print(average(1720, 1565, 1980))
+saturday = [1720, 1565, 1980, 1490]
+print(average(*saturday))
+```
+
+```output
+1755.0
+1688.75
+```
+
+A star in the `def` **collects** all the arguments in a tuple. A star in the call does the opposite, and **spreads out** a list, as if you’d typed the numbers one by one.
+
+With two stars it’s the same for names. `**settings` collects keyword arguments in a dictionary, and in a call it spreads a dictionary out:
+
+```python mark=1
+def describe(name, **facts):
+    return name + ": " + ", ".join(f"{k} {v}" for k, v in facts.items())
+
+print(describe("Yuki", age=31, shoes=38))
+christmas = {"top": 3, "title": "Christmas run"}
+print(dict(christmas, top=5))
+```
+
+```output
+Yuki: age 31, shoes 38
+{'top': 5, 'title': 'Christmas run'}
+```
+
+In other people’s code you’ll see `*args, **kwargs`. Those are just the usual names for “whatever else there is”. Use it when you pass things on to another function, and not to save yourself thinking about names.
+
+## The empty list
+
+Here’s the most famous trap in Python. Somebody would like to add a name to a list, and if there’s no list, a new one should be made:
+
+```python mark=1
+def add(name, group=[]):
+    group.append(name)
+    return group
+
+print(add("Yuki"))
+print(add("Emre"))
+```
+
+```output
+['Yuki']
+['Yuki', 'Emre']
+```
+
+Emre’s group should have one person in it. But the default is made **once**, when Python reads the `def`, and not each time the function’s called. So both share the same list, and it’s getting longer.
+
+```python mark=1-3
+def add(name, group=None):
+    if group is None:
+        group = []
+    group.append(name)
+    return group
+
+print(add("Yuki"), add("Emre"))
+```
+
+```output
+['Yuki'] ['Emre']
+```
+
+Remember it as a rule: **a default is never a list, a dictionary or a set.** Take `None`, and make a new one inside.
+
+## Where it goes wrong
+
+A function changes what it was given. `times` in the function and `times` outside are two tags on the same dictionary, so a `del times["Marta"]` inside takes her out everywhere. Make a copy, or a new one.
+
+There are too many slots. With seven parameters nobody knows what goes where. Often three of them belong together, and make one [object](/learn/python/dataclasses).
+
+And one forgets a default at the wrong end. `def board(top=10, times)` is a syntax error: whatever has to be given comes first.
+
+In the function there’s a `times`, and outside there’s one as well. Are those the same?
+
+## Your turn
+
+<Try>
+`def tea(cups, price=110, tip=0): return cups * price + tip`. What do `tea(3)`, `tea(3, tip=50)` and `tea(2, 100)` give?
+
+<Answer>
+3 × 110 = **330**. 330 + 50 = **380**. And 2 × 100 = **200**, since the second value goes into the second slot, the price.
+</Answer>
+</Try>
+
+<Try>
+`point = (47.37, 8.54)`, and there’s a function `def weather(north, east):`. How do you call it with the point, without writing point[0] and point[1]?
+
+<Answer>
+`weather(*point)`. The star spreads the tuple out over the two slots.
+</Answer>
+</Try>
+
+<Try>
+Somebody’s written `def log(text, time=now()):`, so that each entry gets the current time. All the entries have the same one. Why? What’s the way out?
+
+<Answer>
+`now()` is called **once**, when Python reads the `def`. Every entry gets that moment. Write `time=None`, and inside `if time is None: time = now()`.
+</Answer>
+</Try>

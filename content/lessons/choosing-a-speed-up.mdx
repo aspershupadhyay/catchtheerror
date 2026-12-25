@@ -1,0 +1,113 @@
+export const meta = {
+  slug: "choosing-a-speed-up",
+  title: "Choosing a speed-up",
+  line: "Four reasons why a model is slow, and the one cure that helps with each.",
+  picture: "Four jobs with the seconds they take, and next to each the cure that works for it. The same cure does nothing for the others.",
+  words: ["time-to-first-token", "memory-bandwidth", "throughput", "speculative-decoding"],
+  seo: "How to speed up LLM inference: find the bottleneck first",
+  description: "Sharing the beginning made one job twice as fast and did nothing for another. We timed three cures on four jobs. Find out which one your model needs.",
+  question: "How do you speed up LLM inference?",
+  answer:
+    "First find out what it’s waiting for. A slow first word means it’s reading a lot: share the beginning, or send less. Slow writing means it’s fetching the model from memory: use fewer bits, or let something guess ahead. A queue means too few answers at once: batch them. And if memory is full, make the notes smaller.",
+  learn: [
+    "tell the four reasons apart with two numbers",
+    "match each of them with its cure",
+    "avoid a cure that does nothing",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "rose", title: "Which cure?", kicker: "fast models" },
+};
+
+**Choosing a speed-up** begins with finding out what the model is waiting for. There are at least a dozen ways to make one faster, and each of them helps with one kind of waiting and does nothing for the others.
+
+You’ve met them one by one: notes, shared beginnings, guessing ahead, fewer bits. This lesson puts them next to each other. We’ve timed four jobs from the shop with the same model, before and after, so that you can see which cure goes with what.
+
+## The wrong cure
+
+Look at the picture at the top, and then at all the numbers behind it.
+
+<Drawing name="grid" />
+
+When the shop’s pages are the same each time, a [shared beginning](/learn/ai-engineering/paged-attention) makes the first job more than twice as fast. For the story it does nothing, because there’s hardly any beginning to share. [Copying](/learn/ai-engineering/speculative-decoding) turns six seconds into 1.3 when a letter gets corrected, and makes the story slightly slower.
+
+So “which speed-up is the best?” can’t be answered. The part that everything else is waiting for is the **bottleneck**, like a bridge with one lane at the end of a motorway. Only what widens the bridge will help.
+
+## Two numbers tell you which
+
+A stopwatch and two numbers are enough for a start. The first is how long it takes until the first word appears, the <Term id="time-to-first-token">time to first token</Term>. The second is how many tokens come in a second after that.
+
+<Drawing name="four" />
+
+**It’s reading.** The first word takes long, and the rest comes quickly. In our first job the model read 1,241 tokens for 2.4 seconds, and then wrote a sentence in 1.8. The chip was calculating at full speed all that time.
+
+**It’s writing.** The first word is there at once, and then it drips. For the story it was 0.2 seconds to the first word and 4.5 for the other 49. Now the chip is mostly waiting for the model’s numbers to arrive from memory, since for each token it needs all of them. What counts is the <Term id="memory-bandwidth">memory bandwidth</Term>.
+
+**It’s queuing.** At night, when you test it, it’s fast. At noon it isn’t. The model is just as quick as before, but your customer’s question is number nine in the line.
+
+**It’s full.** The [notes](/learn/ai-engineering/kv-cache-size) have no more room. Answers stop in the middle and go on two seconds later, or the server refuses new ones.
+
+## A cure for each
+
+If it’s **reading**, let it read less, or not again. Put what’s always the same at the front, so that it can be shared. Send three pages and not thirteen.
+
+If it’s **writing**, make sure that less has to be fetched, or that more comes out of each trip. [Fewer bits](/learn/llms/quantization) for each number, a smaller model, something that guesses ahead. And the simplest one of all: ask for a shorter answer.
+
+If it’s **queuing**, work on several at once.
+
+<Drawing name="bus" />
+
+Eight people together take 3.6 seconds, where they’d have taken 17.8 one after another. So the <Term id="throughput">throughput</Term> is five times as high. But a single one now waits for 3.6 seconds and not for 2.2. That’s the only one of these cures that makes some people wait longer.
+
+If it’s **full**, make the notes smaller, or the model, and set a limit for long texts. Then there’s room for more people, and that helps with the queue as well.
+
+## In which order
+
+First what costs nothing: a shorter answer, fewer pages, the rules at the front. That’s an afternoon, and it can be [a factor of four](/learn/ai-engineering/latency). Then what you only have to switch on in the engine, such as shared beginnings, FlashAttention and batching. Most of it is on already.
+
+Then what changes the model or needs testing: fewer bits, and guessing ahead. After fewer bits, run your [test questions](/learn/ai-engineering/a-test-set) again, since the answers may get worse.
+
+A bigger graphics card comes last. If you rent the model as a service, all of this has been done for you, except for the first step. That one’s always yours.
+
+## Where AI uses it
+
+This is a job of its own, and ads call it “inference engineer” or “performance engineer”. But the questions are the same for a small team with one rented card. Somebody says that the chatbot has got slow, and you need to know within ten minutes where to look.
+
+## Where it goes wrong
+
+Everything was switched on at once. It’s 30% faster now, and nobody can say why, or which of the five settings is making something else worse. Change one at a time, and measure the same questions each time.
+
+It was tested with one person. Guessing ahead shines there. With a hundred, the chip has no time to spare for wrong guesses. Test with as many people as you’ll really have.
+
+And only the average got better. The [slowest answers](/learn/ai-engineering/latency) are the ones people talk about. Look at those before you’re pleased.
+
+A faster chip lets you serve more people. You can also spend the time you’ve saved on letting the model think for longer, and that brings its own surprises.
+
+## Your turn
+
+<Try>
+The first word takes 6 seconds, and after that it writes 60 tokens a second. What’s it doing for so long, and what would you try first?
+
+<Answer>
+It’s **reading**. 60 tokens a second is quick, so writing isn’t the problem. Look at how much is being sent, **send less**, and put the unchanging part **at the front** so that it can be shared. (If it’s only like that at busy times, it may be a queue.)
+</Answer>
+</Try>
+
+<Try>
+A model fetches 5 gigabytes from memory for each token, and the card can fetch 500 gigabytes a second. How many tokens a second can it write at most? And if the model is kept in half as many bits?
+
+<Answer>
+500 ÷ 5 = **100 tokens a second**, however fast the chip can calculate. With half as many bits it’s 2.5 gigabytes, and so **200** at most.
+</Answer>
+</Try>
+
+<Try>
+Eight people each want 20 tokens. One by one, the whole thing takes 17.8 seconds, and together 3.6. How many tokens a second does the machine write in both cases? How many does each person see arriving?
+
+<Answer>
+It’s 160 tokens in all. One by one: 160 ÷ 17.8 = **9 a second**. Together: 160 ÷ 3.6 = **44**. But each person gets 20 ÷ 3.6 = **5.6 a second**, where it was 9 before, once it was their turn.
+</Answer>
+</Try>

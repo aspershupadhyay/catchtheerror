@@ -1,0 +1,172 @@
+export const meta = {
+  slug: "product-quantization",
+  title: "Product quantization",
+  line: "A vector as a row of catalogue numbers, 32 times smaller and still comparable.",
+  picture: "A long list of numbers is cut into pieces. For each piece, the most similar pattern in a catalogue is found, and only its number is kept.",
+  words: ["product-quantization", "codebook", "lookup-table"],
+  seo: "Product quantization explained step by step, with code",
+  description: "Cut a vector into 48 pieces and keep one catalogue number for each. 1,536 bytes become 48, and a search still finds 6.4 of the true ten, or 9.9 with a check.",
+  question: "What is product quantization?",
+  answer:
+    "Product quantization cuts a vector into short pieces and replaces each piece with the number of the most similar pattern in a small catalogue. With 48 pieces and 256 patterns each, 384 numbers fit into 48 bytes. A question is compared with every pattern once, and after that each page only takes 48 look-ups and a sum.",
+  learn: [
+    "turn a vector into catalogue numbers by hand",
+    "compare a question with codes through a table",
+    "choose the number of pieces",
+  ],
+  template: "build",
+  minutes: 7,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "pieces", tone: "lilac", title: "By catalogue", kicker: "vector search" },
+};
+
+**Product quantization** replaces a vector with a short row of catalogue numbers. Of 1,536 bytes, 48 are left, and you can still work out how close two texts are without ever putting the vector back together.
+
+[One bit for each number](/learn/ai-engineering/vector-compression) gets you just as far down. But with the same 48 bytes, this finds more. Behind it is an idea that you’ll meet in many places: don’t describe a thing, point at something similar in a list.
+
+## Eyes 17, nose 4
+
+Think of a police artist’s box of cards. It has 256 pairs of eyes, 256 noses and 256 mouths. A witness picks one of each, and the face can be passed on by phone: 17, 4, 203. Three small numbers instead of a photograph.
+
+It isn’t exactly the right face. But look at how much you can say with it. 256 × 256 × 256 is nearly 17 million faces, and the box holds only 768 cards.
+
+It works because the parts are chosen **separately**. That’s where the “product” in <Term id="product-quantization">product quantization</Term> comes from: the choices multiply.
+
+## Do it by hand
+
+Here’s a page with only four numbers, 3, 4, 1 and 0. We cut it into two pieces, and there’s a small catalogue with three patterns for each.
+
+<Drawing name="cat" />
+
+For the first piece, which pattern is closest to 3, 4? It’s 3, 3, because it’s only off by one. So we write down its number, a 2. For the second piece it’s 1, 1, with the number 1. The page is now called “2 1”.
+
+A catalogue like that is known as a <Term id="codebook">codebook</Term>. A real one has 256 patterns, since a number from 0 to 255 fits into exactly one byte. And nobody thinks the patterns up. You cut a few thousand real vectors into pieces and let [k-means](/learn/machine-learning/k-means) find the 256 most typical ones for each place.
+
+## Compare without unpacking
+
+Now a question comes in: 2, 3, 0, 1. How close is it to page “2 1”?
+
+You could look up both patterns and multiply. But there are only six patterns in the whole catalogue, and you’ve got millions of pages. So you compare the question with each **pattern**, once, and write the results into a <Term id="lookup-table">lookup table</Term>.
+
+<Drawing name="table" />
+
+The first piece of the question is 2, 3. With pattern 2, which is 3, 3, that makes 2 × 3 + 3 × 3 = 15. The second piece is 0, 1, and with pattern 1 it makes 0 × 1 + 1 × 1 = 1. So page “2 1” gets 16.
+
+With the original numbers it’s 2 × 3 + 3 × 4 + 0 × 1 + 1 × 0 = 18. We’re off by two, and that’s the price. In return, each page is now two look-ups and one plus. With the real thing it’s 48 look-ups where there used to be 384 multiplications.
+
+## The whole thing in Python
+
+These are the 20,000 articles from [encyclopedia.npz](/lessons/encyclopedia.npz) again, with 48 pieces of 8 numbers. It takes about a quarter of a minute, and nearly all of that is the making of the catalogues.
+
+```python file=pq.py mark=27-29,33-36
+import numpy as np
+
+file = np.load("encyclopedia.npz")
+pages, tests = (file[name] / np.float32(400)
+                for name in ("vectors", "test_vectors"))
+PIECES, PATTERNS = 48, 256
+rng = np.random.default_rng(0)
+
+def learn(rows):  # 256 typical pieces, found with k-means
+    typical = rows[rng.choice(len(rows), PATTERNS, replace=False)]
+    for _ in range(6):
+        near = nearest(rows, typical)
+        for p in range(PATTERNS):
+            if (near == p).any():
+                typical[p] = rows[near == p].mean(axis=0)
+    return typical
+
+def nearest(rows, typical):
+    far = (typical ** 2).sum(axis=1) - 2 * rows @ typical.T
+    return far.argmin(axis=1)
+
+# cut each vector into 48 pieces of 8, and keep only pattern numbers
+cut = np.split(pages, PIECES, axis=1)
+books = [learn(rows) for rows in cut]
+codes = np.array([nearest(rows, book)
+                  for rows, book in zip(cut, books)], dtype=np.uint8)
+print("page 0:", codes[:, 0][:8], "... 48 numbers from 0 to 255")
+
+def scores(q):
+    # the question against all 256 patterns, once for each piece
+    table = [book @ part for book, part in zip(books, np.split(q, PIECES))]
+    # then a page is 48 look-ups and a sum
+    return sum(t[c] for t, c in zip(table, codes))
+
+top = lambda s, k=10: np.argsort(-s)[:k]
+truth = [set(top(pages @ q)) for q in tests]
+alone = np.mean([len(set(top(scores(q))) & t) for q, t in zip(tests, truth)])
+
+def checked(q, many=100):
+    few = top(scores(q), many)
+    return few[top(pages[few] @ q)]
+twice = np.mean([len(set(checked(q)) & t) for q, t in zip(tests, truth)])
+size = sum(b.nbytes for b in books)
+print(f"vectors {pages.nbytes / 1e6:.1f} MB, codes {codes.nbytes / 1e6:.2f} MB,",
+      f"patterns {size / 1e6:.2f} MB")
+print(f"{alone:.1f} of the true ten, and {twice:.1f} with 100 checked")
+```
+
+```output
+page 0: [  4  35  86 131 171  73  17 224] ... 48 numbers from 0 to 255
+vectors 30.7 MB, codes 0.96 MB, patterns 0.39 MB
+6.7 of the true ten, and 9.9 with 100 checked
+```
+
+The catalogues take up some memory too, 0.39 MB. That’s always the same amount, whether there are 20,000 pages or 20 million.
+
+## How many pieces
+
+<Drawing name="comp" />
+
+Compare the first row with the third one. Both have 48 bytes. The bits find 5.1 of ten, and the catalogue numbers 6.4, because the patterns have been learned from **these** texts. A bit only knows “above zero”.
+
+More pieces, better results, more memory. That’s the dial here. And as with the bits, it’s worth letting the short form choose the candidates and then checking them with the full numbers. With 100 candidates that’s 9.9 of ten.
+
+## Where AI uses it
+
+Whenever it’s about a billion of something: photos, songs, products, web pages.
+
+<Drawing name="cost" />
+
+It’s usually combined with [cells](/learn/ai-engineering/vector-indexes). The cells decide where to look, and there the catalogue numbers are compared. In libraries and databases you’ll find that under the name IVF-PQ.
+
+Pointing at a list of learned patterns is also how some models turn sound into [tokens](/learn/ai/tokens): a short piece of sound becomes the number of the most similar pattern.
+
+## Where it goes wrong
+
+The catalogue is from last year. It was learned from articles about history, and now there are ten thousand recipes. They all get patterns that hardly fit, and the search gets worse without telling you. Learn new ones when the texts have changed.
+
+It was learned from too little. For 256 patterns you want at least some ten thousand examples. With 500 pages, half the patterns are just the pages themselves.
+
+And it’s used far too early. Below ten million texts, one byte for each number is simpler, needs no training and loses next to nothing. This one’s for when memory is what you’re really paying for.
+
+That’s all the search needs to know about itself. But something has to keep all of this, even if the power goes.
+
+## Your turn
+
+<Try>
+Use the same two catalogues for the page 5, 0, 1, 3. The first has 0 0, 3 3 and 5 1, and the second 1 1, 4 0 and 0 3. Which two numbers are kept?
+
+<Answer>
+5, 0 is closest to 5, 1: number **3**. 1, 3 is off by one from 0, 3, and by two from 1, 1: number **3**. The page is called **“3 3”**.
+</Answer>
+</Try>
+
+<Try>
+With the question 2, 3, 0, 1 the tables were 0, 15, 13 and 1, 0, 3. What does page “3 3” get? Is it closer to the question than page “2 1”?
+
+<Answer>
+13 + 3 = **16**, exactly as much as “2 1”. The true values are 2 × 5 + 3 × 0 + 0 × 1 + 1 × 3 = 13 for this one, and 18 for the other. So the codes say it’s a draw where there’s a clear difference, and that’s why the best candidates get checked again.
+</Answer>
+</Try>
+
+<Try>
+A vector has 768 numbers, 4 bytes each. You cut it into 96 pieces, with 256 patterns for each. How many numbers are in a piece? How many bytes are left, and how many times smaller is that?
+
+<Answer>
+768 ÷ 96 = **8 numbers** in each piece. One byte for each piece makes **96 bytes**. Before, it was 768 × 4 = 3,072 bytes, so it’s **32 times** smaller.
+</Answer>
+</Try>

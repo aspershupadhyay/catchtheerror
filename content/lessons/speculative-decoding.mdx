@@ -1,0 +1,165 @@
+export const meta = {
+  slug: "speculative-decoding",
+  title: "Speculative decoding",
+  line: "A cheap guesser writes ahead, and the big model checks several tokens in one look.",
+  picture: "A guess of four words is laid before the big model. The first three get a tick, the fourth is wrong, and the model writes its own there.",
+  words: ["draft-model", "acceptance-rate", "greedy-decoding", "kv-cache", "speculative-decoding"],
+  seo: "Speculative decoding explained, with 40 lines of PyTorch",
+  description: "A small model guesses four tokens, and the big one checks them all at once. The text stays the same. 1.7 times as fast for one job, slower for another.",
+  question: "How does speculative decoding make a language model faster?",
+  answer:
+    "A small, quick model guesses the next few tokens, and the big model checks all of them in a single step. Every token up to the first mistake is kept, and the big model adds one of its own. The text is the same as without guessing. It’s faster when most guesses are right, and slower when few are.",
+  learn: [
+    "say why checking is cheaper than writing",
+    "work out whether guessing pays off",
+    "build it yourself in forty lines",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-24",
+  updated: "2026-12-24",
+  cover: { art: "branch", tone: "rose", title: "Guess ahead", kicker: "fast models" },
+};
+
+**Speculative decoding** lets something small and quick write ahead, and the big model only checks. The text is the same as before, and with the right job it appears nearly twice as fast.
+
+A language model writes [one token at a time](/learn/ai/next-token-prediction), and for each of them it reads all of its billions of numbers from memory. That’s what takes so long. So can it get more than one token out of each trip? You’ll build it here in forty lines, and find out why it sometimes makes things slower.
+
+## Somebody who finishes your sentences
+
+You know a person like that. You say “On Saturday we”, and they say “are open until two”. You think: yes, yes, yes, no, until **one**. It took you a moment to check four words, and you’ve only had to come up with one yourself.
+
+That’s what happens here. The quick one is a <Term id="draft-model">draft model</Term>, often from the same family. The big one looks at the whole guess at once. Everything up to the first mistake stays, and the big model puts its own word in place of the wrong one.
+
+## Why checking is cheap
+
+When a model reads a text, it works out **at every place** what it would write next. Usually we only use the last one. If the guess is “are open until two”, then in one go you get its opinion on what comes after “we”, after “are”, after “open” and after “until”. You compare, and you’re done.
+
+<Drawing name="one" />
+
+The one look is longer than usual, but not four times as long. In our test a look at a single token took 95 milliseconds, and a look at five took 141, because most of the time goes into fetching the model’s numbers from memory, and they’re only fetched once.
+
+## Does it pay off?
+
+Let’s count. Our small model needs 27 milliseconds for a guess. Four guesses and one look make 4 × 27 + 141 = 249 milliseconds. For that we got 4.5 tokens on average, when the job was to correct the spelling in a letter. Without guessing, 4.5 tokens would have taken 4.5 × 95 = 428 milliseconds.
+
+And with a story?
+
+<Drawing name="pay" />
+
+For the letter, 38 of 44 guesses were right. That’s an <Term id="acceptance-rate">acceptance rate</Term> of 86%. For the story it was 38%, and then most of the guessing is wasted, and the whole thing got **slower**. A letter that’s only being corrected is easy to foresee. What a lighthouse keeper does next isn’t.
+
+## The text stays the same
+
+It’s important that nothing gets worse here. A wrong guess is never kept, because the big model would have written something else in that place. If it always takes its most likely token, which is called <Term id="greedy-decoding">greedy decoding</Term>, the result is the same, letter for letter.
+
+With [sampling](/learn/ai/sampling) it’s a bit more work. The guess is then kept with just the right probability, so that all answers come up as often as they would without it.
+
+## A guesser for nothing
+
+You don’t even need a second model. When a letter gets corrected, nearly everything the model writes is in the letter already. So look for the last two tokens in the text so far, and guess whatever came after them.
+
+<Drawing name="copy" />
+
+This is the whole of it, with a model that runs on any laptop. The [notes](/learn/llms/cheaper-attention) that a model keeps, its <Term id="kv-cache">KV cache</Term>, have to forget what was guessed wrong.
+
+```python file=guess.py mark=10-14,22-23,26-28,32
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
+
+name = "HuggingFaceTB/SmolLM2-360M-Instruct"
+words = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.float32).eval()
+
+def copy_guess(ids, most=8):  # what came after these two last time?
+    for i in range(len(ids) - 3, -1, -1):
+        if ids[i:i + 2] == ids[-2:]:
+            return ids[i + 2:i + 2 + most]
+    return []
+
+@torch.inference_mode()
+def write(task, guessing, limit=90):
+    ids = words.apply_chat_template([{"role": "user", "content": task}],
+        add_generation_prompt=True, return_dict=False)
+    begin, notes, looks, right = len(ids), DynamicCache(), 0, 0
+    while len(ids) - begin < limit and words.eos_token_id not in ids[begin:]:
+        guess = copy_guess(ids) if guessing else []
+        new = (ids + guess)[notes.get_seq_length():]
+        answer = model(torch.tensor([new]), past_key_values=notes)
+        looks += 1
+        # what the model itself writes after each word of the guess
+        own = answer.logits[0, -len(guess) - 1:].argmax(-1).tolist()
+        good = 0
+        while good < len(guess) and guess[good] == own[good]:
+            good += 1
+        ids = ids + own[:good + 1]  # the right ones, and one of its own
+        right += good
+        if good < len(guess):
+            notes.crop(good - len(guess))  # forget the wrong ones
+    text = words.decode(ids[begin:begin + limit])
+    return text.split(words.eos_token)[0], looks, right
+
+letter = """Correct the spelling. Write the whole text again and nothing else.
+
+Our shop is open from Monday to Friday, from nine to five. On Saterday we
+are open until one. You can send back a lamp within thirty days. Please
+pack it well, and put the reciept in the box. We pay the money back within
+a week after we get it."""
+story = "Write a short story about a lighthouse keeper who finds a letter."
+
+for task in (letter, story):
+    slow, looks, _ = write(task, guessing=False)
+    quick, fewer, right = write(task, guessing=True)
+    print(f"{looks} looks without guessing, {fewer} with it,",
+          f"{right} tokens guessed right, same text: {slow == quick}")
+```
+
+```output
+58 looks without guessing, 20 with it, 40 tokens guessed right, same text: True
+90 looks without guessing, 88 with it, 2 tokens guessed right, same text: True
+```
+
+For the letter, the model has to look a third as often. We timed the same trick in a finished library: 12 tokens a second became **43**. For the story it guessed 2 of 90 tokens, and it might as well not have tried.
+
+## Where AI uses it
+
+Every large [inference engine](/learn/ai-engineering/the-ai-stack) has <Term id="speculative-decoding">speculative decoding</Term> built in. It’s at its best where the answer repeats the question: correcting, translating a file with code in it, or changing three lines in a long program. That’s why assistants for programmers can rewrite a file so quickly.
+
+Newer models come with a guesser of their own. A few small extra layers learn to foresee the next two or three tokens, and [DeepSeek-V3](/learn/llms/inside-deepseek-v3) was built like that. They guess better than a stranger, because they can see what the big model is thinking.
+
+## Where it goes wrong
+
+The server is busy. Guessing uses time on the graphics card that could go to somebody else, and when a hundred people are waiting, checking wrong guesses is a waste. It makes **one** answer faster, and not the whole kitchen. Many engines switch it off when it gets crowded.
+
+The guesser’s too big. If it takes half as long as the model itself, there’s nothing left to win. A tenth is a good place to begin.
+
+The numbers are rounded. In our first try, the model’s numbers were kept with half the digits, and after some sixty words the two stories went different ways. Two words must have been almost equally likely, and a tiny difference decided. That isn’t worse, only different, but if you compare the texts in a test, you’ll wonder.
+
+And it’s measured with the wrong job. Somebody promises “three times as fast”. With what kind of text?
+
+## Your turn
+
+<Try>
+The guess is “the lamp is broken and”. The big model’s own words at these places are “the lamp was broken and”. Which words are kept? How many new words does this look bring?
+
+<Answer>
+“the lamp” is right, and then comes the first mistake, so it’s **“the lamp was”**: two from the guess and one of its own, **three words**. “broken and” is thrown away, although it’d be the same, because it was guessed after a wrong word.
+</Answer>
+</Try>
+
+<Try>
+A look takes 100 milliseconds for one token, and 130 with a guess of three. A guess takes 10 milliseconds for each token. On average, two of the three are right. How many milliseconds is that for a token?
+
+<Answer>
+3 × 10 + 130 = 160 milliseconds, and you get 2 + 1 = 3 tokens. That’s about **53 milliseconds** for each, and nearly twice as fast as 100.
+</Answer>
+</Try>
+
+<Try>
+Same numbers, but now none of the guesses is ever right. How long does a token take? What does that tell you?
+
+<Answer>
+160 milliseconds for the one token that the model writes itself, so it’s **1.6 times as slow**. Guessing costs something even when it’s no use, and you should measure the acceptance rate for each kind of job.
+</Answer>
+</Try>

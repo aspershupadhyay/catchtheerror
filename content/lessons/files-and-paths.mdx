@@ -1,0 +1,166 @@
+export const meta = {
+  slug: "files-and-paths",
+  title: "Files and paths",
+  line: "Reading and writing files, and naming them so that it works on every computer.",
+  picture: "A program writes three lines into a file, stops, and the next day another program reads them again.",
+  words: ["file-path", "file-mode", "working-directory", "atomic-replace"],
+  seo: "Read and write files in Python with pathlib and open",
+  description: "Save results and read them back tomorrow. pathlib paths, open with with, the modes r, w and a, and how not to wipe out six years of data.",
+  question: "How do you read and write files in Python?",
+  answer:
+    "For small files use pathlib: Path(\"runs.txt\").read_text() and write_text(...). For line by line work use with open(\"runs.txt\") as file, which closes the file by itself. The mode \"w\" starts the file again from nothing, and \"a\" adds to the end. Build paths with a slash: Path(\"data\") / \"runs.txt\".",
+  learn: [
+    "save something and read it back",
+    "build a path that works everywhere",
+    "replace a file without the risk of losing it",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "page", tone: "sage", title: "Still there tomorrow", kicker: "Python" },
+};
+
+**Files** are how a program remembers something after it’s ended. It writes a few lines, stops, and tomorrow the same program or another one reads them.
+
+Everything we’ve built so far forgets it all at the last line. Ana’s got six years of Saturdays in files on her computer. We’re going to read those, add today’s, and take good care that we don’t wipe out the other 300.
+
+## The short way
+
+```python mark=4-5
+from pathlib import Path
+
+file = Path("runs.txt")
+file.write_text("Yuki 1720\nEmre 1565\n")
+print(file.read_text())
+print(file.exists(), file.stat().st_size, "bytes")
+```
+
+```output
+Yuki 1720
+Emre 1565
+
+True 20 bytes
+```
+
+`Path` is a <Term id="file-path">file path</Term>, the address of a file. `write_text` writes everything at once, `read_text` reads everything at once. For anything that’s up to a few megabytes, that’s all you need. `\n` is the end of a line.
+
+But look out: `write_text` **replaces** what was in the file.
+
+## Line by line
+
+With `open` you get more say in it, and a large file needn’t fit into memory.
+
+```python mark=1,4-5
+with open("runs.txt", "a") as file:    # a: add at the end
+    file.write("Marta 1980\n")
+
+with open("runs.txt") as file:         # nothing: just read
+    for line in file:
+        name, seconds = line.split()
+        print(name, int(seconds) // 60)
+```
+
+```output
+Yuki 28
+Emre 26
+Marta 33
+```
+
+`with` closes the file when the moved-in lines are done, even if there’s an error in the middle. You could close it yourself with `file.close()`, and one day you’d forget.
+
+The letter is the <Term id="file-mode">file mode</Term>:
+
+<Drawing name="mode" />
+
+What you read is **always text**. The 1980 is `"1980\n"` with an invisible end of line. That’s why there’s `split()`, which throws that away, and `int(…)`.
+
+## Addresses
+
+On a Mac and on Linux, folders are separated by `/`, and on Windows by `\`. If you glue paths together yourself, your program runs on your computer and nowhere else. `Path` takes care of it:
+
+<Drawing name="path" />
+
+```python mark=3,8
+from pathlib import Path
+
+folder = Path("data") / "2026"
+folder.mkdir(parents=True, exist_ok=True)
+for day in ("2026-12-12", "2026-12-19"):
+    (folder / f"{day}.txt").write_text("Yuki 1720\n")
+
+for file in sorted(folder.glob("*.txt")):
+    print(file.name, file.stem, len(file.read_text().splitlines()))
+```
+
+```output
+2026-12-12.txt 2026-12-12 1
+2026-12-19.txt 2026-12-19 1
+```
+
+`mkdir` makes the folder, and `exist_ok` says that it’s fine if there is one. `glob("*.txt")` finds all the files whose name fits the pattern, and that’s how you read six years of Saturdays in three lines.
+
+A path like `data/2026` is meant from the <Term id="working-directory">working directory</Term>, the folder in which you started the program. If you need the folder that the **program** is in, take `Path(__file__).parent`.
+
+## Don’t lose anything
+
+Saving over a file is a dangerous moment. For a fraction of a second it’s empty. If the power fails right then, six years are gone.
+
+<Drawing name="safe" />
+
+```python mark=4-6
+from pathlib import Path
+
+def save(file, text):
+    new = file.with_suffix(".new")
+    new.write_text(text)
+    new.replace(file)     # one step: the old one, or the new one
+
+save(Path("runs.txt"), "Yuki 1705\n")
+print(Path("runs.txt").read_text())
+```
+
+```output
+Yuki 1705
+```
+
+`replace` swaps the files in one go. There’s never a moment at which only half of it is there. That’s an <Term id="atomic-replace">atomic replace</Term>, and good editors save your texts in the same way.
+
+## Where it goes wrong
+
+`FileNotFoundError`. Nine times out of ten the file’s there, and the program is somewhere else. Print `Path.cwd()`, which is the working directory, and you’ll see it.
+
+The mode is `"w"` and should have been `"a"`. There’s no question and no undo. For anything you couldn’t make again, take `"x"`, or the function above.
+
+An é has turned into Ã©. The file was written with a different table of letters. Since Python 3.15 it’s the same one on every system, and there’s a [lesson](/learn/python/text-encodings) on what to do with old files.
+
+And a path was put together from what somebody typed. If a user can choose the file name, and types `../../passwords.txt`, they’re out of your folder. Only allow names that you know.
+
+“Yuki 1720” is a format of our own. It breaks as soon as somebody’s called Ana Maria. Everybody else uses commas.
+
+## Your turn
+
+<Try>
+`Path("photos") / "lake.jpg"`. What are `.name`, `.stem` and `.suffix` of it?
+
+<Answer>
+**lake.jpg**, **lake** and **.jpg**.
+</Answer>
+</Try>
+
+<Try>
+A program should note down the time each time it’s started, in `log.txt`, without losing the old lines. What does the line with `open` look like?
+
+<Answer>
+`with open("log.txt", "a") as file:`, and then `file.write(…)` with a `\n` at the end. With "a", the file’s also made if it isn’t there yet.
+</Answer>
+</Try>
+
+<Try>
+There are 300 files in `data`, called `2021-01-02.txt` and so on, with a name and a time in every line. How do you count how many lines there are in all of them together?
+
+<Answer>
+`sum(len(f.read_text().splitlines()) for f in Path("data").glob("*.txt"))`. If they’re in folders for each year, take `rglob`, which looks in all the folders below as well.
+</Answer>
+</Try>

@@ -1,0 +1,170 @@
+export const meta = {
+  slug: "exceptions",
+  title: "Exceptions",
+  line: "A way to deal with a problem where you know what to do about it, and nowhere else.",
+  picture: "An error rises from the bottom function up through the ones that called it, until one of them catches it.",
+  words: ["exception-handling", "exception", "raise"],
+  seo: "Python exceptions: try, except, else, finally and raise",
+  description: "Last week’s file is missing. Stop, ask, or go on? How try and except work, which errors to catch, how to raise your own, and why a bare except hides bugs.",
+  question: "How does exception handling work in Python?",
+  answer:
+    "Put the line that may fail under try, and what to do then under except with the kind of error: except FileNotFoundError. An exception that isn’t caught goes up to whoever called the function, and so on, until the program stops. Catch only what you can deal with. Use raise to report a problem of your own.",
+  learn: [
+    "catch the error you expect, and no other",
+    "report a problem with raise",
+    "decide where in the program to catch it",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "branch", tone: "rose", title: "And if not?", kicker: "Python" },
+};
+
+**An exception** is a problem that comes up while a program is running. Something it needs isn’t there, or doesn’t fit, and the normal way is blocked.
+
+You know what happens then: red text, and the end. For a missing bracket that’s right. But if last week’s file is missing, Ana doesn’t want to see a traceback. She wants the board for today, and a note that the comparison’s missing. For that, the program has to know what to do.
+
+## Try it
+
+```python mark=3,5
+from pathlib import Path
+
+try:
+    last_week = Path("2026-12-12.txt").read_text()
+except FileNotFoundError:
+    last_week = ""
+    print("No file for last week. Today's board has no stars.")
+
+print("Today:", 42, "runners")
+```
+
+```output
+No file for last week. Today's board has no stars.
+Today: 42 runners
+```
+
+Python tries the line under `try`. If it works, the part under `except` is skipped. If the file’s missing, it jumps there and then goes on below. That’s <Term id="exception-handling">exception handling</Term>.
+
+There are two more parts that you can add:
+
+<Drawing name="four" />
+
+`finally` is for tidying up, whatever has happened. Often `with` does that for you already.
+
+## Only what you expect
+
+This is the most important rule here: **name the error you’re prepared for.**
+
+<Drawing name="net" />
+
+```python mark=5
+def seconds(text):
+    try:
+        minutes, rest = text.split(":")
+        return int(minutes) * 60 + int(rest)
+    except ValueError:
+        return None
+
+print(seconds("28:40"), seconds("twenty"), seconds("28"))
+```
+
+```output
+1720 None None
+```
+
+“twenty” can’t be split at the colon, and that’s a ValueError. So is a wrong number. We’ve thought of that. But if we’d mistyped `minutes` somewhere, that would be a NameError, and we **want** to see it. An `except` that catches everything swallows your own mistakes, and you’ll look for them for hours.
+
+So put as little as possible under `try`, best of all only the one line that can fail.
+
+## It rises
+
+An error isn’t only looked at in the place where it comes up. If nobody catches it there, it goes to the function that called this one, and then to the next, until somebody catches it or the program stops. That’s the picture at the top.
+
+And that answers the question of **where** you should catch something: where you know what to do. `read_runs` only knows that there’s no file. Whether that’s a disaster or normal is something only the part that talks to Ana can say. So let it rise until it’s there.
+
+## Report something yourself
+
+A function can also say: with this, I can’t go on. That’s `raise`.
+
+```python mark=1,9,14
+class BadLine(ValueError):
+    """A line in a results file that nobody can read."""
+
+def read_line(line, number):
+    try:
+        name, time = line.rsplit(" ", 1)
+        return name, int(time)
+    except ValueError as cause:
+        raise BadLine(f"line {number}: {line!r}") from cause
+
+for n, line in enumerate(["Yuki 1720", "Emre fast"], start=1):
+    try:
+        print(read_line(line, n))
+    except BadLine as problem:
+        print("skipped", problem)
+```
+
+```output
+('Yuki', 1720)
+skipped line 2: 'Emre fast'
+```
+
+`BadLine` is an <Term id="exception">exception</Term> of our own. It’s made in two lines, and says more than a ValueError would: which line, and what was in it. With `from cause`, the original error is kept, and shows up in the traceback.
+
+To <Term id="raise">raise</Term> one is better than giving back `None` or −1. A `None` can be overlooked, and then something strange happens twenty lines further on. An exception can’t be overlooked.
+
+## Several at once
+
+```python mark=4
+def read(text):
+    try:
+        return int(text) / 60
+    except ValueError, TypeError:
+        return "not a number"
+
+print(read("1720"), read("x"), read(None))
+```
+
+```output
+28.666666666666668 not a number not a number
+```
+
+Two kinds that get the same answer can stand side by side. Since Python 3.14 that works without brackets round them. In older programs you’ll see `except (ValueError, TypeError):`, and that means the same.
+
+## Where it goes wrong
+
+`except: pass`. The most expensive two words in Python. Something goes wrong, nobody hears of it, and three weeks later half the data’s missing. If you really want to ignore something, name it, and write next to it why.
+
+You ask first, and then something changes. `if file.exists():` and then `read_text()`: in between, somebody can delete the file. Trying it and catching the error has no such gap. In Python that’s considered good style.
+
+And you print the message and carry on as if nothing had happened. After an `except`, everything that’s used further down has to have a sensible value.
+
+A file that’s missing is easy to deal with, because Python tells you. It’s harder when a program runs through nicely, and the result’s wrong.
+
+## Your turn
+
+<Try>
+What does this write? `try:`, `print("a")`, `int("x")`, `print("b")`, then `except ValueError:`, `print("c")`, and after all that `print("d")`.
+
+<Answer>
+**a, c, d**. At `int("x")` it jumps out, and so b never comes. After the `except` it goes on normally.
+</Answer>
+</Try>
+
+<Try>
+A program loads 5,000 rows, and one of them has a broken date. Name two sensible ways of dealing with it, and one bad one.
+
+<Answer>
+Stop, and say **which row** it is. Or skip it, **count** the skipped ones and report the number at the end. Bad: skip it quietly, because then nobody knows that something’s missing.
+</Answer>
+</Try>
+
+<Try>
+A colleague has written `try:` round the whole program, 200 lines, with `except Exception: print("Something went wrong")`. What would you say to them?
+
+<Answer>
+Now nobody finds out **what** went wrong or **where**, not even them. Better to catch single, expected errors close to where they come up. If there should be a net for everything else, at the very outside, then it has to write down the whole traceback, with `logging.exception(…)`.
+</Answer>
+</Try>

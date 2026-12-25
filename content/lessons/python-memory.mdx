@@ -1,0 +1,143 @@
+export const meta = {
+  slug: "python-memory",
+  title: "Python’s memory",
+  line: "Where Python’s memory goes, and how to get by with a tenth of it.",
+  picture: "The same run kept in five ways, as bars. A dictionary takes the most, and an array takes 4 bytes.",
+  words: ["reference-count", "garbage-collector", "memory-leak", "weak-reference"],
+  seo: "Python memory usage: tracemalloc, slots, arrays, leaks",
+  description: "The same 200,000 runs took 38 MB or less than 1 MB, depending on how they’re kept. Measure with tracemalloc, find a leak, and know when memory is given back.",
+  question: "How do I reduce memory usage in Python?",
+  answer:
+    "Measure first with tracemalloc, which shows the lines that hold the most. Then don’t keep everything at once: go through files with a generator. Use slots or tuples for many small objects, and arrays or Polars for many numbers. If memory keeps growing, look for a list or cache that’s never emptied.",
+  learn: [
+    "see which line holds the memory",
+    "choose a smaller form for many small things",
+    "find out why memory is never given back",
+  ],
+  template: "build",
+  minutes: 5,
+  level: "Advanced",
+  published: "2026-12-25",
+  updated: "2026-12-25",
+  cover: { art: "stack", tone: "sky", title: "What takes so much?", kicker: "Python" },
+};
+
+**Memory** is where a program keeps everything it’s working with at the moment. There’s a lot of it, until one day there isn’t, and then the computer gets slow or the program simply disappears.
+
+Python is generous. A whole number that takes 4 bytes in other languages takes 28 here. For 42 runners that doesn’t matter at all. For the whole country’s runs from the lesson on [generators](/learn/python/generators), it decides whether it works or not.
+
+## Ask who’s holding it
+
+```python mark=3,8 loose
+import tracemalloc
+
+tracemalloc.start()
+
+names = [f"runner {n}" for n in range(50_000)]
+squares = [n * n for n in range(100_000)]
+
+for entry in tracemalloc.take_snapshot().statistics("lineno")[:2]:
+    line = entry.traceback[0].lineno
+    print(f"line {line}: {entry.size / 1e6:.1f} MB in {entry.count:,} pieces")
+```
+
+```output
+line 6: 4.0 MB in 99,970 pieces
+line 5: 3.1 MB in 50,001 pieces
+```
+
+`tracemalloc` comes with Python, and tells you which **line** has made the things that are there now. As with [time](/learn/python/profiling), it’s nearly always one or two lines.
+
+## The same run, in five ways
+
+The picture at the top shows what one run takes, a name and a time. We measured it with 200,000 of them. As dictionaries, that’s 38 megabytes.
+
+An ordinary object has a small dictionary inside for its attributes, though Python’s got quite good at saving there. With `slots=True` in a [dataclass](/learn/python/dataclasses) there’s a fixed place for each field, and that makes 56 bytes out of 96. A tuple takes a little more.
+
+And if it’s only numbers, don’t make any objects at all. In an `array` or a [table in Polars](/learn/python/polars), the numbers lie side by side, 4 or 8 bytes each. That’s less than a megabyte for all 200,000, and it’s faster, too.
+
+But the best way of saving is still to keep **nothing**. If you only want the average, [go through the file](/learn/python/generators) and remember two numbers.
+
+## When is it given back?
+
+<Drawing name="count" />
+
+Python counts for each thing how many names and lists point to it. That’s its <Term id="reference-count">reference count</Term>. When it reaches zero, the thing is thrown away at once. So you hardly ever have to think about it. `del names` doesn’t delete the list. It only takes off one tag.
+
+Two things that point at each other never reach zero. For them there’s the <Term id="garbage-collector">garbage collector</Term>, which has a look from time to time.
+
+If you delete a lot and the system monitor still shows the same number, it doesn’t have to mean anything. Python likes to keep some empty space for next time.
+
+## When it only ever goes up
+
+A program that runs for days ought to level off at some point. If it climbs and climbs, that’s a <Term id="memory-leak">memory leak</Term>.
+
+<Drawing name="leak" />
+
+In Python it’s nearly always a **collection that nobody empties**: a list of everything that’s ever come in, a cache without a limit, a dictionary with one entry for each visitor.
+
+```python mark=10,13,15 loose
+import tracemalloc
+
+seen = []                                 # somebody forgot this one
+
+def handle(request):
+    seen.append(request)
+    return len(request)
+
+tracemalloc.start()
+before = tracemalloc.take_snapshot()
+for n in range(10_000):
+    handle(f"request number {n}" * 5)
+after = tracemalloc.take_snapshot()
+
+worst = after.compare_to(before, "lineno")[0]
+print(f"line {worst.traceback[0].lineno} holds",
+      f"{worst.size_diff / 1e6:.1f} MB more than before")
+```
+
+```output
+line 12 holds 1.4 MB more than before
+```
+
+Two snapshots, some work in between, and compare. It shows you the line where the things were **made**, and from there you look for who’s keeping them.
+
+If something should only be remembered as long as somebody else needs it, there’s `weakref`. A <Term id="weak-reference">weak reference</Term> knows where a thing is, and doesn’t hold on to it.
+
+## Where it goes wrong
+
+You trust `sys.getsizeof`. For a list with a million texts it says 8 megabytes. That’s only the row of tags, without the texts they lead to.
+
+A tiny piece holds on to a large one. `first = big_table[:10]` in NumPy is only a window. As long as `first` lives, the whole table does. `.copy()` lets go of it.
+
+You read a file of 2 gigabytes and wonder about 9. As a rule of thumb, a CSV read into lists and dictionaries takes several times as much as on the disk.
+
+And you save where nobody needs it. Ten megabytes less in a program that has eight gigabytes to itself isn’t worth an hour, or a line that’s harder to read.
+
+You can also turn it round: **spend** memory to win time.
+
+## Your turn
+
+<Try>
+A run takes 192 bytes as a dictionary, and 72 as a tuple. How much do you save with 5 million runs?
+
+<Answer>
+192 − 72 = 120 bytes for each, and with 5 million that’s about **600 megabytes**.
+</Answer>
+</Try>
+
+<Try>
+`a = [1, 2, 3]`, `b = a`, `del a`. Is the list gone?
+
+<Answer>
+**No.** `del a` only takes off one tag. `b` still points to it. After `del b` it’s gone.
+</Answer>
+</Try>
+
+<Try>
+A web server needs 200 MB after it’s started, 210 after an hour and 440 after a day. Is it a leak? What do you look for first?
+
+<Answer>
+Very likely: it’s growing with **time**, by about 10 MB an hour, and it doesn’t level off. Look for something that grows with each request: lists, dictionaries and caches at the top of a file. Then take two snapshots an hour apart and compare them.
+</Answer>
+</Try>
