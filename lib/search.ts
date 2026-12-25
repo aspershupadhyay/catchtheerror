@@ -13,7 +13,7 @@ const PAGES: SearchEntry[] = [
   { kind: "page", title: copy.library.title, hint: copy.library.meta, href: "/learn" },
   { kind: "page", title: "Glossary", hint: copy.words.lead, href: "/glossary", keys: "words definitions" },
   { kind: "page", title: "About", hint: "How we teach, and how to report a mistake", href: "/about", keys: "rules corrections method" },
-  { kind: "page", title: "Privacy", hint: "No cookies, no trackers", href: "/privacy" },
+  { kind: "page", title: "Privacy", hint: "No cookies, no ads, and how visits are counted", href: "/privacy" },
 ];
 
 /** a definition's first sentence: enough to know it's the right word, and the index stays small */

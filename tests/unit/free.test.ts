@@ -11,7 +11,7 @@ describe("what a reader asks for is free", () => {
   it("no public page, picture, text version or data file runs the Worker", () => {
     const pages = sitemap().map((p) => new URL(p.url).pathname);
     expect(pages.length).toBeGreaterThan(100);
-    const files = ["/", "/search.json", "/next-word.json", "/llms.txt", "/llms-full.txt", "/sitemap.xml", "/robots.txt", "/feed.xml", "/manifest.webmanifest", "/fonts/newsreader-v1.woff2", "/_next/static/chunks/a.js", "/pictures/tokens.svg", "/draw/head.svg", "/brand/x.png"];
+    const files = ["/", "/search.json", "/next-word.json", "/llms.txt", "/llms-full.txt", "/sitemap.xml", "/robots.txt", "/feed.xml", "/manifest.webmanifest", "/fonts/newsreader-v1.woff2", "/_next/static/chunks/a.js", "/pictures/tokens.svg", "/draw/head.svg", "/brand/x.png", "/cdn-cgi/rum"];
     for (const p of [...pages, ...pages.map((x) => `${x}.md`), ...files]) expect(runs(p), p).toBe(false);
   });
   it("nor does a page that isn't there: scanners ask for thousands", () => {

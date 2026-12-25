@@ -30,8 +30,6 @@ visitor tell what to do without reading paragraphs. fanout.sh was the reference 
   it for metadata (codes, counts, dates) and let section titles carry the hierarchy.
 - **Footer on lesson pages.** The big "Learn one thing today" band repeats on every lesson, under the lesson's own
   next-lesson card. A slimmer footer there would end the lesson more cleanly.
-- **Analytics beacon.** Cloudflare injects its Web Analytics script and the CSP blocks it. Turn off automatic
-  injection in the Cloudflare dashboard, or allow it and say so on /privacy first.
 
 ## Second pass
 

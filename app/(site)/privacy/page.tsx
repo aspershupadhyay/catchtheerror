@@ -3,7 +3,7 @@ import { ACCOUNTS, EMAIL, LegalPage } from "@/components/Legal";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "What Instagram data our studio touches and why, and what this website does and doesn't do: no cookies, no analytics, no trackers.",
+  description: "What Instagram data our studio touches and why, and what this website does and doesn't do: no cookies, no ads, and visits counted without knowing who you are.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -34,7 +34,8 @@ export default function Page() {
       <p>You can have everything we hold about you deleted at any time: <a href="/data-deletion">here&rsquo;s how</a>. Reply &ldquo;stop&rdquo; to any automatic message and you won&rsquo;t get another. You can also block or restrict the account on Instagram.</p>
 
       <h2>This website</h2>
-      <p>catchtheerror.com is a set of static pages served by Cloudflare. It doesn&rsquo;t set cookies, doesn&rsquo;t run analytics, doesn&rsquo;t use ad pixels, and doesn&rsquo;t load fonts, scripts or images from anyone else. Like any web host, Cloudflare processes your IP address and basic request details to deliver pages and protect the site from attacks; we don&rsquo;t receive or keep logs that identify you.</p>
+      <p>catchtheerror.com is a set of static pages served by Cloudflare. It doesn&rsquo;t set cookies and doesn&rsquo;t use ad pixels. Everything on a page comes from us, except for one small script from Cloudflare that counts visits. Like any web host, Cloudflare processes your IP address and basic request details to deliver pages and protect the site from attacks; we don&rsquo;t receive or keep logs that identify you.</p>
+      <p>We count visits with Cloudflare Web Analytics, so that we know which lessons people read. When you open a page, its script tells Cloudflare which page it is, which site you came from, which country you&rsquo;re in, what kind of device, browser and operating system you use, and how fast the page was. It sets no cookies, keeps nothing in your browser, and doesn&rsquo;t follow you to other sites. What we see is totals, never a person. If your browser blocks the script, everything here still works.</p>
       <p>Lesson progress (which lessons you&rsquo;ve marked done) and your light or dark theme choice are saved in your own browser&rsquo;s storage and never sent to us. Search runs in your browser too: what you type isn&rsquo;t sent anywhere. So does the Python behind the Run buttons: your programs never leave your device. Clearing your browser&rsquo;s site data removes it. Links to YouTube, Instagram and the sources we cite take you to other sites with their own policies.</p>
 
       <h2>Contact</h2>
