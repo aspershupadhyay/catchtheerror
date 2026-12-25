@@ -1,8 +1,21 @@
+import io
 import json
 import os
 from pathlib import Path
 
 import numpy as np
+
+def save(path, data):  # after a power cut it's there whole, or not at all
+    draft = path.with_suffix(".draft")
+    with open(draft, "wb") as file:
+        file.write(data)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(draft, path)
+    if os.name == "posix":  # the folder has to remember the new name, too
+        folder = os.open(path.parent, os.O_RDONLY)
+        os.fsync(folder)
+        os.close(folder)
 
 class TinyDB:
     def __init__(self, folder, full=1000):
@@ -11,11 +24,18 @@ class TinyDB:
         self.gone, self.sealed, self.fresh = set(), [], []
         for file in sorted(self.folder.glob("part-*.npz")):
             self.sealed.append(dict(np.load(file)))
-        diary = self.folder / "diary.jsonl"
-        if diary.exists():  # do again what's only in the diary
-            for line in diary.read_text().splitlines():
-                self.apply(json.loads(line))
-        self.diary = diary.open("a")
+        path = self.diary_file(len(self.sealed))
+        if not path.exists():
+            save(path, b"")
+        whole, _, torn = path.read_text().rpartition("\n")
+        for line in whole.splitlines():  # do again what's only in the diary
+            self.apply(json.loads(line))
+        if torn:  # half a line, which nobody was told is saved
+            os.truncate(path, len(whole) + 1 if whole else 0)
+        self.diary = open(path, "a", newline="\n")
+
+    def diary_file(self, parts):  # after each new part, a new diary
+        return self.folder / f"diary-{parts:04}.jsonl"
 
     def write(self, entry):
         self.diary.write(json.dumps(entry) + "\n")
@@ -31,7 +51,7 @@ class TinyDB:
 
     def add(self, id, words, v):
         self.write(dict(do="add", id=id, words=words, v=v))
-        if len(self.fresh) == self.full:
+        if len(self.fresh) >= self.full:
             self.seal()
 
     def delete(self, id):
@@ -40,14 +60,16 @@ class TinyDB:
     def seal(self):  # a full part is written once and never changed
         ids, words, v = map(np.array, zip(*self.fresh))
         part = dict(ids=ids, words=words, v=v.astype(np.float32))
-        np.savez(self.folder / f"part-{len(self.sealed):04}.npz", **part)
+        n, box = len(self.sealed), io.BytesIO()
+        np.savez(box, **part)
+        signs = [json.dumps(dict(do="delete", id=i)) + "\n" for i in self.gone]
+        save(self.diary_file(n + 1), "".join(signs).encode())
+        save(self.folder / f"part-{n:04}.npz", box.getvalue())  # now it counts
         self.sealed.append(part)
         self.fresh = []
-        self.diary.close()  # what's in a part needn't be in the diary
-        lines = [dict(do="delete", id=i) for i in self.gone]
-        path = self.folder / "diary.jsonl"
-        path.write_text("".join(json.dumps(x) + "\n" for x in lines))
-        self.diary = path.open("a")
+        self.diary.close()  # the old diary has done its job
+        self.diary_file(n).unlink()
+        self.diary = open(self.diary_file(n + 1), "a", newline="\n")
 
     def search(self, question, k=3, longer_than=0):
         found = []
@@ -61,5 +83,6 @@ class TinyDB:
             for i in np.argsort(-score)[:k + len(self.gone)]:
                 id = int(part["ids"][fits[i]])
                 if id not in self.gone:
-                    found.append((round(float(score[i]), 2), id))
-        return sorted(found, reverse=True)[:k]
+                    found.append((float(score[i]), id))
+        best = sorted(found, reverse=True)[:k]
+        return [(round(score, 2), id) for score, id in best]
