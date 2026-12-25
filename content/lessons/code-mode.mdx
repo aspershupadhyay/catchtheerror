@@ -1,0 +1,197 @@
+export const meta = {
+  slug: "code-mode",
+  title: "Code mode",
+  line: "An agent that writes a short program, instead of calling its tools one by one.",
+  picture: "The model looks at forty orders and says a number, which is wrong. The model writes a program that adds up the forty orders, and the number is right.",
+  words: ["code-mode", "context-window", "sandbox"],
+  seo: "Code mode: let an AI agent write code instead of tool calls",
+  description: "Eight questions about 40 orders. By reading the table, a model got one right. By writing a small Python program it got all eight, and read a third as much.",
+  question: "What is code mode for AI agents?",
+  answer:
+    "In code mode an agent writes a short program that uses your data and tools, runs it, and reads only what it prints. It’s more accurate for counting and comparing, and long results never reach the model. The program is written by a machine and may do harm, so run it in a sandbox.",
+  learn: [
+    "give an agent one tool that runs programs",
+    "say when a program beats a plain tool, and when it doesn’t",
+    "keep the limits in place when nobody reads the code",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Advanced",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "pieces", tone: "sky", title: "A calculator", kicker: "writing instead of guessing" },
+};
+
+In **<Term id="code-mode">code mode</Term>**, an agent writes a short program that does the job, instead of calling one tool after another and reading everything they send back.
+
+This makes two things better at once. The agent makes fewer mistakes, because a computer counts and a model guesses. And it reads less, because only the result comes back. You’ll ask the same eight questions both ways, look at a program that the model wrote, and see where you have to be careful.
+
+## Forty orders by hand
+
+Marta wants to know what all the orders add up to. The table has 40 lines.
+
+The way you know it by now: the agent has a [tool](/learn/ai-engineering/tool-calling) that sends it the table. It reads all 40 lines and then writes down the answer. But how does it add up 40 numbers? It doesn’t. It writes the next [token](/learn/ai/tokens), and a sum like that is a guess with good manners. It said 3,858 euros. The right answer is 4,024.
+
+Anybody would get that wrong if they had to look at the table for a moment and then say a number. You’d take a calculator. So give the agent one.
+
+<Drawing name="ways" />
+
+## One tool is enough
+
+This agent has a single tool, `run_python`. Its description says which file there is and what’s in the columns. The table itself isn’t in there, and the model never gets to see it.
+
+```python file=analyst.py run=no mark=10-19,22-28
+import json
+import subprocess
+import sys
+
+from tools import client
+
+RUN = {"type": "function", "function": {
+    "name": "run_python",
+    "description": "Run a Python program and get back what it prints. "
+        "shop/orders.csv has the columns order, name, email, country, "
+        "items (product ids with spaces between them), total (euros), "
+        "placed, sent, delivered (dates such as 2026-11-03, empty if "
+        "it hasn't happened yet), status.",
+    "parameters": {"type": "object", "required": ["code"],
+                   "properties": {"code": {"type": "string"}}}}}
+
+def run_python(code):
+    done = subprocess.run([sys.executable, "-I", "-c", code],
+                          capture_output=True, text=True, timeout=20)
+    if done.returncode:
+        return done.stdout + "ERROR: " + done.stderr.splitlines()[-1]
+    return done.stdout[:2000] or "It printed nothing. Use print."
+
+def ask(question, steps=6):
+    messages = [
+        {"role": "system", "content": "You answer questions about the "
+         "shop's orders. Today is 14 December 2026. Answer in one short "
+         "sentence."},
+        {"role": "user", "content": question}]
+    for _ in range(steps):
+        said = client.chat.completions.create(
+            model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+            messages=messages, tools=[RUN]).choices[0].message
+        messages.append(said)
+        if not said.tool_calls:
+            return said.content
+        for wish in said.tool_calls:
+            code = json.loads(wish.function.arguments)["code"]
+            printed = run_python(code)
+            print(code, "\n-->", printed)
+            messages.append({"role": "tool", "tool_call_id": wish.id,
+                             "content": printed})
+
+if __name__ == "__main__":
+    print(ask("How many days did the parcels take on average, from "
+              "being sent to being delivered? One decimal."))
+```
+
+And this is what it did, word for word:
+
+```output
+import csv
+from datetime import datetime
+
+# Read orders
+orders = []
+with open('shop/orders.csv', 'r') as f:
+    reader = csv.DictReader(f)
+    for row in reader:
+        order_id = row['order']
+        sent_date = datetime.strptime(row['sent'], '%Y-%m-%d') if row['sent'] else None
+        delivered_date = datetime.strptime(row['delivered'], '%Y-%m-%d') if row['delivered'] else None
+        
+        # Only consider orders that have been delivered
+        if delivered_date is not None:
+            days_sent = (delivered_date - sent_date).days
+            orders.append({'order_id': order_id, 'days_sent': days_sent})
+
+# Calculate average
+if orders:
+    avg_days = sum(order['days_sent'] for order in orders) / len(orders)
+    print(f"{avg_days:.1f}")
+else:
+    print("0.0") 
+--> 6.8
+
+The parcels took an average of 6.8 days from being sent to being delivered.
+```
+
+Read the program slowly once. It turns the dates into real dates, skips the parcels that haven’t arrived yet, and works out the average. Nobody told it to skip those. A model has read a great many programs like this one, and so it’s good at them, better than at adding up.
+
+Then it got back three characters, `6.8`, and made a sentence out of them.
+
+## Eight questions, twice
+
+That was one question. We asked eight, first with a tool that sends the whole table, then with this agent. The same model, the same day:
+
+<Drawing name="eight" />
+
+**One of eight by reading, and eight of eight by writing a program.** Look at how wrong answers look. “18 orders have more than one thing in them”, and 19 would have been right. Nothing about it sounds unsure. If you hadn’t checked it, you’d have passed it on.
+
+<Drawing name="read" />
+
+It reads a third of what it had to read before. With 40 orders that’s nice to have. With 4,000, the table would be about 250,000 tokens, more than fits into the <Term id="context-window">context window</Term> of many models. The program would be just as short.
+
+What gets a bit bigger is what the model **writes**: 161 tokens for each question instead of 28. Writing is the slow and the expensive part. So a program pays off when it saves more reading than it costs in writing, or when the answer has to be right.
+
+## Tools as functions
+
+It gets really useful if the program can call your other tools too. Say Marta wants everybody whose parcel is late to get a line from us. Tool by tool, that’s one call for the list, one for each order and one for each letter, and all the results lie on the [desk](/learn/ai-engineering/context-engineering) until the end. As a program, it’s a loop:
+
+```python file=late.py run=no mark=3-5
+from shop import numbers_on_their_way, find_order, write_to
+
+for number in numbers_on_their_way():
+    order = find_order(number)
+    if order["days"] > 12:
+        write_to(order["email"], f"Sorry that {number} is taking so long.")
+print("done")
+```
+
+<Drawing name="loop" />
+
+Here `shop` stands for a file that you’d write, with the same functions that were tools before. The model reads their names and what they need, and puts them together as the job requires. Twenty calls or two hundred, it still reads just one word at the end: done.
+
+That’s also how you deal with [MCP servers](/learn/ai-engineering/mcp) that send back thousands of lines. The program picks out what matters, and the rest never gets to the model.
+
+<Try>
+An agent has to look up 200 orders. Each result has 150 tokens. How many tokens of results does it read tool by tool? And how many if a program does it and prints a list of 5 late orders with 12 tokens each?
+
+<Answer words>
+200 × 150 = **30,000** tokens, against 5 × 12 = **60**. And tool by tool it’s worse than that, because with every new call the model gets everything before it again.
+</Answer>
+</Try>
+
+## A stranger’s program
+
+You’re running something that nobody has read. Ours had the whole computer to itself: `-I` only keeps Python from loading things from your folders, and `timeout` stops it if it runs for ever. For a table on your own laptop that’ll do. For anything that strangers can write to, it won’t. Then the program goes into a <Term id="sandbox">sandbox</Term>, and [there’s a lesson on how to build one](/learn/ai-engineering/sandboxes): no internet, no keys, one folder.
+
+And think about who’s allowed to do what. If a tool needs [a person’s yes](/learn/ai-engineering/asking-a-person-first), then it needs it from inside a program too. So the check belongs into the function `write_to` and not into the agent’s loop. Otherwise a loop sends 200 letters before anybody has read one.
+
+<Try>
+The agent’s program prints the whole table “to have a look at it first”, all 40 lines. What have you lost, and which line in `analyst.py` puts a limit to that?
+
+<Answer>
+The table is on the desk again, and with a big one that’s expensive. `done.stdout[:2000]` cuts off everything after 2,000 characters. It helps to say so in the description of the tool as well: “Print only what you need.”
+</Answer>
+</Try>
+
+## When a plain tool is better
+
+For one order you don’t need a program. `find_order` is faster and can’t go wrong in as many ways. The same goes for anything that you ask for again and again: if Marta wants the total every Friday, take the program that the agent wrote, read it once, and make a tool out of it. Then nobody has to write it a second time, and it’s been checked.
+
+Code pays off if there’s counting or comparing to do, if a job needs many calls, or if the results are long.
+
+<Try>
+Run `analyst.py` with a question of your own about the orders, and check the answer in the table. Then ask for something that the table can’t tell you, such as how many customers were happy. What does the agent do?
+
+<Answer>
+With the first one, look at the program as well as at the number. It may have understood the question differently from you. With the second one, some models say that they can’t know, and some make a program for something similar and give you that number. If you get one of those, add to the instructions: “If the file can’t answer it, say so.”
+</Answer>
+</Try>
+
+Now the agent reads less and gets more right. But some jobs take an hour all the same, and in an hour even a tidy desk fills up.
