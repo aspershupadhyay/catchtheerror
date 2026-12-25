@@ -41,9 +41,22 @@ test("home: once you've read a lesson, the button carries on from there", async 
   await expect(page).toHaveURL(new RegExp(`/${second}$`));
 });
 
+test("home: says what people build, and each thing leads to the lesson where they build it", async ({ page }) => {
+  await page.goto("/");
+  const list = page.locator("section", { has: page.getByRole("heading", { name: copy.home.builds.title }) }).getByRole("listitem");
+  await expect(list).toHaveCount(copy.home.builds.items.length);
+  for (const [i, b] of copy.home.builds.items.entries()) {
+    await expect(list.nth(i).getByRole("link", { name: b.title, exact: true })).toHaveAttribute("href", new RegExp(`/${b.lesson}$`));
+    await expect(list.nth(i).locator("svg path").first()).toBeAttached();
+  }
+  // the other way in, for people who can write a little code
+  await page.getByRole("link", { name: copy.home.build.link }).click();
+  await expect(page).toHaveURL(new RegExp(`/learn/ai-engineering/${copy.home.build.lesson}$`));
+});
+
 test("home: every course in the main subject is there, in the order to take them", async ({ page }) => {
   await page.goto("/");
-  const rows = page.locator(".chapters > li");
+  const rows = page.locator("ol.chapters > li");
   await expect(rows).toHaveCount(path.length);
   for (const [i, c] of path.entries()) {
     await expect(rows.nth(i).getByRole("heading")).toHaveText(c.title);
