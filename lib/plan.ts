@@ -2,7 +2,7 @@ import library from "@/content/library.json";
 import words from "@/content/words.json";
 import { COURSE_FILES } from "@/content/generated";
 import { before, type CourseData, type FieldData, type GoalData, type Sketch } from "@/lib/content-schema";
-import { COURSES, LESSONS, type Lesson } from "@/lib/courses";
+import { COURSES, lessonBySlug, type Lesson } from "@/lib/courses";
 import { fill } from "@/lib/words";
 
 // The whole library as a visitor sees it: every field, every course in it with its full plan, written lessons and
@@ -46,6 +46,8 @@ export type Plan = Pick<CourseData, "slug" | "title" | "short" | "tagline" | "de
   total: number;
   /** it has something to read */
   open: boolean;
+  /** put away: it has a page, and nothing lists it */
+  archived: boolean;
   /** the first written lesson */
   first?: PlanLesson;
 };
@@ -54,17 +56,19 @@ const FILES = COURSE_FILES as Record<string, CourseData>;
 const FIELD_LIST: readonly FieldData[] = library.fields;
 const GOAL_LIST: readonly GoalData[] = library.goals;
 
+const listed = (slug: string) => !FILES[slug].archived;
 const link = (slug: string) => ({ title: FILES[slug].title, href: `/learn/${slug}` });
 
 function build(slug: string): Plan {
   const def = FILES[slug];
   const parts = def.modules.map((m, n): PlanPart => {
     const written = (s: string) => {
-      const l = LESSONS.find((x) => x.slug === s);
+      const l = lessonBySlug(s);
       if (!l) throw new Error(`${slug}: no lesson "${s}"`);
       return { title: l.title, question: l.question, minutes: l.minutes, slug: l.slug, href: l.href, course: l.course.title.length > 14 ? FILES[l.course.slug].short : l.course.title };
     };
-    const lessons = m.lessons.map((slot): PlanLesson => {
+    const slots = def.archived ? m.lessons.filter((x) => typeof x === "string") : m.lessons; // nobody's going to write the rest
+    const lessons = slots.map((slot): PlanLesson => {
       if (typeof slot !== "string") return { title: slot.planned, question: slot.question };
       const { course: _, ...own } = written(slot);
       return own;
@@ -72,7 +76,7 @@ function build(slug: string): Plan {
     const also = (m.also ?? []).map(written);
     const part = { id: `part-${n + 1}`, n: n + 1, title: m.title, blurb: m.blurb, sketch: m.sketch, side: !!m.side, lessons, also, minutes: [...lessons, ...also].reduce((n, l) => n + (l.minutes ?? 0), 0), ready: lessons.filter((l) => l.href).length };
     return part;
-  });
+  }).filter((p) => !def.archived || p.lessons.length + p.also.length);
   const all = parts.flatMap((l) => l.lessons);
   const first = all.find((l) => l.href);
   return {
@@ -83,8 +87,8 @@ function build(slug: string): Plan {
     description: def.description,
     outcomes: def.outcomes,
     start: def.start,
-    needs: (def.needs ?? []).map(link),
-    path: before(slug, FILES).map(link),
+    needs: (def.needs ?? []).filter(listed).map(link),
+    path: before(slug, FILES).filter(listed).map(link),
     sketch: def.sketch,
     href: `/learn/${slug}`,
     field: FIELD_LIST.find((f) => f.slug === def.field)!, // checked by checkLibrary
@@ -92,12 +96,15 @@ function build(slug: string): Plan {
     ready: parts.reduce((n, l) => n + l.ready, 0),
     total: all.length,
     open: !!first,
+    archived: !!def.archived,
     first,
   };
 }
 
+/** Every course that has a page, archived ones too. */
+export const ALL_PLANS: readonly Plan[] = library.courses.map(build);
 /** Every course in the library, in its order, whether or not anything in it is written yet. */
-export const PLANS: readonly Plan[] = library.courses.map(build);
+export const PLANS = ALL_PLANS.filter((p) => !p.archived);
 /** The courses with something to read. */
 export const OPEN = PLANS.filter((p) => p.open);
 /** The ones still being planned. */
@@ -105,12 +112,12 @@ export const PLANNED = PLANS.filter((p) => !p.open);
 /** The fields with a course in them, each with its courses, open ones first. */
 export const FIELDS = FIELD_LIST.map((f) => ({ ...f, courses: PLANS.filter((p) => p.field.slug === f.slug).sort((a, b) => Number(b.open) - Number(a.open)) })).filter((f) => f.courses.length);
 /** The reasons to be here, each with its courses in the order to take them. */
-export const GOALS = GOAL_LIST.map((g) => ({ ...g, courses: g.courses.map((slug) => planOf(slug)) }));
+export const GOALS = GOAL_LIST.map((g) => ({ ...g, courses: g.courses.filter(listed).map((slug) => planOf(slug)) })).filter((g) => g.courses.length);
 /** Written and planned lessons across the library. */
 export const TOTALS = { ready: PLANS.reduce((n, p) => n + p.ready, 0), total: PLANS.reduce((n, p) => n + p.total, 0), courses: PLANS.length };
 
 export function planOf(slug: string): Plan {
-  const p = PLANS.find((x) => x.slug === slug);
+  const p = ALL_PLANS.find((x) => x.slug === slug);
   if (!p) throw new Error(`no course "${slug}"`);
   return p;
 }

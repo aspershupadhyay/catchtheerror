@@ -90,6 +90,14 @@ describe("lesson templates", () => {
     expect(ok("It gives `{3 * 5} km`, and 3 < 5.\n\n```python\nf\"{x}\"\n```\n\n<M tex=\"\\\\frac{a}{b}\" /> <Drawing name=\"hero\" />")).toBe(true);
   });
 
+  it("asks a new lesson for something to do early and an ending of its own, and leaves the older ones alone", () => {
+    const failing = (body: string, published?: string) => houseRules({ template: "idea", published }, body).filter((r) => !r.ok && ["early", "ending"].includes(r.id)).map((r) => r.id);
+    const words = "Something to read. ".repeat(40);
+    const stock = `${words}\n\n## One\n\n${words}\n\n## Where it goes wrong\n\n${words}\n\n## Your turn\n\n<Try>\nA sum.\n</Try>`;
+    expect(failing(stock)).toEqual(["early", "ending"]);
+    expect(failing(stock, "2026-12-01")).toEqual([]);
+    expect(failing(`${words}\n\n<Try>\nA sum.\n</Try>\n\n${words}\n\n## Build it\n\n${words}`)).toEqual([]);
+  });
   it("won't have the old boxes back", () => {
     const rule = houseRules({ template: "idea" }, "<Quiz question=\"?\" />\n\n<Key>Remember this.</Key>").find((r) => r.id === "retired")!;
     expect(rule.ok).toBe(false);

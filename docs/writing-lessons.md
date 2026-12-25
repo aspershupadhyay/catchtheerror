@@ -3,7 +3,7 @@
 For whoever writes the next one, person or AI. The kinds of lesson are in `TEMPLATES`, and every block
 with an example is in `BLOCKS` (both in `lib/lesson-rules.ts`). This is what those can't tell you. Read
 [Tokens](../content/lessons/tokens.mdx) first, with [its drawings](../content/drawings/tokens.json): it's the standard. Only
-the two web lessons are still in the older shape, so don't copy those.
+the two lessons of the archived web course are still in the older shape, so don't copy those.
 
 ## Who's reading
 
@@ -41,11 +41,16 @@ it, and every section fixes what the last one couldn't do.
 6. **The whole thing, a piece at a time.** The hero comes back with one part in colour and the rest grey
    (`<Drawing name="hero" lit="pieces" />`), then what that part does, then a close-up. Then the next part.
 7. **Code or a formula,** if somebody would really write it: once, short, giving numbers they've already seen by hand.
-8. **Where it goes wrong,** and what to do about it.
-9. **What's getting better,** with real numbers. The last paragraph says what they know now and hands them to the next lesson.
-   No summary.
-10. **Your turn** (`Try` with an `Answer` in it): three problems, easy to harder, each answer worked out in full.
-11. **Words.** The page adds it from `words` in the settings: 3 to 10 of them, in the order the text explains them.
+8. **Something to do, before halfway and again later:** a `Try` with its `Answer`, a tool, or a program. Teach one idea, then let them
+   use it before the next one comes. A Python program that runs in a browser gets a Run button by itself.
+9. **An ending of its own.** Something they build, a surprise, a program to repair, a few problems, what's getting better. The last
+   paragraph hands them to the next lesson. No summary.
+10. **Words.** The page adds it from `words` in the settings: 3 to 10 of them, in the order the text explains them.
+
+**No two neighbours alike.** By December 2026, 95 in 100 of our lessons ended on *Where it goes wrong* and *Your turn*, and by the third one
+you could tell what was coming. Those stay as they are. For a new one, read the outlines on both sides first. Put a mistake in the section
+where people make it, not in a list near the end. What a lesson says in its first lines doesn't change: what the thing **is**, plainly.
+We tried saving that for later, and the first thing a reader asked was what it was.
 
 - **Four to seven headings,** each a few plain words for what's in the section. No numbers, no questions.
 - **No bullet points in the story,** no bold labels, one table at most. Paragraphs of two to five sentences.

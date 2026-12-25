@@ -2,7 +2,10 @@ import { Children, isValidElement, type ComponentProps, type ReactElement, type 
 import { highlight, type LanguageName } from "sugar-high";
 import Copy from "@/components/mdx/Copy";
 import CodeTabsClient from "@/components/mdx/kit/CodeTabsClient";
+import Run from "@/components/mdx/kit/Run";
+import tested from "@/content/runs.json";
 import copy from "@/content/words.json";
+import { codeHash } from "@/lib/run-box";
 import { fill } from "@/lib/words";
 import { fenceMeta, lineSet } from "@/lib/mdx/kit";
 
@@ -146,7 +149,7 @@ export function Output({ src, label = "Output" }: { src: string; label?: string 
   );
 }
 
-function Bar({ label, lang, after, copy: text, children }: { label: string; lang?: string; /** the box this one carries on from */ after?: string; copy?: string | null; children?: ReactNode }) {
+function Bar({ label, lang, after, copy: text, run, children }: { label: string; lang?: string; /** the box this one carries on from */ after?: string; copy?: string | null; /** it has a Run button */ run?: boolean; children?: ReactNode }) {
   const more = after ? fill(copy.kit.code.below, { file: after }) : lang && lang !== label ? lang : null;
   return (
     <figcaption className="flex min-h-10 items-center gap-3 border-b border-line py-1 pl-4 pr-1.5">
@@ -157,21 +160,34 @@ function Bar({ label, lang, after, copy: text, children }: { label: string; lang
           {more ? <span className="max-w-full truncate text-code-faint">· {more}</span> : null}
         </span>
       )}
-      <span className="ml-auto flex-none">
+      <span className="ml-auto flex flex-none items-center gap-1">
+        {run ? <Run /> : null}
         <Copy text={text ?? undefined} />
       </span>
     </figcaption>
   );
 }
 
+// the boxes that were run in the browser's own Python and printed what the lesson shows (scripts/runs.mjs), by the name of their code
+type Tested = { first?: boolean; files?: string[]; libs?: string[] };
+const RUNS = new Map<string, Tested>(Object.values(tested.lessons as Record<string, { boxes: Record<string, Tested> }>).flatMap((l) => Object.entries(l.boxes)));
+
+/** what the browser has to know about a Python box to run it, or to run one that comes after it */
+function python(f: ReturnType<typeof fence>) {
+  if (f.lang !== "python" && f.lang !== "py") return {};
+  const { libs, ...run } = RUNS.get(codeHash(f.src)) ?? {};
+  return { "data-py": tested.python, "data-file": f.meta.file, "data-after": f.meta.after, "data-run": RUNS.has(codeHash(f.src)) ? JSON.stringify(run) : undefined, "data-libs": libs?.join(" ") };
+}
+
 export function Pre({ children }: ComponentProps<"pre">) {
   const f = fence(children as CodeEl);
   if (f.lang === "output") return <Output src={f.src} label={f.meta.label} />;
   const r = render(f);
+  const py = python(f);
   const label = f.lang === "console" || f.lang === "terminal" ? (f.meta.title ?? "Terminal") : codeLabel(f);
   return (
-    <figure className="code" data-kind={r.kind}>
-      <Bar label={label} lang={f.meta.file ? NAMES[f.lang] : undefined} after={f.meta.after} copy={r.copy} />
+    <figure className="code" data-kind={r.kind} {...py}>
+      <Bar label={label} lang={f.meta.file ? NAMES[f.lang] : undefined} after={f.meta.after} copy={r.copy} run={!!py["data-run"]} />
       <CodeBody f={f} />
     </figure>
   );

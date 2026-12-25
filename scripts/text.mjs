@@ -35,7 +35,7 @@ const beside = (slug, course) => {
   const row = (name, x) => (x ? `\n- ${name}: [${lessons[x].title}](${absolute(`/learn/${course.slug}/${x}.md`)})` : "");
   return row("The lesson before", all[at - 1]) + row("The lesson after", all[at + 1]);
 };
-const takeFirst = (c) => before(c.slug, courses).map((x) => `[${courses[x].title}](${absolute(`/learn/${x}`)})`).join(", then ");
+const takeFirst = (c) => before(c.slug, courses).filter((x) => !courses[x].archived).map((x) => `[${courses[x].title}](${absolute(`/learn/${x}`)})`).join(", then ");
 
 const lessonText = (slug, course) => {
   const m = lessons[slug];
@@ -79,11 +79,12 @@ for (const c of library.courses.map((slug) => courses[slug])) {
     .join("\n\n");
   const text = `# ${c.title}\n\n> ${c.description}\n\nBy the end, you can:\n\n${list(c.outcomes)}\n\nWhat you need first: ${c.start}${c.needs ? ` Take these courses first: ${takeFirst(c)}.` : ""}\n\n## Lessons\n\n${parts}`;
   save(`learn/${c.slug}.md`, text);
-  full.push(text);
+  // an archived course keeps its pages, and nothing lists it
+  if (!c.archived) full.push(text);
   for (const slug of written) {
     const lesson = lessonText(slug, c);
     save(`learn/${c.slug}/${slug}.md`, lesson);
-    full.push(lesson);
+    if (!c.archived) full.push(lesson);
     n++;
   }
 }

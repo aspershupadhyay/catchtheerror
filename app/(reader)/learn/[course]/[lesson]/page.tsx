@@ -12,7 +12,7 @@ import { SkipLink } from "@/components/SiteChrome";
 import Link from "@/components/SmartLink";
 import { PhoneTools } from "@/components/ThemeSwitch";
 import copy from "@/content/words.json";
-import { courseBySlug, LESSONS, lessonBySlug, type Lesson } from "@/lib/courses";
+import { courseBySlug, lessonBySlug, PAGES, type Lesson } from "@/lib/courses";
 import { day } from "@/lib/format";
 import { TERMS } from "@/lib/glossary";
 import { nextCourse, placeOf } from "@/lib/plan";
@@ -23,7 +23,7 @@ import { fill } from "@/lib/words";
 type Props = { params: Promise<{ course: string; lesson: string }> };
 
 export const dynamicParams = false;
-export const generateStaticParams = () => LESSONS.map((l) => ({ course: l.course.slug, lesson: l.slug }));
+export const generateStaticParams = () => PAGES.map((l) => ({ course: l.course.slug, lesson: l.slug }));
 
 const find = async (params: Props["params"]) => {
   const p = await params;
@@ -48,6 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       modifiedTime: l.updated ?? l.published,
     },
     twitter: { card: "summary_large_image", title: name, description: l.description },
+    ...(l.course.archived ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

@@ -300,26 +300,24 @@ const OPENING = [
   "Say what the thing is and what it does, in two or three plain sentences.",
   "Then what knowing it explains: two or three things everybody has met and nobody told them why.",
   "## The simplest thing that could work",
-  "Show it with one example from ordinary life, and let it break.",
-  "## What comes next",
-  "Fix what broke. If that breaks as well, all the better: the real thing is what's left.",
+  "Show it with one example from ordinary life, and let it break. If people get this wrong, say so here, where it happens.",
 ];
+/** after the first idea, and before the second: something to do with it */
+const MIDDLE = ["## What comes next", "Fix what broke. If that breaks as well, all the better: the real thing is what's left."];
 const ENDING = [
-  "## Where it goes wrong",
-  "What people run into, and what to do about it.",
-  "## What's getting better",
-  "What has changed lately, and what still isn't solved. The last sentence hands them to the next lesson.",
+  "## A last part of its own",
+  "End the way this topic asks for: something they build, a surprise, a program to repair, or a few problems. Look at how the lessons on both sides end, and don't do the same. The last sentence hands them to the next one.",
 ];
 
 /** A new lesson of this kind, with what it can't do without in place and nothing written yet. */
 export function starter(kind: TemplateName) {
   const block = (tag: string) => BLOCKS.find((b) => b.tag === tag)!.snippet;
-  return `${OPENING.join("\n\n")}\n\n${TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("")}${ENDING.join("\n\n")}\n\n## Your turn\n\n${block("Try").repeat(3)}`;
+  return `${OPENING.join("\n\n")}\n\n${block("Try")}${MIDDLE.join("\n\n")}\n\n${TEMPLATES[kind].parts.flatMap((p) => p.snippet.map(block)).join("")}${ENDING.join("\n\n")}\n`;
 }
 
 // The example sentences the blocks come with, so one that nobody replaced can be found again
 const EXAMPLES = [
-  ...[...OPENING, ...ENDING].filter((x) => !x.startsWith("## ")),
+  ...[...OPENING, ...MIDDLE, ...ENDING].filter((x) => !x.startsWith("## ")),
   ...BLOCKS.flatMap((b) => b.snippet.split(/["\n]|<[^>]*>/)).map((x) => x.trim()).filter((x) => x.length > 18 && /^[A-Z][a-z]* .* /.test(x)),
 ];
 
@@ -356,7 +354,11 @@ export function strayBracket(body: string) {
   return at < 0 ? null : text.slice(Math.max(0, at - 20), at + 20).replace(/\s+/g, " ").trim();
 }
 
-type Meta = { description?: string; minutes?: number; template?: string };
+/** Lessons from this day on don't all have one shape. The ones before it are as they are. */
+export const OWN_SHAPE = "2026-12-26";
+const STOCK = ["Where it goes wrong", "Your turn"];
+
+type Meta = { description?: string; minutes?: number; template?: string; published?: string };
 /** the first paragraph: what somebody reads before they decide to stay */
 const opening = (body: string) => body.trim().split(/\n\s*\n/)[0] ?? "";
 
@@ -369,6 +371,8 @@ export function houseRules(meta: Meta, body: string): Rule[] {
   const top = opening(body);
   const topWords = top.split(/\s+/).length;
   const stray = strayBracket(body);
+  const doing = body.search(new RegExp(`<(Try|${LABS.join("|")})\\b|^\`\`\`python`, "m"));
+  const last = outlineOf(body).slice(-2);
   const old = RETIRED.filter((t) => new RegExp(`<${t}\\b`).test(body));
   return [
     {
@@ -414,5 +418,21 @@ export function houseRules(meta: Meta, body: string): Rule[] {
       ok: !!meta.minutes && reading <= meta.minutes * 1.25,
       hint: `About ${Math.max(1, Math.round(reading))} min of reading: set minutes to match.`,
     },
+    ...(meta.published && meta.published < OWN_SHAPE
+      ? []
+      : [
+          {
+            id: "early",
+            label: "Something to do before halfway",
+            ok: doing >= 0 && doing < body.length / 2,
+            hint: "Right after the first idea, let them use it: a <Try>, a tool, or a program they can run.",
+          },
+          {
+            id: "ending",
+            label: "An ending of its own",
+            ok: last.join() !== STOCK.join(),
+            hint: `Not every lesson ends on “${STOCK[0]}” and “${STOCK[1]}”. Put a mistake where it happens, and end the way this topic asks for.`,
+          },
+        ]),
   ];
 }

@@ -13,10 +13,10 @@ test("search: the shortcut opens it, typing finds a lesson, Enter opens it", asy
   else await page.keyboard.press("Control+k");
   const box = page.getByRole("combobox", { name: "Search" });
   await expect(box).toBeVisible();
-  await box.fill("url to page");
-  await expect(page.getByRole("option").first()).toContainText(snapshot.lessons["url-to-page"].title);
+  await box.fill("dot products");
+  await expect(page.getByRole("option").first()).toContainText(snapshot.lessons["dot-products"].title);
   await box.press("Enter");
-  await expect(page).toHaveURL(/\/learn\/web\/url-to-page$/);
+  await expect(page).toHaveURL(/\/learn\/maths\/dot-products$/);
 });
 
 test("search: a press before the page's code has arrived isn't lost", async ({ page, isMobile }) => {

@@ -60,7 +60,7 @@ export type Course = Omit<CourseDef, "modules"> & {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export const COURSES: readonly Course[] = DEFS.map((def) => {
+const ALL: readonly Course[] = DEFS.map((def) => {
   const course = { ...def, href: `/learn/${def.slug}`, modules: [], lessons: [], total: 0, minutes: 0, status: "live" } as Course;
   def.modules.forEach((md) => {
     const slugs = md.lessons.filter((slot): slot is string => typeof slot === "string");
@@ -80,9 +80,13 @@ export const COURSES: readonly Course[] = DEFS.map((def) => {
   return course;
 }).filter((c) => c.lessons.length > 0);
 
+/** The courses there are to take. An archived one isn't: nothing lists it, and its pages stay for whoever has the address. */
+export const COURSES: readonly Course[] = ALL.filter((c) => !c.archived);
 export const LESSONS: readonly Lesson[] = COURSES.flatMap((c) => c.lessons);
+/** Every lesson that has a page, archived ones too. */
+export const PAGES: readonly Lesson[] = ALL.flatMap((c) => c.lessons);
 export const LIVE = COURSES.filter((c) => c.status === "live");
 
-export const courseBySlug = (slug: string) => COURSES.find((c) => c.slug === slug);
-export const lessonBySlug = (slug: string) => LESSONS.find((l) => l.slug === slug);
+export const courseBySlug = (slug: string) => ALL.find((c) => c.slug === slug);
+export const lessonBySlug = (slug: string) => PAGES.find((l) => l.slug === slug);
 export const written = (m: Module) => m.entries.flatMap((e) => (e.kind === "lesson" ? [e.lesson] : []));

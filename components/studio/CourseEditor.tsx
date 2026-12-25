@@ -893,6 +893,22 @@ export default function CourseEditor({ fresh = false }: { fresh?: boolean }) {
             </Button>
           </section>
 
+          {!isNew && can(user, "editor") ? (
+            <section className="border-t border-line pt-8">
+              <h2 className="label">Archive</h2>
+              <label className="mt-1.5 flex items-start gap-2 text-sm text-ink-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={!!course.archived}
+                  onChange={(e) => set({ archived: e.target.checked || undefined })}
+                />
+                Put this course away. Nothing on the site lists it any more, and its lessons stay at their addresses. Untick it to bring
+                the course back. Saved with the rest of your changes.
+              </label>
+            </section>
+          ) : null}
+
           {!isNew && can(user, "owner") ? (
             <section className="border-t border-line pt-8">
               <h2 className="label text-pen">Remove this course</h2>

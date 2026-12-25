@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 import sitemap from "@/app/sitemap";
 import { GET as llms } from "@/app/llms.txt/route";
 import snapshot from "@/content/snapshot.json";
-import { COURSES, LESSONS } from "@/lib/courses";
+import { COURSES, LESSONS, PAGES } from "@/lib/courses";
 import { BLOCKS, LABS, RETIRED, starter, TEMPLATES, type TemplateName } from "@/lib/lesson-rules";
 import type { Drawings } from "@/lib/drawings/spec";
 import { plainLesson, SAY } from "@/lib/markdown";
 import { before } from "@/lib/content-schema";
-import { FIELDS, GOALS, nextCourse, OPEN, PLANNED, planOf, PLANS, TOTALS } from "@/lib/plan";
+import { ALL_PLANS, FIELDS, GOALS, nextCourse, OPEN, PLANNED, planOf, PLANS, TOTALS } from "@/lib/plan";
 import { courseData, courseList, lessonData } from "@/lib/seo";
 import { absolute } from "@/lib/site";
 import { useMDXComponents } from "@/mdx-components";
@@ -62,7 +62,8 @@ describe("the library", () => {
 
 describe("old addresses", () => {
   const rules = readFileSync("public/_redirects", "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split(/\s+/));
-  const pages = new Set(sitemap().map((x) => new URL(x.url).pathname));
+  // an archived course has pages too, and no list has them
+  const pages = new Set([...sitemap().map((x) => new URL(x.url).pathname), ...ALL_PLANS.map((p) => p.href), ...PAGES.map((l) => l.href)]);
   it("lead straight to a page that's there, in one step", () => {
     expect(rules.length).toBeLessThan(2000); // the most Cloudflare takes
     const from = new Set(rules.map(([a]) => a));

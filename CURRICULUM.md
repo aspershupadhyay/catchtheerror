@@ -51,7 +51,8 @@ A new kind is one more entry in `TEMPLATES`. Nothing else needs to change.
 6. **We're the source.** Numbers are measured by us or worked out on the page. Where a licence asks for a name, it gets one.
 7. **Tell people about the mistake they're about to make,** at the moment they'd make it.
 8. **Say where it's used,** once the idea stands. If people who are good at this disagree, say so.
-9. **End with three lines to keep and three problems to try,** each with its answer worked out.
+9. **One idea, then use it.** Something to do comes before halfway, and every lesson ends in its own way. The lessons written before
+   26 December 2026 nearly all end on the same two sections; new ones don't.
 10. **Fix mistakes in public.** Correct the lesson and change its `updated` date.
 
 `houseRules` in `lib/lesson-rules.ts` checks the ones a program can check. The Studio and Claude see the same list.
@@ -69,8 +70,7 @@ How AI works ──> Maths for AI ──> Machine learning
                                                └──> Reinforcement learning
 Python from zero ──> all of the above that has code, AI engineering and MLOps
 
-How the web works ──> Security for builders, System design
-SQL and databases, Git without fear: any time
+Git without fear, SQL and databases, Security for builders, System design: any time
 ```
 
 - **How AI works** is the front door: what people came for, with nothing needed first. Every lesson after it has a harder one to
@@ -97,8 +97,8 @@ Machine Learning*) and with what Google's Machine Learning Crash Course asks for
 2. **Python from zero** is finished: 58 lessons in eleven parts, on Python 3.15, with one thread all the way through (Ana, who keeps
    the times of a Saturday run). Its code needs that version: run `scripts/run-code.py` with a Python 3.15 that has the libraries of
    its last parts (pytest, polars, httpx, fastapi).
-3. Next are the web course's other seven, with the two older ones rebuilt. Then **Git**, **SQL**, **System design** and **Security**,
-   each finished before the next goes out.
+3. **How the web works** is in the archive (docs/admin.md). Next are **Git**, **SQL**, **System design** and **Security**, each finished before
+   the next goes out.
 
 ## Adding a lesson
 

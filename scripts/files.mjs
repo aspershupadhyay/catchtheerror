@@ -23,11 +23,17 @@ for (const f of all.filter((f) => f.endsWith(".html") && ours(f))) for (const m 
 for (const f of [...named].filter((f) => f.endsWith(".css"))) for (const m of (await readFile(join(out, f), "utf8")).matchAll(/\/_next\/static\/media\/[\w.~-]+\.woff2/g)) named.add(m[0]);
 
 for (const f of all.filter((f) => /^fonts\/.+\.woff2$/.test(f))) named.add(`/${f}`);
+// the Python behind the Run buttons: its folder is named after its version (scripts/runs.mjs)
+for (const f of all.filter((f) => f.startsWith("python/lib/"))) named.add(`/${f}`);
 
 const head = await readFile(join(out, "_headers"), "utf8");
 const rules = [...named].sort().map((f) => `${f}\n  Cache-Control: public, max-age=31536000, immutable\n`);
 const count = rules.length + head.split("\n").filter((l) => l.startsWith("/")).length;
 if (!rules.length) throw new Error("files: no built files found in the pages");
 if (count > 95) throw new Error(`files: ${count} rules in _headers, and Cloudflare takes 100. Give the files that change least one rule together.`);
-await writeFile(join(out, "_headers"), `${head.trimEnd()}\n\n# written by scripts/files.mjs\n${rules.join("")}`);
+// The thread that Python runs in may load that Python and the lessons' files, and nothing else: not a page, not the studio, no other site.
+const { site } = JSON.parse(await readFile(new URL("../content/site.json", import.meta.url), "utf8"));
+const at = (path) => new URL(path, site.url).toString();
+const worker = `/python/worker.mjs\n  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src ${at("/python/")} ${at("/lessons/")}\n`;
+await writeFile(join(out, "_headers"), `${head.trimEnd()}\n\n# written by scripts/files.mjs\n${rules.join("")}${worker}`);
 console.log(`files: ${data.length} of Next's data files left out, ${rules.length} built files kept for a year, ${count} header rules`);

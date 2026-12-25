@@ -88,6 +88,11 @@ page, the sitemap, `/llms.txt`, the search and the structured data all pick it u
 can't do without, and the house rules beside it say what's missing or still has example text in it. The kinds and blocks are
 `TEMPLATES` and `BLOCKS` in `lib/lesson-rules.ts`.
 
+**Archiving a course.** `archived: true` in its file puts it away: off the home page, the course list, goals, menus, search, the sitemap
+and the files for AI assistants. Its pages stay at their addresses, with a note, and ask search engines not to list them, so no link
+anywhere breaks. An editor ticks it at the end of the course's page in the Studio, or sends `archived` with `update_course`. `false` brings
+it all back.
+
 ## The MCP server
 
 Add it in Claude as a custom connector with the address `https://catchtheerror.com/admin/mcp`. Claude opens the
