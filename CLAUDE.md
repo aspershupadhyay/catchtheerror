@@ -32,6 +32,9 @@ start on the topic; one type scale; nothing hardcoded; verify at every width in 
 - Code that runs: `scripts/runs.mjs` tests every Python box in the browser's Python and lists the ones that work in `content/runs.json`;
   `components/mdx/kit/runner.ts` and `public/python/` run them (`docs/design-system.md`, "Code that runs"). An exercise with a number for an answer
   checks itself (`lib/check-answer.ts`).
+- Papers: `app/(site)/papers/`, `app/(reader)/papers/read/`, `components/papers/`, `styles/papers.css`; content in `content/papers/`
+  (`shelf.json`, `feed.json` from `scripts/papers.mjs`, `daily/<date>-<slug>/`). A new daily paper needs `scripts/explained.mjs` run for its PDF:
+  `docs/design-system.md`, "Papers".
 - Fast, and free to run: Cloudflare serves files for nothing and bills for requests that run the Worker, so a reader never runs it. Links are ordinary
   ones (`components/SmartLink.tsx`, never `next/link`), and a press on one changes the page in place, from one file that's fetched ahead
   (`lib/nav.ts`, `components/navigator.ts`; `scripts/files.mjs` writes the files). From code, use `goTo`, never the router. Markup is in a page once

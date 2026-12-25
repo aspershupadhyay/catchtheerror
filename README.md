@@ -11,6 +11,8 @@ try, and its words explained.
 | `/learn` | Every course, ready or planned, and which to take for what |
 | `/learn/[course]` | One line, one button, and the course's contents |
 | `/learn/[course]/[lesson]` | A lesson, with the part it's in beside it |
+| `/papers` | AI research papers, read on our page with your own marks and notes (`/papers/read?id=…`) |
+| `/papers/daily` | One paper a day explained, with a calendar, sources, a PDF and a folder on GitHub |
 | `/glossary` | Every term with a filter and the lesson that teaches it (DefinedTermSet JSON-LD) |
 | `/about` | How we teach, and how to tell us about a mistake |
 | `/brand` | The logo: why it's spelled wrong, the files, the colours |

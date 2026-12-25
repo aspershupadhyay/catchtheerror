@@ -156,10 +156,11 @@ test("words: typing keeps the ones that match, and an address opens on its word"
   expect(await words.count()).toBeLessThan(all);
 });
 
-test("menu: the three places, with the one you're in marked", async ({ page }) => {
+test("menu: the places, with the one you're in marked", async ({ page, isMobile }) => {
   await page.goto("/glossary");
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveText(site.nav.map((n) => n.label));
+  // a phone's line has no room for About, which is at the foot of every page
+  await expect(menu.getByRole("link")).toHaveText(site.nav.map((n) => n.label).filter((label) => !isMobile || label !== "About"));
   await expect(menu.getByRole("link", { name: "Glossary" })).toHaveAttribute("aria-current", "page");
   await menu.getByRole("link", { name: "Courses" }).click();
   await expect(page).toHaveURL(/\/learn$/);

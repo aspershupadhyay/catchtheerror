@@ -175,6 +175,24 @@ drawings in Excalifont.
   its own words explained, the next lesson, and who to tell about a mistake.
 - **Glossary, About, Logo, 404** (`app/(site)/`, `app/global-not-found.tsx`): a word or a promise on the left, what it means on the right.
 
+## Papers
+
+- **Two lists, one menu item.** `/papers` is research papers; `/papers/daily` is one paper a day, explained by us.
+- **A card** (`components/papers/PaperCard.tsx`) is made like the card that comes up over a contents list: the year or day at the top
+  with a save button, the paper's own first sheet, its name, and who wrote it and where from. The sheet (`lib/paper-sheet.ts`) is drawn,
+  not a screenshot: the title, one drawing and the first lines of the summary. A paper on the shelf brings its own drawing
+  (`content/papers/shelf.json`); a new one gets the drawing for what it's about (`content/papers/art.json`).
+- **Where papers come from.** `scripts/papers.mjs` asks Hugging Face which papers were talked about and arXiv for their titles and
+  summaries, and writes `content/papers/feed.json`. The deploy runs it once a day; if either doesn't answer, the list stays as it was.
+- **The reader** (`/papers/read?id=…`) shows any arXiv paper on our page. arXiv's web version is rebuilt element by element from a list
+  of what's allowed (`lib/paper-html.ts`), so nothing in it can run; a paper without one is shown from its PDF (`PdfPages.tsx`). The
+  reader's browser fetches it from arXiv directly: we don't keep a copy of anybody's paper.
+- **The notebook** is the reader's own: marks, notes, saves and the place they'd got to stay in `localStorage` (`lib/paper-store.ts`).
+  `/privacy` says so.
+- **A daily paper** is a folder, `content/papers/daily/<date>-<slug>/`, with `paper.json` (the words, drawings and sources). Add it to
+  `lib/explained.ts`, then `npm run build && node scripts/explained.mjs && npm run build`: that writes the folder's `README.md` and
+  `explained.pdf`, which are what **Download PDF** and **GitHub** give. It's the one place the site lists sources.
+
 ## The lesson page
 
 `components/reader/`. Three things share a wide window (from 1180px), and the lesson is exactly in the middle of it. The proportions

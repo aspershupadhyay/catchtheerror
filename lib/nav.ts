@@ -38,7 +38,8 @@ export function ready(path: string) {
 
 /** The page a link leads to, if it's one of ours that can be changed to in place. */
 export function inside(a: HTMLAnchorElement | null | undefined): URL | null {
-  if (!a || typeof a.href !== "string" || !a.href || (a.target && a.target !== "_self") || a.hasAttribute("download")) return null;
+  // data-load: a page with its own security policy, which a change in place wouldn't bring with it (the paper reader)
+  if (!a || typeof a.href !== "string" || !a.href || (a.target && a.target !== "_self") || a.hasAttribute("download") || a.hasAttribute("data-load")) return null;
   const to = new URL(a.href, location.href);
   if (to.origin !== location.origin || /^\/admin(\/|$)/.test(to.pathname) || /\.\w+$/.test(to.pathname)) return null;
   return to.pathname === location.pathname ? null : to; // the browser goes to a place on the same page by itself

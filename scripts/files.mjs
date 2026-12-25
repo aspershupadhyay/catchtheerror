@@ -46,6 +46,8 @@ for (const f of [...named].filter((f) => f.endsWith(".css"))) for (const m of (a
 for (const f of all.filter((f) => /^fonts\/.+\.woff2$/.test(f))) named.add(`/${f}`);
 // the Python behind the Run buttons: its folder is named after its version (scripts/runs.mjs)
 for (const f of all.filter((f) => f.startsWith("python/lib/"))) named.add(`/${f}`);
+// pdf.js's worker, for a paper arXiv only has as a PDF: its version is in the address, and no page names it
+for (const f of all.filter((f) => f.startsWith("pdfjs/"))) named.add(`/${f}`);
 
 const head = await readFile(join(out, "_headers"), "utf8");
 const rules = [...named].sort().map((f) => `${f}\n  Cache-Control: public, max-age=31536000, immutable\n`);
