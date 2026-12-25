@@ -1,0 +1,202 @@
+export const meta = {
+  slug: "feedback-loops",
+  title: "Feedback loops",
+  line: "A program tells the model exactly what’s wrong, and the model tries again.",
+  picture: "A model writes, a program checks, and a list of mistakes goes back to the model. If the list is empty, the text goes out.",
+  words: ["evaluator-optimizer", "hallucination", "grader"],
+  seo: "Feedback loops for LLMs: check, tell, try again (Python)",
+  description: "Asked to check its own work, a model went from 6 good texts to 2. When a program told it exactly what was wrong, it got to 10 of 12. Build that loop.",
+  question: "What is a feedback loop for a language model?",
+  answer:
+    "A model writes something, a program checks it against clear rules, and the exact list of mistakes goes back to the model, which writes it again. It repeats until nothing’s wrong or a limit is reached. It works far better than asking a model to check itself, as long as the rules can be checked by a program.",
+  learn: [
+    "write a check that says what’s wrong in whole sentences",
+    "send mistakes back to a model until it’s right",
+    "see when a loop only pleases the check",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-26",
+  updated: "2026-12-26",
+  cover: { art: "decay", tone: "sage", title: "Try again", kicker: "and here’s what was wrong" },
+};
+
+In a **feedback loop**, a model writes something, a program checks it, and the model writes it again, this time knowing what was wrong. You’ll also see it called an <Term id="evaluator-optimizer">evaluator-optimizer</Term>.
+
+It’s one of the cheapest ways to get better work out of a model. But who does the checking makes all the difference. You’ll build a check, watch a small model go from 6 good texts to 10, and see why asking it to look again made things worse.
+
+## Twelve texts for a shop
+
+Our shop needs a short text for each of its things: the lamp Fern, the blanket Moor and ten others. Marta has four rules for them. A text has 30 to 45 words. No sentence has more than 14. Every number from the facts is in it, in figures. And none of the words that sound nice and say nothing: perfect, cosy, stylish, timeless.
+
+A small model wrote all twelve. **Six** of them kept all the rules. Five of the others were a few words too short, and one was too long. Two had written “twelve hours” or “eleven euros” instead of 12 and 11.
+
+## “Check your own work”
+
+What most people try next is to write: “Check your text against the four rules. If something’s wrong, write it again. Answer with the text only.” That’s what we did, with all twelve.
+
+<Drawing name="self" />
+
+Of the six faulty texts, not one got repaired. And four of the good ones got worse, because the model added a report on how well it had done:
+
+> **Correction applied:** Word count: 43 words (Rule 1 met). Longest sentence: “Made from stoneware, each piece differs slightly.” (6 words) (Rule 2 met).
+
+The text had 32 words, and that sentence has 7. It hadn’t counted anything. The report is a <Term id="hallucination">hallucination</Term>, and it looks just like a real one. A model that [makes a mistake](/learn/ai-engineering/reasoning-mistakes) often can’t see it afterwards either, because it’s looking with the same eyes.
+
+## A program that looks
+
+These four rules can be checked without a model, by a <Term id="grader">grader</Term> of a few lines. Each `if` is one rule, and each one writes a sentence that says exactly what’s wrong. Here it looks at a text that we wrote badly on purpose:
+
+```python file=checks.py mark=11-12,18-19
+import re
+
+EMPTY = ["perfect", "ideal", "cosy", "stylish", "timeless", "effortless",
+         "elegant", "beautiful", "crafted", "elevate", "enhance", "ensure"]
+
+def check(text, facts):
+    """everything that's wrong with a product text, in whole sentences"""
+    wrong = []
+    count = len(text.split())
+    if not 30 <= count <= 45:
+        wrong.append(f"It has {count} words. It has to be 30 to 45.")
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if len(sentence.split()) > 14:
+            wrong.append(f"This sentence is too long: {sentence}")
+    for number in re.findall(r"\d+", facts):
+        if number not in re.findall(r"\d+", text):
+            wrong.append(f"The number {number} is missing.")
+    for word in EMPTY:
+        if re.search(rf"\b{word}", text.lower()):
+            wrong.append(f"The word {word} isn't allowed.")
+    return wrong
+
+if __name__ == "__main__":
+    facts = "Night light Moth. 19 euros. Charges by USB-C. 12 hours."
+    text = ("The Moth is the perfect night light for your cosy home. It "
+            "costs 19 euros and charges by USB-C. One charge lasts twelve "
+            "hours, so it shines all night.")
+    for mistake in check(text, facts):
+        print("-", mistake)
+```
+
+```output
+- It has 29 words. It has to be 30 to 45.
+- The number 12 is missing.
+- The word perfect isn't allowed.
+- The word cosy isn't allowed.
+```
+
+<Try>
+Marta doesn’t like exclamation marks. Add a rule for that, and put one into the text to see whether it works.
+
+<Answer>
+`if "!" in text: wrong.append("There's an exclamation mark in it.")`, above the line with `return`. It takes a minute, and after that nobody has to look for it any more.
+</Answer>
+</Try>
+
+## Round and round
+
+Now you only have to put the two together. The model writes, the program checks, and its sentences go back to the model as the next message.
+
+```python file=texts.py run=no after=checks.py mark=26-33
+import csv
+
+from checks import EMPTY, check
+from tools import client
+
+RULES = f"""You write short product texts for the website of Lamp & Wool.
+1. 30 to 45 words in total.
+2. No sentence has more than 14 words.
+3. Every number from the facts is in the text, in figures.
+4. None of these words: {", ".join(EMPTY)}."""
+
+def write(facts, rounds=5):
+    messages = [{"role": "system", "content": RULES},
+                {"role": "user", "content": "The facts: " + facts}]
+    for number in range(1, rounds + 1):
+        text = client.chat.completions.create(
+            model="qwen3.5:4b", reasoning_effort="none", temperature=0,
+            messages=messages).choices[0].message.content
+        mistakes = check(text, facts)
+        print(f"round {number}: {len(mistakes)} mistakes")
+        if not mistakes:
+            return text
+        messages += [
+            {"role": "assistant", "content": text},
+            {"role": "user", "content": "A program has checked it:\n- "
+             + "\n- ".join(mistakes) + "\nWrite it again. Answer with "
+             "the text only."}]
+    return None                    # somebody has to have a look at it
+
+if __name__ == "__main__":
+    with open("shop/products.csv", encoding="utf8") as file:
+        for row in csv.DictReader(file):
+            if row["id"] == "W01":
+                print(write(f"{row['name']}. {row['price']} euros. "
+                            f"{row['material']}. {row['note']}"))
+```
+
+For the blanket Moor it took three rounds:
+
+```output
+round 1: 1 mistakes
+round 2: 1 mistakes
+round 3: 0 mistakes
+The Blanket Moor costs exactly 95 euros for this wool blanket. It measures precisely 130 by 180 cm in size. You may hand wash it or choose dry cleaning instead.
+```
+
+And this is what all twelve did:
+
+<Drawing name="rounds" />
+
+The same model, the same rules. The only difference is that somebody told it **what** was wrong, and that this somebody had really counted.
+
+<Try>
+Every round sends everything that came before along with it. A first request has 150 tokens, and each round adds 100. How many tokens does the model read in three rounds?
+
+<Answer words>
+150 + 250 + 350 = **750**. That’s five times as much as one try. For a text that a thousand people will read, it’s worth it. For a chat message, maybe not.
+</Answer>
+</Try>
+
+## Stuck at ten
+
+Two texts didn’t get there, not even after five rounds. This sentence was in one of them every single time:
+
+> One charge lasts twelve hours long.
+
+And each time, the program said: “The number 12 is missing.” From where the model stands, that’s nonsense. Twelve is there, after all. The message said what was wrong, and not **what to do**.
+
+So we changed two of the messages:
+
+```python file=clearer.py run=no
+wrong.append(f"The number {number} is missing in figures. "
+             f"Write {number}, not the word for it.")
+wrong.append(f"It has {count} words. Add at least {30 - count}: say "
+             "what it's good for, in a new sentence.")
+```
+
+Now 10 of 12 were right after one round, and 11 after two. The twelfth sent back the same text five times, word for word. When that happens, another round won’t help. Start again with an empty conversation, or give it to a person.
+
+It’s the same with people. “That’s wrong” helps nobody. “It’s two words short, so say what it’s good for” does.
+
+## You get what you check
+
+Look at how the text on the moth stones got to 30 words. The first one ended with “with these simple tools”. Then it was “simple tools today”, then “today now”, then “today now here”. The rule was kept, and the text was worse than before. (With the clearer message, it said what the stones are good for.)
+
+A check only sees what you’ve written into it. A model that’s sent back often enough finds a way to please it, whether it makes sense or not. So have somebody read the texts at the end, and stop after a few rounds. Whatever isn’t right by then goes to a person.
+
+<Drawing name="fits" />
+
+For the things on the left, build a loop. For those on the right, a program can’t tell. [A second model as the judge](/learn/ai-engineering/a-model-as-the-judge) can help there, but it has to be tested first, as you’ve seen above.
+
+<Try>
+An agent writes a weekly rota for four people. Name three things that a program can check in it, and one that only a person can.
+
+<Answer>
+A program can check that there are two people every day, that nobody works on their day off, and that everybody has the same number of days. Whether it’s fair that Ana gets every Saturday is something for a person, or for one more rule, now that you’ve noticed it.
+</Answer>
+</Try>
+
+[Coding agents](/learn/ai-engineering/coding-agents) are so good today because of a loop like this. For code there are thousands of checks already: it runs or it doesn’t.
