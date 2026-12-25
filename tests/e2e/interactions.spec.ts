@@ -208,3 +208,13 @@ test("lesson kit: formulas are real maths, charts carry their numbers for screen
   // a marked line and line numbers that aren't part of the copied text
   await expect(page.locator(".code .line.mark").first()).toContainText("note = ");
 });
+
+test("copying a code box gives the program back, line by line", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/learn/python/loops");
+  const first = snapshot.bodies.loops.match(/^```python[^\n]*\n([\s\S]*?)\n```/m)![1];
+  expect(first).toContain("\n");
+  await page.locator("figure.code").first().getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByText("Copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first);
+});
