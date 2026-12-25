@@ -89,8 +89,8 @@ can't do without, and the house rules beside it say what's missing or still has 
 `TEMPLATES` and `BLOCKS` in `lib/lesson-rules.ts`.
 
 **Archiving a course.** `archived: true` in its file puts it away: off the home page, the course list, goals, menus, search, the sitemap
-and the files for AI assistants. Its pages stay at their addresses, with a note, and ask search engines not to list them, so no link
-anywhere breaks. An editor ticks it at the end of the course's page in the Studio, or sends `archived` with `update_course`. `false` brings
+and the files for AI assistants. Its pages stay at their addresses, so no link breaks. They ask search engines not to list them, and
+the course's own page says that it's in the archive. An editor ticks it at the end of the course's page in the Studio, or sends `archived` with `update_course`. `false` brings
 it all back.
 
 ## The MCP server

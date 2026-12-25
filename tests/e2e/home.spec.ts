@@ -8,8 +8,10 @@ import { fill } from "../../lib/words";
 // The home page and the courses page: what we teach, what's in it, and what's ready. Checked against the content files, so a
 // new course, part or goal needs nothing changed here.
 
-type Course = { slug: string; field: string; title: string; tagline: string; modules: { title: string; lessons: unknown[] }[] };
-const courses = library.courses.map((s) => (snapshot.courses as unknown as Record<string, Course>)[s]);
+type Course = { slug: string; field: string; title: string; tagline: string; archived?: boolean; modules: { title: string; lessons: unknown[] }[] };
+const every = library.courses.map((s) => (snapshot.courses as unknown as Record<string, Course>)[s]);
+const courses = every.filter((c) => !c.archived);
+const archived = every.filter((c) => c.archived);
 const ready = (c: Course) => c.modules.flatMap((m) => m.lessons).filter((l) => typeof l === "string").length;
 const total = (c: Course) => c.modules.flatMap((m) => m.lessons).length;
 const open = courses.filter(ready);
@@ -85,8 +87,22 @@ test("courses: the ones that are ready, the ones that are planned, and which to 
   await expect(ways).toHaveCount(library.goals.length);
   for (const [i, g] of library.goals.entries()) {
     const hrefs = await ways.nth(i).getByRole("link").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
-    expect(hrefs).toEqual(g.courses.map((c) => `/learn/${c}`));
+    expect(hrefs).toEqual(g.courses.filter((c) => courses.some((x) => x.slug === c)).map((c) => `/learn/${c}`));
   }
+});
+
+test("a course in the archive says so, stays out of search engines, and can still be read", async ({ page }) => {
+  test.skip(!archived.length, "nothing is in the archive");
+  const c = archived[0];
+  expect((await page.goto(`/learn/${c.slug}`))?.status()).toBe(200);
+  await expect(page.getByText(copy.course.archived)).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  const rows = page.locator(".toc-rows > li");
+  await expect(rows).toHaveCount(ready(c)); // what was only planned isn't promised any more
+  if (!ready(c)) return;
+  await rows.first().getByRole("link").click();
+  await expect(page.locator("article, main").first()).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
 
 test("a course that's only planned says so, stays out of search engines and points to what's ready", async ({ page }) => {

@@ -54,10 +54,15 @@ export function press(box: HTMLElement, show: (now: Showing) => void) {
     if (busy?.box === box) busy = null;
     show("idle");
   };
-  const fell = () => {
-    worker?.terminate();
-    worker = null;
+  /** ends the thread, and with it whatever is running: the only way out of a program that's stuck. Nothing it still has to say is heard */
+  const kill = () => {
+    const w = worker;
     stop();
+    w?.terminate();
+    worker = null;
+  };
+  const fell = () => {
+    kill();
     say(t.broken);
   };
   const hear = ({ data }: MessageEvent<Said>) => {
@@ -77,9 +82,7 @@ export function press(box: HTMLElement, show: (now: Showing) => void) {
   busy = {
     box,
     end: (why) => {
-      worker?.terminate(); // the only way to end a program that's stuck
-      worker = null;
-      stop();
+      kill();
       say(why ?? t.change);
     },
   };
