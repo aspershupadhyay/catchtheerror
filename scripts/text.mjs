@@ -1,10 +1,10 @@
 // After the build: everything we've written, as plain Markdown, for AI assistants and anyone else who'd rather not have
 // the pictures. out/learn/<course>/<lesson>.md sits beside each lesson's page, out/learn/<course>.md beside each course's,
-// and out/llms-full.txt is all of it in one file. The words come from content/snapshot.json, the same files the pages
+// and out/llms-full.txt is all of it in one file. An explained paper gets the same: out/papers/daily/<slug>.md. The words come from content/snapshot.json, the same files the pages
 // are built from; how each block reads is in lib/markdown.ts.
 //
 // Usage: node scripts/text.mjs [dir=out]
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -18,6 +18,7 @@ registerHooks({
 const { plainLesson } = await import("../lib/markdown.ts");
 const { TERMS } = await import("../lib/glossary.ts");
 const { before } = await import("../lib/content-schema.ts");
+const { markdown } = await import("./explained.mjs");
 
 const dir = process.argv[2] ?? "out";
 const { library, courses, site, lessons, bodies, drawings } = JSON.parse(readFileSync(join(root, "content/snapshot.json"), "utf8"));
@@ -88,5 +89,12 @@ for (const c of library.courses.map((slug) => courses[slug])) {
     n++;
   }
 }
+const daily = join(root, "content/papers/daily");
+const papers = readdirSync(daily).sort().reverse().map((folder) => JSON.parse(readFileSync(join(daily, folder, "paper.json"), "utf8")));
+for (const p of papers) {
+  const text = markdown(p, absolute(`/papers/${p.slug}.pdf`));
+  save(`papers/daily/${p.slug}.md`, text);
+  full.push(text);
+}
 save("llms-full.txt", `# ${site.site.name}\n\n> ${site.site.description}\n\n${full.join("\n\n---\n\n")}`);
-console.log(`text: ${n} lessons as Markdown`);
+console.log(`text: ${n} lessons and ${papers.length} papers as Markdown`);

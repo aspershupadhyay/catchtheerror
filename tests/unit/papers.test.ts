@@ -3,12 +3,19 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import art from "@/content/papers/art.json";
 import { checkDrawing } from "@/lib/drawings/check";
-import { explained, folder } from "@/lib/explained";
+import { GET as feed } from "@/app/feed.xml/route";
+import { GET as llms } from "@/app/llms.txt/route";
+import sitemap from "@/app/sitemap";
+import { lessonBySlug } from "@/lib/courses";
+import { explained, explainedHref, folder, pdfHref, textHref } from "@/lib/explained";
 import { context, place } from "@/lib/paper-marks";
 import { isName, namesIn, titled } from "@/lib/paper-shape";
 import { sheet, subjectArt, wrap } from "@/lib/paper-sheet";
 import { keptHref, notesFile } from "@/lib/paper-store";
 import { arxivId, FEED, fieldOf, FIELDS, known, SHELF } from "@/lib/papers";
+import { buildSearchIndex } from "@/lib/search";
+import { explainedData } from "@/lib/seo";
+import { absolute, SITE } from "@/lib/site";
 import { markdown } from "@/scripts/explained.mjs";
 import { entries, entry, plain, start } from "@/scripts/papers.mjs";
 
@@ -110,6 +117,44 @@ describe("the daily paper", () => {
     // written by scripts/explained.mjs: run it again after changing paper.json
     expect(readFileSync(join(DAILY, name, "README.md"), "utf8")).toBe(markdown(p));
     expect(existsSync(join(DAILY, name, "explained.pdf"))).toBe(true);
+  });
+});
+
+describe("finding a daily paper", () => {
+  test.each(explained().map((p) => [p.slug, p] as const))("%s says what it is where nothing round it does", (_, p) => {
+    // what people type is the paper's name and “explained”; a search result cuts a title off after about 60 letters and a description after 160
+    expect(p.seo.toLowerCase()).toContain(p.title.toLowerCase());
+    expect(p.seo).toContain("explained");
+    expect(p.seo.length).toBeLessThanOrEqual(60);
+    expect(p.description.length).toBeGreaterThanOrEqual(70);
+    expect(p.description.length).toBeLessThanOrEqual(160);
+    for (const slug of p.lessons) expect(lessonBySlug(slug), slug).toBeDefined();
+    expect(p.lessons.length).toBeGreaterThan(0);
+  });
+
+  test("no two have the same name or description", () => {
+    for (const k of ["slug", "title", "seo", "description"] as const) expect(new Set(explained().map((p) => p[k])).size, k).toBe(explained().length);
+  });
+
+  test("every one is in the sitemap, the feed, the search box and the map for assistants", async () => {
+    const urls = sitemap().map((x) => x.url);
+    const [rss, map] = [await feed().text(), await llms().text()];
+    const index = buildSearchIndex();
+    for (const p of explained()) {
+      expect(urls).toContain(absolute(explainedHref(p)));
+      expect(rss).toContain(`<link>${absolute(explainedHref(p))}</link>`);
+      expect(map).toContain(absolute(textHref(p)));
+      expect(index.some((e) => e.kind === "paper" && e.href === explainedHref(p)), p.slug).toBe(true);
+    }
+  });
+
+  test("the article is ours and the paper is its authors’", () => {
+    for (const p of explained()) {
+      const d = explainedData(p);
+      expect(d.author.name).toBe(SITE.name);
+      expect(d.citation.author.map((a) => a.name)).toEqual(p.paper.authors);
+      expect(d.encoding.map((e) => e.contentUrl)).toEqual([absolute(pdfHref(p)), absolute(textHref(p))]);
+    }
   });
 });
 

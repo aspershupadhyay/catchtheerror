@@ -199,7 +199,8 @@ drawings in Excalifont.
   the next time.
 - **The notebook** (`components/reader/Notes.tsx`) is the reader's own: select words, mark them in one of four colours, write beside a
   mark, take the lot away as a file. It all stays in `localStorage` (`lib/paper-store.ts`), and `/privacy` says so.
-- **A daily paper** is a folder, `content/papers/daily/<date>-<slug>/`, with `paper.json` (the words, drawings and sources). Add it to
+- **A daily paper** is a folder, `content/papers/daily/<date>-<slug>/`, with `paper.json` (the words, drawings and sources, `seo` and
+  `description` for search results, and `lessons`, ours on the ideas in it, which the page links to). Add it to
   `lib/explained.ts`, then `npm run build && node scripts/explained.mjs && npm run build`: that writes the folder's `README.md` and
   `explained.pdf`, which are what **Download PDF** and **GitHub** give. It's the one place the site lists sources. It's read on the same
   lesson frame as a paper (`components/papers/DailyReader.tsx`), with the same notebook.
@@ -278,11 +279,17 @@ it's all in the browser. Rounding, units, `0.87` for `87%` and `3/4` are fine; a
 
 - **One address:** `www` sends people to catchtheerror.com with a Worker that has no code (`wrangler.www.jsonc`), so search engines see one site.
 
-- **Search engines:** every page has its own title, description, address and sharing picture. The structured data
+- **Search engines:** every page has its own title, description and address, in search and when it's shared: a plain page gets all of it from
+  `pageHead` in `lib/seo.ts`, and `tests/e2e/pages.spec.ts` checks every page. A course, a lesson and a daily paper have a sharing picture of their own.
+  The structured data
   (`lib/seo.ts`) says what each page is: a course with its outcomes, a lesson with its question, answer and dates, a
-  glossary term. It only says what the page shows.
+  glossary term, a daily paper as our article about somebody else's paper, with their names. It only says what the page shows.
+- **Everything we publish is in every list:** the sitemap, the feed, the search box and `/llms.txt` have the lessons and the daily papers.
+  `/papers/read` is left out on purpose, because the papers it shows are arXiv's.
+- **Copies point home:** a paper's PDF and Markdown, and a lesson's Markdown, name the page as the one to list (`public/_headers`).
+- **Links go straight there:** a link in a lesson to an address that has moved fails a test. Send it to where the lesson is now.
 - **AI assistants:** `/llms.txt` is a map of the library, `/llms-full.txt` is all of it, and every lesson is Markdown at
-  `<its address>.md`, linked from the page. `app/robots.ts` lets them in.
+  `<its address>.md`, linked from the page. A daily paper is too. `app/robots.ts` lets them in.
 - **Soon after a change:** a deploy tells the engines that use IndexNow which pages changed (`scripts/indexnow.mjs`).
 
 ## Counting visits

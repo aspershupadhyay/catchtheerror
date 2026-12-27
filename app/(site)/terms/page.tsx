@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import { ACCOUNTS, LegalPage } from "@/components/Legal";
+import { pageHead } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Terms of Service",
-  description: "The terms for catchtheerror.com and the messages you get from our Instagram accounts.",
-  alternates: { canonical: "/terms" },
-};
+export const metadata: Metadata = pageHead("/terms", "Terms of Service", "The terms for catchtheerror.com and the messages you get from our Instagram accounts.");
 
 export default function Page() {
   return (

@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import { ACCOUNTS, EMAIL, LegalPage } from "@/components/Legal";
+import { pageHead } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "What Instagram data our studio touches and why, and what this website does and doesn't do: no cookies, no ads, and visits counted without knowing who you are.",
-  alternates: { canonical: "/privacy" },
-};
+export const metadata: Metadata = pageHead("/privacy", "Privacy Policy", "What Instagram data our studio touches and why, and what this website does and doesn't do: no cookies, no ads, and visits counted without knowing who you are.");
 
 export default function Page() {
   return (

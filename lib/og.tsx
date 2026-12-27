@@ -68,3 +68,25 @@ export function OgMarks({ marks, box: [x, y, w, h], width }: { marks: readonly M
 export async function og(node: ReactNode) {
   return new ImageResponse(node as React.ReactElement, { ...OG_SIZE, fonts: await fonts() });
 }
+
+/** the most room there is for the picture on a card */
+const CARD = { w: 780, h: 350 };
+/** the title on one line beside the logo: a letter is 7 of the 11 dots wide */
+const cardTitle = (title: string) => [66, 55, 44].find((s) => title.length * s * (7 / 11) <= 850) ?? 44;
+
+/** A lesson or an explained paper, shared: its name, its one line, and its picture as big as it'll go. */
+export const ogCard = (title: string, line: string, { marks, box }: { marks: readonly Mark[]; box: readonly [number, number, number, number] }) =>
+  og(
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: C.page, color: C.ink, padding: "50px 60px 44px", fontFamily: "Serif" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", fontFamily: "Title", fontSize: cardTitle(title), lineHeight: 13 / 11 }}>{title}</div>
+          <div style={{ display: "flex", maxWidth: 850, fontSize: 31, lineHeight: 1.35, color: C.soft }}>{line}</div>
+        </div>
+        <OgWordmark height={46} />
+      </div>
+      <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end" }}>
+        <OgMarks marks={marks} box={box} width={Math.min(CARD.w, (CARD.h * box[2]) / box[3])} />
+      </div>
+    </div>,
+  );

@@ -7,7 +7,8 @@ import copy from "../../content/words.json" with { type: "json" };
 
 const words = copy.papers;
 const folder = readdirSync("content/papers/daily").sort().at(-1)!;
-const PDF = readFileSync(`content/papers/daily/${folder}/explained.pdf`);
+// always the same one, whatever was explained last: the tests below count its four pages
+const PDF = readFileSync("content/papers/daily/2026-12-25-looped-transformers/explained.pdf");
 
 const para = "The little model reads a question, works on it in one layer and then works on it again, and each pass brings it a step closer. ".repeat(6);
 const PAPER = `<!doctype html><html><head><base href="/html/2611.00001v1/"></head><body><nav>arXiv</nav><article class="ltx_document">

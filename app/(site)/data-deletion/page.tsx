@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import { ACCOUNTS, EMAIL, LegalPage } from "@/components/Legal";
+import { pageHead } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Delete your data",
-  description: "How to have everything we hold about you deleted, with one message.",
-  alternates: { canonical: "/data-deletion" },
-};
+export const metadata: Metadata = pageHead("/data-deletion", "Delete your data", "How to have everything we hold about you deleted, with one message.");
 
 export default function Page() {
   return (

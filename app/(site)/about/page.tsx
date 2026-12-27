@@ -3,15 +3,11 @@ import JsonLd from "@/components/JsonLd";
 import { EMAIL } from "@/components/Legal";
 import copy from "@/content/words.json";
 import { TOTALS } from "@/lib/plan";
-import { breadcrumbs, graph } from "@/lib/seo";
+import { breadcrumbs, graph, pageHead } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
 import { fill } from "@/lib/words";
 
-export const metadata: Metadata = {
-  title: "About: how we teach",
-  description: "Who this is for, how the lessons are made, what you can expect from every one of them, and how to tell us when we got something wrong.",
-  alternates: { canonical: "/about" },
-};
+export const metadata: Metadata = pageHead("/about", "About: how we teach", "Who this is for, how the lessons are made, what you can expect from every one of them, and how to tell us when we got something wrong.");
 
 export default function About() {
   const t = copy.about;

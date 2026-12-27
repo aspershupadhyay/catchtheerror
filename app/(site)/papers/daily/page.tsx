@@ -9,15 +9,11 @@ import { paint, said } from "@/lib/drawings/paint";
 import { explained, explainedHref, folder, folderHref, originalHref, pdfHref } from "@/lib/explained";
 import { day, shortDay } from "@/lib/format";
 import { keep } from "@/lib/once";
-import { breadcrumbs, graph } from "@/lib/seo";
+import { breadcrumbs, explainedList, graph, pageHead } from "@/lib/seo";
 
 const words = copy.papers;
 
-export const metadata: Metadata = {
-  title: words.daily.title,
-  description: words.daily.description,
-  alternates: { canonical: "/papers/daily" },
-};
+export const metadata: Metadata = pageHead("/papers/daily", words.daily.meta, words.daily.description);
 
 export default function Daily() {
   const all = explained();
@@ -85,7 +81,7 @@ export default function Daily() {
           {`content/papers/daily/\n  ${folder(latest)}/\n    explained.pdf   our words and drawings\n    README.md       the same words, to read on GitHub\n    paper.json      what both are made from`}
         </pre>
       </section>
-      <JsonLd data={graph(breadcrumbs([{ name: "Home", path: "/" }, { name: words.title, path: "/papers" }, { name: words.tabs[1], path: "/papers/daily" }]))} />
+      <JsonLd data={graph(explainedList(all, words.daily.title, words.daily.description), breadcrumbs([{ name: "Home", path: "/" }, { name: words.title, path: "/papers" }, { name: words.tabs[1], path: "/papers/daily" }]))} />
     </div>
   );
 }

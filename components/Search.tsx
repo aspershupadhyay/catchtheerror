@@ -8,7 +8,7 @@ import { search, type SearchEntry, type SearchKind } from "@/lib/search-core";
 // The search palette. ⌘K / Ctrl+K or "/" opens it from anywhere; arrows move, Enter opens, Esc closes. The index is
 // fetched once, on first open, from /search.json, so pages don't carry it.
 
-const KIND: Record<SearchKind, string> = { lesson: "Lesson", course: "Course", term: "Term", planned: "Soon", page: "Page" };
+const KIND: Record<SearchKind, string> = { lesson: "Lesson", course: "Course", paper: "Paper", term: "Term", planned: "Soon", page: "Page" };
 /** how many lessons an empty box offers: the first ones, in the order of the library */
 const SUGGEST = 5;
 
@@ -93,7 +93,7 @@ export default function Search({ dialog }: { dialog: React.RefObject<HTMLDialogE
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKey}
-          placeholder="Search lessons, courses and terms"
+          placeholder="Search lessons, papers and terms"
           aria-label="Search"
           aria-controls="search-results"
           aria-activedescendant={results[active] ? `sr-${active}` : undefined}

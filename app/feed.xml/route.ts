@@ -1,15 +1,17 @@
 import { LESSONS } from "@/lib/courses";
+import { explained, explainedHref } from "@/lib/explained";
 import { absolute, SITE } from "@/lib/site";
 
 export const dynamic = "force-static";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-// One feed for every lesson we publish. RSS 2.0, readable by every reader.
+// One feed for everything we publish: the lessons, and the paper explained each day. RSS 2.0, readable by every reader.
 export function GET() {
-  const items = LESSONS.map((l) => ({ title: l.title, link: absolute(l.href), date: l.published, category: l.course.title, body: l.description })).sort(
-    (a, b) => b.date.localeCompare(a.date),
-  );
+  const items = [
+    ...explained().map((p) => ({ title: `${p.title}, explained`, link: absolute(explainedHref(p)), date: p.date, category: "Papers", body: p.description })),
+    ...LESSONS.map((l) => ({ title: l.title, link: absolute(l.href), date: l.published, category: l.course.title, body: l.description })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
