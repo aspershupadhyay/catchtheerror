@@ -2,12 +2,9 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { Wordmark } from "@/components/Logo";
 import copy from "@/content/words.json";
+import { pageHead } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Our logo",
-  description: "The Catch the Error name, why it’s spelled wrong, its colours, and files to download.",
-  alternates: { canonical: "/brand" },
-};
+export const metadata: Metadata = pageHead("/brand", "Our logo", "The Catch the Error name, why it’s spelled wrong, its colours, and files to download.");
 
 export default function Brand() {
   const t = copy.brand;

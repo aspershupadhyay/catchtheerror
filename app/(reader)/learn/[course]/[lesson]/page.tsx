@@ -17,7 +17,7 @@ import { day } from "@/lib/format";
 import { TERMS } from "@/lib/glossary";
 import { nextCourse, placeOf } from "@/lib/plan";
 import { railOf } from "@/lib/rail";
-import { breadcrumbs, graph, lessonData } from "@/lib/seo";
+import { breadcrumbs, graph, lessonData, SHARED } from "@/lib/seo";
 import { fill } from "@/lib/words";
 
 type Props = { params: Promise<{ course: string; lesson: string }> };
@@ -40,6 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // the .md copy is written by scripts/text.mjs after the build
     alternates: { canonical: l.href, types: { "text/markdown": `${l.href}.md` } },
     openGraph: {
+      ...SHARED,
       type: "article",
       title: name,
       description: l.description,

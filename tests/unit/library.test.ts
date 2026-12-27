@@ -13,7 +13,7 @@ import { plainLesson, SAY } from "@/lib/markdown";
 import { before } from "@/lib/content-schema";
 import { ALL_PLANS, FIELDS, GOALS, nextCourse, OPEN, PLANNED, planOf, PLANS, TOTALS } from "@/lib/plan";
 import { courseData, courseList, lessonData } from "@/lib/seo";
-import { absolute } from "@/lib/site";
+import { absolute, SITE } from "@/lib/site";
 import { useMDXComponents } from "@/mdx-components";
 
 // The library as a visitor, a search engine and an AI assistant see it. None of these name a course, so they hold for
@@ -94,10 +94,16 @@ describe("search engines", () => {
     for (const l of LESSONS) {
       const d = lessonData(l);
       expect(d.abstract).toBe(l.answer);
+      expect([d.author.name, d.publisher.name], l.slug).toEqual([SITE.name, SITE.name]);
       // search engines punish a question and answer that people can't see on the page
       expect(JSON.stringify(d)).not.toContain("acceptedAnswer");
       expect(d.headline.length, l.slug).toBeLessThanOrEqual(60);
     }
+  });
+  it("are never sent through an old address by one of our own links", () => {
+    const old = new Set(readFileSync("public/_redirects", "utf8").split("\n").filter((l) => l.startsWith("/")).map((l) => l.split(/\s+/)[0]));
+    const wrong = Object.entries(snapshot.bodies).flatMap(([slug, body]) => [...body.matchAll(/\]\((\/[^)#?\s]*)/g)].filter(([, to]) => old.has(to)).map(([, to]) => `${slug} → ${to}`));
+    expect(wrong).toEqual([]);
   });
   it("see a different title and description for every lesson", () => {
     for (const k of ["title", "description", "question", "answer"] as const) expect(new Set(LESSONS.map((l) => l[k])).size, k).toBe(LESSONS.length);

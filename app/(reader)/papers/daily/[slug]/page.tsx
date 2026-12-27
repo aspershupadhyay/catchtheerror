@@ -9,10 +9,12 @@ import { SkipLink } from "@/components/SiteChrome";
 import Link from "@/components/SmartLink";
 import { PhoneTools } from "@/components/ThemeSwitch";
 import copy from "@/content/words.json";
-import { explained, explainedBySlug, explainedHref, folderHref, originalHref, pdfHref, type Block, type Explained } from "@/lib/explained";
-import { day, isoDay } from "@/lib/format";
+import { lessonBySlug } from "@/lib/courses";
+import { said } from "@/lib/drawings/paint";
+import { explained, explainedBySlug, explainedHref, folderHref, originalHref, pdfHref, pictureHref, textHref, type Block, type Explained } from "@/lib/explained";
+import { day } from "@/lib/format";
 import { readHref } from "@/lib/papers";
-import { breadcrumbs, graph } from "@/lib/seo";
+import { breadcrumbs, explainedData, graph, pageHead } from "@/lib/seo";
 import { absolute, SITE } from "@/lib/site";
 
 const words = copy.papers;
@@ -24,7 +26,14 @@ export const generateStaticParams = () => explained().map((p) => ({ slug: p.slug
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const p = explainedBySlug((await params).slug);
-  return p ? { title: `${p.title}, explained`, description: `${p.line} ${p.paper.title}, in plain words.`, alternates: { canonical: explainedHref(p) } } : {};
+  if (!p) return {};
+  const base = pageHead(explainedHref(p), p.seo, p.description, { url: pictureHref(p), alt: said(p.drawings.card) });
+  return {
+    ...base,
+    // the .md copy is written by scripts/text.mjs after the build
+    alternates: { ...base.alternates, types: { "text/markdown": textHref(p) } },
+    openGraph: { ...base.openGraph, type: "article", publishedTime: p.date, modifiedTime: p.updated ?? p.date },
+  };
 }
 
 function Piece({ paper, block }: { paper: Explained; block: Block }) {
@@ -122,6 +131,19 @@ export default async function Explanation({ params }: Params) {
               ))}
             </dl>
           </section>
+          <h2 id="lessons">{words.daily.lessons}</h2>
+          <ol className="prefs">
+            {p.lessons.map((slug) => {
+              const l = lessonBySlug(slug);
+              if (!l) throw new Error(`content/papers/daily/${p.slug}: there's no lesson "${slug}"`);
+              return (
+                <li key={slug}>
+                  <Link href={l.href}>{l.title}</Link>
+                  <p>{l.line}</p>
+                </li>
+              );
+            })}
+          </ol>
           <h2 id="references">{words.daily.refs}</h2>
           <ol className="prefs">
             {p.refs.map(([title, about, href]) => (
@@ -136,19 +158,7 @@ export default async function Explanation({ params }: Params) {
       </DailyReader>
       <JsonLd
         data={graph(
-          {
-            "@type": "Article",
-            "@id": absolute(`${explainedHref(p)}#article`),
-            headline: `${p.title}, explained`,
-            description: p.line,
-            url: absolute(explainedHref(p)),
-            datePublished: isoDay(p.date),
-            inLanguage: SITE.locale,
-            author: { "@id": absolute("/#org") },
-            publisher: { "@id": absolute("/#org") },
-            isAccessibleForFree: true,
-            citation: { "@type": "ScholarlyArticle", name: paper.title, url: originalHref(p), author: paper.authors.map((name) => ({ "@type": "Person", name })) },
-          },
+          explainedData(p),
           breadcrumbs([
             { name: "Home", path: "/" },
             { name: words.title, path: "/papers" },

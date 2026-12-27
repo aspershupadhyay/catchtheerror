@@ -9,15 +9,11 @@ import { explained, explainedHref } from "@/lib/explained";
 import { day, shortDay } from "@/lib/format";
 import { sheet, subjectArt } from "@/lib/paper-sheet";
 import { FEED, FETCHED, FIELDS, SHELF, TOPICS } from "@/lib/papers";
-import { breadcrumbs, graph } from "@/lib/seo";
+import { breadcrumbs, graph, pageHead } from "@/lib/seo";
 
 const words = copy.papers;
 
-export const metadata: Metadata = {
-  title: words.meta,
-  description: words.description,
-  alternates: { canonical: "/papers" },
-};
+export const metadata: Metadata = pageHead("/papers", words.meta, words.description);
 
 export default function Papers() {
   const latest = explained()[0];

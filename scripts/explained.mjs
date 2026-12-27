@@ -5,7 +5,6 @@
 import { createServer } from "node:http";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
-import { chromium } from "@playwright/test";
 
 const root = join(import.meta.dirname, "..");
 const out = join(root, "out");
@@ -13,8 +12,8 @@ const daily = join(root, "content", "papers", "daily");
 const site = JSON.parse(readFileSync(join(root, "content", "site.json"), "utf8")).site;
 const host = new URL(site.url).host;
 
-/** the same words as markdown */
-export function markdown(p) {
+/** the same words as markdown. `pdf` is where the PDF is from there */
+export function markdown(p, pdf = "explained.pdf") {
   const { paper } = p;
   const page = `${site.url}/papers/daily/${p.slug}`;
   const body = p.body.map((b) => ("h" in b ? `## ${b.h}` : "sum" in b ? `\`\`\`\n${b.sum}\n\`\`\`` : "p" in b ? b.p : `*Drawing: ${p.drawings[b.draw].alt}*`));
@@ -22,7 +21,7 @@ export function markdown(p) {
     `# ${p.title}`,
     p.line,
     `**${paper.title}**  \n${paper.authors.join(", ")}${paper.venue ? ` · ${paper.venue}` : ""} · arXiv ${paper.id}v${paper.version}`,
-    `[Read it on ${host}](${page}) · [Original paper](https://arxiv.org/abs/${paper.id}v${paper.version}) · [PDF with the drawings](explained.pdf)`,
+    `[Read it on ${host}](${page}) · [Original paper](https://arxiv.org/abs/${paper.id}v${paper.version}) · [PDF with the drawings](${pdf})`,
     ...body,
     "## Words used here",
     p.words.map(([t, m]) => `- **${t}.** ${m}`).join("\n"),
@@ -50,6 +49,7 @@ async function main() {
   const only = process.argv[2];
   const folders = readdirSync(daily).filter((f) => existsSync(join(daily, f, "paper.json")) && (!only || f.endsWith(`-${only}`)));
   const server = await serve();
+  const { chromium } = await import("@playwright/test");
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   const page = await browser.newPage({ viewport: { width: 900, height: 1200 }, colorScheme: "light", reducedMotion: "reduce" });
   for (const folder of folders) {

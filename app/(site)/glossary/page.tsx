@@ -4,15 +4,10 @@ import JsonLd from "@/components/JsonLd";
 import copy from "@/content/words.json";
 import { lessonBySlug } from "@/lib/courses";
 import { TERMS } from "@/lib/glossary";
-import { breadcrumbs, graph } from "@/lib/seo";
+import { breadcrumbs, graph, pageHead } from "@/lib/seo";
 import { absolute } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Glossary: AI and tech words in plain English",
-  description:
-    "Tokens, DNS, idempotent, prompt injection and more: the words that get thrown around in AI and software, each defined in one plain sentence.",
-  alternates: { canonical: "/glossary" },
-};
+export const metadata: Metadata = pageHead("/glossary", "Glossary: AI and tech words in plain English", "Tokens, DNS, idempotent, prompt injection and more: the words that get thrown around in AI and software, each defined in one plain sentence.");
 
 export default function Words() {
   const words = TERMS.map((t) => {

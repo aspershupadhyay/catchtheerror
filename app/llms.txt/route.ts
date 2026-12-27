@@ -1,4 +1,5 @@
 import { COURSES, courseBySlug } from "@/lib/courses";
+import { explained, originalHref, textHref } from "@/lib/explained";
 import { TERMS } from "@/lib/glossary";
 import { GOALS, OPEN, PLANNED, type Plan } from "@/lib/plan";
 import { absolute, SITE } from "@/lib/site";
@@ -24,6 +25,12 @@ Each lesson answers one question in ${Math.min(...minutes)} to ${Math.max(...min
 ${GOALS.map((g) => `- ${g.title}: ${g.courses.map((c) => (c.open ? link(c) : `${c.title} (planned)`)).join(", then ")}. ${g.text}`).join("\n")}
 
 ${OPEN.map((p) => `## Course: ${p.title}\n\n${p.description}\n\n${first(p)}\n\n${courseBySlug(p.slug)!.lessons.map((l) => `- [${l.title}](${absolute(`${l.href}.md`)}): ${l.question} ${l.answer}`).join("\n")}`).join("\n\n")}
+
+## Research papers, explained
+
+One AI research paper a day in plain words, with every number traced to a page of the paper. The list with its calendar: ${absolute("/papers/daily")}
+
+${explained().map((p) => `- [${p.title}](${absolute(textHref(p))}): ${p.description} The paper: ${p.paper.title}, ${p.paper.by}${p.paper.venue ? `, ${p.paper.venue}` : ""} (${originalHref(p)})`).join("\n")}
 
 ## Words
 

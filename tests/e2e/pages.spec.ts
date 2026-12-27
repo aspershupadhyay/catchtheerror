@@ -21,7 +21,14 @@ for (const path of PATHS) {
     await expect(page.locator("h1")).toHaveCount(1);
     expect((await page.title()).length).toBeGreaterThan(5);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.{40,}/);
-    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+    // its own address, in search and when it's shared: a page that names the home page here gives its shares to the home page
+    const own = `${ORIGIN}${path === "/" ? "" : path}`;
+    for (const [tag, attr] of [['link[rel="canonical"]', "href"], ['meta[property="og:url"]', "content"]] as const) {
+      await expect(page.locator(tag)).toHaveCount(1);
+      expect((await page.locator(tag).getAttribute(attr))?.replace(/\/$/, ""), tag).toBe(own);
+    }
+    await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveCount(1);
 
     const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
     expect(csp).toContain("script-src 'self' 'sha256-");

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   keywords: ["learn AI from scratch", "free AI course", "build a language model", "PyTorch course", "machine learning maths", "how ChatGPT works", "transformers explained", "MLOps course"],
   alternates: {
     canonical: "/",
-    types: { "application/rss+xml": [{ url: "/feed.xml", title: `${SITE.name}: new lessons` }] },
+    types: { "application/rss+xml": [{ url: "/feed.xml", title: `${SITE.name}: new lessons and papers` }] },
   },
   openGraph: { type: "website", siteName: SITE.name, locale: "en_GB", url: SITE.url },
   twitter: { card: "summary_large_image" },

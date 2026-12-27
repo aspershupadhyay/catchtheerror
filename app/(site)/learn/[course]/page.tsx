@@ -8,7 +8,7 @@ import Peek from "@/components/site/Peek";
 import Link from "@/components/SmartLink";
 import copy from "@/content/words.json";
 import { ALL_PLANS, OPEN, planOf, stopsOf, type PlanPart } from "@/lib/plan";
-import { breadcrumbs, courseData, graph } from "@/lib/seo";
+import { breadcrumbs, courseData, graph, SHARED } from "@/lib/seo";
 import { fill, two } from "@/lib/words";
 
 // A course: its name, one line, one button, and everything in it. A course that's still a plan has the same page; it says
@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${p.title}: a free course`,
     description: p.description,
     alternates: { canonical: p.href },
-    openGraph: { title: p.title, description: p.description, url: p.href },
+    openGraph: { ...SHARED, type: "website", title: `${p.title}: a free course`, description: p.description, url: p.href },
     ...(p.open && !p.archived ? {} : { robots: { index: false, follow: true } }),
   };
 }
