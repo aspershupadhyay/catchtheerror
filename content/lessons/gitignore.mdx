@@ -1,0 +1,156 @@
+export const meta = {
+  slug: "gitignore",
+  title: "The .gitignore file",
+  line: "Some files should never get into the history. A list called .gitignore keeps them out.",
+  picture: "Six files in front of a sieve. The menu, the opening hours and the program go through. The password, the photos and the daily files stay outside.",
+  words: ["gitignore-file", "commit", "repository"],
+  seo: ".gitignore explained: what to keep out of Git, and why",
+  description: "Passwords, photos and files a program makes again don’t belong in Git. Write a .gitignore, and see why it sometimes does nothing.",
+  question: "What should go in a .gitignore file?",
+  answer:
+    "Three kinds of file: secrets such as passwords and keys, things a program can make again, such as caches and daily exports, and big files such as photos and trained models. A .gitignore only works for files that Git doesn’t know yet. For one that’s already in, you also need git rm --cached.",
+  learn: [
+    "write a .gitignore that keeps the right things out",
+    "find out why a file is being ignored, or isn’t",
+    "say what stays behind when you delete a file",
+  ],
+  template: "case",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "exchange", tone: "clay", title: "Not this one", kicker: "three kinds of file that stay home" },
+};
+
+Not everything in a folder belongs in its history. A **<Term id="gitignore-file">.gitignore</Term>** is a small text file in which you write what Git should leave out. Git then behaves as if those files weren’t there.
+
+It matters more than it looks. A <Term id="commit">commit</Term> can’t be changed afterwards, and everybody who gets a copy of the project gets the whole history with it. What’s gone in once is hard to get out again.
+
+## Five strangers in the folder
+
+The café’s folder has grown. Ana’s program can send bills to the bank now, there are photos of the terrace, and every evening a list of the day’s takings is written. She looks at what Git makes of it:
+
+```console
+$ git status --short
+```
+
+```output
+?? .env
+?? __pycache__/
+?? notes.txt
+?? photos/
+?? takings-2026-12-08.csv
+```
+
+`??` means: I don’t know this one. If she typed `git add .` now, all five would go in, and that would be a mistake for at least four of them, for three different reasons.
+
+## Three reasons
+
+**It’s secret.** In `.env` there’s the key to the café’s bank account. Whoever can read the <Term id="repository">repository</Term> could use it, and that includes everybody who’ll ever get a copy. A key like that belongs in a file that never leaves the computer, and the program reads it from there.
+
+**It can be made again.** Python creates `__pycache__` by itself whenever a program runs. The list of takings comes out of the till every evening. Files like these change all the time without anybody having done anything, and every commit would be full of them.
+
+**It’s big.** Git is made for text. It can store a photo, but it keeps every version of it for ever.
+
+What’s left is what **people have written**. That’s a good rule for the whole thing: if somebody typed it, it goes in. If a program made it, or nobody must see it, it doesn’t.
+
+<Try>
+Which of these go in? A shopping list for the kitchen that Ben keeps by hand, a PDF of the menu that a program makes from `menu.txt`, and a file with the password for the Wi-Fi in the back room.
+
+<Answer>
+Only the shopping list. The PDF can be made again from `menu.txt` at any time, and if both were in there, one of them would be out of date sooner or later. The password is a secret, even if it’s only for the Wi-Fi.
+</Answer>
+</Try>
+
+## The list
+
+A line for each thing to leave out. `*` stands for anything, a `/` at the end means a folder, and `#` starts a note for people:
+
+```text file=.gitignore
+# secrets
+.env
+
+# made by programs
+__pycache__/
+takings-*.csv
+
+# big
+photos/
+```
+
+```console
+$ git status --short
+```
+
+```output
+?? .gitignore
+?? notes.txt
+```
+
+Four are gone from the list. The `.gitignore` itself goes in, because Ben needs it as well. And if you ever wonder why Git doesn’t see a file, ask:
+
+```console
+$ git check-ignore -v photos/terrace.jpg
+```
+
+```output
+.gitignore:9:photos/	photos/terrace.jpg
+```
+
+It’s line 9, `photos/`. You don’t have to write a list like this from memory. For every language there are good ones to copy, and many tools put one there when you start a project.
+
+## The empty envelope
+
+If the key doesn’t go in, how does Ben know that he needs one? The program will only tell him with an error. So there’s a second file next to it, with the names and without the values:
+
+<Drawing name="key" />
+
+`.env.example` goes in. Ben copies it, calls the copy `.env`, and writes his own key in it.
+
+## When the list does nothing
+
+Ana has saved `notes.txt` after all, and regrets it. She writes it into `.gitignore`. And Git goes on showing every change in it:
+
+```output
+ M .gitignore
+ M notes.txt
+```
+
+This is what people stumble over most. The list only counts for files that Git **doesn’t know yet**.
+
+<Drawing name="known" />
+
+She has to tell Git to forget the file. `--cached` means: only in Git, please, and not in my folder.
+
+```console
+$ git rm --cached notes.txt
+$ git commit -am "Stop keeping my notes"
+```
+
+From now on it’s left alone. The file is still in her folder.
+
+<Try>
+Has Ben still got a way to read Ana’s notes after that? Try to think of a command.
+
+<Answer>
+Yes. The old commit still has them, and `git show HEAD~1:notes.txt` prints them. “Stop keeping” only holds from now on. For notes about an oven that doesn’t matter. For a password it would.
+</Answer>
+</Try>
+
+## What a deleted photo weighs
+
+We’ve tried it. We put a photo of 3 megabytes into the café’s folder, against the rule. Then we made it a bit brighter and saved it again. Then we deleted it and made a commit. This is how big the history was each time:
+
+<Drawing name="weight" />
+
+There’s no photo in the folder any more. But everybody who fetches the project from now on downloads both. (For big files that really have to be kept, there are tools beside Git: Git LFS, or [DVC](/learn/mlops/versioning-data) for data and models.)
+
+<Try>
+A model that you’re training is 200 megabytes. It gets saved in Git once a week for a year. About how big is the history after 52 weeks, and what could you put in Git instead?
+
+<Answer words>
+About **10 gigabytes**: 52 times 200 megabytes, since a trained model hardly gets smaller when it’s packed. Put in what the model is made from: the program, the settings, and the name of the data. And keep the model itself somewhere that’s made for big files.
+</Answer>
+</Try>
+
+Now the folder is tidy, and it’s only on Ana’s computer. If the coffee machine leaks onto that, everything is gone. It’s time for a second copy.

@@ -1,0 +1,143 @@
+export const meta = {
+  slug: "branches",
+  title: "Branches",
+  line: "A name that points at a commit, and moves along with every new one.",
+  picture: "A row of commits that splits in two. Main stays with the real menu, and winter moves on with two commits of its own.",
+  words: ["branch", "head", "merge"],
+  seo: "Git branches explained: just a name that moves",
+  description: "A Git branch is a file with 41 characters in it. See what happens when you make one, work on it, switch, merge and delete it, and why nothing gets copied.",
+  question: "What is a branch in Git?",
+  answer:
+    "A branch is a name that points at one commit. When you commit, the name moves on to the new one. That’s why a branch is made at once and costs nothing: Git writes one small file and copies nothing. Everything on other branches stays as it was, so you can try something without risk.",
+  learn: [
+    "make a branch, work on it and go back",
+    "say what Git really does in each of these steps",
+    "tell which branches you can delete without losing anything",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "branch", tone: "rose", title: "Two menus", kicker: "one on the wall, one in the drawer" },
+};
+
+A **<Term id="branch">branch</Term>** is a name that points at a commit. Every time you make a new commit, the name moves on to it.
+
+Branches let you try something out while the version that works stays as it is. Many people treat them with respect, as if they were a second copy of the whole project. They’re much less than that. Once you’ve seen what a branch is made of, you’ll make one for every little thing.
+
+## A menu for the winter
+
+Ana wants to try a winter menu: hot apple juice, and a bigger bowl of soup for 6. She isn’t sure about it yet. And until she is, the real menu has to stay as it is, because it’s printed out every morning.
+
+She could copy the folder, of course. But then there’d be two folders again, and when Ben changes a price in one of them, it’s wrong in the other. So she makes a branch:
+
+```console
+$ git branch winter
+```
+
+It’s finished before you’ve let go of the Enter key, and it would be with a million files as well. How can that be? Look inside:
+
+```console
+$ cat .git/refs/heads/winter
+```
+
+```output
+8b14bd8bfe3515dfd96689e9bb2729de09b56368
+```
+
+<Drawing name="file" />
+
+That’s all. A branch is a file with the name of a [commit](/learn/git/commits) in it. The commit already knows its folder, and the commit before it. So one name is enough to find the whole history. (Git 3.0 is planned to keep all the names together in one file, because that’s quicker in huge projects. The idea is the same, and `git rev-parse winter` shows you the name of the commit either way.)
+
+`main` is a branch like any other, and Git has only given it that name because the first one needs to be called something.
+
+## Where you are
+
+Now two names point at the same commit. So how does Git know which of them to move when Ana makes the next one? For that there’s <Term id="head">HEAD</Term>. It says where you are.
+
+<Drawing name="made" />
+
+`git switch` moves it. After `git switch winter`, HEAD is with `winter`, and from now on that’s the name that moves along. She changes the menu twice, and makes two commits:
+
+```console
+$ git switch winter
+$ git commit -am "Hot apple juice"
+$ git commit -am "A bigger bowl of soup, for 6"
+```
+
+<Drawing name="moved" />
+
+<Try>
+You’re on `main`, type `git branch trial`, and make a commit. Which of the two names has moved?
+
+<Answer>
+`main`. `git branch` only makes the name. It doesn’t take you there. You’re still on `main`, so that one moved, and `trial` is one commit behind. To make a branch and go there at once, there’s `git switch -c trial`. That’s what most people type.
+</Answer>
+</Try>
+
+## Back to the wall
+
+In the evening, the real menu is needed again:
+
+```console
+$ git switch main
+$ tail -2 menu.txt
+```
+
+```output
+soup 5
+juice 3
+```
+
+No apple juice, and soup for 5. Git has put the files in the folder back to what they were in the commit that `main` points at. It only touches those that are different. One line, and it’s the other menu.
+
+If you’ve changed something and haven’t saved it yet, Git won’t switch if that would overwrite your work. It says so, and stops. Make a commit first, or put the change aside for a moment with `git stash`. (`git stash pop` brings it back.)
+
+## Bringing it home
+
+The winter menu is a success. To bring it into `main`, Ana goes there and <Term id="merge">merges</Term>:
+
+```console
+$ git switch main
+$ git merge winter
+```
+
+```output
+Updating 8b14bd8..495905f
+Fast-forward
+ menu.txt | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+```
+
+<Drawing name="forward" />
+
+*Fast-forward* means that nothing had happened on `main` in the meantime. So there’s nothing to join. The name simply moves up to where `winter` is.
+
+After that the name `winter` isn’t needed any more. `git branch -d winter` deletes it. It deletes the **name**. The commits stay, since they’re part of `main` now.
+
+<Try>
+You try to delete another branch, and Git says: “error: the branch ‘summer’ is not fully merged.” What is it trying to tell you?
+
+<Answer>
+That there are commits on `summer` which can’t be reached from where you are. If the name goes, nobody will find them any more. So either merge it first, or, if you’re sure that you don’t want them, use a capital letter: `git branch -D summer`.
+</Answer>
+</Try>
+
+## When both sides move on
+
+It was easy because `main` had stood still. Usually it doesn’t. Later on, Ben works on a summer menu, and on the same day Ana changes the opening hours on `main`:
+
+<Drawing name="split" />
+
+Now neither of the two is simply further on. Each one has something that the other one lacks. `git log --oneline --graph --all` draws it for you in the terminal, and it’s worth typing whenever you’ve lost track.
+
+<Try>
+Can `main` be moved up to `summer` now, as it was with `winter`? What would get lost?
+
+<Answer>
+No. From `summer` you can’t get back to “open until 8”, so that commit would be gone from `main`. The two have to be **joined**, in a commit that has both of them before it. Git does that too, and usually by itself.
+</Answer>
+</Try>
+
+How it joins them, and what happens if both have changed the same line, comes a little later. First there’s something that should never get into any commit at all.

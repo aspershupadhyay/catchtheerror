@@ -1,0 +1,157 @@
+export const meta = {
+  slug: "reading-history",
+  title: "Reading history",
+  line: "Finding out when a line changed, who changed it, and what they had in mind.",
+  picture: "A line in the menu, cake 5, leads to the commit that wrote it: Ana, 6 December, butter is dearer.",
+  words: ["git-blame", "commit", "diff"],
+  seo: "git log, blame and -S: find when and why a line changed",
+  description: "Since when does cake cost 5, and why? Four Git commands that answer questions about the past: log for a file, blame for a line, show, and -S for what’s gone.",
+  question: "How do I find out who changed a line in Git, and why?",
+  answer:
+    "git blame shows for every line of a file which commit last changed it, by whom and when. git show with that commit’s name shows the whole change and the message that explains it. If the line is no longer in the file, git log -S with the text finds the commits in which it appeared and disappeared.",
+  learn: [
+    "find the commit behind any line of a file",
+    "search for something that’s no longer there",
+    "look at an old version without leaving the new one",
+  ],
+  template: "case",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "rings", tone: "sky", title: "Since when?", kicker: "one line, and its story" },
+};
+
+**Reading history** means asking a project about its past: when something changed, who changed it, and above all why.
+
+Everybody saves versions. Fewer people know how to find anything in them again. With four commands you can get from any line in any file to the moment when somebody wrote it, and to the sentence that they left behind.
+
+## A question at the counter
+
+A regular customer says to Ana: “Wasn’t cake 4 until lately?” She thinks so too. But since when has it been 5, and what was the reason?
+
+The café’s folder has nine [commits](/learn/git/commits) by now, and Ben has started working there as well. `git log --oneline` lists all nine. That’s quick to read. In a real project there’d be nine thousand, so she asks only about the file with the prices:
+
+```console
+$ git log --oneline -- menu.txt
+```
+
+```output
+e256ecb Juice, from the market
+1a2ff61 Cake costs 5: butter is dearer
+c6688e2 Tea costs 3 now
+0a2f8b3 Soup for the cold days
+59048ce Coffee costs 4 now
+04e0365 The menu and the opening hours
+```
+
+Six are left, and the second one answers the question. She was lucky, because she’d written good sentences. What if they’d all said “update menu”?
+
+## Line by line
+
+Then she can start from the line itself. `git blame` goes through a file and shows for every line which commit changed it last:
+
+```console
+$ git blame --date=short menu.txt
+```
+
+<Drawing name="blame" />
+
+The name sounds unfriendly. It’s meant for finding a **reason**, though, not somebody to be angry with. In a project that’s a few years old, the person you find is often yourself.
+
+Now she has the name of the commit, and `git show` opens it:
+
+```console
+$ git show 1a2ff61
+```
+
+```output
+commit 1a2ff615ee40e446aa05063b835f7f71931a70b4
+Author: Ana <ana@example.com>
+Date:   Sun Dec 6 09:00:00 2026 +0000
+
+    Cake costs 5: butter is dearer
+
+…
+-cake 4
++cake 5
+```
+
+From the line to the commit, and from the commit to the reason. This is the way you’ll go most often.
+
+<Try>
+You find a strange line in a program: it adds one to every result. You’d like to delete it. What do you do first, and what are you looking for?
+
+<Answer>
+`git blame` on the file, then `git show` with the name of the commit. You’re looking for the reason in the message, and for what else was changed in the same commit. Maybe there’s a test beside it, or another line that needs the one you wanted to delete.
+</Answer>
+</Try>
+
+## Something that isn’t there any more
+
+`git blame` only knows lines that are **in** the file. The old line, “cake 4”, is gone. How do you look for something that you can’t see any more?
+
+```console
+$ git log -S"cake 4" --oneline
+```
+
+```output
+1a2ff61 Cake costs 5: butter is dearer
+04e0365 The menu and the opening hours
+```
+
+<Drawing name="gone" />
+
+`-S` looks for the commits in which a text **came or went**. There are two: on the first day it was written, and on 6 December it was taken out. For everything in between there’s nothing to say, since nothing happened to it.
+
+It’s the best answer to “Didn’t we once have a function for that?” You search for its name, and find the day on which somebody threw it out, and hopefully why.
+
+<Try>
+What does `git log -S"tea 2" --oneline` show in Ana’s folder? Work it out from the lists above before you read on.
+
+<Answer>
+Two commits: `04e0365`, the first one, in which the menu was written, and `c6688e2`, “Tea costs 3 now”, in which the 2 disappeared.
+</Answer>
+</Try>
+
+## From then to now
+
+Sometimes you don’t want to know about one commit, but what’s changed **altogether** since a certain day. `git diff` takes any two commits, however far apart they are:
+
+```console
+$ git diff 59048ce 8b14bd8 -- menu.txt
+```
+
+<Drawing name="two" />
+
+It doesn’t matter how often the cake changed its price on the way. You see the first state, the last one, and what’s different.
+
+And if you only want to look at an old version for a moment, you don’t have to go there. A colon between the commit and the file does it:
+
+```console
+$ git show 59048ce:menu.txt
+```
+
+```output
+coffee 4
+tea 2
+cake 4
+```
+
+Your folder stays exactly as it is.
+
+## When blame leads you astray
+
+One day somebody puts the whole menu in alphabetical order, or lets a tool tidy up a program. After that, `git blame` shows this one commit in front of every line: “Tidy up”. The real reasons are hidden behind it.
+
+They aren’t gone. With `git blame -w`, Git leaves out changes that only concern spaces. For one line, `git log -L 3,3:menu.txt` follows it back through all its versions. And it’s the reason why people who work together put tidying up into a **commit of its own**, so that everybody can look past it.
+
+<Try>
+A colleague’s commit says “Tidy up, and fix the rounding”. It touches 400 lines. Why will somebody be annoyed about that in a year, and how could they have done it?
+
+<Answer>
+Two of the 400 lines are the repair, and nobody will find them. `git blame` shows “Tidy up” for all of them. Two commits would’ve been better: first the tidying, which changes nothing in what the program does, and then the repair, with two lines and a sentence about what was wrong.
+</Answer>
+</Try>
+
+So far there’s been one line of commits, from the first to the last. But what if Ana wants to try out a winter menu, while the real one still hangs on the wall?

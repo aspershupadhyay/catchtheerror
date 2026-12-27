@@ -1,0 +1,133 @@
+export const meta = {
+  slug: "reviewing-ai-code",
+  title: "Reviewing AI code",
+  line: "Reading code that an AI wrote, before it goes in under your name.",
+  picture: "Twelve small functions that an AI wrote for the café. Five are right, four break on something ordinary, two don’t do what was asked, and one never got finished.",
+  words: ["edge-case", "commit", "coding-agent"],
+  seo: "How to review AI-generated code: 12 functions, tested",
+  description: "We let a small AI write 12 functions and tested every one. What went wrong, why its own tests didn’t notice, and in which order to read such a change.",
+  question: "How do I review code that an AI wrote?",
+  answer:
+    "Start with what you asked for, not with the code. Look at which files changed, then run it with an input that isn’t in the request: something empty, something unusual, the border between two cases. Read its tests as critically as the code, because whoever got it wrong may have written the wrong answer into the test.",
+  learn: [
+    "find a mistake in code that looks fine",
+    "tell what a passing test proves and what it doesn’t",
+    "read a change in an order that saves you time",
+  ],
+  template: "case",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "rings", tone: "clay", title: "Looks good", kicker: "and that’s the problem" },
+};
+
+**Reviewing AI code** means reading what an AI has written before you take it over. It’s the same work as [reading a colleague’s change](/learn/git/pull-requests), except that one signal is missing.
+
+If a colleague is unsure, you can usually see it. The code gets muddled, there’s a comment with a question mark, or they tell you. An AI writes the wrong thing just as neatly as the right one, with a good name and a tidy comment. So “that looks good” tells you nothing any more.
+
+## Would you have taken it?
+
+The café is closed on Mondays. We asked a small AI for a function that finds the **next** day on which it’s open, and gave it an example: after 9 December 2026, a Wednesday, comes the 10th. This is its answer, unchanged:
+
+```python file=next_open.py mark=4-6
+from datetime import date, timedelta
+
+def next_open(day):
+    if day.weekday() == 0:  # Monday is 0
+        return day + timedelta(days=1)
+    return day
+
+print("after Monday 7 December:", next_open(date(2026, 12, 7)))
+```
+
+```output
+after Monday 7 December: 2026-12-08
+```
+
+It runs. It’s short, and there’s a helpful comment. After Monday comes Tuesday, which is right.
+
+<Try>
+Before you read on: change the last line and try the example from the request, `date(2026, 12, 9)`. What comes out?
+
+<Answer>
+2026-12-**09**, so the same day. The function answers another question: is the café open today, and if not, when? Nobody had asked that. It fails even on the example that was in the request, and you only notice if you run it.
+</Answer>
+</Try>
+
+<Drawing name="days" />
+
+## Twelve small jobs
+
+One mistake proves nothing. So we gave the same AI twelve jobs of this kind, each with one sentence and one example, and then tested every function ourselves. It was a model with 4 billion numbers that runs on an ordinary computer, Qwen 3.5. The big ones make far fewer mistakes, but they make the same **kinds**.
+
+Nine of the twelve gave the right answer for the example. That’s the point at which many people press the green button. Five were still right after we’d tried a few more ordinary things. This is what the other four ran into:
+
+<Drawing name="ways" />
+
+People call these <Term id="edge-case">edge cases</Term>, which sounds rare. But iced tea is on nearly every menu, and a quiet morning without orders comes round every week. The request didn’t mention them, so the AI didn’t either.
+
+The last one is nasty. If tea and cake have been ordered equally often, `favourite` sometimes says tea and sometimes cake, for the same list. We ran it six times and got cake, tea, tea, cake, cake, cake. If you try it once, you’ll never find out.
+
+And the twelfth? For the opening hours, the AI wrote 17 versions one after the other. One of them was headed “Final final final”, and it still wasn’t finished when we stopped it.
+
+<Try>
+You asked for `table_for(people, tables)`, the smallest table that’s big enough. The answer is `max(tables) if people <= max(tables) else None`. What does it do with 3 people and tables for 2, 4 and 8?
+
+<Answer>
+It gives **8**, the biggest table instead of the smallest that fits. If you try it with 7 people, it’s right by accident. That’s why it’s worth working out the answer in your head first and only then running it.
+</Answer>
+</Try>
+
+## But it has tests
+
+You can ask an AI for tests as well, and they come at once. For `cheapest` it wrote these six:
+
+```python file=cheapest.py mark=2
+def cheapest(menu):
+    return min(menu.keys(), key=menu.get)
+
+assert cheapest({"a": 10, "b": 20}) == "a"
+assert cheapest({"x": 5}) == "x"
+assert cheapest({"apple": 3, "banana": 1}) == "banana"
+assert cheapest({"item": 999}) == "item"
+assert cheapest({"first": 1, "second": 2, "third": 3}) == "first"
+assert cheapest({"z": 1, "a": 2}) == "z"
+print("all six pass")
+```
+
+```output
+all six pass
+```
+
+Six different tests, and not one asks anything new. What about an empty menu? What if two things cost the same? We had it test eleven of its functions like this, and then compared:
+
+<Drawing name="tests" />
+
+`split` shares a bill between people. The function is right, but its tests expected the extra cent to be somewhere else. With `next_open` it’s worse. One test says that after Tuesday comes Tuesday. The AI had looked at its own function and written down what that **does**, and not what it should do.
+
+So a test is worth as much as the person who decided what the right answer is. That part you can’t hand over. Write two or three examples yourself **before** you ask, with the answers you’d expect.
+
+## In which order
+
+If you start with the code, it talks you into things. So leave that for last:
+
+<Drawing name="order" />
+
+The second step is quick and finds a lot. You asked for a function, and seven files have changed? Then something has been “improved” that nobody mentioned. In your request, say what should **not** be touched. And ask for one thing at a time, so that each answer becomes one <Term id="commit">commit</Term> that you can take back.
+
+<Try>
+A <Term id="coding-agent">coding agent</Term> reports: “All tests pass now.” In `git diff --stat main...` you see that `test_bill.py` has 12 lines fewer than before. What do you look at first?
+
+<Answer>
+At those 12 lines. The quickest way to make a test pass is to delete it, or to change the answer it expects. That doesn’t have to be bad intent. It was told to make the tests pass, and now they do. Make a rule of it: tests are only changed when you’ve asked for that.
+</Answer>
+</Try>
+
+## Your name is on it
+
+In the history there’ll be your name, and the question “why is it like this?” will come to you. “The AI did it” isn’t an answer to that. A good rule is to take in only what you could explain to somebody at the café’s counter. If you can’t, ask for something simpler, or have it explained to you until you can.
+
+Many teams also note in the commit that an AI helped. A line at the end, `Co-Authored-By:` with its name, does it, and later `git log` can tell you which changes those were.
+
+There’s one thing left. You’ve used Git for sixteen lessons, and trusted it. Now you’ll build it.

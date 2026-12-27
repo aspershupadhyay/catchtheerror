@@ -1,0 +1,224 @@
+export const meta = {
+  slug: "project-tiny-git",
+  title: "Project: a tiny Git",
+  line: "Building the heart of Git in Python, in four small pieces that real Git understands.",
+  picture: "Three kinds of things in one store. A commit points at a folder, and a folder points at files. All of them are named by what’s in them.",
+  words: ["repository", "hash", "git-object"],
+  seo: "Build your own Git in Python: blobs, trees and commits",
+  description: "Write a tiny Git in 65 lines of Python. It gives your commits the same names that real Git does, and in the end real Git opens what you’ve saved.",
+  question: "How does Git work inside?",
+  answer:
+    "Git is a store in which everything is named by a hash of its content. It holds three main kinds of things: files, folders that list files by name, and commits that name a folder, the commit before, the author and the message. A branch is a name for one commit.",
+  learn: [
+    "save files, folders and commits the way Git does",
+    "walk through a history that you’ve built yourself",
+    "say what every Git command does with these three things",
+  ],
+  template: "build",
+  minutes: 8,
+  level: "Advanced",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "pieces", tone: "sage", title: "From scratch", kicker: "four pieces, and it’s Git" },
+};
+
+This **project** rebuilds the heart of Git in 65 lines of Python. It saves files, folders and commits, and it gives them the names that the real one would.
+
+That’s the test, too. In the [first lesson](/learn/git/commits), Ana made three commits, and real Git called them `04e0365`, `59048ce` and `0a2f8b3`. If your program comes up with the same three names, you’ve understood Git, because one wrong letter anywhere would change all of them.
+
+Write everything into one file, `tinygit.py`, each piece below the last. Or run it here.
+
+## A store with names
+
+At the bottom of every <Term id="repository">repository</Term> there’s a simple store: put something in, and you get a name for it. The name is a <Term id="hash">hash</Term> of the content, with a short word in front that says what kind of thing it is and how long.
+
+<Drawing name="blob" />
+
+```python file=objects.py mark=6-7
+import hashlib
+
+store = {}                    # everything we've ever saved
+
+def save(kind, data):
+    whole = f"{kind} {len(data)}\0".encode() + data
+    name = hashlib.sha1(whole).hexdigest()
+    store[name] = kind, data
+    return name
+
+print(save("blob", b"coffee 3\ntea 2\ncake 4\n"))
+print(save("blob", b"coffee 3\ntea 2\ncake 4\n"))
+print(len(store), "thing in the store")
+```
+
+```output
+1fa1f33692070794003c92128a57f62a0967ab9e
+1fa1f33692070794003c92128a57f62a0967ab9e
+1 thing in the store
+```
+
+*Blob* is Git’s word for the content of a file. We’ve put the same menu in twice. It gets the same name both times, and there’s only one thing in the store. That’s how Git saves space, and nobody had to write any code for it.
+
+<Try>
+Before you run it: put in a third menu with `coffee 4` instead of 3. What does the last line say then?
+
+<Answer>
+**2** things. The two that are the same count as one, and the new one gets a name of its own. The old one is still there. Nothing in this store is ever overwritten.
+</Answer>
+</Try>
+
+## A folder is a list
+
+A blob doesn’t know what it’s called. The names of the files are somewhere else, in a second kind of thing: a list with one row per file. Git calls it a *tree*.
+
+<Drawing name="folder" />
+
+And a commit is a short text: which folder, which commit before it, who, when, and why. Both go into the same store with the same function.
+
+```python file=snapshot.py after=objects.py mark=5,11-13
+def save_folder(files):
+    rows = b""
+    for name in sorted(files):
+        blob = save("blob", files[name].encode())
+        rows += f"100644 {name}\0".encode() + bytes.fromhex(blob)
+    return save("tree", rows)
+
+def commit(files, message, parent, time):
+    who = f"Ana <ana@example.com> {time} +0000"
+    lines = ["tree " + save_folder(files)]
+    if parent:
+        lines.append("parent " + parent)
+    lines += ["author " + who, "committer " + who, "", message, ""]
+    return save("commit", "\n".join(lines).encode())
+```
+
+Two details have to be exactly right, or the names come out wrong. The files are in alphabetical order. And in the rows, the name of the blob isn’t written as 40 letters but as 20 bytes, which is what `bytes.fromhex` is for.
+
+## Three days in the café
+
+Now the story from the first lesson. `branches` is a dictionary with one entry, and that’s all there is to a branch: a name, and the commit it points at. Each new commit gets the old one as its parent, and then the name moves on.
+
+```python file=history.py after=snapshot.py mark=13-14
+day = 24 * 60 * 60
+nine = 1796115600                 # 1 December 2026, 9 o'clock
+hours = "Open every day from 8 to 6\n"
+menu = "coffee 3\ntea 2\ncake 4\n"
+
+branches = {"main": None}
+for i, (menu, message) in enumerate([
+    (menu, "The menu and the opening hours"),
+    ("coffee 4\ntea 2\ncake 4\n", "Coffee costs 4 now"),
+    ("coffee 4\ntea 2\ncake 4\nsoup 5\n", "Soup for the cold days"),
+]):
+    files = {"menu.txt": menu, "hours.txt": hours}
+    branches["main"] = commit(files, message, branches["main"],
+                              nine + i * day)
+    print(branches["main"][:7], message)
+```
+
+```output
+04e0365 The menu and the opening hours
+59048ce Coffee costs 4 now
+0a2f8b3 Soup for the cold days
+```
+
+Those are the names from the first lesson, letter by letter. Your program and the real Git, which people have been working on since 2005, agree on what happened in this café.
+
+<Try>
+Change one small thing: let coffee cost 5 on the second day. Which of the three names stay the same, and why?
+
+<Answer>
+Only the **first**, `04e0365`. The second has another folder, so it gets another name. The third has the same soup as before, but its parent is called something else now, and that’s part of its content. This is why nobody can quietly change an old commit.
+</Answer>
+</Try>
+
+## Looking back
+
+Reading is the same thing backwards. `log` follows the parents until there isn’t one, and `folder` turns the list back into files:
+
+```python file=look.py after=history.py mark=9,12
+def parts(name):
+    head, message = store[name][1].decode().split("\n\n", 1)
+    return dict(row.split(" ", 1) for row in head.split("\n")), message
+
+def log(name):
+    while name:
+        about, message = parts(name)
+        print(name[:7], message.strip())
+        name = about.get("parent")
+
+def folder(name):
+    rows, files = store[parts(name)[0]["tree"]][1], {}
+    while rows:
+        head, rest = rows.split(b"\0", 1)
+        blob, rows = rest[:20].hex(), rest[20:]
+        files[head.split()[1].decode()] = store[blob][1].decode()
+    return files
+
+log(branches["main"])
+first = parts(parts(branches["main"])[0]["parent"])[0]["parent"]
+print(folder(first)["menu.txt"])
+```
+
+```output
+0a2f8b3 Soup for the cold days
+59048ce Coffee costs 4 now
+04e0365 The menu and the opening hours
+coffee 3
+tea 2
+cake 4
+```
+
+The last three lines are the menu of 1 December. We went back from the newest commit to its parent and from there to the first one, and read the folder there. `git switch` does that as well, and then writes the files to your disk.
+
+<Try>
+How would you add a branch called `winter` that starts at the second commit? You need one line. And what do you have to copy for it?
+
+<Answer>
+`branches["winter"] = parts(branches["main"])[0]["parent"]`. Nothing has to be copied. The branch is one more name in a dictionary, and everything it leads to is in the store already.
+</Answer>
+</Try>
+
+## The real one opens it
+
+So far it’s all in memory. The real Git keeps its store in the folder `.git/objects`, packed with zlib, with the first two letters of the name as a folder. That’s quickly done:
+
+```python file=write.py after=history.py mark=5,8
+import pathlib, zlib
+
+git = pathlib.Path("tiny/.git")
+for name, (kind, data) in store.items():
+    place = git / "objects" / name[:2] / name[2:]
+    place.parent.mkdir(parents=True, exist_ok=True)
+    whole = f"{kind} {len(data)}\0".encode() + data
+    place.write_bytes(zlib.compress(whole))
+
+(git / "refs/heads").mkdir(parents=True, exist_ok=True)
+(git / "refs/heads/main").write_text(branches["main"] + "\n")
+print(len(store), "things written")
+```
+
+```output
+10 things written
+```
+
+This one is for your own computer. Put it at the end of your file. Make an empty repository, run your program, and then ask the real Git what it finds there:
+
+```console
+$ git init -b main tiny
+$ python3 tinygit.py
+$ git -C tiny log --oneline
+```
+
+```output
+0a2f8b3 Soup for the cold days
+59048ce Coffee costs 4 now
+04e0365 The menu and the opening hours
+```
+
+It reads your commits as if it had made them itself. `git -C tiny fsck` checks every single <Term id="git-object">object</Term> and has nothing to complain about.
+
+What’s missing is a lot of hard work: folders inside folders, packing the store so that a million commits fit into it, talking to a server, putting lines of text together. But the idea is all there. Every command in this course does something with these three things:
+
+<Drawing name="map" />
+
+If Git ever gives you an answer that you don’t understand, ask yourself which of these is meant: a file, a folder, a commit, or only a name. Usually it’s only a name.

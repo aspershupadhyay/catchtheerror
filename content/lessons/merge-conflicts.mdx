@@ -1,0 +1,153 @@
+export const meta = {
+  slug: "merge-conflicts",
+  title: "Merge conflicts",
+  line: "Both sides have changed the same line. Git stops and asks you which one it should be.",
+  picture: "Cake used to cost 5. Ana made it 6, Ben made it 4. Git can’t know who’s right, and puts a question mark there.",
+  words: ["merge-conflict", "merge", "three-way-merge", "conflict-marker"],
+  seo: "How to resolve a Git merge conflict, calmly",
+  description: "What Git compares when it merges, why it sometimes stops, and what the arrows in your file mean. Write the three-way merge in Python and solve a conflict.",
+  question: "What is a merge conflict, and how do I resolve it?",
+  answer:
+    "A merge conflict means that two branches changed the same place in different ways, and Git won’t guess. It writes both versions into the file between markers. You edit the file until it says what it should, delete the markers, then use git add and git commit. git merge --abort takes you back to where you were.",
+  learn: [
+    "say why Git stopped, and what it’s asking",
+    "solve a conflict without losing somebody’s change",
+    "spot the kind of conflict that Git doesn’t notice",
+  ],
+  template: "case",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "decay", tone: "rose", title: "4, or 6?", kicker: "a question, not an error" },
+};
+
+A **<Term id="merge-conflict">merge conflict</Term>** happens when two branches have changed the same place in different ways. Git puts everything else together, stops there, and asks you.
+
+It looks like an error, in capital letters and with arrows all over your file. But nothing is broken and nothing is lost. Git has come to a question that only a person can answer, and it’s waiting.
+
+## Why Git usually knows
+
+Ana has made coffee dearer, 5, and cake too, 6. Ben has made the cake **cheaper** on his branch `spring`, 4, because more people will buy it then. And he’s added milkshakes. Now the two should be <Term id="merge">merged</Term>.
+
+Put only those two menus next to each other. Coffee is 5 on one and 4 on the other. Who’s right? You can’t tell, and neither could Git. So it fetches a third one: the last version that both of them had in common.
+
+<Drawing name="table" />
+
+Now it’s easy. Coffee used to be 4, so Ana is the one who changed it, and it’ll be 5. The milkshake wasn’t there before, so Ben has added it. This is called a <Term id="three-way-merge">three-way merge</Term>, and it’s the reason why Git gets most things right without asking.
+
+Only with the cake have **both** moved away from the 5.
+
+## Your own merge
+
+The rule is short enough to write down:
+
+```python file=merge3.py mark=9-16
+base = {"coffee": 4, "cake": 5, "soup": 5}
+ana  = {"coffee": 5, "cake": 6, "soup": 5}
+ben  = {"coffee": 4, "cake": 4, "soup": 5, "milkshake": 5}
+
+def merge(base, ours, theirs):
+    for thing in dict.fromkeys([*base, *ours, *theirs]):
+        b, o, t = base.get(thing), ours.get(thing), theirs.get(thing)
+        if o == t:
+            print(thing, o)
+        elif o == b:
+            print(thing, t, "  only they changed it")
+        elif t == b:
+            print(thing, o, "  only we changed it")
+        else:
+            print(thing, "??", f"  {b} became {o} here and {t} there")
+
+merge(base, ana, ben)
+```
+
+```output
+coffee 5   only we changed it
+cake ??   5 became 6 here and 4 there
+soup 5
+milkshake 5   only they changed it
+```
+
+`b` is the version before, `o` is ours and `t` is theirs. The real Git does this with lines of text instead of a dictionary, and it has to find out first which lines belong together. The four cases are the same.
+
+<Try>
+Change Ben’s cake to 6 and run it. Is there still a conflict? Work out first which of the four cases it is.
+
+<Answer>
+No. Both have changed the 5, but to the **same** thing, so the very first case applies: ours and theirs are equal. Git only asks when there’s something to decide.
+</Answer>
+</Try>
+
+## When it stops
+
+Now the same with Git:
+
+```console
+$ git merge spring
+```
+
+```output
+Auto-merging menu.txt
+CONFLICT (content): Merge conflict in menu.txt
+Automatic merge failed; fix conflicts and then commit the result.
+```
+
+Before you do anything else, you should know the way out. `git merge --abort` puts everything back to how it was before you started. You can try as often as you like.
+
+Then open the file. Coffee is at 5 and the milkshake is there. In one place Git has written its question into the file, with <Term id="conflict-marker">conflict markers</Term> round it:
+
+<Drawing name="marks" />
+
+The part in the middle, what it was **before**, isn’t shown unless you ask for it. Turn it on once and for all. Without it you see two answers, and don’t know what the question was.
+
+```console
+$ git config --global merge.conflictStyle zdiff3
+```
+
+<Try>
+In the middle it says `cake 5`, above it `cake 6`, and below it there’s **nothing**, just the row of arrows. What has the other person done?
+
+<Answer>
+Taken the cake off the menu. One of them made it dearer and the other one removed it. That’s a question for both of them, and not for whoever happens to be doing the merge.
+</Answer>
+</Try>
+
+## Answering
+
+The file is an ordinary text file. Write what should be there and delete the three rows of markers. It doesn’t have to be one of the two. Ana asks Ben, and they agree that the cake stays at 5.
+
+```console
+$ git add menu.txt
+$ git commit -m "Merge spring: cake stays at 5, we asked both"
+```
+
+`git add` means here: I’ve dealt with this one. And the sentence says why it’s neither 4 nor 6, so that nobody has to wonder about it in a year.
+
+Most editors have buttons such as *Accept current* and *Accept incoming* for this. They’re convenient, and they tempt you to press one quickly so that it’s over. Then somebody’s work is gone, and nobody has decided that it should be.
+
+<Try>
+During a rebase you get a conflict, and you’re on your own branch. The part marked `HEAD` is **not** your change but the one from `main`. Why is it the other way round?
+
+<Answer>
+A [rebase](/learn/git/merge-or-rebase) first goes to where `main` is and then makes your commits again there, one by one. So “where you are” is `main`, and what’s coming in is your own old commit. That’s why it’s safer to read the **names** next to the markers than to rely on above and below.
+</Answer>
+</Try>
+
+## The one it doesn’t see
+
+Git compares lines. It doesn’t know what they mean. In another week this happens with the program for the bills:
+
+<Drawing name="unseen" />
+
+We tried it. Git says “Merge made”, with no question at all, because the two worked in different places. And then:
+
+```output
+NameError: name 'each' is not defined
+```
+
+So a merge without a conflict isn’t yet a merge that works. Run the tests afterwards, even if everything went smoothly. Especially then.
+
+What helps against conflicts of both kinds is dull: small branches, brought together often. If two people have been apart for a day, there’s hardly anything to quarrel about. After a month there is.
+
+Everything so far has been about moving forwards. Now for the opposite: something has gone wrong, and you want it undone.

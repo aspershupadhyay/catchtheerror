@@ -1,0 +1,119 @@
+export const meta = {
+  slug: "reflog",
+  title: "The reflog",
+  line: "Git’s diary of everywhere you’ve been. It’s how you get lost commits back.",
+  picture: "Main has been moved back by three commits. The three are still there, and the diary knows the name of the last one.",
+  words: ["reflog", "reset", "garbage-collection"],
+  seo: "git reflog: get back a lost commit or a deleted branch",
+  description: "You’ve typed git reset --hard, or deleted a branch, and work is gone. The reflog brings it back in two commands. And what Git really can’t bring back.",
+  question: "How do I recover a commit after git reset --hard?",
+  answer:
+    "Type git reflog. It lists every place your branch and you have been, newest first. Find the line from before the reset, such as HEAD@{1}, and type git reset --hard HEAD@{1}. It works for commits only: changes that were never added or committed can’t be brought back.",
+  learn: [
+    "get back commits after a reset or a deleted branch",
+    "say what can be brought back and what can’t",
+    "stay calm, because you know where to look",
+  ],
+  template: "case",
+  minutes: 5,
+  level: "Intermediate",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "rings", tone: "lilac", title: "Still here", kicker: "what Git writes in its diary" },
+};
+
+The **<Term id="reflog">reflog</Term>** is a diary that Git keeps on your computer. Every time you move, whether by a commit, a switch, a merge or a reset, it writes down where you were and why.
+
+Hardly anybody looks at it until the day when work has disappeared. On that day it’s the most valuable thing in Git, and then it’s good if you’ve seen it once before.
+
+## Three commits gone
+
+Ana has made three commits in one morning: cocoa, waffles, and new opening hours. She’d like to take back the last one. And she types a 3 where there should’ve been a 1:
+
+```console
+$ git reset --hard HEAD~3
+$ git log --oneline -2
+```
+
+```output
+8b14bd8 Open until 7 in December
+e256ecb Juice, from the market
+```
+
+Cocoa, waffles and hours are gone. They’re not in the folder, and not in `git log` either. She closes her eyes for a moment.
+
+## What has really happened
+
+Think of what a [branch](/learn/git/branches) is: a name that points at a commit. And what does a <Term id="reset">reset</Term> do? It points the name somewhere else. That’s all. Nobody has deleted anything.
+
+`git log` begins where you are and goes backwards from there. The three commits come **after** that place, so it doesn’t get to them. They’re still lying in the same folder, and only the signpost has been taken away.
+
+So what she needs isn’t a rescue but a name.
+
+<Try>
+Before you read on: where on her screen could Ana still find the name of the last commit, if she hasn’t cleared the terminal?
+
+<Answer>
+Further up. When she made the commit, Git answered with something like `[main ca9fb28] Open until 9`. With that name she could go back at once. The diary is for all the times when you can’t scroll up any more.
+</Answer>
+</Try>
+
+## The diary
+
+```console
+$ git reflog
+```
+
+<Drawing name="diary" />
+
+`HEAD@{0}` is where she’s now, and `HEAD@{1}` is where she was just before. That’s the last commit of the morning, with its name in front. She goes back there:
+
+```console
+$ git reset --hard HEAD@{1}
+```
+
+```output
+HEAD is now at ca9fb28 Open until 9
+```
+
+Everything’s back, all three of them. It takes two commands. And the same command that did the damage has repaired it, because it only ever points at something.
+
+If you aren’t sure which line is the right one, have a look first: `git show HEAD@{1}`. Or put a branch there, `git branch rescue HEAD@{1}`, and nothing can go wrong any more.
+
+<Try>
+You’ve deleted the branch `winter` with a capital D, and now you need it after all. In `git reflog` it says `ba7d8ac HEAD@{1}: commit: Hot apple juice`. What do you type?
+
+<Answer>
+`git branch winter ba7d8ac`. A branch is only a name for a commit, so you give the name again. `HEAD@{1}` instead of the number works too, as long as you don’t move in the meantime, because then everything slides down by one.
+</Answer>
+</Try>
+
+## What it can’t bring back
+
+The diary only knows commits. Before the reset, Ana had also written pancakes in the menu, and hadn’t saved that anywhere in Git. We tried what’s left of it:
+
+<Drawing name="can" />
+
+In the middle there’s a small surprise. As soon as you type `git add`, Git puts a copy of the file away. If you then clear everything with `--hard`, the copy is left lying about without a name, and `git fsck --lost-found` finds it. It’s laborious, but the pancakes were there.
+
+For the last line there’s nothing. So the best insurance is a dull one: **make a commit before you try something risky.** Even if it’s only called “wip”, for work in progress. You can always tidy it up later.
+
+## How long you’ve got
+
+Commits that nothing leads to don’t stay for ever. Now and then Git tidies up, which is called <Term id="garbage-collection">garbage collection</Term>:
+
+<Drawing name="time" />
+
+Unless you’ve changed the settings, that’s 30 days for commits that are no longer part of any branch, and 90 for the rest of the diary. It’s long enough to notice, and too short for a museum.
+
+And the diary is **yours alone**. It isn’t pushed. If you clone the project afresh, it has one line in it. So if something’s missing, look on the computer where it was made, and don’t delete that folder in your despair.
+
+<Try>
+A colleague says: “I pushed with `--force` yesterday, and Zoë’s two commits have disappeared from the server.” On which computers would you look, and for what?
+
+<Answer>
+On Zoë’s first. Her own branch and her diary still have the commits. If she’s not there, on the computer of anybody who pulled before the push: in `git reflog show origin/main` there’s the place where the server’s branch was before. Then push that commit again, and leave out the force.
+</Answer>
+</Try>
+
+Now you know that nearly everything can be undone. That makes the next thing a lot less frightening: changing your own history on purpose, before anybody else gets to see it.

@@ -1,0 +1,165 @@
+export const meta = {
+  slug: "commits",
+  title: "Commits",
+  line: "A saved version of a whole folder, with a name, a date and a sentence saying why.",
+  picture: "Three commits in a row. Each one has the whole folder in it, and the file with the opening hours is the same one all three times.",
+  words: ["commit", "git", "repository", "hash"],
+  seo: "What is a Git commit? Snapshots, hashes and parents",
+  description: "A Git commit saves the whole folder, not the changes. See what’s inside one, work out its name in Python, and go back to an old version without fear.",
+  question: "What does Git save when you commit?",
+  answer:
+    "A commit is a picture of your whole folder at one moment, together with who made it, when, why, and which commit came before it. Files that haven’t changed aren’t stored again. The name of a commit is worked out from everything in it, so nothing in it can be changed without the name changing too.",
+  learn: [
+    "save a version of a folder, and look at it again later",
+    "say what’s inside a commit",
+    "write a message that helps you in a year",
+  ],
+  template: "idea",
+  minutes: 6,
+  level: "Starter",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "pieces", tone: "butter", title: "Saved", kicker: "three versions of one menu" },
+};
+
+A **<Term id="commit">commit</Term>** is a saved version of a whole folder. It has a name of its own, a date, and a sentence saying why it’s there.
+
+It’s the one thing that <Term id="git">Git</Term> is made of. Every command in this course makes commits, compares them, moves between them or sends them somewhere. Once you can picture what’s inside one, you can work out what a command will do before you press Enter.
+
+## A folder full of copies
+
+Ana runs a small café. The menu is a text file, and prices change. Before she touches it, she makes a copy, just in case. After half a year it looks like this:
+
+<Drawing name="copies" />
+
+You can’t tell from the names which one is right, what’s different in them, or why somebody made a new one. And next to the menu there’s a file with the opening hours. Which version of that belongs to “menu new 2”?
+
+Git does the same thing that Ana does, and does it properly. It keeps old versions somewhere else, so that there’s only ever **one** `menu.txt` in the folder. Each version is of the whole folder. And each has a sentence with it.
+
+## The first three
+
+`git init` turns a folder into a <Term id="repository">repository</Term>, which means that its history is kept from now on. Then she saves the first version. (The `add` in the middle has the next lesson to itself.)
+
+```console
+$ git init
+$ git add .
+$ git commit -m "The menu and the opening hours"
+```
+
+```output
+[main (root-commit) 04e0365] The menu and the opening hours
+ 2 files changed, 4 insertions(+)
+```
+
+The next day coffee gets dearer, and the day after there’s soup. Each time she changes the file and makes a commit. `git log` shows them, the newest on top:
+
+```console
+$ git log --oneline
+```
+
+```output
+0a2f8b3 Soup for the cold days
+59048ce Coffee costs 4 now
+04e0365 The menu and the opening hours
+```
+
+## The whole folder, every time
+
+Here’s where many people have the wrong picture. They think that a commit holds the **change**: “coffee, from 3 to 4”. It doesn’t. It holds the whole folder, as it was at that moment. If you want to see a change, Git takes two commits and compares them for you.
+
+Doesn’t that fill up the disk? Look at the short names that Git has given to the two files in each commit:
+
+<Drawing name="share" />
+
+The opening hours never changed. So all three commits point to **the same** stored file, and it’s there once. What’s new gets stored, and everything else is a pointer to what’s there already.
+
+<Try>
+A project has 1,000 files. You change 2 of them and make a commit. How many files are in the new commit, and how many did Git have to store?
+
+<Answer words>
+All **1,000** are in it, because a commit is the whole folder. But only **2** had to be stored. The other 998 are pointers to files that Git had already.
+</Answer>
+</Try>
+
+## A name worked out from what’s inside
+
+Where does a name like `1fa1f33` come from? Nobody chose it, and it isn’t a running number. It’s a <Term id="hash">hash</Term>: Git puts the whole content of the file through a calculation, and out come 40 characters. We mostly write the first seven. (The next big version of Git, 3.0, is planned to use a newer calculation for new projects, with 64.) You can do it yourself.
+
+```python file=name.py mark=5-7
+import hashlib
+
+def git_name(text):
+    """the name that Git gives to a file with this text in it"""
+    data = text.encode()
+    head = f"blob {len(data)}\0".encode()
+    return hashlib.sha1(head + data).hexdigest()
+
+print(git_name("coffee 3\ntea 2\ncake 4\n"))
+print(git_name("coffee 4\ntea 2\ncake 4\n"))
+print(git_name("coffee 3\ntea 2\ncake 4\n"))
+```
+
+```output
+1fa1f33692070794003c92128a57f62a0967ab9e
+98893d919d81649fb27b4b24b26b6bb7c45c96d1
+1fa1f33692070794003c92128a57f62a0967ab9e
+```
+
+The first and the third line are the same, because the text is the same. In the second, one character is different, and its name has nothing in common with the others. This is how Git notices what’s changed, without comparing anything letter by letter: it only has to look at the names.
+
+Compare them with the picture above. Those are the names that real Git gave to Ana’s menu.
+
+<Try>
+Which name does Git give to an empty file? Change the last line to `git_name("")` and run it. Then think about it: how many people on earth have a file with that name in their history?
+
+<Answer>
+`e69de29b…`, and it’s the same for everybody who has ever saved an empty file. A name depends on the content and on nothing else, not on the computer, the person or the day. So two people’s copies of a project can be compared by their names alone.
+</Answer>
+</Try>
+
+## Four lines
+
+A commit gets its name in the same way, and this is what goes into it. `git cat-file -p HEAD` shows it to you, and `HEAD` is Git’s word for the commit that you’re on.
+
+<Drawing name="inside" />
+
+The **parent** is what makes a history out of single versions. Every commit knows the one before it, and that one knows the one before that. (The arrows in our pictures point backwards for that reason.)
+
+The parent’s name is part of what the new name is worked out from. So if somebody changed one letter in an old commit, its name would change, and then the names of all the ones after it. You can’t quietly alter something in the middle. Everybody would see it.
+
+<Try>
+Two people make a commit with exactly the same files and the same message, on the same parent, but one a minute after the other. Do the commits have the same name?
+
+<Answer>
+No. The date is one of the lines, and it’s different, so the name is different as well. The files inside do have the same names, since a file’s name only depends on what’s in it.
+</Answer>
+</Try>
+
+## Going back to have a look
+
+What did the menu look like on the first day? With the name of a commit you can go there:
+
+```console
+$ git switch --detach 04e0365
+$ cat menu.txt
+```
+
+```output
+coffee 3
+tea 2
+cake 4
+```
+
+<Drawing name="head" />
+
+The folder looks as it did then. Nothing is lost: the other commits are where they were, and `git switch main` takes you back to the newest. It’s like leafing through an album. You don’t tear out a page by looking at another one.
+
+## A sentence for later
+
+Git knows what changed, down to the letter. What it can’t know is **why**. That’s what your sentence is for, and the person who’ll need it is usually you, a year from now.
+
+<Drawing name="why" />
+
+A test that works: read the sentence without looking at the files. If you know what the café did that day, it’s a good one. And if you need an “and” in the middle, it was probably two commits.
+
+Which brings us back to `git add`. Why does Git want to be told twice, once to add and once to commit?
