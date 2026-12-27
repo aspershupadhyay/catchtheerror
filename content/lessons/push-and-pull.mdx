@@ -1,0 +1,137 @@
+export const meta = {
+  slug: "push-and-pull",
+  title: "Push and pull",
+  line: "Sending your commits to a shared copy, and fetching the ones that others have sent.",
+  picture: "Ana’s computer on the left, Ben’s on the right, and the shared copy above them. Each has the whole history. Push goes up, pull comes down.",
+  words: ["origin", "clone", "commit", "fetch"],
+  seo: "git push, pull and fetch explained: what is origin?",
+  description: "Every copy of a Git project has the whole history. What origin is, what push and pull move, and what to do when a push is rejected.",
+  question: "What’s the difference between git fetch and git pull?",
+  answer:
+    "git fetch gets the new commits from the shared copy and leaves your files alone, so you can look at them first. git pull does the same and then brings them into your branch at once. git push goes the other way and is refused if the shared copy has commits that you don’t have yet.",
+  learn: [
+    "say what origin and origin/main are",
+    "tell what has arrived before you bring it in",
+    "get past a rejected push without losing anybody’s work",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "exchange", tone: "sky", title: "Up, and down", kicker: "three copies of one café" },
+};
+
+**Pushing** sends your commits to a copy of the project that everybody can reach. **Pulling** gets the ones that other people have sent there, and brings them into your own.
+
+Most trouble in teams that use Git comes from one misunderstanding: people think that they’re all working in the same folder. They aren’t. Each has a full copy, and nothing moves until somebody types a command.
+
+## A copy with a memory
+
+Ana puts the café’s project on a server. That can be a service such as GitHub or GitLab, or a computer of your own. She tells Git the address and sends everything there:
+
+```console
+$ git remote add origin https://example.com/cafe.git
+$ git push -u origin main
+```
+
+<Term id="origin">origin</Term> is only a **short name** for the long address. Git has picked it out of habit, and any other would do. The `-u` makes Git remember that `main` here belongs to `main` over there, so next time `git push` is enough.
+
+Now Ben gets himself a copy with `git clone`. A <Term id="clone">clone</Term> isn’t just the files as they are today:
+
+<Drawing name="whole" />
+
+It’s the **whole history**. Ben can look things up, make commits and switch branches on a train without a connection. And if the server burns down, any of the copies can bring it back.
+
+## Up to date, it says
+
+Ben puts lemonade on the menu, makes a <Term id="commit">commit</Term>, and pushes. Half an hour later, Ana asks Git how things are:
+
+```console
+$ git status
+```
+
+```output
+On branch main
+Your branch is up to date with 'origin/main'.
+```
+
+But it isn’t. Ben’s lemonade is on the server, and she doesn’t have it. Is Git lying to her?
+
+<Drawing name="note" />
+
+`origin/main` is **not** the branch on the server. It’s a note on Ana’s own computer: that’s where `main` was over there when we last talked. `git status` never asks the server. It compares two things on her own disk, and those are the same.
+
+<Try>
+You’ve been on holiday for two weeks. On the first morning you type `git status`, and it says “up to date with ‘origin/main’”. What do you know now?
+
+<Answer>
+Only that you had nothing left to pull or push **when you last asked**, and that was two weeks ago. To find out what has happened since, Git has to talk to the server first.
+</Answer>
+</Try>
+
+## Looking before you bring it in
+
+`git fetch` does the asking. It gets the new commits and moves the note. Everything else stays as it is.
+
+```console
+$ git fetch
+$ git log --oneline main..origin/main
+```
+
+```output
+03f829b Lemonade
+```
+
+Two dots between two names mean: what does the second one have that the first one doesn’t? So Ana sees what has arrived, and `git diff main origin/main` shows her every line of it. Then she types `git pull`, and the lemonade is in her folder.
+
+<Drawing name="steps" />
+
+`git pull` is a <Term id="fetch">fetch</Term> and a merge in one. Most of the time that’s what you want. The two steps on their own are for the days when you’d like to know first what’s coming.
+
+<Try>
+Ana types `git fetch` and then opens `menu.txt`. Is there lemonade on it?
+
+<Answer>
+No. The commit is on her computer now, but `main` hasn’t moved, and neither have her files. It’s there after `git pull`, or after `git merge origin/main`, which is the second half of it.
+</Answer>
+</Try>
+
+## Rejected
+
+The next day both of them are busy. Ben makes the lemonade dearer and pushes. Ana has changed the opening hours in the meantime, and she pushes as well:
+
+```output
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs
+hint: Updates were rejected because the remote contains work
+hint: that you do not have locally.
+```
+
+It looks like an accident, and it’s Git doing its job. This is how things stand:
+
+<Drawing name="apart" />
+
+If the server simply took Ana’s `main`, nothing would lead to Ben’s commit any more. So it says no. The way out is always the same: get what’s there, join it with yours, and push again.
+
+```console
+$ git pull --no-rebase
+$ git push
+```
+
+```output
+Merge made by the 'ort' strategy.
+ menu.txt | 2 +-
+```
+
+The lemonade costs 4, the café is open until 8, and there’s one new commit that has both of them before it. (`--no-rebase` says how to join them. The other way comes in two lessons, and if you say nothing, Git may stop and ask you to choose.)
+
+<Try>
+Somebody in a forum writes: “If your push is rejected, use `git push --force`.” What would have happened to Ben’s lemonade?
+
+<Answer>
+On the server, `main` would’ve been set to Ana’s commit, and “Lemonade costs 4” would’ve disappeared from it. Ben would still have it on his own computer, and it would have taken a while until somebody noticed. Never do that on a branch that others work on.
+</Answer>
+</Try>
+
+Two people can work like this for a long time. But Ana would like to see Ben’s changes **before** they’re on the menu, and not after. For that there’s a place where you can ask first.

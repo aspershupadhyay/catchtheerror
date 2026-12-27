@@ -1,0 +1,125 @@
+export const meta = {
+  slug: "undoing-changes",
+  title: "Undoing changes",
+  line: "Which command takes something back depends on how far it’s already got.",
+  picture: "A change on its way from the folder to the staging area, into a commit and to the server. At each stop there’s another way back.",
+  words: ["staging-area", "amend", "reset", "revert"],
+  seo: "Undo in Git: restore, amend, reset or revert?",
+  description: "Four ways to undo something in Git, and one question that tells you which: how far has it got? With what reset --soft, --mixed and --hard really do.",
+  question: "How do I undo the last commit in Git?",
+  answer:
+    "If you haven’t pushed it, git reset HEAD~1 takes the commit back and keeps your changes in the folder. With --hard they’re thrown away as well. If other people have it already, use git revert: it adds a new commit that does the opposite, and leaves the history as it was.",
+  learn: [
+    "choose the right way back by one question",
+    "say what the three kinds of reset leave behind",
+    "take back an old commit without touching the newer ones",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Starter",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "route", tone: "sage", title: "Back, please", kicker: "four stops, four ways back" },
+};
+
+**Undoing** something in Git has several commands, and which one you need depends on one thing only: how far the change has got.
+
+It starts in your folder, moves to the [staging area](/learn/git/staging-area), then into a [commit](/learn/git/commits), and in the end to the server. The further it’s gone, the more people have it, and the more politely you have to take it back.
+
+## Still in your folder
+
+Ana wanted to make tea dearer and has typed 30 instead of 3. She sees it straight away in `git diff`, and nothing’s saved yet. She could correct it by hand, but there’s so much changed in the file by now that she’d rather start afresh:
+
+```console
+$ git restore menu.txt
+```
+
+The file is as it was when you last added it, or else as in the last commit. If the change is in the <Term id="staging-area">staging area</Term> already, `git restore --staged menu.txt` takes it out of there first.
+
+Careful with the first of the two. It’s one of the few commands that really throw something away. What was never in a commit, Git can’t bring back.
+
+## The commit you’ve just made
+
+She adds cocoa and makes a commit, and in the message it says “Coco”. That can be put right:
+
+```console
+$ git commit --amend -m "Cocoa"
+```
+
+It’s called to <Term id="amend">amend</Term>. It works for a forgotten file too: `git add` it and then amend. Compare the two names, though:
+
+```output
+43a0a0d Coco
+0a98718 Cocoa
+```
+
+The commit hasn’t been changed. It’s been **replaced** by another one, because a commit can’t be changed. As long as you’re the only person who has it, that’s all the same.
+
+## Going back a step
+
+Next she makes a commit in which two things have ended up together, a new price for cocoa and a line in the program that shouldn’t be there. She’d like to do the whole commit again, and properly. <Term id="reset">Reset</Term> moves the branch back by one. `HEAD~1` means: one before where I am.
+
+```console
+$ git reset HEAD~1
+```
+
+What happens to her changes? There are three kinds, and the names don’t help at all:
+
+<Drawing name="resets" />
+
+Without any addition it’s `--mixed`. The changes are still in her folder, and she can add them again one by one. `--soft` leaves them in the staging area as well, which is handy if you only want to turn three commits into one.
+
+`--hard` clears everything away. It’s the right one if an attempt has failed and you want to forget it. It’s also the one that people regret.
+
+<Try>
+You’ve made three commits: “Start”, “More” and “Finished”. Nobody else has them. You’d like to have one commit out of the three, with a sensible sentence. Which reset, how far back, and what do you type after it?
+
+<Answer words>
+`git reset --soft HEAD~3`, and then `git commit -m "…"`. The three commits are gone, and everything they contained is in the staging area, ready for the new one. With `--mixed` you’d have to type `git add` first, and with `--hard` the work would be gone.
+</Answer>
+</Try>
+
+## When others have it already
+
+On 6 December, cake became 5, and Ben pulled that long ago. Now the butter is cheaper again and it should go back to 4. A reset would have to take away everything that came after it, the juice and the opening hours. And Ben’s copy would no longer fit hers.
+
+So she doesn’t take anything away. She **adds** something, a commit that does the opposite, and that’s called to <Term id="revert">revert</Term>.
+
+```console
+$ git revert 1a2ff61
+```
+
+```output
+[main 5f80507] Revert "Cake costs 5: butter is dearer"
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+<Drawing name="reverted" />
+
+Git looks at what `1a2ff61` changed, turns it round, and makes a commit of that. Everything in between stays. Ben gets it with his next pull like any other commit, and in a year you can still see what the price was and when.
+
+<Try>
+You’ve reverted a commit, and it turns out that it was right after all. How do you get it back?
+
+<Answer>
+Revert the revert. It’s a commit like any other, so `git revert 5f80507` turns it round once more. It looks a bit silly in the history, but it’s honest: that’s what happened.
+</Answer>
+</Try>
+
+## Two questions
+
+You don’t have to learn a table by heart. Two questions lead you there:
+
+<Drawing name="ask" />
+
+“Has anybody else got it?” nearly always means: has it been pushed? As long as it hasn’t, you’re tidying your own desk. After that you’re tidying everybody’s.
+
+<Try>
+A colleague has pushed a commit to `main` that breaks the program, and has gone home. Forty people get it with their next pull. What do you do?
+
+<Answer>
+`git revert` with that commit’s name, and push. The program works again within a minute, and the colleague’s work is still in the history. Tomorrow they can revert the revert and repair it. Don’t reset `main`: for that you’d have to force the push, and everybody who’s pulled already would get into trouble.
+</Answer>
+</Try>
+
+There’s still that one command that people regret. Ana has typed `git reset --hard`, with the wrong number behind it, and three commits are gone. Or are they?

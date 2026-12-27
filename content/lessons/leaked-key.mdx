@@ -1,0 +1,149 @@
+export const meta = {
+  slug: "leaked-key",
+  title: "A leaked key",
+  line: "A password has got into the history. What to do first, and why deleting it isn’t enough.",
+  picture: "Three commits. The key is in the first, was removed in the second, and is still there for anybody who looks back.",
+  words: ["secret", "commit", "revoke", "pre-commit-hook"],
+  seo: "Committed a password or API key to Git? Do this first",
+  description: "An API key got into Git and you’ve pushed it. Make it useless first, then look who used it, then clean up the history. And stop the next one before the commit.",
+  question: "I committed an API key to Git. What should I do?",
+  answer:
+    "First make the key useless: revoke it where it was issued and create a new one. Then check whether it’s been used. Only after that is it worth taking it out of the history, with git filter-repo. Deleting it in a new commit doesn’t help, since the old commit still has it.",
+  learn: [
+    "do the three things in the right order",
+    "find a secret in the history, as somebody else would",
+    "stop the next one before it’s saved",
+  ],
+  template: "case",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "exchange", tone: "rose", title: "Too late", kicker: "the key under the doormat" },
+};
+
+A **leaked key** is a <Term id="secret">secret</Term>, such as a password or an access key, that has got somewhere where others can read it. With Git it happens quickly: one careless `git add .`, one push, and it’s in the history.
+
+It happens to people with twenty years of experience. What decides how bad it gets is the next ten minutes, and what most people do first is the wrong thing.
+
+## Oops
+
+Ben’s program sends the café’s bills to the bank. To try it out, he wrote the key straight into the program, and forgot about it. An hour after the push he notices, and does what seems obvious:
+
+```console
+$ git commit -am "Oops, take the key out"
+$ git push
+```
+
+The key’s no longer in the program. He searches the whole folder, and finds nothing. Problem solved?
+
+Now be somebody who’s looking for keys. You’ve just cloned the project:
+
+```console
+$ git log -S"sk-made-up" --oneline
+```
+
+```output
+5de2e8e Oops, take the key out
+1284b65 Send bills to the bank
+```
+
+```console
+$ git show 1284b65:bank.py
+```
+
+```output
+BANK_KEY = "sk-made-up-4242"
+```
+
+There it is, two commands later. And “Oops” in the message even shows them where to look. A <Term id="commit">commit</Term> is the whole folder at one moment, and nothing you do afterwards changes that one.
+
+## The right order
+
+<Drawing name="order" />
+
+**First make it useless.** Wherever the key came from, there’s a page on which you can <Term id="revoke">revoke</Term> it. Do that before you clean anything, and before you’ve worked out how it happened. From that moment the text in the history is worth nothing. For public projects there’s no time to lose, because there are programs that do nothing all day but read new commits and look for keys.
+
+**Then look who used it.** Is there anything in the bank’s list that you didn’t do? With a cloud service: are there machines running that nobody knows?
+
+**Only then** think about the history.
+
+<Try>
+You find a password in a commit that’s three years old. Nobody has ever noticed. Is it worth doing anything about it?
+
+<Answer>
+Find out whether it still works. If it does, change it today, because the project has been copied for three years and you don’t know by whom. If it stopped working long ago, it’s only untidy, and you can leave it.
+</Answer>
+</Try>
+
+## Cleaning up
+
+There’s a tool that goes through the whole history and replaces a text everywhere. It’s called `git filter-repo`. It’s used on a fresh clone, and it makes every commit from that place on again. (The list of what to replace stays outside the folder, because the key’s in it.)
+
+```console
+$ echo 'sk-made-up-4242==>REMOVED' > ../replace.txt
+$ git filter-repo --replace-text ../replace.txt
+$ git show HEAD~2:bank.py
+```
+
+```output
+BANK_KEY = "REMOVED"
+```
+
+The search finds nothing now. But all the commits since then have new names, so everybody has to clone the project afresh. If one person goes on with an old copy and pushes, the key’s back.
+
+<Drawing name="copies" />
+
+And some copies you can’t reach at all. Services keep old commits for a while under their old names, and strangers don’t give anything back. That’s why this is step three. It’s for tidiness, and the safety came from step one.
+
+<Try>
+A colleague suggests: “We’ll make the project private, then the key is safe again.” What do you say?
+
+<Answer>
+That it helps against the next stranger, but not against those who’ve got a copy already. Nobody can tell you who that is. The key has to go either way. Making it private doesn’t replace a single one of the three steps.
+</Answer>
+</Try>
+
+## Before it happens
+
+A key shouldn’t get near the program in the first place. It belongs in a file that’s listed in [.gitignore](/learn/git/gitignore), and the program reads it from there. For the day when somebody forgets, there’s a <Term id="pre-commit-hook">pre-commit hook</Term>: a small program that Git starts before each commit, and that can say no.
+
+<Drawing name="gate" />
+
+What would such a program look for? Here’s a tiny one. Try to get a secret past it.
+
+```python file=scan.py mark=3-4
+import re
+
+looks_secret = re.compile(
+    r"(KEY|TOKEN|PASSWORD|SECRET)\w*\s*=\s*['\"][^'\"]{8,}['\"]")
+
+new_lines = '''
+prices = {"coffee": 4, "tea": 3}
+BANK_KEY = "sk-made-up-4242"
+BANK_KEY = os.environ["BANK_KEY"]
+print("the password is on the fridge")
+'''
+
+for line in new_lines.strip().splitlines():
+    print("STOP" if looks_secret.search(line) else " ok ", line)
+```
+
+```output
+ ok  prices = {"coffee": 4, "tea": 3}
+STOP BANK_KEY = "sk-made-up-4242"
+ ok  BANK_KEY = os.environ["BANK_KEY"]
+ ok  print("the password is on the fridge")
+```
+
+It looks for a telling name, an equals sign, and a text in quotes with at least eight characters. The third line passes, because there’s no secret in it, only the place where it can be found.
+
+<Try>
+Change the second line of `new_lines` so that a real key gets through. How many ways do you find?
+
+<Answer>
+Plenty. Call it `bank = "sk-made-up-4242"`, and the name isn’t telling any more. Write it in small letters, or without quotes, as in a settings file. Real tools such as gitleaks know the patterns of hundreds of services and also look for texts that seem too random. They miss some too. It’s a net and not a wall.
+</Answer>
+</Try>
+
+Many services have such a net of their own and refuse a push with a known kind of key in it. If that ever happens to you, don’t press “push anyway”. It’s just saved you a day.

@@ -1,0 +1,154 @@
+export const meta = {
+  slug: "bisect",
+  title: "Bisect",
+  line: "Finding the one commit that broke something, by halving the history again and again.",
+  picture: "A long row of commits, green on the left, red on the right. Each test in the middle throws away half of what’s left.",
+  words: ["commit", "regression", "binary-search", "exit-code"],
+  seo: "git bisect: find the commit that broke it, in 10 steps",
+  description: "Something worked in January and is broken now, with 1,000 commits in between. Git finds the guilty one in 10 tests and 0.3 seconds, all by itself.",
+  question: "What does git bisect do?",
+  answer:
+    "You tell Git one commit where everything worked and one where it’s broken. It takes you to the middle, you test, and say good or bad. Each answer halves what’s left, so 1,000 commits take about 10 tests. With git bisect run and a small test program, it does all of that without you.",
+  learn: [
+    "work out how many tests a search will take",
+    "let Git find a bad commit with a test you’ve written",
+    "say what makes a history easy to search",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "decay", tone: "sage", title: "Hot or cold", kicker: "1,000 commits, 10 questions" },
+};
+
+**Bisect** is a Git command that looks for the <Term id="commit">commit</Term> in which something broke. You say where it still worked and where it doesn’t any more, and it halves the stretch in between until one is left.
+
+A thing that used to work and doesn’t now is called a <Term id="regression">regression</Term>. Looking for it by reading can take a day. This takes minutes, and you don’t have to understand the program at all.
+
+## Four friends and a bill of 10
+
+The café has been running for a year. A group shares a bill of 10 between four people. The program says 2 each. That used to be 2.5, Ana is sure of it: in January, everything was right.
+
+Since then there’ve been 1,000 commits. Most only changed a price. In one of them, somebody touched the wrong line. Which one?
+
+## Guess the number
+
+You know this from a children’s game. I’m thinking of a number between 1 and 1,000, and you may ask. Whoever starts with “Is it 1? Is it 2?” will be there all evening. Whoever asks “Is it more than 500?” is rid of half of them with one question.
+
+This is called <Term id="binary-search">binary search</Term>, and it works here because the history is in order: up to a certain commit everything is good, and after it everything is bad.
+
+```python file=halves.py mark=8-13
+broke_at = 618              # nobody knows this yet
+
+def works(commit):
+    return commit < broke_at
+
+good, bad, tests = 1, 1000, 0
+while bad - good > 1:
+    middle = (good + bad) // 2
+    tests += 1
+    if works(middle):
+        good = middle
+    else:
+        bad = middle
+    print(f"test {tests}: commit {middle}, {bad - good - 1} left")
+print("the first bad one is", bad)
+```
+
+```output
+test 1: commit 500, 499 left
+test 2: commit 750, 249 left
+test 3: commit 625, 124 left
+test 4: commit 562, 62 left
+test 5: commit 593, 31 left
+test 6: commit 609, 15 left
+test 7: commit 617, 7 left
+test 8: commit 621, 3 left
+test 9: commit 619, 1 left
+test 10: commit 618, 0 left
+the first bad one is 618
+```
+
+<Try>
+Change `broke_at` to any other number from 2 to 1,000, and run it a few times. How often is it many more than 10 tests?
+
+<Answer>
+Never. You get 9 or **10**, whichever number you choose. The number of tests depends on how long the stretch is, and not on where the bad one is hiding.
+</Answer>
+</Try>
+
+<Drawing name="left" />
+
+## By hand
+
+With Git it goes like this. You tell it a bad one and a good one:
+
+```console
+$ git bisect start
+$ git bisect bad
+$ git bisect good 9b5b78a
+```
+
+```output
+Bisecting: 499 revisions left to test after this (roughly 9 steps)
+[68671431c11e168e25f56d6f5d0a55d5354c709e] Soup costs 7
+```
+
+Git has put the folder back to how it was in the middle of the year. You try whether the bill is right, and type `git bisect good` or `git bisect bad`. It goes to the next middle, and so on. If a version doesn’t start at all, `git bisect skip` takes one next to it. And at the end, `git bisect reset` brings you back to where you were.
+
+## By itself
+
+Ten times is bearable. But if you can write down what “right” means, you don’t even have to do that:
+
+```python file=check.py run=no
+from bill import each
+assert each(10, 4) == 2.5
+```
+
+If the line isn’t true, the program stops with an error. Every program leaves a number behind when it ends, its <Term id="exit-code">exit code</Term>: 0 if all went well, and something else if it didn’t. That’s all Git needs.
+
+<Drawing name="run" />
+
+```console
+$ git bisect run python3 check.py
+```
+
+```output
+d1e09e4e7a766dffa9ab55c67b3e2cba3bc5bfc9 is the first 'bad' commit
+Author: Ana <ana@example.com>
+Date:   Tue Aug 3 23:00:00 2027 +0000
+
+    Tidy up
+
+ bill.py  | 2 +-
+ menu.txt | 2 +-
+```
+
+We built this history with 1,000 commits and let it run: 10 tests in 0.3 seconds. The message says “Tidy up”, so nobody would ever have looked there. In the change itself there’s one `/` too many: `total // people`, which cuts off what comes after the point.
+
+<Try>
+What must you watch out for so that `check.py` itself is there in all the old versions? It was only written today.
+
+<Answer>
+Don’t make a commit of it. As long as Git doesn’t know the file, it stays in the folder when Git moves back and forth. If you did make a commit, it would be missing in all the older versions, every test would fail, and Git would find a “bad” commit far too early.
+</Answer>
+</Try>
+
+## When it works well
+
+<Drawing name="more" />
+
+So the length of the history hardly matters. What matters is that **each commit works by itself**. If every third one doesn’t start, you’re busy skipping. And a small commit is an answer, whereas one with 2,000 lines only tells you that it’s in there somewhere.
+
+It also works for things that aren’t errors. Since when does the page take three seconds to load? Since when does the model answer in English? Whatever a small program can decide, you can look for.
+
+<Try>
+You’ve got 1,000 commits, and each test takes 6 minutes because the program has to be built first. How long does the search take, and how long would it take one after the other?
+
+<Answer words>
+About **1 hour**: 10 tests of 6 minutes, and you can go for lunch while they run. One after the other it could be 6,000 minutes, which is more than 4 days without a break.
+</Answer>
+</Try>
+
+You now know how to find out who broke what, and when. More and more often, the answer to “who” is a program that writes programs. It’s quick, it’s polite, and somebody has to read what it’s done.

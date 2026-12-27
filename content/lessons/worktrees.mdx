@@ -1,0 +1,129 @@
+export const meta = {
+  slug: "worktrees",
+  title: "Worktrees",
+  line: "A second folder for the same project, so that two jobs can run side by side.",
+  picture: "One history in the middle. Two folders hang on it, each on a branch of its own: one for the bill, one for the soup.",
+  words: ["worktree", "branch", "coding-agent", "working-tree"],
+  seo: "git worktree: work on two branches at the same time",
+  description: "Two jobs in one folder get in each other’s way, above all when AI agents do them. How git worktree gives each its own folder with one shared history.",
+  question: "What is a Git worktree?",
+  answer:
+    "A worktree is another folder that belongs to the same project. It has its own branch and its own files, but shares the history with the first one, so it’s made in a moment and takes little space. git worktree add ../soup -b soup makes one, and git worktree remove takes it away again.",
+  learn: [
+    "give two jobs a folder each",
+    "say what the two folders share and what they don’t",
+    "clear up afterwards without losing work",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "branch", tone: "sky", title: "Two desks", kicker: "one history, two folders" },
+};
+
+A **<Term id="worktree">worktree</Term>** is a second folder for a project that you already have. It’s on another <Term id="branch">branch</Term>, has files of its own, and shares the history with the first.
+
+For a long time hardly anybody needed that. One person, one job, one folder. Then came programs that write code by themselves, and suddenly two or three people’s worth of work is going on at one desk.
+
+## One folder, two jobs
+
+Ana is in the middle of something. She’s changing how the café’s bill is worked out, and half a function is in `bill.py`. Meanwhile she’s asked a <Term id="coding-agent">coding agent</Term>, an AI that edits files and runs commands, to put a soup of the day on the menu. Both work in the same folder. We tried what happens then:
+
+<Drawing name="mess" />
+
+The agent did everything right by the book. It switched to its own branch, did its job, and saved what had been changed. But the <Term id="working-tree">working tree</Term>, which is the files as they lie in the folder, exists **only once**. When you switch branches, changes that aren’t saved come along. So the commit called “Soup of the day” also contains Ana’s unfinished work. And on her own branch, it’s gone.
+
+No command failed, and nobody got a warning. When the soup is merged into `main`, the program for the bills stops working for everybody.
+
+<Try>
+Suppose the agent had been more careful and only typed `git add menu.txt`. What would still be wrong for Ana?
+
+<Answer>
+She’d be on another branch without having done anything. Her half function is still there, but her next commit would land on `soup`. And if she runs the program to try something, she’s trying it with the agent’s half-finished menu.
+</Answer>
+</Try>
+
+## A desk of its own
+
+```console
+$ git worktree add ../cafe-soup -b soup
+```
+
+```output
+Preparing worktree (new branch 'soup')
+HEAD is now at a1fc09e Leave out secrets
+```
+
+Next to the folder `cafe` there’s now a folder `cafe-soup`, with all the files in it, on a new branch called `soup`. The agent is sent there. Ana stays where she is, and there’s nothing more to it.
+
+When the agent makes a commit, Ana sees it at once, without a push or a pull:
+
+```console
+$ git log --oneline -2 soup
+```
+
+```output
+069161d Soup of the day
+a1fc09e Leave out secrets
+```
+
+If you look into the new folder, you’ll find out why. There’s no history in there, just a small file `.git` with one line that says where the real one is.
+
+## What they share
+
+Couldn’t she simply have cloned the project a second time? She could. But then there’d be two histories, and she’d have to push and pull between them. It also takes more space. We measured it on a project with 39 MB of files and a long history:
+
+<Drawing name="size" />
+
+What’s shared and what isn’t follows from that:
+
+<Drawing name="share" />
+
+The last line on the right costs most people half an hour the first time. Files that [Git leaves out](/learn/git/gitignore) aren’t in the history, so they don’t come along. In the new folder there’s no `.env` with the keys, and no installed packages. The program doesn’t start there until somebody has put that right.
+
+<Try>
+An agent in a fresh worktree reports: “The tests fail, the package `requests` is missing.” In your own folder everything works. What’s the matter, and what would you write in the instructions for next time?
+
+<Answer>
+The packages are in a folder that Git ignores, so the new worktree doesn’t have them. Write down the command that sets everything up, such as `uv sync`, and tell the agent to run it first. If a key is needed, give it one for testing, and not the real one.
+</Answer>
+</Try>
+
+## One branch, one place
+
+Git is strict about one thing. If you try to go to the branch that the agent’s on, it says no:
+
+```console
+$ git switch soup
+```
+
+```output
+fatal: 'soup' is already used by worktree at '../cafe-soup'
+```
+
+A branch can only be open in **one** folder. Otherwise a commit here would move the name, and the files over there would no longer fit it. `git worktree list` shows you what’s open where.
+
+## Bringing it in, and clearing up
+
+The agent is finished. Ana reads what it’s done, just as she’d read Ben’s work, and merges it:
+
+```console
+$ git merge soup
+$ git worktree remove ../cafe-soup
+$ git branch -d soup
+```
+
+If there were still something unsaved in the folder, `remove` would refuse. And even if you delete the folder by hand, the commits are safe, because they’re in the shared history. `git worktree prune` then clears away the note that there once was a folder.
+
+Many tools for coding with AI do all of this for you and call it “isolated” or “parallel”. Underneath it’s usually this command. Now you know where to look when a piece of work seems to have disappeared.
+
+<Try>
+Three agents have been at work in three worktrees, and all three have changed `menu.txt`. Do worktrees save you from conflicts?
+
+<Answer>
+No. They keep the **folders** apart, and the conflict comes when you merge. The first goes in smoothly, and for the second and third Git may ask you which line you want. It’s better to hand out jobs that don’t touch the same files, or to bring them in one after the other and let the next one start from there.
+</Answer>
+</Try>
+
+You can have three jobs running at the same time now. But you’re still only one person, and somebody has to read all of it.

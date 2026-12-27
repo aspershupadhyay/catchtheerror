@@ -1,0 +1,129 @@
+export const meta = {
+  slug: "rewriting-history",
+  title: "Tidying your commits",
+  line: "Joining, renaming and reordering commits on your own branch, before others read it.",
+  picture: "Four hasty commits on the left. On the right two tidy ones that say what they do. The files in the end are the same.",
+  words: ["rebase", "interactive-rebase", "fixup"],
+  seo: "git rebase -i: tidy up commits before a pull request",
+  description: "Turn “stuff”, “typo” and “remove note” into two commits that make sense. Interactive rebase step by step, and the new git history command.",
+  question: "How do I combine or rename commits in Git?",
+  answer:
+    "With git rebase -i main you get a list of your commits. Change the word in front of each: fixup joins it to the one above, reword lets you change its message, drop leaves it out. Save the list and Git makes the commits again. Only do it on a branch that nobody else is using.",
+  learn: [
+    "turn a messy branch into commits that make sense",
+    "read and write the list of an interactive rebase",
+    "check that nothing got lost on the way",
+  ],
+  template: "build",
+  minutes: 6,
+  level: "Intermediate",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "pieces", tone: "butter", title: "Ironed", kicker: "four commits become two" },
+};
+
+You can **rewrite** commits that only you have: join them, rename them, change their order, or leave some out. Git makes new ones from the old ones, and the branch then points at those.
+
+Nobody works in neat steps. You try something, you forget something, you correct it. But whoever reads your branch later doesn’t want to go through all that. Like a letter, it’s allowed to be written untidily and sent off tidily.
+
+## Ben’s morning
+
+Ben has put waffles on the menu and changed the opening hours for the holidays. On the way he misspelt “waffles” and left a note to himself in the program. His branch now looks like this:
+
+```output
+3930655 remove note
+afc89a3 typo
+c490f94 stuff
+1475ebf Waffles
+```
+
+Four commits, and only one of them tells you anything. If somebody wants to take back the waffles in a year, they have to find “typo” as well. What he’d **like** to show Ana is two commits, one for the waffles and one for the hours.
+
+## The list
+
+```console
+$ git rebase -i main
+```
+
+A <Term id="rebase">rebase</Term> makes commits again, and the `-i` stands for *interactive*: <Term id="interactive-rebase">Git asks first</Term>. It opens a list in your editor, with one line for each commit. The **oldest is at the top** this time, so the other way round from `git log`. Ben doesn’t type a command now. He edits the text:
+
+<Drawing name="todo" />
+
+“typo” has moved up, right under “Waffles”, because that’s where it belongs. The word in front says what should happen:
+
+<Drawing name="words" />
+
+A <Term id="fixup">fixup</Term> is swallowed by the commit above it, message and all. There’s also `squash`, which does the same but lets you put the two messages together. He saves the file and closes it. Git works through the list from top to bottom, and stops at `reword` to ask him for the new sentence.
+
+<Try>
+You have three commits: “Bill for groups”, “Print the menu in blue” and “Forgot a file for the groups”. How do you edit the list?
+
+<Answer>
+Move the third line up so that it’s under the first, and put `fixup` in front of it. “Print the menu in blue” keeps its `pick` and is now at the bottom. The result is two commits: one with everything about the groups, and one with the blue menu.
+</Answer>
+</Try>
+
+## Has anything got lost?
+
+```output
+5403fa7 Open until 9 in the holidays
+6641812 Waffles
+```
+
+Two commits with new names. The word “wafles” doesn’t appear in any of them. Before you go on, check it in one line. `ORIG_HEAD` is where the branch was before:
+
+```console
+$ git diff ORIG_HEAD
+```
+
+If nothing comes out, the files are exactly the same as they were. You’ve only changed the way there. And if something **has** gone wrong, `git reset --hard ORIG_HEAD` takes you back.
+
+When you move commits that touch neighbouring lines, there can be a [conflict](/learn/git/merge-conflicts), as with any rebase. That happened to us on the first try, with waffles and cocoa one under the other. `git rebase --abort` ends the whole thing as if you’d never started.
+
+<Try>
+After tidying up, `git diff ORIG_HEAD` shows one line that’s missing. In your list, there was a `drop` in front of a commit called “remove note”. What has happened?
+
+<Answer>
+Dropping a commit doesn’t delete its message, it takes back what it **did**. “remove note” removed a note. Without it, the note is back in the file. You wanted `fixup`, so that adding and removing it cancel each other out.
+</Answer>
+</Try>
+
+## Two shortcuts
+
+If you know while you’re working that something belongs to an earlier commit, say so at once:
+
+```console
+$ git add menu.txt
+$ git commit --fixup 1475ebf
+$ git rebase -i --autosquash main
+```
+
+Git then puts the line in the right place in the list by itself, with `fixup` in front.
+
+And in 2026 Git got a new command that does without the list. It’s called `git history`, and it still says “experimental” in its manual. We’ve tried it on version 2.56:
+
+```console
+$ git add menu.txt
+$ git history fixup b301c5c
+$ git history reword 3e0b385
+```
+
+<Drawing name="two" />
+
+It’s for the most common case: one commit that’s a little further back needs a small change. Because it’s new, the names and the rules may still change. The list has been around for many years and isn’t going away.
+
+## When to leave it alone
+
+One rule stands above everything else: only on a branch that **nobody else is using**. Why that’s so, you’ve seen with [Zoë’s drinks](/learn/git/merge-or-rebase). If your team squashes every request into one commit anyway, you can save yourself the trouble.
+
+And don’t overdo it. The aim isn’t a pretty history. It’s that each commit does one thing, works by itself, and says why.
+
+<Try>
+Three commits on your branch: a new function, its tests, and a note in the manual about it. All three have good messages. Should you join them?
+
+<Answer>
+There’s no need. Each does one thing and says what. But look at whether they work on their own: if the tests only run with a file from the third commit, they belong together. Somebody who later [tests old commits one by one](/learn/git/bisect) will be glad if each of them runs.
+</Answer>
+</Try>
+
+So you can change the past as long as it’s yours alone. There’s one case in which you’d like to change it although it isn’t: when there’s a password in it.

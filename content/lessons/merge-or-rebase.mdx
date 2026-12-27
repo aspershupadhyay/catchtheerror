@@ -1,0 +1,145 @@
+export const meta = {
+  slug: "merge-or-rebase",
+  title: "Merge or rebase",
+  line: "Two ways to join branches. One keeps what happened, the other one tidies it up.",
+  picture: "The same two branches, joined in two ways. A merge ties them together with a new commit. A rebase copies one branch to the end of the other.",
+  words: ["merge", "parent-commit", "rebase", "squash"],
+  seo: "git merge vs rebase: what each does, and when to use it",
+  description: "Merge ties two branches together, rebase copies commits to a new place. See both on the same history, and why you shouldn’t rebase what others already have.",
+  question: "When should I use git rebase instead of git merge?",
+  answer:
+    "Use rebase to bring your own branch up to date before anybody else works with it: the history stays a straight line. Use merge for everything that’s shared, because it changes nothing that exists already. Rebase makes new commits with new names, so on a shared branch it leaves other people with the old ones.",
+  learn: [
+    "say what the history looks like after each of the two",
+    "bring a branch up to date",
+    "tell when a rebase would hurt somebody",
+  ],
+  template: "idea",
+  minutes: 7,
+  level: "Intermediate",
+  published: "2026-12-27",
+  updated: "2026-12-27",
+  cover: { art: "branch", tone: "butter", title: "Tie, or tidy", kicker: "one history, told two ways" },
+};
+
+When two branches have both moved on, they have to be joined. **Merge** does it by adding a commit that ties them together. **Rebase** does it by making the commits of one branch again, at the end of the other.
+
+In the end the files are the same. What’s different is the story that the history tells, and for the people you work with that can matter a lot.
+
+## The starting point
+
+Ben has made two commits on his branch `drinks`. In the meantime Ana has written on `main` that the café is closed on Mondays.
+
+<Drawing name="start" />
+
+He’d like to have both. How does he get there?
+
+## Tying it together
+
+Ana is on `main` and <Term id="merge">merges</Term> his branch:
+
+```console
+$ git switch main
+$ git merge drinks
+$ git log --oneline --graph
+```
+
+```output
+*   32923cf Merge branch 'drinks'
+|\  
+| * 82e6e21 Iced tea
+| * 0d72e1f Smoothies
+* | 7bebd78 Closed on Mondays
+|/  
+* 8b14bd8 Open until 7 in December
+```
+
+<Drawing name="merged" />
+
+`32923cf` is a commit like any other, except that it has **two** <Term id="parent-commit">parents</Term>. The others haven’t been touched. You can still see that Ben and Ana were working at the same time, and which commits belonged together.
+
+The price is that a busy project ends up looking like the plan of an underground railway.
+
+## Doing it again
+
+Now the other way. This time it’s Ben who does something, and he does it on **his** branch:
+
+```console
+$ git switch drinks
+$ git rebase main
+$ git log --oneline --graph
+```
+
+```output
+* 87b8d5d Iced tea
+* ed47777 Smoothies
+* 7bebd78 Closed on Mondays
+* 8b14bd8 Open until 7 in December
+```
+
+<Term id="rebase">Rebase</Term> puts his two commits aside, goes to where `main` is now, and makes them there once more, one after the other. It looks as if he’d only started after Ana was done. When she merges the branch now, it’s a [fast-forward](/learn/git/branches), and the history is a straight line.
+
+<Try>
+Compare the names of Ben’s two commits before and after. Why are they different, although he’s added the same drinks?
+
+<Answer>
+The name of a commit is worked out from everything in it, and that includes the one before it. “Smoothies” used to come after `8b14bd8` and now comes after `7bebd78`. So it’s a new commit with a new name, and “Iced tea”, which comes after it, is one too.
+</Answer>
+</Try>
+
+<Drawing name="rebased" />
+
+So a rebase doesn’t **move** anything. It makes copies, and leaves the originals behind. Keep that sentence in mind, because the danger comes from it.
+
+## Zoë has the old ones
+
+We’ve tried out what happens if you do it at the wrong moment. Ben has pushed `drinks`. Zoë has fetched it and added a milkshake. **Now** Ben does his rebase, and since the server refuses the new history, he forces it with `--force`.
+
+When Zoë asks for news, Git tells her:
+
+```output
+## drinks...origin/drinks [ahead 3, behind 3]
+```
+
+<Drawing name="twice" />
+
+She’s added one drink, and Git says three. Her two old commits don’t exist on the server any more, and in their place are two others with the same content. When she pulls, she gets a conflict in a menu that nobody has quarrelled about.
+
+From this comes the only rule you need: **don’t rebase what other people already have.** On your own branch, before you’ve shown it to anybody, you can do as you like.
+
+<Try>
+You’ve opened a [pull request](/learn/git/pull-requests), and `main` has moved on since. You’re the only one working on the branch. A colleague has just commented on three lines. Merge or rebase?
+
+<Answer>
+Both are possible. Nobody else builds on the branch, so a rebase hurts nobody’s work. But after a forced push the page may no longer be able to show your colleague what’s new since they read it. While somebody’s in the middle of reading, `git merge main` is kinder. Many people tidy up at the end.
+</Answer>
+</Try>
+
+If you do push after a rebase, use `git push --force-with-lease`. It only goes through if the server still has what you last saw there. If somebody has added something in the meantime, it refuses.
+
+## The third button
+
+Under a pull request there’s usually a third choice, <Term id="squash">squash</Term>. It takes everything that’s on the branch and makes **one** commit of it:
+
+```output
+* dcfc285 Two cold drinks for hot days
+* 7bebd78 Closed on Mondays
+```
+
+It’s popular because branches are often full of commits such as “typo” and “now really”. Nobody needs those in a year. If the steps on your branch were made with care, though, they’re gone too.
+
+| | What you see afterwards | Good for |
+|---|---|---|
+| Merge | who did what at the same time | branches with several people on them |
+| Rebase | a straight line, every step | your own branch, before you show it |
+| Squash | a straight line, one step per request | branches with a lot of “oops” in them |
+
+<Try>
+A team squashes every pull request. Half a year later a mistake turns up, and it came in with a request that had 40 commits and 2,000 lines. What do they wish they’d done?
+
+<Answer>
+Made smaller requests. In the history there’s now one commit with 2,000 lines, and it only says that the mistake is in there somewhere. With squash, a request is the smallest step that you’ll ever be able to look at or take back.
+</Answer>
+</Try>
+
+Which one you take is a matter of taste, and most teams have settled on one. Ask, and do it like the others. All three only work by themselves, though, if the two sides haven’t changed the same line. What if they have?
